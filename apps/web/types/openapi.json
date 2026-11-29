@@ -397,6 +397,65 @@
         "tags": ["Profile"]
       }
     },
+    "/profile/security-history": {
+      "get": {
+        "operationId": "ProfileController_securityHistory",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/interaction-settings": {
+      "get": {
+        "operationId": "ProfileController_interactionSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      },
+      "post": {
+        "operationId": "ProfileController_updateInteractionSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
     "/profile/sessions/{id}/revoke": {
       "post": {
         "operationId": "ProfileController_revokeSession",
@@ -438,6 +497,84 @@
           }
         ],
         "tags": ["Profile"]
+      }
+    },
+    "/chat/recall": {
+      "post": {
+        "operationId": "ChatController_recall",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecallDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Answer a question from the user's earlier chats",
+        "tags": ["Chat"]
+      }
+    },
+    "/chat/route": {
+      "post": {
+        "operationId": "ChatController_previewRoute",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutePreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Preview the model Auto mode would pick",
+        "tags": ["Chat"]
+      }
+    },
+    "/chat/messages/{id}/fact-check": {
+      "post": {
+        "operationId": "ChatController_factCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Fact-check an answer with a second model",
+        "tags": ["Chat"]
       }
     },
     "/chat/conversations": {
@@ -893,6 +1030,19 @@
           }
         ],
         "summary": "Purchase credit pack with idempotency support",
+        "tags": ["Payment"]
+      }
+    },
+    "/payment/methods": {
+      "get": {
+        "operationId": "PaymentController_methods",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Payment methods available at checkout",
         "tags": ["Payment"]
       }
     },
@@ -1425,6 +1575,22 @@
         },
         "required": ["currentPassword", "newPassword"]
       },
+      "InteractionSettingsDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RecallDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RoutePreviewDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "FactCheckDto": {
+        "type": "object",
+        "properties": {}
+      },
       "ProjectDto": {
         "type": "object",
         "properties": {}
@@ -1454,6 +1620,11 @@
             "description": "Credit pack tier ID (1 to 6)",
             "minimum": 1,
             "maximum": 6
+          },
+          "method": {
+            "type": "string",
+            "enum": ["crypto", "card"],
+            "description": "How the buyer intends to pay. Cards run through the NOWPayments fiat on-ramp."
           }
         },
         "required": ["packId"]

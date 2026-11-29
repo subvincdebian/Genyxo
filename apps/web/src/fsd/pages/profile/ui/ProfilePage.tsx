@@ -32,6 +32,9 @@ import {
 import { Action, AccountNavIcon, State, useAccountText } from "./account-ui";
 import styles from "./ProfilePage.module.css";
 
+/** App pages the settings page can hand off to (account menu and Back to chat). */
+const EXTERNAL_PAGES = ["/", "/chat", "/#products", "/notifications", "/support", "/admin"] as const;
+
 const sections = [
   {
     id: "general",
@@ -264,9 +267,10 @@ export function ProfilePage() {
       return;
     }
     if (destination.startsWith("/")) {
-      // Only same-site paths: "//host" or an encoded scheme never leaves the app.
-      const url = new URL(destination, location.origin);
-      if (url.origin === location.origin) location.assign(`${url.pathname}${url.search}${url.hash}`);
+      // Leaving settings goes only to known app pages; the assigned URL is the
+      // allowlisted constant, never the string that came from the page.
+      const page = EXTERNAL_PAGES.find((path) => path === destination);
+      if (page) location.assign(page);
       return;
     }
     const next =
