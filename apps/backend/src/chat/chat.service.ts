@@ -1376,6 +1376,10 @@ export class ChatService {
     projectId?: number,
     presetId?: number | null,
     clientRequestId?: string,
+    hooks: {
+      /** The chat and the question are saved: the caller can undo them on failure. */
+      onTurn?: (conversation: Conversation, userMessage: Message) => void;
+    } = {},
   ) {
     const modelConfig = this.pricingService.getModelConfig(model);
     if (!modelConfig) throw new BadRequestException("Unsupported model");
@@ -1469,6 +1473,7 @@ export class ChatService {
         undefined,
         normalizedFiles,
       );
+      hooks.onTurn?.(conversation, userMsg);
       const {
         messages: dbMessages,
         summary,
@@ -1604,6 +1609,15 @@ export class ChatService {
           projectId,
           presetId,
           clientRequestId,
+          {
+            onTurn: (conversation, userMessage) => {
+              turn.conversation = conversation;
+              turn.userMessage = userMessage;
+              res.write(
+                `data: ${stringifyConversationEvent({ status: "conversation", conversationId: conversation.id, conversationTitle: conversation.title })}\n\n`,
+              );
+            },
+          },
         );
         if (turnOptions.route && result.messageId)
           await this.messageRepository.update(
@@ -2902,6 +2916,42 @@ export class ChatService {
     }
   }
 
+  /**
+   * The user's request as one detailed English prompt for an image model.
+   * Fast free models write it; the original text is used if none answers.
+   */
+  private async imagePrompt(request: string, context = "") {
+    const system =
+      "You write prompts for an image generation model. Turn the user's request (any language) into one detailed English prompt: subject, appearance, setting, style, composition, lighting. Keep exactly what the user asked for and add nothing they did not imply. Output only the prompt, under 120 words.";
+    const input = [
+      context ? `Earlier in the chat: ${context.slice(0, 600)}` : "",
+      `Request: ${request}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    for (const writer of [
+      "groq/openai/gpt-oss-20b",
+      "google/gemini-3.5-flash-lite",
+      "groq/qwen/qwen3.8-27b",
+    ]) {
+      try {
+        const written = (
+          await this.completeText(
+            writer,
+            system,
+            input,
+            AbortSignal.timeout(12_000),
+            { maxTokens: 400 },
+          )
+        ).trim();
+        if (written.length > 8) return written.slice(0, 1500);
+      } catch {
+        // The next writer tries; the request itself is the last resort.
+      }
+    }
+    return [context.slice(0, 600), request].filter(Boolean).join("\n\n");
+  }
+
   async getAiResponse(
     dbMessages: Message[],
     model: string,
@@ -2922,7 +2972,7 @@ export class ChatService {
         const record = await this.mediaService.image({
           userId: owner.userId,
           conversationId: owner.conversationId,
-          prompt: [summary.slice(0, 600), prompt].filter(Boolean).join("\n\n"),
+          prompt: await this.imagePrompt(prompt, summary),
           model,
         });
         const alt = prompt.replace(/[[\]()\n]/g, " ").slice(0, 120);

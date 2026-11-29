@@ -39,7 +39,17 @@ export interface MediaRequest {
   model?: string;
 }
 
-class ProviderUnavailable extends Error {}
+class ProviderUnavailable extends Error {
+  /** "allowance": the provider's free daily budget ran out. */
+  constructor(
+    message: string,
+    readonly reason: "unavailable" | "allowance" = "unavailable",
+  ) {
+    super(message);
+  }
+}
+/** The model's safety filter declined the prompt or the picture it made. */
+class ContentFlagged extends Error {}
 
 /**
  * Free image models on Cloudflare Workers AI, best first. They run on the
@@ -229,8 +239,15 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     if (
       [402, 403, 404, 429].includes(response.status) ||
       response.status >= 500
-    )
-      throw new ProviderUnavailable(`${id}: ${response.status}`);
+    ) {
+      const detail = await response.text().catch(() => "");
+      throw new ProviderUnavailable(
+        `${id}: ${response.status}`,
+        /daily free allocation|neurons|allowance/i.test(detail)
+          ? "allowance"
+          : "unavailable",
+      );
+    }
     const type = response.headers.get("content-type") || "";
     if (!type.includes("json")) {
       if (!response.ok)
@@ -244,12 +261,16 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       result?: { image?: string };
       errors?: { message?: string }[];
     };
+    const problem = String(data.errors?.[0]?.message || "");
+    // Each model filters on its own, so another one may draw it.
+    if (/flagged|nsfw|safety|not allowed|inappropriate/i.test(problem))
+      throw new ContentFlagged(`${id}: ${problem.slice(0, 120)}`);
     if (!response.ok || !data.result?.image)
       throw new Error(
-        String(
-          data.errors?.[0]?.message ||
-            `Cloudflare image error ${response.status}`,
-        ).slice(0, 200),
+        String(problem || `Cloudflare image error ${response.status}`).slice(
+          0,
+          200,
+        ),
       );
     const bytes = Buffer.from(data.result.image, "base64");
     // PNG starts with 0x89, JPEG with 0xFF.
@@ -306,20 +327,34 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     }[],
   ) {
     let last: Error | null = null;
+    let flagged = false;
+    let allowance = false;
     for (const attempt of attempts) {
       try {
         return { ...(await attempt.run()), provider: attempt.provider };
       } catch (error) {
         last = error as Error;
-        if (!(error instanceof ProviderUnavailable)) throw error;
+        if (error instanceof ContentFlagged) flagged = true;
+        else if (error instanceof ProviderUnavailable) {
+          if (error.reason === "allowance") allowance = true;
+        } else throw error;
         this.logger.warn(
-          `${attempt.provider} unavailable, trying the next provider`,
+          `${attempt.provider}: ${last.message.slice(0, 120)}; trying the next provider`,
         );
       }
     }
+    // Say what actually happened, so the person knows what to change.
+    if (flagged)
+      throw new Error(
+        "The image models' safety filter declined this request. Try describing it differently, for example without a real person's name or a copyrighted character.",
+      );
+    if (allowance)
+      throw new Error(
+        "Today's daily free image allowance is used up. It resets at 00:00 UTC; text chats keep working.",
+      );
     throw new Error(
       last instanceof ProviderUnavailable
-        ? "No configured provider has quota for this right now"
+        ? "No image model is available right now. Try again in a few minutes."
         : last?.message || "Generation failed",
     );
   }

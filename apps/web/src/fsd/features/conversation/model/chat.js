@@ -1739,6 +1739,8 @@ export default function initialize(scope, context) {
     synth.speak(utterance);
   }
   function describeTurnError(message = "") {
+    if (/safety filter|flagged|declined/i.test(message)) return "The image models declined this request.";
+    if (/daily (free )?(image )?allowance|resets at/i.test(message)) return "Free image generation is used up for today.";
     if (/429|rate.?limit|busy|overloaded/i.test(message)) return "The model is busy right now. Try again in a moment or choose another model.";
     if (/404|unavailable|not found|not supported/i.test(message)) return "This model isn't available right now. Choose another model and try again.";
     if (/401|403|auth|api key|permission/i.test(message)) return "The model provider rejected the request. Try another model.";
