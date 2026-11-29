@@ -16,9 +16,17 @@ import {
   HomeFaqWindow,
   HomeAiModelModal,
   HomeCategoryModal,
+  HomeSoundToggle,
 } from "@/widgets/home";
+// The legacy page controller (modals, account, credit packs, live updates)
+// starts once the browser is idle so it never competes with the first paint
+// and the first scroll.
+const whenIdle = () => new Promise<void>((resolve) => {
+  if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout: 1500 });
+  else setTimeout(resolve, 600);
+});
 const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
+  whenIdle().then(() => import("../model/initialize")).then((module) => module.default);
 export function HomePage() {
   useLocalizedMetadata("landing.meta_title", "landing.meta_description");
   const { dispatch, ready } = useController(loadController);
@@ -38,6 +46,7 @@ export function HomePage() {
       <HomeFaqWindow dispatch={dispatch} ready={ready} />
       <HomeAiModelModal dispatch={dispatch} ready={ready} />
       <HomeCategoryModal dispatch={dispatch} ready={ready} />
+      <HomeSoundToggle />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 @reference './tailwind.css';
 
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap");
+
 .legal-nav-wrapper {
   width: 100%;
   border-bottom: 1px solid #333333;

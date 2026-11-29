@@ -5,6 +5,7 @@ import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
 import { GenyxoOrb } from "@/shared/ui/GenyxoOrb";
 import { HomeArrow } from "./HomeArrow";
 import { ActionCard, VoiceScene, type ActionStatus } from "./HomeWorkspaceScenes";
+import { playSound } from "@/shared/lib/ui-sound";
 import {
   blockDuration, demoCopy, demoModels, fill, stepsDuration, timing, turnDuration,
   type DemoBlock, type DemoCopy, type DemoModelTab, type DemoTurn,
@@ -273,6 +274,7 @@ export function HomeWorkspaceDemo() {
     const turn: DemoTurn = { prompt, model: model.id, thought: 2, steps: [], blocks: [{ type: "cta", text: fill(copy.reply, { model: model.name }), label: copy.reply_cta }] };
     const start = reducedMotion() ? -1e9 : performance.now();
     const live: LiveTurn = { key: `u${++counter.current}`, turn, start };
+    playSound("send");
     setNow(performance.now());
     setDraft("");
     setMenu(state => ({ ...state, open: false }));
@@ -307,7 +309,10 @@ export function HomeWorkspaceDemo() {
 
   const act = (id: string, status: ActionStatus) => {
     setActions(current => ({ ...current, [id]: status }));
-    if (status === "running") window.setTimeout(() => setActions(current => current[id] === "running" ? { ...current, [id]: "done" } : current), 1700);
+    if (status === "running") window.setTimeout(() => {
+      setActions(current => current[id] === "running" ? { ...current, [id]: "done" } : current);
+      playSound("success");
+    }, 1700);
   };
 
   // Where an element sits in the workspace's own (unscaled) coordinates.
@@ -324,11 +329,13 @@ export function HomeWorkspaceDemo() {
     const point = locate(from ?? stage.current?.querySelector(".gxd-send") ?? null);
     const base = locate(main, 0, 0);
     storyVoice.current = byStory;
+    playSound("open");
     setMenu(state => ({ ...state, open: false }));
     setVoice({ origin: point && base ? { x: point.x - base.x, y: point.y - base.y } : { x: 500, y: 600 }, closing: false });
   };
   const closeVoice = () => {
     storyVoice.current = false;
+    if (voice && !voice.closing) playSound("close");
     setVoice(current => current && !current.closing ? { ...current, closing: true } : current);
     window.setTimeout(() => setVoice(current => current?.closing ? null : current), 520);
   };
@@ -359,6 +366,7 @@ export function HomeWorkspaceDemo() {
     const click = async (target: string | Element, run?: (element: Element) => void, ms?: number) => {
       const element = await move(target, ms);
       setGhost(current => ({ ...current, press: current.press + 1 }));
+      playSound("tick");
       await wait(170);
       if (run) run(element); else (element as HTMLElement).click();
       await wait(280);
@@ -366,7 +374,7 @@ export function HomeWorkspaceDemo() {
     };
     const type = async (text: string) => {
       typingRef.current = true; setTyping(true);
-      for (let index = 1; index <= text.length; index++) { setDraft(text.slice(0, index)); await wait(24 + (index % 5) * 7); }
+      for (let index = 1; index <= text.length; index++) { setDraft(text.slice(0, index)); if (index % 3 === 0) playSound("hover"); await wait(24 + (index % 5) * 7); }
       typingRef.current = false; setTyping(false);
     };
     const until = async (test: () => boolean, limit = 12000) => { const end = performance.now() + limit; while (!test() && performance.now() < end) await wait(160); };
@@ -392,7 +400,7 @@ export function HomeWorkspaceDemo() {
         await cue.wait(450);
         await cue.click("textarea", target => (target as HTMLTextAreaElement).focus({ preventScroll: true }), 900);
         await cue.type(prompt);
-        await cue.click(".gxd-send", () => { setDraft(""); scene.current.startScripted(AUTOPLAY_CHAT); }, 520);
+        await cue.click(".gxd-send", () => { setDraft(""); playSound("send"); scene.current.startScripted(AUTOPLAY_CHAT); }, 520);
         await cue.wait(700);
         await cue.move(`.gxd-row[data-id="${AUTOPLAY_CHAT}"]`, 900);
         await cue.wait(900);
@@ -462,6 +470,9 @@ export function HomeWorkspaceDemo() {
     return () => { document.removeEventListener("pointerdown", press); document.removeEventListener("keydown", key); };
   }, [menu.open]);
 
+  const pressSound = (event: { target: EventTarget | null }) => {
+    if ((event.target as HTMLElement | null)?.closest?.("button, a, [role='option'], [role='tab']")) playSound("tick");
+  };
   const markInteraction = () => {
     interacted.current = true;
     storyMenu.current = false;
@@ -530,7 +541,7 @@ export function HomeWorkspaceDemo() {
 
   const scale = layout.compact ? 1 : layout.scale;
   return <div ref={host} className="gxd-host" style={{ height: layout.height * scale }}
-    onPointerDownCapture={markInteraction} onKeyDownCapture={markInteraction}>
+    onPointerDownCapture={event => { markInteraction(); pressSound(event); }} onKeyDownCapture={markInteraction}>
     <div ref={stage} className={`gxd${layout.compact ? " is-compact" : ""}`} style={{ width: layout.width, height: layout.height, transform: scale === 1 ? undefined : `scale(${scale})` }}>
       {sidebar}
       {layout.compact && drawer && <button type="button" className="gxd-scrim" aria-label={copy.collapse} onClick={() => setDrawer(false)} />}

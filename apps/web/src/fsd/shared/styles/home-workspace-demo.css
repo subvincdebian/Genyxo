@@ -4,6 +4,18 @@
    because style.css redefines the shared --gx-* names on the marketing page. */
 
 .gxd-host { position: relative; overflow: clip; background: #0c0d0d; }
+/* Placeholder while the preview chunk loads: same size as the mounted preview
+   (16:9 on wide frames, the phone layout's clamp below 720px). */
+.gxd-slot { container-type: inline-size; }
+.gxd-placeholder { position: relative; display: flex; aspect-ratio: 16 / 9; overflow: hidden; background: #0c0d0d; }
+@container (max-width: 719px) { .gxd-placeholder { aspect-ratio: auto; height: clamp(520px, 145cqw, 640px); } .gxd-placeholder-side { display: none !important; } }
+.gxd-placeholder-side { display: flex; flex-direction: column; gap: 3%; width: 19.7%; padding: 5% 1.5%; background: #070808; border-right: 1px solid rgba(255, 255, 255, .07); }
+.gxd-placeholder-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; }
+.gxd-placeholder i { display: block; height: 10px; border-radius: 6px; background: linear-gradient(90deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .09), rgba(255, 255, 255, .04)); background-size: 200% 100%; animation: gxd-shimmer 1.6s linear infinite; }
+.gxd-placeholder-side i { width: 80%; }
+.gxd-placeholder-main i:nth-child(1) { width: 9%; aspect-ratio: 1; height: auto; border-radius: 50%; }
+.gxd-placeholder-main i:nth-child(2) { width: 38%; height: 26px; }
+.gxd-placeholder-main i:nth-child(3) { width: 56%; height: 48px; border-radius: 30px; }
 .gx-workspace-frame:has(.gxd-host) { overflow: clip; }
 .gxd {
   --d-bg: #0c0d0d; --d-sidebar: #070808; --d-surface: #131515; --d-surface-2: #191c1c; --d-elevated: #1f2323;

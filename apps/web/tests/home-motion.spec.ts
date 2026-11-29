@@ -5,7 +5,7 @@ test('homepage motion follows scroll and respects reduced motion', async ({page}
   await page.goto('/');
   await expect(page.locator('#loginBtn')).toBeEnabled();
   await expect(page.locator('.gx-hero h1')).toContainText('Different AI models.');
-  await expect(page.locator('.gx-workspace-frame img')).toHaveJSProperty('naturalWidth',2560);
+  await expect(page.locator('.gx-workspace-frame .gx-window-open')).toHaveAttribute('href','/chat');
   await expect(page.getByRole('button',{name:'Pause background motion'})).toHaveCount(0);
   await expect(page.locator('.gx-page-progress,.gx-workspace-open')).toHaveCount(0);
   const before = await page.locator('.gx-workspace-frame').evaluate(el=>getComputedStyle(el).transform);
@@ -30,7 +30,7 @@ test('homepage defaults to English and fits a narrow screen',async({page})=>{
   await expect(page.locator('html')).toHaveAttribute('lang','en');
   await expect(page.locator('.gx-hero h1')).toContainText('Different AI models.');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await expect(page.locator('.gx-workspace-frame')).toHaveAttribute('href','/chat');
+  await expect(page.locator('.gx-workspace-frame .gx-window-open')).toHaveAttribute('href','/chat');
 });
 
 test('workspace story scrubs in both directions and keeps the interface opaque',async({page})=>{
@@ -49,12 +49,18 @@ test('workspace story scrubs in both directions and keeps the interface opaque',
   const scrubTo = async(progress:number)=>{
     await page.evaluate(y=>window.scrollTo(0,y),sceneRange.start+(sceneRange.end-sceneRange.start)*progress);
   };
-  await scrubTo(.35);
-  await expect.poll(()=>page.locator('.gx-story-one').evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.98);
-  await scrubTo(.65);
-  await expect.poll(()=>page.locator('.gx-story-two').evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.98);
-  await scrubTo(.35);
-  await expect.poll(()=>page.locator('.gx-story-one').evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.98);
+  const opacity = (card:string)=>page.locator(card).evaluate(el=>Number(getComputedStyle(el).opacity));
+  // Four chapters: model, composer, voice and plugins.
+  await scrubTo(.18);
+  await expect.poll(()=>opacity('.gx-story-one')).toBeGreaterThan(.98);
+  await scrubTo(.4);
+  await expect.poll(()=>opacity('.gx-story-two')).toBeGreaterThan(.98);
+  await scrubTo(.58);
+  await expect.poll(()=>opacity('.gx-story-three')).toBeGreaterThan(.98);
+  await scrubTo(.8);
+  await expect.poll(()=>opacity('.gx-story-four')).toBeGreaterThan(.98);
+  await scrubTo(.18);
+  await expect.poll(()=>opacity('.gx-story-one')).toBeGreaterThan(.98);
   await scrubTo(1);
   await expect.poll(()=>page.locator('.gx-workspace-frame').evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a)).toBeGreaterThan(1.12);
   expect((await page.locator('.gx-workspace-frame').boundingBox())!.y).toBeGreaterThan(90);

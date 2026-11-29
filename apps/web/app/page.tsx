@@ -8,6 +8,7 @@ import "@/shared/styles/home-workspace-demo.css";
 import "lenis/dist/lenis.css";
 import { RouteScope } from "@/shared/ui/route-scope";
 
+import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
   keywords: "AI chat, AI models, AI credits, Genyxo",
   openGraph: {
@@ -41,10 +42,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <RouteScope name="home">
-      <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-      />
+      <DeferredStylesheet href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" idle />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         "@context": "https://schema.org",
         "@type": "WebSite",

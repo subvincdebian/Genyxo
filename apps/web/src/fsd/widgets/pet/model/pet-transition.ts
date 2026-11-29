@@ -7,6 +7,11 @@
 const ARRIVAL_KEY = "genyxo.petArrival";
 const SETTINGS = "/profile#pets";
 
+/** True when this page load continues a pet hand-off that must reveal at once. */
+export function hasPetArrival() {
+  try { return sessionStorage.getItem(ARRIVAL_KEY) !== null; } catch { return false; }
+}
+
 const reducedMotion = () =>
   document.documentElement.dataset.gxMotion === "on" ||
   (document.documentElement.dataset.gxMotion !== "off" &&

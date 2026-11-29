@@ -8,6 +8,7 @@ import { NotificationSync } from "@/shared/ui/NotificationSync";
 import { PetHost } from "./pet-host";
 import "@/shared/styles/tailwind.css";
 import "@/shared/styles/theme.css";
+import "@/shared/styles/fonts.css";
 import "@/shared/styles/avatar.css";
 import "@/shared/ui/appearance.css";
 export const viewport: Viewport = {
@@ -17,9 +18,10 @@ export const viewport: Viewport = {
 };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
+        <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body>
         <LanguageProvider>

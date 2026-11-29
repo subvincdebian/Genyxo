@@ -14,3 +14,4 @@ export { HomeFaqWindow } from "./ui/HomeFaqWindow";
 export { HomeDemoChatModal } from "./ui/HomeDemoChatModal";
 export { HomeAiModelModal } from "./ui/HomeAiModelModal";
 export { HomeCategoryModal } from "./ui/HomeCategoryModal";
+export { HomeSoundToggle } from "./ui/HomeSoundToggle";

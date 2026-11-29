@@ -26,14 +26,28 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
     const clear = () => { cancelAnimationFrame(paint); paint = 0; particles = []; ctx.clearRect(0, 0, width, height); };
     const enabled = () => !reduced.matches && !document.hidden && onScreen;
     const sync = () => { hero.classList.toggle("gx-motion-still", !enabled()); if (!enabled()) clear(); updateScroll(); };
+    // Scroll work only writes what changed and never reads layout: section
+    // offsets are measured on resize, and the navbar morph variable lives on the
+    // navbar itself so a scroll frame restyles only the navbar.
+    const navbar = nav.closest<HTMLElement>(".navbar") ?? page;
+    let sections = { about: Infinity, products: Infinity };
+    let lastProgress = -1, lastCompact: boolean | null = null, lastHref = "";
+    const measureSections = () => {
+      const top = (id: string) => { const el = page.querySelector<HTMLElement>(id); return el ? el.getBoundingClientRect().top + window.scrollY : Infinity; };
+      sections = { about: top("#about"), products: top("#products") };
+      lastHref = "";
+    };
     function updateScroll() {
       scrollFrame = 0;
       const y = window.scrollY;
-      page.style.setProperty("--nav-progress", String(Math.min(1, y / 150)));
-      page.classList.toggle("gx-nav-compact", y > 35);
-      const about = page.querySelector<HTMLElement>("#about");
-      const products = page.querySelector<HTMLElement>("#products");
-      const activeHref = about && y >= about.offsetTop - innerHeight * .35 ? "#about" : products && y >= products.offsetTop - innerHeight * .35 ? "#products" : "#home";
+      const progress = Math.round(Math.min(1, y / 150) * 100) / 100;
+      if (progress !== lastProgress) { lastProgress = progress; navbar.style.setProperty("--nav-progress", String(progress)); }
+      const compact = y > 35;
+      if (compact !== lastCompact) { lastCompact = compact; page.classList.toggle("gx-nav-compact", compact); }
+      const edge = innerHeight * .35;
+      const activeHref = y >= sections.about - edge ? "#about" : y >= sections.products - edge ? "#products" : "#home";
+      if (activeHref === lastHref) return;
+      lastHref = activeHref;
       for (const link of navLinks) {
         const active = link.getAttribute("href") === activeHref;
         link.classList.toggle("active", active);
@@ -43,7 +57,7 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
       if (activeLink) moveBubble(activeLink);
     }
     const scroll = () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll); };
-    const resize = () => { const r = hero.getBoundingClientRect(); width = r.width; height = Math.min(r.height, innerHeight * 1.4); const dpr = Math.min(devicePixelRatio, 1.5); canvas.width = width * dpr; canvas.height = height * dpr; canvas.style.height = `${height}px`; ctx.setTransform(dpr,0,0,dpr,0,0); updateScroll(); };
+    const resize = () => { measureSections(); const r = hero.getBoundingClientRect(); width = r.width; height = Math.min(r.height, innerHeight * 1.4); const dpr = Math.min(devicePixelRatio, 1.5); canvas.width = width * dpr; canvas.height = height * dpr; canvas.style.height = `${height}px`; ctx.setTransform(dpr,0,0,dpr,0,0); updateScroll(); };
     const draw = (now: number) => {
       paint = 0; ctx.clearRect(0, 0, width, height);
       if (!enabled()) return;
@@ -68,7 +82,10 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
     const observer = new IntersectionObserver(entries => { onScreen=entries[0].isIntersecting; sync(); }); observer.observe(hero);
     const size = new ResizeObserver(resize); size.observe(hero);
     hero.addEventListener("pointermove",pointer,{passive:true}); window.addEventListener("scroll",scroll,{passive:true}); window.addEventListener("resize",resize); document.addEventListener("visibilitychange",sync); reduced.addEventListener("change",sync);
+    // Sections move when products load or the scene resizes.
+    const sectionSize = new ResizeObserver(() => { measureSections(); updateScroll(); }); sectionSize.observe(page);
+    window.addEventListener("load", measureSections);
     resize(); sync();
-    return () => { navSize.disconnect(); nav.removeEventListener("pointerover", enterNav); nav.removeEventListener("focusin", enterNav); nav.removeEventListener("pointerleave", leaveNav); clear(); cancelAnimationFrame(scrollFrame); observer.disconnect(); size.disconnect(); hero.removeEventListener("pointermove",pointer); window.removeEventListener("scroll",scroll); window.removeEventListener("resize",resize); document.removeEventListener("visibilitychange",sync); reduced.removeEventListener("change",sync); page.classList.remove("gx-nav-compact"); page.style.removeProperty("--nav-progress"); };
+    return () => { navSize.disconnect(); nav.removeEventListener("pointerover", enterNav); nav.removeEventListener("focusin", enterNav); nav.removeEventListener("pointerleave", leaveNav); clear(); cancelAnimationFrame(scrollFrame); observer.disconnect(); size.disconnect(); hero.removeEventListener("pointermove",pointer); window.removeEventListener("scroll",scroll); window.removeEventListener("resize",resize); document.removeEventListener("visibilitychange",sync); reduced.removeEventListener("change",sync); page.classList.remove("gx-nav-compact"); navbar.style.removeProperty("--nav-progress"); window.removeEventListener("load", measureSections); sectionSize.disconnect(); };
   }, [root, canvasRef]);
 }

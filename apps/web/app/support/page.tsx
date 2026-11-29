@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SupportPage } from "@/pages/support";
 
+import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
   title: "Support Center - Genyxo",
   description:
@@ -18,10 +19,7 @@ export default function Page() {
         href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Inter+Tight:wght@500..700&display=swap"
         precedence="default"
       />
-      <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-      />
+      <DeferredStylesheet href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
       <SupportPage />
     </>
   );

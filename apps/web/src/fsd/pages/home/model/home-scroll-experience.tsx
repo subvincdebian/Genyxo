@@ -1,14 +1,39 @@
 "use client";
 
 import { useEffect } from "react";
-import Lenis from "lenis";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-gsap.registerPlugin(ScrollTrigger);
+// GSAP, ScrollTrigger and Lenis load in their own chunk once the page is idle,
+// so they never compete with the first paint or the first scroll. The hero
+// intro is pure CSS (home-premium.css) and plays without them.
+type Engine = {
+  Lenis: typeof import("lenis").default;
+  gsap: typeof import("gsap").gsap;
+  ScrollTrigger: typeof import("gsap/ScrollTrigger").ScrollTrigger;
+};
+const loadEngine = (): Promise<Engine> => Promise.all([import("lenis"), import("gsap"), import("gsap/ScrollTrigger")])
+  .then(([lenis, core, trigger]) => {
+    core.gsap.registerPlugin(trigger.ScrollTrigger);
+    return { Lenis: lenis.default, gsap: core.gsap, ScrollTrigger: trigger.ScrollTrigger };
+  });
 
 export function HomeScrollExperience() {
   useEffect(() => {
+    let disposed = false, teardown: (() => void) | void = undefined;
+    const begin = () => void loadEngine().then(engine => { if (!disposed) teardown = run(engine); });
+    const idle = "requestIdleCallback" in window;
+    const id = idle ? window.requestIdleCallback(begin, { timeout: 900 }) : window.setTimeout(begin, 250);
+    return () => {
+      disposed = true;
+      if (idle) window.cancelIdleCallback(id); else window.clearTimeout(id);
+      teardown?.();
+    };
+  }, []);
+
+  return null;
+}
+
+function run({ Lenis, gsap, ScrollTrigger }: Engine) {
+  {
     const root = document.querySelector<HTMLElement>(".gx-home");
     if (!root) return;
 
@@ -46,19 +71,6 @@ export function HomeScrollExperience() {
             scrollTrigger: { trigger: nodes[0], start: "top 85%", toggleActions: "play reverse play reverse" },
           });
         };
-
-        gsap.fromTo(".gx-hero-copy .gx-brain, .gx-hero-copy .gx-eyebrow", { y: 24, opacity: 0 }, {
-          y: 0, opacity: 1, duration: .9, stagger: .12, ease: "power3.out", delay: .08,
-          scrollTrigger: { trigger: ".gx-hero-copy", start: "top 85%", toggleActions: "play reverse play reverse" },
-        });
-        gsap.fromTo(".gx-title-line > span", { yPercent: 110, opacity: 0 }, {
-          yPercent: 0, opacity: 1, duration: 1.25, stagger: .13, ease: "power3.out", delay: .16,
-          scrollTrigger: { trigger: ".gx-hero-copy", start: "top 85%", toggleActions: "play reverse play reverse" },
-        });
-        gsap.fromTo(".gx-hero-copy .gx-intro, .gx-hero-copy .gx-actions", { y: 28, opacity: 0 }, {
-          y: 0, opacity: 1, duration: 1, stagger: .12, ease: "power3.out", delay: .35,
-          scrollTrigger: { trigger: ".gx-hero-copy", start: "top 85%", toggleActions: "play reverse play reverse" },
-        });
 
         gsap.fromTo(".gx-scene-heading .gx-eyebrow", { x: -52, opacity: 0 }, {
           x: 0, opacity: 1, duration: 1.05, ease: "power3.out",
@@ -200,7 +212,5 @@ export function HomeScrollExperience() {
       narrow.removeEventListener("change", setup);
       cleanupExperience();
     };
-  }, []);
-
-  return null;
+  }
 }

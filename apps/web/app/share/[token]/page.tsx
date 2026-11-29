@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Marked, type Tokens } from "marked";
 import { loadSharedChat, plainText, splitSources } from "./data";
 import "./share.css";
+import { RouteScopeScript } from "@/shared/ui/route-scope";
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -61,6 +62,7 @@ export default async function SharedChatPage({ params }: Props) {
   if (!chat) notFound();
   const shared = new Date(chat.sharedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   return <div className="gx-share gx-route-share">
+    <RouteScopeScript name="share" />
     <header className="gx-share-bar">
       <Link href="/" className="gx-share-brand" aria-label="Genyxo home"><img src="/images/logo.svg" alt="" width={26} height={26} /><span>Genyxo</span></Link>
       <Link href="/chat" className="gx-share-cta">Try Genyxo</Link>

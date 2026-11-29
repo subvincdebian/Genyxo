@@ -4,7 +4,7 @@ import { useLanguage } from "@/shared/i18n";
 import { useHomeMotion } from "../model/use-home-motion";
 import { HomeArrow } from "./HomeArrow";
 import { HomeModelMarquee } from "./HomeModelMarquee";
-import { HomeWorkspaceDemo } from "./HomeWorkspaceDemo";
+import { LazyWorkspaceDemo } from "./LazyWorkspaceDemo";
 
 export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<Element>) => unknown; ready: boolean }) {
   const { t } = useLanguage();
@@ -12,7 +12,7 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
   const canvas = useRef<HTMLCanvasElement>(null);
   useHomeMotion(root, canvas);
   return <section ref={root} className="gx-hero" id="home">
-    <div className="gx-atmosphere" aria-hidden="true"><div className="gx-light gx-light-a"/><div className="gx-light gx-light-b"/><div className="gx-light gx-light-c"/></div>
+    <div className="gx-atmosphere" aria-hidden="true"><div className="gx-light-stage"><div className="gx-light gx-light-a"/><div className="gx-light gx-light-b"/><div className="gx-light gx-light-c"/></div></div>
     <canvas ref={canvas} className="gx-code-field" aria-hidden="true"/>
     <div className="gx-hero-copy">
       <img className="gx-brain" src="/images/logo.svg" width="64" height="64" alt="Genyxo"/>
@@ -52,7 +52,7 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
               <span className="gx-window-meta">genyxo / workspace</span>
               <a className="gx-window-open" href="/chat"><span>{t("landing.open_chat")}</span><HomeArrow /></a>
             </div>
-            <div className="gx-workspace-capture"><HomeWorkspaceDemo /></div>
+            <div className="gx-workspace-capture"><LazyWorkspaceDemo /></div>
           </div>
         </div>
       </div>

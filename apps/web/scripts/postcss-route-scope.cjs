@@ -1,9 +1,9 @@
 // Next never unloads a route's CSS after client-side navigation, so a page's
 // global stylesheet would keep styling every page visited after it. This
 // PostCSS plugin gates each rule of a route stylesheet at build time: the rule
-// only matches while an element with one of the stylesheet's marker classes is
-// in the document. The gate sits in `:where()`, so it adds no specificity and
-// a page renders exactly as on a hard load. Source CSS stays plain.
+// only matches inside its route's marker or while <html> carries its scope class. The
+// gate sits in `:where()`, so it adds no specificity and a page renders exactly
+// as on a hard load. Source CSS stays plain.
 //
 // Every non-module stylesheet must be listed here (scripts/check-architecture.mjs
 // enforces it). New styles belong in CSS Modules or Tailwind utilities instead.
@@ -12,8 +12,9 @@ const path = require("node:path");
 const frontend = path.resolve(__dirname, "..");
 const workspace = [".workspace-shell"];
 
-// Marker classes per stylesheet. Route markers come from `RouteScope`
-// (src/fsd/shared/ui/route-scope.tsx); the workspace uses its shell element.
+// Route markers per stylesheet: `RouteScope` renders `.gx-route-<name>` and sets
+// `gx-scope-<name>` on <html>; the workspace layout renders `.workspace-shell`
+// and sets `gx-scope-workspace` (src/fsd/shared/ui/route-scope.tsx).
 const routeStylesheets = {
   "src/fsd/shared/styles/style.css": [
     ...workspace,
@@ -60,6 +61,7 @@ const routeStylesheets = {
 const rootStylesheets = [
   "src/fsd/shared/styles/tailwind.css",
   "src/fsd/shared/styles/theme.css",
+  "src/fsd/shared/styles/fonts.css",
   "src/fsd/shared/styles/avatar.css",
   "src/fsd/shared/ui/appearance.css",
 ];
@@ -70,10 +72,18 @@ const rootStylesheets = [
 const workspaceKeyframes = new Set(["fadeIn", "slideIn", "genyxo-spin"]);
 const keyframeSuffix = "--ws";
 
+// The gate is a plain ancestor match on <html>, so unlike a `:root:has()` gate
+// it costs nothing on style invalidation: scroll-time class and style changes
+// restyle only the elements they touch.
+// Each route marker (the page wrapper `.gx-route-<name>`, or the workspace's
+// `.workspace-shell`) has a matching <html> scope class. The wrapper match
+// covers the page's own content even without JavaScript; the <html> class also
+// covers <html>, <body> and portals outside the wrapper.
+const scopeClass = (marker) =>
+  marker === ".workspace-shell" ? ".gx-scope-workspace" : marker.replace(/^\.gx-route-/, ".gx-scope-");
 function gateFor(markers) {
-  const target =
-    markers.length === 1 ? markers[0] : `:is(${markers.join(", ")})`;
-  return `:where(:root:has(${target}), :root:has(${target}) *)`;
+  const roots = [...markers.map((marker) => `html${scopeClass(marker)}`), ...markers];
+  return `:where(${roots.join(", ")}, ${roots.map((root) => `${root} *`).join(", ")})`;
 }
 
 function scanTopLevel(selector, visit) {
