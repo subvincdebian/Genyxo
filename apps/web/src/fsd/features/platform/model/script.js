@@ -1430,13 +1430,14 @@ export default function initialize(scope, context) {
           )
           .join(""),
       );
-      renderPagination({ totalPages: Math.ceil(data.total / 5), currentPage: page });
+      renderPagination(data.meta);
     } catch (err) {
       console.error("Failed to load transactions", err);
     }
   }
   function renderPagination(meta) {
-    const container = scope.document.getElementById("pagination-controls");
+    const container = scope.document.getElementById("pagination");
+    if (!container) return;
     let html = "";
     for (let i = 1; i <= meta.totalPages; i++) {
       html += `<button class="${i === meta.currentPage ? "active" : ""}" data-gx-click="${scope.bindHandler(

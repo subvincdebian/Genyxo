@@ -81,7 +81,11 @@ test('dark chat uses the Genyxo ink palette',async({page})=>{
   await expect(page.locator('html')).not.toHaveClass(/lenis/);
   await expect(page.locator('.main-container')).toHaveCSS('background-color','rgb(12, 13, 13)');
   await expect(page.locator('.main-container')).toHaveCSS('background-image','none');
-  await expect(page.locator('#sidebar')).toHaveCSS('background-color','rgb(7, 8, 8)');
+  // The sidebar is derived from the theme background (a touch darker), see appearance.ts.
+  const lightness = (css:string)=>{const v=css.match(/[\d.]+/g)!.map(Number); return css.startsWith('color(') ? v[0]*255 : v[0];};
+  const sidebar = lightness(await page.locator('#sidebar').evaluate(el=>getComputedStyle(el).backgroundColor));
+  expect(sidebar).toBeLessThan(12.5);
+  expect(sidebar).toBeGreaterThan(5);
 });
 
 test('catalogue cards replay when returning and stay visible after disabling motion',async({page})=>{

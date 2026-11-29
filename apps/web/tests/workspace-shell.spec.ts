@@ -68,7 +68,7 @@ test("keyboard search and collapse work without changing the draft", async ({ pa
   await page.keyboard.press("Control+Shift+s");
   await expect(page.locator(".workspace-shell")).toHaveClass(/is-collapsed/);
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: /Search chats/i })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#userInput")).toHaveValue("Preserve me");
 });
