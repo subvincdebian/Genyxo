@@ -43,12 +43,13 @@ export const PET_MODELS: PetModel[] = [
   chat("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning", "NVIDIA Nemotron"),
   chat("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "Nemotron 3 Nano Omni", "NVIDIA Nemotron"),
   chat("google/gemma-4-31b-it:free", "Gemma 4", "Gemma"),
+  { value: "nim/black-forest-labs/flux.1-schnell", label: "FLUX.1 Schnell", provider: "FLUX", kind: "image", credits: 0 },
   { value: "cf/black-forest-labs/flux-2-dev", label: "FLUX.2 Dev", provider: "FLUX", kind: "image", credits: 0 },
   { value: "cf/leonardo/lucid-origin", label: "Lucid Origin", provider: "Leonardo", kind: "image", credits: 0 },
 ];
 export const PROVIDER_ORDER = ["Auto", "Gemini", "OpenAI", "Qwen", "Llama", "Mistral", "MiniMax", "StepFun", "GLM", "NVIDIA Nemotron", "Gemma", "FLUX", "Leonardo"];
 export const DEFAULT_PET_MODEL = PET_MODELS[0].value;
-export const IMAGE_MODEL = "cf/black-forest-labs/flux-2-dev";
+export const IMAGE_MODEL = "nim/black-forest-labs/flux.1-schnell";
 export const VIDEO_MODEL = "kling-video";
 
 export const findPetModel = (value: string) =>

@@ -56,12 +56,19 @@ class ContentFlagged extends Error {}
  * account's free daily allowance, so users pay nothing for them.
  */
 export const CLOUDFLARE_IMAGE_MODELS = [
-  "cf/black-forest-labs/flux-2-dev",
-  "cf/leonardo/lucid-origin",
-  "cf/black-forest-labs/flux-2-klein-9b",
-  "cf/leonardo/phoenix-1.0",
-  "cf/black-forest-labs/flux-2-klein-4b",
   "cf/black-forest-labs/flux-1-schnell",
+  "cf/black-forest-labs/flux-2-klein-4b",
+  "cf/leonardo/lucid-origin",
+  "cf/leonardo/phoenix-1.0",
+  "cf/black-forest-labs/flux-2-klein-9b",
+  "cf/black-forest-labs/flux-2-dev",
+];
+/** NVIDIA NIM's free FLUX.1 Schnell: about 3 s a picture, on NVIDIA's own quota. */
+export const NVIDIA_IMAGE_MODELS = ["nim/black-forest-labs/flux.1-schnell"];
+/** Every free image model, in the order they are tried. */
+export const FREE_IMAGE_MODELS = [
+  ...NVIDIA_IMAGE_MODELS,
+  ...CLOUDFLARE_IMAGE_MODELS,
 ];
 const ASPECT_SIZES: Record<string, [number, number]> = {
   "1:1": [1024, 1024],
@@ -136,6 +143,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   private get falKey() {
     return this.env("FAL_KEY");
   }
+  private get nvidiaKey() {
+    return this.env("NVIDIA_API_KEY");
+  }
   private get cloudflare() {
     const key =
       this.env("CLOUDFLARE_WORKERS_API_KEY") ||
@@ -153,7 +163,8 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     const gemini = Boolean(this.geminiKey);
     const fal = Boolean(this.falKey);
     return {
-      image: gemini || fal || Boolean(this.cloudflare),
+      image:
+        gemini || fal || Boolean(this.cloudflare) || Boolean(this.nvidiaKey),
       video: fal,
       music: gemini || fal,
       speech: gemini,
@@ -201,6 +212,57 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       bytes: Buffer.from(inline.data, "base64"),
       mimeType: String(inline.mimeType || "application/octet-stream"),
     };
+  }
+
+  /** One image from NVIDIA NIM's hosted FLUX. */
+  private async nvidiaImage(model: string, prompt: string, aspect: string) {
+    if (!this.nvidiaKey)
+      throw new ProviderUnavailable("NVIDIA is not configured");
+    const [width, height] = ASPECT_SIZES[aspect] || ASPECT_SIZES["1:1"];
+    const response = await fetch(
+      `https://ai.api.nvidia.com/v1/genai/${model.replace(/^nim\//, "")}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.nvidiaKey}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          prompt: prompt.slice(0, 2000),
+          width,
+          height,
+          steps: 4,
+        }),
+        signal: AbortSignal.timeout(60_000),
+      },
+    ).catch((error: Error) => {
+      throw new ProviderUnavailable(`${model}: ${error.message}`);
+    });
+    if (
+      [401, 402, 403, 404, 429].includes(response.status) ||
+      response.status >= 500
+    )
+      throw new ProviderUnavailable(
+        `${model}: ${response.status}`,
+        response.status === 402 || response.status === 429
+          ? "allowance"
+          : "unavailable",
+      );
+    const data = (await response.json().catch(() => ({}))) as {
+      artifacts?: { base64?: string; finishReason?: string }[];
+      detail?: unknown;
+    };
+    const artifact = data.artifacts?.[0];
+    if (
+      artifact?.finishReason &&
+      /CONTENT_FILTERED|FILTER/i.test(artifact.finishReason)
+    )
+      throw new ContentFlagged(`${model}: ${artifact.finishReason}`);
+    if (!response.ok || !artifact?.base64)
+      throw new Error(`NVIDIA image error ${response.status}`);
+    const bytes = Buffer.from(artifact.base64, "base64");
+    return { bytes, mimeType: bytes[0] === 0xff ? "image/jpeg" : "image/png" };
   }
 
   /** One image from a Cloudflare Workers AI model; each family takes its own input. */
@@ -288,15 +350,23 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       signal: AbortSignal.timeout(180_000),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok)
-      throw new Error(
-        String(
-          data?.detail?.[0]?.msg ||
-            data?.detail ||
-            data?.message ||
-            `fal.ai error ${response.status}`,
-        ).slice(0, 200),
+    if (!response.ok) {
+      const detail = String(
+        data?.detail?.[0]?.msg || data?.detail || data?.message || "",
       );
+      // An empty balance, a locked account or a bad key: try the next provider.
+      if (
+        [401, 402, 403, 429].includes(response.status) ||
+        response.status >= 500 ||
+        /locked|balance|billing|credit|quota|unauthor/i.test(detail)
+      )
+        throw new ProviderUnavailable(
+          `fal.ai: ${response.status} ${detail.slice(0, 80)}`,
+        );
+      throw new Error(
+        String(detail || `fal.ai error ${response.status}`).slice(0, 200),
+      );
+    }
     return data;
   }
 
@@ -411,18 +481,25 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     const references = (request.images || []).slice(0, 3);
     // New pictures come from Cloudflare's free models, the picked one first;
     // editing attached images needs Gemini or fal, which cost credits.
-    const freeModels =
-      this.cloudflare && !references.length
-        ? [
-            ...(request.model?.startsWith("cf/") ? [request.model] : []),
-            ...CLOUDFLARE_IMAGE_MODELS.filter(
-              (model) => model !== request.model,
-            ),
-          ]
-        : [];
+    const offered = FREE_IMAGE_MODELS.filter((model) =>
+      model.startsWith("nim/")
+        ? Boolean(this.nvidiaKey)
+        : Boolean(this.cloudflare),
+    );
+    const freeModels = references.length
+      ? []
+      : [
+          ...(request.model && offered.includes(request.model)
+            ? [request.model]
+            : []),
+          ...offered.filter((model) => model !== request.model),
+        ];
     const free = freeModels.map((model) => ({
       provider: model,
-      run: () => this.cloudflareImage(model, request.prompt, aspect),
+      run: () =>
+        model.startsWith("nim/")
+          ? this.nvidiaImage(model, request.prompt, aspect)
+          : this.cloudflareImage(model, request.prompt, aspect),
     }));
     const cost = free.length
       ? 0
@@ -486,7 +563,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         : []),
     ]);
     // Free Cloudflare models cost nothing; a paid fallback is charged as usual.
-    const paid = result.provider.startsWith("cf/")
+    const paid = /^(cf|nim)\//.test(result.provider)
       ? 0
       : cost || MEDIA_COSTS.image;
     await this.charge(request.userId, "image", paid, result.provider);

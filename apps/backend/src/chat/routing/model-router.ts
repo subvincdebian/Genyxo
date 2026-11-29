@@ -83,6 +83,7 @@ export const MODEL_LABELS: Record<string, string> = {
   "cf/openai/gpt-oss-120b": "GPT-OSS 120B",
   "cf/zai-org/glm-4.7-flash": "GLM 4.7 Flash",
   "cf/ibm-granite/granite-4.0-h-micro": "Granite 4.0 Micro",
+  "nim/black-forest-labs/flux.1-schnell": "FLUX.1 Schnell",
   "cf/black-forest-labs/flux-2-dev": "FLUX.2 Dev",
   "cf/leonardo/lucid-origin": "Lucid Origin",
   "cf/black-forest-labs/flux-2-klein-9b": "FLUX.2 Klein 9B",
@@ -125,8 +126,8 @@ const CATEGORY_LABELS: Record<RouteCategory, string> = {
  */
 const TABLE: Record<RouteCategory, [string, string, string]> = {
   image: [
-    "cf/black-forest-labs/flux-2-klein-4b",
-    "cf/leonardo/lucid-origin",
+    "nim/black-forest-labs/flux.1-schnell",
+    "nim/black-forest-labs/flux.1-schnell",
     "cf/black-forest-labs/flux-2-dev",
   ],
   // No free video model yet: Auto answers in text and offers what it can.

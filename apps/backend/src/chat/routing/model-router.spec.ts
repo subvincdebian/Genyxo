@@ -34,9 +34,9 @@ describe("routeModel", () => {
 
   it("sends image requests to a free FLUX model, in Russian too", () => {
     expect(route("Draw a picture of a cat astronaut").model).toBe(
-      "cf/leonardo/lucid-origin",
+      "nim/black-forest-labs/flux.1-schnell",
     );
-    expect(route("Нарисуй кота в космосе").model).toMatch(/^cf\//);
+    expect(route("Нарисуй кота в космосе").model).toMatch(/flux/);
   });
 
   it("answers short questions with the free fast model", () => {

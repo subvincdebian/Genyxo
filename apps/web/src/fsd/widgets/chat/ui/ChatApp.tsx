@@ -720,7 +720,7 @@ export function ChatApp({
               <option value="cf/black-forest-labs/flux-2-klein-9b">{"FLUX.2 Klein 9B"}</option>
               <option value="cf/leonardo/phoenix-1.0">{"Phoenix 1.0"}</option>
               <option value="cf/black-forest-labs/flux-2-klein-4b">{"FLUX.2 Klein 4B"}</option>
-              <option value="cf/black-forest-labs/flux-1-schnell">{"FLUX.1 Schnell"}</option>
+              <option value="nim/black-forest-labs/flux.1-schnell">{"FLUX.1 Schnell"}</option>
             </select>
             {"\n                "}
           </div>

@@ -2962,7 +2962,7 @@ export class ChatService {
       // Free image models (Cloudflare) go through the media service, which
       // stores the picture and falls back to the next model on a quota.
       if (
-        model.startsWith("cf/") &&
+        /^(cf|nim)\//.test(model) &&
         this.pricingService.getModelConfig(model)?.type === ModelType.IMAGE
       ) {
         if (!this.mediaService || !owner)

@@ -34,6 +34,7 @@ export class PricingService {
     "cf/openai/gpt-oss-120b": { cost: 0, type: ModelType.TEXT },
     "cf/zai-org/glm-4.7-flash": { cost: 0, type: ModelType.TEXT },
     "cf/ibm-granite/granite-4.0-h-micro": { cost: 0, type: ModelType.TEXT },
+    "nim/black-forest-labs/flux.1-schnell": { cost: 0, type: ModelType.IMAGE },
     "cf/black-forest-labs/flux-2-dev": { cost: 0, type: ModelType.IMAGE },
     "cf/leonardo/lucid-origin": { cost: 0, type: ModelType.IMAGE },
     "cf/black-forest-labs/flux-2-klein-9b": { cost: 0, type: ModelType.IMAGE },

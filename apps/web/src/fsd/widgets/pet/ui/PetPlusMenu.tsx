@@ -251,7 +251,7 @@ export function PetPlusMenu({
       {
         id: "create",
         entries: [
-          { id: "image", icon: icon("image"), title: "Create an image", hint: "Free with FLUX.2", keywords: "picture generate draw", current: model === IMAGE_MODEL, run: () => done(() => onModel(IMAGE_MODEL)) },
+          { id: "image", icon: icon("image"), title: "Create an image", hint: "Free with FLUX", keywords: "picture generate draw", current: model === IMAGE_MODEL, run: () => done(() => onModel(IMAGE_MODEL)) },
         ],
       },
       {
