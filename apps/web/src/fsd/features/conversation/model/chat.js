@@ -2968,9 +2968,13 @@ export default function initialize(scope, context) {
     const composer = { presetId: undefined, places: undefined, mode: undefined };
     scope.document.dispatchEvent(new CustomEvent("genyxo:composer-collect", { detail: composer }));
     const text = userInput.value.trim();
-    const selectedModel = modelSelect
+    // A spoken turn names its chat model: an image model in the picker never
+    // answers what the user said in a call.
+    const voiceModel = DOM.chatForm?.dataset.voiceTurn === "1" ? DOM.chatForm.dataset.voiceModel : "";
+    if (DOM.chatForm) delete DOM.chatForm.dataset.voiceModel;
+    const selectedModel = voiceModel || (modelSelect
       ? modelSelect.value
-      : "google/gemini-2.5-flash";
+      : "google/gemini-2.5-flash");
     const files = scope.window.attachedFiles
       ? [...scope.window.attachedFiles]
       : [];

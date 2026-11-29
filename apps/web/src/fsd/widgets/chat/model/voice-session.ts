@@ -194,6 +194,7 @@ async function send(text: string) {
   field.value = text;
   field.dispatchEvent(new Event("input", { bubbles: true }));
   form.dataset.voiceTurn = "1";
+  form.dataset.voiceModel = voiceChatModel();
   form.dataset.voiceLanguage = snapshot.language;
   form.requestSubmit();
 }
@@ -255,7 +256,8 @@ const SAMPLE: Record<string, string> = {
 
 // Each chunk is synthesized as soon as it arrives and played in order.
 function speak(text: string) {
-  const clean = text.replace(/[*_#>`|~]+/g, " ").replace(/\[(.*?)\]\(.*?\)/g, "$1").replace(/\s+/g, " ").trim();
+  // Pictures and links are on screen; speech never reads a caption or a URL.
+  const clean = text.replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/[*_#>`|~]+/g, " ").replace(/\[(.*?)\]\(.*?\)/g, "$1").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim();
   if (!clean || !snapshot.active) return;
   const current = turn;
   const audioPromise = synthesize(clean.slice(0, 1200), snapshot.language, getVoiceName());
@@ -351,13 +353,25 @@ function startVideoLoop() {
   onVisionChange(() => void sendVideoFrame());
 }
 
-/** Gemini models (and Auto) talk over Gemini Live; any other model answers turn by turn. */
+/** Image and video models draw; they never take part in a conversation. */
+const MEDIA_MODEL = /dall-e|kling|imagen|veo|flux|leonardo|-image/i;
+
+/**
+ * The chat model that answers spoken turns: the picked one when it is a chat
+ * model, otherwise Auto. A call never sends speech to an image model.
+ */
+function voiceChatModel() {
+  const value = (document.getElementById("modelSelect") as HTMLSelectElement | null)?.value || "auto";
+  return MEDIA_MODEL.test(value) ? "auto" : value;
+}
+
 function chosenEngine(): { engine: VoiceEngine; modelName: string } {
   const select = document.getElementById("modelSelect") as HTMLSelectElement | null;
   const value = select?.value || "auto";
   // "ChatGPT-5.1 (150 cr)" → "ChatGPT-5.1"
   const label = (select?.selectedOptions[0]?.textContent || value).replace(/\s*\([^)]*\bcr\)\s*$/, "").trim();
-  if (value === "auto" || /^google\/|gemini/i.test(value) || /dall-e|kling|imagen|veo/i.test(value)) return { engine: "live", modelName: "Gemini Live" };
+  // Gemini, Auto and any image or video model talk over Gemini Live.
+  if (value === "auto" || /^google\/gemini/i.test(value) || MEDIA_MODEL.test(value)) return { engine: "live", modelName: "Gemini Live" };
   return { engine: "model", modelName: label };
 }
 

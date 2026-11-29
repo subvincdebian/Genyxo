@@ -1594,6 +1594,25 @@ export class ChatService {
     const turn: { conversation?: Conversation; userMessage?: Message } = {};
 
     try {
+      // What someone says in a call is a conversation, never an image or video
+      // prompt: an image model picked in the composer gives way to a chat model.
+      if (
+        turnOptions.voice &&
+        this.pricingService.getModelConfig(model)?.type !== ModelType.TEXT
+      ) {
+        if (cost > 0)
+          await Promise.all([
+            this.usersService.addCredits(userId, cost),
+            this.usersService.logTransaction(
+              userId,
+              cost,
+              TransactionType.REFUND,
+              `Voice turn answered in chat: ${labelOf(model)}`,
+            ),
+          ]);
+        cost = 0;
+        model = "google/gemini-3.5-flash";
+      }
       const modelType = this.pricingService.getModelConfig(model)?.type;
       if (modelType && modelType !== ModelType.TEXT) {
         res.write(
