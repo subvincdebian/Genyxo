@@ -23,6 +23,11 @@ const place = {
   openingHours: "08:00-23:00",
 };
 
+// Plain jest.Mock properties (not class methods), so assertions on them are
+// not unbound-method references; runMapsTool gets the same object as a service.
+const asService = (fake: ReturnType<typeof fakeService>) =>
+  fake as unknown as MapsService;
+
 function fakeService() {
   return {
     search: jest.fn().mockResolvedValue([place]),
@@ -36,14 +41,14 @@ function fakeService() {
       ],
       steps: ["depart Khreshchatyk"],
     }),
-  } as unknown as MapsService & { search: jest.Mock; route: jest.Mock };
+  };
 }
 
 describe("maps tools", () => {
   it("searches around the user and shows the places as a map card", async () => {
     const service = fakeService();
     const result = await runMapsTool(
-      service,
+      asService(service),
       "genyxo_maps_search",
       { query: "supermarket", radiusMeters: 900 },
       { origin, language: "uk" },
@@ -70,7 +75,7 @@ describe("maps tools", () => {
     const service = fakeService();
     service.search.mockResolvedValue([]);
     const result = await runMapsTool(
-      service,
+      asService(service),
       "genyxo_maps_search",
       { query: "aquarium" },
       { origin },
@@ -84,7 +89,7 @@ describe("maps tools", () => {
   it("plans transit as the walk to the place and says there are no timetables", async () => {
     const service = fakeService();
     const result = await runMapsTool(
-      service,
+      asService(service),
       "genyxo_maps_route",
       { toLat: 50.4497, toLng: 30.5256, toName: "Novus", mode: "transit" },
       { origin },
@@ -112,7 +117,7 @@ describe("maps tools", () => {
 
   it("rejects routes without valid coordinates", async () => {
     const result = await runMapsTool(
-      fakeService(),
+      asService(fakeService()),
       "genyxo_maps_route",
       { toLat: 200, toLng: "x", mode: "driving" },
       { origin },
@@ -124,7 +129,7 @@ describe("maps tools", () => {
     const service = fakeService();
     service.route.mockRejectedValue(new Error("No route found"));
     const result = await runMapsTool(
-      service,
+      asService(service),
       "genyxo_maps_route",
       { toLat: 50.4, toLng: 30.5, mode: "driving" },
       { origin },
@@ -134,7 +139,7 @@ describe("maps tools", () => {
 
   it("summarises map cards for later turns", async () => {
     const { markdown } = await runMapsTool(
-      fakeService(),
+      asService(fakeService()),
       "genyxo_maps_search",
       { query: "supermarket" },
       { origin },

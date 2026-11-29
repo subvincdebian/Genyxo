@@ -125,16 +125,19 @@ test("an answer that finishes elsewhere marks the chat unread and offers notific
 test("during a voice call, a map the model finds slides up on the voice stage", async ({ page }) => {
   await setup(page);
   await page.goto("/maps");
-  await page.evaluate(() => {
-    const stage = document.createElement("div");
-    stage.className = "gx-voice-stage";
-    document.body.append(stage);
-    document.documentElement.setAttribute("data-voice-mode", "");
-  });
   const peek = page.locator(".gx-voice-stage .gx-voice-map");
-  // The listener attaches on hydration; repeat the card until it is heard.
+  // The listener attaches on hydration, and VoiceStage clears data-voice-mode
+  // when it mounts without a call; repeat the call state and the card until heard.
   await expect(async () => {
-    await page.evaluate((data) => document.dispatchEvent(new CustomEvent("genyxo:map-card", { detail: { element: document.createElement("div"), data } })), card);
+    await page.evaluate((data) => {
+      if (!document.querySelector(".gx-voice-stage")) {
+        const stage = document.createElement("div");
+        stage.className = "gx-voice-stage";
+        document.body.append(stage);
+      }
+      document.documentElement.setAttribute("data-voice-mode", "");
+      document.dispatchEvent(new CustomEvent("genyxo:map-card", { detail: { element: document.createElement("div"), data } }));
+    }, card);
     await expect(peek.locator(".gx-mapcard-row", { hasText: "Novus" })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await page.evaluate(() => document.documentElement.removeAttribute("data-voice-mode"));

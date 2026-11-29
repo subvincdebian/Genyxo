@@ -75,3 +75,15 @@ export async function mockApi(
     await route.fulfill({ status: 200, json });
   });
 }
+
+/** The computed rgb() of a theme token, resolved inside the workspace shell. */
+export function tokenColor(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    (document.querySelector(".workspace-shell") ?? document.body).append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, token);
+}

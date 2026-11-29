@@ -264,7 +264,9 @@ export function ProfilePage() {
       return;
     }
     if (destination.startsWith("/")) {
-      location.assign(destination);
+      // Only same-site paths: "//host" or an encoded scheme never leaves the app.
+      const url = new URL(destination, location.origin);
+      if (url.origin === location.origin) location.assign(`${url.pathname}${url.search}${url.hash}`);
       return;
     }
     const next =

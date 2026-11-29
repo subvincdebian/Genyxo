@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { authenticate, mockApi } from "./fixtures";
+import { authenticate, mockApi, tokenColor } from "./fixtures";
 
 const categories = [
   { id: "popular", name: "Popular", description: "A collection of useful, notable plugins." },
@@ -206,7 +206,9 @@ test("light theme keeps rows legible", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("theme", "light"));
   await page.goto("/plugins");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await page.locator(".pl-row-copy strong").first().evaluate((element) => getComputedStyle(element).color)).toBe("rgb(16, 22, 20)");
+  // Row titles use the light theme's primary text token (appearance.ts foreground).
+  expect(await page.locator(".pl-row-copy strong").first().evaluate((element) => getComputedStyle(element).color)).toBe(await tokenColor(page, "--gx-text"));
+  expect(await tokenColor(page, "--gx-text")).toBe("rgb(23, 28, 26)");
   // Dark-glyph brands switch to their dark file on light tiles.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Developer tools", exact: true }).click();

@@ -123,11 +123,7 @@ import {
   recallOpenAiTools,
   runRecallTool,
 } from "./recall/recall-tools";
-import {
-  autoFailover,
-  labelOf,
-  type RouteDecision,
-} from "./routing/model-router";
+import { labelOf, type RouteDecision } from "./routing/model-router";
 import {
   maxOutputFor,
   usesTools,

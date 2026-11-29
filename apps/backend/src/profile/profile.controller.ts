@@ -132,8 +132,12 @@ export class ProfileController {
   }
   @UseGuards(AuthGuard("jwt"))
   @Get("security-history")
-  securityHistory(@Request() req, @Query("cursor") cursor?: string) {
-    if (cursor && cursor.length > 512)
+  securityHistory(@Request() req, @Query("cursor") cursor?: unknown) {
+    // A repeated ?cursor= arrives as an array; only one short string is valid.
+    if (
+      cursor !== undefined &&
+      (typeof cursor !== "string" || cursor.length > 512)
+    )
       throw new BadRequestException("Invalid history cursor");
     return this.usersService.securityHistory(req.user.id, cursor);
   }

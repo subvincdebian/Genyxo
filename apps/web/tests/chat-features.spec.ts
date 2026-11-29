@@ -234,9 +234,13 @@ test("the add menu search finds installed plugins and skills and inserts them at
   const input = page.locator("#userInput");
   await input.fill("Ship it with");
   await page.locator("#plusBtn").click();
-  await page.keyboard.type("git");
   const palette = page.locator(".gx-cp");
+  // Type only once the palette is open, and confirm only once the search has
+  // settled on GitHub (installed plugins load asynchronously).
+  await expect(palette.locator('[role="listbox"]')).toBeVisible();
+  await page.keyboard.type("git");
   await expect(palette.locator(".gx-cp-label", { hasText: "Plugins" })).toBeVisible();
+  await expect(palette.locator('[role="option"][aria-selected="true"]')).toContainText("GitHub");
   await page.keyboard.press("Enter");
   await expect(input).toHaveValue("Ship it with @GitHub ");
   await expect(page.locator(".gx-tok", { hasText: "GitHub" })).toBeVisible();
@@ -400,7 +404,10 @@ ${fence}`) });
   await page.getByRole("menuitemradio", { name: /Sulafat/ }).click();
   await expect(page.getByRole("menuitemradio", { name: /Sulafat/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".gx-voice-picker-btn")).toContainText("Sulafat");
-  expect(await page.evaluate(() => localStorage.getItem("genyxo.voice"))).toBe("Sulafat");
+  // The choice is saved with the account's interaction settings (genyxo.voice is only migrated from).
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage)
+    .filter((key) => key.startsWith("genyxo.interactions:"))
+    .map((key) => JSON.parse(localStorage.getItem(key) || "{}").voice))).toContain("Sulafat");
   await page.keyboard.press("Escape");
 
   await page.locator(".gx-voice-mute").click();

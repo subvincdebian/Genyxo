@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { authenticate, mockApi } from "./fixtures";
+import { authenticate, mockApi, tokenColor } from "./fixtures";
 
 test("composer stays compact and uses a themed scrollbar and attachment icon", async ({ page }) => {
   await authenticate(page);
@@ -19,8 +19,10 @@ test("composer stays compact and uses a themed scrollbar and attachment icon", a
   await expect(page.locator(".textarea-wrapper")).not.toHaveClass(/is-scrollable/);
   await expect(page.locator("#plusBtn")).toBeEnabled();
   // The add control uses the secondary text token and brightens on hover.
-  await expect(page.locator("#plusBtn")).toHaveCSS("color", "rgb(195, 201, 198)");
-  await expect(page.locator("#plusBtn svg")).toHaveCSS("stroke", "rgb(195, 201, 198)");
+  // The token follows the appearance settings (contrast), so compare with it rather than a fixed rgb.
+  const secondary = await tokenColor(page, "--gx-text-2");
+  await expect(page.locator("#plusBtn")).toHaveCSS("color", secondary);
+  await expect(page.locator("#plusBtn svg")).toHaveCSS("stroke", secondary);
 
   await input.fill(Array(12).fill("A longer message line").join("\n"));
   const overflowMetrics = await input.evaluate((element) => ({
@@ -94,10 +96,11 @@ test("compact composer, voice input and grouped model favorites", async ({ page 
   await expect(page.getByRole("button", { name: "Remove Gemini 3.5 Flash from favorites" })).toBeVisible();
   await page.locator('[data-mode="image"]').click();
   await expect(page.locator(".model-picker-tabs")).toHaveAttribute("data-active-mode", "image");
-  await expect(page.locator('.custom-options li[data-value="openai/dall-e-3"]')).toBeVisible();
+  // Images use the free Cloudflare catalog (FLUX first); video models are not offered yet.
+  await expect(page.locator('.custom-options li[data-value="cf/black-forest-labs/flux-2-dev"]')).toBeVisible();
   await page.locator('[data-mode="video"]').click();
   await expect(page.locator(".model-picker-tabs")).toHaveAttribute("data-active-mode", "video");
-  await expect(page.locator('.custom-options li[data-value="kling-video"]')).toBeVisible();
+  await expect(page.getByText("Video models are coming soon")).toBeVisible();
   await page.reload();
   await expect(page.locator("#userInput")).toBeEnabled();
   await page.locator("#customModelSelect").click();
