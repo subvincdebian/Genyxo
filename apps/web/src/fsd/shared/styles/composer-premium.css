@@ -8,6 +8,8 @@
 .workspace-shell img[src*="meta-icon"], .workspace-shell img[src*="qwen-icon"] { filter: invert(1); }
 [data-theme="light"] .workspace-shell img[src*="meta-icon"], [data-theme="light"] .workspace-shell img[src*="qwen-icon"] { filter: none; }
 [data-theme="light"] .workspace-shell img[src*="openai-mark"] { filter: invert(1); }
+/* White model marks (FLUX, Leonardo, Z.ai, IBM, Liquid) turn dark on a light theme. */
+[data-theme="light"] :is(.workspace-shell, .ws-dialog, .ws-menu) img:is([src*="flux-mark"], [src*="leonardo-mark"], [src*="zai-mark"], [src*="ibm-mark"], [src*="liquid-mark"]) { filter: invert(1); }
 .workspace-chat-app .current-model-name .model-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Composer palette: "+", "@" and "/" share one ChatGPT-style list.

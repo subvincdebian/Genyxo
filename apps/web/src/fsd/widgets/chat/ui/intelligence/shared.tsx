@@ -47,8 +47,17 @@ export type FactCheckResult = {
 export function modelIcon(value = "") {
   if (value === "auto") return "/images/auto-route.svg";
   if (value.includes("dall-e")) return "/images/dalle-text.png";
-  if (/flux|leonardo/.test(value)) return "/images/model-image.svg";
-  if (/mistral|glm|granite|flint|lfm|minimax|stepfun|openrouter\/free/.test(value)) return "/images/model-open.svg";
+  // Each model family shows its own mark (LobeHub Icons, MIT; Leonardo from leonardo.ai).
+  if (value.includes("black-forest-labs")) return "/images/flux-mark.svg";
+  if (value.includes("leonardo")) return "/images/leonardo-mark.png";
+  if (value.includes("mistral")) return "/images/mistral-color.svg";
+  if (value.includes("minimax")) return "/images/minimax-color.svg";
+  if (value.includes("stepfun")) return "/images/stepfun-color.svg";
+  if (/glm|zai-org/.test(value)) return "/images/zai-mark.svg";
+  if (/granite|ibm/.test(value)) return "/images/ibm-mark.svg";
+  if (/lfm|liquid/.test(value)) return "/images/liquid-mark.svg";
+  if (value.includes("gemma")) return "/images/gemma-color.svg";
+  if (/flint|openrouter\/free/.test(value)) return "/images/model-open.svg";
   if (value.includes("qwen")) return "/images/qwen-icon.svg";
   if (value.includes("llama") || value.includes("/meta/")) return "/images/meta-icon.svg";
   if (value.includes("google/") || value.includes("gemma")) return "/images/google-gemini.svg";
