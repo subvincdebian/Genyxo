@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/i18n";
 import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
 import { GenyxoOrb } from "@/shared/ui/GenyxoOrb";
 import { HomeArrow } from "./HomeArrow";
+import { ActionCard, VoiceScene, type ActionStatus } from "./HomeWorkspaceScenes";
 import {
   blockDuration, demoCopy, demoModels, fill, stepsDuration, timing, turnDuration,
   type DemoBlock, type DemoCopy, type DemoModelTab, type DemoTurn,
@@ -17,6 +18,13 @@ type LiveTurn = { key: string; turn: DemoTurn; start: number | null; stop?: numb
 type Thread = { id: string; title: string; turns: LiveTurn[]; touched: number };
 const LOGICAL_W = 1280, LOGICAL_H = 720, COMPACT_BELOW = 720;
 const AUTOPLAY_CHAT = "launch";
+type Cue = {
+  wait: (ms: number) => Promise<void>;
+  move: (target: string | Element, ms?: number) => Promise<Element>;
+  click: (target: string | Element, run?: (element: Element) => void, ms?: number) => Promise<void>;
+  type: (text: string) => Promise<void>;
+  until: (test: () => boolean, limit?: number) => Promise<void>;
+};
 
 const Svg = ({ children, size = 18 }: { children: ReactNode; size?: number }) => <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
 const Plus = () => <Svg><path d="M10 4.5v11M4.5 10h11" /></Svg>;
@@ -65,7 +73,8 @@ function Artwork() {
   </svg>;
 }
 
-function Block({ block, local, copy }: { block: DemoBlock; local: number; copy: DemoCopy }) {
+type ActionProps = { status: ActionStatus; onAction: (status: ActionStatus) => void };
+function Block({ block, local, copy, action }: { block: DemoBlock; local: number; copy: DemoCopy; action?: ActionProps }) {
   const caret = <span className="gxd-caret" aria-hidden="true" />;
   switch (block.type) {
     case "text": {
@@ -101,6 +110,8 @@ function Block({ block, local, copy }: { block: DemoBlock; local: number; copy: 
       const count = Math.min(block.items.length, Math.floor(local / 140) + 1);
       return <div className="gxd-sources">{block.items.slice(0, count).map(item => <span key={item}><i>{item.slice(0, 1)}</i>{item}</span>)}</div>;
     }
+    case "action":
+      return <ActionCard block={block} status={action?.status ?? "pending"} copy={copy} onConfirm={() => action?.onAction("running")} onCancel={() => action?.onAction("cancelled")} />;
     case "cta": {
       const part = partialText(block.text, local);
       return <div className="gxd-cta-block">
@@ -111,7 +122,7 @@ function Block({ block, local, copy }: { block: DemoBlock; local: number; copy: 
   }
 }
 
-function TurnView({ live, now, copy, models }: { live: LiveTurn; now: number; copy: DemoCopy; models: Map<string, (typeof demoModels)[number]> }) {
+function TurnView({ live, now, copy, models, action }: { live: LiveTurn; now: number; copy: DemoCopy; models: Map<string, (typeof demoModels)[number]>; action?: ActionProps }) {
   const [copied, setCopied] = useState(false);
   const { turn } = live;
   const end = live.stop ?? now;
@@ -123,7 +134,7 @@ function TurnView({ live, now, copy, models }: { live: LiveTurn; now: number; co
   let cursor = stepsDuration(turn);
   for (const [index, block] of turn.blocks.entries()) {
     if (elapsed < cursor) break;
-    blocks.push(<div className="gxd-block" key={index}><Block block={block} local={elapsed - cursor} copy={copy} /></div>);
+    blocks.push(<div className="gxd-block" key={index}><Block block={block} local={elapsed - cursor} copy={copy} action={action} /></div>);
     cursor += blockDuration(block) + timing.blockGap;
   }
   const doCopy = () => {
@@ -168,9 +179,12 @@ export function HomeWorkspaceDemo() {
   const messages = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const interacted = useRef(false);
-  const timers = useRef<number[]>([]);
   const storyMenu = useRef(false);
   const counter = useRef(0);
+  const stage = useRef<HTMLDivElement>(null);
+  const runner = useRef(0);
+  const typingRef = useRef(false);
+  const storyVoice = useRef(false);
 
   const [stored, setThreads] = useState<Thread[]>(() => copy.chats.map((chat, index) => ({ id: chat.id, title: chat.title, turns: [{ key: chat.id, turn: chat.turn, start: null }], touched: -index })));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -186,6 +200,9 @@ export function HomeWorkspaceDemo() {
   const [typing, setTyping] = useState(false);
   const [scrollable, setScrollable] = useState(false);
   const [story, setStory] = useState<string>("none");
+  const [actions, setActions] = useState<Record<string, ActionStatus>>({});
+  const [voice, setVoice] = useState<{ origin: { x: number; y: number }; closing: boolean } | null>(null);
+  const [ghost, setGhost] = useState({ x: LOGICAL_W * .72, y: LOGICAL_H * .9, on: false, press: 0 });
 
   // Scripted chats follow the page language; their replay state is kept by id.
   const threads = useMemo(() => stored.map(thread => {
@@ -234,8 +251,6 @@ export function HomeWorkspaceDemo() {
     setScrollable(element.scrollHeight > element.clientHeight + 4);
   }, [now, activeId, threads]);
 
-  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
-  const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
   const flash = useCallback((text: string) => setHint({ id: Date.now(), text }), []);
   useEffect(() => { if (!hint) return; const id = setTimeout(() => setHint(null), 2600); return () => clearTimeout(id); }, [hint]);
 
@@ -271,51 +286,171 @@ export function HomeWorkspaceDemo() {
 
   const stop = () => setThreads(current => current.map(thread => thread.id === activeId ? { ...thread, turns: thread.turns.map(live => live.stop === undefined && live.start !== null ? { ...live, stop: performance.now() } : live) } : thread));
 
-  // Autoplay once the workspace is in view: type a prompt and run the first chat.
+  /* ---------- Scenes and the ghost cursor ---------- */
+
+  const startScripted = (id: string) => {
+    const chat = copy.chats.find(item => item.id === id);
+    if (!chat) return;
+    const start = reducedMotion() ? null : performance.now();
+    setModelId(chat.turn.model);
+    setThreads(current => {
+      const target = current.find(thread => thread.id === id);
+      if (!target) return current;
+      return [{ ...target, touched: Date.now(), turns: [{ key: chat.id, turn: chat.turn, start }] }, ...current.filter(thread => thread.id !== id)];
+    });
+    setActions(current => ({ ...current, [id]: "pending" }));
+    setNow(performance.now());
+    setActiveId(id);
+    setDrawer(false);
+    setMenu(state => ({ ...state, open: false }));
+  };
+
+  const act = (id: string, status: ActionStatus) => {
+    setActions(current => ({ ...current, [id]: status }));
+    if (status === "running") window.setTimeout(() => setActions(current => current[id] === "running" ? { ...current, [id]: "done" } : current), 1700);
+  };
+
+  // Where an element sits in the workspace's own (unscaled) coordinates.
+  const locate = (element: Element | null, ax = .5, ay = .55) => {
+    const root = stage.current;
+    if (!element || !root) return null;
+    const box = root.getBoundingClientRect(), rect = element.getBoundingClientRect();
+    const ratio = box.width / root.offsetWidth || 1;
+    return { x: (rect.left - box.left + rect.width * ax) / ratio, y: (rect.top - box.top + rect.height * ay) / ratio };
+  };
+
+  const openVoice = (from?: Element | null, byStory = false) => {
+    const main = stage.current?.querySelector(".gxd-main") ?? null;
+    const point = locate(from ?? stage.current?.querySelector(".gxd-send") ?? null);
+    const base = locate(main, 0, 0);
+    storyVoice.current = byStory;
+    setMenu(state => ({ ...state, open: false }));
+    setVoice({ origin: point && base ? { x: point.x - base.x, y: point.y - base.y } : { x: 500, y: 600 }, closing: false });
+  };
+  const closeVoice = () => {
+    storyVoice.current = false;
+    setVoice(current => current && !current.closing ? { ...current, closing: true } : current);
+    window.setTimeout(() => setVoice(current => current?.closing ? null : current), 520);
+  };
+
+  // The director runs one scripted sequence at a time; a newer one (or any
+  // real interaction) cancels the previous sequence at its next step.
+  const scene = useRef({ startScripted, openVoice, closeVoice, activeRunning, setCollapsed });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { scene.current = { startScripted, openVoice, closeVoice, activeRunning, setCollapsed }; });
+  const direct = useCallback((script: (cue: Cue) => Promise<void>) => {
+    const id = ++runner.current;
+    const stopped = new Error("cancelled");
+    const alive = () => id === runner.current;
+    const wait = (ms: number) => new Promise<void>((resolve, reject) => window.setTimeout(() => alive() ? resolve() : reject(stopped), ms));
+    const find = (target: string | Element) => typeof target === "string" ? stage.current?.querySelector(target) ?? null : target;
+    let hovered: Element | null = null;
+    const hover = (element: Element | null) => { hovered?.classList.remove("is-ghost"); hovered = element; element?.classList.add("is-ghost"); };
+    const move = async (target: string | Element, ms = 820) => {
+      const element = find(target);
+      const point = locate(element);
+      if (!element || !point) throw stopped;
+      setGhost(current => ({ ...current, x: point.x, y: point.y, on: true }));
+      await wait(ms * .7);
+      hover(element);
+      await wait(ms * .3);
+      return element;
+    };
+    const click = async (target: string | Element, run?: (element: Element) => void, ms?: number) => {
+      const element = await move(target, ms);
+      setGhost(current => ({ ...current, press: current.press + 1 }));
+      await wait(170);
+      if (run) run(element); else (element as HTMLElement).click();
+      await wait(280);
+      hover(null);
+    };
+    const type = async (text: string) => {
+      typingRef.current = true; setTyping(true);
+      for (let index = 1; index <= text.length; index++) { setDraft(text.slice(0, index)); await wait(24 + (index % 5) * 7); }
+      typingRef.current = false; setTyping(false);
+    };
+    const until = async (test: () => boolean, limit = 12000) => { const end = performance.now() + limit; while (!test() && performance.now() < end) await wait(160); };
+    void script({ wait, move, click, type, until }).catch(() => {}).finally(() => {
+      hover(null);
+      if (typingRef.current) { typingRef.current = false; setTyping(false); }
+      if (alive()) setGhost(current => ({ ...current, on: false }));
+    });
+  }, []);
+
+  const cancelScene = () => { runner.current++; setGhost(current => ({ ...current, on: false })); };
+
+  // Autoplay once the workspace is in view: the ghost types a prompt and sends it.
   useEffect(() => {
     const element = host.current;
     if (!element || reducedMotion()) return;
-    let started = false;
     const observer = new IntersectionObserver(entries => {
-      if (started || !entries[0].isIntersecting || interacted.current) return;
-      started = true;
+      if (!entries[0].isIntersecting) return;
       observer.disconnect();
-      const chat = copy.chats.find(item => item.id === AUTOPLAY_CHAT)!;
-      const prompt = chat.turn.prompt;
-      later(() => { if (interacted.current) return; setTyping(true); }, 500);
-      for (let i = 1; i <= prompt.length; i++) later(() => { if (!interacted.current) setDraft(prompt.slice(0, i)); }, 700 + i * 28);
-      later(() => {
-        setTyping(false);
-        if (interacted.current) return;
-        setDraft("");
-        setModelId(chat.turn.model);
-        setThreads(current => {
-          const target = current.find(thread => thread.id === AUTOPLAY_CHAT);
-          if (!target) return current;
-          const start = performance.now();
-          return [{ ...target, touched: Date.now(), turns: [{ ...target.turns[0], start }] }, ...current.filter(thread => thread.id !== AUTOPLAY_CHAT)];
-        });
-        setNow(performance.now());
-        setActiveId(AUTOPLAY_CHAT);
-      }, 700 + prompt.length * 28 + 450);
+      if (interacted.current) return;
+      const prompt = copy.chats.find(item => item.id === AUTOPLAY_CHAT)!.turn.prompt;
+      direct(async cue => {
+        await cue.wait(450);
+        await cue.click("textarea", target => (target as HTMLTextAreaElement).focus({ preventScroll: true }), 900);
+        await cue.type(prompt);
+        await cue.click(".gxd-send", () => { setDraft(""); scene.current.startScripted(AUTOPLAY_CHAT); }, 520);
+        await cue.wait(700);
+        await cue.move(`.gxd-row[data-id="${AUTOPLAY_CHAT}"]`, 900);
+        await cue.wait(900);
+      });
     }, { threshold: .45 });
     observer.observe(element);
-    return () => { observer.disconnect(); clearTimers(); };
+    return () => observer.disconnect();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Scroll chapters from the landing timeline ("model" opens the picker).
+  // Scroll chapters from the landing timeline: each one stages its own scene.
   useEffect(() => {
     const element = host.current?.closest<HTMLElement>(".gx-workspace-frame");
     if (!element) return;
     const onStep = (event: Event) => {
       const step = (event as CustomEvent<string>).detail;
       setStory(step);
-      if (step === "model" && !interacted.current) { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); }
-      else if (storyMenu.current) { storyMenu.current = false; setMenu(state => ({ ...state, open: false })); }
+      if (step !== "model" && storyMenu.current) { storyMenu.current = false; setMenu(state => ({ ...state, open: false })); }
+      if (step !== "voice" && storyVoice.current) scene.current.closeVoice();
+      if (reducedMotion()) return;
+      if (step === "model") direct(async cue => {
+        scene.current.setCollapsed(false);
+        await cue.click(".gxd-model-pill", () => { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); });
+        await cue.wait(250);
+        await cue.move('.gxd-option[data-id="gemini-3.5-flash"]', 700);
+        await cue.move('.gxd-option[data-id="nemotron-3-ultra"]', 700);
+        await cue.click('.gxd-option[data-id="claude-sonnet-4.6"]', () => { storyMenu.current = false; setModelId("claude-sonnet-4.6"); setMenu(state => ({ ...state, open: false })); }, 700);
+        await cue.wait(400);
+      });
+      else if (step === "composer") direct(async cue => {
+        if (!stage.current?.querySelector(".gxd-thread")) {
+          await cue.click(`.gxd-row[data-id="${AUTOPLAY_CHAT}"]`, () => scene.current.startScripted(AUTOPLAY_CHAT));
+        }
+        await cue.click("textarea", target => (target as HTMLTextAreaElement).focus({ preventScroll: true }), 900);
+        await cue.until(() => !scene.current.activeRunning);
+        await cue.type(copy.followup);
+        await cue.click(".gxd-send.is-ready", undefined, 520);
+        await cue.wait(600);
+      });
+      else if (step === "voice") direct(async cue => {
+        setDraft("");
+        await cue.wait(80);
+        await cue.click(".gxd-send:not(.is-stop)", target => scene.current.openVoice(target, true), 900);
+      });
+      else if (step === "plugins") direct(async cue => {
+        scene.current.setCollapsed(false);
+        await cue.click('.gxd-row[data-id="recap"]', () => scene.current.startScripted("recap"), 900);
+        await cue.wait(400);
+        await cue.until(() => Boolean(stage.current?.querySelector(".gxd-action-confirm")));
+        await cue.wait(700);
+        await cue.move(".gxd-action-cancel", 700);
+        await cue.click(".gxd-action-confirm", undefined, 650);
+        await cue.wait(900);
+      });
+      else cancelScene();
     };
     element.addEventListener("gxdemo:step", onStep);
     return () => element.removeEventListener("gxdemo:step", onStep);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close the model menu on outside press or Escape.
   useEffect(() => {
@@ -328,11 +463,10 @@ export function HomeWorkspaceDemo() {
   }, [menu.open]);
 
   const markInteraction = () => {
-    if (interacted.current) return;
     interacted.current = true;
     storyMenu.current = false;
-    if (typing) { setTyping(false); setDraft(""); }
-    clearTimers();
+    if (typingRef.current) { typingRef.current = false; setTyping(false); setDraft(""); }
+    cancelScene();
   };
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -363,7 +497,7 @@ export function HomeWorkspaceDemo() {
     {!draft.trim() && !activeRunning && <button type="button" className="gxd-icon-btn" data-tip={copy.voice} onClick={() => flash(fill(copy.full_only, { name: copy.voice }))}><GenyxoIcon name="mic" size={17} /></button>}
     {activeRunning
       ? <button type="button" className="gxd-send is-stop" onClick={stop} aria-label={copy.stop} data-tip={copy.stop}><StopSquare /></button>
-      : <button type="button" className={`gxd-send${draft.trim() ? " is-ready" : ""}`} onClick={() => draft.trim() ? send() : flash(fill(copy.full_only, { name: copy.voice }))} aria-label={copy.send} data-tip={draft.trim() ? copy.send : copy.voice}>{draft.trim() ? <ArrowUp /> : <Waves />}</button>}
+      : <button type="button" className={`gxd-send${draft.trim() ? " is-ready" : ""}`} onClick={event => draft.trim() ? send() : openVoice(event.currentTarget)} aria-label={draft.trim() ? copy.send : copy.live.title} data-tip={draft.trim() ? copy.send : copy.live.title}>{draft.trim() ? <ArrowUp /> : <Waves />}</button>}
   </div>;
 
   const rail = collapsed && !layout.compact;
@@ -385,7 +519,7 @@ export function HomeWorkspaceDemo() {
       {visibleThreads.map(thread => {
         const live = thread.turns[thread.turns.length - 1];
         const busy = live.start !== null && live.stop === undefined && now - live.start < turnDuration(live.turn);
-        return <button type="button" key={thread.id} className={`gxd-row${thread.id === activeId ? " is-active" : ""}${busy ? " is-busy" : ""}`} onClick={() => openThread(thread.id)}>
+        return <button type="button" key={thread.id} data-id={thread.id} className={`gxd-row${thread.id === activeId ? " is-active" : ""}${busy ? " is-busy" : ""}`} onClick={() => openThread(thread.id)}>
           <span className="gxd-row-title">{thread.title}</span>
           {busy ? <span className="gxd-spinner" aria-hidden="true" /> : <span className="gxd-row-more" aria-hidden="true"><GenyxoIcon name="more" size={15} /></span>}
         </button>;
@@ -397,7 +531,7 @@ export function HomeWorkspaceDemo() {
   const scale = layout.compact ? 1 : layout.scale;
   return <div ref={host} className="gxd-host" style={{ height: layout.height * scale }}
     onPointerDownCapture={markInteraction} onKeyDownCapture={markInteraction}>
-    <div className={`gxd${layout.compact ? " is-compact" : ""}`} style={{ width: layout.width, height: layout.height, transform: scale === 1 ? undefined : `scale(${scale})` }}>
+    <div ref={stage} className={`gxd${layout.compact ? " is-compact" : ""}`} style={{ width: layout.width, height: layout.height, transform: scale === 1 ? undefined : `scale(${scale})` }}>
       {sidebar}
       {layout.compact && drawer && <button type="button" className="gxd-scrim" aria-label={copy.collapse} onClick={() => setDrawer(false)} />}
       <main className="gxd-main">
@@ -422,7 +556,7 @@ export function HomeWorkspaceDemo() {
                 {menu.tab === "video" && <p className="gxd-menu-empty">{copy.video_empty}</p>}
                 {groups.map(group => <div className="gxd-group" key={group}>
                   <span className="gxd-group-label">{group}</span>
-                  {menuModels.filter(item => item.provider === group).map(item => <button type="button" role="option" aria-selected={item.id === modelId} key={item.id} className={`gxd-option${item.id === modelId ? " is-selected" : ""}`}
+                  {menuModels.filter(item => item.provider === group).map(item => <button type="button" role="option" data-id={item.id} aria-selected={item.id === modelId} key={item.id} className={`gxd-option${item.id === modelId ? " is-selected" : ""}`}
                     onClick={() => { setModelId(item.id); setMenu(state => ({ ...state, open: false })); }}>
                     <Logo src={item.logo} mono={item.mono} size={16} /><span>{item.name}</span>{item.id === modelId && <Check />}
                   </button>)}
@@ -438,7 +572,7 @@ export function HomeWorkspaceDemo() {
 
         {active ? <>
           <div ref={messages} className="gxd-messages" data-lenis-prevent={scrollable ? "" : undefined} key={active.id}>
-            <div className="gxd-thread">{active.turns.map(live => <TurnView key={live.key} live={live} now={now} copy={copy} models={models} />)}</div>
+            <div className="gxd-thread">{active.turns.map(live => <TurnView key={live.key} live={live} now={now} copy={copy} models={models} action={{ status: actions[active.id] ?? "pending", onAction: status => act(active.id, status) }} />)}</div>
           </div>
           <div className="gxd-dock">{composer}<p className="gxd-disclaimer">{t("chat.disclaimer", "AI is smart, but not perfect. Double-check important info!")}</p></div>
         </> : <div className="gxd-welcome" key="welcome">
@@ -449,8 +583,13 @@ export function HomeWorkspaceDemo() {
           <div className="gxd-chips">{copy.chips.map(chip => <button type="button" key={chip.label} onClick={() => { setDraft(chip.prompt); input.current?.focus({ preventScroll: true }); }}><GenyxoIcon name={chip.icon} size={15} />{chip.label}</button>)}</div>
         </div>}
 
+        {voice && <VoiceScene copy={copy} closing={voice.closing} origin={voice.origin} compact={layout.compact} onEnd={() => closeVoice()} />}
         {hint && <div className="gxd-hint" key={hint.id} role="status"><span>{hint.text}</span><a href="/chat">{copy.open_chat}<HomeArrow /></a></div>}
       </main>
+      <div className={`gxd-ghost${ghost.on ? " is-on" : ""}`} style={{ transform: `translate3d(${ghost.x}px, ${ghost.y}px, 0)` }} aria-hidden="true">
+        {ghost.press > 0 && <span className="gxd-ghost-ripple" key={ghost.press} />}
+        <svg className="gxd-ghost-arrow" key={`a${ghost.press}`} width="22" height="22" viewBox="0 0 22 22"><path d="M4.2 2.6 18 11.1l-6.1 1.3-3 5.6L4.2 2.6Z" /></svg>
+      </div>
     </div>
   </div>;
 }

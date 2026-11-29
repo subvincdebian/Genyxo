@@ -16,14 +16,15 @@ export const demoModels: DemoModel[] = [
   { id: "flux-1-schnell", name: "FLUX.1 Schnell", provider: "FLUX", logo: "/images/flux-mark.svg", tab: "image", mono: true },
 ];
 
-export type DemoStep = { icon: "file" | "globe" | "code" | "image"; verb: string; target: string };
+export type DemoStep = { icon: "file" | "globe" | "code" | "image" | "mail" | "plugins"; verb: string; target: string };
 export type DemoBlock =
   | { type: "text"; text: string }
   | { type: "list"; items: string[] }
   | { type: "code"; file: string; added: number; removed: number; lines: { text: string; kind?: "add" | "del" }[] }
   | { type: "image"; caption: string }
   | { type: "sources"; items: string[] }
-  | { type: "cta"; text: string; label: string };
+  | { type: "cta"; text: string; label: string }
+  | { type: "action"; to: string[]; subject: string; body: string };
 export interface DemoTurn { prompt: string; model: string; thought: number; steps: DemoStep[]; blocks: DemoBlock[] }
 export interface DemoChat { id: string; title: string; turn: DemoTurn }
 
@@ -34,7 +35,9 @@ export interface DemoCopy {
   thinking: string; thought: string; generating: string; stop: string; send: string; add_files: string; voice: string;
   chips: { label: string; prompt: string; icon: "image" | "code" | "globe" | "sparkles" }[];
   full_only: string; open_chat: string; preview_badge: string; reply: string; reply_cta: string; copy: string; copied: string; retry: string;
-  just_now: string; chats: DemoChat[];
+  just_now: string; followup: string; chats: DemoChat[];
+  live: { title: string; listening: string; thinking: string; speaking: string; user: string; reply: string; end: string; mute: string; camera: string; screen: string };
+  action: { title: string; via: string; pending: string; running: string; done: string; cancelled: string; to: string; subject: string; confirm: string; cancel: string; sent: string; after: string; cancelled_after: string };
 }
 
 const en: DemoCopy = {
@@ -53,7 +56,18 @@ const en: DemoCopy = {
   ],
   full_only: "{name} opens in the full workspace.", open_chat: "Open chat", preview_badge: "Interactive preview",
   reply: "This is a preview of the Genyxo workspace, so {model} hasn't read your message yet. Open the chat to send it for real — your conversation, model and credits stay in one place.",
-  reply_cta: "Try it in Genyxo Chat", copy: "Copy", copied: "Copied", retry: "Regenerate", just_now: "now",
+  reply_cta: "Try it in Genyxo Chat", copy: "Copy", copied: "Copied", retry: "Regenerate", just_now: "now", followup: "Now turn it into a short Instagram caption",
+  live: {
+    title: "Gemini Live", listening: "Listening", thinking: "Thinking", speaking: "Speaking",
+    user: "Help me name our new cold brew line.",
+    reply: "How about “Slow Tide”? It sounds calm and crafted — and it hints at the long, cold steep behind every bottle.",
+    end: "End", mute: "Mute", camera: "Camera", screen: "Share screen",
+  },
+  action: {
+    title: "Send email", via: "Gmail · plugin action", pending: "Needs your confirmation", running: "Sending", done: "Sent", cancelled: "Cancelled",
+    to: "To", subject: "Subject", confirm: "Confirm and send", cancel: "Cancel", sent: "Delivered just now",
+    after: "Sent to 3 people from your Gmail. I'll flag any replies in this chat.", cancelled_after: "Okay, nothing was sent. The draft stays here if you change your mind.",
+  },
   chats: [
     { id: "launch", title: "Launch plan for a coffee brand", turn: {
       prompt: "Plan the launch of our new cold-brew line. Use the brief I attached.", model: "claude-sonnet-4.6", thought: 4,
@@ -62,6 +76,13 @@ const en: DemoCopy = {
         { type: "text", text: "Here's a four-week plan built around the tone in your brief — calm, crafted and a little playful." },
         { type: "list", items: ["Week 1 — Tease: macro shots of the brew, no product name yet.", "Week 2 — Reveal: launch film and a limited first batch.", "Week 3 — Taste: pop-up tastings in three partner cafés.", "Week 4 — Stay: subscription offer for first-batch buyers."] },
         { type: "text", text: "Want me to draft the launch film script next?" },
+      ] } },
+    { id: "recap", title: "Email the launch recap", turn: {
+      prompt: "Email the launch recap to the team from my Gmail", model: "gemini-3.5-flash", thought: 3,
+      steps: [{ icon: "plugins", verb: "Connected", target: "Gmail" }, { icon: "file", verb: "Read", target: "Launch plan for a coffee brand" }],
+      blocks: [
+        { type: "text", text: "Here's the draft. Nothing leaves your inbox until you confirm." },
+        { type: "action", to: ["maya@example.com", "leo@example.com", "team@example.com"], subject: "Slow Tide — launch plan for the next four weeks", body: "Hi team,\n\nThe cold brew launch runs in four beats: tease, reveal, taste and stay. Pop-ups go live in week three — tasting slots are in the shared calendar.\n\nThanks,\nGenyxo for Alex" },
       ] } },
     { id: "poster", title: "Aurora glass city poster", turn: {
       prompt: "Create a cinematic poster of a glass city under the aurora", model: "flux-2-dev", thought: 2,
@@ -111,7 +132,18 @@ const uk: DemoCopy = {
   ],
   full_only: "{name} відкривається в повному робочому просторі.", open_chat: "Відкрити чат", preview_badge: "Інтерактивний перегляд",
   reply: "Це попередній перегляд робочого простору Genyxo, тож {model} ще не прочитала ваше повідомлення. Відкрийте чат, щоб надіслати його по-справжньому — розмова, модель і кредити залишаться в одному місці.",
-  reply_cta: "Спробувати в Genyxo Chat", copy: "Копіювати", copied: "Скопійовано", retry: "Згенерувати ще", just_now: "щойно",
+  reply_cta: "Спробувати в Genyxo Chat", copy: "Копіювати", copied: "Скопійовано", retry: "Згенерувати ще", just_now: "щойно", followup: "Тепер зроби з цього короткий підпис для Instagram",
+  live: {
+    title: "Gemini Live", listening: "Слухає", thinking: "Думає", speaking: "Говорить",
+    user: "Допоможи назвати нашу нову лінійку колд-брю.",
+    reply: "Як щодо «Slow Tide»? Звучить спокійно й майстерно — і натякає на довге холодне настоювання в кожній пляшці.",
+    end: "Завершити", mute: "Вимкнути мікрофон", camera: "Камера", screen: "Показати екран",
+  },
+  action: {
+    title: "Надіслати лист", via: "Gmail · дія плагіна", pending: "Потрібне ваше підтвердження", running: "Надсилання", done: "Надіслано", cancelled: "Скасовано",
+    to: "Кому", subject: "Тема", confirm: "Підтвердити й надіслати", cancel: "Скасувати", sent: "Доставлено щойно",
+    after: "Надіслано 3 людям з вашого Gmail. Я позначу відповіді в цьому чаті.", cancelled_after: "Гаразд, нічого не надіслано. Чернетка лишається тут.",
+  },
   chats: [
     { id: "launch", title: "План запуску кавового бренду", turn: {
       prompt: "Сплануй запуск нашої нової лінійки колд-брю. Використай бриф, який я додав.", model: "claude-sonnet-4.6", thought: 4,
@@ -121,6 +153,13 @@ const uk: DemoCopy = {
         { type: "list", items: ["Тиждень 1 — Інтрига: макрозйомка напою, без назви продукту.", "Тиждень 2 — Розкриття: запусковий ролик і лімітована перша партія.", "Тиждень 3 — Дегустація: поп-ап у трьох кав'ярнях-партнерах.", "Тиждень 4 — Утримання: підписка для покупців першої партії."] },
         { type: "text", text: "Підготувати сценарій запускового ролика?" },
       ] } },
+    { id: "recap", title: "Лист із підсумком запуску", turn: {
+      prompt: "Надішли команді підсумок запуску з мого Gmail", model: "gemini-3.5-flash", thought: 3,
+      steps: [{ icon: "plugins", verb: "Підключив", target: "Gmail" }, { icon: "file", verb: "Прочитав", target: "План запуску кавового бренду" }],
+      blocks: [
+        { type: "text", text: "Ось чернетка. Нічого не буде надіслано, доки ви не підтвердите." },
+        { type: "action", to: ["maya@example.com", "leo@example.com", "team@example.com"], subject: "Slow Tide — план запуску на чотири тижні", body: "Привіт, команда!\n\nЗапуск колд-брю має чотири етапи: інтрига, розкриття, дегустація й утримання. Поп-апи стартують на третьому тижні — слоти дегустацій у спільному календарі.\n\nДякую,\nGenyxo для Олекса" },
+      ] } },
     { id: "poster", title: "Постер скляного міста", turn: {
       prompt: "Створи кінематографічний постер скляного міста під полярним сяйвом", model: "flux-2-dev", thought: 2,
       steps: [{ icon: "image", verb: "Скомпонував", target: "16:9 · кінематографічне світло" }],
@@ -129,7 +168,7 @@ const uk: DemoCopy = {
       prompt: "Напиши debounce-хук на TypeScript", model: "gpt-oss-120b", thought: 3,
       steps: [{ icon: "code", verb: "Змінив", target: "use-debounce.ts" }],
       blocks: [
-        { ...(en.chats[2].turn.blocks[0] as DemoBlock) },
+        { ...(en.chats.find(chat => chat.id === "hook")!.turn.blocks[0]) },
         { type: "text", text: "Таймер скидається при кожній зміні, тож значення встановлюється лише після того, як користувач перестане друкувати." },
       ] } },
     { id: "research", title: "Відкриті моделі — дайджест тижня", turn: {
@@ -159,6 +198,7 @@ export function blockDuration(block: DemoBlock) {
     case "image": return timing.image;
     case "sources": return block.items.length * 140;
     case "cta": return block.text.length * timing.charMs + 300;
+    case "action": return 900;
   }
 }
 export const stepsDuration = (turn: DemoTurn) => timing.think + turn.steps.length * timing.step;

@@ -99,12 +99,12 @@ export function HomeScrollExperience() {
           const card = root.querySelector<HTMLElement>(".gx-story-one")!;
           const chapterScale = () => Math.min(.94, (stage.clientWidth - card.offsetWidth - 28) / frame.offsetWidth);
           const shift = () => (stage.clientWidth - frame.offsetWidth * chapterScale()) / 2;
-          // Tell the live preview which chapter is on screen ("model" opens its picker).
+          // Tell the live preview which chapter is on screen; it stages a scene for each.
+          const chapters = ["model", "composer", "voice", "plugins"];
           let chapter = "none";
           const announce = () => {
             const time = scene.time(), labels = scene.labels;
-            const next = time >= labels.modelIn && time < labels.modelOut ? "model"
-              : time >= labels.composerIn && time < labels.composerOut ? "composer" : "none";
+            const next = chapters.find(name => time >= labels[`${name}In`] && time < labels[`${name}Out`]) ?? "none";
             if (next === chapter) return;
             chapter = next;
             frame.dispatchEvent(new CustomEvent("gxdemo:step", { detail: next }));
@@ -118,30 +118,29 @@ export function HomeScrollExperience() {
               scrub: .7, invalidateOnRefresh: true,
             },
           });
+          // side 1: frame slides right and the card enters from the left; -1 mirrors it.
+          const story = (card: string, side: 1 | -1, name: string, hold: number) => scene
+            .to(".gx-workspace-frame", { scale: chapterScale, x: () => side * shift(), y: -32, duration: .8, ease: "power2.inOut" })
+            .fromTo(card, { x: -48 * side, opacity: 0 }, { x: 0, opacity: 1, duration: .4, ease: "power3.out" }, "<+.25")
+            .addLabel(`${name}In`, "<")
+            .to(card, { opacity: 1, duration: hold })
+            .addLabel(`${name}Out`)
+            .to(card, { x: -42 * side, opacity: 0, duration: .3, ease: "power2.in" });
           scene.fromTo(".gx-workspace-frame", { scale: .78, y: 110, x: 0 }, {
             scale: 1.04, y: 0, x: 0, duration: .8, ease: "power2.out",
           })
-            .to(".gx-scene-heading", { autoAlpha: 0, y: -16, duration: .35, ease: "power2.in" }, .3)
-            .to(".gx-workspace-frame", { scale: chapterScale, x: shift, y: -32, duration: .8, ease: "power2.inOut" })
-            .fromTo(".gx-story-one", { x: -48, opacity: 0 }, { x: 0, opacity: 1, duration: .4, ease: "power3.out" }, "<+.25")
-            .addLabel("modelIn", "<")
-            .to(".gx-story-one", { opacity: 1, duration: .55 })
-            .addLabel("modelOut")
-            .to(".gx-story-one", { x: -42, opacity: 0, duration: .3, ease: "power2.in" })
-            .to(".gx-workspace-frame", { scale: chapterScale, x: () => -shift(), y: -32, duration: .8, ease: "power2.inOut" })
-            .fromTo(".gx-story-two", { x: 48, opacity: 0 }, { x: 0, opacity: 1, duration: .4, ease: "power3.out" }, "<+.25")
-            .addLabel("composerIn", "<")
-            .to(".gx-story-two", { opacity: 1, duration: .55 })
-            .addLabel("composerOut")
-            .to(".gx-story-two", { x: 42, opacity: 0, duration: .3, ease: "power2.in" })
-            .to(".gx-workspace-frame", { scale: 1.14, x: 0, y: -20, duration: .85, ease: "power2.inOut" });
+            .to(".gx-scene-heading", { autoAlpha: 0, y: -16, duration: .35, ease: "power2.in" }, .3);
+          story(".gx-story-one", 1, "model", .7);
+          story(".gx-story-two", -1, "composer", .8);
+          story(".gx-story-three", 1, "voice", 1);
+          story(".gx-story-four", -1, "plugins", 1.1);
+          scene.to(".gx-workspace-frame", { scale: 1.14, x: 0, y: -20, duration: .85, ease: "power2.inOut" });
         } else {
           gsap.fromTo(".gx-workspace-frame", { scale: .94, y: 35 }, {
             scale: 1, y: 0, duration: 1, ease: "power3.out",
             scrollTrigger: { trigger: ".gx-workspace-frame", start: "top 85%", toggleActions: "play reverse play reverse" },
           });
-          fadeUp(".gx-story-one", 32);
-          fadeUp(".gx-story-two", 32);
+          for (const card of [".gx-story-one", ".gx-story-two", ".gx-story-three", ".gx-story-four"]) fadeUp(card, 32);
         }
       }, root);
 

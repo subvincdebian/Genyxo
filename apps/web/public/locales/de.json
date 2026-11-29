@@ -438,7 +438,11 @@
     "all_packs": "Alle Pakete ansehen",
     "fewer_packs": "Weniger anzeigen",
     "mobile_start": "Wähle einen Einstieg",
-    "mobile_message": "Schreibe deine Nachricht"
+    "mobile_message": "Schreibe deine Nachricht",
+    "story_voice_title": "Einfach drüber reden",
+    "story_voice_body": "Wechseln Sie zur Stimme und denken Sie laut. Das Modell hört zu, antwortet und hält das Gespräch am Laufen.",
+    "story_plugins_title": "Aktionen ausführen lassen",
+    "story_plugins_body": "Verbinden Sie Plugins wie Gmail. Genyxo bereitet die Aktion vor und wartet auf Ihre Bestätigung, bevor etwas gesendet wird."
   },
   "workspace": {
     "project": "Projekt",

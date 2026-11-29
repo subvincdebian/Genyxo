@@ -420,7 +420,11 @@
     "all_packs": "View all packs",
     "fewer_packs": "Show fewer packs",
     "mobile_start": "Explore starting points",
-    "mobile_message": "Write your message"
+    "mobile_message": "Write your message",
+    "story_voice_title": "Talk it through",
+    "story_voice_body": "Switch to voice and think out loud. The model listens, answers and keeps the conversation going.",
+    "story_plugins_title": "Let it take action",
+    "story_plugins_body": "Connect plugins like Gmail. Genyxo prepares the action and waits for your confirmation before anything is sent."
   },
   "workspace": {
     "close_navigation": "Close navigation",

@@ -27,14 +27,24 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
         <div className="gx-scene-heading"><span className="gx-eyebrow">{t("landing.workspace")}</span><span className="gx-scroll-cue">{t("landing.scroll")} <HomeArrow direction="down" /></span></div>
         <div className="gx-scene-stage">
           <aside className="gx-story-card gx-story-one">
-            <span className="gx-story-index">01 / 02</span>
+            <span className="gx-story-index">01 / 04</span>
             <h3>{t("landing.about_step_1_title")}</h3>
             <p>{t("landing.about_step_1_body")}</p>
           </aside>
           <aside className="gx-story-card gx-story-two">
-            <span className="gx-story-index">02 / 02</span>
+            <span className="gx-story-index">02 / 04</span>
             <h3>{t("landing.about_step_2_title")}</h3>
             <p>{t("landing.about_step_2_body")}</p>
+          </aside>
+          <aside className="gx-story-card gx-story-three">
+            <span className="gx-story-index">03 / 04</span>
+            <h3>{t("landing.story_voice_title")}</h3>
+            <p>{t("landing.story_voice_body")}</p>
+          </aside>
+          <aside className="gx-story-card gx-story-four">
+            <span className="gx-story-index">04 / 04</span>
+            <h3>{t("landing.story_plugins_title")}</h3>
+            <p>{t("landing.story_plugins_body")}</p>
           </aside>
           <div className="gx-workspace-frame" role="region" aria-label={t("landing.preview_alt")}>
             <div className="gx-window-bar">
