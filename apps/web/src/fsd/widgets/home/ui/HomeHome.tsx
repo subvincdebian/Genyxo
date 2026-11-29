@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/i18n";
 import { useHomeMotion } from "../model/use-home-motion";
 import { HomeArrow } from "./HomeArrow";
 import { HomeModelMarquee } from "./HomeModelMarquee";
+import { HomeWorkspaceDemo } from "./HomeWorkspaceDemo";
 
 export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<Element>) => unknown; ready: boolean }) {
   const { t } = useLanguage();
@@ -35,19 +36,13 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
             <h3>{t("landing.about_step_2_title")}</h3>
             <p>{t("landing.about_step_2_body")}</p>
           </aside>
-          <a className="gx-workspace-frame" href="/chat" aria-label={t("landing.open_chat")}>
-            <div className="gx-window-bar"><span className="gx-window-dots" aria-hidden="true">● ● ●</span><span>genyxo / workspace</span><HomeArrow /></div>
-            <div className="gx-workspace-capture">
-              <img src="/images/workspace-preview.png" width="2560" height="1440" alt={t("landing.preview_alt")} loading="eager"/>
-              <span className="gx-frame-focus gx-focus-model" aria-hidden="true" />
-              <span className="gx-frame-focus gx-focus-composer" aria-hidden="true" />
+          <div className="gx-workspace-frame" role="region" aria-label={t("landing.preview_alt")}>
+            <div className="gx-window-bar">
+              <span className="gx-window-dots" aria-hidden="true">● ● ●</span>
+              <span className="gx-window-meta">genyxo / workspace<span className="gx-preview-badge">{t("landing.preview_badge", "Interactive preview")}</span></span>
+              <a className="gx-window-open" href="/chat"><span>{t("landing.open_chat")}</span><HomeArrow /></a>
             </div>
-          </a>
-          <div className="gx-mobile-chat-tour" aria-label={t("landing.preview_alt")}>
-            <div className="gx-mobile-shot gx-mobile-shot-model"><img src="/images/workspace-preview.png" width="2560" height="1440" alt="" loading="lazy"/><span>01 <strong>{t("landing.about_step_1_title")}</strong></span></div>
-            <div className="gx-mobile-shot gx-mobile-shot-start"><img src="/images/workspace-preview.png" width="2560" height="1440" alt="" loading="lazy"/><span>02 <strong>{t("landing.mobile_start")}</strong></span></div>
-            <div className="gx-mobile-shot gx-mobile-shot-message"><img src="/images/workspace-preview.png" width="2560" height="1440" alt="" loading="lazy"/><span>03 <strong>{t("landing.mobile_message")}</strong></span></div>
-            <a href="/chat" className="gx-mobile-tour-link">{t("landing.open_chat")} <HomeArrow /></a>
+            <div className="gx-workspace-capture"><HomeWorkspaceDemo /></div>
           </div>
         </div>
       </div>

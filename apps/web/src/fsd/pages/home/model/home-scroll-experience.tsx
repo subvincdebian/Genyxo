@@ -99,7 +99,18 @@ export function HomeScrollExperience() {
           const card = root.querySelector<HTMLElement>(".gx-story-one")!;
           const chapterScale = () => Math.min(.94, (stage.clientWidth - card.offsetWidth - 28) / frame.offsetWidth);
           const shift = () => (stage.clientWidth - frame.offsetWidth * chapterScale()) / 2;
+          // Tell the live preview which chapter is on screen ("model" opens its picker).
+          let chapter = "none";
+          const announce = () => {
+            const time = scene.time(), labels = scene.labels;
+            const next = time >= labels.modelIn && time < labels.modelOut ? "model"
+              : time >= labels.composerIn && time < labels.composerOut ? "composer" : "none";
+            if (next === chapter) return;
+            chapter = next;
+            frame.dispatchEvent(new CustomEvent("gxdemo:step", { detail: next }));
+          };
           const scene = gsap.timeline({
+            onUpdate: announce,
             scrollTrigger: {
               trigger: workspace, start: "top 85%",
               end: () => workspace.getBoundingClientRect().top + window.scrollY + workspace.offsetHeight
@@ -113,13 +124,17 @@ export function HomeScrollExperience() {
             .to(".gx-workspace-frame", { scale: chapterScale, x: shift, y: -32, duration: .8, ease: "power2.inOut" })
             .fromTo(".gx-story-one", { x: -48, opacity: 0 }, { x: 0, opacity: 1, duration: .4, ease: "power3.out" }, "<+.25")
             .fromTo(".gx-focus-model", { opacity: 0 }, { opacity: 1, duration: .35 }, "<")
+            .addLabel("modelIn", "<")
             .to(".gx-story-one", { opacity: 1, duration: .55 })
+            .addLabel("modelOut")
             .to(".gx-story-one", { x: -42, opacity: 0, duration: .3, ease: "power2.in" })
             .to(".gx-focus-model", { opacity: 0, duration: .2 }, "<")
             .to(".gx-workspace-frame", { scale: chapterScale, x: () => -shift(), y: -32, duration: .8, ease: "power2.inOut" })
             .fromTo(".gx-story-two", { x: 48, opacity: 0 }, { x: 0, opacity: 1, duration: .4, ease: "power3.out" }, "<+.25")
             .fromTo(".gx-focus-composer", { opacity: 0 }, { opacity: 1, duration: .35 }, "<")
+            .addLabel("composerIn", "<")
             .to(".gx-story-two", { opacity: 1, duration: .55 })
+            .addLabel("composerOut")
             .to(".gx-story-two", { x: 42, opacity: 0, duration: .3, ease: "power2.in" })
             .to(".gx-focus-composer", { opacity: 0, duration: .2 }, "<")
             .to(".gx-workspace-frame", { scale: 1.14, x: 0, y: -20, duration: .85, ease: "power2.inOut" });
@@ -153,8 +168,6 @@ export function HomeScrollExperience() {
       animateCards();
 
       const refresh = () => ScrollTrigger.refresh();
-      const preview = root.querySelector<HTMLImageElement>(".gx-workspace-frame img");
-      preview?.addEventListener("load", refresh);
       window.addEventListener("load", refresh);
       const resizeObserver = new ResizeObserver(refresh);
       const scene = root.querySelector(".gx-workspace-scene");
@@ -173,7 +186,6 @@ export function HomeScrollExperience() {
           delete card.dataset.gxRevealed;
         });
         resizeObserver.disconnect();
-        preview?.removeEventListener("load", refresh);
         window.removeEventListener("load", refresh);
         context.revert();
         if (lenis) {

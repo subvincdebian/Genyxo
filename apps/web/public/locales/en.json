@@ -420,7 +420,8 @@
     "all_packs": "View all packs",
     "fewer_packs": "Show fewer packs",
     "mobile_start": "Explore starting points",
-    "mobile_message": "Write your message"
+    "mobile_message": "Write your message",
+    "preview_badge": "Interactive preview"
   },
   "workspace": {
     "close_navigation": "Close navigation",

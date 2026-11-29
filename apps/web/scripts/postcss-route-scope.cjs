@@ -22,6 +22,7 @@ const routeStylesheets = {
     ".gx-route-policies",
   ],
   "src/fsd/shared/styles/home-premium.css": [".gx-route-home"],
+  "src/fsd/shared/styles/home-workspace-demo.css": [".gx-route-home"],
   "node_modules/lenis/dist/lenis.css": [".gx-route-home"],
   "src/fsd/shared/styles/profile.css": [
     ".gx-route-profile",
@@ -38,7 +39,7 @@ const routeStylesheets = {
   "src/fsd/shared/styles/chat.css": workspace,
   "src/fsd/pages/chat/ui/page.css": workspace,
   "src/fsd/shared/styles/workspace.css": workspace,
-  "src/fsd/shared/styles/genyxo-icons.css": workspace,
+  "src/fsd/shared/styles/genyxo-icons.css": [...workspace, ".gx-route-home"],
   "src/fsd/shared/styles/genyxo-orb.css": workspace,
   "src/fsd/shared/styles/workspace-premium.css": workspace,
   "src/fsd/shared/styles/composer-premium.css": workspace,

@@ -438,7 +438,8 @@
     "all_packs": "Усі пакети",
     "fewer_packs": "Показати менше",
     "mobile_start": "Оберіть початок",
-    "mobile_message": "Напишіть повідомлення"
+    "mobile_message": "Напишіть повідомлення",
+    "preview_badge": "Інтерактивний перегляд"
   },
   "workspace": {
     "project": "Проєкт",

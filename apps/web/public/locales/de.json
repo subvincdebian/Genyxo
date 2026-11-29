@@ -438,7 +438,8 @@
     "all_packs": "Alle Pakete ansehen",
     "fewer_packs": "Weniger anzeigen",
     "mobile_start": "Wähle einen Einstieg",
-    "mobile_message": "Schreibe deine Nachricht"
+    "mobile_message": "Schreibe deine Nachricht",
+    "preview_badge": "Interaktive Vorschau"
   },
   "workspace": {
     "project": "Projekt",
