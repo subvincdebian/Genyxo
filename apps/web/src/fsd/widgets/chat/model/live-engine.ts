@@ -63,8 +63,11 @@ type ServerMessage = {
 
 export async function startLiveSession(stream: MediaStream, session: { token: string; model: string; url: string }, hooks: LiveHooks): Promise<LiveSession> {
   const audio = new AudioContext();
-  await routeAudioOutput(audio).catch(() => {});
+  // Resume first, as the record → transcribe call does: picking the speaker on
+  // a context that is still suspended can wait indefinitely on machines
+  // without an audio device, and the call would never start.
   if (audio.state === "suspended") await audio.resume().catch(() => {});
+  await routeAudioOutput(audio).catch(() => {});
   // Served as a static file: the site CSP does not allow worklets from blob: URLs.
   await audio.audioWorklet.addModule("/worklets/genyxo-pcm.js");
 

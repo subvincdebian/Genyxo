@@ -257,8 +257,11 @@ test("a long prompt moves the buttons below the text and can expand to full heig
 
   await page.keyboard.press("Shift+Enter");
   await expect(form).toHaveClass(/is-multiline/);
-  const text = await input.boundingBox(), plus = await page.locator("#plusBtn").boundingBox();
-  expect(plus!.y).toBeGreaterThan(text!.y + text!.height - 4);
+  // The composer animates into its two-row layout; measure once it settles.
+  await expect.poll(async () => {
+    const text = await input.boundingBox(), plus = await page.locator("#plusBtn").boundingBox();
+    return plus!.y - (text!.y + text!.height - 4);
+  }).toBeGreaterThan(0);
 
   // Expand shows from the second line on and stays put while more lines arrive.
   const expand = page.locator(".gx-expand-btn");
