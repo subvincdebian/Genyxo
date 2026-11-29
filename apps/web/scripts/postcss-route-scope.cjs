@@ -40,7 +40,7 @@ const routeStylesheets = {
   "src/fsd/pages/chat/ui/page.css": workspace,
   "src/fsd/shared/styles/workspace.css": workspace,
   "src/fsd/shared/styles/genyxo-icons.css": [...workspace, ".gx-route-home"],
-  "src/fsd/shared/styles/genyxo-orb.css": workspace,
+  "src/fsd/shared/styles/genyxo-orb.css": [...workspace, ".gx-route-home"],
   "src/fsd/shared/styles/workspace-premium.css": workspace,
   "src/fsd/shared/styles/composer-premium.css": workspace,
   "src/fsd/shared/styles/motion.css": workspace,

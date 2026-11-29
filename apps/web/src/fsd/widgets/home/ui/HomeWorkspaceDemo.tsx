@@ -185,6 +185,7 @@ export function HomeWorkspaceDemo() {
   const [layout, setLayout] = useState({ compact: false, scale: 1, width: LOGICAL_W, height: LOGICAL_H });
   const [typing, setTyping] = useState(false);
   const [scrollable, setScrollable] = useState(false);
+  const [story, setStory] = useState<string>("none");
 
   // Scripted chats follow the page language; their replay state is kept by id.
   const threads = useMemo(() => stored.map(thread => {
@@ -308,6 +309,7 @@ export function HomeWorkspaceDemo() {
     if (!element) return;
     const onStep = (event: Event) => {
       const step = (event as CustomEvent<string>).detail;
+      setStory(step);
       if (step === "model" && !interacted.current) { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); }
       else if (storyMenu.current) { storyMenu.current = false; setMenu(state => ({ ...state, open: false })); }
     };
@@ -354,7 +356,7 @@ export function HomeWorkspaceDemo() {
   ];
 
   const composer = <div className={`gxd-composer${typing ? " is-typing" : ""}${draft.trim() ? " has-text" : ""}`}>
-    <span className="gx-frame-focus gx-focus-composer" aria-hidden="true" />
+    <span className={`gx-frame-focus gx-focus-composer${story === "composer" ? " is-on" : ""}`} aria-hidden="true" />
     <button type="button" className="gxd-icon-btn" data-tip={copy.add_files} onClick={() => flash(fill(copy.full_only, { name: copy.add_files }))}><Plus /></button>
     <textarea ref={input} rows={1} value={draft} placeholder={copy.placeholder} aria-label={copy.placeholder}
       onChange={event => setDraft(event.target.value)} onKeyDown={onKey} />
@@ -364,18 +366,19 @@ export function HomeWorkspaceDemo() {
       : <button type="button" className={`gxd-send${draft.trim() ? " is-ready" : ""}`} onClick={() => draft.trim() ? send() : flash(fill(copy.full_only, { name: copy.voice }))} aria-label={copy.send} data-tip={draft.trim() ? copy.send : copy.voice}>{draft.trim() ? <ArrowUp /> : <Waves />}</button>}
   </div>;
 
-  const sidebar = <aside className={`gxd-sidebar${collapsed && !layout.compact ? " is-collapsed" : ""}${layout.compact ? " is-drawer" : ""}${drawer ? " is-open" : ""}`}>
+  const rail = collapsed && !layout.compact;
+  const sidebar = <aside className={`gxd-sidebar${rail ? " is-collapsed" : ""}${layout.compact ? " is-drawer" : ""}${drawer ? " is-open" : ""}`}>
     <div className="gxd-side-head">
-      <button type="button" className="gxd-brand" onClick={() => openThread(null)}><img src="/images/logo.svg" width="22" height="22" style={{ width: 22, height: 22 }} alt="" /><span>{copy.brand}</span></button>
+      <span className="gxd-brand"><img src="/images/logo.svg" width="22" height="22" style={{ width: 22, height: 22 }} alt="" /><span>{copy.brand}</span></span>
       <div className="gxd-side-tools">
         <button type="button" className="gxd-icon-btn" data-tip={copy.search} onClick={() => setSearch(value => value === null ? "" : null)}><GenyxoIcon name="search" size={17} /></button>
-        <button type="button" className="gxd-icon-btn" data-tip={copy.collapse} onClick={() => layout.compact ? setDrawer(false) : setCollapsed(value => !value)}><GenyxoIcon name="panel" size={17} /></button>
+        <button type="button" className="gxd-icon-btn" data-tip={layout.compact ? undefined : copy.collapse} aria-label={copy.collapse} onClick={() => layout.compact ? setDrawer(false) : setCollapsed(value => !value)}><GenyxoIcon name="panel" size={17} /></button>
       </div>
     </div>
     {search !== null && <div className="gxd-side-search"><GenyxoIcon name="search" size={15} /><input autoFocus value={search} placeholder={copy.search} aria-label={copy.search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setSearch(null); }} /></div>}
     <nav className="gxd-nav">
-      <button type="button" className={`gxd-nav-item is-strong${activeId === null ? " is-active" : ""}`} onClick={() => openThread(null)}><GenyxoIcon name="new" size={18} /><span>{copy.new_chat}</span></button>
-      {nav.map(item => <button type="button" key={item.icon} className="gxd-nav-item" onClick={() => flash(fill(copy.full_only, { name: item.label }))}><GenyxoIcon name={item.icon} size={18} /><span>{item.label}</span></button>)}
+      <button type="button" className={`gxd-nav-item is-strong${activeId === null ? " is-active" : ""}`} data-tip={rail ? copy.new_chat : undefined} onClick={() => openThread(null)}><GenyxoIcon name="new" size={18} /><span>{copy.new_chat}</span></button>
+      {nav.map(item => <button type="button" key={item.icon} className="gxd-nav-item" data-tip={rail ? item.label : undefined} onClick={() => flash(fill(copy.full_only, { name: item.label }))}><GenyxoIcon name={item.icon} size={18} /><span>{item.label}</span></button>)}
     </nav>
     <div className="gxd-recent">
       <span className="gxd-section-label">{copy.recent}</span>
@@ -388,7 +391,7 @@ export function HomeWorkspaceDemo() {
         </button>;
       })}
     </div>
-    <div className="gxd-side-foot"><button type="button" className="gxd-nav-item" onClick={() => flash(fill(copy.full_only, { name: copy.menu }))}><GenyxoIcon name="menu" size={18} /><span>{copy.menu}</span></button></div>
+    <div className="gxd-side-foot"><button type="button" className="gxd-nav-item" data-tip={rail ? copy.menu : undefined} onClick={() => flash(fill(copy.full_only, { name: copy.menu }))}><GenyxoIcon name="menu" size={18} /><span>{copy.menu}</span></button></div>
   </aside>;
 
   const scale = layout.compact ? 1 : layout.scale;
@@ -399,9 +402,9 @@ export function HomeWorkspaceDemo() {
       {layout.compact && drawer && <button type="button" className="gxd-scrim" aria-label={copy.collapse} onClick={() => setDrawer(false)} />}
       <main className="gxd-main">
         <header className="gxd-top">
-          {(layout.compact || collapsed) && <button type="button" className="gxd-icon-btn" data-tip={copy.collapse} onClick={() => layout.compact ? setDrawer(true) : setCollapsed(false)}><GenyxoIcon name={layout.compact ? "menu" : "panel"} size={18} /></button>}
+          {layout.compact && <button type="button" className="gxd-icon-btn" aria-label={copy.collapse} onClick={() => setDrawer(true)}><GenyxoIcon name="menu" size={18} /></button>}
           <div className="gxd-model">
-            <span className="gx-frame-focus gx-focus-model" aria-hidden="true" />
+            <span className={`gx-frame-focus gx-focus-model${story === "model" ? " is-on" : ""}`} aria-hidden="true" />
             <button type="button" className={`gxd-model-pill${menu.open ? " is-open" : ""}`} aria-haspopup="listbox" aria-expanded={menu.open} onClick={() => { storyMenu.current = false; setMenu(state => ({ ...state, open: !state.open, query: "" })); }}>
               <span className="gxd-model-logo" key={model.id}><Logo src={model.logo} mono={model.mono} size={20} /></span>
               <span className="gxd-model-name" key={`n-${model.id}`}>{model.name}</span><Chevron open={menu.open} />

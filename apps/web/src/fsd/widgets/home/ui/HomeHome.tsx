@@ -39,7 +39,7 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
           <div className="gx-workspace-frame" role="region" aria-label={t("landing.preview_alt")}>
             <div className="gx-window-bar">
               <span className="gx-window-dots" aria-hidden="true">● ● ●</span>
-              <span className="gx-window-meta">genyxo / workspace<span className="gx-preview-badge">{t("landing.preview_badge", "Interactive preview")}</span></span>
+              <span className="gx-window-meta">genyxo / workspace</span>
               <a className="gx-window-open" href="/chat"><span>{t("landing.open_chat")}</span><HomeArrow /></a>
             </div>
             <div className="gx-workspace-capture"><HomeWorkspaceDemo /></div>

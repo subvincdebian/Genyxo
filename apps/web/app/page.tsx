@@ -3,6 +3,7 @@ import { HomePage } from "@/pages/home";
 import "@/shared/styles/style.css";
 import "@/shared/styles/home-premium.css";
 import "@/shared/styles/genyxo-icons.css";
+import "@/shared/styles/genyxo-orb.css";
 import "@/shared/styles/home-workspace-demo.css";
 import "lenis/dist/lenis.css";
 import { RouteScope } from "@/shared/ui/route-scope";
