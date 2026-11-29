@@ -6,5 +6,5 @@ export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   workers: 3,
-  use: { baseURL, ...devices["Desktop Chrome"], trace: "retain-on-failure" },
+  use: { baseURL, ...devices["Desktop Chrome"], launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] }, trace: "retain-on-failure" },
 });
