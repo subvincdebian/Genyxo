@@ -60,10 +60,19 @@ export const microphoneConstraints = (): MediaTrackConstraints => ({
   noiseSuppression: true,
   autoGainControl: true,
 });
+/**
+ * Sends a context's sound to the chosen speaker. A context already playing on
+ * that device is left alone: re-selecting it is a device change, and on a
+ * machine without audio hardware Chromium answers it by failing the renderer,
+ * which leaves the call silent.
+ */
 export async function routeAudioOutput(context: AudioContext) {
   const output = getAudioSettings().output;
   const sink = context as AudioContext & {
     setSinkId?: (id: string) => Promise<void>;
+    sinkId?: string | object;
   };
-  if (sink.setSinkId) await sink.setSinkId(output === "default" ? "" : output);
+  const target = output === "default" ? "" : output;
+  if (!sink.setSinkId || sink.sinkId === target) return;
+  await sink.setSinkId(target);
 }
