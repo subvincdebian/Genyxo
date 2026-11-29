@@ -176,8 +176,15 @@ test("add menu filters, opens sub-pages and attaches a sketch", async ({ page })
 
   await page.locator("#plusBtn").click();
   await palette.locator(".gx-cp-row", { hasText: "Draw" }).click();
-  const surface = await page.locator(".gx-sketch-canvas").boundingBox();
-  expect(surface).not.toBeNull();
+  // The sketch sheet animates in; draw only once the canvas has stopped moving.
+  const canvas = page.locator(".gx-sketch-canvas");
+  await expect(canvas).toBeVisible();
+  let surface = await canvas.boundingBox();
+  await expect.poll(async () => {
+    const previous = surface;
+    surface = await canvas.boundingBox();
+    return Boolean(previous && surface && previous.x === surface.x && previous.y === surface.y && previous.width === surface.width);
+  }).toBe(true);
   await page.mouse.move(surface!.x + 30, surface!.y + 30);
   await page.mouse.down();
   await page.mouse.move(surface!.x + 220, surface!.y + 120, { steps: 8 });
@@ -344,10 +351,17 @@ test("voice conversation detects the spoken language, answers in it and returns 
       const destination = context.createMediaStreamDestination();
       gain.connect(destination);
       oscillator.start();
-      // Speech lasts about a second from when recording starts (after the Live attempt fails).
+      // Speech lasts about 1.6 s from when recording starts (after the Live attempt
+      // fails). It is timed on the audio clock, not a wall-clock timer, so a slow
+      // CI machine that starts audio late still hears the whole phrase.
       const start = MediaRecorder.prototype.start;
+      let spoken = false;
       MediaRecorder.prototype.start = function (...args) {
-        if (gain.gain.value > 0) setTimeout(() => { gain.gain.value = 0; }, 1100);
+        if (!spoken) {
+          spoken = true;
+          gain.gain.setValueAtTime(0.6, context.currentTime);
+          gain.gain.setValueAtTime(0, context.currentTime + 1.6);
+        }
         return start.apply(this, args);
       };
       return destination.stream;
