@@ -63,17 +63,18 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
         gsap.ticker.lagSmoothing(0);
       }
 
-      // Reveals play on the way down and undo only when scrolling back above
-      // them. Undoing them when they leave the top of the screen hid the footer
-      // at the bottom of the page whenever its upper part scrolled out of view.
-      const REVEAL = "play none none reverse";
+      // Reveals replay in both directions. The footer is the exception: at the
+      // bottom of a wide window its upper part scrolls out of view and the page
+      // cannot scroll further, so undoing it on leave hid it for good.
+      const REVEAL = "play reverse play reverse";
+      const FOOTER_REVEAL = "play none none reverse";
       const context = gsap.context(() => {
-        const fadeUp = (selector: string, y = 40, stagger = 0) => {
+        const fadeUp = (selector: string, y = 40, stagger = 0, toggleActions = REVEAL) => {
           const nodes = gsap.utils.toArray<HTMLElement>(selector);
           if (!nodes.length) return;
           gsap.fromTo(nodes, { y, opacity: 0 }, {
             y: 0, opacity: 1, duration: 1, stagger, ease: "power3.out",
-            scrollTrigger: { trigger: nodes[0], start: "top 85%", toggleActions: REVEAL },
+            scrollTrigger: { trigger: nodes[0], start: "top 85%", toggleActions },
           });
         };
 
@@ -101,11 +102,11 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
           x: 0, y: 0, opacity: 1, duration: 1.05, stagger: .13, ease: "power3.out",
           scrollTrigger: { trigger: ".gx-about-flow", start: "top 85%", toggleActions: REVEAL },
         });
-        fadeUp(".gx-footer-identity, .gx-footer-nav", 35, .1);
-        fadeUp(".gx-footer-bottom", 24);
+        fadeUp(".gx-footer-identity, .gx-footer-nav", 35, .1, FOOTER_REVEAL);
+        fadeUp(".gx-footer-bottom", 24, 0, FOOTER_REVEAL);
         gsap.fromTo(".gx-footer-wordmark", { y: 50, opacity: 0 }, {
           y: 0, opacity: 1, duration: 1.2, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-footer-bottom", start: "top 95%", toggleActions: REVEAL },
+          scrollTrigger: { trigger: ".gx-footer-bottom", start: "top 95%", toggleActions: FOOTER_REVEAL },
         });
 
         if (desktop) {
