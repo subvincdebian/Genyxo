@@ -41,8 +41,8 @@
 }
 .gx-cmp-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent); opacity: .85; }
 .gx-cmp-card.is-gemini { --accent: linear-gradient(90deg, #4f8cff, #9b6dff, #ff6fae); }
-.gx-cmp-card.is-gptoss { --accent: linear-gradient(90deg, #e9f3ef, #9fb7ad); }
-.gx-cmp-card.is-nemotron { --accent: linear-gradient(90deg, #76b900, #b7f04a); }
+.gx-cmp-card.is-claude { --accent: linear-gradient(90deg, #d97757, #f0b38f); }
+.gx-cmp-card.is-gpt { --accent: linear-gradient(90deg, #e9f3ef, #9fb7ad); }
 .gx-cmp-card:nth-child(2) { --z: 46px; }
 .gx-cmp.is-dealt .gx-cmp-card { opacity: 1; transform: rotateY(calc((var(--i) - 1) * -8deg + var(--tx))) rotateX(var(--ty)) translateZ(var(--z)); }
 .gx-cmp.is-dealt .gx-cmp-card:hover { --z: 72px; border-color: #c8efd247; transition: transform .45s cubic-bezier(.2, .9, .2, 1), border-color .3s; }
@@ -54,7 +54,7 @@
 .gx-cmp-name { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
 .gx-cmp-name strong { font-size: 16px; font-weight: 620; letter-spacing: -.01em; }
 .gx-cmp-name small { color: #8fae9f; font-size: 12px; }
-.gx-cmp-free { flex: none; padding: 4px 10px; border-radius: 999px; background: #c8efd2; color: #06261f; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
+.gx-cmp-free { flex: none; padding: 4px 10px; border-radius: 999px; background: #c8efd2; color: #06261f; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gx-cmp-tag { margin: 14px 0 0; color: #7fc9b0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .gx-cmp-body { flex: 1; margin-top: 14px; }
 .gx-cmp-thought { margin: 0 0 10px; color: #8fae9f; font-size: 13px; }
@@ -68,7 +68,7 @@
 .gx-cmp-dots i { width: 7px; height: 7px; border-radius: 50%; background: #8fae9f; animation: gx-cmp-dot 1.2s ease-in-out infinite; }
 .gx-cmp-dots i:nth-child(2) { animation-delay: .15s; } .gx-cmp-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes gx-cmp-dot { 30% { transform: translateY(-5px); background: #c8efd2; } }
-.gx-cmp-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: #7fc9b0; font-size: 12px; opacity: 0; transform: translateY(6px); transition: opacity .4s, transform .4s; }
+.gx-cmp-foot { display: flex; align-items: center; gap: 8px; line-height: 1.35; margin-top: 16px; color: #7fc9b0; font-size: 12px; opacity: 0; transform: translateY(6px); transition: opacity .4s, transform .4s; }
 .gx-cmp-card.is-done .gx-cmp-foot { opacity: 1; transform: none; }
 .gx-cmp-check { width: 16px; height: 16px; border-radius: 50%; background: #c8efd2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2306261f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10.5 3.2 3L15 6.5'/%3E%3C/svg%3E") center / 11px no-repeat; }
 .gx-cmp-outro { display: flex; flex-direction: column; align-items: center; gap: 22px; margin-top: 56px; text-align: center; }

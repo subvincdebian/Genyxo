@@ -691,6 +691,26 @@ export function ChatApp({
             >
               {"\n                            "}
               <option value="auto">{"Auto"}</option>
+              {/* Paid models: credits per message, as in the backend price list. */}
+              <option value="anthropic/claude-opus-5.5" data-credits="75">{"Claude Opus 5.5"}</option>
+              <option value="anthropic/claude-fable-5.2" data-credits="150">{"Claude Fable 5.2"}</option>
+              <option value="anthropic/claude-fable-5.1" data-credits="185">{"Claude Fable 5.1"}</option>
+              <option value="anthropic/claude-fable-5" data-credits="185">{"Claude Fable 5"}</option>
+              <option value="anthropic/claude-opus-5" data-credits="95">{"Claude Opus 5"}</option>
+              <option value="anthropic/claude-sonnet-5.5" data-credits="40">{"Claude Sonnet 5.5"}</option>
+              <option value="anthropic/claude-sonnet-5" data-credits="40">{"Claude Sonnet 5"}</option>
+              <option value="anthropic/claude-haiku-5.5" data-credits="5">{"Claude Haiku 5.5"}</option>
+              <option value="openai/gpt-6.2-astra" data-credits="150">{"GPT-6.2 Astra"}</option>
+              <option value="openai/gpt-6-astra" data-credits="185">{"GPT-6 Astra"}</option>
+              <option value="openai/gpt-6.2-sol" data-credits="40">{"GPT-6.2 Sol"}</option>
+              <option value="openai/gpt-6.1-sol" data-credits="40">{"GPT-6.1 Sol"}</option>
+              <option value="openai/gpt-6-sol" data-credits="40">{"GPT-6 Sol"}</option>
+              <option value="openai/gpt-6.1-terra" data-credits="20">{"GPT-6.1 Terra"}</option>
+              <option value="openai/gpt-6-luna" data-credits="5">{"GPT-6 Luna"}</option>
+              <option value="google/gemini-4-argon" data-credits="40">{"Gemini 4 Argon"}</option>
+              <option value="google/gemini-4-carbon" data-credits="40">{"Gemini 4 Carbon"}</option>
+              <option value="google/gemini-4-neon" data-credits="60">{"Gemini 4 Neon"}</option>
+              <option value="google/gemini-4-hydrogen" data-credits="30">{"Gemini 4 Hydrogen"}</option>
               <option value="google/gemini-3.5-flash">{"Gemini 3.5 Flash"}</option>
               <option value="google/gemini-3.5-flash-lite">{"Gemini 3.5 Flash-Lite"}</option>
               <option value="google/gemini-2.5-flash">{"Gemini 2.5 Flash"}</option>

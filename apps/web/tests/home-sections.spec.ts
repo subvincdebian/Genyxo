@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test("three free models answer the same question side by side", async ({ page }) => {
+test("three top models answer the same question side by side, with their price", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".gx-sound")).toHaveCount(0);
   const section = page.locator("#compare");
@@ -17,14 +17,19 @@ test("three free models answer the same question side by side", async ({ page })
   await expect(section).toHaveClass(/is-dealt/);
   const cards = section.locator(".gx-cmp-card");
   await expect(cards).toHaveCount(3);
-  await expect(cards.locator(".gx-cmp-name strong")).toHaveText(["Gemini 3.5 Flash", "GPT-OSS 120B", "Nemotron 3 Ultra"]);
+  await expect(cards.locator(".gx-cmp-name strong")).toHaveText(["Gemini 4 Hydrogen", "Claude Opus 5.5", "GPT-6.1 Sol"]);
+  // Prices mirror the backend price list (pricing.service).
+  await expect(cards.locator(".gx-cmp-free")).toHaveText(["30 cr / msg", "75 cr / msg", "40 cr / msg"]);
   await expect(section.locator(".gx-cmp-card.is-done")).toHaveCount(3, { timeout: 15000 });
+
+  // Each card says what its model is best at once it has answered.
+  await expect(section.locator(".is-claude .gx-cmp-foot")).toContainText("Hard problems");
 
   // Another question restarts all three answers.
   await section.getByRole("tab", { name: "Debug" }).click();
   await expect(section.locator(".gx-cmp-prompt-text")).toContainText("React list", { timeout: 5000 });
   await expect(section.locator(".gx-cmp-card.is-done")).toHaveCount(3, { timeout: 15000 });
-  await expect(section.locator(".is-gptoss .gx-cmp-answer code").first()).toBeVisible();
+  await expect(section.locator(".is-gpt .gx-cmp-answer code").first()).toBeVisible();
 });
 
 test("the free section counts the free catalog", async ({ page }) => {

@@ -24,6 +24,25 @@ export const PET_MODELS: PetModel[] = [
   chat("google/gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "Gemini"),
   // Picks the model per message on the server, as in the main composer.
   chat("auto", "Auto", "Auto"),
+  chat("anthropic/claude-opus-5.5", "Claude Opus 5.5", "Claude", 75),
+  chat("anthropic/claude-fable-5.2", "Claude Fable 5.2", "Claude", 150),
+  chat("anthropic/claude-fable-5.1", "Claude Fable 5.1", "Claude", 185),
+  chat("anthropic/claude-fable-5", "Claude Fable 5", "Claude", 185),
+  chat("anthropic/claude-opus-5", "Claude Opus 5", "Claude", 95),
+  chat("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", "Claude", 40),
+  chat("anthropic/claude-sonnet-5", "Claude Sonnet 5", "Claude", 40),
+  chat("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", "Claude", 5),
+  chat("openai/gpt-6.2-astra", "GPT-6.2 Astra", "OpenAI", 150),
+  chat("openai/gpt-6-astra", "GPT-6 Astra", "OpenAI", 185),
+  chat("openai/gpt-6.2-sol", "GPT-6.2 Sol", "OpenAI", 40),
+  chat("openai/gpt-6.1-sol", "GPT-6.1 Sol", "OpenAI", 40),
+  chat("openai/gpt-6-sol", "GPT-6 Sol", "OpenAI", 40),
+  chat("openai/gpt-6.1-terra", "GPT-6.1 Terra", "OpenAI", 20),
+  chat("openai/gpt-6-luna", "GPT-6 Luna", "OpenAI", 5),
+  chat("google/gemini-4-argon", "Gemini 4 Argon", "Gemini", 40),
+  chat("google/gemini-4-carbon", "Gemini 4 Carbon", "Gemini", 40),
+  chat("google/gemini-4-neon", "Gemini 4 Neon", "Gemini", 60),
+  chat("google/gemini-4-hydrogen", "Gemini 4 Hydrogen", "Gemini", 30),
   chat("google/gemini-3.5-flash", "Gemini 3.5 Flash", "Gemini"),
   chat("google/gemini-2.5-flash", "Gemini 2.5 Flash", "Gemini"),
   chat("google/gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite", "Gemini"),
@@ -47,7 +66,7 @@ export const PET_MODELS: PetModel[] = [
   { value: "cf/black-forest-labs/flux-2-dev", label: "FLUX.2 Dev", provider: "FLUX", kind: "image", credits: 0 },
   { value: "cf/leonardo/lucid-origin", label: "Lucid Origin", provider: "Leonardo", kind: "image", credits: 0 },
 ];
-export const PROVIDER_ORDER = ["Auto", "Gemini", "OpenAI", "Qwen", "Llama", "Mistral", "MiniMax", "StepFun", "GLM", "NVIDIA Nemotron", "Gemma", "FLUX", "Leonardo"];
+export const PROVIDER_ORDER = ["Auto", "Gemini", "Claude", "OpenAI", "Qwen", "Llama", "Mistral", "MiniMax", "StepFun", "GLM", "NVIDIA Nemotron", "Gemma", "FLUX", "Leonardo"];
 export const DEFAULT_PET_MODEL = PET_MODELS[0].value;
 export const IMAGE_MODEL = "nim/black-forest-labs/flux.1-schnell";
 export const VIDEO_MODEL = "kling-video";

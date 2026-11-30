@@ -126,6 +126,28 @@ test("model families remain readable in light theme", async ({ page }) => {
   await expect(page.locator('.model-provider-options li[data-value="google/gemini-3.5-flash"]')).toHaveCSS("color", "rgb(52, 76, 77)");
 });
 
+test("paid Claude, GPT-6 and Gemini 4 models are selectable with their price", async ({ page }) => {
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto("/chat");
+  await expect(page.locator("#userInput")).toBeEnabled();
+  await page.locator("#customModelSelect").click();
+  // Claude is a real family now, not a "Soon" placeholder.
+  await expect(page.locator(".model-provider.is-soon")).toHaveCount(0);
+  await page.locator('[data-provider="Claude"]').click();
+  const opus = page.locator('.model-provider-options li[data-value="anthropic/claude-opus-5.5"]');
+  await expect(opus).toBeVisible();
+  await expect(opus.locator(".model-option-price")).toHaveText("75 cr");
+  await page.locator('[data-provider="OpenAI"]').click();
+  await expect(page.locator('.model-provider-options li[data-value="openai/gpt-6.1-sol"] .model-option-price')).toHaveText("40 cr");
+  // Free models carry no price.
+  await expect(page.locator('.model-provider-options li[data-value="groq/openai/gpt-oss-120b"] .model-option-price')).toHaveCount(0);
+  await page.locator(".model-picker-search").fill("hydrogen");
+  await expect(page.locator('.model-provider-options li[data-value="google/gemini-4-hydrogen"] .model-option-price')).toHaveText("30 cr");
+  await page.locator('.model-provider-options li[data-value="google/gemini-4-hydrogen"]').click();
+  await expect(page.locator("#modelSelect")).toHaveValue("google/gemini-4-hydrogen");
+});
+
 test("projects, alternatives, comparison and library stay connected", async ({ page }) => {
   page.on("pageerror", (error) => console.error("Chat workspace page error:", error.message));
   await authenticate(page);

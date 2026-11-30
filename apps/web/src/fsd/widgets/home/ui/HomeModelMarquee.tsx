@@ -4,9 +4,9 @@ import { useLanguage } from "@/shared/i18n";
 
 // Each family below has at least one selectable model in the current chat catalogue.
 const families = [
-  { name: "Claude", icon: "/images/claude-ai.svg", model: "anthropic/claude-opus-4.6" },
-  { name: "ChatGPT", icon: "/images/chatgpt-icon.svg", model: "openai/gpt-4o" },
-  { name: "Gemini", icon: "/images/google-gemini.svg", model: "google/gemini-2.5-flash" },
+  { name: "Claude", icon: "/images/claude-ai.svg", model: "anthropic/claude-opus-5.5" },
+  { name: "ChatGPT", icon: "/images/chatgpt-icon.svg", model: "openai/gpt-6.1-sol" },
+  { name: "Gemini", icon: "/images/google-gemini.svg", model: "google/gemini-4-hydrogen" },
   { name: "Nemotron", icon: "/images/nvidia-icon.svg", model: "nvidia/nemotron-3-ultra-550b-a55b:free" },
 ] as const;
 

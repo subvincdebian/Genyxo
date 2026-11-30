@@ -7,7 +7,8 @@ import { compareCopy, compareModels, type CompareModel } from "../model/compare-
 
 // One question, three models answering side by side. The cards deal out of a
 // stack in 3D when the section comes into view, then stream written answers
-// in each model's usual style at its own pace. Nothing is sent to a model.
+// in each model's usual style at its own pace, with its price per message
+// and what it is best at. Nothing is sent to a model.
 
 const reduced = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PROMPT_MS = 22;
@@ -21,7 +22,7 @@ function rich(text: string): ReactNode {
     : <span key={index}>{part}</span>);
 }
 
-function Card({ model, index, answer, tag, thought, elapsed, live }: { model: CompareModel; index: number; answer: string; tag: string; thought: string; elapsed: number; live: boolean }) {
+function Card({ model, index, answer, tag, best, price, thought, elapsed, live }: { model: CompareModel; index: number; answer: string; tag: string; best: string; price: string; thought: string; elapsed: number; live: boolean }) {
   const card = useRef<HTMLElement>(null);
   const local = elapsed - model.delay;
   const chars = local <= 0 ? 0 : Math.floor(local / model.charMs);
@@ -46,7 +47,7 @@ function Card({ model, index, answer, tag, thought, elapsed, live }: { model: Co
     <header className="gx-cmp-head">
       <span className="gx-cmp-logo"><img src={model.logo} width="22" height="22" style={{ width: 22, height: 22 }} className={model.mono ? "is-mono" : ""} alt="" /></span>
       <span className="gx-cmp-name"><strong>{model.name}</strong><small>{model.provider}</small></span>
-      <span className="gx-cmp-free">0 cr</span>
+      <span className="gx-cmp-free">{price}</span>
     </header>
     <p className="gx-cmp-tag">{tag}</p>
     <div className="gx-cmp-body" aria-live="polite">
@@ -54,7 +55,7 @@ function Card({ model, index, answer, tag, thought, elapsed, live }: { model: Co
       {waiting && !model.thinks ? <span className="gx-cmp-dots" aria-hidden="true"><i /><i /><i /></span>
         : <p className="gx-cmp-answer">{rich(text)}{live && !done && local > 0 && <span className="gx-cmp-caret" aria-hidden="true" />}</p>}
     </div>
-    <footer className="gx-cmp-foot" aria-hidden={!done}><span className="gx-cmp-check" />{model.name.split(" ")[0]}</footer>
+    <footer className="gx-cmp-foot" aria-hidden={!done}><span className="gx-cmp-check" />{best}</footer>
   </article>;
 }
 
@@ -111,7 +112,7 @@ export function HomeCompare() {
     <div className="gx-cmp-intro">
       <p className="gx-eyebrow">{t("landing.compare_label", "Compare models")}</p>
       <h2 id="gx-cmp-title">{t("landing.compare_title", "Ask once. Hear three different minds.")}</h2>
-      <p>{t("landing.compare_body", "The same question goes to Gemini, GPT-OSS and Nemotron. Each answers its own way — keep the one that fits and carry on chatting with it.")}</p>
+      <p>{t("landing.compare_body", "The same question goes to Gemini 4 Hydrogen, Claude Opus 5.5 and GPT-6.1 Sol. Each answers its own way — keep the one that fits and carry on chatting with it.")}</p>
     </div>
 
     <div className="gx-cmp-ask">
@@ -126,12 +127,12 @@ export function HomeCompare() {
     </div>
 
     <div className="gx-cmp-stage" key={`${lang}-${question}`}>
-      {compareModels.map((model, index) => <Card key={model.id} model={model} index={index} answer={current.answers[model.id]} tag={copy.tags[model.id]} thought={copy.thought}
+      {compareModels.map((model, index) => <Card key={model.id} model={model} index={index} answer={current.answers[model.id]} tag={copy.tags[model.id]} best={copy.best[model.id]} price={`${model.credits} ${copy.perMessage}`} thought={copy.thought}
         elapsed={start === null ? -Infinity : answering} live={live || start === null} />)}
     </div>
 
     <div className="gx-cmp-outro">
-      <p>{t("landing.compare_note", "Illustrative answers. In Genyxo you can switch models in the middle of any chat.")}</p>
+      <p>{t("landing.compare_note", "Illustrative answers in each model's style. Prices are per message, and you can switch models in the middle of any chat.")}</p>
       <a className="gx-button" href="/chat">{t("landing.compare_cta", "Compare in Genyxo")} <HomeArrow /></a>
     </div>
   </section>;

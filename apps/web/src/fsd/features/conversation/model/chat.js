@@ -3729,7 +3729,7 @@ export default function initialize(scope, context) {
       if (value.includes("llama") || value.includes("/meta/")) return "Llama";
       if (value.includes("mistral")) return "Mistral";
       if (value.includes("deepseek")) return "DeepSeek";
-      if (value.startsWith("openai/") && value !== "openai/dall-e-3") return "ChatGPT";
+      if (value.startsWith("openai/") && value !== "openai/dall-e-3") return "OpenAI";
       if (value.startsWith("google/") && !value.includes("gemma")) return "Gemini";
       if (value.startsWith("anthropic/")) return "Claude";
       if (value.startsWith("nvidia/")) return "NVIDIA Nemotron";
@@ -3739,7 +3739,7 @@ export default function initialize(scope, context) {
       return "Other models";
     };
     let expandedProvider = providerFor(native.value);
-    function renderModelLabel(container, option) {
+    function renderModelLabel(container, option, withPrice = false) {
       container.replaceChildren();
       const icon = scope.document.createElement("img");
       icon.className = "model-option-icon";
@@ -3749,6 +3749,13 @@ export default function initialize(scope, context) {
       label.className = "model-option-label";
       label.textContent = option.textContent;
       container.append(icon, label);
+      // Paid models show their price per message before they are chosen.
+      if (withPrice && option.dataset.credits) {
+        const price = scope.document.createElement("small");
+        price.className = "model-option-price";
+        price.textContent = `${option.dataset.credits} cr`;
+        container.append(price);
+      }
     }
     const autoPreferenceKey = "genyxo:auto-preference";
     const readAutoPreference = () => {
@@ -3813,7 +3820,7 @@ export default function initialize(scope, context) {
         if (!groups.has(provider)) groups.set(provider, []);
         groups.get(provider).push(opt);
       });
-      const providerOrder = ["Gemini", "OpenAI", "Qwen", "Llama", "Mistral", "MiniMax", "StepFun", "GLM", "NVIDIA Nemotron", "Gemma", "More models", "FLUX", "Leonardo", "ChatGPT", "Claude", "DALL·E", "Kling"];
+      const providerOrder = ["Gemini", "Claude", "OpenAI", "Qwen", "Llama", "Mistral", "MiniMax", "StepFun", "GLM", "NVIDIA Nemotron", "Gemma", "More models", "FLUX", "Leonardo", "DALL·E", "Kling"];
       Array.from(groups.entries()).sort((a, b) => providerOrder.indexOf(a[0]) - providerOrder.indexOf(b[0])).forEach(([provider, models]) => {
         const group = scope.document.createElement("li");
         group.className = "model-provider";
@@ -3845,7 +3852,7 @@ export default function initialize(scope, context) {
         li.setAttribute("role", "option");
         li.setAttribute("aria-selected", String(opt.selected));
         li.tabIndex = 0;
-        renderModelLabel(li, opt);
+        renderModelLabel(li, opt, true);
         const favorite = scope.document.createElement("button");
         favorite.type = "button";
         favorite.className = "model-favorite";
@@ -3860,24 +3867,6 @@ export default function initialize(scope, context) {
         group.append(heading, children);
         optionsList.appendChild(group);
       });
-      if (activeMode === "chat" && (!query || "claude anthropic".includes(query) || query.includes("claude"))) {
-        const soon = scope.document.createElement("li");
-        soon.className = "model-provider is-soon";
-        soon.setAttribute("aria-disabled", "true");
-        const heading = scope.document.createElement("div");
-        heading.className = "model-provider-heading";
-        const icon = scope.document.createElement("img");
-        icon.src = "/images/claude-ai.svg";
-        icon.alt = "";
-        const title = scope.document.createElement("span");
-        title.textContent = "Claude";
-        const badge = scope.document.createElement("small");
-        badge.className = "model-soon";
-        badge.textContent = "Soon";
-        heading.append(icon, title, badge);
-        soon.appendChild(heading);
-        optionsList.appendChild(soon);
-      }
       if (!matching.length && !optionsList.querySelector(".model-auto-row")) {
         const empty = scope.document.createElement("li");
         empty.className = "model-picker-empty";

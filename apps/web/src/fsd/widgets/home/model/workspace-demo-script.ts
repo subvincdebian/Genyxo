@@ -8,7 +8,9 @@ export interface DemoModel { id: string; name: string; provider: string; logo: s
 export const demoModels: DemoModel[] = [
   { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
   { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
-  { id: "claude-sonnet-4.6", name: "Claude Sonnet 4.6", provider: "Claude", logo: "/images/models/claude-ai.svg", tab: "chat" },
+  { id: "claude-opus-5.5", name: "Claude Opus 5.5", provider: "Claude", logo: "/images/models/claude-ai.svg", tab: "chat" },
+  { id: "gpt-6.1-sol", name: "GPT-6.1 Sol", provider: "OpenAI", logo: "/images/models/openai.svg", tab: "chat", mono: true },
+  { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
   { id: "gpt-oss-120b", name: "GPT-OSS 120B", provider: "OpenAI", logo: "/images/models/openai.svg", tab: "chat", mono: true },
   { id: "qwen-3.8", name: "Qwen 3.8", provider: "Qwen", logo: "/images/models/qwen.svg", tab: "chat", mono: true },
   { id: "nemotron-3-ultra", name: "Nemotron 3 Ultra", provider: "NVIDIA", logo: "/images/models/nvidia-nemotron.svg", tab: "chat" },
@@ -70,7 +72,7 @@ const en: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Launch plan for a coffee brand", turn: {
-      prompt: "Plan the launch of our new cold-brew line. Use the brief I attached.", model: "claude-sonnet-4.6", thought: 4,
+      prompt: "Plan the launch of our new cold-brew line. Use the brief I attached.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Read", target: "brand-brief.pdf" }, { icon: "globe", verb: "Searched", target: "cold brew launch benchmarks" }],
       blocks: [
         { type: "text", text: "Here's a four-week plan built around the tone in your brief — calm, crafted and a little playful." },
@@ -146,7 +148,7 @@ const uk: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "План запуску кавового бренду", turn: {
-      prompt: "Сплануй запуск нашої нової лінійки колд-брю. Використай бриф, який я додав.", model: "claude-sonnet-4.6", thought: 4,
+      prompt: "Сплануй запуск нашої нової лінійки колд-брю. Використай бриф, який я додав.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Прочитав", target: "brand-brief.pdf" }, { icon: "globe", verb: "Знайшов", target: "бенчмарки запусків колд-брю" }],
       blocks: [
         { type: "text", text: "Ось чотиритижневий план у тоні вашого брифу — спокійно, майстерно й трохи грайливо." },
@@ -216,7 +218,7 @@ const de: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Launchplan für eine Kaffeemarke", turn: {
-      prompt: "Plane den Launch unserer neuen Cold-Brew-Linie. Nutze das angehängte Briefing.", model: "claude-sonnet-4.6", thought: 4,
+      prompt: "Plane den Launch unserer neuen Cold-Brew-Linie. Nutze das angehängte Briefing.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Gelesen", target: "brand-brief.pdf" }, { icon: "globe", verb: "Gesucht", target: "Benchmarks für Cold-Brew-Launches" }],
       blocks: [
         { type: "text", text: "Hier ist ein Vierwochenplan im Ton deines Briefings – ruhig, handwerklich und ein wenig verspielt." },
@@ -280,7 +282,7 @@ const es: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Plan de lanzamiento para una marca de café", turn: {
-      prompt: "Planifica el lanzamiento de nuestra nueva línea de cold brew. Usa el briefing adjunto.", model: "claude-sonnet-4.6", thought: 4,
+      prompt: "Planifica el lanzamiento de nuestra nueva línea de cold brew. Usa el briefing adjunto.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Leído", target: "brand-brief.pdf" }, { icon: "globe", verb: "Buscado", target: "referencias de lanzamientos de cold brew" }],
       blocks: [
         { type: "text", text: "Aquí tienes un plan de cuatro semanas con el tono de tu briefing: sereno, artesanal y un poco juguetón." },
@@ -344,7 +346,7 @@ const fr: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Plan de lancement d’une marque de café", turn: {
-      prompt: "Planifie le lancement de notre nouvelle gamme de cold brew. Utilise le brief joint.", model: "claude-sonnet-4.6", thought: 4,
+      prompt: "Planifie le lancement de notre nouvelle gamme de cold brew. Utilise le brief joint.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Lu", target: "brand-brief.pdf" }, { icon: "globe", verb: "Recherché", target: "repères de lancements de cold brew" }],
       blocks: [
         { type: "text", text: "Voici un plan sur quatre semaines, dans le ton de votre brief : calme, artisanal et un brin joueur." },
