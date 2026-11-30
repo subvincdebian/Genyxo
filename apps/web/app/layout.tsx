@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/shared/i18n";
 import { AppearanceSync } from "@/shared/ui/AppearanceSync";
 import { InteractionSync } from "@/shared/ui/InteractionSync";
 import { DeviceIdentity } from "@/shared/ui/DeviceIdentity";
+import { SessionCookieSync } from "@/shared/ui/SessionCookieSync";
 import { NotificationSync } from "@/shared/ui/NotificationSync";
 import { PetHost } from "./pet-host";
 import "@/shared/styles/tailwind.css";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <LanguageProvider>
           <DeviceIdentity />
+          <SessionCookieSync />
           <InteractionSync />
           <AppearanceSync />
           <NotificationSync />

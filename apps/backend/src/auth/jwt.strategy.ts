@@ -1,7 +1,8 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { ConfigService } from "@nestjs/config";
-import { ExtractJwt, Strategy } from "passport-jwt";
+import { Strategy } from "passport-jwt";
+import { requestToken } from "./session-cookie";
 import { UsersService } from "../users/users.service";
 import { requestDevice } from "./device";
 
@@ -22,13 +23,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private usersService: UsersService,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromExtractors([
-        ExtractJwt.fromAuthHeaderAsBearerToken(),
-        (req: any) => {
-          const token = req?.query?.token;
-          return typeof token === "string" && token.length > 0 ? token : null;
-        },
-      ]),
+      // A real bearer or ?token= first, else the httpOnly session cookie.
+      jwtFromRequest: (req: any) => requestToken(req),
       ignoreExpiration: false,
       passReqToCallback: true,
       secretOrKey: configService.get<string>("JWT_SECRET")!,
@@ -53,9 +49,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     let sessionId: string | undefined;
     if (request) {
-      const token =
-        ExtractJwt.fromAuthHeaderAsBearerToken()(request) ||
-        request.query?.token;
+      const token = requestToken(request);
       const tracked =
         typeof token === "string"
           ? await this.usersService.trackSession(

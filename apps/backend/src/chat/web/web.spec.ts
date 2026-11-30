@@ -1,3 +1,4 @@
+import { publicGet } from "./public-fetch";
 import { deepResearch, parseQueries, pickPages } from "./deep-research";
 import { runMemoryTool } from "./memory-tools";
 import { describeWebFences, runWebTool, sourcesFence } from "./web-tools";
@@ -56,6 +57,21 @@ describe("web search service", () => {
       "not allowed",
     );
     await expect(service.read("file:///etc/passwd")).rejects.toThrow("http");
+  });
+
+  it("checks the address it connects to, so a name cannot resolve to a private IP", async () => {
+    // localhost resolves to a loopback address: the connection itself is refused.
+    await expect(
+      publicGet(new URL("http://localhost:9/"), {}, 2_000, 1_000),
+    ).rejects.toThrow("not allowed");
+    await expect(
+      publicGet(new URL("http://[::ffff:127.0.0.1]/"), {}, 2_000, 1_000),
+    ).rejects.toThrow("not allowed");
+    expect(
+      ["198.18.0.1", "192.0.0.8", "64:ff9b::7f00:1", "not-an-ip"].every(
+        isPrivateAddress,
+      ),
+    ).toBe(true);
   });
 });
 

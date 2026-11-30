@@ -4,6 +4,7 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from "@nestjs/websockets";
+import { handshakeToken } from "../auth/session-cookie";
 import { Server, Socket } from "socket.io";
 import { forwardRef, Inject, Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -54,10 +55,8 @@ export class NotificationsGateway
 
   async handleConnection(client: Socket) {
     try {
-      const rawToken =
-        client.handshake.auth?.token || client.handshake.query?.token;
-      const token = Array.isArray(rawToken) ? rawToken[0] : rawToken;
-      if (!token || typeof token !== "string") return client.disconnect();
+      const token = handshakeToken(client.handshake);
+      if (!token) return client.disconnect();
 
       const payload = await this.jwtService.verifyAsync(token, {
         secret: process.env.JWT_SECRET,

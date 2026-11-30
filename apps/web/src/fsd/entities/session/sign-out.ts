@@ -11,6 +11,12 @@ export async function signOutSession() {
       /* Local sign-out still works when the network is unavailable. */
     }
   }
+  try {
+    // Clears the httpOnly session cookie even when the session already expired.
+    await fetch("/api/auth/logout", { method: "POST", signal: AbortSignal.timeout(5000) });
+  } catch {
+    /* the cookie expires on its own */
+  }
   for (const key of [
     "authToken",
     "userName",

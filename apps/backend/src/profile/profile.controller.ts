@@ -6,6 +6,7 @@ import {
   Body,
   UseGuards,
   Request,
+  Res,
   Query,
   BadRequestException,
   ParseIntPipe,
@@ -23,6 +24,7 @@ import {
   ApiQuery,
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
+import { clearedSessionCookie } from "../auth/session-cookie";
 import { ProfileService } from "./profile.service";
 import { ChangePasswordDto } from "./dto/account-security.dto";
 import { TransactionType } from "../transactions/transaction.entity";
@@ -119,9 +121,14 @@ export class ProfileController {
 
   @UseGuards(AuthGuard("jwt"))
   @Post("logout")
-  async logout(@Request() req) {
+  async logout(
+    @Request() req,
+    @Res({ passthrough: true })
+    reply: { header(name: string, value: string): unknown },
+  ) {
     await this.usersService.revokeSession(req.user.id, req.user.sessionId);
     this.profileService.disconnectSession(req.user.sessionId);
+    reply.header("Set-Cookie", clearedSessionCookie());
     return { status: "success" };
   }
 
@@ -169,7 +176,12 @@ export class ProfileController {
 
   @UseGuards(AuthGuard("jwt"))
   @Post("logout-all")
-  logoutAll(@Request() req) {
+  logoutAll(
+    @Request() req,
+    @Res({ passthrough: true })
+    reply: { header(name: string, value: string): unknown },
+  ) {
+    reply.header("Set-Cookie", clearedSessionCookie());
     return this.profileService.revokeSessions(req.user.id);
   }
 }

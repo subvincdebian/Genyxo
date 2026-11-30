@@ -1,3 +1,4 @@
+import { sessionMarker } from "./session-cookie";
 import { Test, TestingModule } from "@nestjs/testing";
 import { AuthController } from "./auth.controller";
 
@@ -34,28 +35,44 @@ describe("AuthController", () => {
     async (provider) => {
       process.env.FRONTEND_URL = "http://localhost:3001";
       const redirect = jest.fn();
+      const header = jest.fn();
       const req = {
         user: { access_token: "valid+token&value", user: { id: 7 } },
       };
       if (provider === "google")
-        await controller.googleAuthRedirect(req, { redirect });
-      else await controller.facebookLoginCallback(req, { redirect });
+        await controller.googleAuthRedirect(req, { redirect, header });
+      else await controller.facebookLoginCallback(req, { redirect, header });
       const result = new URL(redirect.mock.calls[0][0]);
       expect(result.origin).toBe("http://localhost:3001");
       expect(result.pathname).toBe("/sign-in");
-      expect(result.hash).toBe(`#auth-token=${req.user.access_token}`);
+      // The JWT goes to the httpOnly cookie; the page only gets the marker.
+      expect(header).toHaveBeenCalledWith(
+        "Set-Cookie",
+        expect.stringContaining(
+          "gx_session=valid+token&value; Path=/; HttpOnly",
+        ),
+      );
+      expect(result.hash).toBe(`#auth-token=${sessionMarker(7)}`);
       expect(redirect.mock.calls[0][1]).toBe(302);
       expect(auth.login).not.toHaveBeenCalled();
     },
   );
   it("returns email verification to Next without claiming a successful payment", async () => {
     process.env.FRONTEND_URL = "http://localhost:3001";
-    auth.verifyEmail.mockResolvedValue({ access_token: "verified" });
+    auth.verifyEmail.mockResolvedValue({
+      access_token: "verified",
+      user: { id: 7 },
+    });
     const redirect = jest.fn();
-    await controller.verify("verification-token", { redirect });
+    const header = jest.fn();
+    await controller.verify("verification-token", { redirect, header });
+    expect(header).toHaveBeenCalledWith(
+      "Set-Cookie",
+      expect.stringContaining("gx_session=verified;"),
+    );
     expect(auth.verifyEmail).toHaveBeenCalledWith("verification-token");
     expect(redirect).toHaveBeenCalledWith(
-      "http://localhost:3001/sign-in#auth-token=verified",
+      `http://localhost:3001/sign-in#auth-token=${sessionMarker(7)}`,
       302,
     );
   });

@@ -12,6 +12,13 @@ import {
 } from "@nestjs/common";
 import { FacebookOAuthGuard, GoogleOAuthGuard } from "./guards/oauth.guard";
 import { Throttle } from "@nestjs/throttler";
+import { AuthGuard } from "@nestjs/passport";
+import {
+  clearedSessionCookie,
+  requestToken,
+  sessionCookie,
+  sessionMarker,
+} from "./session-cookie";
 import { AuthService } from "./auth.service";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { LoginDto } from "./dto/login.dto";
@@ -38,6 +45,18 @@ class ResetPasswordDto {
   @MinLength(8)
   @MaxLength(128)
   password!: string;
+}
+
+interface CookieReply {
+  header(name: string, value: string): unknown;
+}
+
+/** Puts the JWT in the httpOnly cookie; the response body carries only the marker. */
+function withSessionCookie<
+  T extends { access_token: string; user: { id: number } },
+>(reply: CookieReply, result: T): T {
+  reply.header("Set-Cookie", sessionCookie(result.access_token));
+  return { ...result, access_token: sessionMarker(result.user.id) };
 }
 
 @ApiTags("Auth")
@@ -77,12 +96,38 @@ export class AuthController {
   @ApiResponse({ status: 200, description: "JWT access token returned" })
   @ApiResponse({ status: 401, description: "Invalid credentials" })
   @Post("login")
-  async login(@Body() body: LoginDto, @Req() req) {
+  async login(
+    @Body() body: LoginDto,
+    @Req() req,
+    @Res({ passthrough: true }) reply: CookieReply,
+  ) {
     const user = await this.authService.validateUser(body.email, body.password);
     if (!user) {
       throw new UnauthorizedException("Invalid credentials");
     }
-    return this.authService.login(user, req);
+    return withSessionCookie(reply, await this.authService.login(user, req));
+  }
+
+  /**
+   * Moves a session that still keeps its JWT in browser storage (signed in
+   * before cookie sessions) into the httpOnly cookie, and returns the marker
+   * the browser keeps instead.
+   */
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @UseGuards(AuthGuard("jwt"))
+  @Post("session")
+  adoptSession(@Req() req, @Res({ passthrough: true }) reply: CookieReply) {
+    const token = requestToken(req);
+    if (!token) throw new UnauthorizedException("Unauthorized access");
+    reply.header("Set-Cookie", sessionCookie(token));
+    return { access_token: sessionMarker(req.user.id) };
+  }
+
+  /** Clears the session cookie; works without a valid session. */
+  @Post("logout")
+  logout(@Res({ passthrough: true }) reply: CookieReply) {
+    reply.header("Set-Cookie", clearedSessionCookie());
+    return { status: "success" };
   }
 
   @Throttle({ default: { limit: 3, ttl: 60000 } })
@@ -105,7 +150,10 @@ export class AuthController {
 
   @Get("verify")
   async verify(@Query("token") token: string, @Res() res) {
-    const result = await this.authService.verifyEmail(token);
+    const result = withSessionCookie(
+      res,
+      await this.authService.verifyEmail(token),
+    );
     const target = frontendUrl("/sign-in");
     target.hash = `auth-token=${result.access_token}`;
     return res.redirect(target.href, HttpStatus.FOUND);
@@ -118,7 +166,7 @@ export class AuthController {
   @Get("google/callback")
   @UseGuards(GoogleOAuthGuard)
   async googleAuthRedirect(@Req() req, @Res() res) {
-    const token = req.user.access_token;
+    const token = withSessionCookie(res, req.user).access_token;
     const target = frontendUrl("/sign-in");
     target.hash = `auth-token=${token}`;
     return res.redirect(target.href, HttpStatus.FOUND);
@@ -133,7 +181,7 @@ export class AuthController {
   async facebookLoginCallback(@Req() req, @Res() res) {
     // Both OAuth strategies return AuthService.login's token + user result.
     const target = frontendUrl("/sign-in");
-    target.hash = `auth-token=${req.user.access_token}`;
+    target.hash = `auth-token=${withSessionCookie(res, req.user).access_token}`;
     return res.redirect(target.href, HttpStatus.FOUND);
   }
 }

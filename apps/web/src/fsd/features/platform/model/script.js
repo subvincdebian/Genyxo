@@ -557,6 +557,10 @@ export default function initialize(scope, context) {
       if (logoutBtn) {
         logoutBtn.onclick = () => {
           localStorage.removeItem("authToken");
+          // Clears the httpOnly session cookie as well.
+          void scope
+            .fetch("/api/auth/logout", { method: "POST", keepalive: true })
+            .catch(() => {});
           scope.window.location.href = "index.html";
         };
       }

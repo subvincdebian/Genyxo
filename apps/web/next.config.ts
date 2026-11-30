@@ -23,6 +23,7 @@ const config: NextConfig = {
   // so it measures what visitors download.
   compress: process.env.NEXT_COMPRESS === "1",
   async headers() {
+    const production = process.env.NODE_ENV === "production";
     return [
       {
         source: "/:path*",
@@ -60,7 +61,9 @@ const config: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
-              "connect-src 'self' ws: wss: http: https:",
+              // Plain http/ws only for local development servers.
+              `connect-src 'self' wss: https:${production ? "" : " ws: http:"}`,
+              "object-src 'none'",
               // The map library renders tiles in a worker it starts from a blob.
               "worker-src 'self' blob:",
               // Card fields render inside Stripe's own frames (PCI DSS SAQ A).

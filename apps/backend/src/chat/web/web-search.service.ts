@@ -1,7 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isPrivateAddress, publicGet } from "./public-fetch";
+
+export { isPrivateAddress };
 
 export interface WebResult {
   title: string;
@@ -43,27 +44,6 @@ const decode = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 const stripTags = (html: string) => decode(html.replace(/<[^>]+>/g, " "));
-
-/** True for loopback, private, link-local and other addresses a server must never fetch for a user. */
-export function isPrivateAddress(address: string) {
-  if (isIP(address) === 6) {
-    const value = address.toLowerCase();
-    if (value === "::1" || value === "::") return true;
-    if (value.startsWith("::ffff:")) return isPrivateAddress(value.slice(7));
-    return /^(fc|fd|fe8|fe9|fea|feb)/.test(value);
-  }
-  const [a, b] = address.split(".").map(Number);
-  return (
-    a === 10 ||
-    a === 127 ||
-    a === 0 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    a >= 224
-  );
-}
 
 /** Readable text of an HTML page: the article or main part when there is one. */
 export function htmlToText(html: string) {
@@ -291,35 +271,30 @@ export class WebSearchService {
   private async readDirect(rawUrl: string, max: number): Promise<WebPage> {
     let url = new URL(rawUrl);
     for (let hop = 0; hop < 4; hop++) {
-      if (url.protocol !== "http:" && url.protocol !== "https:")
-        throw new Error("Only http and https pages can be read");
-      const host = url.hostname.replace(/^\[|\]$/g, "");
-      const addresses = isIP(host)
-        ? [host]
-        : (await lookup(host, { all: true })).map((entry) => entry.address);
-      if (!addresses.length || addresses.some(isPrivateAddress))
-        throw new Error("This address is not allowed");
-      const response = await fetch(url, {
-        redirect: "manual",
-        headers: {
+      // publicGet checks the address the socket actually connects to.
+      const response = await publicGet(
+        url,
+        {
           "User-Agent": BROWSER_UA,
           Accept: "text/html,application/xhtml+xml,text/plain;q=0.8",
         },
-        signal: AbortSignal.timeout(12_000),
-      });
+        12_000,
+        PAGE_LIMIT,
+      );
       if (
         response.status >= 300 &&
         response.status < 400 &&
-        response.headers.get("location")
+        response.location
       ) {
-        url = new URL(response.headers.get("location")!, url);
+        url = new URL(response.location, url);
         continue;
       }
-      if (!response.ok) throw new Error(`The page answered ${response.status}`);
-      const type = response.headers.get("content-type") || "";
+      if (response.status < 200 || response.status >= 300)
+        throw new Error(`The page answered ${response.status}`);
+      const type = response.contentType;
       if (!/html|text\/plain|xml/.test(type))
         throw new Error("Not a readable page");
-      const raw = (await response.text()).slice(0, PAGE_LIMIT);
+      const raw = response.body;
       const { title, text } = /html|xml/.test(type)
         ? htmlToText(raw)
         : { title: url.hostname, text: raw };
