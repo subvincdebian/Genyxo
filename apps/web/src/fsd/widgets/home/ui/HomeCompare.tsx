@@ -112,7 +112,7 @@ export function HomeCompare() {
     <div className="gx-cmp-intro">
       <p className="gx-eyebrow">{t("landing.compare_label", "Compare models")}</p>
       <h2 id="gx-cmp-title">{t("landing.compare_title", "Ask once. Hear three different minds.")}</h2>
-      <p>{t("landing.compare_body", "The same question goes to Gemini 4 Hydrogen, Claude Opus 5.5 and GPT-6.1 Sol. Each answers its own way — keep the one that fits and carry on chatting with it.")}</p>
+      <p>{t("landing.compare_body", "The same question goes to Gemini 4 Hydrogen, Claude Opus 5.5 and GPT-6.1 Sol. Each answers its own way - keep the one that fits and carry on chatting with it.")}</p>
     </div>
 
     <div className="gx-cmp-ask">

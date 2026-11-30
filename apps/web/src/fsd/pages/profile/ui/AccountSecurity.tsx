@@ -281,7 +281,7 @@ export function AccountSecurity({
                     >
                       {sessions.data?.filter(
                         (session) => !dismissed.includes(session.id),
-                      ).length ?? "—"}
+                      ).length ?? "-"}
                       <WorkspaceIcon name="chevron" size={16} />
                     </Action>
                   </Row>

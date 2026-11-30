@@ -4,7 +4,7 @@ export const metadata: Metadata = {
   keywords: "AI chat, AI models, Genyxo workspace",
   openGraph: {
     type: "website",
-    title: "Genyxo Chat — Your AI workspace",
+    title: "Genyxo Chat - Your AI workspace",
     description: "Choose a model and work in one AI chat with one credit balance.",
     url: "https://genyxo.com/chat",
     siteName: "Genyxo",
@@ -18,11 +18,11 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Genyxo Chat — Your AI workspace",
+    title: "Genyxo Chat - Your AI workspace",
     description: "Choose a model and work in one AI chat with one credit balance.",
     images: ["https://genyxo.com/images/mainbanner2.png"],
   },
-  title: "Genyxo Chat — Your AI workspace",
+  title: "Genyxo Chat - Your AI workspace",
   description:
     "Choose a model and work in one AI chat with one credit balance.",
   robots: { index: true, follow: true },

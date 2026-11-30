@@ -1,10 +1,10 @@
 // Public identity of the site for metadata, sitemaps and structured data.
 export const SITE_URL = "https://genyxo.com";
 export const SITE_NAME = "Genyxo";
-export const SITE_TITLE = "Genyxo — Gemini, GPT-OSS and 30 free AI models in one chat";
+export const SITE_TITLE = "Genyxo - Gemini, Claude and 30 free AI models in one chat";
 export const SITE_DESCRIPTION =
-  "Chat with Gemini, GPT-OSS, Llama, Mistral, Nemotron and more in one AI workspace. 30 models are free to use; one credit balance covers the rest.";
-export const SITE_IMAGE = { url: "/images/mainbanner2.png", width: 1200, height: 630, alt: "Genyxo — different AI models, one place to work" };
+  "Chat with Gemini, Claude, GPT, Llama, Mistral, Nemotron and more in one AI workspace. 30 models are free to use; one credit balance covers the rest.";
+export const SITE_IMAGE = { url: "/images/mainbanner2.png", width: 1200, height: 630, alt: "Genyxo - different AI models, one place to work" };
 /** Interface languages (the page language is chosen in the browser). */
 export const SITE_LANGUAGES = ["en", "uk", "de", "es", "fr"] as const;
 

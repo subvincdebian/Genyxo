@@ -76,7 +76,7 @@ export function AccountDropdown({
           size={40}
         />
         <div>
-          <strong>{profile?.name || "—"}</strong>
+          <strong>{profile?.name || "-"}</strong>
           <small>{profile?.email || ""}</small>
         </div>
       </div>

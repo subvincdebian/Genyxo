@@ -383,7 +383,7 @@ test("voice conversation detects the spoken language, answers in it and returns 
   await workspace(page, async (route) => {
     streamed = route.request().postDataJSON();
     sent = String(streamed.message);
-    await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse(`Genyxo — це робочий простір для всіх моделей. Він працює на одному балансі кредитів.
+    await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse(`Genyxo - це робочий простір для всіх моделей. Він працює на одному балансі кредитів.
 
 ${fence}python file=hello.py
 print("hi")

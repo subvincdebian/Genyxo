@@ -40,7 +40,7 @@ function PageShell({ id, loading, error, retry, children }: { id: string; loadin
 /** The status line under a plugin's name. */
 function statusText(plugin: CatalogPlugin, l: (key: string, fallback: string) => string) {
   if (plugin.status === "connected") return plugin.connection?.account ? `${l("connectedAs", "Connected as")} ${plugin.connection.account}` : l("statusConnected", "Connected");
-  if (plugin.status === "expired") return l("statusExpired", "Access expired — reconnect");
+  if (plugin.status === "expired") return l("statusExpired", "Access expired - reconnect");
   if (plugin.status === "unavailable") return l("noApi", "No public API");
   if (plugin.status === "unconfigured") return l("notConfigured", "Not configured");
   return "";
@@ -187,7 +187,7 @@ export function WorkspacePluginSettingsPage({ id }: { id: string }) {
       [l("privacyPolicy", "Privacy Policy"), <Link key="p" href="/policies/privacy-policy">{l("viewPrivacy", "View privacy policy")}</Link>],
       [l("termsOfUse", "Terms of use"), <Link key="t" href="/policies/terms-of-service">{l("viewTerms", "View terms and conditions")}</Link>],
       [l("authSupported", "Authorization is supported"), plugin.authorization],
-      [l("authUsed", "Authorization used"), installed ? plugin.authorization : "—"],
+      [l("authUsed", "Authorization used"), installed ? plugin.authorization : "-"],
     ];
     const tools = plugin.connection?.tools || [];
     return <section className="wp-page pl-page pl-settings" aria-labelledby="pl-settings-title">
@@ -212,7 +212,7 @@ export function WorkspacePluginSettingsPage({ id }: { id: string }) {
 
       {installed && <section className="pl-detail-section" aria-labelledby="pl-accounts"><h2 id="pl-accounts">{l("connectedAccounts", "Connected accounts")}</h2>
         <div className="pl-card pl-accounts">
-          <div className="pl-account"><span className="pl-avatar" aria-hidden="true">{(plugin.connection?.account || plugin.name).slice(0, 1).toUpperCase()}</span><span className="pl-row-copy"><strong>{plugin.connection?.account || l("statusConnected", "Connected")}</strong><span>{plugin.status === "expired" ? l("statusExpired", "Access expired — reconnect") : l("primary", "Primary")}</span></span>
+          <div className="pl-account"><span className="pl-avatar" aria-hidden="true">{(plugin.connection?.account || plugin.name).slice(0, 1).toUpperCase()}</span><span className="pl-row-copy"><strong>{plugin.connection?.account || l("statusConnected", "Connected")}</strong><span>{plugin.status === "expired" ? l("statusExpired", "Access expired - reconnect") : l("primary", "Primary")}</span></span>
             <WorkspaceTooltip label={l("accountActions", "Account actions")} side="bottom"><button className="pl-icon" aria-label={l("accountActions", "Account actions")} aria-haspopup="menu" onClick={(event) => setAccountMenu(accountMenu ? null : event.currentTarget)}><WorkspaceIcon name="more" /></button></WorkspaceTooltip>
           </div>
           {(plugin.auth.type === "oauth" || plugin.auth.type === "mcp" && !plugin.auth.open || plugin.auth.type === "token") && <button className="pl-account-add" onClick={() => void actions.connect(plugin)}><WorkspaceIcon name="plus" size={18} />{l("reconnectAccount", "Reconnect or switch account")}</button>}

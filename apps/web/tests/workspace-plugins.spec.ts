@@ -231,7 +231,7 @@ test("a proposed email is a confirm card that sends only after Confirm", async (
     }
     if (path.startsWith("/integrations/actions/")) {
       calls.push(`${route.request().method()} ${path}`);
-      await route.fulfill({ json: { id: card.id, status: "done", result: { summary: "Send email — done", url: "https://mail.google.com/mail/u/0/#sent/m1" } } });
+      await route.fulfill({ json: { id: card.id, status: "done", result: { summary: "Send email - done", url: "https://mail.google.com/mail/u/0/#sent/m1" } } });
       return true;
     }
     return false;

@@ -12,11 +12,11 @@ import { RouteScope } from "@/shared/ui/route-scope";
 
 import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 // Title and description target what people search for: free AI chat, and
-// Gemini / GPT-OSS / other models in one place.
+// Gemini / Claude / GPT / other models in one place.
 export const metadata: Metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
-  keywords: ["AI chat", "free AI chat", "all AI models in one place", "Gemini", "GPT-OSS", "Llama", "Mistral", "Nemotron", "Qwen", "AI image generator", "AI voice chat", "Genyxo"],
+  keywords: ["AI chat", "free AI chat", "all AI models in one place", "Gemini", "Claude", "GPT", "Llama", "Mistral", "Nemotron", "Qwen", "AI image generator", "AI voice chat", "Genyxo"],
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
   openGraph: { type: "website", url: "/", siteName: SITE_NAME, title: SITE_TITLE, description: SITE_DESCRIPTION, images: [SITE_IMAGE] },

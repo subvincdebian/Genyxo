@@ -86,7 +86,7 @@ export function AccountOverview({
             {usage.data ? (
               <AnimatedNumber value={usage.data.totalCredits} locale={lang} />
             ) : (
-              "—"
+              "-"
             )}
             <WorkspaceIcon name="chevron" size={17} />
           </strong>
@@ -97,7 +97,7 @@ export function AccountOverview({
             {usage.data ? (
               <AnimatedNumber value={usage.data.requests} locale={lang} />
             ) : (
-              "—"
+              "-"
             )}
             <WorkspaceIcon name="chevron" size={17} />
           </strong>
@@ -107,7 +107,7 @@ export function AccountOverview({
         <div className={styles.group}>
           <Row title={text("name", "Display name")}>
             <span className={styles.editableValue}>
-              {account.name || "—"}
+              {account.name || "-"}
               <WorkspaceTooltip
                 label={text("edit_name", "Edit name")}
                 side="bottom"

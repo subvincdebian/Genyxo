@@ -3,7 +3,7 @@ import { SITE_DESCRIPTION, SITE_NAME } from "@/shared/config/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} — AI workspace`,
+    name: `${SITE_NAME} - AI workspace`,
     short_name: SITE_NAME,
     description: SITE_DESCRIPTION,
     start_url: "/chat",

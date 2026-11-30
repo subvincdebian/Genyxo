@@ -57,12 +57,12 @@ const en: DemoCopy = {
     { label: "Make a plan", prompt: "Plan a product launch in four weeks", icon: "sparkles" },
   ],
   full_only: "{name} opens in the full workspace.", open_chat: "Open chat", preview_badge: "Interactive preview",
-  reply: "This is a preview of the Genyxo workspace, so {model} hasn't read your message yet. Open the chat to send it for real — your conversation, model and credits stay in one place.",
+  reply: "This is a preview of the Genyxo workspace, so {model} hasn't read your message yet. Open the chat to send it for real - your conversation, model and credits stay in one place.",
   reply_cta: "Try it in Genyxo Chat", copy: "Copy", copied: "Copied", retry: "Regenerate", just_now: "now", followup: "Now turn it into a short Instagram caption",
   live: {
     title: "Gemini Live", listening: "Listening", thinking: "Thinking", speaking: "Speaking",
     user: "Help me name our new cold brew line.",
-    reply: "How about “Slow Tide”? It sounds calm and crafted — and it hints at the long, cold steep behind every bottle.",
+    reply: "How about “Slow Tide”? It sounds calm and crafted - and it hints at the long, cold steep behind every bottle.",
     end: "End", mute: "Mute", camera: "Camera", screen: "Share screen",
   },
   action: {
@@ -75,8 +75,8 @@ const en: DemoCopy = {
       prompt: "Plan the launch of our new cold-brew line. Use the brief I attached.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Read", target: "brand-brief.pdf" }, { icon: "globe", verb: "Searched", target: "cold brew launch benchmarks" }],
       blocks: [
-        { type: "text", text: "Here's a four-week plan built around the tone in your brief — calm, crafted and a little playful." },
-        { type: "list", items: ["Week 1 — Tease: macro shots of the brew, no product name yet.", "Week 2 — Reveal: launch film and a limited first batch.", "Week 3 — Taste: pop-up tastings in three partner cafés.", "Week 4 — Stay: subscription offer for first-batch buyers."] },
+        { type: "text", text: "Here's a four-week plan built around the tone in your brief - calm, crafted and a little playful." },
+        { type: "list", items: ["Week 1 - Tease: macro shots of the brew, no product name yet.", "Week 2 - Reveal: launch film and a limited first batch.", "Week 3 - Taste: pop-up tastings in three partner cafés.", "Week 4 - Stay: subscription offer for first-batch buyers."] },
         { type: "text", text: "Want me to draft the launch film script next?" },
       ] } },
     { id: "recap", title: "Email the launch recap", turn: {
@@ -84,7 +84,7 @@ const en: DemoCopy = {
       steps: [{ icon: "plugins", verb: "Connected", target: "Gmail" }, { icon: "file", verb: "Read", target: "Launch plan for a coffee brand" }],
       blocks: [
         { type: "text", text: "Here's the draft. Nothing leaves your inbox until you confirm." },
-        { type: "action", to: ["maya@example.com", "leo@example.com", "team@example.com"], subject: "Slow Tide — launch plan for the next four weeks", body: "Hi team,\n\nThe cold brew launch runs in four beats: tease, reveal, taste and stay. Pop-ups go live in week three — tasting slots are in the shared calendar.\n\nThanks,\nGenyxo for Alex" },
+        { type: "action", to: ["maya@example.com", "leo@example.com", "team@example.com"], subject: "Slow Tide - launch plan for the next four weeks", body: "Hi team,\n\nThe cold brew launch runs in four beats: tease, reveal, taste and stay. Pop-ups go live in week three - tasting slots are in the shared calendar.\n\nThanks,\nGenyxo for Alex" },
       ] } },
     { id: "poster", title: "Aurora glass city poster", turn: {
       prompt: "Create a cinematic poster of a glass city under the aurora", model: "flux-2-dev", thought: 2,
@@ -106,7 +106,7 @@ const en: DemoCopy = {
         ] },
         { text: "The timer resets on every change, so the value settles only after the user stops typing.", type: "text" },
       ] } },
-    { id: "research", title: "Open models — weekly digest", turn: {
+    { id: "research", title: "Open models - weekly digest", turn: {
       prompt: "Summarise this week's news about open models", model: "gemini-3.5-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Searched", target: "open model releases this week" }, { icon: "globe", verb: "Read", target: "4 sources" }],
       blocks: [
@@ -133,12 +133,12 @@ const uk: DemoCopy = {
     { label: "Скласти план", prompt: "Сплануй запуск продукту за чотири тижні", icon: "sparkles" },
   ],
   full_only: "{name} відкривається в повному робочому просторі.", open_chat: "Відкрити чат", preview_badge: "Інтерактивний перегляд",
-  reply: "Це попередній перегляд робочого простору Genyxo, тож {model} ще не прочитала ваше повідомлення. Відкрийте чат, щоб надіслати його по-справжньому — розмова, модель і кредити залишаться в одному місці.",
+  reply: "Це попередній перегляд робочого простору Genyxo, тож {model} ще не прочитала ваше повідомлення. Відкрийте чат, щоб надіслати його по-справжньому - розмова, модель і кредити залишаться в одному місці.",
   reply_cta: "Спробувати в Genyxo Chat", copy: "Копіювати", copied: "Скопійовано", retry: "Згенерувати ще", just_now: "щойно", followup: "Тепер зроби з цього короткий підпис для Instagram",
   live: {
     title: "Gemini Live", listening: "Слухає", thinking: "Думає", speaking: "Говорить",
     user: "Допоможи назвати нашу нову лінійку колд-брю.",
-    reply: "Як щодо «Slow Tide»? Звучить спокійно й майстерно — і натякає на довге холодне настоювання в кожній пляшці.",
+    reply: "Як щодо «Slow Tide»? Звучить спокійно й майстерно - і натякає на довге холодне настоювання в кожній пляшці.",
     end: "Завершити", mute: "Вимкнути мікрофон", camera: "Камера", screen: "Показати екран",
   },
   action: {
@@ -151,8 +151,8 @@ const uk: DemoCopy = {
       prompt: "Сплануй запуск нашої нової лінійки колд-брю. Використай бриф, який я додав.", model: "claude-opus-5.5", thought: 4,
       steps: [{ icon: "file", verb: "Прочитав", target: "brand-brief.pdf" }, { icon: "globe", verb: "Знайшов", target: "бенчмарки запусків колд-брю" }],
       blocks: [
-        { type: "text", text: "Ось чотиритижневий план у тоні вашого брифу — спокійно, майстерно й трохи грайливо." },
-        { type: "list", items: ["Тиждень 1 — Інтрига: макрозйомка напою, без назви продукту.", "Тиждень 2 — Розкриття: запусковий ролик і лімітована перша партія.", "Тиждень 3 — Дегустація: поп-ап у трьох кав'ярнях-партнерах.", "Тиждень 4 — Утримання: підписка для покупців першої партії."] },
+        { type: "text", text: "Ось чотиритижневий план у тоні вашого брифу - спокійно, майстерно й трохи грайливо." },
+        { type: "list", items: ["Тиждень 1 - Інтрига: макрозйомка напою, без назви продукту.", "Тиждень 2 - Розкриття: запусковий ролик і лімітована перша партія.", "Тиждень 3 - Дегустація: поп-ап у трьох кав'ярнях-партнерах.", "Тиждень 4 - Утримання: підписка для покупців першої партії."] },
         { type: "text", text: "Підготувати сценарій запускового ролика?" },
       ] } },
     { id: "recap", title: "Лист із підсумком запуску", turn: {
@@ -160,7 +160,7 @@ const uk: DemoCopy = {
       steps: [{ icon: "plugins", verb: "Підключив", target: "Gmail" }, { icon: "file", verb: "Прочитав", target: "План запуску кавового бренду" }],
       blocks: [
         { type: "text", text: "Ось чернетка. Нічого не буде надіслано, доки ви не підтвердите." },
-        { type: "action", to: ["maya@example.com", "leo@example.com", "team@example.com"], subject: "Slow Tide — план запуску на чотири тижні", body: "Привіт, команда!\n\nЗапуск колд-брю має чотири етапи: інтрига, розкриття, дегустація й утримання. Поп-апи стартують на третьому тижні — слоти дегустацій у спільному календарі.\n\nДякую,\nGenyxo для Олекса" },
+        { type: "action", to: ["maya@example.com", "leo@example.com", "team@example.com"], subject: "Slow Tide - план запуску на чотири тижні", body: "Привіт, команда!\n\nЗапуск колд-брю має чотири етапи: інтрига, розкриття, дегустація й утримання. Поп-апи стартують на третьому тижні - слоти дегустацій у спільному календарі.\n\nДякую,\nGenyxo для Олекса" },
       ] } },
     { id: "poster", title: "Постер скляного міста", turn: {
       prompt: "Створи кінематографічний постер скляного міста під полярним сяйвом", model: "flux-2-dev", thought: 2,
@@ -173,7 +173,7 @@ const uk: DemoCopy = {
         { ...(en.chats.find(chat => chat.id === "hook")!.turn.blocks[0]) },
         { type: "text", text: "Таймер скидається при кожній зміні, тож значення встановлюється лише після того, як користувач перестане друкувати." },
       ] } },
-    { id: "research", title: "Відкриті моделі — дайджест тижня", turn: {
+    { id: "research", title: "Відкриті моделі - дайджест тижня", turn: {
       prompt: "Підсумуй новини тижня про відкриті моделі", model: "gemini-3.5-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Знайшов", target: "релізи відкритих моделей цього тижня" }, { icon: "globe", verb: "Прочитав", target: "4 джерела" }],
       blocks: [
@@ -286,7 +286,7 @@ const es: DemoCopy = {
       steps: [{ icon: "file", verb: "Leído", target: "brand-brief.pdf" }, { icon: "globe", verb: "Buscado", target: "referencias de lanzamientos de cold brew" }],
       blocks: [
         { type: "text", text: "Aquí tienes un plan de cuatro semanas con el tono de tu briefing: sereno, artesanal y un poco juguetón." },
-        { type: "list", items: ["Semana 1 — Intriga: planos macro de la bebida, aún sin nombre.", "Semana 2 — Revelación: vídeo de lanzamiento y una primera tanda limitada.", "Semana 3 — Degustación: pop-ups en tres cafeterías aliadas.", "Semana 4 — Fidelización: suscripción para quienes compraron la primera tanda."] },
+        { type: "list", items: ["Semana 1 - Intriga: planos macro de la bebida, aún sin nombre.", "Semana 2 - Revelación: vídeo de lanzamiento y una primera tanda limitada.", "Semana 3 - Degustación: pop-ups en tres cafeterías aliadas.", "Semana 4 - Fidelización: suscripción para quienes compraron la primera tanda."] },
         { type: "text", text: "¿Quieres que escriba ahora el guion del vídeo de lanzamiento?" },
       ] } },
     { id: "recap", title: "Enviar el resumen del lanzamiento", turn: {
@@ -294,7 +294,7 @@ const es: DemoCopy = {
       steps: [{ icon: "plugins", verb: "Conectado", target: "Gmail" }, { icon: "file", verb: "Leído", target: "Plan de lanzamiento para una marca de café" }],
       blocks: [
         { type: "text", text: "Aquí está el borrador. Nada sale de tu bandeja hasta que lo confirmes." },
-        { type: "action", to: recipients, subject: "Slow Tide — plan de lanzamiento para las próximas cuatro semanas", body: "Hola, equipo:\n\nEl lanzamiento del cold brew tiene cuatro etapas: intriga, revelación, degustación y fidelización. Los pop-ups arrancan en la semana tres; los turnos de degustación están en el calendario compartido.\n\nGracias,\nGenyxo para Alex" },
+        { type: "action", to: recipients, subject: "Slow Tide - plan de lanzamiento para las próximas cuatro semanas", body: "Hola, equipo:\n\nEl lanzamiento del cold brew tiene cuatro etapas: intriga, revelación, degustación y fidelización. Los pop-ups arrancan en la semana tres; los turnos de degustación están en el calendario compartido.\n\nGracias,\nGenyxo para Alex" },
       ] } },
     { id: "poster", title: "Póster de la ciudad de cristal", turn: {
       prompt: "Crea un póster cinematográfico de una ciudad de cristal bajo la aurora", model: "flux-2-dev", thought: 2,
@@ -304,7 +304,7 @@ const es: DemoCopy = {
       prompt: "Escribe un hook de debounce en TypeScript", model: "gpt-oss-120b", thought: 3,
       steps: [{ icon: "code", verb: "Editado", target: "use-debounce.ts" }],
       blocks: [{ ...hookCode }, { type: "text", text: "El temporizador se reinicia con cada cambio, así que el valor solo se fija cuando el usuario deja de escribir." }] } },
-    { id: "research", title: "Modelos abiertos — resumen semanal", turn: {
+    { id: "research", title: "Modelos abiertos - resumen semanal", turn: {
       prompt: "Resume las noticias de esta semana sobre modelos abiertos", model: "gemini-3.5-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Buscado", target: "lanzamientos de modelos abiertos esta semana" }, { icon: "globe", verb: "Leído", target: "4 fuentes" }],
       blocks: [
@@ -331,12 +331,12 @@ const fr: DemoCopy = {
     { label: "Faire un plan", prompt: "Planifie le lancement d’un produit en quatre semaines", icon: "sparkles" },
   ],
   full_only: "{name} s’ouvre dans l’espace de travail complet.", open_chat: "Ouvrir le chat", preview_badge: "Aperçu interactif",
-  reply: "Ceci est un aperçu de l’espace de travail Genyxo : {model} n’a donc pas encore lu votre message. Ouvrez le chat pour l’envoyer pour de vrai — conversation, modèle et crédits restent au même endroit.",
+  reply: "Ceci est un aperçu de l’espace de travail Genyxo : {model} n’a donc pas encore lu votre message. Ouvrez le chat pour l’envoyer pour de vrai - conversation, modèle et crédits restent au même endroit.",
   reply_cta: "Essayer dans Genyxo Chat", copy: "Copier", copied: "Copié", retry: "Régénérer", just_now: "à l’instant", followup: "Transforme-le maintenant en courte légende Instagram",
   live: {
     title: "Gemini Live", listening: "Écoute", thinking: "Réfléchit", speaking: "Parle",
     user: "Aide-moi à trouver un nom pour notre nouvelle gamme de cold brew.",
-    reply: "Que dirais-tu de « Slow Tide » ? Ça sonne calme et artisanal — et ça évoque la longue infusion à froid derrière chaque bouteille.",
+    reply: "Que dirais-tu de « Slow Tide » ? Ça sonne calme et artisanal - et ça évoque la longue infusion à froid derrière chaque bouteille.",
     end: "Raccrocher", mute: "Couper le micro", camera: "Caméra", screen: "Partager l’écran",
   },
   action: {
@@ -350,7 +350,7 @@ const fr: DemoCopy = {
       steps: [{ icon: "file", verb: "Lu", target: "brand-brief.pdf" }, { icon: "globe", verb: "Recherché", target: "repères de lancements de cold brew" }],
       blocks: [
         { type: "text", text: "Voici un plan sur quatre semaines, dans le ton de votre brief : calme, artisanal et un brin joueur." },
-        { type: "list", items: ["Semaine 1 — Teasing : gros plans de la boisson, sans nom de produit.", "Semaine 2 — Révélation : film de lancement et première série limitée.", "Semaine 3 — Dégustation : pop-ups dans trois cafés partenaires.", "Semaine 4 — Fidélisation : abonnement pour les acheteurs de la première série."] },
+        { type: "list", items: ["Semaine 1 - Teasing : gros plans de la boisson, sans nom de produit.", "Semaine 2 - Révélation : film de lancement et première série limitée.", "Semaine 3 - Dégustation : pop-ups dans trois cafés partenaires.", "Semaine 4 - Fidélisation : abonnement pour les acheteurs de la première série."] },
         { type: "text", text: "Je rédige ensuite le script du film de lancement ?" },
       ] } },
     { id: "recap", title: "Envoyer le récap du lancement", turn: {
@@ -358,7 +358,7 @@ const fr: DemoCopy = {
       steps: [{ icon: "plugins", verb: "Connecté", target: "Gmail" }, { icon: "file", verb: "Lu", target: "Plan de lancement d’une marque de café" }],
       blocks: [
         { type: "text", text: "Voici le brouillon. Rien ne quitte votre boîte avant votre confirmation." },
-        { type: "action", to: recipients, subject: "Slow Tide — plan de lancement des quatre prochaines semaines", body: "Bonjour à tous,\n\nLe lancement du cold brew se déroule en quatre temps : teasing, révélation, dégustation et fidélisation. Les pop-ups démarrent en semaine trois — les créneaux de dégustation sont dans le calendrier partagé.\n\nMerci,\nGenyxo pour Alex" },
+        { type: "action", to: recipients, subject: "Slow Tide - plan de lancement des quatre prochaines semaines", body: "Bonjour à tous,\n\nLe lancement du cold brew se déroule en quatre temps : teasing, révélation, dégustation et fidélisation. Les pop-ups démarrent en semaine trois - les créneaux de dégustation sont dans le calendrier partagé.\n\nMerci,\nGenyxo pour Alex" },
       ] } },
     { id: "poster", title: "Affiche de la ville de verre", turn: {
       prompt: "Crée une affiche cinématographique d’une ville de verre sous l’aurore boréale", model: "flux-2-dev", thought: 2,
@@ -368,7 +368,7 @@ const fr: DemoCopy = {
       prompt: "Écris un hook de debounce en TypeScript", model: "gpt-oss-120b", thought: 3,
       steps: [{ icon: "code", verb: "Modifié", target: "use-debounce.ts" }],
       blocks: [{ ...hookCode }, { type: "text", text: "Le minuteur repart à chaque modification : la valeur ne se fixe que lorsque l’utilisateur arrête de taper." }] } },
-    { id: "research", title: "Modèles ouverts — résumé de la semaine", turn: {
+    { id: "research", title: "Modèles ouverts - résumé de la semaine", turn: {
       prompt: "Résume l’actualité de la semaine sur les modèles ouverts", model: "gemini-3.5-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Recherché", target: "sorties de modèles ouverts cette semaine" }, { icon: "globe", verb: "Lu", target: "4 sources" }],
       blocks: [

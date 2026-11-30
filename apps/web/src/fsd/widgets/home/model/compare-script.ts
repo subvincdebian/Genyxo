@@ -30,8 +30,8 @@ const en: CompareCopy = {
   perMessage: "cr / msg",
   questions: [
     { chip: "Explain", prompt: "Explain black holes to a ten-year-old.", answers: {
-      gemini: "A black hole is a spot in space where gravity is so strong that nothing — not even light — can get out. It forms when a giant star collapses.\nFun fact: squeeze Earth into a black hole and it would be smaller than a marble.",
-      claude: "Imagine a trampoline with a bowling ball in the middle: everything nearby rolls toward it. A black hole is a ball so heavy the dip never ends — once something crosses a certain edge, even light can't climb back out. That's why we can't see one directly; we find them by watching stars swirl around them.",
+      gemini: "A black hole is a spot in space where gravity is so strong that nothing - not even light - can get out. It forms when a giant star collapses.\nFun fact: squeeze Earth into a black hole and it would be smaller than a marble.",
+      claude: "Imagine a trampoline with a bowling ball in the middle: everything nearby rolls toward it. A black hole is a ball so heavy the dip never ends - once something crosses a certain edge, even light can't climb back out. That's why we can't see one directly; we find them by watching stars swirl around them.",
       gpt: "Here's the short version:\n1. A huge star runs out of fuel.\n2. Gravity crushes it into a tiny, super-dense point.\n3. Close to it, the pull is so strong that light can't escape.\nThat invisible zone is a black hole. Want a simple drawing to explain it in class?",
     } },
     { chip: "Create", prompt: "Write a tagline for our new cold brew.", answers: {
@@ -54,14 +54,14 @@ const uk: CompareCopy = {
   perMessage: "кр / повід.",
   questions: [
     { chip: "Пояснити", prompt: "Поясни десятирічній дитині, що таке чорна діра.", answers: {
-      gemini: "Чорна діра — це місце в космосі, де гравітація така сильна, що звідти ніщо не може вибратися, навіть світло. Вона з'являється, коли велетенська зоря стискається.\nЦікавий факт: якби Землю стиснули в чорну діру, вона була б меншою за кульку.",
-      claude: "Уяви батут із кулею для боулінгу посередині: усе поруч котиться до неї. Чорна діра — це куля настільки важка, що заглибина не має дна: щойно щось перетне певну межу, навіть світло не викотиться назад. Тому її не видно напряму — чорні діри знаходять, спостерігаючи, як довкола них кружляють зорі.",
-      gpt: "Коротко:\n1. Величезна зоря вигорає.\n2. Гравітація стискає її в крихітну надщільну точку.\n3. Поруч із нею тяжіння таке сильне, що світло не може втекти.\nЦя невидима зона — чорна діра. Підказати простий малюнок, щоб пояснити це на уроці?",
+      gemini: "Чорна діра - це місце в космосі, де гравітація така сильна, що звідти ніщо не може вибратися, навіть світло. Вона з'являється, коли велетенська зоря стискається.\nЦікавий факт: якби Землю стиснули в чорну діру, вона була б меншою за кульку.",
+      claude: "Уяви батут із кулею для боулінгу посередині: усе поруч котиться до неї. Чорна діра - це куля настільки важка, що заглибина не має дна: щойно щось перетне певну межу, навіть світло не викотиться назад. Тому її не видно напряму - чорні діри знаходять, спостерігаючи, як довкола них кружляють зорі.",
+      gpt: "Коротко:\n1. Величезна зоря вигорає.\n2. Гравітація стискає її в крихітну надщільну точку.\n3. Поруч із нею тяжіння таке сильне, що світло не може втекти.\nЦя невидима зона - чорна діра. Підказати простий малюнок, щоб пояснити це на уроці?",
     } },
     { chip: "Створити", prompt: "Напиши слоган для нашого нового колд-брю.", answers: {
       gemini: "Вариться повільно. Закохує швидко.\nЩе варіант: «Холодний. М'який. Вартий чекання».",
-      claude: "Якщо ваш бренд спокійний і майстерний, зробіть ставку на час: «Настоюється всю ніч. Готовий до світанку». Так 18 годин приготування стають причиною купити, і це добре виглядає на банці. Розкажіть, для кого напій, — підлаштую тон.",
-      gpt: "Три напрями:\n• Майстерність: «Терпіння, налите холодним».\n• Енергія: «М'який старт без спаду».\n• Грайливо: «18 годин готуємо. 18 секунд, щоб закохатися».\nОберіть один — напишу текст для банки.",
+      claude: "Якщо ваш бренд спокійний і майстерний, зробіть ставку на час: «Настоюється всю ніч. Готовий до світанку». Так 18 годин приготування стають причиною купити, і це добре виглядає на банці. Розкажіть, для кого напій, - підлаштую тон.",
+      gpt: "Три напрями:\n• Майстерність: «Терпіння, налите холодним».\n• Енергія: «М'який старт без спаду».\n• Грайливо: «18 годин готуємо. 18 секунд, щоб закохатися».\nОберіть один - напишу текст для банки.",
     } },
     { chip: "Налагодити", prompt: "Чому мій список у React перерендерюється на кожне натискання клавіші?", answers: {
       gemini: "Ймовірно, стан поля вводу живе в тому ж компоненті, що й список, тож кожне натискання перерендерює обидва. Винесіть поле в окремий компонент або обгорніть список у `React.memo`.",

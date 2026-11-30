@@ -48,7 +48,7 @@ export function homeStructuredData() {
           description: `${freeChatModels.length} chat models and ${freeImageModels.length} image models at 0 credits per message.`,
         },
         featureList: [
-          "Choose between Gemini, GPT-OSS, Llama, Mistral, Nemotron, Qwen and more in one chat",
+          "Choose between Gemini, Claude, GPT, Llama, Mistral, Nemotron, Qwen and more in one chat",
           `${freeChatModels.length + freeImageModels.length} free AI models`,
           "Voice conversations",
           "Image generation",
