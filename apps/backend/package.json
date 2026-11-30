@@ -25,6 +25,7 @@
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
     "db:migrate": "ts-node -r tsconfig-paths/register scripts/run-migrations.ts",
     "db:migrate:prod": "node dist/database/runner.js",
+    "db:migrate:vercel": "node scripts/migrate-on-vercel.mjs",
     "openapi:generate": "ts-node --transpile-only -r tsconfig-paths/register scripts/generate-openapi.ts",
     "lint:fix": "npm run lint -- --fix",
     "lint:staged": "eslint --fix",
