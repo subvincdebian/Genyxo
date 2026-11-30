@@ -1,15 +1,38 @@
 "use client";
-import { useRef, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { useHomeMotion } from "../model/use-home-motion";
 import { HomeArrow } from "./HomeArrow";
 import { HomeModelMarquee } from "./HomeModelMarquee";
 import { LazyWorkspaceDemo } from "./LazyWorkspaceDemo";
 
+const chapters = [
+  { id: "model", position: "one", index: "01 / 04", title: "landing.about_step_1_title", body: "landing.about_step_1_body" },
+  { id: "composer", position: "two", index: "02 / 04", title: "landing.about_step_2_title", body: "landing.about_step_2_body" },
+  { id: "voice", position: "three", index: "03 / 04", title: "landing.story_voice_title", body: "landing.story_voice_body" },
+  { id: "plugins", position: "four", index: "04 / 04", title: "landing.story_plugins_title", body: "landing.story_plugins_body" },
+];
+
 export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<Element>) => unknown; ready: boolean }) {
   const { t } = useLanguage();
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  // Where the chapters are stacked under the preview (phones, reduced motion)
+  // they are buttons: a tap brings the preview into view and plays that scene.
+  const play = (chapter: string) => {
+    const frame = root.current?.querySelector<HTMLElement>(".gx-workspace-frame");
+    if (!frame) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    frame.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+    setPlaying(chapter);
+    // The preview mounts lazily; on a phone it may only start as it scrolls in.
+    const send = (tries = 0) => {
+      if (frame.dataset.gxdReady || tries > 60) frame.dispatchEvent(new CustomEvent("gxdemo:step", { detail: chapter }));
+      else window.setTimeout(() => send(tries + 1), 100);
+    };
+    window.setTimeout(send, still ? 0 : 450);
+  };
   useHomeMotion(root, canvas);
   return <section ref={root} className="gx-hero" id="home">
     <div className="gx-atmosphere" aria-hidden="true"><div className="gx-light-stage"><div className="gx-light gx-light-a"/><div className="gx-light gx-light-b"/><div className="gx-light gx-light-c"/></div></div>
@@ -24,28 +47,15 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
     <HomeModelMarquee />
     <div className="gx-workspace-scene" id="workspace">
       <div className="gx-workspace-sticky">
-        <div className="gx-scene-heading"><span className="gx-eyebrow">{t("landing.workspace")}</span><span className="gx-scroll-cue">{t("landing.scroll")} <HomeArrow direction="down" /></span></div>
+        <div className="gx-scene-heading"><h2 className="gx-eyebrow">{t("landing.workspace")}</h2><span className="gx-scroll-cue">{t("landing.scroll")} <HomeArrow direction="down" /></span></div>
         <div className="gx-scene-stage">
-          <aside className="gx-story-card gx-story-one">
-            <span className="gx-story-index">01 / 04</span>
-            <h3>{t("landing.about_step_1_title")}</h3>
-            <p>{t("landing.about_step_1_body")}</p>
-          </aside>
-          <aside className="gx-story-card gx-story-two">
-            <span className="gx-story-index">02 / 04</span>
-            <h3>{t("landing.about_step_2_title")}</h3>
-            <p>{t("landing.about_step_2_body")}</p>
-          </aside>
-          <aside className="gx-story-card gx-story-three">
-            <span className="gx-story-index">03 / 04</span>
-            <h3>{t("landing.story_voice_title")}</h3>
-            <p>{t("landing.story_voice_body")}</p>
-          </aside>
-          <aside className="gx-story-card gx-story-four">
-            <span className="gx-story-index">04 / 04</span>
-            <h3>{t("landing.story_plugins_title")}</h3>
-            <p>{t("landing.story_plugins_body")}</p>
-          </aside>
+          {chapters.map(chapter => <button type="button" key={chapter.id} className={`gx-story-card gx-story-${chapter.position}${playing === chapter.id ? " is-playing" : ""}`}
+            data-chapter={chapter.id} aria-pressed={playing === chapter.id} onClick={() => play(chapter.id)}>
+            <span className="gx-story-index">{chapter.index}</span>
+            <h3>{t(chapter.title)}</h3>
+            <p>{t(chapter.body)}</p>
+            <span className="gx-story-play" aria-hidden="true"><span className="gx-story-play-dot" />{t("landing.story_play", "Show me")}</span>
+          </button>)}
           <div className="gx-workspace-frame" role="region" aria-label={t("landing.preview_alt")}>
             <div className="gx-window-bar">
               <span className="gx-window-dots" aria-hidden="true">● ● ●</span>

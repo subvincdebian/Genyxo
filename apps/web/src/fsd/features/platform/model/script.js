@@ -208,7 +208,7 @@ export default function initialize(scope, context) {
         loginBtn.classList.add("login-btn");
         loginBtn.removeAttribute("aria-haspopup");
         loginBtn.removeAttribute("aria-expanded");
-        loginBtn.setAttribute("aria-label", "Login or Register in system");
+        loginBtn.removeAttribute("aria-label");
       }
       if (profilePanel) profilePanel.classList.remove("show");
     }

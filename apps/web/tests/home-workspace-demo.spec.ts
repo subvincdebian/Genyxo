@@ -92,3 +92,32 @@ test("route stylesheets are gated by an html class, not :has()", async ({ page }
   }, 0));
   expect(hasGates).toBe(0);
 });
+
+test("on a phone the chapters are buttons that play their scene, in the lite tier", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(/gx-lite/);
+  const voice = page.locator('button.gx-story-card[data-chapter="voice"]');
+  await voice.scrollIntoViewIfNeeded();
+  await voice.click();
+  await expect(voice).toHaveAttribute("aria-pressed", "true");
+  await expect(demo(page).getByRole("region", { name: "Gemini Live" })).toBeVisible({ timeout: 10000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a portrait tablet stacks the chapters under a full-width preview", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const frameBox = (await frame(page).boundingBox())!;
+  const cardBox = (await page.locator(".gx-story-one").boundingBox())!;
+  expect(frameBox.width).toBeGreaterThan(680);
+  expect(cardBox.y).toBeGreaterThan(frameBox.y + frameBox.height - 1);
+});
+
+test("the demo chats follow the page language", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("appLang", "de"));
+  await page.goto("/");
+  await revealPreview(page, 480);
+  await expect(demo(page).getByRole("textbox", { name: "Nachricht an Genyxo…" })).toBeVisible();
+  await expect(demo(page).locator(".gxd-row", { hasText: "Launchplan für eine Kaffeemarke" })).toBeVisible();
+});

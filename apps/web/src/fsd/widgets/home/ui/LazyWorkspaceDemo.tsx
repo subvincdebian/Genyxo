@@ -18,13 +18,18 @@ export function LazyWorkspaceDemo() {
     const element = anchor.current;
     if (!element) return;
     const idle = "requestIdleCallback" in window;
-    const mount = () => void loadDemo().then(() => setNear(true));
+    // Large screens mount on idle (away from the first scroll); phones and
+    // tablets only prefetch the chunk and mount once the preview is near.
+    const roomy = matchMedia("(min-width: 851px) and (pointer: fine)").matches;
+    const mount = () => void loadDemo().then(() => { if (roomy) setNear(true); });
     const id = idle ? window.requestIdleCallback(mount, { timeout: 3000 }) : window.setTimeout(mount, 1800);
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       setNear(true);
-    }, { rootMargin: "35% 0px" });
+    // The lite tier (phones, tablets, low-power devices) mounts only once the
+    // preview is on screen, so its render never lands in the first seconds.
+    }, document.documentElement.classList.contains("gx-lite") ? { threshold: .12 } : { rootMargin: "35% 0px" });
     observer.observe(element);
     return () => {
       observer.disconnect();

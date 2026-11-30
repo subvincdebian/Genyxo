@@ -19,6 +19,7 @@ html:has(.gx-home){scroll-behavior:auto;scroll-padding-top:110px}
 .gx-hero-copy{position:relative;text-align:center;max-width:1000px;margin:0 auto;padding:35px 24px 64px}
 .gx-brain{display:block;background:var(--ink);padding:15px;border-radius:20px;margin:0 auto 28px;box-shadow:0 8px 30px #09382e20,inset 0 1px 1px #edfff733}
 .gx-eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:500}
+h2.gx-eyebrow{margin:0;line-height:inherit}
 .gx-hero h1{font-size:clamp(46px,6.6vw,94px);line-height:1.02;letter-spacing:-.055em;font-weight:520;margin:22px 0 28px;text-wrap:balance}
 .gx-intro{font-size:clamp(16px,1.5vw,20px);line-height:1.65;max-width:470px;margin:0 auto 30px;text-wrap:balance;font-weight:450}
 .gx-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
@@ -248,3 +249,56 @@ html:has(.gx-home){scroll-behavior:auto;scroll-padding-top:110px}
 .gx-sound.is-on .gx-sound-bars i:nth-child(4){animation-delay:-.15s;animation-duration:1s}
 @keyframes gx-sound-bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 @media(max-width:600px){.gx-sound{left:12px;bottom:12px;height:36px;padding:0 12px}.gx-sound-label{display:none}}
+
+/* ---------- Lite visual tier (html.gx-lite, set in app/page.tsx) ----------
+   Phones, tablets and low-power computers: the same look without effects that
+   repaint large areas every frame. Measured on mobile Lighthouse, live blur,
+   backdrop blur and wide shadows were each worth about two seconds of blocked
+   main thread. */
+/* The viewport-sized sticky stage stays (cheap: it never repaints), but holds a
+   still gradient instead of three animated blurred lights. */
+html.gx-lite .gx-light{display:none}
+html.gx-lite .gx-light-stage{background:
+  radial-gradient(ellipse 80% 55% at 22% 12%,#c4f5df 0%,#c4f5df00 70%),
+  radial-gradient(ellipse 65% 50% at 88% 22%,#087c6b99 0%,#087c6b00 72%),
+  radial-gradient(ellipse 90% 60% at 50% 88%,#bff0da40 0%,#bff0da00 70%),
+  radial-gradient(ellipse 120% 90% at 48% 18%,#a2d9c8 0%,#63bca9 34%,#2a9a87 66%,#167565 100%)}
+html.gx-lite .gx-home *,html.gx-lite .gx-home *::before,html.gx-lite .gx-home *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.gx-lite .gx-home .navbar::before{background:linear-gradient(128deg,rgba(231,255,240,calc(.1 + var(--nav-progress)*.82)),rgba(187,228,212,calc(.08 + var(--nav-progress)*.8)) 53%,rgba(240,255,247,calc(.08 + var(--nav-progress)*.82)))}
+html.gx-lite .gx-sound{background:#0b2f2ae6}
+html.gx-lite .gx-workspace-frame{box-shadow:0 18px 44px #052e3440,0 0 0 4px #d5ffec10}
+html.gx-lite .gx-story-card{box-shadow:0 10px 30px #07362c38}
+html.gx-lite .gx-hero-copy *,html.gx-lite .gx-title-line>span{will-change:auto}
+
+/* Chapter cards are buttons. In the scroll story they only narrate (no pointer
+   events; a keyboard focus reveals the card). Where they stack under the preview
+   (phones, reduced motion) a tap plays that scene. */
+button.gx-story-card{appearance:none;font:inherit;text-align:left;cursor:default;-webkit-tap-highlight-color:transparent}
+.gx-scroll-ready .gx-story-card:focus-visible{opacity:1!important}
+.gx-story-card:focus-visible{outline:2px solid #c8efd2;outline-offset:3px}
+.gx-story-play{display:none}
+@media(max-width:900px),(prefers-reduced-motion:reduce){
+  button.gx-story-card{pointer-events:auto;cursor:pointer;transition:transform .35s cubic-bezier(.34,1.56,.64,1),border-color .25s,background .25s,box-shadow .3s}
+  button.gx-story-card:active{transform:scale(.98)}
+  button.gx-story-card.is-playing{border-color:#80efba99;box-shadow:0 0 0 3px #62d8a326,0 18px 44px #07362c40}
+  .gx-story-play{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:8px 14px 8px 10px;border-radius:999px;background:#c8efd2;color:#062b26;font-size:13px;font-weight:650;letter-spacing:0}
+  .gx-story-play-dot{width:8px;height:8px;border-radius:50%;background:#0b6b5c}
+  button.gx-story-card.is-playing .gx-story-play-dot{animation:gx-story-live 1.2s ease-in-out infinite}
+  @keyframes gx-story-live{50%{transform:scale(1.6);opacity:.45}}
+}
+
+/* Portrait tablets (601–900px): the preview runs full width and the four
+   chapters sit under it as a 2 × 2 grid of tappable cards, instead of a scroll
+   story squeezed beside a narrow frame. */
+@media(min-width:601px) and (max-width:900px){
+  .gx-workspace-scene{height:auto;min-height:0;padding-bottom:80px}
+  .gx-workspace-sticky{position:relative;top:0}
+  .gx-scroll-cue{display:none}
+  .gx-scene-stage{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-bottom:0}
+  .gx-scene-stage>.gx-workspace-frame{grid-column:1/-1;order:-1;max-width:100%}
+  .gx-story-card{position:static;width:auto;opacity:1;padding:24px 24px 22px}
+  .gx-story-index{margin-bottom:18px}
+  .gx-story-card h3{font-size:clamp(24px,3.6vw,30px)}
+  .gx-story-card p{font-size:14px}
+  .gx-frame-focus{display:none}
+}

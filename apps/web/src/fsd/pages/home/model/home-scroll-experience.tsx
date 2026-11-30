@@ -38,7 +38,8 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
     if (!root) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const narrow = window.matchMedia("(max-width: 600px)");
+    // Phones and portrait tablets get the stacked preview with tappable chapters.
+    const narrow = window.matchMedia("(max-width: 900px)");
     let cleanupExperience = () => {};
 
     const setup = () => {

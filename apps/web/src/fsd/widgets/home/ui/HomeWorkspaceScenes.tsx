@@ -74,9 +74,9 @@ export function VoiceScene({ copy, closing, origin, compact, onEnd }: { copy: De
       </div>
     </div>
     <footer className="gxd-voice-dock">
-      <button type="button" className={`gxd-voice-btn${muted ? " is-on" : ""}`} data-tip={copy.live.mute} aria-pressed={muted} onClick={() => setMuted(value => !value)}><GenyxoIcon name={muted ? "mic-off" : "mic"} size={19} /></button>
-      <button type="button" className="gxd-voice-btn" data-tip={copy.live.camera}><GenyxoIcon name="video-off" size={19} /></button>
-      <button type="button" className="gxd-voice-btn" data-tip={copy.live.screen}><GenyxoIcon name="screen" size={19} /></button>
+      <button type="button" className={`gxd-voice-btn${muted ? " is-on" : ""}`} data-tip={copy.live.mute} aria-label={copy.live.mute} aria-pressed={muted} onClick={() => setMuted(value => !value)}><GenyxoIcon name={muted ? "mic-off" : "mic"} size={19} /></button>
+      <button type="button" className="gxd-voice-btn" data-tip={copy.live.camera} aria-label={copy.live.camera}><GenyxoIcon name="video-off" size={19} /></button>
+      <button type="button" className="gxd-voice-btn" data-tip={copy.live.screen} aria-label={copy.live.screen}><GenyxoIcon name="screen" size={19} /></button>
       <button type="button" className="gxd-voice-end" onClick={onEnd}><Phone />{copy.live.end}</button>
     </footer>
   </section>;

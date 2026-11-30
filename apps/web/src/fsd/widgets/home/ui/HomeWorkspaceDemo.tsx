@@ -186,6 +186,8 @@ export function HomeWorkspaceDemo() {
   const runner = useRef(0);
   const typingRef = useRef(false);
   const storyVoice = useRef(false);
+  // A chapter that already played means the intro autoplay must not take over.
+  const storyRan = useRef(false);
 
   const [stored, setThreads] = useState<Thread[]>(() => copy.chats.map((chat, index) => ({ id: chat.id, title: chat.title, turns: [{ key: chat.id, turn: chat.turn, start: null }], touched: -index })));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -342,9 +344,9 @@ export function HomeWorkspaceDemo() {
 
   // The director runs one scripted sequence at a time; a newer one (or any
   // real interaction) cancels the previous sequence at its next step.
-  const scene = useRef({ startScripted, openVoice, closeVoice, activeRunning, setCollapsed });
+  const scene = useRef({ startScripted, openVoice, closeVoice, activeRunning, setCollapsed, setDrawer, compact: layout.compact });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { scene.current = { startScripted, openVoice, closeVoice, activeRunning, setCollapsed }; });
+  useEffect(() => { scene.current = { startScripted, openVoice, closeVoice, activeRunning, setCollapsed, setDrawer, compact: layout.compact }; });
   const direct = useCallback((script: (cue: Cue) => Promise<void>) => {
     const id = ++runner.current;
     const stopped = new Error("cancelled");
@@ -394,7 +396,7 @@ export function HomeWorkspaceDemo() {
     const observer = new IntersectionObserver(entries => {
       if (!entries[0].isIntersecting) return;
       observer.disconnect();
-      if (interacted.current) return;
+      if (interacted.current || storyRan.current) return;
       const prompt = copy.chats.find(item => item.id === AUTOPLAY_CHAT)!.turn.prompt;
       direct(async cue => {
         await cue.wait(450);
@@ -417,9 +419,17 @@ export function HomeWorkspaceDemo() {
     const onStep = (event: Event) => {
       const step = (event as CustomEvent<string>).detail;
       setStory(step);
+      if (step !== "none") storyRan.current = true;
       if (step !== "model" && storyMenu.current) { storyMenu.current = false; setMenu(state => ({ ...state, open: false })); }
       if (step !== "voice" && storyVoice.current) scene.current.closeVoice();
-      if (reducedMotion()) return;
+      // Reduced motion: show where each chapter ends, without a cursor or motion.
+      if (reducedMotion()) {
+        if (step === "model") { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); }
+        else if (step === "voice") scene.current.openVoice(stage.current?.querySelector(".gxd-send"), true);
+        else if (step === "plugins") scene.current.startScripted("recap");
+        else if (step === "composer") input.current?.focus({ preventScroll: true });
+        return;
+      }
       if (step === "model") direct(async cue => {
         scene.current.setCollapsed(false);
         await cue.click(".gxd-model-pill", () => { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); });
@@ -446,6 +456,11 @@ export function HomeWorkspaceDemo() {
       });
       else if (step === "plugins") direct(async cue => {
         scene.current.setCollapsed(false);
+        // On a phone the chats live in the drawer: open it, then pick the chat.
+        if (scene.current.compact) {
+          await cue.click(".gxd-top .gxd-icon-btn", () => scene.current.setDrawer(true), 700);
+          await cue.wait(450);
+        }
         await cue.click('.gxd-row[data-id="recap"]', () => scene.current.startScripted("recap"), 900);
         await cue.wait(400);
         await cue.until(() => Boolean(stage.current?.querySelector(".gxd-action-confirm")));
@@ -457,7 +472,9 @@ export function HomeWorkspaceDemo() {
       else cancelScene();
     };
     element.addEventListener("gxdemo:step", onStep);
-    return () => element.removeEventListener("gxdemo:step", onStep);
+    // Lets chapter buttons wait until the lazily mounted preview listens.
+    element.dataset.gxdReady = "1";
+    return () => { element.removeEventListener("gxdemo:step", onStep); delete element.dataset.gxdReady; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close the model menu on outside press or Escape.
@@ -502,10 +519,10 @@ export function HomeWorkspaceDemo() {
 
   const composer = <div className={`gxd-composer${typing ? " is-typing" : ""}${draft.trim() ? " has-text" : ""}`}>
     <span className={`gx-frame-focus gx-focus-composer${story === "composer" ? " is-on" : ""}`} aria-hidden="true" />
-    <button type="button" className="gxd-icon-btn" data-tip={copy.add_files} onClick={() => flash(fill(copy.full_only, { name: copy.add_files }))}><Plus /></button>
+    <button type="button" className="gxd-icon-btn" data-tip={copy.add_files} aria-label={copy.add_files} onClick={() => flash(fill(copy.full_only, { name: copy.add_files }))}><Plus /></button>
     <textarea ref={input} rows={1} value={draft} placeholder={copy.placeholder} aria-label={copy.placeholder}
       onChange={event => setDraft(event.target.value)} onKeyDown={onKey} />
-    {!draft.trim() && !activeRunning && <button type="button" className="gxd-icon-btn" data-tip={copy.voice} onClick={() => flash(fill(copy.full_only, { name: copy.voice }))}><GenyxoIcon name="mic" size={17} /></button>}
+    {!draft.trim() && !activeRunning && <button type="button" className="gxd-icon-btn" data-tip={copy.voice} aria-label={copy.voice} onClick={() => flash(fill(copy.full_only, { name: copy.voice }))}><GenyxoIcon name="mic" size={17} /></button>}
     {activeRunning
       ? <button type="button" className="gxd-send is-stop" onClick={stop} aria-label={copy.stop} data-tip={copy.stop}><StopSquare /></button>
       : <button type="button" className={`gxd-send${draft.trim() ? " is-ready" : ""}`} onClick={event => draft.trim() ? send() : openVoice(event.currentTarget)} aria-label={draft.trim() ? copy.send : copy.live.title} data-tip={draft.trim() ? copy.send : copy.live.title}>{draft.trim() ? <ArrowUp /> : <Waves />}</button>}
@@ -516,7 +533,7 @@ export function HomeWorkspaceDemo() {
     <div className="gxd-side-head">
       <span className="gxd-brand"><img src="/images/logo.svg" width="22" height="22" style={{ width: 22, height: 22 }} alt="" /><span>{copy.brand}</span></span>
       <div className="gxd-side-tools">
-        <button type="button" className="gxd-icon-btn" data-tip={copy.search} onClick={() => setSearch(value => value === null ? "" : null)}><GenyxoIcon name="search" size={17} /></button>
+        <button type="button" className="gxd-icon-btn" data-tip={copy.search} aria-label={copy.search} onClick={() => setSearch(value => value === null ? "" : null)}><GenyxoIcon name="search" size={17} /></button>
         <button type="button" className="gxd-icon-btn" data-tip={layout.compact ? undefined : copy.collapse} aria-label={copy.collapse} onClick={() => layout.compact ? setDrawer(false) : setCollapsed(value => !value)}><GenyxoIcon name="panel" size={17} /></button>
       </div>
     </div>

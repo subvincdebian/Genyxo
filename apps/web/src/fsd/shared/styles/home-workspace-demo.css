@@ -394,6 +394,11 @@
 .gxd-action-sent { margin-top: 12px; color: #7be3a6; font-size: 12.5px; animation: gxd-fade-up 420ms var(--d-ease) both; }
 .gxd-action-after { animation: gxd-fade-up 520ms 200ms var(--d-ease) both; }
 
+/* Lite tier: the voice scene's sky is a static gradient, menus are solid. */
+html.gx-lite .gxd-voice-sky { display: none; }
+html.gx-lite .gxd :is(.gxd-menu, .gxd-hint, .gxd-voice-model, .gxd-voice-btn) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.gx-lite .gxd-voice { background: radial-gradient(60% 45% at 25% 15%, #2f8f7e55, transparent 70%), radial-gradient(55% 45% at 85% 30%, #4b3cc440, transparent 70%), radial-gradient(70% 60% at 50% 42%, #0d2f2c 0%, #071615 45%, #040807 100%); }
+
 @media (prefers-reduced-motion: reduce) {
   .gxd *, .gxd *::before, .gxd *::after { animation: none !important; transition: none !important; }
   .gxd-voice { clip-path: none; }
