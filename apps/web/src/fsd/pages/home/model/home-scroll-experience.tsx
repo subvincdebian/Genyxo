@@ -63,45 +63,49 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
         gsap.ticker.lagSmoothing(0);
       }
 
+      // Reveals play on the way down and undo only when scrolling back above
+      // them. Undoing them when they leave the top of the screen hid the footer
+      // at the bottom of the page whenever its upper part scrolled out of view.
+      const REVEAL = "play none none reverse";
       const context = gsap.context(() => {
         const fadeUp = (selector: string, y = 40, stagger = 0) => {
           const nodes = gsap.utils.toArray<HTMLElement>(selector);
           if (!nodes.length) return;
           gsap.fromTo(nodes, { y, opacity: 0 }, {
             y: 0, opacity: 1, duration: 1, stagger, ease: "power3.out",
-            scrollTrigger: { trigger: nodes[0], start: "top 85%", toggleActions: "play reverse play reverse" },
+            scrollTrigger: { trigger: nodes[0], start: "top 85%", toggleActions: REVEAL },
           });
         };
 
         gsap.fromTo(".gx-scene-heading .gx-eyebrow", { x: -52, opacity: 0 }, {
           x: 0, opacity: 1, duration: 1.05, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-scene-heading", start: "top 85%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: ".gx-scene-heading", start: "top 85%", toggleActions: REVEAL },
         });
         gsap.fromTo(".gx-scene-heading .gx-scroll-cue", { x: 52, opacity: 0 }, {
           x: 0, opacity: 1, duration: 1.05, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-scene-heading", start: "top 85%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: ".gx-scene-heading", start: "top 85%", toggleActions: REVEAL },
         });
         fadeUp(".gx-product-statement .gx-eyebrow", 25);
         fadeUp(".gx-statement-detail", 30);
         gsap.fromTo(".gx-product-statement h2", { y: 65, scale: .94, opacity: 0 }, {
           y: 0, scale: 1, opacity: 1, duration: 1.3, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-product-statement", start: "top 85%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: ".gx-product-statement", start: "top 85%", toggleActions: REVEAL },
         });
         fadeUp(".products .section-title", 40);
         fadeUp(".products .search-container", 30);
         gsap.fromTo(".gx-about-intro .gx-eyebrow, .gx-about-intro h2, .gx-about-intro p, .gx-about-link", { x: desktop ? -55 : 0, y: desktop ? 0 : 35, opacity: 0 }, {
           x: 0, y: 0, opacity: 1, duration: 1.05, stagger: .11, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-about-intro", start: "top 85%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: ".gx-about-intro", start: "top 85%", toggleActions: REVEAL },
         });
         gsap.fromTo(".gx-about-step", { x: desktop ? 55 : 0, y: desktop ? 0 : 35, opacity: 0 }, {
           x: 0, y: 0, opacity: 1, duration: 1.05, stagger: .13, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-about-flow", start: "top 85%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: ".gx-about-flow", start: "top 85%", toggleActions: REVEAL },
         });
         fadeUp(".gx-footer-identity, .gx-footer-nav", 35, .1);
         fadeUp(".gx-footer-bottom", 24);
         gsap.fromTo(".gx-footer-wordmark", { y: 50, opacity: 0 }, {
           y: 0, opacity: 1, duration: 1.2, ease: "power3.out",
-          scrollTrigger: { trigger: ".gx-footer-bottom", start: "top 95%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: ".gx-footer-bottom", start: "top 95%", toggleActions: REVEAL },
         });
 
         if (desktop) {
@@ -151,7 +155,7 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
         } else {
           gsap.fromTo(".gx-workspace-frame", { scale: .94, y: 35 }, {
             scale: 1, y: 0, duration: 1, ease: "power3.out",
-            scrollTrigger: { trigger: ".gx-workspace-frame", start: "top 85%", toggleActions: "play reverse play reverse" },
+            scrollTrigger: { trigger: ".gx-workspace-frame", start: "top 85%", toggleActions: REVEAL },
           });
           for (const card of [".gx-story-one", ".gx-story-two", ".gx-story-three", ".gx-story-four"]) fadeUp(card, 32);
         }
@@ -168,7 +172,7 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
         cards.forEach(card => { card.dataset.gxRevealed = "true"; });
         cardsTween = gsap.fromTo(cards, { y: 65, rotationX: desktop ? 7 : 0, scale: .97, opacity: 0 }, {
           y: 0, rotationX: 0, scale: 1, opacity: 1, duration: 1.05, stagger: .13, ease: "power3.out",
-          scrollTrigger: { trigger: grid, start: "top 85%", toggleActions: "play reverse play reverse" },
+          scrollTrigger: { trigger: grid, start: "top 85%", toggleActions: REVEAL },
         });
         ScrollTrigger.refresh();
       };
@@ -176,13 +180,21 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
       if (grid && cardsObserver) cardsObserver.observe(grid, { childList: true });
       animateCards();
 
-      const refresh = () => ScrollTrigger.refresh();
+      // Trigger positions go stale whenever anything changes the page height
+      // (products, the signed-in state, lazy sections), so watch the whole page.
+      let refreshFrame = 0;
+      const refresh = () => {
+        if (refreshFrame) return;
+        refreshFrame = requestAnimationFrame(() => { refreshFrame = 0; ScrollTrigger.refresh(); });
+      };
       window.addEventListener("load", refresh);
-      const resizeObserver = new ResizeObserver(refresh);
-      const scene = root.querySelector(".gx-workspace-scene");
-      if (scene) resizeObserver.observe(scene);
-      const footer = root.querySelector(".gx-footer");
-      if (footer) resizeObserver.observe(footer);
+      let lastHeight = root.offsetHeight;
+      const resizeObserver = new ResizeObserver(() => {
+        if (root.offsetHeight === lastHeight) return;
+        lastHeight = root.offsetHeight;
+        refresh();
+      });
+      resizeObserver.observe(root);
       root.classList.add("gx-scroll-ready");
       requestAnimationFrame(refresh);
 
@@ -195,6 +207,7 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
           delete card.dataset.gxRevealed;
         });
         resizeObserver.disconnect();
+        cancelAnimationFrame(refreshFrame);
         window.removeEventListener("load", refresh);
         context.revert();
         if (lenis) {
