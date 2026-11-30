@@ -299,6 +299,8 @@ test("/ runs commands and opens nested lists", async ({ page }) => {
   const palette = page.locator(".gx-cp");
   await expect(palette.locator(".gx-cp-row", { hasText: "Model" })).toBeVisible();
   await page.keyboard.type("proj");
+  // Confirm only once the filter has settled on the matching row.
+  await expect(palette.locator('[role="option"][aria-selected="true"]')).toContainText("Project");
   await page.keyboard.press("Enter");
   await expect(palette.locator(".gx-cp-back")).toHaveText("Projects");
   await expect(input).toHaveValue("/");
@@ -307,6 +309,7 @@ test("/ runs commands and opens nested lists", async ({ page }) => {
   await expect(palette.locator(".gx-cp-back")).toHaveCount(0);
   await expect(input).toHaveValue("/");
   await page.keyboard.type("canvas");
+  await expect(palette.locator('[role="option"][aria-selected="true"]')).toContainText("Canvas");
   await page.keyboard.press("Enter");
   await expect(page.locator(".gx-canvas")).toHaveClass(/is-open/);
   await expect(input).toHaveValue("");
