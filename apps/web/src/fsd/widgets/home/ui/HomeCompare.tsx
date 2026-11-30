@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { HomeArrow } from "./HomeArrow";
+import { track } from "@/shared/lib/funnel";
 import { compareCopy, compareModels, type CompareModel } from "../model/compare-script";
 
 // One question, three models answering side by side. The cards deal out of a
@@ -96,6 +97,7 @@ export function HomeCompare() {
 
   const ask = (index: number) => {
     setQuestion(index);
+    track("compare_question", ["explain", "create", "debug"][index] ?? "");
     if (reduced()) { setStart(-1e9); return; }
     const at = clock();
     setNow(at);

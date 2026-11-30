@@ -9,6 +9,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { NotificationsService } from "../notifications/notifications.service";
+import { AnalyticsService } from "../analytics/analytics.service";
 import { describeDevice } from "../notifications/device-label";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
@@ -29,6 +30,7 @@ export class AuthService {
     private jwtService: JwtService,
     private emailService: EmailService,
     @Optional() private notifications?: NotificationsService,
+    @Optional() private analytics?: AnalyticsService,
   ) {}
   private readonly logger = new Logger(AuthService.name);
 
@@ -130,6 +132,8 @@ export class AuthService {
       verificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
 
+    void this.analytics?.track("signup_completed", "email");
+
     try {
       await this.emailService.sendVerificationEmail(
         newUser.email,
@@ -159,6 +163,7 @@ export class AuthService {
       throw new BadRequestException("Invalid or expired token");
 
     user.isEmailVerified = true;
+    void this.analytics?.track("email_verified");
     user.verificationToken = null;
     user.verificationExpires = null;
     await this.usersService.save(user);
@@ -248,6 +253,10 @@ export class AuthService {
       referrerId,
       [`${provider}Id`]: profile.id,
     });
+    void this.analytics?.track(
+      "signup_completed",
+      provider === "google" || provider === "facebook" ? provider : "oauth",
+    );
     return this.login(user, request);
   }
 }

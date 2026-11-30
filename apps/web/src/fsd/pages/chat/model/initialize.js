@@ -7,8 +7,10 @@ import { initializeChatInline1 as initialize5 } from "@/features/chat";
 import { initializeChatInline2 as initialize6 } from "@/features/chat";
 import { initializeChatInline3 as initialize7 } from "@/features/chat";
 import { initializeChatInline4 as initialize8 } from "@/features/chat";
+import { track } from "@/shared/lib/funnel";
 export default function initialize(scope) {
   const context = scope.context;
+  track("chat_view");
   context.workspaceManaged = Boolean(document.querySelector(".workspace-shell"));
   initialize0(scope, context);
   initialize1(scope, context);

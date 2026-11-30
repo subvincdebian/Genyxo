@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/i18n";
 import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
 import { GenyxoOrb } from "@/shared/ui/GenyxoOrb";
 import { HomeArrow } from "./HomeArrow";
+import { track } from "@/shared/lib/funnel";
 import { ActionCard, VoiceScene, type ActionStatus } from "./HomeWorkspaceScenes";
 import { playSound } from "@/shared/lib/ui-sound";
 import {
@@ -276,6 +277,7 @@ export function HomeWorkspaceDemo() {
     const turn: DemoTurn = { prompt, model: model.id, thought: 2, steps: [], blocks: [{ type: "cta", text: fill(copy.reply, { model: model.name }), label: copy.reply_cta }] };
     const start = reducedMotion() ? -1e9 : performance.now();
     const live: LiveTurn = { key: `u${++counter.current}`, turn, start };
+    track("demo_send");
     playSound("send");
     setNow(performance.now());
     setDraft("");
@@ -419,7 +421,7 @@ export function HomeWorkspaceDemo() {
     const onStep = (event: Event) => {
       const step = (event as CustomEvent<string>).detail;
       setStory(step);
-      if (step !== "none") storyRan.current = true;
+      if (step !== "none") { storyRan.current = true; track("story_chapter", step); }
       if (step !== "model" && storyMenu.current) { storyMenu.current = false; setMenu(state => ({ ...state, open: false })); }
       if (step !== "voice" && storyVoice.current) scene.current.closeVoice();
       // Reduced motion: show where each chapter ends, without a cursor or motion.
@@ -491,6 +493,7 @@ export function HomeWorkspaceDemo() {
     if ((event.target as HTMLElement | null)?.closest?.("button, a, [role='option'], [role='tab']")) playSound("tick");
   };
   const markInteraction = () => {
+    if (!interacted.current) track("demo_interact");
     interacted.current = true;
     storyMenu.current = false;
     if (typingRef.current) { typingRef.current = false; setTyping(false); setDraft(""); }

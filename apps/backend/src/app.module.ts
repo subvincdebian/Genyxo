@@ -25,6 +25,7 @@ import { IdempotencyModule } from "./common/interceptors/idempotency.module";
 import { AuditModule } from "./audit/audit.module";
 import { ResilienceModule } from "./common/resilience/resilience.module";
 import { QueuesModule } from "./queues/queues.module";
+import { AnalyticsModule } from "./analytics/analytics.module";
 
 @Module({
   imports: [
@@ -216,6 +217,7 @@ import { QueuesModule } from "./queues/queues.module";
     NotificationsModule,
     AdminModule,
     SupportModule,
+    AnalyticsModule,
     EmailModule,
     HealthModule,
     MetricsModule,

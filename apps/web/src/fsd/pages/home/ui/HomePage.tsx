@@ -10,6 +10,7 @@ import {
   HomeHome,
   HomeProducts,
   HomeCompare,
+  HomeFunnel,
   HomeFreeModels,
   HomeAbout,
   HomeFooter,
@@ -34,6 +35,7 @@ export function HomePage() {
   return (
     <div className="gx-home">
       <HomeScrollExperience />
+      <HomeFunnel />
       <HomeToastContainer dispatch={dispatch} ready={ready} />
       <HomeNavbar dispatch={dispatch} ready={ready} />
       <HomeMobileMenu dispatch={dispatch} ready={ready} />

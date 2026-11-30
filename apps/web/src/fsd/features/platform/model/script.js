@@ -2,6 +2,7 @@
 import { io } from "socket.io-client";
 import { receiveRemoteInteractions } from "@/shared/lib/interaction-settings";
 import confetti from "canvas-confetti";
+import { track } from "@/shared/lib/funnel";
 import {
   API_BASE_URL as API_ORIGIN,
   SOCKET_URL as SOCKET_ORIGIN,
@@ -1011,6 +1012,7 @@ export default function initialize(scope, context) {
       showToast("Passwords do not match", "error");
       return;
     }
+    track("signup_started");
     button.disabled = true;
     try {
       const response = await scope.fetch(API_BASE_URL + "/auth/register", {

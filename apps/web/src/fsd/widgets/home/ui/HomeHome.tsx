@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
+import { track } from "@/shared/lib/funnel";
 import { useHomeMotion } from "../model/use-home-motion";
 import { HomeArrow } from "./HomeArrow";
 import { HomeModelMarquee } from "./HomeModelMarquee";
@@ -26,6 +27,7 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     frame.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
     setPlaying(chapter);
+    track("cta_click", "chapter_play");
     // The preview mounts lazily; on a phone it may only start as it scrolls in.
     const send = (tries = 0) => {
       if (frame.dataset.gxdReady || tries > 60) frame.dispatchEvent(new CustomEvent("gxdemo:step", { detail: chapter }));
