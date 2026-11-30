@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "Admin Panel - Genyxo",
   description: "Admin Panel for Genyxo management.",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://genyxo.com/gate.html" },
+  alternates: { canonical: "https://genyxo.com/admin" },
 };
 export default function Page() {
   return (

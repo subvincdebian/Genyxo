@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     type: "website",
     title: "Privacy Policy - Genyxo",
     description: "Manage your account and subscriptions.",
-    url: "https://genyxo.com/profile.html",
+    url: "https://genyxo.com/policies/privacy-policy",
     siteName: "Genyxo",
     images: [
       {
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   description:
     "Manage your Genyxo account settings, security options, billing history, and affiliate dashboard in one place.",
   robots: { index: true, follow: true },
-  alternates: { canonical: "https://genyxo.com/policies/privacy-policy.html" },
+  alternates: { canonical: "https://genyxo.com/policies/privacy-policy" },
 };
 export default function Page() {
   return (

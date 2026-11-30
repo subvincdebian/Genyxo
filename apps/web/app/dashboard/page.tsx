@@ -8,7 +8,7 @@ import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
   title: "Admin Dashboard - Genyxo",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://genyxo.com/dashboard.html" },
+  alternates: { canonical: "https://genyxo.com/dashboard" },
 };
 export default function Page() {
   return (

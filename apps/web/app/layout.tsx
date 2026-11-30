@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
+import { SITE_DESCRIPTION, SITE_IMAGE, SITE_NAME, SITE_TITLE, SITE_URL } from "@/shared/config/site";
 import { LanguageProvider } from "@/shared/i18n";
 import { AppearanceSync } from "@/shared/ui/AppearanceSync";
 import { InteractionSync } from "@/shared/ui/InteractionSync";
@@ -11,9 +12,24 @@ import "@/shared/styles/theme.css";
 import "@/shared/styles/fonts.css";
 import "@/shared/styles/avatar.css";
 import "@/shared/ui/appearance.css";
+// Site-wide defaults; pages override title, description and canonical.
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: "%s" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "technology",
+  formatDetection: { telephone: false, email: false, address: false },
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", images: [SITE_IMAGE] },
+  twitter: { card: "summary_large_image", images: [SITE_IMAGE.url] },
+  appleWebApp: { title: SITE_NAME, statusBarStyle: "black-translucent" },
+};
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#0b1513",
   interactiveWidget: "resizes-content",
 };
 export default function RootLayout({ children }: { children: ReactNode }) {

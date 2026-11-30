@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     type: "website",
     title: "Your Notifications - Genyxo AI",
     description: "Check your latest updates and support replies on Genyxo.",
-    url: "https://genyxo.com/notifications.html",
+    url: "https://genyxo.com/notifications",
     siteName: "Genyxo",
     images: [
       {
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   description:
     "Stay updated with Genyxo. Track your support tickets, subscription changes, and AI service notifications in one place.",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://genyxo.com/notifications.html" },
+  alternates: { canonical: "https://genyxo.com/notifications" },
 };
 export default function Page() {
   return (

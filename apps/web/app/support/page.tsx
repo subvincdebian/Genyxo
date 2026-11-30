@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description:
     "Discover a new level with our service - subscriptions to AI, social networks, and more. Convenient access to modern tools that open up limitless opportunities for your development and business.",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://genyxo.com/support.html" },
+  alternates: { canonical: "https://genyxo.com/support" },
 };
 export default function Page() {
   return (

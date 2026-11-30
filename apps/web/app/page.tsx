@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { HomePage } from "@/pages/home";
+import { HomePage, homeStructuredData } from "@/pages/home";
+import { SITE_DESCRIPTION, SITE_IMAGE, SITE_NAME, SITE_TITLE } from "@/shared/config/site";
 import "@/shared/styles/style.css";
 import "@/shared/styles/home-premium.css";
 import "@/shared/styles/genyxo-icons.css";
@@ -10,35 +11,16 @@ import "lenis/dist/lenis.css";
 import { RouteScope } from "@/shared/ui/route-scope";
 
 import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
+// Title and description target what people search for: free AI chat, and
+// Gemini / GPT-OSS / other models in one place.
 export const metadata: Metadata = {
-  keywords: "AI chat, AI models, AI credits, Genyxo",
-  openGraph: {
-    type: "website",
-    title: "Genyxo — Different AI models. One place to work.",
-    description:
-      "Choose an AI model for your next task in one chat with one credit balance.",
-    url: "https://genyxo.com/",
-    siteName: "Genyxo",
-    images: [
-      {
-        url: "https://genyxo.com/images/mainbanner2.png",
-        width: 1200,
-        height: 630,
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Genyxo — Different AI models. One place to work.",
-    description:
-      "Choose an AI model for your next task in one chat with one credit balance.",
-    images: ["https://genyxo.com/images/mainbanner2.png"],
-  },
-  title: "Genyxo — Different AI models. One place to work.",
-  description:
-    "Choose an AI model for your next task in one chat with one credit balance.",
-  robots: { index: true, follow: true },
-  alternates: { canonical: "https://genyxo.com/" },
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  keywords: ["AI chat", "free AI chat", "all AI models in one place", "Gemini", "GPT-OSS", "Llama", "Mistral", "Nemotron", "Qwen", "AI image generator", "AI voice chat", "Genyxo"],
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
+  openGraph: { type: "website", url: "/", siteName: SITE_NAME, title: SITE_TITLE, description: SITE_DESCRIPTION, images: [SITE_IMAGE] },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION, images: [SITE_IMAGE.url] },
 };
 export default function Page() {
   return (
@@ -48,13 +30,7 @@ export default function Page() {
           blur, softer shadows. Set before first paint, so nothing flips. */}
       <script dangerouslySetInnerHTML={{ __html: "(function(){var n=navigator,m=window.matchMedia;if(m('(pointer:coarse)').matches||m('(max-width:850px)').matches||(n.hardwareConcurrency||8)<=4||(n.deviceMemory||8)<=4)document.documentElement.classList.add('gx-lite')})()" }} />
       <DeferredStylesheet href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" idle />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "Genyxo",
-        url: "https://genyxo.com/",
-        description: "Different AI models. One place to work.",
-      }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(homeStructuredData()).replace(/</g, "\\u003c") }} />
       <HomePage />
     </RouteScope>
   );
