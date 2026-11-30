@@ -58,6 +58,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 /apps/web/.next/
 /apps/web/test-results/
+/apps/web/.lighthouseci/
 /apps/web/.next-workspace*/
 /apps/web/test-results-*/
 /apps/web/playwright-report/

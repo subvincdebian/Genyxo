@@ -19,7 +19,9 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: import.meta.dirname,
   poweredByHeader: false,
-  compress: false,
+  // nginx compresses in production; Lighthouse CI builds with NEXT_COMPRESS=1
+  // so it measures what visitors download.
+  compress: process.env.NEXT_COMPRESS === "1",
   async headers() {
     return [
       {

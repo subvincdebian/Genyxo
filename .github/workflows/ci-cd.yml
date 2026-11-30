@@ -187,9 +187,46 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  lighthouse:
+    name: Lighthouse (home, FAQ)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install Frontend Dependencies
+        working-directory: ./apps/web
+        run: npm ci
+
+      - name: Build Frontend (compressed, like production behind nginx)
+        working-directory: ./apps/web
+        env:
+          NEXT_COMPRESS: "1"
+        run: npm run build
+
+      - name: Lighthouse Budgets
+        working-directory: ./apps/web
+        run: npx --yes @lhci/cli@0.14.0 autorun
+
+      - name: Upload Lighthouse Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: apps/web/.lighthouseci
+          retention-days: 14
+          if-no-files-found: ignore
+
   quality-gate:
     name: Lint & Unit Tests
-    needs: [contracts, backend, frontend, browser]
+    needs: [contracts, backend, frontend, browser, lighthouse]
     if: always()
     runs-on: ubuntu-latest
     steps:
