@@ -52,7 +52,7 @@
 .gxd-icon-btn:hover { color: var(--d-text); background: var(--d-hover); }
 .gxd-icon-btn:active { transform: scale(.9); }
 .gxd-logo { flex: none; object-fit: contain; }
-.gxd-logo.is-mono { filter: invert(1) brightness(1.05); }
+.gxd-logo.is-mono { filter: brightness(0) invert(1); }
 
 /* ---------- Sidebar ---------- */
 .gxd-sidebar { position: relative; z-index: 4; display: flex; flex-direction: column; width: 252px; flex: none; background: var(--d-sidebar); border-right: 1px solid var(--d-border); transition: width 420ms var(--d-ease), transform 420ms var(--d-ease); overflow: hidden; }

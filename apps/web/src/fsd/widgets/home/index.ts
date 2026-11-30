@@ -4,6 +4,8 @@ export { HomeMobileMenu } from "./ui/HomeMobileMenu";
 export { HomeMenuOverlay } from "./ui/HomeMenuOverlay";
 export { HomeHome } from "./ui/HomeHome";
 export { HomeProducts } from "./ui/HomeProducts";
+export { HomeCompare } from "./ui/HomeCompare";
+export { HomeFreeModels } from "./ui/HomeFreeModels";
 export { HomeAbout } from "./ui/HomeAbout";
 export { HomeFooter } from "./ui/HomeFooter";
 export { HomeCheckoutModal } from "./ui/HomeCheckoutModal";

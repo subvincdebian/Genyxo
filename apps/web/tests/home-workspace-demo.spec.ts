@@ -73,17 +73,6 @@ test("the voice button opens a live call that can be ended", async ({ page }) =>
   await expect(call).toHaveCount(0);
 });
 
-test("the sound switch is off by default and remembers the choice", async ({ page }) => {
-  await page.goto("/");
-  const toggle = page.getByRole("button", { name: "Turn sound on" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
-  await expect(page.getByRole("button", { name: "Turn sound off" })).toHaveAttribute("aria-pressed", "true");
-  expect(await page.evaluate(() => localStorage.getItem("gx-sound"))).toBe("on");
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Turn sound off" })).toHaveAttribute("aria-pressed", "true");
-});
-
 test("route stylesheets are gated by an html class, not :has()", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveClass(/gx-scope-home/);

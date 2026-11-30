@@ -5,6 +5,7 @@ import "@/shared/styles/home-premium.css";
 import "@/shared/styles/genyxo-icons.css";
 import "@/shared/styles/genyxo-orb.css";
 import "@/shared/styles/home-workspace-demo.css";
+import "@/shared/styles/home-sections.css";
 import "lenis/dist/lenis.css";
 import { RouteScope } from "@/shared/ui/route-scope";
 

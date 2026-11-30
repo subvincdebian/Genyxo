@@ -9,6 +9,8 @@ import {
   HomeMenuOverlay,
   HomeHome,
   HomeProducts,
+  HomeCompare,
+  HomeFreeModels,
   HomeAbout,
   HomeFooter,
   HomeCheckoutModal,
@@ -16,7 +18,6 @@ import {
   HomeFaqWindow,
   HomeAiModelModal,
   HomeCategoryModal,
-  HomeSoundToggle,
 } from "@/widgets/home";
 // The legacy page controller (modals, account, credit packs, live updates)
 // starts once the browser is idle so it never competes with the first paint
@@ -38,6 +39,8 @@ export function HomePage() {
       <HomeMobileMenu dispatch={dispatch} ready={ready} />
       <HomeMenuOverlay dispatch={dispatch} ready={ready} />
       <HomeHome dispatch={dispatch} ready={ready} />
+      <HomeCompare />
+      <HomeFreeModels />
       <HomeProducts dispatch={dispatch} ready={ready} />
       <HomeAbout dispatch={dispatch} ready={ready} />
       <HomeFooter dispatch={dispatch} ready={ready} />
@@ -46,7 +49,6 @@ export function HomePage() {
       <HomeFaqWindow dispatch={dispatch} ready={ready} />
       <HomeAiModelModal dispatch={dispatch} ready={ready} />
       <HomeCategoryModal dispatch={dispatch} ready={ready} />
-      <HomeSoundToggle />
     </div>
   );
 }
