@@ -77,6 +77,30 @@ export class PricingService {
     "google/gemini-embedding-2": { cost: 0, type: ModelType.TEXT },
     "google/gemini-robotics-er-1.6-preview": { cost: 0, type: ModelType.TEXT },
     "google/gemma-4-31b-it:free": { cost: 0, type: ModelType.TEXT },
+    // Paid models on OpenRouter, checked against openrouter.ai/api/v1/models.
+    // A message is priced so that even a long one (30k tokens of context and
+    // a 12k-token answer at the provider's price) never costs more than it
+    // earns at the cheapest credit pack ($0.0049 a credit); typical messages
+    // leave a wide margin. Failed answers are refunded.
+    "anthropic/claude-fable-5.2": { cost: 150, type: ModelType.TEXT },
+    "anthropic/claude-fable-5.1": { cost: 185, type: ModelType.TEXT },
+    "anthropic/claude-fable-5": { cost: 185, type: ModelType.TEXT },
+    "anthropic/claude-opus-5.5": { cost: 75, type: ModelType.TEXT },
+    "anthropic/claude-opus-5": { cost: 95, type: ModelType.TEXT },
+    "anthropic/claude-sonnet-5.5": { cost: 40, type: ModelType.TEXT },
+    "anthropic/claude-sonnet-5": { cost: 40, type: ModelType.TEXT },
+    "anthropic/claude-haiku-5.5": { cost: 5, type: ModelType.TEXT },
+    "openai/gpt-6.2-astra": { cost: 150, type: ModelType.TEXT },
+    "openai/gpt-6-astra": { cost: 185, type: ModelType.TEXT },
+    "openai/gpt-6.2-sol": { cost: 40, type: ModelType.TEXT },
+    "openai/gpt-6.1-sol": { cost: 40, type: ModelType.TEXT },
+    "openai/gpt-6-sol": { cost: 40, type: ModelType.TEXT },
+    "openai/gpt-6.1-terra": { cost: 20, type: ModelType.TEXT },
+    "openai/gpt-6-luna": { cost: 5, type: ModelType.TEXT },
+    "google/gemini-4-argon": { cost: 40, type: ModelType.TEXT },
+    "google/gemini-4-carbon": { cost: 40, type: ModelType.TEXT },
+    "google/gemini-4-neon": { cost: 60, type: ModelType.TEXT },
+    "google/gemini-4-hydrogen": { cost: 30, type: ModelType.TEXT },
     "openai/gpt-5.1": { cost: 150, type: ModelType.TEXT },
     "openai/gpt-5-mini": { cost: 70, type: ModelType.TEXT },
     "openai/gpt-5-nano": { cost: 45, type: ModelType.TEXT },

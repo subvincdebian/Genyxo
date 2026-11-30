@@ -3,6 +3,8 @@
  * Workers AI, "nim/…" on NVIDIA NIM, "mistral/…" on Mistral, "google/gemini…"
  * on the Gemini API and everything else on OpenRouter. All but Gemini speak
  * the OpenAI API, so they share one code path with their own client.
+ * Gemini 4 is paid and billed through OpenRouter like the other paid models,
+ * so only the earlier, free Gemini models use the Gemini API key.
  */
 export type ChatProvider =
   | "gemini"
@@ -13,6 +15,7 @@ export type ChatProvider =
   | "mistral";
 
 export function providerOf(model: string): ChatProvider {
+  if (model.startsWith("google/gemini-4")) return "openrouter";
   if (model.startsWith("google/gemini")) return "gemini";
   if (model.startsWith("groq/")) return "groq";
   if (model.startsWith("cf/")) return "cloudflare";

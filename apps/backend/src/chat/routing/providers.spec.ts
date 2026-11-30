@@ -8,6 +8,20 @@ import {
 import { bestVisionModel, QUALITY } from "./fallback";
 
 describe("providers", () => {
+  it("bills the paid Gemini 4, Claude and GPT-6 models through OpenRouter", () => {
+    for (const model of [
+      "google/gemini-4-hydrogen",
+      "anthropic/claude-opus-5.5",
+      "openai/gpt-6.1-sol",
+    ]) {
+      expect(providerOf(model)).toBe("openrouter");
+      expect(providerModelId(model)).toBe(model);
+      expect(seesImages(model)).toBe(true);
+      expect(usesTools(model)).toBe(true);
+    }
+    expect(providerOf("google/gemini-3.5-flash-lite")).toBe("gemini");
+  });
+
   it("routes each model id to its provider and the id it expects", () => {
     expect(providerOf("google/gemini-3.5-flash")).toBe("gemini");
     expect(providerOf("groq/openai/gpt-oss-120b")).toBe("groq");

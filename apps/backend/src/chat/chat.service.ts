@@ -1381,7 +1381,7 @@ export class ChatService {
     if (!modelConfig) throw new BadRequestException("Unsupported model");
     const normalizedFiles = await this.normalizeAttachedFiles(files);
     if (
-      !model.startsWith("google/gemini") &&
+      providerOf(model) !== "gemini" &&
       normalizedFiles.some(
         (file) => file.mime_type === "application/pdf" && !file.extracted_text,
       )
@@ -1661,7 +1661,7 @@ export class ChatService {
       );
       const normalizedFiles = await this.normalizeAttachedFiles(files);
       if (
-        !model.startsWith("google/gemini") &&
+        providerOf(model) !== "gemini" &&
         normalizedFiles.some(
           (file) =>
             file.mime_type === "application/pdf" && !file.extracted_text,
@@ -2195,7 +2195,7 @@ export class ChatService {
                 ),
             });
             webSources.push(...found);
-          } else if (model.startsWith("google/gemini")) {
+          } else if (providerOf(model) === "gemini") {
             const geminiModelName = model.replace("google/", "");
             const makeGemini = (name: string) =>
               this.googleAI.getGenerativeModel(
@@ -2743,7 +2743,7 @@ export class ChatService {
     signal: AbortSignal,
     options: { maxTokens?: number; json?: boolean } = {},
   ): Promise<string> {
-    if (model.startsWith("google/gemini")) {
+    if (providerOf(model) === "gemini") {
       const generative = this.googleAI.getGenerativeModel(
         {
           model: model.replace("google/", ""),
@@ -2784,7 +2784,7 @@ export class ChatService {
     emit: (token: string) => Promise<boolean>,
     signal: AbortSignal,
   ) {
-    if (model.startsWith("google/gemini")) {
+    if (providerOf(model) === "gemini") {
       const generative = this.googleAI.getGenerativeModel(
         { model: model.replace("google/", ""), systemInstruction: system },
         { timeout: 180_000 },
@@ -3024,7 +3024,7 @@ export class ChatService {
         };
       }
 
-      if (model.startsWith("google/gemini")) {
+      if (providerOf(model) === "gemini") {
         const geminiModelName = model.replace("google/", "");
         const generativeModel = this.googleAI.getGenerativeModel(
           {
