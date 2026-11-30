@@ -61,8 +61,9 @@ const config: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
-              // Plain http/ws only for local development servers.
-              `connect-src 'self' wss: https:${production ? "" : " ws: http:"}`,
+              // Plain http/ws only to local servers (the dev stack's socket
+              // runs on its own port); production traffic is TLS only.
+              `connect-src 'self' wss: https: ws://localhost:* http://localhost:*${production ? "" : " ws: http:"}`,
               "object-src 'none'",
               // The map library renders tiles in a worker it starts from a blob.
               "worker-src 'self' blob:",

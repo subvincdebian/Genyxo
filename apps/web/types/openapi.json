@@ -68,6 +68,30 @@
         "tags": ["Auth"]
       }
     },
+    "/auth/session": {
+      "post": {
+        "operationId": "AuthController_adoptSession",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
     "/auth/resend-verification": {
       "post": {
         "operationId": "AuthController_resendVerification",
