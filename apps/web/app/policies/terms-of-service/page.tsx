@@ -3,13 +3,15 @@ import { TermsOfServicePage } from "@/pages/terms-of-service";
 import "@/shared/styles/policies.css";
 import "@/shared/styles/profile.css";
 import "@/shared/styles/style.css";
+import { RouteScope } from "@/shared/ui/route-scope";
 
+import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
   openGraph: {
     type: "website",
     title: "Terms of Service - Genyxo",
     description: "Learn more about our Terms of Service.",
-    url: "https://genyxo.com/terms-of-service.html",
+    url: "https://genyxo.com/policies/terms-of-service",
     siteName: "Genyxo",
     images: [
       {
@@ -32,17 +34,14 @@ export const metadata: Metadata = {
     "Learn more about our Terms of Service, including user responsibilities, content guidelines, and support policies. Your relationship with Genyxo and how we provide access to AI models.",
   robots: { index: true, follow: true },
   alternates: {
-    canonical: "https://genyxo.com/policies/terms-of-service.html",
+    canonical: "https://genyxo.com/policies/terms-of-service",
   },
 };
 export default function Page() {
   return (
-    <>
-      <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-      />
+    <RouteScope name="policies">
+      <DeferredStylesheet href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
       <TermsOfServicePage />
-    </>
+    </RouteScope>
   );
 }

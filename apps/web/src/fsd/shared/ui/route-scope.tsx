@@ -1,0 +1,34 @@
+import type { ReactNode } from "react";
+import { RouteScopeMarker, type RouteScopeName } from "./route-scope-marker";
+
+export type { RouteScopeName } from "./route-scope-marker";
+
+// Scopes a route's global stylesheets (gated by scripts/postcss-route-scope.cjs)
+// to this page by putting `gx-scope-<name>` on <html>. The inline script sets
+// the class while the document is parsed, so the first paint is styled; the
+// marker keeps it in sync across client-side navigation. `display: contents`
+// keeps the wrapper out of layout.
+export function RouteScope({
+  name,
+  children,
+}: {
+  name: RouteScopeName;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`gx-route-${name}`} style={{ display: "contents" }}>
+      <RouteScopeScript name={name} />
+      {children}
+    </div>
+  );
+}
+
+// Server-rendered: runs during HTML parsing on a hard load, before the first
+// paint; the client marker takes over for navigation.
+export function RouteScopeScript({ name }: { name: RouteScopeName }) {
+  const scope = JSON.stringify(`gx-scope-${name}`);
+  return <>
+    <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add(${scope})` }} />
+    <RouteScopeMarker name={name} />
+  </>;
+}

@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { NotificationsPage } from "@/pages/notifications";
 import "@/shared/styles/profile.css";
 import "@/pages/notifications/ui/page.css";
+import { RouteScope } from "@/shared/ui/route-scope";
 
+import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
   openGraph: {
     type: "website",
     title: "Your Notifications - Genyxo AI",
     description: "Check your latest updates and support replies on Genyxo.",
-    url: "https://genyxo.com/notifications.html",
+    url: "https://genyxo.com/notifications",
     siteName: "Genyxo",
     images: [
       {
@@ -29,23 +31,20 @@ export const metadata: Metadata = {
   description:
     "Stay updated with Genyxo. Track your support tickets, subscription changes, and AI service notifications in one place.",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://genyxo.com/notifications.html" },
+  alternates: { canonical: "https://genyxo.com/notifications" },
 };
 export default function Page() {
   return (
-    <>
-      <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-      />
+    <RouteScope name="notifications">
+      <DeferredStylesheet href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html:
-            '\n    {\n      "@context": "https://schema.org",\n      "@type": "BreadcrumbList",\n      "itemListElement": [{\n        "@type": "ListItem",\n        "position": 1,\n        "name": "Home",\n        "item": "https://genyxo.com/index.html"\n      },{\n        "@type": "ListItem",\n        "position": 2,\n        "name": "Notifications",\n        "item": "https://genyxo.com/notifications.html"\n      }]\n    }\n    ',
+            '\n    {\n      "@context": "https://schema.org",\n      "@type": "BreadcrumbList",\n      "itemListElement": [{\n        "@type": "ListItem",\n        "position": 1,\n        "name": "Home",\n        "item": "https://genyxo.com/"\n      },{\n        "@type": "ListItem",\n        "position": 2,\n        "name": "Notifications",\n        "item": "https://genyxo.com/notifications.html"\n      }]\n    }\n    ',
         }}
       />
       <NotificationsPage />
-    </>
+    </RouteScope>
   );
 }

@@ -15,6 +15,7 @@ import {
   Headers,
   Query,
   Res,
+  Optional,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { ConfigService } from "@nestjs/config";
@@ -26,9 +27,28 @@ import { ChatService } from "./chat.service";
 import { FalService } from "./fal.service";
 import { PricingService } from "./pricing.service";
 import { SendMessageDto } from "./dto/send-message.dto";
-import { StreamMessageDto } from "./dto/stream-message.dto";
+import {
+  RecallDto,
+  FactCheckDto,
+  RoutePreviewDto,
+  StreamMessageDto,
+} from "./dto/stream-message.dto";
+import {
+  AUTO_MODEL,
+  routeModel,
+  type RouteDecision,
+} from "./routing/model-router";
+import { FactCheckService } from "./fact-check/fact-check.service";
+import { RecallService } from "./recall/recall.service";
+import { countryFromHeaders } from "./language/language-profile.service";
+import {
+  AlternativeDto,
+  ProjectDto,
+  SaveLibraryItemDto,
+} from "./dto/chat-workspace.dto";
 import * as crypto from "crypto";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { WorkspaceService } from "./workspace/workspace.service";
 
 @ApiTags("Chat")
 @Controller("chat")
@@ -39,7 +59,71 @@ export class ChatController {
     private falService: FalService,
     private pricingService: PricingService,
     private configService: ConfigService,
+    @Optional() private workspaceService?: WorkspaceService,
+    @Optional() private factCheckService?: FactCheckService,
+    @Optional() private recallService?: RecallService,
   ) {}
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Answer a question from the user's earlier chats" })
+  @Post("recall")
+  recall(@Body() dto: RecallDto, @Request() req) {
+    if (!this.recallService)
+      throw new BadRequestException("Chat search is not available");
+    const question = dto.question.trim();
+    if (question.length < 3)
+      throw new BadRequestException("Ask a longer question");
+    return this.recallService.answer(req.user.id, question);
+  }
+
+  private async route(
+    userId: number,
+    input: {
+      message?: string;
+      files?: { mime_type?: string; name?: string }[];
+      mode?: "search" | "research";
+      preference?: "economy" | "balanced" | "quality";
+    },
+  ): Promise<RouteDecision> {
+    return routeModel({
+      text: input.message || "",
+      files: input.files,
+      mode: input.mode,
+      preference: input.preference,
+      balance: await this.usersService
+        .getBalance(userId)
+        .catch(() => undefined),
+      costOf: (model) => this.pricingService.getModelConfig(model)?.cost,
+    });
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Preview the model Auto mode would pick" })
+  @SkipThrottle()
+  @Post("route")
+  previewRoute(@Body() dto: RoutePreviewDto, @Request() req) {
+    return this.route(req.user.id, dto);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Fact-check an answer with a second model" })
+  @Post("messages/:id/fact-check")
+  async factCheck(
+    @Param("id") id: number,
+    @Body() dto: FactCheckDto,
+    @Request() req,
+    @Res({ passthrough: false }) res: FastifyReply,
+  ) {
+    if (!this.factCheckService)
+      throw new BadRequestException("Fact-checking is not available");
+    await this.factCheckService.run(
+      req.user.id,
+      Number(id),
+      dto.model,
+      res.raw,
+      dto.scope,
+    );
+  }
 
   @ApiBearerAuth("JWT-auth")
   @UseGuards(AuthGuard("jwt"))
@@ -56,6 +140,82 @@ export class ChatController {
   }
 
   @UseGuards(AuthGuard("jwt"))
+  @Get("projects")
+  listProjects(@Request() req) {
+    return this.chatService.listProjects(req.user.id);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Post("projects")
+  createProject(@Body() dto: ProjectDto, @Request() req) {
+    return this.chatService.saveProject(req.user.id, dto);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Patch("projects/:id")
+  updateProject(
+    @Param("id") id: number,
+    @Body() dto: ProjectDto,
+    @Request() req,
+  ) {
+    return this.chatService.saveProject(req.user.id, dto, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Delete("projects/:id")
+  deleteProject(@Param("id") id: number, @Request() req) {
+    return this.chatService.deleteProject(req.user.id, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Patch("conversations/:id/project")
+  setConversationProject(
+    @Param("id") id: number,
+    @Body("projectId") projectId: number | null,
+    @Request() req,
+  ) {
+    return this.chatService.setConversationProject(
+      req.user.id,
+      Number(id),
+      projectId ? Number(projectId) : null,
+    );
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Post("alternative")
+  alternative(@Body() dto: AlternativeDto, @Request() req) {
+    return this.chatService.generateAlternative(
+      req.user.id,
+      dto.messageId,
+      dto.model,
+    );
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Get("library")
+  listLibrary(@Request() req) {
+    return this.chatService.listLibrary(req.user.id);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Get("library/document/:id")
+  getLibraryDocument(@Param("id") id: number, @Request() req) {
+    return this.chatService.getLibraryDocument(req.user.id, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Post("library")
+  saveLibraryItem(@Body() dto: SaveLibraryItemDto, @Request() req) {
+    return this.chatService.saveDocumentToLibrary(req.user.id, dto);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Delete("library/:id")
+  deleteLibraryItem(@Param("id") id: number, @Request() req) {
+    return this.chatService.deleteLibraryItem(req.user.id, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
   @Post("stream")
   async streamMessage(
     @Body() dto: StreamMessageDto,
@@ -63,17 +223,65 @@ export class ChatController {
     @Res({ passthrough: false }) res: FastifyReply,
   ) {
     const userId = req.user.id;
-    const { message, model, conversationId, files } = dto;
-    const selectedModel = model || "openai/gpt-4o-mini";
+    const {
+      message,
+      model,
+      conversationId,
+      projectId,
+      files,
+      presetId,
+      clientRequestId,
+    } = dto;
     const convId = conversationId ? Number(conversationId) : undefined;
+    // Auto mode: route by what the message asks for, the same way the
+    // composer previewed it.
+    const route =
+      model === AUTO_MODEL
+        ? await this.route(userId, {
+            message,
+            files,
+            mode: dto.mode === "agent" ? undefined : dto.mode,
+            preference: dto.routePreference,
+          })
+        : null;
+    const selectedModel =
+      route?.model || model || "google/gemini-3.5-flash-lite";
+    if (route?.search && !dto.mode) dto.mode = "search";
 
     const modelConfig = this.pricingService.getModelConfig(selectedModel);
     if (!modelConfig)
       throw new BadRequestException(`Model ${selectedModel} not supported`);
 
+    if (!message?.trim() && !files?.length)
+      throw new BadRequestException("Message or files must be provided");
+    await this.workspaceService?.validateChatInput(userId, dto);
+    const claimed = clientRequestId
+      ? await this.workspaceService?.claimRequest(userId, clientRequestId, dto)
+      : null;
+    if (claimed?.replay) {
+      const result = claimed.replay;
+      res.raw.setHeader("Content-Type", "text/event-stream");
+      res.raw.setHeader("Cache-Control", "no-cache, no-transform");
+      for (const event of [
+        { status: "conversation", conversationId: result.conversationId },
+        { token: result.botReply, conversationId: result.conversationId },
+        {
+          status: "done",
+          messageId: result.messageId,
+          creditBalance: result.creditsLeft,
+        },
+      ])
+        res.raw.write(`data: ${JSON.stringify(event)}\n\n`);
+      res.raw.end();
+      return;
+    }
+
     const cost = modelConfig.cost;
     const isDeducted = await this.usersService.deductCredits(userId, cost);
-    if (!isDeducted) throw new ForbiddenException("Not enough credits");
+    if (!isDeducted) {
+      await this.workspaceService?.failRequest(userId, clientRequestId);
+      throw new ForbiddenException("Not enough credits");
+    }
 
     const raw = res.raw;
     raw.setHeader("Content-Type", "text/event-stream");
@@ -83,6 +291,10 @@ export class ChatController {
     if (typeof raw.flushHeaders === "function") {
       raw.flushHeaders();
     }
+    if (route)
+      raw.write(`data: ${JSON.stringify({ status: "route", route })}
+
+`);
 
     await this.chatService.processStreamingMessage(
       userId,
@@ -92,6 +304,19 @@ export class ChatController {
       cost,
       files || [],
       raw,
+      projectId,
+      presetId,
+      clientRequestId,
+      {
+        voice: dto.voice,
+        language: dto.language,
+        locales: dto.locales,
+        country: countryFromHeaders(req.headers || {}),
+        location: dto.location,
+        pinnedPlaces: dto.pinnedPlaces,
+        mode: dto.mode,
+        route: route || undefined,
+      },
     );
   }
 
@@ -99,7 +324,15 @@ export class ChatController {
   @Post("message")
   async sendMessage(@Body() dto: SendMessageDto, @Request() req) {
     const userId = req.user.id;
-    const { message, conversationId, model, files } = dto;
+    const {
+      message,
+      conversationId,
+      projectId,
+      model,
+      files,
+      presetId,
+      clientRequestId,
+    } = dto;
 
     const modelConfig = this.pricingService.getModelConfig(model);
     if (!modelConfig)
@@ -110,8 +343,17 @@ export class ChatController {
       throw new BadRequestException("Message or files must be provided");
     }
 
+    await this.workspaceService?.validateChatInput(userId, dto);
+    const claimed = clientRequestId
+      ? await this.workspaceService?.claimRequest(userId, clientRequestId, dto)
+      : null;
+    if (claimed?.replay) return claimed.replay;
+
     const isDeducted = await this.usersService.deductCredits(userId, cost);
-    if (!isDeducted) throw new ForbiddenException(`Not enough credits.`);
+    if (!isDeducted) {
+      await this.workspaceService?.failRequest(userId, clientRequestId);
+      throw new ForbiddenException(`Not enough credits.`);
+    }
 
     try {
       const result = await this.chatService.processMessage(
@@ -121,10 +363,20 @@ export class ChatController {
         conversationId,
         files || [],
         cost,
+        projectId,
+        presetId,
+        clientRequestId,
+      );
+
+      await this.workspaceService?.completeRequest(
+        userId,
+        clientRequestId,
+        result,
       );
 
       return result;
-    } catch (error) {
+    } catch (_error) {
+      await this.workspaceService?.failRequest(userId, clientRequestId);
       await Promise.all([
         this.usersService.addCredits(userId, cost),
         this.usersService.logTransaction(

@@ -11,10 +11,20 @@ import { User } from "../users/user.entity";
 import { Conversation } from "./conversation.entity";
 
 export interface IAttachedFile {
+  id?: string;
   mime_type: string;
   data?: string;
+  extracted_text?: string;
+  text_chunks?: { index: number; text: string }[];
   name: string;
   size?: number;
+}
+
+export interface MessageMeta {
+  route?: import("./routing/model-router").RouteDecision;
+  factCheck?: import("./fact-check/fact-check.types").FactCheckResult;
+  /** Agent mode's plan as it stood when the reply finished. */
+  plan?: import("./agent/agent-tools").PlanStep[];
 }
 
 @Entity("messages")
@@ -63,4 +73,18 @@ export class Message {
   // meta + base64
   @Column({ type: "json", nullable: true })
   files!: IAttachedFile[] | null;
+
+  @Column({ type: "json", nullable: true })
+  activity!: string[] | null;
+
+  @Column({ type: "json", nullable: true })
+  sources!: string[] | null;
+
+  /** Auto-mode route and fact-check results shown with a reply. */
+  @Column({ type: "json", nullable: true })
+  meta!: MessageMeta | null;
+
+  @Index("IDX_messages_alternative_to")
+  @Column({ type: "int", nullable: true })
+  alternativeToMessageId!: number | null;
 }

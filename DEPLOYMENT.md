@@ -21,7 +21,9 @@ Compute включены. Домен принадлежит одному про�
 TiDB, Upstash и ключи интеграций настраивают в Environment Variables проекта.
 `REDIS_URL` должен начинаться с `rediss://` для TLS. `FRONTEND_URL`, `SITE_URL`,
 OAuth callbacks и NOWPayments IPN URL должны указывать на публичный домен.
-Миграции запускают перед выпуском из `apps/backend`: `npm run db:migrate:prod`
+Production-сборка backend на Vercel сама применяет миграции после `nest build`
+(`npm run db:migrate:vercel`; preview-сборки их пропускают, ошибка миграции
+останавливает выпуск). Вручную их запускают из `apps/backend`: `npm run db:migrate:prod`
 после backend build; production не использует schema synchronization.
 
 NestJS использует один HTTP server с Redis Socket.IO adapter. Клиент подключается

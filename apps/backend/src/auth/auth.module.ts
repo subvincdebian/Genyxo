@@ -1,3 +1,4 @@
+import { AnalyticsModule } from "../analytics/analytics.module";
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
@@ -13,6 +14,7 @@ import { FacebookStrategy } from "./strategies/facebook.strategy";
   imports: [
     ConfigModule,
     UsersModule,
+    AnalyticsModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
