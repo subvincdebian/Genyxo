@@ -10,7 +10,7 @@
 # into a second layer. The npm cache mount keeps downloaded packages
 # between builds without adding them to any image layer.
 # ------------------------------------------
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 # Install build tools if any native modules require compilation
@@ -30,7 +30,7 @@ RUN npm prune --omit=dev && npm cache clean --force
 # ------------------------------------------
 # Stage 2: Minimal Production Runner
 # ------------------------------------------
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 WORKDIR /app
 
 # Install tini for PID 1 zombie reaping and proper POSIX signal propagation (SIGTERM/SIGINT)
