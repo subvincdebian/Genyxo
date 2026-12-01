@@ -10,7 +10,7 @@
 # into a second layer. The npm cache mount keeps downloaded packages
 # between builds without adding them to any image layer.
 # ------------------------------------------
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
@@ -32,7 +32,7 @@ RUN npm run build
 # ------------------------------------------
 # Stage 2: Minimal Production Runner
 # ------------------------------------------
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 WORKDIR /app
 
 RUN apk upgrade --no-cache && apk add --no-cache tini curl && \
