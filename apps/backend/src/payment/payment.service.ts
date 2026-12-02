@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Not, Repository } from "typeorm";
+import { In, MoreThan, Not, Repository } from "typeorm";
 import axios from "axios";
 import * as crypto from "crypto";
 import * as https from "https";
@@ -30,7 +30,26 @@ function sortNowPaymentsPayload(value: unknown): unknown {
 import {
   Transaction,
   TransactionStatus,
+  TransactionType,
 } from "../transactions/transaction.entity";
+
+/** Orders a buyer may still pay; NOWPayments invoices stay usable for hours. */
+const OPEN_STATUSES = [
+  TransactionStatus.PENDING,
+  TransactionStatus.WAITING,
+  TransactionStatus.PARTIALLY_PAID,
+];
+const OPEN_ORDER_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+function safeInvoiceUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 512) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 import { User } from "../users/user.entity";
 import { NotificationType } from "../notifications/notification.entity";
 import { UsersService } from "../users/users.service";
@@ -112,10 +131,12 @@ export class PaymentService {
           ),
           // The checkout page plays the confirmation and sends the buyer to chat;
           // credits are still granted only by the signed IPN webhook.
-          success_url: frontendUrl(`/checkout?status=success&pack=${packId}`)
-            .href,
-          cancel_url: frontendUrl(`/checkout?status=cancel&pack=${packId}`)
-            .href,
+          success_url: frontendUrl(
+            `/checkout?status=success&pack=${packId}&order=${savedTx.id}`,
+          ).href,
+          cancel_url: frontendUrl(
+            `/checkout?status=cancel&pack=${packId}&order=${savedTx.id}`,
+          ).href,
         },
         {
           headers: {
@@ -128,11 +149,15 @@ export class PaymentService {
       );
 
       const externalId = response.data.payment_id || response.data.id;
-      if (externalId) {
-        await this.transactionRepo.update(savedTx.id, { externalId });
+      const invoiceUrl = safeInvoiceUrl(response.data.invoice_url);
+      if (externalId || invoiceUrl) {
+        await this.transactionRepo.update(savedTx.id, {
+          ...(externalId ? { externalId: String(externalId) } : {}),
+          ...(invoiceUrl ? { invoiceUrl } : {}),
+        });
       }
 
-      return { url: response.data.invoice_url };
+      return { url: response.data.invoice_url, orderId: savedTx.id };
     } catch (error: any) {
       this.logger.error(
         "NowPayments Create Error:",
@@ -140,6 +165,75 @@ export class PaymentService {
       );
       throw new BadRequestException("Payment gateway error");
     }
+  }
+
+  /** One of the buyer's own orders, for the live status on /checkout. */
+  async getOrder(userId: number, orderId: number) {
+    const order = await this.transactionRepo.findOne({
+      where: { id: orderId, userId, type: TransactionType.PURCHASE },
+      select: [
+        "id",
+        "status",
+        "packId",
+        "amount",
+        "creditsAmount",
+        "createdAt",
+        "invoiceUrl",
+      ],
+    });
+    if (!order) throw new NotFoundException("Order not found");
+    return this.describeOrder(userId, order);
+  }
+
+  /**
+   * The newest unpaid NOWPayments order from the last few hours, so checkout
+   * can send the buyer back to it instead of opening a second invoice.
+   */
+  async getOpenOrder(userId: number) {
+    const order = await this.transactionRepo.findOne({
+      where: {
+        userId,
+        type: TransactionType.PURCHASE,
+        provider: "NOWPAYMENTS",
+        status: In(OPEN_STATUSES),
+        createdAt: MoreThan(new Date(Date.now() - OPEN_ORDER_WINDOW_MS)),
+      },
+      order: { createdAt: "DESC" },
+      select: [
+        "id",
+        "status",
+        "packId",
+        "amount",
+        "creditsAmount",
+        "createdAt",
+        "invoiceUrl",
+      ],
+    });
+    if (!order || !order.invoiceUrl) return { order: null };
+    return { order: await this.describeOrder(userId, order) };
+  }
+
+  private async describeOrder(userId: number, order: Transaction) {
+    const approved = order.status === TransactionStatus.APPROVED;
+    const user = approved
+      ? await this.transactionRepo.manager.findOne(User, {
+          where: { id: userId },
+          select: ["id", "credits"],
+        })
+      : null;
+    return {
+      id: order.id,
+      status: order.status,
+      packId: order.packId ?? null,
+      amount: order.amount,
+      credits: order.creditsAmount,
+      createdAt: order.createdAt,
+      // The invoice link only matters while the order can still be paid.
+      invoiceUrl: OPEN_STATUSES.includes(order.status)
+        ? (order.invoiceUrl ?? null)
+        : null,
+      balance: user ? Number(user.credits) : null,
+    };
   }
 
   async handleWebhook(
@@ -212,11 +306,17 @@ export class PaymentService {
         },
       );
     } else {
+      // confirming / sending: the coins are on the way; partially_paid: the
+      // buyer still owes the rest; anything else is still waiting for coins.
+      const next =
+        status === "confirming" || status === "sending"
+          ? TransactionStatus.CONFIRMING
+          : status === "partially_paid"
+            ? TransactionStatus.PARTIALLY_PAID
+            : TransactionStatus.WAITING;
       await this.transactionRepo.update(
         { id: txId, status: Not(TransactionStatus.APPROVED) },
-        {
-          status: TransactionStatus.WAITING,
-        },
+        { status: next },
       );
     }
 

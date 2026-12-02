@@ -25,7 +25,7 @@ describe("PaymentService invoice and IPN contracts", () => {
     save: jest.fn(),
     update: jest.fn(),
     findOne: jest.fn(),
-    manager: { transaction: jest.fn() },
+    manager: { transaction: jest.fn(), findOne: jest.fn() },
   };
   const manager = {
     findOne: jest.fn(),
@@ -121,6 +121,7 @@ describe("PaymentService invoice and IPN contracts", () => {
     });
     await expect(service.createPayment(7, 2)).resolves.toEqual({
       url: "https://payments.example.test/checkout/91",
+      orderId: 21,
     });
     expect(post).toHaveBeenCalledWith(
       "https://payments.example.test/invoice",
@@ -128,8 +129,10 @@ describe("PaymentService invoice and IPN contracts", () => {
         price_amount: 9.99,
         price_currency: "usd",
         order_id: "21",
-        success_url: "http://localhost:3001/checkout?status=success&pack=2",
-        cancel_url: "http://localhost:3001/checkout?status=cancel&pack=2",
+        success_url:
+          "http://localhost:3001/checkout?status=success&pack=2&order=21",
+        cancel_url:
+          "http://localhost:3001/checkout?status=cancel&pack=2&order=21",
         ipn_callback_url: "https://api.example.test/payment/webhook",
       }),
       expect.objectContaining({ timeout: 15000 }),
@@ -137,7 +140,10 @@ describe("PaymentService invoice and IPN contracts", () => {
     expect(repo.create).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 7, packId: 2, creditsAmount: 2000 }),
     );
-    expect(repo.update).toHaveBeenCalledWith(21, { externalId: 91 });
+    expect(repo.update).toHaveBeenCalledWith(21, {
+      externalId: "91",
+      invoiceUrl: "https://payments.example.test/checkout/91",
+    });
   });
   it("offers card checkout only after the on-ramp is enabled", async () => {
     const post = jest.spyOn(axios, "post");
@@ -236,5 +242,63 @@ describe("PaymentService invoice and IPN contracts", () => {
     );
     expect(status).toBe(TransactionStatus.APPROVED);
     expect(manager.increment).toHaveBeenCalledTimes(1);
+  });
+  it("tracks confirming and partially paid IPNs as their own stages", async () => {
+    await send({ ...payload, payment_status: "confirming" });
+    expect(status).toBe(TransactionStatus.CONFIRMING);
+    await send({ ...payload, payment_status: "partially_paid" });
+    expect(status).toBe(TransactionStatus.PARTIALLY_PAID);
+    await send({ ...payload, payment_status: "waiting" });
+    expect(status).toBe(TransactionStatus.WAITING);
+    expect(manager.increment).not.toHaveBeenCalled();
+  });
+  it("returns only the buyer's own order, with the balance once credited", async () => {
+    const order = {
+      id: 21,
+      status: TransactionStatus.APPROVED,
+      packId: 2,
+      amount: 9.99,
+      creditsAmount: 2000,
+      createdAt: new Date("2026-12-02T10:00:00Z"),
+      invoiceUrl: "https://payments.example.test/checkout/91",
+    };
+    repo.findOne.mockResolvedValueOnce(order);
+    repo.manager.findOne.mockResolvedValueOnce({ id: 7, credits: 2150 });
+    await expect(service.getOrder(7, 21)).resolves.toEqual(
+      expect.objectContaining({
+        id: 21,
+        status: TransactionStatus.APPROVED,
+        credits: 2000,
+        balance: 2150,
+        invoiceUrl: null,
+      }),
+    );
+    expect(repo.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 21, userId: 7 }),
+      }),
+    );
+    repo.findOne.mockResolvedValueOnce(null);
+    await expect(service.getOrder(8, 21)).rejects.toThrow("Order not found");
+  });
+  it("offers the newest unpaid invoice back to the buyer", async () => {
+    repo.findOne.mockResolvedValueOnce({
+      id: 22,
+      status: TransactionStatus.WAITING,
+      packId: 3,
+      amount: 24.99,
+      creditsAmount: 5000,
+      createdAt: new Date(),
+      invoiceUrl: "https://payments.example.test/checkout/92",
+    });
+    await expect(service.getOpenOrder(7)).resolves.toEqual({
+      order: expect.objectContaining({
+        id: 22,
+        invoiceUrl: "https://payments.example.test/checkout/92",
+        balance: null,
+      }),
+    });
+    repo.findOne.mockResolvedValueOnce(null);
+    await expect(service.getOpenOrder(7)).resolves.toEqual({ order: null });
   });
 });

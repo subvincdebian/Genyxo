@@ -9,6 +9,8 @@ import {
   HttpCode,
   Headers,
   UseInterceptors,
+  Param,
+  ParseIntPipe,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { SkipThrottle } from "@nestjs/throttler";
@@ -36,6 +38,22 @@ export class PaymentController {
       buyPackDto.packId,
       buyPackDto.method,
     );
+  }
+
+  @ApiBearerAuth("JWT-auth")
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Newest unpaid order the buyer can return to" })
+  @Get("orders/open")
+  openOrder(@Request() req) {
+    return this.paymentService.getOpenOrder(req.user.id);
+  }
+
+  @ApiBearerAuth("JWT-auth")
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Live status of one of the buyer's orders" })
+  @Get("orders/:id")
+  order(@Request() req, @Param("id", ParseIntPipe) id: number) {
+    return this.paymentService.getOrder(req.user.id, id);
   }
 
   @ApiOperation({ summary: "Payment methods available at checkout" })

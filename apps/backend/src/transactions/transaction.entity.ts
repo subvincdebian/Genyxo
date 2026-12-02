@@ -46,6 +46,10 @@ export class Transaction {
   @Column({ nullable: true })
   externalId?: string;
 
+  /** NOWPayments invoice page, so an unpaid order can be resumed. */
+  @Column({ type: "varchar", length: 512, nullable: true, select: false })
+  invoiceUrl?: string | null;
+
   @Column("decimal", {
     precision: 10,
     scale: 2,

@@ -491,3 +491,46 @@ test("policy mobile menu opens and closes without missing DOM references", async
     .click({ position: { x: 380, y: 400 } });
   await expect(page.locator("#mobileSidebar")).not.toHaveClass(/active/);
 });
+
+test("checkout offers an unpaid invoice back and follows an order until credits arrive", async ({
+  page,
+}) => {
+  await authenticate(page);
+  let polls = 0;
+  const order = {
+    id: 77,
+    packId: 3,
+    amount: 24.99,
+    credits: 5000,
+    createdAt: new Date().toISOString(),
+    invoiceUrl: "https://nowpayments.io/payment?iid=fixture",
+  };
+  await mockApi(page, async (route, path) => {
+    if (path === "/payment/orders/open") {
+      await route.fulfill({ json: { order: { ...order, status: "WAITING", balance: null } } });
+      return true;
+    }
+    if (path === "/payment/orders/77") {
+      polls++;
+      await route.fulfill({
+        json:
+          polls < 2
+            ? { ...order, status: "CONFIRMING", balance: null }
+            : { ...order, status: "APPROVED", invoiceUrl: null, balance: 5150 },
+      });
+      return true;
+    }
+    return false;
+  });
+  await page.goto("/checkout?pack=1");
+  await expect(page.getByRole("heading", { name: "Your invoice is still waiting" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Return to payment" })).toHaveAttribute("href", order.invoiceUrl);
+  await page.getByRole("button", { name: "Choose a different pack" }).click();
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
+
+  await page.goto("/checkout?status=success&pack=3&order=77");
+  await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Your balance")).toBeVisible();
+  await expect(page.locator('[aria-label="5,150"]')).toBeVisible();
+});

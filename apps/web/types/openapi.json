@@ -1057,6 +1057,51 @@
         "tags": ["Payment"]
       }
     },
+    "/payment/orders/open": {
+      "get": {
+        "operationId": "PaymentController_openOrder",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Newest unpaid order the buyer can return to",
+        "tags": ["Payment"]
+      }
+    },
+    "/payment/orders/{id}": {
+      "get": {
+        "operationId": "PaymentController_order",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Live status of one of the buyer's orders",
+        "tags": ["Payment"]
+      }
+    },
     "/payment/methods": {
       "get": {
         "operationId": "PaymentController_methods",

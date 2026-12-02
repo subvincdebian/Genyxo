@@ -10,7 +10,9 @@ import {
   takeCircleFlag,
 } from "@/shared/lib/checkout-transition";
 import { CREDIT_PACKS, DEFAULT_PACK_ID, findPack, type CreditPack } from "../model/packs";
-import { PaymentSuccess } from "./PaymentSuccess";
+import { fetchOpenOrder, fetchOrder, OPEN_STATUSES, parseOrderId, readToken, safeInvoiceUrl, type Order } from "../model/orders";
+import { PaymentStatus } from "./PaymentStatus";
+import { PendingInvoice } from "./PendingInvoice";
 import styles from "./checkout.module.css";
 
 type Method = "crypto" | "card";
@@ -19,23 +21,15 @@ type Point = { x: number; y: number };
 const CLOSE_HREF = "/#products";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-function readToken(): string | null {
-  try {
-    return localStorage.getItem("authToken");
-  } catch {
-    return null;
-  }
-}
-
 function signInHref(packId: number) {
   return `/sign-in?next=${encodeURIComponent(`/checkout?pack=${packId}`)}`;
 }
 
-function safeInvoiceUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
+const DISMISSED_KEY = "gx-checkout-dismissed-order";
+
+function dismissedOrder(): number | null {
   try {
-    const url = new URL(value);
-    return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost") ? url.href : null;
+    return parseOrderId(sessionStorage.getItem(DISMISSED_KEY));
   } catch {
     return null;
   }
@@ -44,11 +38,18 @@ function safeInvoiceUrl(value: unknown): string | null {
 export function CheckoutPage() {
   const search = useSearchParams();
   const status = search.get("status");
-  if (status === "success") return <PaymentSuccess pack={findPack(search.get("pack"))} />;
-  return <CheckoutForm initialPack={findPack(search.get("pack"))?.id ?? DEFAULT_PACK_ID} cancelled={status === "cancel"} />;
+  const order = parseOrderId(search.get("order"));
+  if (status === "success") return <PaymentStatus pack={findPack(search.get("pack"))} orderId={order} />;
+  return (
+    <CheckoutForm
+      initialPack={findPack(search.get("pack"))?.id ?? DEFAULT_PACK_ID}
+      cancelled={status === "cancel"}
+      returnedOrder={status === "cancel" ? order : null}
+    />
+  );
 }
 
-function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancelled: boolean }) {
+function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: number; cancelled: boolean; returnedOrder: number | null }) {
   const { t, lang } = useLanguage();
   const [packId, setPackId] = useState(initialPack);
   const [method, setMethod] = useState<Method>("crypto");
@@ -57,6 +58,7 @@ function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancell
   const [error, setError] = useState("");
   const [reveal, setReveal] = useState<Point | null>(null);
   const [closing, setClosing] = useState<Point | null>(null);
+  const [openOrder, setOpenOrder] = useState<Order | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const pack = findPack(packId) ?? CREDIT_PACKS[1];
@@ -74,6 +76,44 @@ function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancell
       .catch(() => undefined);
     return () => request.abort();
   }, []);
+
+  // An unpaid invoice from earlier: offer it back before opening a second one.
+  useEffect(() => {
+    if (!readToken()) return;
+    const request = new AbortController();
+    const load = async () => {
+      let found: Order | null = null;
+      if (returnedOrder) {
+        const result = await fetchOrder(returnedOrder, request.signal);
+        if (result.kind === "ok") {
+          const status = result.order.status;
+          // The buyer did pay after all: follow it on the status screen.
+          if (status === "CONFIRMING" || status === "APPROVED") {
+            router.replace(`/checkout?status=success&pack=${result.order.packId ?? initialPack}&order=${result.order.id}`);
+            return;
+          }
+          if (OPEN_STATUSES.includes(status) && result.order.invoiceUrl) found = result.order;
+        }
+      }
+      found ??= await fetchOpenOrder(request.signal);
+      if (request.signal.aborted || !found || found.id === dismissedOrder()) return;
+      setOpenOrder(found);
+    };
+    void load();
+    return () => request.abort();
+  }, [returnedOrder, initialPack, router]);
+
+  const dismissOpenOrder = () => {
+    if (openOrder) {
+      try {
+        sessionStorage.setItem(DISMISSED_KEY, String(openOrder.id));
+      } catch {
+        /* storage is optional; the screen just returns on the next visit */
+      }
+      if (openOrder.packId && findPack(openOrder.packId)) setPackId(openOrder.packId);
+    }
+    setOpenOrder(null);
+  };
 
   // Browsers without cross-document transitions play the opening circle here.
   useEffect(() => {
@@ -186,6 +226,9 @@ function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancell
         </button>
       </header>
 
+      {openOrder ? (
+        <PendingInvoice order={openOrder} onDismiss={dismissOpenOrder} />
+      ) : (
       <main className={styles.main}>
         <section className={styles.configure} aria-labelledby="checkout-title">
           <h1 id="checkout-title" className={styles.title}>
@@ -321,6 +364,7 @@ function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancell
           </ul>
         </aside>
       </main>
+      )}
     </div>
   );
 }
