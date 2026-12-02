@@ -177,7 +177,6 @@
     "mark_all_fail": "Failed to mark notifications."
   },
   "checkout": {
-    "eyebrow": "Secure checkout",
     "title": "Choose your credits",
     "subtitle": "A one-time purchase for every AI model on Genyxo. No subscription, and your credits never expire.",
     "cancelled": "Payment cancelled. You were not charged - choose a pack to try again.",

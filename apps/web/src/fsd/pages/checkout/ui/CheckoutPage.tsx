@@ -188,9 +188,6 @@ function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancell
 
       <main className={styles.main}>
         <section className={styles.configure} aria-labelledby="checkout-title">
-          <p className={styles.eyebrow}>
-            <LockIcon /> {t("checkout.eyebrow", "Secure checkout")}
-          </p>
           <h1 id="checkout-title" className={styles.title}>
             {t("checkout.title", "Choose your credits")}
           </h1>

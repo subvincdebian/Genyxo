@@ -173,19 +173,6 @@
   to { opacity: 1; transform: none; }
 }
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 14px;
-  padding: 6px 11px 6px 9px;
-  border-radius: 999px;
-  background: rgba(57, 169, 148, 0.12);
-  color: var(--teal-bright);
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
 .title {
   margin: 0;
   font-size: clamp(30px, 4vw, 42px);
