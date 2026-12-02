@@ -172,7 +172,7 @@ function CheckoutForm({ initialPack, cancelled }: { initialPack: number; cancell
       <div className={styles.backdrop} aria-hidden="true" />
       <header className={styles.topbar}>
         <a href="/" className={styles.brand} aria-label="Genyxo">
-          <img src="/images/logo.svg" width={30} height={30} alt="" />
+          <img src="/images/logo.svg" width={24} height={24} alt="" />
           <span>Genyxo</span>
         </a>
         <button
@@ -358,7 +358,7 @@ const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeL
 
 function CloseIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={2}>
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={2}>
       <path d="M6 6l12 12M18 6L6 18" />
     </svg>
   );
@@ -417,15 +417,29 @@ function CardIcon() {
   );
 }
 function CoinStack() {
+  const glyph = { fill: "none", stroke: "#fff", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   return (
     <span className={styles.coins}>
-      <span className={styles.coinBtc}>₿</span>
-      <span className={styles.coinEth}>
-        <svg width="10" height="14" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor">
-          <path d="M5 0 0 8.2 5 11l5-2.8L5 0zm0 12.1L0 9.2 5 16l5-6.8-5 2.9z" />
-        </svg>
-      </span>
-      <span className={styles.coinUsdt}>₮</span>
+      <svg className={styles.coin} viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="12" fill="#f7931a" />
+        <g transform="rotate(14 12 12)" {...glyph}>
+          <path d="M9 7h4a2.5 2.5 0 0 1 0 5H9zM9 12h4.6a2.5 2.5 0 0 1 0 5H9zM9 7v10M10.8 5.4V7M13 5.4V7M10.8 17v1.6M13 17v1.6" />
+        </g>
+      </svg>
+      <svg className={styles.coin} viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="12" fill="#627eea" />
+        <path d="M12 4.5 7.6 12 12 14.6 16.4 12z" fill="#fff" />
+        <path d="M12 4.5V14.6L16.4 12z" fill="#c1ccf7" />
+        <path d="M12 15.5 7.6 12.9 12 19.5 16.4 12.9z" fill="#fff" />
+        <path d="M12 15.5v4l4.4-6.6z" fill="#c1ccf7" />
+      </svg>
+      <svg className={styles.coin} viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="12" fill="#26a17b" />
+        <g {...glyph} strokeWidth={2}>
+          <path d="M7.5 7.5h9M12 7.5V18" />
+          <path d="M7 11.2c1.3.6 3 .9 5 .9s3.7-.3 5-.9" strokeWidth={1.4} />
+        </g>
+      </svg>
     </span>
   );
 }

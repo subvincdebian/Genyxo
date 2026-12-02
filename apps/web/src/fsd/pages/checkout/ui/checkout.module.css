@@ -71,8 +71,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 72px;
-  padding: 0 clamp(16px, 3vw, 32px);
+  height: 64px;
+  padding: 0 clamp(12px, 2.4vw, 24px);
   background: linear-gradient(to bottom, var(--bg) 40%, transparent);
 }
 .brand {
@@ -81,25 +81,25 @@
   gap: 10px;
   color: var(--text);
   text-decoration: none;
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 17px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
   border-radius: 10px;
-  padding: 4px 6px 4px 2px;
+  padding: 6px 8px 6px 4px;
 }
 .brand img {
   display: block;
   transition: transform 0.5s var(--ease);
 }
 .brand:hover img {
-  transform: rotate(-12deg) scale(1.06);
+  transform: rotate(-8deg);
 }
 .close {
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -154,7 +154,7 @@
   gap: clamp(32px, 5vw, 72px);
   width: min(1120px, 100%);
   margin: 0 auto;
-  min-height: calc(100dvh - 72px);
+  min-height: calc(100dvh - 64px);
   padding: clamp(12px, 3vh, 40px) clamp(16px, 3vw, 32px) clamp(48px, 9vh, 96px);
   align-content: center;
   align-items: start;
@@ -372,26 +372,31 @@
 }
 .coins {
   display: flex;
-  padding: 0 8px;
+  align-items: center;
+  padding: 0 7px;
 }
-.coins > span {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-left: -6px;
+.coin {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: -7px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px #121816;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1;
+  /* Ring in the tile's own colour, so overlapping coins read as separate. */
+  box-shadow: 0 0 0 2px #161b19;
 }
-.coins > span:first-child {
+.coin:first-child {
   margin-left: 0;
 }
-.coinBtc { background: #f7931a; color: #fff; }
-.coinEth { background: #627eea; color: #fff; }
-.coinUsdt { background: #26a17b; color: #fff; }
+.method:hover .coin {
+  margin-left: -4px;
+}
+.method:hover .coin:first-child {
+  margin-left: 0;
+}
+.coin {
+  transition: margin 0.35s var(--ease);
+}
 
 /* ---------- Summary ---------- */
 .summary {

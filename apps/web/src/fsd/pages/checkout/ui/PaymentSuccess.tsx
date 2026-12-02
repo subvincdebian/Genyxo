@@ -41,7 +41,7 @@ export function PaymentSuccess({ pack }: { pack?: CreditPack }) {
       <div className={styles.successGlow} aria-hidden="true" />
       <header className={styles.topbar}>
         <a href="/" className={styles.brand} aria-label="Genyxo">
-          <img src="/images/logo.svg" width={30} height={30} alt="" />
+          <img src="/images/logo.svg" width={24} height={24} alt="" />
           <span>Genyxo</span>
         </a>
       </header>
