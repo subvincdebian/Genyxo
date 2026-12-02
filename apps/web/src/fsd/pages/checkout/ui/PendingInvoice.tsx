@@ -59,7 +59,10 @@ export function PendingInvoice({ order, onDismiss }: { order: Order; onDismiss: 
           <div className={styles.productText}>
             <span className={styles.productName}>{name}</span>
             <span className={styles.productMeta}>
-              {numbers.format(order.credits)} {t("checkout.credits", "credits")} · {t("checkout.status_order", "Order")} #{order.id}
+              {numbers.format(order.credits)} {t("checkout.credits", "credits")}
+            </span>
+            <span className={styles.orderId}>
+              {t("checkout.status_order", "Order")} #{order.id}
             </span>
           </div>
           <span className={styles.pendingAmount}>{usd.format(order.amount)}</span>

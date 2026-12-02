@@ -73,7 +73,10 @@
   justify-content: space-between;
   height: 64px;
   padding: 0 clamp(12px, 2.4vw, 24px);
-  background: linear-gradient(to bottom, var(--bg) 40%, transparent);
+  /* Content scrolls under a frosted bar instead of showing through it. */
+  background: rgba(5, 9, 8, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
 }
 .brand {
   display: inline-flex;
@@ -267,6 +270,9 @@
 }
 .packCredits svg {
   color: var(--teal-bright);
+}
+.packCredits {
+  white-space: nowrap;
 }
 .packPrice {
   margin-top: auto;
@@ -981,6 +987,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The status screen never scrolls under the bar, so it needs no frost. */
+.successPage .topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (max-width: 480px), (max-height: 720px) {
+  .success {
+    justify-content: flex-start;
+    padding-top: clamp(8px, 4vh, 40px);
+  }
+  .seal {
+    width: 128px;
+    height: 128px;
+    margin-bottom: 20px;
+  }
+  .sealSvg {
+    width: 100px;
+    height: 100px;
+  }
+  .successText {
+    font-size: 15px;
+  }
+  .steps {
+    margin-top: 22px;
+  }
+  .successActions {
+    margin-top: 26px;
+  }
+}
+@media (max-height: 480px) {
+  .seal {
+    width: 92px;
+    height: 92px;
+    margin-bottom: 12px;
+  }
+  .sealSvg {
+    width: 72px;
+    height: 72px;
+  }
+  .successTitle {
+    font-size: 30px;
+  }
+  .successText {
+    margin-top: 10px;
+  }
+  .balanceValue {
+    font-size: 36px;
+  }
+}
+
 /* ---------- Unpaid invoice ---------- */
 .pending {
   display: grid;
@@ -1084,6 +1141,36 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+.pendingOrder .productText {
+  gap: 2px;
+}
+.pendingOrder .productName,
+.pendingOrder .productMeta,
+.pendingOrder .orderId {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 480px) {
+  .pending {
+    place-items: start center;
+    padding: 8px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  /* On phones the screen itself is the card. */
+  .pendingCard {
+    padding: 20px 4px 8px;
+    background: none;
+    box-shadow: none;
+  }
+  .pendingOrder .productImage {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+  }
+  .pendingAmount {
+    font-size: 16.5px;
+  }
+}
 .pendingHint {
   margin: 4px 0 0;
   color: var(--text-3);
@@ -1092,13 +1179,97 @@
 }
 
 /* ---------- Responsive ---------- */
+/* ---------- Mobile pay bar ---------- */
+.mobileBar {
+  display: none;
+}
 @media (max-width: 920px) {
   .main {
     grid-template-columns: minmax(0, 1fr);
+    /* Room for the pay bar, so the last controls are never under it. */
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
   }
   .summary {
     position: static;
   }
+  .mobileBar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: rgba(8, 13, 12, 0.82);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -18px 40px -20px rgba(0, 0, 0, 0.8);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    transition:
+      transform 0.45s var(--ease),
+      opacity 0.3s ease;
+    animation: barIn 0.6s var(--ease) 0.25s both;
+  }
+  .mobileBar[data-hidden="true"] {
+    animation: none;
+    transform: translateY(110%);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@keyframes barIn {
+  from { transform: translateY(110%); }
+  to { transform: none; }
+}
+.mobileTotal {
+  display: grid;
+  min-width: 0;
+}
+.mobileName {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mobilePrice {
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  animation: swap 0.45s var(--ease) both;
+}
+.pay.mobilePay {
+  width: auto;
+  min-width: 148px;
+  height: 50px;
+  padding: 0 22px;
+}
+/* Phones held sideways: keep the bar slim so the content keeps its height. */
+@media (max-width: 920px) and (max-height: 480px) {
+  .mobileBar {
+    padding-top: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .pay.mobilePay {
+    height: 44px;
+  }
+  .mobilePrice {
+    font-size: 19px;
+  }
+  .topbar {
+    height: 52px;
+  }
+}
+.mobileError {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #ffb4a2;
+  font-size: 13px;
+  line-height: 1.4;
 }
 @media (max-width: 560px) {
   .topbar {
@@ -1116,6 +1287,25 @@
   }
   .summaryCard {
     padding: 18px;
+  }
+}
+
+/* Narrow phones: long credit labels (uk, de, fr) stay on one line. */
+@media (max-width: 400px) {
+  .packs {
+    gap: 8px;
+  }
+  .pack {
+    padding: 13px 12px;
+  }
+  .packCredits {
+    font-size: 12px;
+  }
+  .packCredits svg {
+    display: none;
+  }
+  .packName {
+    font-size: 14.5px;
   }
 }
 

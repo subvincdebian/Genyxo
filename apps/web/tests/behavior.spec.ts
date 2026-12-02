@@ -263,7 +263,7 @@ test("login establishes one session and checkout uses its current Bearer token",
   await expect(page).toHaveURL(/\/checkout\?pack=1$/);
   const pay = page.getByRole("button", { name: "Перейти до оплати" });
   await pay.click();
-  await expect(page.getByText("Не вдалося відкрити сторінку оплати", { exact: false })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Не вдалося відкрити сторінку оплати" })).toBeVisible();
   await expect(pay).toBeEnabled();
   expect(paymentHeader).toBe("Bearer " + token);
   // Crypto is the default checkout method; card is chosen on the checkout page.

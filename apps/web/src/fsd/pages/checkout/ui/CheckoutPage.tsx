@@ -60,6 +60,8 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
   const [closing, setClosing] = useState<Point | null>(null);
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const cardPayRef = useRef<HTMLButtonElement>(null);
+  const [cardPayVisible, setCardPayVisible] = useState(true);
   const router = useRouter();
   const pack = findPack(packId) ?? CREDIT_PACKS[1];
   const credits = useMemo(() => new Intl.NumberFormat(lang), [lang]);
@@ -114,6 +116,16 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
     }
     setOpenOrder(null);
   };
+
+  // Phones and tablets: a pay bar stays at the bottom until the summary's own
+  // button scrolls into view, so there are never two pay buttons on screen.
+  useEffect(() => {
+    const target = cardPayRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setCardPayVisible(entry.isIntersecting), { threshold: 0.6 });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [openOrder]);
 
   // Browsers without cross-document transitions play the opening circle here.
   useEffect(() => {
@@ -325,7 +337,7 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
               </div>
             </dl>
 
-            <button type="button" className={styles.pay} onClick={pay} disabled={busy} aria-busy={busy}>
+            <button ref={cardPayRef} type="button" className={styles.pay} onClick={pay} disabled={busy} aria-busy={busy}>
               {busy ? (
                 <>
                   <span className={styles.spinner} aria-hidden="true" />
@@ -364,6 +376,30 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
           </ul>
         </aside>
       </main>
+      )}
+
+      {!openOrder && (
+        <div className={styles.mobileBar} data-hidden={cardPayVisible} aria-hidden={cardPayVisible}>
+          <div className={styles.mobileTotal}>
+            <span className={styles.mobileName}>{packName(pack)}</span>
+            <span className={styles.mobilePrice} key={pack.id}>
+              {usd.format(pack.price)}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`${styles.pay} ${styles.mobilePay}`}
+            onClick={pay}
+            disabled={busy}
+            aria-busy={busy}
+            tabIndex={cardPayVisible ? -1 : undefined}
+          >
+            {busy ? <span className={styles.spinner} aria-hidden="true" /> : null}
+            {t("checkout.continue_short", "Continue")}
+            {!busy && <ArrowIcon />}
+          </button>
+          {error && <p className={styles.mobileError}>{error}</p>}
+        </div>
       )}
     </div>
   );

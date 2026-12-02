@@ -212,6 +212,7 @@
     "fee_free": "Gratuit",
     "total": "Total à payer aujourd'hui",
     "continue": "Continuer vers le paiement",
+    "continue_short": "Continuer",
     "opening": "Ouverture du paiement sécurisé…",
     "redirect": "Vous finaliserez le paiement sur la page sécurisée de NOWPayments, puis reviendrez directement ici.",
     "trust_encrypted": "Connexion chiffrée",

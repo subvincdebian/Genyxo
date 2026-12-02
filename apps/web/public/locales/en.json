@@ -194,6 +194,7 @@
     "fee_free": "Free",
     "total": "Total due today",
     "continue": "Continue to payment",
+    "continue_short": "Continue",
     "opening": "Opening secure payment…",
     "redirect": "You'll complete payment on the secure NOWPayments page, then come straight back here.",
     "trust_encrypted": "Encrypted connection",
