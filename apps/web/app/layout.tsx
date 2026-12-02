@@ -8,6 +8,7 @@ import { DeviceIdentity } from "@/shared/ui/DeviceIdentity";
 import { SessionCookieSync } from "@/shared/ui/SessionCookieSync";
 import { NotificationSync } from "@/shared/ui/NotificationSync";
 import { PetHost } from "./pet-host";
+import { CIRCLE_TRANSITION_CSS, CIRCLE_TRANSITION_SCRIPT } from "@/shared/lib/checkout-transition";
 import "@/shared/styles/tailwind.css";
 import "@/shared/styles/theme.css";
 import "@/shared/styles/fonts.css";
@@ -39,6 +40,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
         <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
+        {/* Circular checkout transition: must run before the first paint. */}
+        <style dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
       </head>
       <body>
         <LanguageProvider>

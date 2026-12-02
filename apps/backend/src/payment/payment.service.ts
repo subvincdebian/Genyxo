@@ -110,8 +110,12 @@ export class PaymentService {
           ipn_callback_url: this.configService.get<string>(
             "NOWPAYMENTS_IPN_URL",
           ),
-          success_url: frontendUrl("/#success").href,
-          cancel_url: frontendUrl("/#cancel").href,
+          // The checkout page plays the confirmation and sends the buyer to chat;
+          // credits are still granted only by the signed IPN webhook.
+          success_url: frontendUrl(`/checkout?status=success&pack=${packId}`)
+            .href,
+          cancel_url: frontendUrl(`/checkout?status=cancel&pack=${packId}`)
+            .href,
         },
         {
           headers: {

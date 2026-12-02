@@ -92,10 +92,11 @@ test("catalogue, checkout, guest authentication forms and pack disclosure", asyn
   await expect(page.locator(".product-card")).toHaveCount(6);
   await expect(page.locator(".product-card:visible")).toHaveCount(3);
   await page.locator(".buy-btn").first().click();
-  await expect(page.locator("#checkoutModal")).toBeVisible();
-  await expect(page.locator("#checkoutName")).toHaveText("Start AI");
-  await expect(page.locator("#checkoutCredits")).toHaveText("750");
-  await page.locator("#closeCheckout").click();
+  await expect(page).toHaveURL(/\/checkout\?pack=1$/);
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Start AI");
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("750");
+  await page.getByRole("button", { name: "Close checkout" }).click();
+  await expect(page).toHaveURL(/\/#products$/);
   await page.locator("#loginBtn").click();
   // The submit button is enabled once the page has hydrated; typing earlier is lost.
   await expect(page.locator(".gx-auth-submit")).toBeEnabled();
@@ -122,8 +123,9 @@ test("checkout uses the language dictionary and supports older translated credit
   await expect(page.locator("#productsGrid")).not.toContainText("undefined");
   await page.locator(".gx-view-packs").click();
   await page.locator('.buy-btn[data-id="6"]').click();
-  await expect(page.locator("#checkoutName")).toHaveText("Titan Credits");
-  await expect(page.locator("#checkoutCredits")).toHaveText(/^\d+$/);
+  await expect(page).toHaveURL(/\/checkout\?pack=6$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Оберіть кредити");
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("45");
 });
 
 test("chat preserves SSE contract, Markdown sanitization, history and balance", async ({
@@ -258,10 +260,13 @@ test("login establishes one session and checkout uses its current Bearer token",
   await page.evaluate(() => window.AppI18n?.changeLanguage("uk"));
   await expect(page.locator("#navUsername")).toHaveText(user.name);
   await page.locator(".buy-btn").first().click();
-  await page.locator("#payBtn").click();
-  await expect(page.locator("#payBtn")).toBeEnabled();
+  await expect(page).toHaveURL(/\/checkout\?pack=1$/);
+  const pay = page.getByRole("button", { name: "Перейти до оплати" });
+  await pay.click();
+  await expect(page.getByText("Не вдалося відкрити сторінку оплати", { exact: false })).toBeVisible();
+  await expect(pay).toBeEnabled();
   expect(paymentHeader).toBe("Bearer " + token);
-  // Crypto is the default checkout method; card is chosen in the modal.
+  // Crypto is the default checkout method; card is chosen on the checkout page.
   expect(paymentBody).toEqual({ packId: 1, method: "crypto" });
 });
 

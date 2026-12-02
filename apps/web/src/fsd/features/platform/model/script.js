@@ -1,8 +1,8 @@
 // Behavior migrated from script.js; resources are owned by the React mount.
 import { io } from "socket.io-client";
 import { receiveRemoteInteractions } from "@/shared/lib/interaction-settings";
-import confetti from "canvas-confetti";
 import { track } from "@/shared/lib/funnel";
+import { openCheckoutPage } from "@/shared/lib/checkout-transition";
 import {
   API_BASE_URL as API_ORIGIN,
   SOCKET_URL as SOCKET_ORIGIN,
@@ -73,11 +73,6 @@ export default function initialize(scope, context) {
     scope.document.getElementById("closeProfilePanel");
   const creditBalance = scope.document.getElementById("creditBalance");
 
-  // Checkout Elements (НОВІ)
-  const checkoutModal = scope.document.getElementById("checkoutModal");
-  const closeCheckoutBtn = scope.document.getElementById("closeCheckout");
-  const payBtn = scope.document.getElementById("payBtn");
-
   // Search & Nav
   const searchInput = scope.document.querySelector(".search-input");
   const exploreBtn = scope.document.getElementById("exploreBtn");
@@ -120,12 +115,6 @@ export default function initialize(scope, context) {
       alt: "Titan Credits Pack",
     },
   ];
-  if (token && checkoutModal) {
-    const pendingPack = Number(sessionStorage.getItem("pendingAuthPack"));
-    sessionStorage.removeItem("pendingAuthPack");
-    const product = products.find((item) => item.id === pendingPack);
-    if (product) queueMicrotask(() => openCheckout(product));
-  }
   const SVG_ICONS = {
     check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
     bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
@@ -568,88 +557,33 @@ export default function initialize(scope, context) {
       console.error("Error loading profile:", e);
     }
   }
+  // NOWPayments now returns to /checkout; invoices created before that still
+  // come back to /#success or /#cancel, so hand them to the checkout page.
   function checkPaymentStatus() {
-    if (scope.window.location.hash === "#success") {
-      history.pushState(
-        "",
-        scope.document.title,
-        scope.window.location.pathname + scope.window.location.search,
+    const hash = scope.window.location.hash;
+    if (hash === "#success" || hash === "#cancel") {
+      scope.window.location.replace(
+        `/checkout?status=${hash === "#success" ? "success" : "cancel"}`,
       );
-      const msg =
-        scope.window.i18n?.translations?.toasts?.payment_success ||
-        "Payment successful!";
-      showToast(msg, "Payment successful! Credits added.", "success");
-      var duration = 3 * 1000;
-      var animationEnd = Date.now() + duration;
-      var defaults = {
-        startVelocity: 30,
-        spread: 360,
-        ticks: 60,
-        zIndex: 0,
-      };
-      function randomInOut(min, max) {
-        return Math.random() * (max - min) + min;
-      }
-      var interval = scope.setInterval(function () {
-        var timeLeft = animationEnd - Date.now();
-        if (timeLeft <= 0) {
-          return clearInterval(interval);
-        }
-        var particleCount = 50 * (timeLeft / duration);
-        confetti(
-          Object.assign({}, defaults, {
-            particleCount,
-            origin: {
-              x: randomInOut(0.1, 0.3),
-              y: Math.random() - 0.2,
-            },
-          }),
-        );
-        confetti(
-          Object.assign({}, defaults, {
-            particleCount,
-            origin: {
-              x: randomInOut(0.7, 0.9),
-              y: Math.random() - 0.2,
-            },
-          }),
-        );
-      }, 250);
-    } else if (scope.window.location.hash === "#cancel") {
-      history.pushState(
-        "",
-        scope.document.title,
-        scope.window.location.pathname + scope.window.location.search,
-      );
-      const msg =
-        scope.window.i18n?.translations?.toasts?.payment_cancel ||
-        "Payment cancelled.";
-      showToast(msg, "Payment cancelled.", "error");
     }
   }
-  function openCheckout(product) {
+  let checkoutOpening = false;
+  function openCheckout(product, from) {
+    if (!product || checkoutOpening) return;
+    const pack =
+      product.id ?? products.find((item) => item.image === product.image)?.id;
+    if (!pack) return;
     currentProduct = product;
-    const productTrans = scope.window.AppI18n?.translations?.products_data?.[
-      product.id
-    ]
-      ? scope.window.AppI18n.translations.products_data[product.id]
-      : {
-          name: "AI Pack",
-          credits_label: "Credits",
-        };
-    scope.document.getElementById("checkoutImg").src = product.image;
-    scope.document.getElementById("checkoutImg").alt = productTrans.name;
-    scope.document.getElementById("checkoutName").textContent =
-      productTrans.name;
-    scope.document.getElementById("checkoutCredits").textContent = (
-      productTrans.credits_label ||
-      productTrans.credits ||
-      ""
-    ).replace(/\D/g, "");
-    scope.document.getElementById("checkoutPrice").textContent = product.price;
-    scope.document.getElementById("checkoutTotal").textContent = product.price;
-    checkoutModal.style.display = "flex";
-    scope.document.body.style.overflow = "hidden";
+    checkoutOpening = true;
+    scope.setTimeout(() => {
+      checkoutOpening = false;
+    }, 1500);
+    const origin =
+      from ||
+      (scope.document.activeElement !== scope.document.body
+        ? scope.document.activeElement
+        : null);
+    openCheckoutPage(pack, origin);
   }
   function showLoginForm() {
     signupForm.style.display = "none";
@@ -669,45 +603,8 @@ export default function initialize(scope, context) {
     loginForm.style.display = "none";
     signupForm.style.display = "block";
   }
-  async function processPayment() {
-    if (!token) {
-      if (currentProduct) sessionStorage.setItem("pendingAuthPack", String(currentProduct.id));
-      checkoutModal.style.display = "none";
-      openLoginModal();
-      return;
-    }
-    if (!currentProduct) return;
-    payBtn.classList.add("loading");
-    payBtn.disabled = true;
-    try {
-      const response = await scope.fetch(`${API_BASE_URL}/payment/buy`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          packId: currentProduct.id,
-          method: payBtn.dataset.method === "card" ? "card" : "crypto",
-        }),
-      });
-      const data = await response.json();
-      if (response.ok && data.url) {
-        scope.window.location.href = data.url;
-      } else {
-        showToast(
-          `Error: ${data.message || "Failed to create payment"}`,
-          "error",
-        );
-        payBtn.classList.remove("loading");
-        payBtn.disabled = false;
-      }
-    } catch (error) {
-      console.error(error);
-      showToast("Connection error. Please try again.", "error");
-      payBtn.classList.remove("loading");
-      payBtn.disabled = false;
-    }
+  function processPayment() {
+    if (currentProduct) openCheckout(currentProduct);
   }
   function getSvgIllustration(id) {
     const illustrations = {
@@ -890,7 +787,7 @@ export default function initialize(scope, context) {
       if (isNaN(productId)) return;
       const product = products.find((p) => p.id === productId);
       if (product && typeof openCheckout === "function") {
-        openCheckout(product);
+        openCheckout(product, btnElement);
       }
     });
   }
@@ -1128,7 +1025,7 @@ export default function initialize(scope, context) {
           e.target.closest(".buy-btn").getAttribute("data-id"),
         );
         const product = products.find((p) => p.id === productId);
-        openCheckout(product);
+        openCheckout(product, e.target.closest(".buy-btn"));
       });
     });
   }
@@ -1208,14 +1105,6 @@ export default function initialize(scope, context) {
     if (dropdownLogoutBtn) {
       scope.listen(dropdownLogoutBtn, "click", handleLogout);
     }
-    if (closeCheckoutBtn) {
-      scope.listen(closeCheckoutBtn, "click", () => {
-        checkoutModal.style.display = "none";
-        scope.document.body.style.overflow = "auto";
-        payBtn.classList.remove("loading");
-        payBtn.disabled = false;
-      });
-    }
     const loginForm = scope.document.getElementById("loginForm");
     if (loginForm) {
       scope.listen(loginForm, "submit", handleLoginSubmit);
@@ -1254,10 +1143,6 @@ export default function initialize(scope, context) {
         profilePanel?.classList.contains("show")
       ) {
         profilePanel.classList.remove("show");
-      }
-      if (e.target === checkoutModal) {
-        checkoutModal.style.display = "none";
-        scope.document.body.style.overflow = "auto";
       }
     });
   }
@@ -2439,18 +2324,6 @@ export default function initialize(scope, context) {
   Object.defineProperty(context, "creditBalance", {
     configurable: true,
     get: () => creditBalance,
-  });
-  Object.defineProperty(context, "checkoutModal", {
-    configurable: true,
-    get: () => checkoutModal,
-  });
-  Object.defineProperty(context, "closeCheckoutBtn", {
-    configurable: true,
-    get: () => closeCheckoutBtn,
-  });
-  Object.defineProperty(context, "payBtn", {
-    configurable: true,
-    get: () => payBtn,
   });
   Object.defineProperty(context, "searchInput", {
     configurable: true,
