@@ -16,6 +16,7 @@ import { AuditService } from "../audit/audit.service";
 import { EmailService } from "../email/email.service";
 import { BillingService } from "../billing/billing.service";
 import { AlertsService } from "../alerts/alerts.service";
+import { InvoicesService } from "../invoices/invoices.service";
 import {
   PaymentEvent,
   PaymentEventOutcome,
@@ -62,6 +63,14 @@ describe("PaymentService invoice and IPN contracts", () => {
   const email = { sendPurchaseReceipt: jest.fn() };
   const billing = { details: jest.fn() };
   const alerts = { alert: jest.fn() };
+  const invoice = {
+    number: "GX-2026-000001",
+    paidAt: new Date("2026-12-03T10:00:00Z"),
+  };
+  const invoices = {
+    issueAfterPayment: jest.fn(),
+    render: jest.fn(),
+  };
   const events = {
     create: jest.fn((value) => value),
     save: jest.fn(),
@@ -123,6 +132,8 @@ describe("PaymentService invoice and IPN contracts", () => {
       user: { id: 7, email: "buyer@example.test", name: "Buyer" },
     }));
     email.sendPurchaseReceipt.mockResolvedValue(true);
+    invoices.issueAfterPayment.mockResolvedValue(invoice);
+    invoices.render.mockResolvedValue(Buffer.from("%PDF-1.7"));
     billing.details.mockResolvedValue({ details: null });
     manager.update.mockImplementation(async (_entity, _id, change) => {
       status = change.status;
@@ -151,6 +162,7 @@ describe("PaymentService invoice and IPN contracts", () => {
         { provide: EmailService, useValue: email },
         { provide: BillingService, useValue: billing },
         { provide: AlertsService, useValue: alerts },
+        { provide: InvoicesService, useValue: invoices },
       ],
     }).compile();
     service = module.get(PaymentService);
@@ -455,11 +467,27 @@ describe("PaymentService invoice and IPN contracts", () => {
         credits: 2000,
         amount: 9.99,
         method: "crypto",
+        paidAt: invoice.paidAt,
+        invoice: { number: "GX-2026-000001", pdf: expect.any(Buffer) },
       }),
     );
+    expect(invoices.issueAfterPayment).toHaveBeenCalledTimes(1);
+    expect(invoices.issueAfterPayment).toHaveBeenCalledWith(21);
+    // The in-app notice stays; the receipt is the only email.
     expect(notifications.notify).toHaveBeenCalledWith(
       7,
-      expect.objectContaining({ link: "/profile?receipt=21#billing" }),
+      expect.objectContaining({
+        link: "/profile?receipt=21#billing",
+        email: false,
+      }),
+    );
+  });
+  it("still sends the receipt when no invoice could be issued", async () => {
+    invoices.issueAfterPayment.mockResolvedValue(null);
+    await send();
+    expect(status).toBe(TransactionStatus.APPROVED);
+    expect(email.sendPurchaseReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({ invoice: null }),
     );
   });
   it("keeps the credits when the receipt cannot be sent", async () => {

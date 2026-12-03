@@ -145,6 +145,8 @@ import type { ProviderPayment } from "./nowpayments.client";
 import { EmailService } from "../email/email.service";
 import { AlertsService } from "../alerts/alerts.service";
 import { BillingService } from "../billing/billing.service";
+import { InvoicesService } from "../invoices/invoices.service";
+import type { Invoice } from "../invoices/invoice.entity";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
 
@@ -166,6 +168,7 @@ export class PaymentService {
     private readonly emailService: EmailService,
     private readonly billingService: BillingService,
     private readonly alerts: AlertsService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   /**
@@ -878,6 +881,9 @@ export class PaymentService {
       return 0;
     }
 
+    // The invoice is numbered before the receipt goes out, so the one email
+    // the buyer gets carries it. Issuing never blocks or undoes the credits.
+    const invoice = await this.invoices.issueAfterPayment(txId);
     await Promise.all([
       this.usersService.invalidateUserCache(finalizationData.userId),
       finalizationData.packId
@@ -893,8 +899,10 @@ export class PaymentService {
         type: NotificationType.SYSTEM,
         link: `/profile?receipt=${txId}#billing`,
         action: "View receipt",
+        // The receipt below is the payment email; no second one.
+        email: false,
       }),
-      this.sendReceipt(txId, finalizationData),
+      this.sendReceipt(txId, finalizationData, invoice),
     ]);
     return Number(finalizationData.creditsAmount);
   }
@@ -916,6 +924,7 @@ export class PaymentService {
       amount: number;
       method: "crypto" | "card";
     },
+    invoice: Invoice | null,
   ) {
     try {
       let email = data.email;
@@ -936,7 +945,13 @@ export class PaymentService {
         credits: Number(data.creditsAmount),
         amount: Number(data.amount),
         method: data.method,
-        paidAt: new Date(),
+        paidAt: invoice?.paidAt ?? new Date(),
+        invoice: invoice
+          ? {
+              number: invoice.number,
+              pdf: await this.invoices.render(invoice).catch(() => null),
+            }
+          : null,
       });
     } catch {
       this.logger.error(`Receipt for order ${txId} was not sent`);

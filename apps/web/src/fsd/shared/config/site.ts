@@ -15,6 +15,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "d
   { path: "/policies/faq", priority: .6, changeFrequency: "monthly" },
   { path: "/policies/privacy-policy", priority: .3, changeFrequency: "yearly" },
   { path: "/policies/terms-of-service", priority: .3, changeFrequency: "yearly" },
+  { path: "/policies/refund-policy", priority: .3, changeFrequency: "yearly" },
   { path: "/policies/policies", priority: .3, changeFrequency: "yearly" },
 ];
 

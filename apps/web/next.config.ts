@@ -12,7 +12,13 @@ const legacyPages = [
   "support",
   "dashboard",
 ];
-const policyPages = ["policies", "privacy-policy", "terms-of-service", "faq"];
+const policyPages = [
+  "policies",
+  "privacy-policy",
+  "terms-of-service",
+  "refund-policy",
+  "faq",
+];
 const config: NextConfig = {
   distDir: process.env.GENYXO_NEXT_DIST_DIR || ".next",
   devIndicators: false,

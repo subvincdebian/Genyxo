@@ -5,8 +5,8 @@ import { useLanguage } from "@/shared/i18n";
 import styles from "./checkout.module.css";
 
 export const TERMS_HREF = "/policies/terms-of-service";
-/** Credits, payments and refunds are covered in this section of the terms. */
-export const REFUND_HREF = "/policies/terms-of-service#credits";
+/** When and how purchases are refunded. */
+export const REFUND_HREF = "/policies/refund-policy";
 export const PRIVACY_HREF = "/policies/privacy-policy";
 
 /** Replaces {name} placeholders in a translated sentence with links. */

@@ -96,6 +96,39 @@ export async function accountRequest<T>(
   return data as T;
 }
 
+/**
+ * Downloads a file the API serves to this account (an invoice PDF) and
+ * returns the name it was saved under.
+ */
+export async function accountDownload(path: string): Promise<string> {
+  const token = localStorage.getItem("authToken");
+  if (!token) throw new AccountError("Sign in to manage your account.", 401);
+  const response = await fetch(`/api/${path}`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new AccountError(
+      data.detail || data.message || `Request failed (${response.status})`,
+      response.status,
+    );
+  }
+  const name =
+    /filename="([^"]+)"/.exec(
+      response.headers.get("content-disposition") || "",
+    )?.[1] || "invoice.pdf";
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return name;
+}
+
 export function useAccountResource<T>(path: string) {
   const [state, setState] = useState<{
     path: string;

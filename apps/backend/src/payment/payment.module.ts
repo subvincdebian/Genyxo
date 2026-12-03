@@ -1,4 +1,5 @@
 import { BillingModule } from "../billing/billing.module";
+import { InvoicesModule } from "../invoices/invoices.module";
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ConfigModule } from "@nestjs/config";
@@ -16,6 +17,7 @@ import { PaymentReconciliationService } from "./payment-reconciliation.service";
     TypeOrmModule.forFeature([Transaction, PaymentEvent]),
     UsersModule,
     BillingModule,
+    InvoicesModule,
   ],
   providers: [PaymentService, NowPaymentsClient, PaymentReconciliationService],
   controllers: [PaymentController],

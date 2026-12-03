@@ -19,6 +19,7 @@ import {
 } from "@/shared/ui/workspace";
 import {
   AccountError,
+  accountDownload,
   accountRequest,
   useAccountResource,
   type Account,
@@ -37,11 +38,14 @@ type Purchase = {
   status: "paid" | "pending" | "failed" | "partial";
   method: "crypto" | "card";
   reference: string;
+  /** Tax invoice number; null until the first download for older purchases. */
+  invoiceNumber: string | null;
   createdAt: string;
 };
 type Details = {
   invoiceEmail: string;
   fullName: string;
+  companyName: string;
   country: string;
   line1: string;
   line2: string;
@@ -124,7 +128,11 @@ export function CreditPurchases() {
     if (!wanted) return;
     linked.current = true;
     url.searchParams.delete("receipt");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      url.pathname + url.search + url.hash,
+    );
     const match = items.find((item) => item.id === wanted);
     if (match) queueMicrotask(() => setOpen(match));
   }, [purchases.data]);
@@ -162,7 +170,8 @@ export function CreditPurchases() {
               <span>
                 <strong>{item.pack}</strong>
                 <small>
-                  {format.number(item.credits)} {text("credits_unit", "credits")}
+                  {format.number(item.credits)}{" "}
+                  {text("credits_unit", "credits")}
                 </small>
               </span>
             </span>
@@ -201,7 +210,38 @@ function Receipt({
 }) {
   const { text } = useAccountText();
   const format = useFormat();
+  const [invoiceNumber, setInvoiceNumber] = useState(purchase.invoiceNumber);
+  const [downloading, setDownloading] = useState(false);
+  const [problem, setProblem] = useState("");
+  const paid = purchase.status === "paid";
+  async function download() {
+    setDownloading(true);
+    setProblem("");
+    try {
+      const name = await accountDownload(
+        `billing/purchases/${purchase.id}/invoice`,
+      );
+      // An older purchase gets its number on the first download.
+      const number = /invoice-(.+)\.pdf$/.exec(name)?.[1];
+      if (number) setInvoiceNumber(number);
+    } catch {
+      setProblem(
+        text(
+          "invoice_error",
+          "We couldn’t prepare the invoice. Try again in a minute.",
+        ),
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
   const rows: [string, ReactNode][] = [
+    ...(invoiceNumber
+      ? ([[text("invoice_number", "Invoice number"), invoiceNumber]] as [
+          string,
+          ReactNode,
+        ][])
+      : []),
     [text("receipt_number", "Receipt number"), purchase.reference],
     [text("date", "Date"), format.date(purchase.createdAt)],
     [text("credit_pack", "Credit pack"), purchase.pack],
@@ -237,11 +277,29 @@ function Receipt({
           ))}
         </dl>
       </div>
+      {problem && (
+        <p className={page.error} role="alert">
+          {problem}
+        </p>
+      )}
       <div className={page.formFooter}>
-        <Action onClick={() => window.print()}>
-          <WorkspaceIcon name="download" size={16} />
-          {text("print_receipt", "Print or save PDF")}
-        </Action>
+        {paid ? (
+          <Action
+            onClick={() => void download()}
+            busy={downloading}
+            disabled={downloading}
+          >
+            <WorkspaceIcon name="download" size={16} />
+            {downloading
+              ? text("invoice_preparing", "Preparing invoice…")
+              : text("download_invoice", "Download invoice (PDF)")}
+          </Action>
+        ) : (
+          <Action onClick={() => window.print()}>
+            <WorkspaceIcon name="download" size={16} />
+            {text("print_receipt", "Print or save PDF")}
+          </Action>
+        )}
         <Action primary onClick={onClose}>
           {text("done", "Done")}
         </Action>
@@ -255,6 +313,7 @@ function Receipt({
 const EMPTY: Details = {
   invoiceEmail: "",
   fullName: "",
+  companyName: "",
   country: "",
   line1: "",
   line2: "",
@@ -293,7 +352,9 @@ export function BillingInformation({ account }: { account: Account }) {
       title={text("billing_information", "Billing and payment information")}
       action={
         details ? (
-          <Action onClick={() => setEditing(true)}>{text("edit", "Edit")}</Action>
+          <Action onClick={() => setEditing(true)}>
+            {text("edit", "Edit")}
+          </Action>
         ) : undefined
       }
     >
@@ -311,6 +372,12 @@ export function BillingInformation({ account }: { account: Account }) {
               label={text("invoice_email", "Email for invoices")}
               value={details.invoiceEmail}
             />
+            {details.companyName && (
+              <DetailRow
+                label={text("company_name", "Company")}
+                value={details.companyName}
+              />
+            )}
             <DetailRow
               label={text("full_name", "Name")}
               value={details.fullName}
@@ -348,7 +415,11 @@ export function BillingInformation({ account }: { account: Account }) {
       </State>
       {editing && (
         <BillingEditor
-          initial={details || { ...EMPTY, invoiceEmail: account.email || "" }}
+          initial={
+            details
+              ? { ...EMPTY, ...details }
+              : { ...EMPTY, invoiceEmail: account.email || "" }
+          }
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
@@ -386,7 +457,10 @@ function Field({
   error?: string;
   onChange: (value: string) => void;
   children?: ReactNode;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "id">) {
+} & Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "onChange" | "value" | "id"
+>) {
   return (
     <div className={styles.field} data-invalid={error ? "" : undefined}>
       <label className={styles.floating}>
@@ -405,7 +479,11 @@ function Field({
         {children}
       </label>
       {error && (
-        <p id={`billing-${id}-error`} className={styles.fieldError} role="alert">
+        <p
+          id={`billing-${id}-error`}
+          className={styles.fieldError}
+          role="alert"
+        >
           {error}
         </p>
       )}
@@ -428,7 +506,9 @@ function BillingEditor({
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>(
     {},
   );
-  const [showTax, setShowTax] = useState(!!initial.taxId);
+  const [showTax, setShowTax] = useState(
+    !!(initial.taxId || initial.companyName),
+  );
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const form = useRef<HTMLFormElement>(null);
@@ -458,11 +538,21 @@ function BillingEditor({
       next.invoiceEmail = text("field_email", "Enter a valid email address.");
     if (v.fullName.length < 2)
       next.fullName = text("field_name", "Enter your full name.");
-    if (!v.country) next.country = text("field_country", "Choose a country or region.");
+    if (showTax && v.companyName && v.companyName.length < 2)
+      next.companyName = text(
+        "field_company",
+        "Enter the company’s legal name.",
+      );
+    if (!v.country)
+      next.country = text("field_country", "Choose a country or region.");
     if (v.line1.length < 3)
       next.line1 = text("field_line1", "Enter a street address.");
     if (v.city.length < 2) next.city = text("field_city", "Enter a city.");
-    if (v.postalCode && v.country && !validPostal(v.country, v.postalCode.toUpperCase()))
+    if (
+      v.postalCode &&
+      v.country &&
+      !validPostal(v.country, v.postalCode.toUpperCase())
+    )
       next.postalCode = text("field_postal", "Enter a valid postal code.");
     if (!v.postalCode && v.country && postalRequired(v.country))
       next.postalCode = text("field_postal_required", "Enter a postal code.");
@@ -485,7 +575,11 @@ function BillingEditor({
     try {
       await accountRequest("billing/details", {
         method: "PUT",
-        body: JSON.stringify({ ...v, taxId: showTax ? v.taxId : "" }),
+        body: JSON.stringify({
+          ...v,
+          companyName: showTax ? v.companyName : "",
+          taxId: showTax ? v.taxId : "",
+        }),
       });
       onSaved();
     } catch (error) {
@@ -532,7 +626,10 @@ function BillingEditor({
           error={errors.fullName}
           onChange={set("fullName")}
         />
-        <div className={styles.field} data-invalid={errors.country ? "" : undefined}>
+        <div
+          className={styles.field}
+          data-invalid={errors.country ? "" : undefined}
+        >
           <div className={styles.selectField}>
             <span>{text("country_region", "Country or region")}</span>
             <Select
@@ -611,16 +708,27 @@ function BillingEditor({
           />
         </div>
         {showTax ? (
-          <Field
-            id="taxId"
-            label={text("tax_number_input", "Tax number (VAT, EIN…)")}
-            autoCapitalize="characters"
-            maxLength={32}
-            value={value.taxId}
-            error={errors.taxId}
-            onChange={set("taxId")}
-            autoFocus={!initial.taxId}
-          />
+          <>
+            <Field
+              id="companyName"
+              label={text("company_name_input", "Company legal name")}
+              autoComplete="organization"
+              maxLength={120}
+              value={value.companyName}
+              error={errors.companyName}
+              onChange={set("companyName")}
+              autoFocus={!initial.companyName && !initial.taxId}
+            />
+            <Field
+              id="taxId"
+              label={text("tax_number_input", "Tax number (VAT, EIN…)")}
+              autoCapitalize="characters"
+              maxLength={32}
+              value={value.taxId}
+              error={errors.taxId}
+              onChange={set("taxId")}
+            />
+          </>
         ) : (
           <button
             type="button"
@@ -628,7 +736,7 @@ function BillingEditor({
             onClick={() => setShowTax(true)}
           >
             <WorkspaceIcon name="plus" size={15} />
-            {text("add_tax_number", "Add tax number")}
+            {text("add_company", "Add company and tax number")}
           </button>
         )}
         {problem && (
@@ -741,7 +849,15 @@ export function PaymentMethods() {
             {data.methods.map((card) => (
               <div key={card.id} className={styles.card}>
                 <span className={styles.cardIcon} aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                  <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  >
                     <rect x="3" y="5" width="18" height="14" rx="3" />
                     <path d="M3 10h18M7 15h4" />
                   </svg>
@@ -760,7 +876,10 @@ export function PaymentMethods() {
                     {text("default_card", "Default")}
                   </span>
                 )}
-                <WorkspaceTooltip label={text("card_actions", "Card actions")} side="top">
+                <WorkspaceTooltip
+                  label={text("card_actions", "Card actions")}
+                  side="top"
+                >
                   <button
                     type="button"
                     className={styles.more}
@@ -793,7 +912,10 @@ export function PaymentMethods() {
               onClick={() => {
                 const id = menu.card.id;
                 setMenu(null);
-                void change(`billing/payment-methods/${encodeURIComponent(id)}/default`, "POST");
+                void change(
+                  `billing/payment-methods/${encodeURIComponent(id)}/default`,
+                  "POST",
+                );
               }}
             >
               <WorkspaceIcon name="check" size={16} />
@@ -836,7 +958,10 @@ export function PaymentMethods() {
               onClick={() => {
                 const id = removing.id;
                 setRemoving(null);
-                void change(`billing/payment-methods/${encodeURIComponent(id)}`, "DELETE");
+                void change(
+                  `billing/payment-methods/${encodeURIComponent(id)}`,
+                  "DELETE",
+                );
               }}
             >
               {text("remove_card", "Remove")}
@@ -922,7 +1047,9 @@ function AddCard({
                   text("card_failed", "The card could not be saved."),
               );
             if (!result.setupIntent)
-              throw new Error(text("card_failed", "The card could not be saved."));
+              throw new Error(
+                text("card_failed", "The card could not be saved."),
+              );
             await accountRequest("billing/payment-methods/confirm", {
               method: "POST",
               body: JSON.stringify({ setupIntentId: result.setupIntent.id }),
@@ -983,7 +1110,12 @@ function AddCard({
             "Card details are encrypted and sent directly to our PCI DSS certified payment processor. Genyxo never sees or stores your full card number or security code.",
           )}
         </p>
-        <Action primary type="submit" busy={saving} disabled={!ready || !complete || saving}>
+        <Action
+          primary
+          type="submit"
+          busy={saving}
+          disabled={!ready || !complete || saving}
+        >
           {text("save_card", "Save card")}
         </Action>
       </form>

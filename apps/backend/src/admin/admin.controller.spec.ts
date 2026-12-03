@@ -9,6 +9,7 @@ import { JwtService } from "@nestjs/jwt";
 import { AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
 import { AlertsService } from "../alerts/alerts.service";
+import { InvoicesService } from "../invoices/invoices.service";
 import { PaymentService } from "../payment/payment.service";
 import { JwtStrategy } from "../auth/jwt.strategy";
 import { UsersService } from "../users/users.service";
@@ -45,6 +46,7 @@ describe("Admin API authorization after removing legacy HTML", () => {
           useValue: { getAllUsers: () => ({ data: [], meta: { total: 0 } }) },
         },
         { provide: PaymentService, useValue: {} },
+        { provide: InvoicesService, useValue: {} },
         {
           provide: AlertsService,
           useValue: { alert: jest.fn(), channels: jest.fn() },

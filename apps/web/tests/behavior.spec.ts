@@ -529,7 +529,7 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
   const consent = page.locator("aside").getByText(/By continuing, you agree to the/);
   await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
-  await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/terms-of-service#credits");
+  await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/refund-policy");
   await expect(consent.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy-policy");
 
   await page.goto("/checkout?status=success&pack=3&order=77");

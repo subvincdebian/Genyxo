@@ -121,12 +121,13 @@ export class EmailService {
     amount: number;
     method: "crypto" | "card";
     paidAt: Date;
+    /** Tax invoice of this payment; its PDF is attached when it rendered. */
+    invoice?: { number: string; pdf: Buffer | null } | null;
   }): Promise<boolean> {
     const reference = `GX-${String(input.orderId).padStart(6, "0")}`;
     const receipt = frontendUrl(`/profile?receipt=${input.orderId}`);
     receipt.hash = "billing";
-    const terms = frontendUrl("/policies/terms-of-service");
-    terms.hash = "credits";
+    const refunds = frontendUrl("/policies/refund-policy");
     const support = frontendUrl("/support");
     const amount = new Intl.NumberFormat("en-US", {
       style: "currency",
@@ -145,6 +146,9 @@ export class EmailService {
     const name = this.escapeHtml(input.name || "there");
     const rows: [string, string][] = [
       ["Receipt number", reference],
+      ...(input.invoice
+        ? ([["Invoice number", input.invoice.number]] as [string, string][])
+        : []),
       ["Date", `${date} UTC`],
       ["Credit pack", input.pack],
       ["Credits added", credits],
@@ -162,7 +166,7 @@ export class EmailService {
 <tr><td style="padding:14px 0 0;font-weight:700;font-size:15px">Amount paid</td><td style="padding:14px 0 0;text-align:right;font-weight:700;font-size:18px">${this.escapeHtml(amount)}</td></tr></table>
 <p style="margin:24px 0 0"><a href="${receipt.href}" style="display:inline-block;padding:13px 22px;background:#123d32;color:#fff;text-decoration:none;border-radius:999px;font-weight:600">View receipt</a></p>
 </div>
-<p style="font-size:12px;line-height:1.6;color:#6b7a75;margin:20px 4px 0">Keep this email for your records. Credits are a one-time purchase; see the <a href="${terms.href}" style="color:#6b7a75">credits and refund terms</a>. Questions about this payment? <a href="${support.href}" style="color:#6b7a75">Contact support</a> and quote ${this.escapeHtml(reference)}.</p>
+<p style="font-size:12px;line-height:1.6;color:#6b7a75;margin:20px 4px 0">Keep this email for your records. Credits are a one-time purchase; see the <a href="${refunds.href}" style="color:#6b7a75">Refund Policy</a>.${input.invoice?.pdf ? " Your invoice is attached as a PDF." : ""} Questions about this payment? <a href="${support.href}" style="color:#6b7a75">Contact support</a> and quote ${this.escapeHtml(reference)}.</p>
 </div></body></html>`;
     const text = [
       `Genyxo receipt ${reference}`,
@@ -173,7 +177,8 @@ export class EmailService {
       `Amount paid: ${amount}`,
       "",
       `View receipt: ${receipt.href}`,
-      `Credits and refund terms: ${terms.href}`,
+      ...(input.invoice?.pdf ? ["Your invoice is attached as a PDF."] : []),
+      `Refund Policy: ${refunds.href}`,
       `Support: ${support.href}`,
     ].join("\n");
     try {
@@ -182,6 +187,17 @@ export class EmailService {
         subject: `Your Genyxo receipt ${reference}`,
         html,
         text,
+        ...(input.invoice?.pdf
+          ? {
+              attachments: [
+                {
+                  filename: `Genyxo-invoice-${input.invoice.number}.pdf`,
+                  content: input.invoice.pdf,
+                  contentType: "application/pdf",
+                },
+              ],
+            }
+          : {}),
       });
       return true;
     } catch {
