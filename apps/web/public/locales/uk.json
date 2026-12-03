@@ -746,6 +746,8 @@
     "status_approved": "Завершено",
     "status_pending": "Очікується",
     "status_waiting": "Очікування оплати",
+    "status_unpaid": "Не оплачено",
+    "not_credited": "Не нараховано на баланс",
     "status_confirming": "Підтвердження",
     "status_declined": "Відхилено",
     "status_partially_paid": "Частково оплачено",

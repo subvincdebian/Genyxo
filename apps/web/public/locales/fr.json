@@ -746,6 +746,8 @@
     "status_approved": "Terminée",
     "status_pending": "En attente",
     "status_waiting": "En attente de paiement",
+    "status_unpaid": "Non payé",
+    "not_credited": "Non ajouté à votre solde",
     "status_confirming": "Confirmation en cours",
     "status_declined": "Refusée",
     "status_partially_paid": "Partiellement payée",

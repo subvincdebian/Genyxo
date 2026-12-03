@@ -5,7 +5,8 @@ import {
   Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { LessThan, Repository } from "typeorm";
+import { STALE_ORDER_MS } from "../transactions/order-expiry";
 import { AuthSession } from "./auth-session.entity";
 import { createHash, randomInt } from "crypto";
 import { RedisCacheService } from "../common/redis-cache.service";
@@ -665,6 +666,19 @@ export class UsersService {
     type?: TransactionType,
   ) {
     const { page = 1, limit = 10 } = paginationQuery;
+
+    // Invoices nobody started paying never get an IPN; show them as unpaid
+    // instead of "pending" forever. A late "finished" IPN still credits them.
+    await this.transactionRepository.update(
+      {
+        userId,
+        type: TransactionType.PURCHASE,
+        provider: "NOWPAYMENTS",
+        status: TransactionStatus.PENDING,
+        createdAt: LessThan(new Date(Date.now() - STALE_ORDER_MS)),
+      },
+      { status: TransactionStatus.DECLINED },
+    );
 
     const [items, total] = await this.transactionRepository.findAndCount({
       where: { userId, ...(type ? { type } : {}) },

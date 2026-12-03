@@ -44,6 +44,13 @@ describe("PaymentService invoice and IPN contracts", () => {
     price_currency: "usd",
     price_amount: 9.99,
   };
+  const stored = {
+    id: 21,
+    amount: 9.99,
+    provider: "NOWPAYMENTS",
+    type: "PURCHASE",
+    externalId: "5001",
+  };
   function signature(body: Record<string, unknown>) {
     // Independent flat provider fixture, not the service's signing helper.
     return createHmac("sha512", secret)
@@ -63,7 +70,7 @@ describe("PaymentService invoice and IPN contracts", () => {
     process.env.NOWPAYMENTS_API_URL = "https://payments.example.test/invoice";
     repo.create.mockImplementation((value) => value);
     repo.save.mockImplementation((value) => ({ ...value, id: 21 }));
-    repo.findOne.mockImplementation(async () => ({ id: 21, status }));
+    repo.findOne.mockImplementation(async () => ({ ...stored, status }));
     repo.update.mockImplementation(async (where, change) => {
       if (typeof where === "number" || status !== TransactionStatus.APPROVED)
         status = change.status || status;
@@ -227,7 +234,7 @@ describe("PaymentService invoice and IPN contracts", () => {
       release = resolve;
     });
     repo.findOne.mockImplementationOnce(async () => {
-      const snapshot = { id: 21, status };
+      const snapshot = { ...stored, status };
       await blocked;
       return snapshot;
     });
@@ -300,5 +307,41 @@ describe("PaymentService invoice and IPN contracts", () => {
     });
     repo.findOne.mockResolvedValueOnce(null);
     await expect(service.getOpenOrder(7)).resolves.toEqual({ order: null });
+  });
+  it("rejects a signed IPN whose price or invoice belongs to another order", async () => {
+    await expect(send({ ...payload, price_amount: 0.01 })).rejects.toThrow(
+      "Payment notification does not match",
+    );
+    await expect(
+      send({ ...payload, invoice_id: 9999 } as typeof payload),
+    ).rejects.toThrow("Payment notification does not match");
+    await expect(send({ ...payload, price_currency: "eur" })).rejects.toThrow(
+      "Payment notification does not match",
+    );
+    expect(manager.increment).not.toHaveBeenCalled();
+    await send({ ...payload, invoice_id: 5001 } as typeof payload);
+    expect(manager.increment).toHaveBeenCalledTimes(1);
+  });
+  it("never credits a refunded payment", async () => {
+    await send({ ...payload, payment_status: "refunded" });
+    expect(status).toBe(TransactionStatus.DECLINED);
+    expect(manager.increment).not.toHaveBeenCalled();
+  });
+  it("reports a day-old unpaid invoice as declined", async () => {
+    repo.findOne.mockResolvedValueOnce({
+      id: 23,
+      status: TransactionStatus.PENDING,
+      packId: 2,
+      amount: 9.99,
+      creditsAmount: 2000,
+      createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      invoiceUrl: "https://payments.example.test/checkout/93",
+    });
+    await expect(service.getOrder(7, 23)).resolves.toEqual(
+      expect.objectContaining({
+        status: TransactionStatus.DECLINED,
+        invoiceUrl: null,
+      }),
+    );
   });
 });

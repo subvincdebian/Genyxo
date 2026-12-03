@@ -746,6 +746,8 @@
     "status_approved": "Abgeschlossen",
     "status_pending": "Ausstehend",
     "status_waiting": "Zahlung ausstehend",
+    "status_unpaid": "Nicht bezahlt",
+    "not_credited": "Nicht gutgeschrieben",
     "status_confirming": "Wird bestätigt",
     "status_declined": "Abgelehnt",
     "status_partially_paid": "Teilweise bezahlt",

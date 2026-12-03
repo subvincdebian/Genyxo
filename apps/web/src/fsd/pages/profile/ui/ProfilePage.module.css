@@ -1187,6 +1187,15 @@
 .positive {
   color: var(--gx-accent);
 }
+/* Purchases that have not reached the balance must not look credited. */
+.awaiting {
+  color: var(--gx-muted);
+}
+.notCredited {
+  color: var(--gx-muted);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
 .status {
   display: inline-flex;
   border-radius: 6px;

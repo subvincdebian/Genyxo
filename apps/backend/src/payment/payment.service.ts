@@ -41,6 +41,23 @@ const OPEN_STATUSES = [
 ];
 const OPEN_ORDER_WINDOW_MS = 3 * 60 * 60 * 1000;
 
+/** NOWPayments ids arrive as numbers or strings; anything else is no id. */
+function idOf(value: unknown): string | null {
+  return typeof value === "number" || typeof value === "string"
+    ? String(value)
+    : null;
+}
+
+function sameMoney(a: unknown, b: unknown): boolean {
+  const x = Number(a);
+  const y = Number(b);
+  return (
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    Math.round(x * 100) === Math.round(y * 100)
+  );
+}
+
 function safeInvoiceUrl(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 512) return null;
   try {
@@ -55,6 +72,7 @@ import { NotificationType } from "../notifications/notification.entity";
 import { UsersService } from "../users/users.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { frontendUrl } from "../common/frontend-url";
+import { STALE_ORDER_MS } from "../transactions/order-expiry";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
 
@@ -214,6 +232,12 @@ export class PaymentService {
   }
 
   private async describeOrder(userId: number, order: Transaction) {
+    if (
+      order.status === TransactionStatus.PENDING &&
+      Date.now() - new Date(order.createdAt).getTime() > STALE_ORDER_MS
+    ) {
+      order.status = TransactionStatus.DECLINED;
+    }
     const approved = order.status === TransactionStatus.APPROVED;
     const user = approved
       ? await this.transactionRepo.manager.findOne(User, {
@@ -284,10 +308,27 @@ export class PaymentService {
 
     const transaction = await this.transactionRepo.findOne({
       where: { id: txId },
-      select: ["id", "status"],
+      select: ["id", "status", "amount", "externalId", "provider", "type"],
     });
 
     if (!transaction) return;
+    // Defence in depth on top of the signature: the notification must be
+    // about this very invoice and price, never another order's payment.
+    if (
+      transaction.provider !== "NOWPAYMENTS" ||
+      transaction.type !== TransactionType.PURCHASE ||
+      (body.price_amount !== undefined &&
+        !sameMoney(body.price_amount, transaction.amount)) ||
+      (typeof body.price_currency === "string" &&
+        body.price_currency.toLowerCase() !== "usd") ||
+      (transaction.externalId &&
+        idOf(body.invoice_id) !== null &&
+        idOf(body.invoice_id) !== transaction.externalId &&
+        idOf(body.payment_id) !== transaction.externalId)
+    ) {
+      this.logger.error(`IPN for order ${txId} does not match its invoice`);
+      throw new BadRequestException("Payment notification does not match");
+    }
     // A delayed or repeated IPN must never reopen an already credited payment.
     if (transaction.status === TransactionStatus.APPROVED)
       return { status: "ok" };
@@ -297,7 +338,8 @@ export class PaymentService {
     } else if (
       status === "failed" ||
       status === "expired" ||
-      status === "rejected"
+      status === "rejected" ||
+      status === "refunded"
     ) {
       await this.transactionRepo.update(
         { id: txId, status: Not(TransactionStatus.APPROVED) },

@@ -728,6 +728,8 @@
     "status_approved": "Completed",
     "status_pending": "Pending",
     "status_waiting": "Awaiting payment",
+    "status_unpaid": "Not paid",
+    "not_credited": "Not added to your balance",
     "status_confirming": "Confirming",
     "status_declined": "Declined",
     "status_partially_paid": "Partially paid",
