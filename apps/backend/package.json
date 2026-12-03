@@ -23,6 +23,7 @@
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
+    "e2e:nowpayments-sandbox": "node scripts/nowpayments-sandbox-e2e.mjs",
     "db:migrate": "ts-node -r tsconfig-paths/register scripts/run-migrations.ts",
     "db:migrate:prod": "node dist/database/runner.js",
     "db:migrate:vercel": "node scripts/migrate-on-vercel.mjs",

@@ -14,7 +14,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
-import { SkipThrottle } from "@nestjs/throttler";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { PaymentService } from "./payment.service";
 import { BuyPackDto } from "./dto/payment.dto";
 import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
@@ -40,6 +40,8 @@ export class PaymentController {
   @UseGuards(AuthGuard("jwt"))
   @UseInterceptors(IdempotencyInterceptor)
   @Idempotent({ required: false, ttlSeconds: 86400 })
+  // Clicks are capped per caller; the service also reuses an open invoice.
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @ApiOperation({ summary: "Purchase credit pack with idempotency support" })
   @Post("buy")
   @HttpCode(HttpStatus.OK)

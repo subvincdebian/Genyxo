@@ -221,6 +221,8 @@
     "close": "Fermer le paiement",
     "error_gateway": "Impossible d'ouvrir la page de paiement. Réessayez dans un instant.",
     "error_network": "Connexion perdue. Vérifiez votre connexion et réessayez.",
+    "error_rate": "Trop de tentatives en peu de temps. Patientez une minute, puis réessayez.",
+    "error_busy": "Votre paiement est déjà en préparation. Réessayez dans quelques secondes.",
     "success_title": "Paiement réussi",
     "success_text": "Merci ! Vos crédits sont ajoutés à votre solde dès que le réseau confirme le paiement, généralement en quelques minutes.",
     "success_cta": "Commencer à discuter",

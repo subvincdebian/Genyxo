@@ -221,6 +221,8 @@
     "close": "Checkout schließen",
     "error_gateway": "Die Zahlungsseite konnte nicht geöffnet werden. Bitte versuche es gleich noch einmal.",
     "error_network": "Verbindung unterbrochen. Prüfe dein Internet und versuche es erneut.",
+    "error_rate": "Zu viele Versuche in kurzer Zeit. Warte eine Minute und versuche es dann erneut.",
+    "error_busy": "Deine Zahlung wird bereits vorbereitet. Versuche es in ein paar Sekunden erneut.",
     "success_title": "Zahlung erfolgreich",
     "success_text": "Danke! Deine Credits werden gutgeschrieben, sobald das Netzwerk die Zahlung bestätigt - meist innerhalb weniger Minuten.",
     "success_cta": "Chat starten",

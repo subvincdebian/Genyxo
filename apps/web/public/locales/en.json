@@ -203,6 +203,8 @@
     "close": "Close checkout",
     "error_gateway": "We couldn't open the payment page. Please try again in a moment.",
     "error_network": "Connection lost. Check your internet and try again.",
+    "error_rate": "Too many attempts in a short time. Wait a minute, then try again.",
+    "error_busy": "Your payment is already being prepared. Try again in a few seconds.",
     "success_title": "Payment successful",
     "success_text": "Thank you! Your credits are added to your balance as soon as the network confirms the payment - usually within a few minutes.",
     "success_cta": "Start chatting",

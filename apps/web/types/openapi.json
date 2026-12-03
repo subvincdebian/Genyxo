@@ -1327,6 +1327,23 @@
         "tags": ["Admin"]
       }
     },
+    "/are-you-sure-you-want-to-admin/alerts/test": {
+      "post": {
+        "operationId": "AdminController_testAlert",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Admin"]
+      }
+    },
     "/are-you-sure-you-want-to-admin/transactions/{id}/payment-events": {
       "get": {
         "operationId": "AdminController_paymentEvents",

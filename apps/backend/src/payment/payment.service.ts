@@ -4,6 +4,9 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, MoreThan, Not, Repository } from "typeorm";
@@ -41,6 +44,10 @@ const OPEN_STATUSES = [
   TransactionStatus.PARTIALLY_PAID,
 ];
 const OPEN_ORDER_WINDOW_MS = 3 * 60 * 60 * 1000;
+/** How long an unpaid invoice is handed back instead of opening a new one. */
+const REUSE_WINDOW_MS = 60 * 60 * 1000;
+/** Unpaid invoices one buyer may hold at once (across packs). */
+const MAX_OPEN_ORDERS = 5;
 
 /** NOWPayments ids arrive as numbers or strings; anything else is no id. */
 function idOf(value: unknown): string | null {
@@ -136,6 +143,7 @@ import {
 } from "./payment-event.entity";
 import type { ProviderPayment } from "./nowpayments.client";
 import { EmailService } from "../email/email.service";
+import { AlertsService } from "../alerts/alerts.service";
 import { BillingService } from "../billing/billing.service";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
@@ -157,6 +165,7 @@ export class PaymentService {
     private readonly auditService: AuditService,
     private readonly emailService: EmailService,
     private readonly billingService: BillingService,
+    private readonly alerts: AlertsService,
   ) {}
 
   /**
@@ -182,6 +191,95 @@ export class PaymentService {
     if (method === "card" && !this.methods().card)
       throw new BadRequestException("Card payments are not available yet");
 
+    // One buyer's clicks are handled one at a time, so a double click can
+    // never open two invoices.
+    return this.withBuyerLock(userId, async () => {
+      const reusable = await this.reusableOrder(userId, packId, method);
+      if (reusable?.invoiceUrl)
+        return {
+          url: reusable.invoiceUrl,
+          orderId: reusable.id,
+          reused: true,
+        };
+      const open = await this.transactionRepo.count({
+        where: {
+          userId,
+          type: TransactionType.PURCHASE,
+          provider: "NOWPAYMENTS",
+          status: In(OPEN_STATUSES),
+          createdAt: MoreThan(new Date(Date.now() - REUSE_WINDOW_MS)),
+        },
+      });
+      if (open >= MAX_OPEN_ORDERS)
+        throw new HttpException(
+          "Too many unpaid invoices. Finish or wait for one of them first.",
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      return this.openInvoice(userId, packId, method);
+    });
+  }
+
+  /**
+   * The buyer's unpaid invoice for the same pack and method from the last
+   * hour. NOWPayments keeps the invoice page usable, so sending the buyer
+   * back there beats opening a second one.
+   */
+  private async reusableOrder(
+    userId: number,
+    packId: number,
+    method: "crypto" | "card",
+  ) {
+    const orders = await this.transactionRepo.find({
+      where: {
+        userId,
+        packId,
+        type: TransactionType.PURCHASE,
+        provider: "NOWPAYMENTS",
+        status: In(OPEN_STATUSES),
+        createdAt: MoreThan(new Date(Date.now() - REUSE_WINDOW_MS)),
+      },
+      select: ["id", "invoiceUrl", "description", "status"],
+      order: { createdAt: "DESC", id: "DESC" },
+      take: 5,
+    });
+    return (
+      orders.find(
+        (order) =>
+          order.invoiceUrl &&
+          (order.description ?? "").endsWith(`${method} checkout`),
+      ) ?? null
+    );
+  }
+
+  /** MySQL named lock per buyer, held on one dedicated connection. */
+  private async withBuyerLock<T>(userId: number, work: () => Promise<T>) {
+    const runner = this.transactionRepo.manager.connection.createQueryRunner();
+    await runner.connect();
+    const name = `genyxo:buy:${userId}`;
+    try {
+      const [row] = (await runner.query("SELECT GET_LOCK(?, 10) AS ok", [
+        name,
+      ])) as { ok: number | string | null }[];
+      if (Number(row?.ok) !== 1)
+        throw new ConflictException(
+          "Another payment is being prepared. Try again in a moment.",
+        );
+      try {
+        return await work();
+      } finally {
+        await runner.query("SELECT RELEASE_LOCK(?)", [name]);
+      }
+    } finally {
+      await runner.release();
+    }
+  }
+
+  private async openInvoice(
+    userId: number,
+    packId: number,
+    method: "crypto" | "card",
+  ) {
+    const pack = PACKS[packId];
     const transaction = this.transactionRepo.create({
       userId,
       amount: pack.price,
@@ -239,6 +337,27 @@ export class PaymentService {
         "NowPayments Create Error:",
         error.response?.data || error.message,
       );
+      void this.alerts.alert({
+        key: "nowpayments-invoice",
+        severity: "critical",
+        title: "NOWPayments could not create an invoice",
+        details: {
+          order: savedTx.id,
+          pack: pack.name,
+          "http status": error.response?.status ?? "no response",
+          reason:
+            typeof error.response?.data?.message === "string"
+              ? error.response.data.message
+              : typeof error.code === "string"
+                ? error.code
+                : "unknown",
+        },
+      });
+      // The order never got an invoice; close it so it is not shown as
+      // waiting for payment or offered back to the buyer.
+      await this.transactionRepo
+        .update(savedTx.id, { status: TransactionStatus.DECLINED })
+        .catch(() => undefined);
       throw new BadRequestException("Payment gateway error");
     }
   }
@@ -605,6 +724,56 @@ export class PaymentService {
         `Payment event could not be recorded: ${error instanceof Error ? error.message : "unknown"}`,
       );
     }
+    this.alertFor(event);
+  }
+
+  /** Payment events the team must hear about, not only find in the logs. */
+  private alertFor(
+    event: Partial<PaymentEvent> & {
+      outcome: PaymentEventOutcome;
+      source: PaymentEventSource;
+    },
+  ) {
+    const rules: Partial<
+      Record<
+        PaymentEventOutcome,
+        { key: string; severity: "critical" | "warning"; title: string }
+      >
+    > = {
+      [PaymentEventOutcome.BAD_SIGNATURE]: {
+        key: "ipn-bad-signature",
+        severity: "warning",
+        title: "Rejected a payment webhook with a bad signature",
+      },
+      [PaymentEventOutcome.MISMATCH]: {
+        key: `ipn-mismatch:${event.orderId ?? "none"}`,
+        severity: "critical",
+        title: "A signed payment update did not match its order",
+      },
+      [PaymentEventOutcome.UNKNOWN_ORDER]: {
+        key: "ipn-unknown-order",
+        severity: "warning",
+        title: "A signed payment update named an unknown order",
+      },
+      [PaymentEventOutcome.ERROR]: {
+        key: `payment-apply-error:${event.source}`,
+        severity: "critical",
+        title: "Applying a payment update failed",
+      },
+    };
+    const rule = rules[event.outcome];
+    if (!rule) return;
+    void this.alerts.alert({
+      ...rule,
+      details: {
+        source: event.source,
+        order: event.orderId ?? null,
+        "provider status": event.providerStatus ?? null,
+        "order status": event.statusBefore ?? null,
+        reason: event.note ?? null,
+        "caller ip": event.sourceIp ?? null,
+      },
+    });
   }
 
   async updateTransactionStatus(

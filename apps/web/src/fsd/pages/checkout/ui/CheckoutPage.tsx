@@ -201,7 +201,13 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
         window.location.assign(invoice);
         return;
       }
-      setError(t("checkout.error_gateway", "We couldn't open the payment page. Please try again in a moment."));
+      setError(
+        response.status === 429
+          ? t("checkout.error_rate", "Too many attempts in a short time. Wait a minute, then try again.")
+          : response.status === 409
+            ? t("checkout.error_busy", "Your payment is already being prepared. Try again in a few seconds.")
+            : t("checkout.error_gateway", "We couldn't open the payment page. Please try again in a moment."),
+      );
     } catch {
       setError(t("checkout.error_network", "Connection lost. Check your internet and try again."));
     }

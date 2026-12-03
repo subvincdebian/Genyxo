@@ -15,6 +15,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { AuditService } from "../audit/audit.service";
 import { EmailService } from "../email/email.service";
 import { BillingService } from "../billing/billing.service";
+import { AlertsService } from "../alerts/alerts.service";
 import {
   PaymentEvent,
   PaymentEventOutcome,
@@ -32,7 +33,21 @@ describe("PaymentService invoice and IPN contracts", () => {
     save: jest.fn(),
     update: jest.fn(),
     findOne: jest.fn(),
-    manager: { transaction: jest.fn(), findOne: jest.fn() },
+    find: jest.fn(),
+    count: jest.fn(),
+    manager: {
+      transaction: jest.fn(),
+      findOne: jest.fn(),
+      connection: { createQueryRunner: jest.fn() },
+    },
+  };
+  let lockFree = true;
+  const lockRunner = {
+    connect: jest.fn(),
+    release: jest.fn(),
+    query: jest.fn(async (sql: string) =>
+      sql.startsWith("SELECT GET_LOCK") ? [{ ok: lockFree ? 1 : 0 }] : [],
+    ),
   };
   const manager = {
     findOne: jest.fn(),
@@ -46,6 +61,7 @@ describe("PaymentService invoice and IPN contracts", () => {
   const notifications = { create: jest.fn(), notify: jest.fn() };
   const email = { sendPurchaseReceipt: jest.fn() };
   const billing = { details: jest.fn() };
+  const alerts = { alert: jest.fn() };
   const events = {
     create: jest.fn((value) => value),
     save: jest.fn(),
@@ -84,6 +100,10 @@ describe("PaymentService invoice and IPN contracts", () => {
     status = TransactionStatus.PENDING;
     process.env.FRONTEND_URL = "http://localhost:3001";
     process.env.NOWPAYMENTS_API_URL = "https://payments.example.test/invoice";
+    lockFree = true;
+    repo.find.mockResolvedValue([]);
+    repo.count.mockResolvedValue(0);
+    repo.manager.connection.createQueryRunner.mockReturnValue(lockRunner);
     repo.create.mockImplementation((value) => value);
     repo.save.mockImplementation((value) => ({ ...value, id: 21 }));
     repo.findOne.mockImplementation(async () => ({ ...stored, status }));
@@ -130,6 +150,7 @@ describe("PaymentService invoice and IPN contracts", () => {
         { provide: AuditService, useValue: { record: jest.fn() } },
         { provide: EmailService, useValue: email },
         { provide: BillingService, useValue: billing },
+        { provide: AlertsService, useValue: alerts },
       ],
     }).compile();
     service = module.get(PaymentService);
@@ -204,6 +225,57 @@ describe("PaymentService invoice and IPN contracts", () => {
       "Payment gateway error",
     );
     expect(manager.increment).not.toHaveBeenCalled();
+    // The order that never got an invoice is closed, not left "pending".
+    expect(repo.update).toHaveBeenCalledWith(21, {
+      status: TransactionStatus.DECLINED,
+    });
+    expect(lockRunner.query).toHaveBeenCalledWith("SELECT RELEASE_LOCK(?)", [
+      "genyxo:buy:7",
+    ]);
+  });
+  it("hands back the buyer's open invoice for the same pack instead of a new one", async () => {
+    const post = jest.spyOn(axios, "post");
+    repo.find.mockResolvedValue([
+      {
+        id: 30,
+        invoiceUrl: "https://payments.example.test/checkout/card",
+        description: "AI Explorer · card checkout",
+      },
+      {
+        id: 29,
+        invoiceUrl: "https://payments.example.test/checkout/29",
+        description: "AI Explorer · crypto checkout",
+      },
+    ]);
+    await expect(service.createPayment(7, 2)).resolves.toEqual({
+      url: "https://payments.example.test/checkout/29",
+      orderId: 29,
+      reused: true,
+    });
+    expect(repo.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: 7, packId: 2 }),
+      }),
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+  it("refuses a parallel click while the buyer's invoice is being created", async () => {
+    lockFree = false;
+    const post = jest.spyOn(axios, "post");
+    await expect(service.createPayment(7, 2)).rejects.toThrow(
+      "Another payment is being prepared",
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(lockRunner.release).toHaveBeenCalled();
+  });
+  it("caps how many unpaid invoices one buyer can hold", async () => {
+    repo.count.mockResolvedValue(5);
+    const post = jest.spyOn(axios, "post");
+    await expect(service.createPayment(7, 3)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(post).not.toHaveBeenCalled();
   });
   it("accepts recursively sorted provider JSON and credits under a database lock", async () => {
     const body = { ...payload, metadata: { z: null, a: { z: 2, a: 1 } } };
@@ -498,5 +570,43 @@ describe("PaymentService invoice and IPN contracts", () => {
       statusAfter: null,
     });
     expect(manager.increment).not.toHaveBeenCalled();
+  });
+  it("alerts the team about gateway failures and suspicious webhooks, not routine ones", async () => {
+    jest.spyOn(axios, "post").mockRejectedValueOnce(
+      Object.assign(new Error("boom"), {
+        response: { status: 401, data: { message: "Invalid api key" } },
+      }),
+    );
+    await expect(service.createPayment(7, 2)).rejects.toThrow(
+      "Payment gateway error",
+    );
+    expect(alerts.alert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: "nowpayments-invoice",
+        severity: "critical",
+        details: expect.objectContaining({
+          "http status": 401,
+          reason: "Invalid api key",
+        }),
+      }),
+    );
+    alerts.alert.mockClear();
+
+    await send({ ...payload, payment_status: "waiting" });
+    await send();
+    expect(alerts.alert).not.toHaveBeenCalled();
+
+    await expect(
+      service.handleWebhook({ "x-nowpayments-sig": "0".repeat(128) }, payload),
+    ).rejects.toThrow("Invalid signature");
+    await expect(send({ ...payload, price_amount: 1 })).rejects.toThrow(
+      "Payment notification does not match",
+    );
+    expect(
+      alerts.alert.mock.calls.map(([alert]) => [alert.key, alert.severity]),
+    ).toEqual([
+      ["ipn-bad-signature", "warning"],
+      ["ipn-mismatch:21", "critical"],
+    ]);
   });
 });

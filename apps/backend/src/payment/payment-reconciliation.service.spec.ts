@@ -44,12 +44,14 @@ describe("PaymentReconciliationService", () => {
     recordEvent: jest.fn(),
   };
   const config = { get: jest.fn() };
+  const alerts = { alert: jest.fn() };
   const service = new PaymentReconciliationService(
     transactions as never,
     dataSource as never,
     client as never,
     payments as never,
     config as never,
+    alerts as never,
   );
   const order = (extra: Record<string, unknown> = {}) => ({
     id: 21,
@@ -125,6 +127,9 @@ describe("PaymentReconciliationService", () => {
     expect(runner.query).toHaveBeenCalledWith(
       "SELECT RELEASE_LOCK(?)",
       expect.any(Array),
+    );
+    expect(alerts.alert).toHaveBeenCalledWith(
+      expect.objectContaining({ key: "ipn-missed:21", severity: "warning" }),
     );
   });
 

@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import axios from "axios";
 import * as https from "https";
+import { AlertsService } from "../alerts/alerts.service";
 
 const agent = new https.Agent({
   keepAlive: true,
@@ -36,7 +37,10 @@ export class NowPaymentsClient {
   private readonly logger = new Logger(NowPaymentsClient.name);
   private token: { value: string; until: number } | null = null;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly alerts: AlertsService,
+  ) {}
 
   /** https://api.nowpayments.io, taken from the invoice URL's origin. */
   private base(): string | null {
@@ -127,6 +131,13 @@ export class NowPaymentsClient {
     } catch {
       // Never log the response: it could echo credentials back.
       this.logger.error("NOWPayments login for reconciliation failed");
+      void this.alerts.alert({
+        key: "nowpayments-login",
+        severity: "warning",
+        title: "NOWPayments dashboard login for reconciliation failed",
+        details: { fix: "Check NOWPAYMENTS_EMAIL / NOWPAYMENTS_PASSWORD" },
+        windowMinutes: 6 * 60,
+      });
       this.token = null;
       return null;
     }

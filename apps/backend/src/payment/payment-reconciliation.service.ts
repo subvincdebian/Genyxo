@@ -18,6 +18,7 @@ import {
   PaymentEventSource,
 } from "./payment-event.entity";
 import { PaymentService } from "./payment.service";
+import { AlertsService } from "../alerts/alerts.service";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -102,6 +103,7 @@ export class PaymentReconciliationService
     private readonly client: NowPaymentsClient,
     private readonly payments: PaymentService,
     private readonly config: ConfigService,
+    private readonly alerts: AlertsService,
   ) {}
 
   onModuleInit() {
@@ -158,6 +160,13 @@ export class PaymentReconciliationService
     } finally {
       await runner.release();
     }
+    if (summary.errors)
+      void this.alerts.alert({
+        key: "reconcile-errors",
+        severity: "warning",
+        title: "Payment reconciliation could not reach NOWPayments",
+        details: { failed: summary.errors, checked: summary.checked, trigger },
+      });
     if (summary.applied || summary.errors)
       this.logger.log(
         `Reconciliation (${trigger}): ${JSON.stringify(summary)}`,
@@ -216,6 +225,16 @@ export class PaymentReconciliationService
             this.logger.warn(
               `Order ${order.id} was credited by reconciliation; its IPN was missed`,
             );
+            void this.alerts.alert({
+              key: `ipn-missed:${order.id}`,
+              severity: "warning",
+              title:
+                "Payment credited by reconciliation: its webhook never arrived",
+              details: {
+                order: order.id,
+                hint: "Check NOWPAYMENTS_IPN_URL and that the webhook is reachable",
+              },
+            });
           }
         }
       } catch (error) {
@@ -249,6 +268,13 @@ export class PaymentReconciliationService
         this.logger.warn(
           "Orders without any IPN cannot be reconciled: set NOWPAYMENTS_EMAIL and NOWPAYMENTS_PASSWORD",
         );
+        void this.alerts.alert({
+          key: "reconcile-no-credentials",
+          severity: "warning",
+          title: "Orders without any webhook cannot be reconciled",
+          details: { fix: "Set NOWPAYMENTS_EMAIL and NOWPAYMENTS_PASSWORD" },
+          windowMinutes: 24 * 60,
+        });
       }
       return null;
     }

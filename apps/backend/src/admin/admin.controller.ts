@@ -21,6 +21,7 @@ import { Role } from "../users/role.enum";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { TransactionStatus } from "../transactions/transaction.entity";
 import { AdminService } from "./admin.service";
+import { AlertsService } from "../alerts/alerts.service";
 import { PaymentService } from "../payment/payment.service";
 import { PaginationQueryDto } from "../common/dto/pagination-query.dto";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -40,6 +41,7 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly paymentService: PaymentService,
+    private readonly alerts: AlertsService,
   ) {}
 
   private checkAdmin(user: any) {
@@ -95,6 +97,21 @@ export class AdminController {
       TransactionStatus.APPROVED,
       req.user.id,
     );
+  }
+
+  /** Sends a test alert to every configured channel and reports each one. */
+  @Post("alerts/test")
+  @HttpCode(HttpStatus.OK)
+  async testAlert(@Request() req) {
+    return {
+      configured: this.alerts.channels(),
+      result: await this.alerts.alert({
+        key: `test:${Date.now()}`,
+        severity: "warning",
+        title: "Test alert from the Genyxo admin panel",
+        details: { "requested by admin": req.user.id },
+      }),
+    };
   }
 
   /** Audit trail of one order: every IPN and reconciliation answer. */
