@@ -108,6 +108,88 @@ export class EmailService {
     }
   }
 
+  /**
+   * Transactional receipt for a credited purchase. It is sent whatever the
+   * notification settings say, like any payment receipt.
+   */
+  async sendPurchaseReceipt(input: {
+    email: string;
+    name?: string | null;
+    orderId: number;
+    pack: string;
+    credits: number;
+    amount: number;
+    method: "crypto" | "card";
+    paidAt: Date;
+  }): Promise<boolean> {
+    const reference = `GX-${String(input.orderId).padStart(6, "0")}`;
+    const receipt = frontendUrl(`/profile?receipt=${input.orderId}`);
+    receipt.hash = "billing";
+    const terms = frontendUrl("/policies/terms-of-service");
+    terms.hash = "credits";
+    const support = frontendUrl("/support");
+    const amount = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(input.amount);
+    const credits = new Intl.NumberFormat("en-US").format(input.credits);
+    const date = new Intl.DateTimeFormat("en-US", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(input.paidAt);
+    const method =
+      input.method === "card"
+        ? "Card (via NOWPayments)"
+        : "Cryptocurrency (NOWPayments)";
+    const name = this.escapeHtml(input.name || "there");
+    const rows: [string, string][] = [
+      ["Receipt number", reference],
+      ["Date", `${date} UTC`],
+      ["Credit pack", input.pack],
+      ["Credits added", credits],
+      ["Payment method", method],
+    ];
+    const row = ([label, value]: [string, string]) =>
+      `<tr><td style="padding:10px 0;color:#5d6d67;font-size:14px;border-bottom:1px solid #e6eeea">${this.escapeHtml(label)}</td><td style="padding:10px 0;text-align:right;font-size:14px;color:#12231d;border-bottom:1px solid #e6eeea">${this.escapeHtml(value)}</td></tr>`;
+    const html = `<!doctype html><html><body style="margin:0;background:#f3f7f5"><div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:32px 20px;color:#12231d">
+<p style="margin:0 0 20px;font-weight:700;font-size:18px">Genyxo</p>
+<div style="background:#ffffff;border-radius:16px;padding:28px;border:1px solid #e1ebe6">
+<p style="margin:0 0 4px;font-size:13px;color:#5d6d67">Receipt ${this.escapeHtml(reference)}</p>
+<h1 style="font-size:22px;margin:0 0 16px">Thanks for your purchase</h1>
+<p style="margin:0 0 20px;line-height:1.6">Hi ${name}, your payment went through and ${this.escapeHtml(credits)} credits are now in your balance.</p>
+<table role="presentation" style="width:100%;border-collapse:collapse">${rows.map(row).join("")}
+<tr><td style="padding:14px 0 0;font-weight:700;font-size:15px">Amount paid</td><td style="padding:14px 0 0;text-align:right;font-weight:700;font-size:18px">${this.escapeHtml(amount)}</td></tr></table>
+<p style="margin:24px 0 0"><a href="${receipt.href}" style="display:inline-block;padding:13px 22px;background:#123d32;color:#fff;text-decoration:none;border-radius:999px;font-weight:600">View receipt</a></p>
+</div>
+<p style="font-size:12px;line-height:1.6;color:#6b7a75;margin:20px 4px 0">Keep this email for your records. Credits are a one-time purchase; see the <a href="${terms.href}" style="color:#6b7a75">credits and refund terms</a>. Questions about this payment? <a href="${support.href}" style="color:#6b7a75">Contact support</a> and quote ${this.escapeHtml(reference)}.</p>
+</div></body></html>`;
+    const text = [
+      `Genyxo receipt ${reference}`,
+      "",
+      `Hi ${input.name || "there"}, your payment went through and ${credits} credits are now in your balance.`,
+      "",
+      ...rows.map(([label, value]) => `${label}: ${value}`),
+      `Amount paid: ${amount}`,
+      "",
+      `View receipt: ${receipt.href}`,
+      `Credits and refund terms: ${terms.href}`,
+      `Support: ${support.href}`,
+    ].join("\n");
+    try {
+      await this.mailerService.sendMail({
+        to: input.email,
+        subject: `Your Genyxo receipt ${reference}`,
+        html,
+        text,
+      });
+      return true;
+    } catch {
+      this.logger.error(`Receipt ${reference} could not be sent`);
+      return false;
+    }
+  }
+
   async sendSupportReply(
     email: string,
     userName: string,

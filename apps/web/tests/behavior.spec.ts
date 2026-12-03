@@ -527,10 +527,15 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.getByRole("link", { name: "Return to payment" })).toHaveAttribute("href", order.invoiceUrl);
   await page.getByRole("button", { name: "Choose a different pack" }).click();
   await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
+  const consent = page.locator("aside").getByText(/By continuing, you agree to the/);
+  await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
+  await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/terms-of-service#credits");
+  await expect(consent.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy-policy");
 
   await page.goto("/checkout?status=success&pack=3&order=77");
   await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Your balance")).toBeVisible();
   await expect(page.locator('[aria-label="5,150"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: "View receipt" })).toHaveAttribute("href", "/profile?receipt=77#billing");
 });

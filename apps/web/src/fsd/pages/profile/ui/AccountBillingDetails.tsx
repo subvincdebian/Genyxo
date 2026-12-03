@@ -113,6 +113,21 @@ export function CreditPurchases() {
     "billing/purchases",
   );
   const [open, setOpen] = useState<Purchase | null>(null);
+  const linked = useRef(false);
+  // /profile?receipt=<order>#billing (receipt email, payment success screen)
+  // opens that receipt once the purchases have loaded.
+  useEffect(() => {
+    const items = purchases.data?.items;
+    if (!items || linked.current) return;
+    const url = new URL(window.location.href);
+    const wanted = Number(url.searchParams.get("receipt"));
+    if (!wanted) return;
+    linked.current = true;
+    url.searchParams.delete("receipt");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    const match = items.find((item) => item.id === wanted);
+    if (match) queueMicrotask(() => setOpen(match));
+  }, [purchases.data]);
   // The section exists only after the first completed purchase.
   if (!purchases.data?.hasPaid) return null;
   const statusLabel = (status: Purchase["status"]) =>

@@ -13,6 +13,7 @@ import { CREDIT_PACKS, DEFAULT_PACK_ID, findPack, type CreditPack } from "../mod
 import { fetchOpenOrder, fetchOrder, OPEN_STATUSES, parseOrderId, readToken, safeInvoiceUrl, type Order } from "../model/orders";
 import { PaymentStatus } from "./PaymentStatus";
 import { PendingInvoice } from "./PendingInvoice";
+import { LegalNote } from "./LegalNote";
 import styles from "./checkout.module.css";
 
 type Method = "crypto" | "card";
@@ -361,6 +362,8 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
                 {t("checkout.redirect", "You'll complete payment on the secure NOWPayments page, then come straight back here.")}
               </span>
             </p>
+
+            <LegalNote />
           </div>
 
           <ul className={styles.trust}>
@@ -399,6 +402,7 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
             {!busy && <ArrowIcon />}
           </button>
           {error && <p className={styles.mobileError}>{error}</p>}
+          <LegalNote compact />
         </div>
       )}
     </div>

@@ -100,4 +100,29 @@ describe("EmailService", () => {
     await delivery;
     expect(completed).toBe(true);
   });
+  it("sends an escaped receipt with a link to it in the profile", async () => {
+    process.env.FRONTEND_URL = "https://genyxo.example";
+    await expect(
+      service.sendPurchaseReceipt({
+        email: "buyer@example.test",
+        name: "<b>Eve</b>",
+        orderId: 42,
+        pack: "AI Explorer",
+        credits: 2000,
+        amount: 9.99,
+        method: "crypto",
+        paidAt: new Date("2026-12-03T10:00:00Z"),
+      }),
+    ).resolves.toBe(true);
+    const mail = mockMailer.sendMail.mock.calls[0][0];
+    expect(mail.subject).toBe("Your Genyxo receipt GX-000042");
+    expect(mail.html).toContain("&lt;b&gt;Eve&lt;/b&gt;");
+    expect(mail.html).not.toContain("<b>Eve</b>");
+    expect(mail.html).toContain(
+      "https://genyxo.example/profile?receipt=42#billing",
+    );
+    expect(mail.html).toContain("$9.99");
+    expect(mail.text).toContain("Credits added: 2,000");
+    delete process.env.FRONTEND_URL;
+  });
 });

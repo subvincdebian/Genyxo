@@ -13,6 +13,8 @@ import {
 import { UsersService } from "../users/users.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AuditService } from "../audit/audit.service";
+import { EmailService } from "../email/email.service";
+import { BillingService } from "../billing/billing.service";
 
 describe("PaymentService invoice and IPN contracts", () => {
   let service: PaymentService;
@@ -37,6 +39,8 @@ describe("PaymentService invoice and IPN contracts", () => {
     processReferralBonus: jest.fn(),
   };
   const notifications = { create: jest.fn(), notify: jest.fn() };
+  const email = { sendPurchaseReceipt: jest.fn() };
+  const billing = { details: jest.fn() };
   const payload = {
     payment_status: "finished",
     order_id: "21",
@@ -82,8 +86,12 @@ describe("PaymentService invoice and IPN contracts", () => {
       userId: 7,
       creditsAmount: 2000,
       packId: 2,
-      user: { id: 7 },
+      amount: 9.99,
+      description: "AI Explorer · crypto checkout",
+      user: { id: 7, email: "buyer@example.test", name: "Buyer" },
     }));
+    email.sendPurchaseReceipt.mockResolvedValue(true);
+    billing.details.mockResolvedValue({ details: null });
     manager.update.mockImplementation(async (_entity, _id, change) => {
       status = change.status;
     });
@@ -107,6 +115,8 @@ describe("PaymentService invoice and IPN contracts", () => {
           useValue: { get: (key: string) => config[key] },
         },
         { provide: AuditService, useValue: { record: jest.fn() } },
+        { provide: EmailService, useValue: email },
+        { provide: BillingService, useValue: billing },
       ],
     }).compile();
     service = module.get(PaymentService);
@@ -342,6 +352,39 @@ describe("PaymentService invoice and IPN contracts", () => {
         status: TransactionStatus.DECLINED,
         invoiceUrl: null,
       }),
+    );
+  });
+  it("emails one receipt to the invoice address when credits are added", async () => {
+    billing.details.mockResolvedValue({
+      details: { invoiceEmail: "invoices@example.test", fullName: "Acme Ltd" },
+    });
+    await send();
+    await send();
+    expect(email.sendPurchaseReceipt).toHaveBeenCalledTimes(1);
+    expect(email.sendPurchaseReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "invoices@example.test",
+        name: "Acme Ltd",
+        orderId: 21,
+        pack: "AI Explorer",
+        credits: 2000,
+        amount: 9.99,
+        method: "crypto",
+      }),
+    );
+    expect(notifications.notify).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ link: "/profile?receipt=21#billing" }),
+    );
+  });
+  it("keeps the credits when the receipt cannot be sent", async () => {
+    billing.details.mockRejectedValue(new Error("locked"));
+    email.sendPurchaseReceipt.mockRejectedValue(new Error("smtp down"));
+    await expect(send()).resolves.toEqual({ status: "ok" });
+    expect(status).toBe(TransactionStatus.APPROVED);
+    expect(manager.increment).toHaveBeenCalledTimes(1);
+    expect(email.sendPurchaseReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "buyer@example.test" }),
     );
   });
 });

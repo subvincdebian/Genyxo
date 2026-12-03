@@ -26,7 +26,7 @@ import {
   TransactionType,
 } from "../transactions/transaction.entity";
 import { User } from "../users/user.entity";
-import { PACKS } from "../payment/payment.service";
+import { PACKS } from "../payment/packs";
 import { AuditService } from "../audit/audit.service";
 
 export type BillingDetails = {

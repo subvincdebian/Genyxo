@@ -73,20 +73,13 @@ import { UsersService } from "../users/users.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { frontendUrl } from "../common/frontend-url";
 import { STALE_ORDER_MS } from "../transactions/order-expiry";
+import { PACKS } from "./packs";
+import { EmailService } from "../email/email.service";
+import { BillingService } from "../billing/billing.service";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
 
-export const PACKS: Record<
-  number,
-  { name: string; price: number; credits: number }
-> = {
-  1: { name: "Start AI", price: 3.99, credits: 750 },
-  2: { name: "AI Explorer", price: 9.99, credits: 2000 },
-  3: { name: "Pro Creator", price: 24.99, credits: 5000 },
-  4: { name: "AI Master", price: 49.99, credits: 10000 },
-  5: { name: "Power Credits", price: 99.99, credits: 20000 },
-  6: { name: "Titan Credits", price: 219.99, credits: 45000 },
-};
+export { PACKS } from "./packs";
 
 @Injectable()
 export class PaymentService {
@@ -99,6 +92,8 @@ export class PaymentService {
     private notificationsService: NotificationsService,
     private configService: ConfigService,
     private readonly auditService: AuditService,
+    private readonly emailService: EmailService,
+    private readonly billingService: BillingService,
   ) {}
 
   /**
@@ -419,8 +414,12 @@ export class PaymentService {
             creditsAmount: true,
             packId: true,
             userId: true,
+            amount: true,
+            description: true,
             user: {
               id: true,
+              email: true,
+              name: true,
             },
           },
           lock: { mode: "pessimistic_write" },
@@ -446,8 +445,14 @@ export class PaymentService {
 
         return {
           userId: user.id,
+          email: user.email,
+          name: user.name ?? null,
           creditsAmount: transaction.creditsAmount,
           packId: transaction.packId,
+          amount: transaction.amount,
+          method: transaction.description?.endsWith("card checkout")
+            ? ("card" as const)
+            : ("crypto" as const),
         };
       },
     );
@@ -469,9 +474,54 @@ export class PaymentService {
         title: "Payment successful",
         message: `${finalizationData.creditsAmount} credits were added to your balance.`,
         type: NotificationType.SYSTEM,
-        link: "/profile#billing",
-        action: "View billing",
+        link: `/profile?receipt=${txId}#billing`,
+        action: "View receipt",
       }),
+      this.sendReceipt(txId, finalizationData),
     ]);
+  }
+
+  /**
+   * Emails the receipt to the invoice address from the billing profile, or
+   * the account email. Runs once per order: finalizeTransaction only gets
+   * here for the call that actually credited it. A mail failure never undoes
+   * the credits.
+   */
+  private async sendReceipt(
+    txId: number,
+    data: {
+      userId: number;
+      email: string;
+      name: string | null;
+      creditsAmount: number;
+      packId?: number | null;
+      amount: number;
+      method: "crypto" | "card";
+    },
+  ) {
+    try {
+      let email = data.email;
+      let name = data.name;
+      try {
+        const billing = await this.billingService.details(data.userId);
+        if (billing.details?.invoiceEmail) email = billing.details.invoiceEmail;
+        if (billing.details?.fullName) name = billing.details.fullName;
+      } catch {
+        // Unreadable billing details: fall back to the account email.
+      }
+      if (!email) return;
+      await this.emailService.sendPurchaseReceipt({
+        email,
+        name,
+        orderId: txId,
+        pack: (data.packId && PACKS[data.packId]?.name) || "Credit pack",
+        credits: Number(data.creditsAmount),
+        amount: Number(data.amount),
+        method: data.method,
+        paidAt: new Date(),
+      });
+    } catch {
+      this.logger.error(`Receipt for order ${txId} was not sent`);
+    }
   }
 }

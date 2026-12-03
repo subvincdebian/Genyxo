@@ -247,7 +247,14 @@
     "pending_partial_text": "Une partie du paiement pour {pack} est arrivée. Envoyez le reste sur la page de la facture pour terminer.",
     "pending_cta": "Reprendre le paiement",
     "pending_new": "Choisir un autre pack",
-    "pending_hint": "Vous pouvez aussi passer une nouvelle commande : une facture impayée expire simplement."
+    "pending_hint": "Vous pouvez aussi passer une nouvelle commande : une facture impayée expire simplement.",
+    "legal_terms": "Conditions d'utilisation",
+    "legal_refunds": "Politique de remboursement",
+    "legal_privacy": "Politique de confidentialité",
+    "legal": "En continuant, vous acceptez les {terms} et la {refunds}. Les crédits sont un achat numérique unique, ajoutés à votre solde une fois le paiement confirmé, et ne sont pas remboursables une fois utilisés. Découvrez comment nous traitons vos données dans la {privacy}.",
+    "legal_short": "En continuant, vous acceptez les {terms} et la {refunds}.",
+    "receipt_sent": "Nous vous avons envoyé le reçu par e-mail.",
+    "receipt_view": "Voir le reçu"
   },
   "order": {
     "title": "Paiement sécurisé",

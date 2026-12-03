@@ -236,6 +236,12 @@ export function PaymentStatus({ pack: requestedPack, orderId }: { pack?: CreditP
                 <span className={styles.countdownBar} aria-hidden="true" />
                 <span>{t("checkout.success_redirect", "Taking you to chat…")}</span>
               </div>
+              {phase === "approved" && order && (
+                <p className={styles.receiptNote}>
+                  {t("checkout.receipt_sent", "We've emailed your receipt.")}{" "}
+                  <a href={`/profile?receipt=${order.id}#billing`}>{t("checkout.receipt_view", "View receipt")}</a>
+                </p>
+              )}
             </>
           )}
           {waiting && (

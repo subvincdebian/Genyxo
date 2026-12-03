@@ -10,5 +10,6 @@ import { User } from "../users/user.entity";
   imports: [TypeOrmModule.forFeature([BillingProfile, Transaction, User])],
   controllers: [BillingController],
   providers: [BillingService],
+  exports: [BillingService],
 })
 export class BillingModule {}

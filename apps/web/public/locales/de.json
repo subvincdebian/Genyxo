@@ -247,7 +247,14 @@
     "pending_partial_text": "Ein Teil der Zahlung für {pack} ist angekommen. Sende den Rest auf der Rechnungsseite, um abzuschließen.",
     "pending_cta": "Zurück zur Zahlung",
     "pending_new": "Anderes Paket wählen",
-    "pending_hint": "Eine neue Bestellung ist auch in Ordnung - eine unbezahlte Rechnung läuft einfach ab."
+    "pending_hint": "Eine neue Bestellung ist auch in Ordnung - eine unbezahlte Rechnung läuft einfach ab.",
+    "legal_terms": "Nutzungsbedingungen",
+    "legal_refunds": "Rückerstattungsrichtlinie",
+    "legal_privacy": "Datenschutzerklärung",
+    "legal": "Indem du fortfährst, stimmst du den {terms} und der {refunds} zu. Credits sind ein einmaliger digitaler Kauf, werden nach Bestätigung der Zahlung gutgeschrieben und sind nach der Nutzung nicht erstattungsfähig. Wie wir mit deinen Daten umgehen, steht in der {privacy}.",
+    "legal_short": "Indem du fortfährst, akzeptierst du die {terms} und die {refunds}.",
+    "receipt_sent": "Wir haben dir die Quittung per E-Mail geschickt.",
+    "receipt_view": "Quittung ansehen"
   },
   "order": {
     "title": "Sichere Kasse",

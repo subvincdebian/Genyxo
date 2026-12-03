@@ -229,7 +229,14 @@
     "pending_partial_text": "Part of the payment for {pack} arrived. Send the rest on the invoice page to finish.",
     "pending_cta": "Return to payment",
     "pending_new": "Choose a different pack",
-    "pending_hint": "Starting a new order is fine too - an unpaid invoice simply expires."
+    "pending_hint": "Starting a new order is fine too - an unpaid invoice simply expires.",
+    "legal_terms": "Terms of Service",
+    "legal_refunds": "Refund Policy",
+    "legal_privacy": "Privacy Policy",
+    "legal": "By continuing, you agree to the {terms} and {refunds}. Credits are a one-time digital purchase, added to your balance once the payment is confirmed, and cannot be refunded once used. See how we handle your data in the {privacy}.",
+    "legal_short": "By continuing, you accept the {terms} and {refunds}.",
+    "receipt_sent": "We've emailed your receipt.",
+    "receipt_view": "View receipt"
   },
   "order": {
     "title": "Secure Checkout",

@@ -247,7 +247,14 @@
     "pending_partial_text": "Ha llegado parte del pago de {pack}. Envía el resto en la página de la factura para terminar.",
     "pending_cta": "Volver al pago",
     "pending_new": "Elegir otro paquete",
-    "pending_hint": "También puedes crear un pedido nuevo: una factura sin pagar simplemente caduca."
+    "pending_hint": "También puedes crear un pedido nuevo: una factura sin pagar simplemente caduca.",
+    "legal_terms": "Términos del servicio",
+    "legal_refunds": "Política de reembolsos",
+    "legal_privacy": "Política de privacidad",
+    "legal": "Al continuar, aceptas los {terms} y la {refunds}. Los créditos son una compra digital única, se añaden a tu saldo cuando se confirma el pago y no se reembolsan una vez usados. Consulta cómo tratamos tus datos en la {privacy}.",
+    "legal_short": "Al continuar, aceptas los {terms} y la {refunds}.",
+    "receipt_sent": "Te hemos enviado el recibo por correo.",
+    "receipt_view": "Ver recibo"
   },
   "order": {
     "title": "Pago seguro",
