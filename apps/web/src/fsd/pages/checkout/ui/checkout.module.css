@@ -495,7 +495,6 @@
   font-size: 28px;
   font-weight: 680;
   letter-spacing: -0.03em;
-  animation: swap 0.45s var(--ease) both;
 }
 
 .pay {
@@ -1179,6 +1178,11 @@
 }
 
 /* ---------- Responsive ---------- */
+/* Rolling prices keep the weight and size of the line they sit in. */
+.price > span {
+  font-weight: inherit;
+}
+
 /* ---------- Legal consent ---------- */
 .legal {
   margin: 14px 0 0;
@@ -1282,7 +1286,6 @@
   font-weight: 680;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  animation: swap 0.45s var(--ease) both;
 }
 .pay.mobilePay {
   width: auto;

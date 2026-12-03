@@ -14,6 +14,8 @@ import { fetchOpenOrder, fetchOrder, OPEN_STATUSES, parseOrderId, readToken, saf
 import { PaymentStatus } from "./PaymentStatus";
 import { PendingInvoice } from "./PendingInvoice";
 import { LegalNote } from "./LegalNote";
+import { AnimatedNumber } from "@/shared/ui/AnimatedNumber";
+import { playSound } from "@/shared/lib/ui-sound";
 import styles from "./checkout.module.css";
 
 type Method = "crypto" | "card";
@@ -167,6 +169,7 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
   }, [close]);
 
   const choose = (id: number) => {
+    if (id !== packId) playSound("tick");
     setPackId(id);
     setError("");
     window.history.replaceState(null, "", `/checkout?pack=${id}`);
@@ -326,7 +329,9 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
             <dl className={styles.lines}>
               <div>
                 <dt>{t("checkout.line_pack", "Credit pack")}</dt>
-                <dd>{usd.format(pack.price)}</dd>
+                <dd className={styles.price}>
+                  <Price value={pack.price} />
+                </dd>
               </div>
               <div>
                 <dt>{t("checkout.line_fee", "Processing fee")}</dt>
@@ -334,7 +339,9 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
               </div>
               <div className={styles.total}>
                 <dt>{t("checkout.total", "Total due today")}</dt>
-                <dd key={pack.id}>{usd.format(pack.price)}</dd>
+                <dd className={styles.price}>
+                  <Price value={pack.price} />
+                </dd>
               </div>
             </dl>
 
@@ -385,8 +392,8 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
         <div className={styles.mobileBar} data-hidden={cardPayVisible} aria-hidden={cardPayVisible}>
           <div className={styles.mobileTotal}>
             <span className={styles.mobileName}>{packName(pack)}</span>
-            <span className={styles.mobilePrice} key={pack.id}>
-              {usd.format(pack.price)}
+            <span className={`${styles.mobilePrice} ${styles.price}`}>
+              <Price value={pack.price} />
             </span>
           </div>
           <button
@@ -407,6 +414,11 @@ function CheckoutForm({ initialPack, cancelled, returnedOrder }: { initialPack: 
       )}
     </div>
   );
+}
+
+/** Dollar amounts roll digit by digit from the old pack's price to the new one. */
+function Price({ value }: { value: number }) {
+  return <AnimatedNumber value={value} locale="en-US" currency="USD" countIn={false} animateChanges />;
 }
 
 function MethodOption({

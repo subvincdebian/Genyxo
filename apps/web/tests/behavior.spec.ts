@@ -539,3 +539,95 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.locator('[aria-label="5,150"]')).toBeVisible();
   await expect(page.getByRole("link", { name: "View receipt" })).toHaveAttribute("href", "/profile?receipt=77#billing");
 });
+
+test("checkout rolls prices between packs and chimes only for confirmed payments with sound on", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("gx-sound", "on");
+    const counter = window as unknown as { __sounds: number };
+    counter.__sounds = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      counter.__sounds++;
+      return start.apply(this, args);
+    };
+  });
+  let polls = 0;
+  await mockApi(page, async (route, path) => {
+    if (path === "/payment/orders/88") {
+      polls++;
+      await route.fulfill({
+        json: {
+          id: 88,
+          packId: 2,
+          amount: 9.99,
+          credits: 2000,
+          createdAt: new Date().toISOString(),
+          invoiceUrl: null,
+          status: polls < 2 ? "CONFIRMING" : "APPROVED",
+          balance: polls < 2 ? null : 2150,
+        },
+      });
+      return true;
+    }
+    return false;
+  });
+  const sounds = () => page.evaluate(() => (window as unknown as { __sounds: number }).__sounds);
+
+  await page.goto("/checkout?pack=2");
+  await expect(page.getByRole("heading", { name: "Choose your credits" })).toBeVisible();
+  const samples = await page.evaluate(async () => {
+    const total = () => document.querySelector("aside dl > div:last-child dd [aria-label]") as HTMLElement;
+    const seen: number[] = [];
+    const stop = performance.now() + 900;
+    await new Promise<void>((resolve) => {
+      const frame = () => {
+        seen.push(Number(total().innerText.replace(/[^\d.]/g, "")));
+        if (performance.now() < stop) requestAnimationFrame(frame);
+        else resolve();
+      };
+      requestAnimationFrame(frame);
+      [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((item) => item.innerText.includes("Titan Credits"))!.click();
+    });
+    return seen;
+  });
+  // Rolls through intermediate prices, never outside the two packs' prices.
+  expect(new Set(samples).size).toBeGreaterThan(3);
+  expect(Math.min(...samples)).toBeGreaterThanOrEqual(9.99);
+  expect(Math.max(...samples)).toBeLessThanOrEqual(219.99);
+  expect(samples.at(-1)).toBe(219.99);
+  await expect(page.locator("aside dl > div:last-child dd")).toHaveText("$219.99");
+  expect(await sounds()).toBeGreaterThan(0);
+
+  await page.goto("/checkout?status=success&pack=2&order=88");
+  await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
+  const beforeApproval = await sounds();
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible({ timeout: 10_000 });
+  await expect.poll(sounds, { timeout: 4000 }).toBeGreaterThanOrEqual(beforeApproval + 5);
+});
+
+test("the payment chime stays silent while interface sounds are off", async ({ page }) => {
+  await authenticate(page);
+  await page.addInitScript(() => {
+    const counter = window as unknown as { __sounds: number };
+    counter.__sounds = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      counter.__sounds++;
+      return start.apply(this, args);
+    };
+  });
+  await mockApi(page, async (route, path) => {
+    if (path !== "/payment/orders/89") return false;
+    await route.fulfill({
+      json: { id: 89, packId: 1, amount: 3.99, credits: 750, createdAt: new Date().toISOString(), invoiceUrl: null, status: "APPROVED", balance: 900 },
+    });
+    return true;
+  });
+  await page.goto("/checkout?status=success&pack=1&order=89");
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible();
+  await page.waitForTimeout(1800);
+  expect(await page.evaluate(() => (window as unknown as { __sounds: number }).__sounds)).toBe(0);
+});

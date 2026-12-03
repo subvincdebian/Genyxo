@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/shared/i18n";
+import { playSoundSoon } from "@/shared/lib/ui-sound";
 import { fetchOrder, type Order } from "../model/orders";
 import { findPack, type CreditPack } from "../model/packs";
 import styles from "./checkout.module.css";
@@ -93,7 +94,7 @@ function useCountUp(from: number, to: number, delay: number, run: boolean) {
     let start = 0;
     const tick = (now: number) => {
       start ||= now;
-      const p = Math.min(1, (now - start) / 1500);
+      const p = Math.min(1, Math.max(0, (now - start) / 1500));
       setValue(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 4))));
       if (p < 1) frame = requestAnimationFrame(tick);
     };
@@ -139,6 +140,22 @@ export function PaymentStatus({ pack: requestedPack, orderId }: { pack?: CreditP
       if (burst) window.clearTimeout(burst);
     };
   }, [celebrate, router]);
+
+  // The chime confirms real money: it plays once the server reports the
+  // credits added, in step with the check mark, and only with sounds on.
+  const chimed = useRef(false);
+  useEffect(() => {
+    if (phase !== "approved" || chimed.current) return;
+    let cancel = () => {};
+    const wait = window.setTimeout(() => {
+      chimed.current = true;
+      cancel = playSoundSoon("payment");
+    }, 950);
+    return () => {
+      window.clearTimeout(wait);
+      cancel();
+    };
+  }, [phase]);
 
   const waiting = phase === "checking" || phase === "confirming";
   const title =
