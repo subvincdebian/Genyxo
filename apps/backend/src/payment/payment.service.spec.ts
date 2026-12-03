@@ -15,6 +15,11 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { AuditService } from "../audit/audit.service";
 import { EmailService } from "../email/email.service";
 import { BillingService } from "../billing/billing.service";
+import {
+  PaymentEvent,
+  PaymentEventOutcome,
+  PaymentEventSource,
+} from "./payment-event.entity";
 
 describe("PaymentService invoice and IPN contracts", () => {
   let service: PaymentService;
@@ -41,6 +46,13 @@ describe("PaymentService invoice and IPN contracts", () => {
   const notifications = { create: jest.fn(), notify: jest.fn() };
   const email = { sendPurchaseReceipt: jest.fn() };
   const billing = { details: jest.fn() };
+  const events = {
+    create: jest.fn((value) => value),
+    save: jest.fn(),
+    find: jest.fn(),
+  };
+  const recorded = () =>
+    events.save.mock.calls.map(([event]) => event as Partial<PaymentEvent>);
   const payload = {
     payment_status: "finished",
     order_id: "21",
@@ -108,6 +120,7 @@ describe("PaymentService invoice and IPN contracts", () => {
       providers: [
         PaymentService,
         { provide: getRepositoryToken(Transaction), useValue: repo },
+        { provide: getRepositoryToken(PaymentEvent), useValue: events },
         { provide: UsersService, useValue: users },
         { provide: NotificationsService, useValue: notifications },
         {
@@ -386,5 +399,104 @@ describe("PaymentService invoice and IPN contracts", () => {
     expect(email.sendPurchaseReceipt).toHaveBeenCalledWith(
       expect.objectContaining({ email: "buyer@example.test" }),
     );
+  });
+  it("journals every IPN: forged, credited, repeated, mismatched and unknown", async () => {
+    await expect(
+      service.handleWebhook(
+        { "x-nowpayments-sig": "f".repeat(128) },
+        { ...payload, attacker_blob: "x".repeat(5000) },
+        { ip: "203.0.113.9" },
+      ),
+    ).rejects.toThrow("Invalid signature");
+    await service.handleWebhook(
+      { "x-nowpayments-sig": signature(payload) },
+      payload,
+      { ip: "198.51.100.7" },
+    );
+    await send();
+    await expect(send({ ...payload, price_amount: 1 })).rejects.toThrow(
+      "Payment notification does not match",
+    );
+    repo.findOne.mockResolvedValueOnce(null);
+    await expect(
+      send({ ...payload, order_id: "999" }),
+    ).resolves.toBeUndefined();
+
+    const [forged, credited, repeat, mismatch, unknown] = recorded();
+    expect(forged).toEqual(
+      expect.objectContaining({
+        source: PaymentEventSource.IPN,
+        outcome: PaymentEventOutcome.BAD_SIGNATURE,
+        signatureValid: false,
+        sourceIp: "203.0.113.9",
+      }),
+    );
+    // Nothing unverified is stored beyond a few short identifiers.
+    expect(JSON.stringify(forged.payload)).not.toContain("attacker_blob");
+    expect(credited).toEqual(
+      expect.objectContaining({
+        outcome: PaymentEventOutcome.APPLIED,
+        signatureValid: true,
+        orderId: 21,
+        paymentId: "91",
+        providerStatus: "finished",
+        statusBefore: TransactionStatus.PENDING,
+        statusAfter: TransactionStatus.APPROVED,
+        creditsAdded: 2000,
+        sourceIp: "198.51.100.7",
+      }),
+    );
+    expect(repeat.outcome).toBe(PaymentEventOutcome.UNCHANGED);
+    expect(mismatch).toEqual(
+      expect.objectContaining({
+        outcome: PaymentEventOutcome.MISMATCH,
+        note: "Price differs from the order",
+      }),
+    );
+    expect(unknown).toEqual(
+      expect.objectContaining({
+        outcome: PaymentEventOutcome.UNKNOWN_ORDER,
+        orderId: 999,
+      }),
+    );
+    expect(manager.increment).toHaveBeenCalledTimes(1);
+    expect(repo.update).toHaveBeenCalledWith(21, { paymentId: "91" });
+  });
+  it("still credits when the audit trail cannot be written", async () => {
+    events.save.mockRejectedValue(new Error("disk full"));
+    await expect(send()).resolves.toEqual({ status: "ok" });
+    expect(status).toBe(TransactionStatus.APPROVED);
+    expect(manager.increment).toHaveBeenCalledTimes(1);
+  });
+  it("applies a reconciliation snapshot quietly unless it changes something", async () => {
+    const snapshot = { ...payload, payment_status: "waiting" };
+    status = TransactionStatus.WAITING;
+    await expect(
+      service.applyProviderUpdate(snapshot, {
+        source: PaymentEventSource.RECONCILE,
+        signatureValid: null,
+        expectedOrderId: 21,
+        quiet: true,
+      }),
+    ).resolves.toEqual({
+      outcome: PaymentEventOutcome.UNCHANGED,
+      statusAfter: TransactionStatus.WAITING,
+    });
+    expect(events.save).not.toHaveBeenCalled();
+    await expect(
+      service.applyProviderUpdate(
+        { ...payload, payment_status: "finished" },
+        {
+          source: PaymentEventSource.RECONCILE,
+          signatureValid: null,
+          expectedOrderId: 22,
+          quiet: true,
+        },
+      ),
+    ).resolves.toEqual({
+      outcome: PaymentEventOutcome.INVALID,
+      statusAfter: null,
+    });
+    expect(manager.increment).not.toHaveBeenCalled();
   });
 });

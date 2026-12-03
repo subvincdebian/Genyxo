@@ -11,6 +11,7 @@ import {
   UseInterceptors,
   Param,
   ParseIntPipe,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { SkipThrottle } from "@nestjs/throttler";
@@ -18,12 +19,22 @@ import { PaymentService } from "./payment.service";
 import { BuyPackDto } from "./dto/payment.dto";
 import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
 import { Idempotent } from "../common/decorators/idempotent.decorator";
-import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiExcludeEndpoint,
+} from "@nestjs/swagger";
+import { timingSafeEqual } from "crypto";
+import { PaymentReconciliationService } from "./payment-reconciliation.service";
 
 @ApiTags("Payment")
 @Controller("payment")
 export class PaymentController {
-  constructor(private paymentService: PaymentService) {}
+  constructor(
+    private paymentService: PaymentService,
+    private reconciliation: PaymentReconciliationService,
+  ) {}
 
   @ApiBearerAuth("JWT-auth")
   @UseGuards(AuthGuard("jwt"))
@@ -65,7 +76,36 @@ export class PaymentController {
   @SkipThrottle()
   @Post("webhook")
   @HttpCode(HttpStatus.OK)
-  async webhook(@Headers() headers, @Body() payload: any) {
-    return this.paymentService.handleWebhook(headers, payload);
+  async webhook(@Headers() headers, @Body() payload: any, @Request() req) {
+    const forwarded = headers["x-forwarded-for"];
+    const ip =
+      (typeof forwarded === "string"
+        ? forwarded.split(",")[0]?.trim()
+        : null) ||
+      req.ip ||
+      null;
+    return this.paymentService.handleWebhook(headers, payload, { ip });
+  }
+
+  /**
+   * Vercel Cron entry point for reconciliation. Vercel sends
+   * "Authorization: Bearer <CRON_SECRET>"; without a configured secret the
+   * route stays closed.
+   */
+  @ApiExcludeEndpoint()
+  @SkipThrottle()
+  @Get("reconcile")
+  async reconcile(@Headers("authorization") authorization?: string) {
+    const secret = process.env.CRON_SECRET;
+    const given = Buffer.from(String(authorization || ""));
+    const expected = Buffer.from(`Bearer ${secret || ""}`);
+    if (
+      !secret ||
+      secret.length < 16 ||
+      given.length !== expected.length ||
+      !timingSafeEqual(given, expected)
+    )
+      throw new UnauthorizedException();
+    return this.reconciliation.run("cron");
   }
 }

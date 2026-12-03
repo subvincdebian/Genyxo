@@ -1327,6 +1327,32 @@
         "tags": ["Admin"]
       }
     },
+    "/are-you-sure-you-want-to-admin/transactions/{id}/payment-events": {
+      "get": {
+        "operationId": "AdminController_paymentEvents",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Admin"]
+      }
+    },
     "/are-you-sure-you-want-to-admin/decline-transaction": {
       "post": {
         "operationId": "AdminController_declineTransaction",

@@ -6,15 +6,18 @@ import { Transaction } from "../transactions/transaction.entity";
 import { UsersModule } from "../users/users.module";
 import { PaymentController } from "./payment.controller";
 import { PaymentService } from "./payment.service";
+import { PaymentEvent } from "./payment-event.entity";
+import { NowPaymentsClient } from "./nowpayments.client";
+import { PaymentReconciliationService } from "./payment-reconciliation.service";
 
 @Module({
   imports: [
     ConfigModule,
-    TypeOrmModule.forFeature([Transaction]),
+    TypeOrmModule.forFeature([Transaction, PaymentEvent]),
     UsersModule,
     BillingModule,
   ],
-  providers: [PaymentService],
+  providers: [PaymentService, NowPaymentsClient, PaymentReconciliationService],
   controllers: [PaymentController],
   exports: [PaymentService],
 })

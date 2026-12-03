@@ -11,6 +11,8 @@ import {
   Query,
   Res,
   UseInterceptors,
+  Param,
+  ParseIntPipe,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import type { FastifyReply } from "fastify";
@@ -93,6 +95,12 @@ export class AdminController {
       TransactionStatus.APPROVED,
       req.user.id,
     );
+  }
+
+  /** Audit trail of one order: every IPN and reconciliation answer. */
+  @Get("transactions/:id/payment-events")
+  paymentEvents(@Param("id", ParseIntPipe) id: number) {
+    return this.paymentService.paymentEvents(id);
   }
 
   @Post("decline-transaction")

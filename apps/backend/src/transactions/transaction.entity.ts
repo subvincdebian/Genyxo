@@ -46,6 +46,15 @@ export class Transaction {
   @Column({ nullable: true })
   externalId?: string;
 
+  /** NOWPayments payment id, learned from the first IPN or reconciliation. */
+  @Index("IDX_transactions_payment")
+  @Column({ type: "varchar", length: 64, nullable: true })
+  paymentId?: string | null;
+
+  /** When reconciliation last asked NOWPayments about this order. */
+  @Column({ type: "datetime", nullable: true })
+  checkedAt?: Date | null;
+
   /** NOWPayments invoice page, so an unpaid order can be resumed. */
   @Column({ type: "varchar", length: 512, nullable: true, select: false })
   invoiceUrl?: string | null;
