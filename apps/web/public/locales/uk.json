@@ -344,7 +344,12 @@
     "model_default": "Стандартна модель (GPT-3.5/Llama)",
     "model_advanced": "Просунута модель (GPT-4/Claude)",
     "model_fast": "Швидка модель (Mistral/Gemini Flash)",
-    "model_creative": "Креативна модель (DALL-E/Midjourney Text)"
+    "model_creative": "Креативна модель (DALL-E/Midjourney Text)",
+    "expand_text": "Розгорнути текст",
+    "collapse_text": "Згорнути текст",
+    "edit_in_composer": "Редагувати в полі вводу",
+    "copy_message": "Скопіювати повідомлення",
+    "loading_earlier": "Завантажуємо попередні повідомлення…"
   },
   "notifications": {
     "meta_title": "Сповіщення - Genyxo",

@@ -52,16 +52,13 @@ export function yieldToMain(): Promise<void> {
 }
 
 /**
- * Inserts nodes above everything in the box without moving what the reader
- * is looking at: the distance from the bottom is restored after the insert.
+ * Runs a change that adds content above the view (older messages) without
+ * moving what the reader is looking at: the distance from the bottom is
+ * restored afterwards.
  */
-export function prependKeepingView(box: HTMLElement, nodes: Node[], after: Element | null) {
-  if (!nodes.length) return;
+export function keepingView(box: HTMLElement, change: () => void) {
   const fromBottom = box.scrollHeight - box.scrollTop;
-  const fragment = document.createDocumentFragment();
-  fragment.append(...nodes);
-  if (after) after.after(fragment);
-  else box.prepend(fragment);
+  change();
   // Instant: the chat scrolls smoothly by CSS, which would make the view drift.
   box.scrollTo({ top: box.scrollHeight - fromBottom, behavior: "instant" });
 }

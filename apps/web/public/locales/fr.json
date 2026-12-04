@@ -344,7 +344,12 @@
     "model_default": "Modèle par défaut (GPT-3.5/Llama)",
     "model_advanced": "Modèle avancé (GPT-4/Claude)",
     "model_fast": "Modèle rapide (Mistral/Gemini Flash)",
-    "model_creative": "Modèle créatif (DALL-E/Midjourney Text)"
+    "model_creative": "Modèle créatif (DALL-E/Midjourney Text)",
+    "expand_text": "Afficher tout le texte",
+    "collapse_text": "Réduire le texte",
+    "edit_in_composer": "Modifier dans la zone de saisie",
+    "copy_message": "Copier le message",
+    "loading_earlier": "Chargement des messages précédents…"
   },
   "notifications": {
     "meta_title": "Notifications - Genyxo",

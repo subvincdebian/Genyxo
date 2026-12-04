@@ -4,7 +4,9 @@ import { getInteractions, matchesShortcut, subscribeInteractions } from "@/share
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { chatKeyFromPath, chatPath, isChatPath, rememberChatKeys, resolveChatKey } from "@/shared/lib/chat-url";
-import { FIRST_PAINT, FRAME_BUDGET_MS, HISTORY_PAGE, SLICE, displayOrder, prependKeepingView, yieldToMain } from "./message-window";
+import { flushSync } from "react-dom";
+import { FIRST_PAINT, FRAME_BUDGET_MS, HISTORY_PAGE, SLICE, displayOrder, keepingView, yieldToMain } from "./message-window";
+import { messageList } from "./message-list";
 export default function initialize(scope, context) {
   let currentChatId = null;
   let conversations = [];
@@ -39,6 +41,57 @@ export default function initialize(scope, context) {
     chatForm: scope.document.getElementById("chatForm"),
   };
   const chatBox = DOM.chatBox;
+  /* ---------- Message rows: React owns the list, see message-list.ts ---------- */
+  /** Adds a row and returns its element once React has mounted it. */
+  function commitRow(row, placement) {
+    flushSync(() => messageList.add(row, placement));
+    const element = messageList.element(row.key);
+    if (!element) throw new Error("A message row did not mount");
+    return element;
+  }
+  function removeRow(element) {
+    const key = messageList.keyOf(element);
+    if (key) flushSync(() => messageList.remove(key));
+  }
+  function clearRows() {
+    flushSync(() => messageList.clear());
+  }
+  /** Where a new message goes: at the end, above the history, or after the answers it is an alternative to. */
+  function placementFor(alternativeToMessageId, options) {
+    if (options.at === "top") return { at: "top" };
+    if (!alternativeToMessageId) return { at: "end" };
+    const original = Array.from(chatBox.querySelectorAll(".bot-message")).find((item) => item.dataset.messageId === String(alternativeToMessageId));
+    if (!original) return { at: "end" };
+    let lastVariant = original;
+    while (lastVariant.nextElementSibling?.dataset.alternativeTo === String(alternativeToMessageId)) lastVariant = lastVariant.nextElementSibling;
+    const after = messageList.keyOf(lastVariant);
+    return after ? { after } : { at: "end" };
+  }
+  const userMessageHandlers = {
+    openAttachment(rowKey, index, imageSrc) {
+      const file = messageList.element(rowKey)?._messageFiles?.[index];
+      if (file) openFileInspector(file, imageSrc);
+    },
+    editInComposer(text) {
+      if (!userInput || userInput.disabled) return;
+      userInput.value = text;
+      userInput.dispatchEvent(new Event("input", { bubbles: true }));
+      userInput.focus();
+      userInput.setSelectionRange(text.length, text.length);
+    },
+    copy(rowKey) {
+      const element = messageList.element(rowKey);
+      copyTextToClipboard(buildCopyableUserMessage(element?._messageText || "", element?._messageFiles || []));
+    },
+    resized() {
+      scrollToBottom();
+    },
+  };
+  messageList.handlers = userMessageHandlers;
+  scope.cleanup(() => {
+    if (messageList.handlers === userMessageHandlers) messageList.handlers = null;
+    messageList.clear();
+  });
   const welcomeScreen = DOM.welcomeScreen;
   const userInput = DOM.userInput;
   const sendBtn = DOM.sendBtn;
@@ -328,7 +381,7 @@ export default function initialize(scope, context) {
         currentChatId = null;
         if (DOM.chatBox) {
           resetHistoryView();
-          DOM.chatBox.innerHTML = scope.sanitizeHtml("");
+          clearRows();
         }
         toggleChatView(false);
         updateUrl(null);
@@ -447,7 +500,7 @@ export default function initialize(scope, context) {
     publishWorkspaceState();
     const clear = () => {
       resetHistoryView();
-      if (DOM.chatBox) DOM.chatBox.innerHTML = scope.sanitizeHtml("");
+      clearRows();
       DOM.chatBox?.classList.remove("gx-chat-pending");
       toggleChatView(false);
     };
@@ -1971,11 +2024,11 @@ export default function initialize(scope, context) {
   }
   // A scheduled task's run shows as a quiet header with the task's name (as in
   // ChatGPT) instead of a user bubble; it opens to the instruction it ran.
-  function appendTaskRun(text, messageId, into = chatBox) {
+  function appendTaskRun(text, messageId, key, placement) {
     let task;
     try { task = JSON.parse(text.replace(/^```genyxo-task-run\n/, "").replace(/\n```\s*$/, "")); } catch { task = null; }
     if (!task) return null;
-    const row = scope.document.createElement("div");
+    const row = commitRow({ kind: "legacy", key }, placement);
     row.className = "message task-run-message";
     if (messageId) row.dataset.messageId = String(messageId);
     const toggle = scope.document.createElement("button");
@@ -1997,21 +2050,56 @@ export default function initialize(scope, context) {
       toggle.setAttribute("aria-expanded", String(!prompt.hidden));
     });
     row.append(toggle, prompt);
-    into.appendChild(row);
     return row;
   }
   /**
-   * Builds one message. `options.into` builds it into another container (an
-   * older history slice) instead of the chat, in the order given, without
-   * scrolling; `options.older` keeps the latest-answer marker where it is.
+   * Adds one message to the list and returns its element. `options.at: "top"`
+   * puts it above everything loaded (older history) without scrolling;
+   * `options.older` keeps the latest-answer marker where it is and
+   * `options.restored` marks it as coming from history.
    */
   function appendMessage(sender, text, model = "", files = [], activity = [], sources = [], messageId = null, alternativeToMessageId = null, meta = null, options = {}) {
+    const key = messageId ? `m-${messageId}` : messageList.newKey();
+    const placement = placementFor(alternativeToMessageId, options);
+    const modelClass = model ? `model-${model.replace("/", "-")}` : "";
     if (sender === "user" && typeof text === "string" && text.startsWith("```genyxo-task-run\n")) {
-      const row = appendTaskRun(text, messageId, options.into || chatBox);
-      if (row) return row;
+      const row = appendTaskRun(text, messageId, key, placement);
+      if (row) {
+        if (options.restored) row.classList.add("is-restored");
+        return row;
+      }
     }
-    const msgDiv = scope.document.createElement("div");
-    msgDiv.className = `message ${sender}-message ${model ? "model-" + model.replace("/", "-") : ""}`;
+    if (sender === "user") {
+      // Rendered by React (ui/UserMessage.tsx); the controller keeps the
+      // original files and text on the element for copy, edit and retry.
+      const element = commitRow(
+        {
+          kind: "user",
+          key,
+          messageId: messageId ? String(messageId) : null,
+          text: text || "",
+          attachments: (files || []).map((file) => ({
+            name: getAttachmentName(file),
+            imageSrc: getAttachmentMime(file).startsWith("image/") ? getAttachmentImageSrc(file) : "",
+            icon: getAttachmentIcon(file),
+            kind: getAttachmentKind(file),
+            size: getAttachmentSize(file) || "",
+          })),
+          modelClass,
+          restored: Boolean(options.restored),
+        },
+        placement,
+      );
+      element._messageText = text || "";
+      element._messageFiles = files || [];
+      element._messageModel = model || "";
+      element._activity = Array.isArray(activity) ? activity : [];
+      element._sources = Array.isArray(sources) ? sources : [];
+      if (options.at !== "top") scrollToBottom();
+      return element;
+    }
+    const msgDiv = commitRow({ kind: "legacy", key }, placement);
+    msgDiv.className = `message ${sender}-message ${modelClass}${options.restored ? " is-restored" : ""}`;
     msgDiv._messageText = text || "";
     msgDiv._messageFiles = files || [];
     msgDiv._messageModel = model || "";
@@ -2022,128 +2110,12 @@ export default function initialize(scope, context) {
     const contentDiv = scope.document.createElement("div");
     contentDiv.className = "message-content";
 
-    // 1. Отрисовка прикрепленных файлов (если они есть и это сообщение пользователя)
-    if (files && files.length > 0 && sender === "user") {
-      const filesContainer = scope.document.createElement("div");
-      filesContainer.className = "message-attachments";
-      files.forEach((file) => {
-        const mimeType = getAttachmentMime(file);
-        const fileName = getAttachmentName(file);
-        const imageSrc = mimeType.startsWith("image/")
-          ? getAttachmentImageSrc(file)
-          : "";
-        if (imageSrc) {
-          const img = scope.document.createElement("img");
-          img.src = imageSrc;
-          img.alt = fileName;
-          img.title = fileName;
-          img.className = "chat-image-preview";
-          img.tabIndex = 0;
-          scope.listen(img, "click", () => openFileInspector(file, img.src));
-          scope.listen(img, "keydown", (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              openFileInspector(file, img.src);
-            }
-          });
-          filesContainer.appendChild(img);
-        } else {
-          const fileLink = scope.document.createElement("button");
-          fileLink.type = "button";
-          fileLink.className = "chat-file-preview";
-          fileLink.title = `Open ${fileName}`;
-          const icon = scope.document.createElement("i");
-          icon.className = getAttachmentIcon(file);
-          const info = scope.document.createElement("span");
-          info.className = "chat-file-info";
-          const name = scope.document.createElement("span");
-          name.className = "chat-file-name";
-          name.textContent = fileName;
-          const kind = scope.document.createElement("span");
-          kind.className = "chat-file-kind";
-          kind.textContent = getAttachmentKind(file);
-          info.append(name, kind);
-          fileLink.append(icon, info);
-          const size = getAttachmentSize(file);
-          if (size) {
-            const sizeEl = scope.document.createElement("span");
-            sizeEl.className = "chat-file-size";
-            sizeEl.textContent = size;
-            fileLink.appendChild(sizeEl);
-          }
-          scope.listen(fileLink, "click", () => openFileInspector(file));
-          filesContainer.appendChild(fileLink);
-        }
-      });
-      contentDiv.appendChild(filesContainer);
-    }
-
-    // 2. Отрисовка текста (чтобы он не затирал картинки)
+    // The answer's text, rendered from markdown.
     const textContainer = scope.document.createElement("div");
-    textContainer.className = `message-text ${sender === "user" ? "user-message-text" : "bot-message-text"}`;
-    if (sender === "bot") {
-      msgDiv._botText = text || "";
-      renderMarkdownInto(textContainer, text || "");
-    } else {
-      if (text) {
-        textContainer.textContent = text;
-      }
-    }
-    if (text || sender === "bot") {
-      contentDiv.appendChild(textContainer);
-    }
-    if (sender === "user") {
-      const actions = scope.document.createElement("div");
-      actions.className = "user-message-actions";
-      const shouldCollapse =
-        text && (text.length > 420 || text.split("\n").length > 8);
-      if (shouldCollapse) {
-        textContainer.classList.add("is-collapsed");
-        const expandBtn = scope.document.createElement("button");
-        expandBtn.type = "button";
-        expandBtn.className = "message-action-btn expand-message-btn";
-        expandBtn.innerHTML = scope.sanitizeHtml(
-          '<i class="fas fa-chevron-down"></i><span>Expand text</span>',
-        );
-        scope.listen(expandBtn, "click", () => {
-          const collapsed = textContainer.classList.toggle("is-collapsed");
-          expandBtn.innerHTML = scope.sanitizeHtml(
-            collapsed
-              ? '<i class="fas fa-chevron-down"></i><span>Expand text</span>'
-              : '<i class="fas fa-chevron-up"></i><span>Collapse text</span>',
-          );
-          scrollToBottom();
-        });
-        actions.appendChild(expandBtn);
-      }
-      if (text) {
-        const editBtn = scope.document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "message-action-btn edit-message-btn";
-        editBtn.setAttribute("aria-label", "Edit in composer");
-        editBtn.title = "Edit in composer";
-        editBtn.innerHTML = scope.sanitizeHtml('<i class="fas fa-pen"></i>');
-        scope.listen(editBtn, "click", () => {
-          if (!userInput || userInput.disabled) return;
-          userInput.value = text;
-          userInput.dispatchEvent(new Event("input", { bubbles: true }));
-          userInput.focus();
-          userInput.setSelectionRange(text.length, text.length);
-        });
-        actions.appendChild(editBtn);
-      }
-      const copyBtn = scope.document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "message-action-btn copy-message-btn";
-      copyBtn.setAttribute("aria-label", "Copy message");
-      copyBtn.title = "Copy message";
-      copyBtn.innerHTML = scope.sanitizeHtml('<i class="far fa-copy"></i>');
-      scope.listen(copyBtn, "click", () =>
-        copyTextToClipboard(buildCopyableUserMessage(text, files)),
-      );
-      actions.appendChild(copyBtn);
-      contentDiv.appendChild(actions);
-    }
+    textContainer.className = "message-text bot-message-text";
+    msgDiv._botText = text || "";
+    renderMarkdownInto(textContainer, text || "");
+    contentDiv.appendChild(textContainer);
     msgDiv.appendChild(contentDiv);
     if (sender === "bot" && text) attachCanvasCard(msgDiv, text, false);
     if (sender === "bot" && meta?.route) setMessageRoute(msgDiv, meta.route);
@@ -2166,22 +2138,7 @@ export default function initialize(scope, context) {
       meta.textContent = model;
       msgDiv.appendChild(meta);
     }
-    if (options.into) {
-      options.into.appendChild(msgDiv);
-      return msgDiv;
-    }
-    const original = alternativeToMessageId
-      ? Array.from(chatBox.querySelectorAll(".bot-message")).find((item) => item.dataset.messageId === String(alternativeToMessageId))
-      : null;
-    if (original) {
-      let lastVariant = original;
-      while (lastVariant.nextElementSibling?.dataset.alternativeTo === String(alternativeToMessageId))
-        lastVariant = lastVariant.nextElementSibling;
-      lastVariant.insertAdjacentElement("afterend", msgDiv);
-    } else {
-      chatBox.appendChild(msgDiv);
-    }
-    scrollToBottom();
+    if (options.at !== "top") scrollToBottom();
     return msgDiv;
   }
   /* ---------- Chat history: cached, prefetched, revalidated ---------- */
@@ -2316,13 +2273,11 @@ export default function initialize(scope, context) {
   function renderStoredMessage(msg, options) {
     return appendMessage(msg.sender, msg.content, msg.model, msg.files || [], msg.activity, msg.sources, msg.id, msg.alternativeToMessageId, msg.meta, options);
   }
-  /** Marks the top of the loaded history; seeing it asks for older messages. */
+  /** The top of the loaded history (rendered by MessageList); seeing it asks for older messages. */
   function historySentinel() {
     if (!historyView.sentinel) {
-      const sentinel = scope.document.createElement("div");
-      sentinel.className = "gx-history-more";
-      sentinel.setAttribute("role", "status");
-      sentinel.setAttribute("aria-live", "polite");
+      const sentinel = chatBox.querySelector(":scope > .gx-history-more");
+      if (!sentinel) return null;
       historyView.sentinel = sentinel;
       historyView.observer = new IntersectionObserver(
         ([entry]) => {
@@ -2337,28 +2292,20 @@ export default function initialize(scope, context) {
   }
   function setHistoryLoading(loading) {
     historyView.loading = loading;
-    const sentinel = historyView.sentinel;
-    if (!sentinel) return;
-    sentinel.dataset.state = loading ? "loading" : historyView.hasMore || historyView.queue.length ? "more" : "start";
-    sentinel.textContent = loading ? "Loading earlier messages…" : "";
+    messageList.setHistory(loading ? "loading" : historyView.hasMore || historyView.queue.length ? "more" : "start");
   }
   /** Builds the queued older messages above the chat, a slice at a time. */
   async function drainOlderHistory(revision) {
     while (historyView.queue.length) {
       await yieldToMain();
       if (revision !== historyView.revision) return;
-      // Build from the newest queued message upwards until the frame budget
-      // is spent, then hand the frame back to the browser.
+      // Build from the newest queued message upwards, each one above the
+      // last, until the frame budget is spent; then hand the frame back.
       const started = performance.now();
-      const built = [];
-      while (historyView.queue.length && built.length < SLICE && performance.now() - started < FRAME_BUDGET_MS) {
-        const holder = scope.document.createElement("div");
-        renderStoredMessage(historyView.queue.pop(), { into: holder, older: true });
-        built.unshift(...holder.children);
-      }
-      const nodes = built;
-      nodes.forEach((node) => node.classList.add("is-restored"));
-      prependKeepingView(chatBox, nodes, historyView.sentinel);
+      keepingView(chatBox, () => {
+        for (let built = 0; historyView.queue.length && built < SLICE && performance.now() - started < FRAME_BUDGET_MS; built++)
+          renderStoredMessage(historyView.queue.pop(), { at: "top", older: true, restored: true });
+      });
       keepPinnedToBottom();
     }
     if (revision !== historyView.revision) return;
@@ -2395,19 +2342,18 @@ export default function initialize(scope, context) {
     resetHistoryView();
     const revision = historyView.revision;
     const list = Array.isArray(messages) ? messages : [];
+    clearRows();
     historyView.chatId = id;
     historyView.hasMore = historyStore().more.get(String(id)) ?? list.length >= HISTORY_PAGE;
     historyView.oldestId = list[0]?.id ?? null;
-    if (DOM.chatBox) DOM.chatBox.innerHTML = scope.sanitizeHtml("");
     toggleChatView(true);
     const ordered = displayOrder(list);
     const recent = ordered.slice(-FIRST_PAINT);
     historyView.queue = ordered.slice(0, ordered.length - recent.length);
-    chatBox.append(historySentinel());
+    historySentinel();
     setHistoryLoading(false);
-    recent.forEach((msg) => renderStoredMessage(msg));
+    recent.forEach((msg) => renderStoredMessage(msg, { restored: true }));
     refreshVariantActions();
-    DOM.chatBox?.querySelectorAll(".message").forEach((node) => node.classList.add("is-restored"));
     if (scope.window.genyxoGenerating?.has(Number(id)) && !activeSendController) showPendingReply();
     historyView.pinned = true;
     keepPinnedToBottom();
@@ -3348,8 +3294,8 @@ export default function initialize(scope, context) {
         if (receivedResponse) pendingFirstSend = null;
         // Keep the question in place and offer Retry, like a failed send in any chat app.
         const restoreDraft = () => {
-          userBubble.remove();
-          botBubble.remove();
+          removeRow(userBubble);
+          removeRow(botBubble);
           userInput.value = text;
           scope.window.attachedFiles = files;
           context.renderAllPreviews?.();
@@ -4960,7 +4906,8 @@ export default function initialize(scope, context) {
         const saved = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(saved.message || `Saving failed (${response.status})`);
         if (saved.messageId) turn.botBubble.dataset.messageId = String(saved.messageId);
-        if (saved.userMessageId && turn.userBubble) turn.userBubble.dataset.messageId = String(saved.userMessageId);
+        const userKey = turn.userBubble && messageList.keyOf(turn.userBubble);
+        if (saved.userMessageId && userKey) messageList.update(userKey, { messageId: String(saved.userMessageId) });
         if (saved.conversationId && !currentChatId) {
           currentChatId = saved.conversationId;
           updateUrl(saved.conversationId);
@@ -4985,18 +4932,23 @@ export default function initialize(scope, context) {
       projects = event.detail.projects || [];
       setActiveProject(activeProjectId);
     });
+    // React can send these from inside an effect, where the message list
+    // cannot commit synchronously; each one starts on the next microtask.
     scope.listen(scope.document, "genyxo:workspace-select", async (event) => {
+      await null;
       await selectChat(event.detail.id);
       setActiveProject(event.detail.projectId);
       publishWorkspaceState();
     });
-    scope.listen(scope.document, "genyxo:generation-finished", (event) => {
+    scope.listen(scope.document, "genyxo:generation-finished", async (event) => {
+      await null;
       const id = event.detail?.id;
       if (!id || String(currentChatId) !== String(id) || activeSendController) return;
       currentChatId = null;
       selectChat(id);
     });
-    scope.listen(scope.document, "genyxo:workspace-new", (event) => {
+    scope.listen(scope.document, "genyxo:workspace-new", async (event) => {
+      await null;
       startNewChat();
       setActiveProject(event.detail.projectId);
       publishWorkspaceState();
