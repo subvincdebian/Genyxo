@@ -88,10 +88,10 @@ Recreate the backend after editing `.env`. End-to-end check: connect GitHub on `
 
 ## Tests
 
-- Workspace browser suite (mocked API, own dev server on port 3013):
-  `cd apps/web && npx playwright test -c playwright.workspace.config.ts --workers=1`
-- Live check against the Docker stack and real model replies (needs `OPENROUTER_API_KEY` and a verified account):
-  `cd apps/web && GX_LIVE_EMAIL=you@example.com GX_LIVE_PASSWORD=... npx playwright test -c playwright.live.config.ts`
+- Browser suite (mocked API; builds and starts its own server on port 3001):
+  `cd apps/web && npm run build && npx playwright test`
+- The same suite against a server that is already running, for example while the Docker stack holds 3001:
+  `cd apps/web && PLAYWRIGHT_BASE_URL=http://127.0.0.1:3006 npx playwright test tests/workspace-*.spec.ts`
 
 ## Switching back to another Docker project
 

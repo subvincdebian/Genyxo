@@ -191,10 +191,3 @@ export async function captureBase64(maxSide?: number, quality?: number) {
   return btoa(binary);
 }
 
-/** A short note for the model about what the frames show. */
-export function visionNote() {
-  if (snapshot.screen && snapshot.camera) return `The user is sharing their ${snapshot.screenKind.toLowerCase()} with their camera in the corner.`;
-  if (snapshot.screen) return `The user is sharing their ${snapshot.screenKind.toLowerCase()}.`;
-  if (snapshot.camera) return "The user is showing you their camera.";
-  return "";
-}

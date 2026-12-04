@@ -206,7 +206,7 @@ export function settleGeminiStream<T extends { response?: Promise<unknown> }>(
 }
 
 /** How older turns are folded into the running conversation summary. */
-export const SUMMARY_PROMPT = [
+const SUMMARY_PROMPT = [
   "You maintain the memory of a long conversation so later turns can continue it without the full history.",
   "Merge the existing summary with the older messages into one updated summary. Use these sections, leaving out empty ones:",
   "Goal: what the user is working on.",
@@ -218,7 +218,7 @@ export const SUMMARY_PROMPT = [
 ].join("\n");
 
 /** A digest kept when no summary model is reachable, so nothing is lost. */
-export function condenseTurns(existing: string, turns: string[]) {
+function condenseTurns(existing: string, turns: string[]) {
   const digest = turns
     .map((turn) => turn.replace(/\s+/g, " ").trim())
     .map((turn) => (turn.length > 280 ? `${turn.slice(0, 277)}…` : turn))

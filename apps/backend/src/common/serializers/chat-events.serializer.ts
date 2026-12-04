@@ -1,32 +1,5 @@
 import fastJson from "fast-json-stringify";
 
-export interface TokenEventPayload {
-  token: string;
-  conversationId: number;
-}
-
-export interface ConversationEventPayload {
-  status: string;
-  conversationId: number;
-  conversationTitle?: string;
-}
-
-export interface DoneEventPayload {
-  status: string;
-  messageId: number;
-  creditBalance: number;
-}
-
-export interface ErrorEventPayload {
-  error: string;
-}
-
-export interface ActivityEventPayload {
-  status: "activity";
-  step: string;
-  sources?: string[];
-}
-
 export const stringifyTokenEvent = fastJson({
   title: "TokenEvent",
   type: "object",

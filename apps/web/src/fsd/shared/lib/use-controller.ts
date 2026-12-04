@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ControllerScope } from "./controller-scope";
 import type { SyntheticEvent } from "react";
 
-export type Initializer = (scope: ControllerScope) => void;
+type Initializer = (scope: ControllerScope) => void;
 export type ControllerLoader = () => Promise<Initializer>;
 
 export function useController(loader: ControllerLoader) {

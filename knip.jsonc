@@ -1,16 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
+  // Agent skills and design tooling are not part of the product.
+  "ignore": [".agents/**", ".design-rules/**"],
   "workspaces": {
     "apps/backend": {
-      "entry": ["src/main.ts!"],
-      "project": ["src/**/*.ts!"],
+      // TypeORM loads migrations by glob; scripts run from package.json.
+      "entry": ["src/main.ts!", "src/database/migrations/*.ts!", "scripts/*.{ts,mjs}"],
+      "project": ["src/**/*.ts!", "scripts/*.{ts,mjs}"],
       "ignoreDependencies": [
         "source-map-support",
         "ts-loader",
         "@anthropic-ai/sdk",
         "@nestjs/axios",
         "@openrouter/sdk",
-        "stripe",
         "uuid",
         "@types/uuid",
         "cookie-parser",
@@ -19,20 +21,12 @@
         "@types/express",
         "@types/supertest",
         "supertest",
-        "socket.io",
       ],
     },
     "apps/web": {
       "entry": ["app/**/{page,layout,loading,error,not-found}.tsx!"],
-      "project": ["src/**/*.{ts,tsx}!", "app/**/*.{ts,tsx}!"],
-      "ignoreDependencies": [
-        "canvas-confetti",
-        "@types/canvas-confetti",
-        "chart.js",
-        "marked",
-        "socket.io-client",
-        "tailwindcss",
-      ],
+      "project": ["src/**/*.{ts,tsx,js}!", "app/**/*.{ts,tsx}!"],
+      "ignoreDependencies": ["tailwindcss"],
     },
   },
 }

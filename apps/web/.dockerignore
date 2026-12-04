@@ -20,6 +20,4 @@ test-results
 playwright-report
 *.tsbuildinfo
 test-results*
-tests-live
-tests-profile
 playwright-report*

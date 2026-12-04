@@ -50,27 +50,6 @@ export interface WorkspaceSnapshot {
   capabilities: Record<string, unknown>;
   hasMoreConversations?: boolean;
 }
-export interface WorkspaceLibraryItem {
-  id: number;
-  name: string;
-  type: "document" | "image" | "video";
-  url?: string | null;
-  content?: string | null;
-  isFavorite?: boolean;
-  folderId?: number | null;
-  sourceMessageId?: number | null;
-  createdAt: string;
-}
-export interface WorkspaceFolder { id: number; name: string; }
-export interface WorkspacePreset {
-  id: number;
-  name: string;
-  description?: string;
-  instructions: string;
-  version: number;
-  isPublic?: boolean;
-  model?: string;
-}
 
 export const WORKSPACE_SIGN_IN_MESSAGE = "Sign in to use your workspace";
 export const isWorkspaceSignInError = (message: string) => message === WORKSPACE_SIGN_IN_MESSAGE;

@@ -144,8 +144,11 @@ export default function initialize(scope, context) {
         `Your balance in menu: ${formattedAmount} credits.`,
       );
     }
-    localStorage.setItem("userCredits", numericAmount);
-    scope.document.dispatchEvent(new Event("genyxo:credits"));
+    // A guest screen shows 0 but must never overwrite a signed-in balance.
+    if (localStorage.getItem("authToken")) {
+      localStorage.setItem("userCredits", numericAmount);
+      scope.document.dispatchEvent(new Event("genyxo:credits"));
+    }
   }
   function updateUIState(isLoggedIn, userData = null) {
     const userName = userData?.name || userData?.email || "User";
@@ -172,12 +175,7 @@ export default function initialize(scope, context) {
           img.alt = `User Avatar ${userName}`;
         });
       }
-      if (userData.credits !== undefined && menuCredits) {
-        const formattedCredits = parseFloat(userData.credits).toLocaleString();
-        if (menuCredits.textContent !== formattedCredits) {
-          menuCredits.textContent = formattedCredits;
-        }
-      }
+      if (userData.credits !== undefined) updateBalanceUI(userData.credits);
       if (loginBtn) {
         loginBtn.classList.remove("login-btn");
         loginBtn.classList.add("profile-toggle-btn");
@@ -603,9 +601,7 @@ export default function initialize(scope, context) {
     loginForm.style.display = "none";
     signupForm.style.display = "block";
   }
-  function processPayment() {
-    if (currentProduct) openCheckout(currentProduct);
-  }
+
   function getSvgIllustration(id) {
     const illustrations = {
       1: `
@@ -838,33 +834,7 @@ export default function initialize(scope, context) {
     productsGrid.innerHTML = scope.sanitizeHtml("");
     productsGrid.appendChild(fragment);
   }
-  function updateUserUI(user) {
-    if (navUsername) navUsername.textContent = user.name || user.email;
-    if (user.avatar) {
-      if (navIcon) navIcon.style.display = "none";
-      if (navAvatar) {
-        navAvatar.style.display = "block";
-        navAvatar.src = user.avatar;
-        navAvatar.alt = "User Avatar";
-      }
-      dropdownAvatars.forEach((img) => {
-        img.src = user.avatar;
-        img.alt = "User Avatar";
-      });
-    } else {
-      dropdownAvatars.forEach((img) => {
-        img.src =
-          "https://api.dicebear.com/7.x/avataaars/svg?seed=" +
-          (user.name || "User");
-        img.alt = "Default User Avatar";
-      });
-    }
-    if (menuName) menuName.textContent = user.name || "User";
-    if (menuEmail) menuEmail.textContent = user.email;
-    if (menuCredits)
-      menuCredits.textContent = (user.credits || 0).toLocaleString();
-    scope.document.dispatchEvent(new Event("genyxo:session"));
-  }
+
   async function handleLoginSubmit(e) {
     e.preventDefault();
     stopPolling();
@@ -951,14 +921,7 @@ export default function initialize(scope, context) {
       button.disabled = false;
     }
   }
-  function handleLoginButtonClick(e) {
-    e.stopPropagation();
-    if (token) {
-      profilePanel?.classList.toggle("show");
-    } else {
-      openLoginModal();
-    }
-  }
+
   function updateLoginButton(name, token) {
     const navUsername = scope.document.getElementById("navUsername");
     const navIcon = scope.document.getElementById("navIcon");
@@ -1219,23 +1182,7 @@ export default function initialize(scope, context) {
       }
     });
   }
-  function requestPayout() {
-    const affBalance = parseFloat(
-      scope.document.getElementById("affiliateBalance").innerText,
-    );
-    if (!affBalance) return;
-    if (affBalance < 10) {
-      showToast("Minimum withdrawal amount is $10.00", "error");
-      return;
-    }
-    if (
-      confirm(
-        `Request payout of $${affBalance}? Support will contact you via email.`,
-      )
-    ) {
-      showToast("Request sent! Support will contact you shortly.", "success");
-    }
-  }
+
 
   /* async function loadTransactionHistory(page = 1) {
     const tbody = document.getElementById('transactions-body');
@@ -1339,35 +1286,7 @@ export default function initialize(scope, context) {
     }
     container.innerHTML = scope.sanitizeHtml(html);
   }
-  async function purchasePack(packId) {
-    const btn = event.target;
-    btn.disabled = true;
-    btn.innerHTML = scope.sanitizeHtml(
-      '<i class="fas fa-spinner fa-spin"></i> Processing...',
-    );
-    try {
-      const res = await scope.fetch(`${API_BASE_URL}/payment/buy`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          packId,
-        }),
-      });
-      const result = await res.json();
-      if (result.url) {
-        scope.window.location.href = result.url;
-      } else {
-        showToast("Something went wrong", "error");
-      }
-    } catch (err) {
-      btn.disabled = false;
-      btn.innerText = "Get Credits";
-      showToast("Payment initialization failed", "error");
-    }
-  }
+
   const CONFIG = {
     POLLING_INTERVAL: 60000,
     ANIMATION_THRESHOLD: 0.1,
@@ -2417,10 +2336,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => showSignupForm,
   });
-  Object.defineProperty(context, "processPayment", {
-    configurable: true,
-    get: () => processPayment,
-  });
+
   Object.defineProperty(context, "getSvgIllustration", {
     configurable: true,
     get: () => getSvgIllustration,
@@ -2433,10 +2349,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => loadProducts,
   });
-  Object.defineProperty(context, "updateUserUI", {
-    configurable: true,
-    get: () => updateUserUI,
-  });
+
   Object.defineProperty(context, "handleLoginSubmit", {
     configurable: true,
     get: () => handleLoginSubmit,
@@ -2445,10 +2358,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => handleSignupSubmit,
   });
-  Object.defineProperty(context, "handleLoginButtonClick", {
-    configurable: true,
-    get: () => handleLoginButtonClick,
-  });
+
   Object.defineProperty(context, "updateLoginButton", {
     configurable: true,
     get: () => updateLoginButton,
@@ -2489,10 +2399,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => copyAffBtn,
   });
-  Object.defineProperty(context, "requestPayout", {
-    configurable: true,
-    get: () => requestPayout,
-  });
+
   Object.defineProperty(context, "loadTransactionHistory", {
     configurable: true,
     get: () => loadTransactionHistory,
@@ -2501,10 +2408,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => renderPagination,
   });
-  Object.defineProperty(context, "purchasePack", {
-    configurable: true,
-    get: () => purchasePack,
-  });
+
   Object.defineProperty(context, "CONFIG", {
     configurable: true,
     get: () => CONFIG,
@@ -2586,14 +2490,14 @@ export default function initialize(scope, context) {
   scope.expose("openLoginModal", openLoginModal);
   scope.expose("closeLoginModal", closeLoginModal);
   scope.expose("showSignupForm", showSignupForm);
-  scope.expose("processPayment", processPayment);
+
   scope.expose("getSvgIllustration", getSvgIllustration);
   scope.expose("initProductsEventListeners", initProductsEventListeners);
   scope.expose("loadProducts", loadProducts);
-  scope.expose("updateUserUI", updateUserUI);
+
   scope.expose("handleLoginSubmit", handleLoginSubmit);
   scope.expose("handleSignupSubmit", handleSignupSubmit);
-  scope.expose("handleLoginButtonClick", handleLoginButtonClick);
+
   scope.expose("updateLoginButton", updateLoginButton);
   scope.expose("handleSearch", handleSearch);
   scope.expose("toggleProfilePanel", toggleProfilePanel);
@@ -2602,10 +2506,10 @@ export default function initialize(scope, context) {
   scope.expose("setupEventListeners", setupEventListeners);
   scope.expose("setupNavigation", setupNavigation);
   scope.expose("setupBurgerMenu", setupBurgerMenu);
-  scope.expose("requestPayout", requestPayout);
+
   scope.expose("loadTransactionHistory", loadTransactionHistory);
   scope.expose("renderPagination", renderPagination);
-  scope.expose("purchasePack", purchasePack);
+
   scope.expose("initScrollAnimations", initScrollAnimations);
   scope.expose("handleBillingUpdate", handleBillingUpdate);
   scope.expose("setupTabs", setupTabs);

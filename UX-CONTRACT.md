@@ -8,7 +8,7 @@ Profile identity, balances, referral links and ledger pages come from authentica
 
 Password changes verify the current credential, reject bcrypt-equivalent credentials and revoke every session. Revocation versions are stored in MySQL and checked on the primary on each HTTP authentication and socket connection. Existing notification sockets disconnect when sessions are revoked. The app confirms sign-out; successful password changes and global sign-out return to sign-in. Personal instructions and response language use the workspace preference record and enter chat context independently of memory.
 
-Verification: `tests-profile/account.spec.ts` uses a disposable account and real local MySQL/Mailpit, covers reload persistence, offline save recovery, filtered pagination, fractional usage, reduced motion, mobile fit, language/theme selection, and session revocation. `scripts/verify-profile-migration.ts` proves preservation against isolated MySQL tables and blocks a lossy rollback.
+Verification: `apps/web/tests/behavior.spec.ts` and the backend specs under `apps/backend/src/profile` cover the account flows; profile tables change only through migrations in `apps/backend/src/database/migrations`.
 
 Scope: `/chat`, `/library`, `/plugins`, `/scheduled`. Existing marketing/authentication have their own maintained behavior. The shared workspace layout preserves sidebar DOM, scroll and composer drafts across section navigation.
 

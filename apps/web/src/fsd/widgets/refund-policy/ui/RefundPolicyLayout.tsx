@@ -5,7 +5,7 @@ import type { SyntheticEvent } from "react";
  * Legal text. Change it only together with legal review, and move the date
  * below whenever the wording changes: receipts and checkout link here.
  */
-export const REFUND_POLICY_UPDATED = "December 3, 2026";
+const REFUND_POLICY_UPDATED = "December 3, 2026";
 
 const SECTIONS = [
   { id: "summary", label: "Summary" },

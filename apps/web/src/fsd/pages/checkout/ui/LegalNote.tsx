@@ -4,10 +4,10 @@ import { Fragment, type ReactNode } from "react";
 import { useLanguage } from "@/shared/i18n";
 import styles from "./checkout.module.css";
 
-export const TERMS_HREF = "/policies/terms-of-service";
+const TERMS_HREF = "/policies/terms-of-service";
 /** When and how purchases are refunded. */
-export const REFUND_HREF = "/policies/refund-policy";
-export const PRIVACY_HREF = "/policies/privacy-policy";
+const REFUND_HREF = "/policies/refund-policy";
+const PRIVACY_HREF = "/policies/privacy-policy";
 
 /** Replaces {name} placeholders in a translated sentence with links. */
 function fill(template: string, links: Record<string, ReactNode>): ReactNode[] {

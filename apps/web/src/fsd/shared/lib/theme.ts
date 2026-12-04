@@ -8,7 +8,7 @@ import {
 export type Theme = "system" | "light" | "dark";
 export type WorkspaceTheme = "your" | "light" | "dark";
 const workspaceKey = "genyxo.workspace.theme";
-export const isWorkspacePath = (path: string) =>
+const isWorkspacePath = (path: string) =>
   /^\/(chat|c|library|plugins|scheduled|maps)(\/|$)/.test(path);
 export function readAccountTheme(): Theme {
   try {

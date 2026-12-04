@@ -8,7 +8,7 @@
 
 export const AUTO_MODEL = "auto";
 
-export type RouteCategory =
+type RouteCategory =
   | "image"
   | "video"
   | "code"
@@ -20,9 +20,9 @@ export type RouteCategory =
   | "quick"
   | "general";
 
-export type RoutePreference = "economy" | "balanced" | "quality";
+type RoutePreference = "economy" | "balanced" | "quality";
 
-export interface RouteAlternative {
+interface RouteAlternative {
   model: string;
   label: string;
   cost: number;
@@ -55,7 +55,7 @@ export interface RouteInput {
   costOf: (model: string) => number | undefined;
 }
 
-export const MODEL_LABELS: Record<string, string> = {
+const MODEL_LABELS: Record<string, string> = {
   "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
   "google/gemini-3.5-flash": "Gemini 3.5 Flash",
   "google/gemini-2.5-pro": "Gemini 2.5 Pro",
@@ -423,48 +423,5 @@ export function routeModel(input: RouteInput): RouteDecision {
     downgradedFrom,
     shortfall,
     alternatives: alternatives.slice(0, 3),
-  };
-}
-
-const RESERVES = [
-  "google/gemini-2.5-flash",
-  "google/gemini-3.5-flash-lite",
-  "google/gemini-3.1-flash-lite",
-];
-
-/** A free Gemini model to fall back to when Auto's pick is overloaded. */
-export function autoFailover(
-  route: RouteDecision | undefined,
-  failedModel: string,
-  error: unknown,
-): { model: string; route: RouteDecision } | null {
-  if (!route) return null;
-  const message = String((error as Error)?.message || "");
-  if (
-    !/\b(503|429|500)\b|overloaded|high demand|unavailable|quota|aborted when fetching|timed? ?out|fetch failed|ECONNRESET/i.test(
-      message,
-    )
-  )
-    return null;
-  const failed = failedModel.startsWith("google/")
-    ? failedModel
-    : `google/${failedModel}`;
-  const model = RESERVES.find((option) => option !== failed);
-  if (!model) return null;
-  const label = labelOf(model);
-  return {
-    model,
-    route: {
-      ...route,
-      model,
-      label: label,
-      cost: 0,
-      reason: `${route.label} was busy, so Auto switched to ${label} to answer right away.`,
-      signals: [...route.signals.slice(0, 3), "switched: model busy"],
-      alternatives: [
-        { model: route.model, label: route.label, cost: route.cost },
-        ...route.alternatives.filter((option) => option.model !== model),
-      ].slice(0, 3),
-    },
   };
 }

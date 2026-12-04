@@ -149,7 +149,7 @@ describe("InvoicesService", () => {
     const { service, db, orders } = setup();
     for (const id of [40, 41, 42]) orders.set(id, order(id));
     const year = new Date().getUTCFullYear();
-    const issued = [];
+    const issued: Invoice[] = [];
     for (const id of [40, 41, 42]) issued.push(await service.issue(id, null));
     expect(issued.map((item) => item.number)).toEqual([
       `GX-${year}-000001`,

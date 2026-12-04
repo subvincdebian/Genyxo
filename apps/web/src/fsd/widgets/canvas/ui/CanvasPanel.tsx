@@ -10,7 +10,7 @@ import { exportDocument, streamEdit } from "../model/ai";
 import { AssistBar, CompareView, HistoryList, SelectionBar, type Selection } from "./CanvasAssist";
 import "./canvas.css";
 
-export type CanvasOpenDetail = { title?: string; language?: string; content: string };
+type CanvasOpenDetail = { title?: string; language?: string; content: string };
 type CanvasDoc = { key: string; title: string; language: string; original: string; content: string; libraryId?: number; savedContent?: string; versions: Version[] };
 type ConsoleLine = { level: string; text: string };
 
@@ -18,11 +18,6 @@ const WIDTH_KEY = "genyxo:canvas-width";
 const MAX_DOCS = 8;
 const LINE_HEIGHT = 12.5 * 1.65;
 const docKey = (language: string, content: string) => `${normalizeLanguage(language)}:${content.length}:${content.slice(0, 64)}`;
-
-/** Opens a document from anywhere in the workspace (legacy chat controller included). */
-export function openCanvas(detail: CanvasOpenDetail) {
-  document.dispatchEvent(new CustomEvent("genyxo:canvas-open", { detail }));
-}
 
 export function CanvasPanel({ active }: { active: boolean }) {
   const [docs, setDocs] = useState<CanvasDoc[]>([]);

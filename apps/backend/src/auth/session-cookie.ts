@@ -8,7 +8,7 @@ import { frontendUrl } from "../common/frontend-url";
  * and the API swaps a marker for the cookie. The marker's middle part carries
  * the user id (not a secret) so client code that reads `sub` keeps working.
  */
-export const SESSION_COOKIE = "gx_session";
+const SESSION_COOKIE = "gx_session";
 const MARKER_PREFIX = "gx-cookie.";
 
 export function sessionMarker(userId: number) {
@@ -42,7 +42,7 @@ export function sessionCookie(token: string) {
 export const clearedSessionCookie = () =>
   `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure() ? "; Secure" : ""}`;
 
-export function readCookie(header: unknown, name: string): string | null {
+function readCookie(header: unknown, name: string): string | null {
   if (typeof header !== "string") return null;
   for (const part of header.split(";")) {
     const index = part.indexOf("=");
@@ -77,7 +77,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * request (or a socket handshake) that names a foreign Origin never gets the
  * cookie's identity.
  */
-export function cookieAllowed(
+function cookieAllowed(
   headers: Record<string, unknown> | undefined,
   method = "GET",
   strict = false,

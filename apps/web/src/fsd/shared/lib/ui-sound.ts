@@ -6,7 +6,6 @@
 export type UiSound = "hover" | "tick" | "send" | "open" | "close" | "success" | "toggle" | "payment";
 
 const KEY = "gx-sound";
-const listeners = new Set<() => void>();
 let enabled = false;
 let loaded = false;
 let context: AudioContext | null = null;
@@ -42,17 +41,6 @@ function ensure() {
   }
   if (context.state === "suspended") void context.resume();
   return context;
-}
-
-export function getSoundEnabled() { read(); return enabled; }
-export function subscribeSound(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
-
-export function setSoundEnabled(value: boolean) {
-  read();
-  enabled = value;
-  try { window.localStorage.setItem(KEY, value ? "on" : "off"); } catch { /* private mode: keep it for this visit */ }
-  if (value) { ensure(); window.setTimeout(() => playSound("toggle"), 40); }
-  listeners.forEach(listener => listener());
 }
 
 function tone(at: number, from: number, to: number, length: number, gain: number, type: OscillatorType = "sine") {

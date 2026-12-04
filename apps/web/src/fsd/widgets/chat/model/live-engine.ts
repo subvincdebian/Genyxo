@@ -8,8 +8,8 @@
 
 import { getAudioSettings, routeAudioOutput, subscribeAudioSettings } from "@/shared/lib/audio-settings";
 
-export type LivePhase = "listening" | "thinking" | "speaking";
-export type LiveFile = { name: string; language: string; content: string };
+type LivePhase = "listening" | "thinking" | "speaking";
+type LiveFile = { name: string; language: string; content: string };
 export type LiveHooks = {
   onPhase: (phase: LivePhase) => void;
   onLevel: (level: number) => void;

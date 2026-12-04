@@ -30,9 +30,9 @@ import {
   wallClock,
 } from "./schedule";
 
-export type TaskStatus = "active" | "paused" | "completed";
+type TaskStatus = "active" | "paused" | "completed";
 type Place = { name: string; lat: number; lng: number; address?: string };
-export type TaskData = {
+type TaskData = {
   title: string;
   prompt: string;
   schedule: Schedule;

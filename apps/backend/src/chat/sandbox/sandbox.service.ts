@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
-export interface SandboxFile {
+interface SandboxFile {
   name: string;
   mime: string;
   size: number;

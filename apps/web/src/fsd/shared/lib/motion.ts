@@ -7,8 +7,7 @@ export function prefersReducedMotion() {
   return setting === "on" || (setting !== "off" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
 
-export const EASE_OUT = "cubic-bezier(.16, 1, .3, 1)";
-export const EASE_IN = "cubic-bezier(.4, 0, 1, 1)";
+const EASE_IN = "cubic-bezier(.4, 0, 1, 1)";
 
 /**
  * Lets a surface leave gracefully after React has already removed it: a

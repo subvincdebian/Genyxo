@@ -48,7 +48,7 @@ type LookupCallback = (
  * check-then-fetch would let a domain answer with a public IP for the check
  * and a private one for the request (DNS rebinding).
  */
-export function publicLookup(
+function publicLookup(
   hostname: string,
   options: { all?: boolean; family?: number },
   callback: LookupCallback,

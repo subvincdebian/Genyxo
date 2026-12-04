@@ -906,15 +906,7 @@ export default function initialize(scope, context) {
         </div>
     `);
   }
-  function openImageViewer(src, fileName = "Image") {
-    openFileInspector(
-      {
-        name: fileName,
-        mime_type: "image/*",
-      },
-      src,
-    );
-  }
+
   function buildCopyableUserMessage(text, files) {
     const parts = [];
     if (text) parts.push(text);
@@ -3318,21 +3310,7 @@ export default function initialize(scope, context) {
       }
     }, 5000);
   }
-  function appendError(msg) {
-    const msgDiv = scope.document.createElement("div");
-    msgDiv.className = "message bot-message error-message";
-    const content = scope.document.createElement("div");
-    content.className = "message-content";
-    const icon = scope.document.createElement("i");
-    icon.className = "fas fa-exclamation-circle";
-    content.appendChild(icon);
-    content.appendChild(
-      scope.document.createTextNode(" " + String(msg || "An error occurred")),
-    );
-    msgDiv.appendChild(content);
-    chatBox.appendChild(msgDiv);
-    scrollToBottom();
-  }
+
   async function initChat() {
     try {
       if (!context.token) {
@@ -4572,10 +4550,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => openFileInspector,
   });
-  Object.defineProperty(context, "openImageViewer", {
-    configurable: true,
-    get: () => openImageViewer,
-  });
+
   Object.defineProperty(context, "buildCopyableUserMessage", {
     configurable: true,
     get: () => buildCopyableUserMessage,
@@ -4712,10 +4687,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => startVideoPolling,
   });
-  Object.defineProperty(context, "appendError", {
-    configurable: true,
-    get: () => appendError,
-  });
+
   Object.defineProperty(context, "initChat", {
     configurable: true,
     get: () => initChat,
@@ -4763,7 +4735,7 @@ export default function initialize(scope, context) {
   scope.expose("ensureFileInspector", ensureFileInspector);
   scope.expose("getAttachmentPreviewText", getAttachmentPreviewText);
   scope.expose("openFileInspector", openFileInspector);
-  scope.expose("openImageViewer", openImageViewer);
+
   scope.expose("buildCopyableUserMessage", buildCopyableUserMessage);
   scope.expose("copyTextToClipboard", copyTextToClipboard);
   scope.expose("showReviewToast", showReviewToast);
@@ -4798,7 +4770,7 @@ export default function initialize(scope, context) {
   scope.expose("regenerateBotMessage", regenerateBotMessage);
   scope.expose("sendMessage", sendMessage);
   scope.expose("startVideoPolling", startVideoPolling);
-  scope.expose("appendError", appendError);
+
   scope.expose("initChat", initChat);
   scope.expose("fileToBase64", fileToBase64);
   // Gemini Live calls: the reply streams into a bubble while it is spoken, and each

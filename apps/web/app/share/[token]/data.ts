@@ -1,8 +1,8 @@
 import { cache } from "react";
 
-export type SharedMessage = { id: number; role: "user" | "assistant"; content: string; attachments: string[]; model?: string };
+type SharedMessage = { id: number; role: "user" | "assistant"; content: string; attachments: string[]; model?: string };
 export type SharedChat = { title: string; sharedAt: string; messages: SharedMessage[] };
-export type SharedSource = { title: string; url: string };
+type SharedSource = { title: string; url: string };
 
 /** One fetch per request for the page, its metadata and its preview image. */
 export const loadSharedChat = cache(async (token: string): Promise<SharedChat | null> => {

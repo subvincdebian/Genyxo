@@ -7,7 +7,7 @@ import type { BrowserService, PageSnapshot } from "./browser.service";
  * user's confirmation before anything that sends, pays, books or submits.
  */
 
-export type PlanStatus = "pending" | "active" | "done" | "skipped" | "blocked";
+type PlanStatus = "pending" | "active" | "done" | "skipped" | "blocked";
 export interface PlanStep {
   title: string;
   status: PlanStatus;

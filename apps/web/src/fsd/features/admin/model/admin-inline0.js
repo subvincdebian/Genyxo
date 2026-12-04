@@ -320,34 +320,7 @@ export default function initialize(scope, context) {
       if (refreshIcon) refreshIcon.classList.remove("spin");
     }
   }
-  async function processTx(id, action) {
-    const endpoint =
-      action === "approve" ? "approve-transaction" : "decline-transaction";
-    if (!confirm(`Are you sure you want to ${action.toUpperCase()}?`)) return;
-    try {
-      const res = await scope.fetch(
-        `${context.API_BASE_URL}/are-you-sure-you-want-to-admin/${endpoint}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${context.token}`,
-          },
-          body: JSON.stringify({
-            txId: id,
-          }),
-        },
-      );
-      if (res.ok) {
-        loadTransactions();
-        loadUsers();
-      } else {
-        context.showToast("Failed!", "error");
-      }
-    } catch (e) {
-      context.showToast("Server Error...", "error");
-    }
-  }
+
   async function addCreditsPrompt(userId) {
     const amount = prompt("How many credits to add?");
     if (amount) {
@@ -487,10 +460,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => loadAdminTickets,
   });
-  Object.defineProperty(context, "processTx", {
-    configurable: true,
-    get: () => processTx,
-  });
+
   Object.defineProperty(context, "addCreditsPrompt", {
     configurable: true,
     get: () => addCreditsPrompt,
@@ -521,7 +491,7 @@ export default function initialize(scope, context) {
   scope.expose("loadTransactions", loadTransactions);
   scope.expose("filterUsers", filterUsers);
   scope.expose("loadAdminTickets", loadAdminTickets);
-  scope.expose("processTx", processTx);
+
   scope.expose("addCreditsPrompt", addCreditsPrompt);
   scope.expose("openReplyModal", openReplyModal);
   scope.expose("closeReplyModal", closeReplyModal);

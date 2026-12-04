@@ -13,7 +13,7 @@ export interface SupportTicket {
   createdAt: string;
 }
 
-export function isTicketPriority(value: string): value is TicketPriority {
+function isTicketPriority(value: string): value is TicketPriority {
   return value === "LOW" || value === "MEDIUM" || value === "HIGH";
 }
 
@@ -21,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export function parseTicket(value: unknown): SupportTicket {
+function parseTicket(value: unknown): SupportTicket {
   if (
     !isRecord(value) ||
     typeof value.id !== "number" ||

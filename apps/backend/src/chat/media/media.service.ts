@@ -55,7 +55,7 @@ class ContentFlagged extends Error {}
  * Free image models on Cloudflare Workers AI, best first. They run on the
  * account's free daily allowance, so users pay nothing for them.
  */
-export const CLOUDFLARE_IMAGE_MODELS = [
+const CLOUDFLARE_IMAGE_MODELS = [
   "cf/black-forest-labs/flux-1-schnell",
   "cf/black-forest-labs/flux-2-klein-4b",
   "cf/leonardo/lucid-origin",
@@ -64,12 +64,9 @@ export const CLOUDFLARE_IMAGE_MODELS = [
   "cf/black-forest-labs/flux-2-dev",
 ];
 /** NVIDIA NIM's free FLUX.1 Schnell: about 3 s a picture, on NVIDIA's own quota. */
-export const NVIDIA_IMAGE_MODELS = ["nim/black-forest-labs/flux.1-schnell"];
+const NVIDIA_IMAGE_MODELS = ["nim/black-forest-labs/flux.1-schnell"];
 /** Every free image model, in the order they are tried. */
-export const FREE_IMAGE_MODELS = [
-  ...NVIDIA_IMAGE_MODELS,
-  ...CLOUDFLARE_IMAGE_MODELS,
-];
+const FREE_IMAGE_MODELS = [...NVIDIA_IMAGE_MODELS, ...CLOUDFLARE_IMAGE_MODELS];
 const ASPECT_SIZES: Record<string, [number, number]> = {
   "1:1": [1024, 1024],
   "16:9": [1344, 768],

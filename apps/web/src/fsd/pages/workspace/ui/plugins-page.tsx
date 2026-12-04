@@ -15,7 +15,7 @@ import "./plugin-pages.css";
 type Connection = { id: number; pluginId?: string; name: string; status: string; endpoint?: string; permissions?: string[] };
 const SECTION_SIZE = 6;
 
-export function useCatalog() {
+function useCatalog() {
   const [state, setState] = useState<{ data: IntegrationCatalog | null; error: string; loading: boolean }>({ data: null, error: "", loading: true });
   const [revision, setRevision] = useState(0);
   useEffect(() => {

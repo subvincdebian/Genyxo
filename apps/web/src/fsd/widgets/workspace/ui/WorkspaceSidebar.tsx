@@ -16,6 +16,7 @@ import {
 } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { useSessionProfile } from "@/entities/session";
+import { Avatar } from "@/shared/ui/Avatar";
 import {
   ShareDialog,
   isWorkspaceSignInError,
@@ -1354,14 +1355,10 @@ export function WorkspaceSidebar({
             {profile ? (
               <>
                 <span className="gx-account-avatar" aria-hidden="true">
-                  <img
-                    src={
-                      profile.avatar ||
-                      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profile.name || "User")}`
-                    }
-                    alt=""
-                    width="32"
-                    height="32"
+                  <Avatar
+                    name={profile.name || profile.email || "?"}
+                    src={profile.avatar || undefined}
+                    size={32}
                   />
                 </span>
                 <span className="ws-expanded-label gx-account-copy">

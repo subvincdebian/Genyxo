@@ -57,7 +57,7 @@ function idOf(value: unknown): string | null {
 }
 
 /** NOWPayments payment status -> our order status (credits excluded). */
-export function providerStatusToOrder(status: string): TransactionStatus {
+function providerStatusToOrder(status: string): TransactionStatus {
   switch (status) {
     case "finished":
     case "confirmed":
@@ -149,8 +149,6 @@ import { InvoicesService } from "../invoices/invoices.service";
 import type { Invoice } from "../invoices/invoice.entity";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
-
-export { PACKS } from "./packs";
 
 @Injectable()
 export class PaymentService {

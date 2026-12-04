@@ -13,7 +13,7 @@ export type NotificationCategory =
   | "billing"
   | "security"
   | "product";
-export type ChannelChoice = { push: boolean; email: boolean };
+type ChannelChoice = { push: boolean; email: boolean };
 export type NotificationPreferences = {
   categories: Record<NotificationCategory, ChannelChoice>;
   sound: boolean;

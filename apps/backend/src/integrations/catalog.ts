@@ -42,7 +42,7 @@ export interface OAuthFamily {
 }
 
 /** OAuth with Genyxo's own registered app at the provider (client ID in .env). */
-export interface OAuthAuth {
+interface OAuthAuth {
   type: "oauth";
   family: AuthFamily;
   scopes: string[];
@@ -63,7 +63,7 @@ export interface McpAuth {
    */
   client?: { idEnv: string; secretEnv?: string; setup: string };
 }
-export interface TokenField {
+interface TokenField {
   key: string;
   label: string;
   placeholder: string;
@@ -71,29 +71,24 @@ export interface TokenField {
   optional?: boolean;
 }
 /** The user pastes their own key; checked against the provider before saving. */
-export interface TokenAuth {
+interface TokenAuth {
   type: "token";
   fields: TokenField[];
   help: string;
   docsUrl: string;
 }
 /** Public data or an instruction skill: enabling needs no account. */
-export interface NoAuth {
+interface NoAuth {
   type: "none";
   /** Server variables the plugin needs, e.g. a developer token. */
   env?: string[];
 }
 /** The service offers no API a third party may use; shown honestly, never faked. */
-export interface UnavailableAuth {
+interface UnavailableAuth {
   type: "unavailable";
   reason: string;
 }
-export type PluginAuth =
-  | OAuthAuth
-  | McpAuth
-  | TokenAuth
-  | NoAuth
-  | UnavailableAuth;
+type PluginAuth = OAuthAuth | McpAuth | TokenAuth | NoAuth | UnavailableAuth;
 
 export interface PluginApp {
   name: string;

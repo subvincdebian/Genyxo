@@ -605,11 +605,6 @@
 .ws-sidebar-menu-item.is-danger {
   color: var(--ws-danger, #f4a4a4);
 }
-.ws-sidebar-menu-label {
-  margin: 5px 10px;
-  font-size: 10px;
-  color: var(--ws-muted, #aaa);
-}
 .ws-menu-divider {
   margin: 5px 3px;
   height: 1px;
@@ -721,12 +716,6 @@
   border-radius: 5px;
   padding: 7px;
   cursor: pointer;
-}
-.ws-field-help {
-  margin: 0;
-  color: var(--ws-muted, #a5aaa9);
-  font-size: 11px;
-  line-height: 1.5;
 }
 .ws-project-file-list {
   display: flex;

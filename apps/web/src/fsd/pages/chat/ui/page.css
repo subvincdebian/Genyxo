@@ -533,13 +533,6 @@ textarea {
   letter-spacing: -0.5px;
 }
 
-.text-gradient {
-  background: linear-gradient(to right, #00f2ff, #21fcd0);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
 .welcome-subtext {
   font-size: 1.1rem;
   color: #888;
@@ -1000,27 +993,7 @@ textarea {
   flex-direction: column;
 }
 
-.image-preview-shelf {
-  display: none;
-}
-
-.attachment-preview-area {
-  display: none;
-}
-
-.preview-group {
-  display: none;
-}
-
 .preview-item {
-  display: none;
-}
-
-.preview-item-img {
-  display: none;
-}
-
-.preview-item-file {
   display: none;
 }
 
@@ -1109,12 +1082,6 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.file-preview.has-file {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .file-info {
   display: flex;
   align-items: center;
@@ -1123,61 +1090,9 @@ textarea {
   font-size: 0.9rem;
 }
 
-.remove-file-btn {
-  background: none;
-  border: none;
-  color: #ff5f5f;
-  cursor: pointer;
-  font-size: 1.1rem;
-  padding: 4px;
-}
-.remove-file-btn:hover {
-  color: #ff3b3b;
-}
-
-.attachment-preview-area {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 15px;
-  margin-bottom: 8px;
-}
-.preview-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 /* Стиль для картинок */
-.preview-item-img {
-  position: relative;
-  width: 60px;
-  height: 60px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #2a2a2a;
-}
-
-.preview-item-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-}
 
 /* Стиль для файлов */
-.preview-item-file {
-  display: flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 13px;
-  color: #fff;
-  gap: 8px;
-}
 
 .remove-btn {
   cursor: pointer;
@@ -1299,15 +1214,6 @@ textarea {
   background: #f4f4f4;
 }
 
-.chat-auth-btn .nav-avatar-small {
-  display: none;
-  width: 40px;
-  height: 40px;
-  margin: 0;
-  border-radius: 50%;
-  box-shadow: none;
-}
-
 html.auth-active .chat-auth-btn,
 .chat-auth-btn.profile-toggle-btn {
   width: 40px;
@@ -1324,12 +1230,6 @@ html.auth-active .chat-auth-btn #navIcon,
 .chat-auth-btn.profile-toggle-btn span,
 .chat-auth-btn.profile-toggle-btn #navIcon {
   display: none !important;
-}
-
-html.auth-active .chat-auth-btn .nav-avatar-small,
-.chat-auth-btn.profile-toggle-btn .nav-avatar-small {
-  display: block !important;
-  visibility: visible !important;
 }
 
 [data-theme="light"] .chat-auth-btn {
@@ -1371,12 +1271,6 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
 [data-theme="light"] .welcome-text {
   color: var(--text-main);
 }
-[data-theme="light"] .text-gradient {
-  background: linear-gradient(to right, #0088cc, #00a89a) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-}
 [data-theme="light"] .feature-card {
   background: #ffffff;
   border-color: var(--border);
@@ -1407,14 +1301,9 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
 [data-theme="light"] .menu-divider {
   background: var(--border);
 }
-[data-theme="light"] .gemini-menu-btn:hover {
-  background-color: #e8eaed !important;
-}
 /* 1. ЛОГОТИП (черный) */
 [data-theme="light"] .logo svg path,
-[data-theme="light"] .logo-mini svg path,
 [data-theme="light"] .logo svg circle,
-[data-theme="light"] .logo-mini svg circle,
 [data-theme="light"] .logo-circle svg path,
 [data-theme="light"] .logo-circle svg circle {
   fill: #1f1f1f !important;
@@ -1441,26 +1330,11 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
 }
 
 /* 2. Сайдбар Футер (Кнопка Меню) */
-[data-theme="light"] .sidebar-footer .gemini-menu-btn {
-  color: #1f1f1f !important;
-}
 
 /* Состояние при наведении (Hover) */
-[data-theme="light"] .sidebar-footer .gemini-menu-btn:hover {
-  background-color: #e1e5ea !important;
-  color: #1f1f1f !important;
-}
 
 /* 3. Кастомный Селект (Выбор модели) */
-html[data-theme="light"] .custom-select-trigger {
-  background-color: #ffffff;
-  border: 1px solid var(--border-light) !important;
-  color: var(--text-dark) !important;
-}
 /* Стрелочка селекта */
-html[data-theme="light"] .custom-select-trigger::after {
-  border-top-color: #5f6368;
-}
 
 html[data-theme="light"] .custom-options {
   background-color: #ffffff !important;
@@ -1492,10 +1366,6 @@ html[data-theme="light"] .current-model-name {
   color: #1f1f1f !important;
 }
 
-[data-theme="light"] .credits-amount {
-  color: #1f1f1f !important;
-}
-
 [data-theme="light"] .credits-display {
   color: #1f1f1f !important;
 }
@@ -1505,24 +1375,6 @@ html[data-theme="light"] .current-model-name {
 }
 
 /* 5. Меню на "плюсик" (Новый чат/Действия) */
-[data-theme="light"] .new-chat-menu {
-  background-color: #ffffff;
-  border: 1px solid var(--border-light) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
-}
-
-[data-theme="light"] .menu-option {
-  color: #1f1f1f !important;
-}
-
-[data-theme="light"] .menu-option:hover {
-  background-color: #f1f3f4 !important;
-  color: #000;
-}
-
-[data-theme="light"] .menu-option i {
-  color: #00f2ff !important;
-}
 
 [data-theme="light"] .shop-btn-icon {
   color: black;
@@ -1949,15 +1801,6 @@ html[data-theme="light"] .current-model-name {
   opacity: 0.9;
 }
 
-.nav-avatar-small {
-  width: 40px;
-  height: 40px;
-  background-color: none;
-  border: none;
-  background: none;
-  box-shadow: none;
-}
-
 @media (max-width: 768px) {
   /* Sidebar - Mobile positioning */
   #sidebar {
@@ -2023,10 +1866,6 @@ html[data-theme="light"] .current-model-name {
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
-  }
-
-  .header-logo-mobile {
-    display: none !important;
   }
 
   .app-container {
@@ -2157,10 +1996,6 @@ html[data-theme="light"] .current-model-name {
     font-weight: 500 !important;
   }
 
-  .bot-icon-to-hide {
-    display: none !important;
-  }
-
   /* Правая часть хедера */
   .header-actions {
     display: flex !important;
@@ -2218,17 +2053,6 @@ html[data-theme="light"] .current-model-name {
   }
 
   /* Аватарка */
-  .profile-trigger {
-    width: auto !important;
-    height: 40px !important;
-    flex-shrink: 0 !important;
-    padding: 0 !important;
-    margin-right: 0px !important;
-    background-color: none;
-    border: none;
-    background: transparent;
-    box-shadow: none;
-  }
 
   .chat-auth-btn {
     width: auto !important;
@@ -2251,39 +2075,11 @@ html[data-theme="light"] .current-model-name {
     background: transparent !important;
   }
 
-  .nav-avatar-small {
-    width: 40px !important;
-    height: 40px !important;
-    background-color: none;
-    border: none;
-    background: none;
-    box-shadow: none;
-  }
-
   .hide-on-mobile {
     display: none !important;
   }
 
   /* Центральный контент */
-  .main-content {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-  }
-
-  .welcome-screen {
-    padding: 15px 0;
-    margin-top: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-  }
 
   .welcome-container {
     padding: 20px 8px;
@@ -2412,10 +2208,6 @@ html[data-theme="light"] .current-model-name {
     display: none !important;
   }
 
-  .header-logo-mobile {
-    display: none !important;
-  }
-
   .app-container {
     grid-template-columns: auto 1fr;
   }
@@ -2453,11 +2245,6 @@ html[data-theme="light"] .current-model-name {
     font-size: 13px !important;
     background: transparent !important;
     border: none !important;
-  }
-
-  .profile-trigger {
-    width: auto !important;
-    height: 45px !important;
   }
 
   .chat-auth-btn {

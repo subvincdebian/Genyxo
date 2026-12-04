@@ -52,7 +52,6 @@ const LOGOS: Record<string, Logo> = {
   zoom: { ext: "png" },
 };
 
-export const hasPluginLogo = (id: string) => id in LOGOS;
 
 /** A plugin's brand logo sized to fit inside a rounded tile. */
 export function PluginLogo({ id, size = 24 }: { id: string; size?: number }) {

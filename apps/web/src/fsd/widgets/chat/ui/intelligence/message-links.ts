@@ -7,7 +7,7 @@ import { parseKnowledgeLink } from "./KnowledgeViewer";
  */
 
 /** Scrolls to a message once it is on the page and flashes it. */
-export function focusMessage(messageId: number, timeout = 9000) {
+function focusMessage(messageId: number, timeout = 9000) {
   const started = Date.now();
   const find = () => document.querySelector<HTMLElement>(`#chatBox .message[data-message-id="${messageId}"]`);
   const tick = () => {
@@ -28,12 +28,12 @@ export function focusMessage(messageId: number, timeout = 9000) {
 }
 
 /** Opens one of the user's chats and, when given, a message in it. */
-export function openChatAt(conversationId: number, messageId?: number) {
+function openChatAt(conversationId: number, messageId?: number) {
   document.dispatchEvent(new CustomEvent("genyxo:open-chat", { detail: { id: conversationId } }));
   if (messageId) focusMessage(messageId);
 }
 
-export function parseMessageLink(href: string) {
+function parseMessageLink(href: string) {
   try {
     const url = new URL(href, window.location.origin);
     if (url.origin !== window.location.origin || !/^\/(c\/|chat)/.test(url.pathname)) return null;

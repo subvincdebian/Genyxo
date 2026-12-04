@@ -1,3 +1,4 @@
+import { avatarReference, decodeAvatar } from "./avatar";
 import {
   Injectable,
   NotFoundException,
@@ -345,10 +346,21 @@ export class UsersService {
     });
 
     if (user) {
+      // Never cache or send the image itself, only its versioned URL.
+      user.avatar = avatarReference(user.avatar) ?? undefined;
       await this.redisCache.set(cacheKey, user, 300);
     }
 
     return user;
+  }
+
+  /** The stored avatar image of an account, for GET /profile/avatar. */
+  async avatarImage(id: number) {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      select: ["id", "avatar"],
+    });
+    return decodeAvatar(user?.avatar);
   }
 
   async findAuthUserById(
@@ -594,7 +606,8 @@ export class UsersService {
       return;
     }
 
-    let referrerToInvalidate: number | null = null;
+    // Set inside the transaction callback, which TypeScript cannot follow.
+    const paid: { referrer: number | null } = { referrer: null };
 
     await this.usersRepository.manager.transaction(
       async (transactionalEntityManager) => {
@@ -622,14 +635,14 @@ export class UsersService {
           isReferralPaid: true,
         });
 
-        referrerToInvalidate = lockedBuyer.referrerId;
+        paid.referrer = lockedBuyer.referrerId;
       },
     );
 
-    if (referrerToInvalidate) {
+    if (paid.referrer) {
       await this.redisCache.del(
-        `affiliate_stats:${referrerToInvalidate}`,
-        `user_profile:${referrerToInvalidate}`,
+        `affiliate_stats:${paid.referrer}`,
+        `user_profile:${paid.referrer}`,
       );
     }
 

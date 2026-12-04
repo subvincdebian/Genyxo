@@ -6,7 +6,7 @@ import * as Sentry from "@sentry/node";
 import axios from "axios";
 import { hostname } from "os";
 
-export type AlertSeverity = "critical" | "warning";
+type AlertSeverity = "critical" | "warning";
 export type AlertDetails = Record<
   string,
   string | number | boolean | null | undefined

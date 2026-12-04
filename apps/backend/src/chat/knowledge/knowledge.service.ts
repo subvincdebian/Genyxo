@@ -44,7 +44,7 @@ interface Extracted {
   externalId?: string | null;
 }
 
-export interface KnowledgeDocument {
+interface KnowledgeDocument {
   name: string;
   chunks: { index: number; text: string; page: number | null }[];
 }
@@ -70,7 +70,7 @@ const labelFor = (title: string, page: number | null) =>
   page ? `${title}, p. ${page}` : title;
 
 /** Pages of a PDF, in order, using pdf-parse's per-page callback. */
-export async function pdfPages(buffer: Buffer) {
+async function pdfPages(buffer: Buffer) {
   const pages: string[] = [];
   await pdfParse(buffer, {
     pagerender: async (page: any) => {

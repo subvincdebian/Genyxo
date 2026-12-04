@@ -72,27 +72,9 @@ body {
   font-size: 0.8rem;
   font-weight: bold;
 }
-.badge-success {
-  background: #2ecc71;
-  color: black;
-}
-.badge-pending {
-  background: #f1c40f;
-  color: black;
-}
 .badge-admin {
   background: #e74c3c;
   color: white;
-}
-
-.admin-section {
-  margin-bottom: 20px;
-}
-
-.admin-section h2 {
-  margin-bottom: 20px;
-  border-left: 4px solid #1dd1a1;
-  padding-left: 15px;
 }
 
 code {

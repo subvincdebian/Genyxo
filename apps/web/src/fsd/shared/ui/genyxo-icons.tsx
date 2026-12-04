@@ -270,7 +270,6 @@ const icons: Record<string, ReactNode> = {
   </>,
 };
 
-export const genyxoIconNames = Object.keys(icons);
 
 export function GenyxoIcon({ name, size = 20, className = "" }: { name: string; size?: number; className?: string }) {
   const body = icons[name];

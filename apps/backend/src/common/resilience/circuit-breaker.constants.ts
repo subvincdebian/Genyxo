@@ -5,9 +5,6 @@ export const CIRCUIT_BREAKER_NAMES = {
   EXTERNAL_HTTP: "external-http",
 } as const;
 
-export type CircuitBreakerName =
-  (typeof CIRCUIT_BREAKER_NAMES)[keyof typeof CIRCUIT_BREAKER_NAMES];
-
 export interface CircuitBreakerOptions {
   timeout?: number;
   errorThresholdPercentage?: number;

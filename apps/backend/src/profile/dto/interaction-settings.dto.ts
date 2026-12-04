@@ -1,7 +1,7 @@
 import { IsBoolean, IsIn, IsObject, IsOptional } from "class-validator";
 import { VOICES } from "../../chat/voice/voice.dto";
 
-export const CALL_LANGUAGES = [
+const CALL_LANGUAGES = [
   "auto",
   "en",
   "uk",

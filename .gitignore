@@ -56,13 +56,12 @@ pids
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-/apps/web/.next/
-/apps/web/test-results/
+# Build output and test artifacts (Next.js, Playwright, Lighthouse)
+/apps/web/.next*/
+/apps/web/test-results*/
+/apps/web/playwright-report*/
 /apps/web/.lighthouseci/
-/apps/web/.next-workspace*/
-/apps/web/test-results-*/
-/apps/web/playwright-report/
-/apps/web/*.tsbuildinfo
+*.tsbuildinfo
 
 # SSL certificates and secrets
 nginx/ssl/*.pem
@@ -79,9 +78,6 @@ nginx/ssl/.dev-certs-*/
 apps/web/.env*
 !apps/web/.env.example
 
-
-*.tsbuildinfo
-/apps/web/.next-*preview/
 
 # Copied from node_modules at build time (apps/web/scripts/copy-map-worker.mjs).
 apps/web/public/vendor/maplibre/

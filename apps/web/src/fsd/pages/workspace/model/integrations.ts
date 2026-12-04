@@ -1,8 +1,8 @@
 import { WORKSPACE_SIGN_IN_MESSAGE } from "@/features/workspace";
 
-export type PluginStatus = "connected" | "available" | "unconfigured" | "expired" | "unavailable";
-export interface TokenField { key: string; label: string; placeholder: string; secret: boolean; optional: boolean }
-export type PluginAuth =
+type PluginStatus = "connected" | "available" | "unconfigured" | "expired" | "unavailable";
+interface TokenField { key: string; label: string; placeholder: string; secret: boolean; optional: boolean }
+type PluginAuth =
   | { type: "oauth"; provider: string }
   | { type: "mcp"; provider: string; open: boolean }
   | { type: "token"; fields: TokenField[]; help: string; docsUrl: string }
@@ -53,7 +53,6 @@ export const isInstalled = (plugin: CatalogPlugin) => plugin.status === "connect
 /** Connects without leaving Genyxo: no account, or an open MCP server. */
 export const connectsInstantly = (plugin: CatalogPlugin) => plugin.auth.type === "none" || (plugin.auth.type === "mcp" && plugin.auth.open);
 /** Connects by redirecting to the provider's sign-in. */
-export const connectsBySignIn = (plugin: CatalogPlugin) => plugin.auth.type === "oauth" || (plugin.auth.type === "mcp" && !plugin.auth.open);
 export const pluginPath = (id: string, settings = false) => `/plugins/${encodeURIComponent(id)}${settings ? "/settings" : ""}`;
 
 /** Short messages for the codes the OAuth callback adds to /plugins. */
