@@ -38,7 +38,7 @@ jobs:
         run: npm ci
 
       - name: Setup Helm for Infrastructure Tests
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: v3.19.0
 
