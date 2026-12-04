@@ -1293,10 +1293,39 @@ body {
 /* Refined Gemini-style chat surface */
 .messages-container,
 #chatBox {
+  --gx-chat-gap: 26px;
   max-width: 980px;
   padding: 24px clamp(14px, 4vw, 44px) 16px;
-  gap: 26px;
+  gap: var(--gx-chat-gap);
   overflow-x: hidden !important;
+}
+
+/*
+ * Long chats. The browser skips layout and paint for messages far outside
+ * the view and keeps their last measured height, so a chat with hundreds of
+ * answers scrolls and resizes like a short one. Every message stays in the
+ * DOM (find-in-page, selection and screen readers see all of it). The latest
+ * messages, and any message being hovered, focused or showing a menu, are
+ * always fully rendered so nothing attached to them is clipped.
+ */
+#chatBox > .message:not(:nth-last-child(-n + 4)):not(.streaming):not(:hover):not(:focus-within):not(:has(.show, .is-open, [aria-expanded="true"], details[open])) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 260px;
+}
+
+/* Top of the loaded history: watched to fetch older messages. */
+#chatBox > .gx-history-more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 1px;
+  margin-bottom: calc(-1 * var(--gx-chat-gap));
+  color: var(--gx-muted, #8a9590);
+  font-size: 12.5px;
+}
+#chatBox > .gx-history-more[data-state="loading"] {
+  min-height: 28px;
+  margin-bottom: 0;
 }
 
 .message {
@@ -1745,8 +1774,9 @@ body {
 @media (max-width: 760px) {
   .messages-container,
   #chatBox {
+    --gx-chat-gap: 22px;
     padding: 16px 12px 10px;
-    gap: 22px;
+    gap: var(--gx-chat-gap);
   }
 
   .user-message-text {

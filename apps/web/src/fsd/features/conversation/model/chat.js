@@ -4,6 +4,7 @@ import { getInteractions, matchesShortcut, subscribeInteractions } from "@/share
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { chatKeyFromPath, chatPath, isChatPath, rememberChatKeys, resolveChatKey } from "@/shared/lib/chat-url";
+import { FIRST_PAINT, FRAME_BUDGET_MS, HISTORY_PAGE, SLICE, displayOrder, prependKeepingView, yieldToMain } from "./message-window";
 export default function initialize(scope, context) {
   let currentChatId = null;
   let conversations = [];
@@ -189,7 +190,8 @@ export default function initialize(scope, context) {
       if (force || isNearBottom) {
         box.scrollTo({
           top: scrollHeight,
-          behavior: force ? "auto" : "smooth",
+          // The box scrolls smoothly by CSS; a forced jump must not animate.
+          behavior: force ? "instant" : "smooth",
         });
       }
     });
@@ -325,6 +327,7 @@ export default function initialize(scope, context) {
       if (String(currentChatId) === String(id)) {
         currentChatId = null;
         if (DOM.chatBox) {
+          resetHistoryView();
           DOM.chatBox.innerHTML = scope.sanitizeHtml("");
         }
         toggleChatView(false);
@@ -443,6 +446,7 @@ export default function initialize(scope, context) {
     context.renderAllPreviews?.();
     publishWorkspaceState();
     const clear = () => {
+      resetHistoryView();
       if (DOM.chatBox) DOM.chatBox.innerHTML = scope.sanitizeHtml("");
       DOM.chatBox?.classList.remove("gx-chat-pending");
       toggleChatView(false);
@@ -1967,7 +1971,7 @@ export default function initialize(scope, context) {
   }
   // A scheduled task's run shows as a quiet header with the task's name (as in
   // ChatGPT) instead of a user bubble; it opens to the instruction it ran.
-  function appendTaskRun(text, messageId) {
+  function appendTaskRun(text, messageId, into = chatBox) {
     let task;
     try { task = JSON.parse(text.replace(/^```genyxo-task-run\n/, "").replace(/\n```\s*$/, "")); } catch { task = null; }
     if (!task) return null;
@@ -1993,12 +1997,17 @@ export default function initialize(scope, context) {
       toggle.setAttribute("aria-expanded", String(!prompt.hidden));
     });
     row.append(toggle, prompt);
-    chatBox.appendChild(row);
+    into.appendChild(row);
     return row;
   }
-  function appendMessage(sender, text, model = "", files = [], activity = [], sources = [], messageId = null, alternativeToMessageId = null, meta = null) {
+  /**
+   * Builds one message. `options.into` builds it into another container (an
+   * older history slice) instead of the chat, in the order given, without
+   * scrolling; `options.older` keeps the latest-answer marker where it is.
+   */
+  function appendMessage(sender, text, model = "", files = [], activity = [], sources = [], messageId = null, alternativeToMessageId = null, meta = null, options = {}) {
     if (sender === "user" && typeof text === "string" && text.startsWith("```genyxo-task-run\n")) {
-      const row = appendTaskRun(text, messageId);
+      const row = appendTaskRun(text, messageId, options.into || chatBox);
       if (row) return row;
     }
     const msgDiv = scope.document.createElement("div");
@@ -2140,12 +2149,14 @@ export default function initialize(scope, context) {
     if (sender === "bot" && meta?.route) setMessageRoute(msgDiv, meta.route);
     if (sender === "bot" && meta?.plan) setMessagePlan(msgDiv, meta.plan);
     if (sender === "bot") {
-      scope.document
-        .querySelectorAll(".latest-bot-message")
-        .forEach((message) => {
-          message.classList.remove("latest-bot-message");
-        });
-      msgDiv.classList.add("latest-bot-message");
+      if (!options.older) {
+        scope.document
+          .querySelectorAll(".latest-bot-message")
+          .forEach((message) => {
+            message.classList.remove("latest-bot-message");
+          });
+        msgDiv.classList.add("latest-bot-message");
+      }
       msgDiv.appendChild(createBotActions(msgDiv));
       if (meta?.factCheck) showFactCheck(msgDiv, { result: meta.factCheck });
     }
@@ -2154,6 +2165,10 @@ export default function initialize(scope, context) {
       meta.className = "message-meta";
       meta.textContent = model;
       msgDiv.appendChild(meta);
+    }
+    if (options.into) {
+      options.into.appendChild(msgDiv);
+      return msgDiv;
     }
     const original = alternativeToMessageId
       ? Array.from(chatBox.querySelectorAll(".bot-message")).find((item) => item.dataset.messageId === String(alternativeToMessageId))
@@ -2174,7 +2189,7 @@ export default function initialize(scope, context) {
   // shows them at once; every open still checks the server for newer messages.
   // Kept on the function itself so code that runs before this line can use them.
   function historyStore() {
-    historyStore.state ||= { cache: new Map(), requests: new Map() };
+    historyStore.state ||= { cache: new Map(), requests: new Map(), more: new Map() };
     return historyStore.state;
   }
   function fetchHistory(id) {
@@ -2183,8 +2198,12 @@ export default function initialize(scope, context) {
     const key = String(id);
     if (historyRequests.has(key)) return historyRequests.get(key);
     const request = scope
-      .fetch(`${context.API_BASE_URL}/chat/history/${id}`, { headers: { Authorization: `Bearer ${context.token}` } })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`History ${res.status}`))))
+      .fetch(`${context.API_BASE_URL}/chat/history/${id}?limit=${HISTORY_PAGE}`, { headers: { Authorization: `Bearer ${context.token}` } })
+      .then((res) => {
+        if (!res.ok) return Promise.reject(new Error(`History ${res.status}`));
+        historyStore().more.set(key, hasOlderPage(res));
+        return res.json();
+      })
       .then((messages) => {
         const list = Array.isArray(messages) ? messages : [];
         historyCache.delete(key);
@@ -2195,6 +2214,12 @@ export default function initialize(scope, context) {
       .finally(() => historyRequests.delete(key));
     historyRequests.set(key, request);
     return request;
+  }
+  /** Whether the server has messages above this page (X-Has-More). */
+  function hasOlderPage(response, list) {
+    const header = response.headers.get("X-Has-More");
+    if (header === "1" || header === "0") return header === "1";
+    return Array.isArray(list) ? list.length >= HISTORY_PAGE : null;
   }
   const historySignature = (messages) => messages.map((msg) => `${msg.id}:${String(msg.content || "").length}`).join(",");
   /** Chats in the sidebar's order, latest activity first. */
@@ -2266,18 +2291,128 @@ export default function initialize(scope, context) {
     return kind;
   }
 
+  /* ---------- Long chats: first paint at once, the rest in slices ---------- */
+  const historyView = { revision: 0, chatId: null, queue: [], oldestId: null, hasMore: false, loading: false, sentinel: null, observer: null, pinned: false };
+  /** Older messages are wanted once the top of the history is within this distance. */
+  const OLDER_MARGIN_PX = 1600;
+  function nearHistoryTop() {
+    const sentinel = historyView.sentinel;
+    if (!sentinel?.isConnected) return false;
+    return sentinel.getBoundingClientRect().bottom > chatBox.getBoundingClientRect().top - OLDER_MARGIN_PX;
+  }
+  // A freshly opened chat stays on its latest message while the rest of the
+  // history is built above it, until the reader scrolls on their own.
+  const unpinHistory = () => { historyView.pinned = false; };
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((type) => scope.listen(chatBox, type, unpinHistory, { passive: true }));
+  function keepPinnedToBottom() {
+    if (historyView.pinned) chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: "instant" });
+  }
+  function resetHistoryView() {
+    historyView.revision++;
+    historyView.queue = [];
+    historyView.hasMore = false;
+    historyView.loading = false;
+  }
+  function renderStoredMessage(msg, options) {
+    return appendMessage(msg.sender, msg.content, msg.model, msg.files || [], msg.activity, msg.sources, msg.id, msg.alternativeToMessageId, msg.meta, options);
+  }
+  /** Marks the top of the loaded history; seeing it asks for older messages. */
+  function historySentinel() {
+    if (!historyView.sentinel) {
+      const sentinel = scope.document.createElement("div");
+      sentinel.className = "gx-history-more";
+      sentinel.setAttribute("role", "status");
+      sentinel.setAttribute("aria-live", "polite");
+      historyView.sentinel = sentinel;
+      historyView.observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) void loadOlderHistory(historyView.revision);
+        },
+        // Start well before the reader reaches the top, so scrolling never waits.
+        { root: chatBox, rootMargin: `${OLDER_MARGIN_PX}px 0px 0px 0px` },
+      );
+      historyView.observer.observe(sentinel);
+    }
+    return historyView.sentinel;
+  }
+  function setHistoryLoading(loading) {
+    historyView.loading = loading;
+    const sentinel = historyView.sentinel;
+    if (!sentinel) return;
+    sentinel.dataset.state = loading ? "loading" : historyView.hasMore || historyView.queue.length ? "more" : "start";
+    sentinel.textContent = loading ? "Loading earlier messages…" : "";
+  }
+  /** Builds the queued older messages above the chat, a slice at a time. */
+  async function drainOlderHistory(revision) {
+    while (historyView.queue.length) {
+      await yieldToMain();
+      if (revision !== historyView.revision) return;
+      // Build from the newest queued message upwards until the frame budget
+      // is spent, then hand the frame back to the browser.
+      const started = performance.now();
+      const built = [];
+      while (historyView.queue.length && built.length < SLICE && performance.now() - started < FRAME_BUDGET_MS) {
+        const holder = scope.document.createElement("div");
+        renderStoredMessage(historyView.queue.pop(), { into: holder, older: true });
+        built.unshift(...holder.children);
+      }
+      const nodes = built;
+      nodes.forEach((node) => node.classList.add("is-restored"));
+      prependKeepingView(chatBox, nodes, historyView.sentinel);
+      keepPinnedToBottom();
+    }
+    if (revision !== historyView.revision) return;
+    refreshVariantActions();
+    setHistoryLoading(false);
+    // Messages near the end settle their real height on the next frame.
+    scope.requestAnimationFrame(keepPinnedToBottom);
+    if (nearHistoryTop()) void loadOlderHistory(revision);
+  }
+  /** Fetches the page above the oldest loaded message. */
+  async function loadOlderHistory(revision) {
+    if (revision !== historyView.revision || historyView.loading || historyView.queue.length || !historyView.hasMore || !historyView.oldestId) return;
+    // Only the reader scrolling up asks for older pages; a chat sitting on its
+    // latest message never pulls the whole history in.
+    if (historyView.pinned || !nearHistoryTop()) return;
+    const chatId = historyView.chatId;
+    setHistoryLoading(true);
+    try {
+      const response = await scope.fetch(`${context.API_BASE_URL}/chat/history/${chatId}?before=${historyView.oldestId}&limit=${HISTORY_PAGE}`, { headers: { Authorization: `Bearer ${context.token}` } });
+      if (!response.ok) throw new Error(`History ${response.status}`);
+      const page = await response.json();
+      if (revision !== historyView.revision) return;
+      const list = Array.isArray(page) ? page : [];
+      historyView.hasMore = hasOlderPage(response, list);
+      if (list.length) historyView.oldestId = list[0].id;
+      historyView.queue = displayOrder(list);
+      await drainOlderHistory(revision);
+    } catch (error) {
+      console.error("Failed to load earlier messages:", error);
+      if (revision === historyView.revision) setHistoryLoading(false);
+    }
+  }
   function renderHistory(id, messages) {
+    resetHistoryView();
+    const revision = historyView.revision;
+    const list = Array.isArray(messages) ? messages : [];
+    historyView.chatId = id;
+    historyView.hasMore = historyStore().more.get(String(id)) ?? list.length >= HISTORY_PAGE;
+    historyView.oldestId = list[0]?.id ?? null;
     if (DOM.chatBox) DOM.chatBox.innerHTML = scope.sanitizeHtml("");
     toggleChatView(true);
-    if (messages && messages.length > 0) {
-      messages.forEach((msg) =>
-        appendMessage(msg.sender, msg.content, msg.model, msg.files || [], msg.activity, msg.sources, msg.id, msg.alternativeToMessageId, msg.meta),
-      );
-      refreshVariantActions();
-      DOM.chatBox?.querySelectorAll(".message").forEach((node) => node.classList.add("is-restored"));
-    }
+    const ordered = displayOrder(list);
+    const recent = ordered.slice(-FIRST_PAINT);
+    historyView.queue = ordered.slice(0, ordered.length - recent.length);
+    chatBox.append(historySentinel());
+    setHistoryLoading(false);
+    recent.forEach((msg) => renderStoredMessage(msg));
+    refreshVariantActions();
+    DOM.chatBox?.querySelectorAll(".message").forEach((node) => node.classList.add("is-restored"));
     if (scope.window.genyxoGenerating?.has(Number(id)) && !activeSendController) showPendingReply();
+    historyView.pinned = true;
+    keepPinnedToBottom();
     scrollToBottom(true);
+    if (historyView.queue.length) void drainOlderHistory(revision);
   }
 
   async function selectChat(id) {
@@ -2388,9 +2523,16 @@ export default function initialize(scope, context) {
     );
   }
   function refreshVariantActions() {
-    chatBox.querySelectorAll(".bot-message").forEach((item) => {
+    const answers = Array.from(chatBox.querySelectorAll(".bot-message"));
+    const groupSize = new Map();
+    for (const item of answers) {
+      const key = item.dataset.alternativeTo || item.dataset.messageId;
+      if (key) groupSize.set(key, (groupSize.get(key) || 0) + 1);
+    }
+    answers.forEach((item) => {
       const compare = item.querySelector('[aria-label="Compare answers"]');
-      if (compare) compare.hidden = variantGroup(item).length < 2;
+      const key = item.dataset.alternativeTo || item.dataset.messageId;
+      if (compare) compare.hidden = !key || (groupSize.get(key) || 0) < 2;
       if (item.dataset.alternativeTo && !item.querySelector(".variant-label")) {
         const label = scope.document.createElement("span");
         label.className = "variant-label";

@@ -14,6 +14,7 @@ import {
   InternalServerErrorException,
   Headers,
   Query,
+  ParseIntPipe,
   Res,
   Optional,
 } from "@nestjs/common";
@@ -133,10 +134,32 @@ export class ChatController {
     return this.chatService.getUserConversations(req.user.id);
   }
 
+  /**
+   * Messages of a chat, oldest first. Without `before` it returns the latest
+   * page; `before=<message id>` returns the page just above it, so a client
+   * can load a long chat backwards as the reader scrolls up. The X-Has-More
+   * header says whether anything older is left.
+   */
   @UseGuards(AuthGuard("jwt"))
   @Get("history/:id")
-  async getChatHistory(@Param("id") id: number, @Request() req) {
-    return this.chatService.getConversationMessages(req.user.id, id);
+  async getChatHistory(
+    @Param("id", ParseIntPipe) id: number,
+    @Request() req,
+    @Query("before") before?: string,
+    @Query("limit") limit?: string,
+    @Res({ passthrough: true }) reply?: FastifyReply,
+  ) {
+    const page = await this.chatService.getConversationMessages(
+      req.user.id,
+      id,
+      {
+        before: Number(before) || undefined,
+        limit: Number(limit) || undefined,
+      },
+    );
+    // Whether older messages exist above this page.
+    reply?.header("X-Has-More", page.hasMore ? "1" : "0");
+    return page.messages;
   }
 
   @UseGuards(AuthGuard("jwt"))

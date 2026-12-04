@@ -1269,7 +1269,11 @@ export class ChatService {
     });
   }
 
-  async getConversationMessages(userId: number, conversationId: number) {
+  async getConversationMessages(
+    userId: number,
+    conversationId: number,
+    page: { before?: number; limit?: number } = {},
+  ): Promise<{ messages: Message[]; hasMore: boolean }> {
     const cached = this.getCachedConversation(conversationId, userId);
     if (!cached) {
       const conversation = await this.conversationRepository.findOne({
@@ -1288,8 +1292,14 @@ export class ChatService {
       this.setCachedConversation(conversationId, userId, conversation);
     }
 
+    const limit = Math.min(Math.max(Math.trunc(page.limit || 200), 1), 200);
     const recent = await this.messageRepository.find({
-      where: { conversationId },
+      where: {
+        conversationId,
+        ...(page.before && page.before > 0
+          ? { id: LessThan(Math.trunc(page.before)) }
+          : {}),
+      },
       order: { id: "DESC" },
       select: [
         "id",
@@ -1305,9 +1315,11 @@ export class ChatService {
         "alternativeToMessageId",
         "meta",
       ],
-      take: 200,
+      // One extra row tells whether anything older is left.
+      take: limit + 1,
     });
-    return recent.reverse();
+    const hasMore = recent.length > limit;
+    return { messages: recent.slice(0, limit).reverse(), hasMore };
   }
 
   private async getOrCreateConversation(

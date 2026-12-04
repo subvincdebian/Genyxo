@@ -1,3 +1,4 @@
+import { LessThan } from "typeorm";
 import { Test, TestingModule } from "@nestjs/testing";
 import { ChatService } from "./chat.service";
 
@@ -368,13 +369,36 @@ describe("ChatService", () => {
 
     const result = await service.getConversationMessages(7, 3);
 
-    expect(result.map((item) => item.id)).toEqual([11, 12]);
+    expect(result.messages.map((item) => item.id)).toEqual([11, 12]);
+    expect(result.hasMore).toBe(false);
     expect(messageRepository.find).toHaveBeenCalledWith(
       expect.objectContaining({
         order: { id: "DESC" },
-        take: 200,
+        take: 201,
       }),
     );
+  });
+
+  it("pages older history before a message and clamps the page size", async () => {
+    (service as any).conversationRepository.findOne = jest
+      .fn()
+      .mockResolvedValue({ id: 3, userId: 7 });
+    const messageRepository = (service as any).messageRepository;
+    messageRepository.find = jest
+      .fn()
+      .mockResolvedValue([{ id: 89 }, { id: 88 }, { id: 87 }]);
+
+    const page = await service.getConversationMessages(7, 4, {
+      before: 90,
+      limit: 2,
+    });
+    expect(page).toEqual({ messages: [{ id: 88 }, { id: 89 }], hasMore: true });
+
+    await service.getConversationMessages(7, 4, { before: 90, limit: 5000 });
+    const query = messageRepository.find.mock.calls[1][0];
+    expect(query.take).toBe(201);
+    expect(query.where.conversationId).toBe(4);
+    expect(query.where.id).toEqual(LessThan(90));
   });
 
   it("includes fresh workspace memory even outside a project", async () => {
