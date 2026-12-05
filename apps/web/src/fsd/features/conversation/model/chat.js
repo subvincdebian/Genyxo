@@ -42,9 +42,9 @@ export default function initialize(scope, context) {
   };
   const chatBox = DOM.chatBox;
   /* ---------- Message rows: React owns the list, see message-list.ts ---------- */
-  /** Adds a row and returns its element once React has mounted it. */
-  function commitRow(row, placement) {
-    flushSync(() => messageList.add(row, placement));
+  /** Adds a row and returns its element once React has mounted it; `latest` marks a newest answer. */
+  function commitRow(row, placement, latest = false) {
+    flushSync(() => messageList.add(row, placement, latest));
     const element = messageList.element(row.key);
     if (!element) throw new Error("A message row did not mount");
     return element;
@@ -67,6 +67,65 @@ export default function initialize(scope, context) {
     const after = messageList.keyOf(lastVariant);
     return after ? { after } : { at: "end" };
   }
+  /** Changes an answer's state (status, id, activity, rating, slots) and applies it at once. */
+  function setAnswer(element, patch) {
+    const key = messageList.keyOf(element);
+    if (key && messageList.assistant(key)) flushSync(() => messageList.updateAssistant(key, patch));
+  }
+  /** The element for one of an answer's slots (route, plan, factCheck), created on first use. */
+  function answerSlot(element, name) {
+    const key = messageList.keyOf(element);
+    const row = key && messageList.assistant(key);
+    if (!row) return null;
+    if (!row.slots[name]) flushSync(() => messageList.updateAssistant(key, { slots: { ...row.slots, [name]: true } }));
+    const className = { route: "gx-route-slot", plan: "gx-plan-slot", factCheck: "gx-factcheck-slot" }[name];
+    return element.querySelector(`:scope > .${className}`);
+  }
+  /** Retry and Edit for answers that failed, by row. */
+  const failedTurns = new Map();
+  const answerElement = (rowKey) => messageList.element(rowKey);
+  const assistantMessageHandlers = {
+    rate(rowKey, value) {
+      const row = messageList.assistant(rowKey);
+      if (!row || row.rated) return;
+      flushSync(() => messageList.updateAssistant(rowKey, { rated: value }));
+      showReviewToast();
+    },
+    alternative(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) openAlternativePicker(element);
+    },
+    factCheck(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) startFactCheck(element);
+    },
+    compare(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) showComparison(element);
+    },
+    save(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) saveAnswerToLibrary(element);
+    },
+    copy(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) copyTextToClipboard(element._botText || element.querySelector(".message-content")?.textContent || "");
+    },
+    menu(rowKey, action, item) {
+      const element = answerElement(rowKey);
+      if (element) runAnswerAction(element, action, item);
+    },
+    retry(rowKey) {
+      failedTurns.get(rowKey)?.onRetry();
+    },
+    edit(rowKey) {
+      failedTurns.get(rowKey)?.onEdit();
+    },
+  };
+  messageList.assistantHandlers = assistantMessageHandlers;
+  scope.cleanup(() => {
+    if (messageList.assistantHandlers === assistantMessageHandlers) messageList.assistantHandlers = null;
+  });
   const userMessageHandlers = {
     openAttachment(rowKey, index, imageSrc) {
       const file = messageList.element(rowKey)?._messageFiles?.[index];
@@ -1639,29 +1698,6 @@ export default function initialize(scope, context) {
     }
     return null;
   }
-  function createBotActionButton(iconClass, label, onClick) {
-    const button = scope.document.createElement("button");
-    button.type = "button";
-    button.className = "bot-action-btn";
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    button.innerHTML = scope.sanitizeHtml(`<i class="${iconClass}"></i>`);
-    scope.listen(button, "click", onClick);
-    return button;
-  }
-  function rateBotMessage(botBubble, selectedButton, otherButton) {
-    if (!botBubble || botBubble.dataset.rated === "true") return;
-    botBubble.dataset.rated = "true";
-    selectedButton.classList.add("selected");
-    selectedButton.setAttribute("aria-pressed", "true");
-    otherButton.setAttribute("aria-disabled", "true");
-    showReviewToast();
-  }
-  function closeBotMoreMenus(except = null) {
-    scope.document.querySelectorAll(".bot-more-menu.show").forEach((menu) => {
-      if (menu !== except) menu.classList.remove("show");
-    });
-  }
   function getResponseActivity(botBubble, sourcesOnly = false) {
     const steps = sourcesOnly ? [] : (botBubble?._activity || []).map((step) => ({
       title: step,
@@ -1685,13 +1721,13 @@ export default function initialize(scope, context) {
     if (data.status === "activity" && typeof data.step === "string") {
       botBubble._activity ||= [];
       if (botBubble._activity.at(-1) !== data.step) botBubble._activity.push(data.step);
-      botBubble.dataset.activity = data.step;
+      setAnswer(botBubble, { activity: data.step });
       if (Array.isArray(data.sources)) botBubble._sources = data.sources;
     }
     if (data.status === "done") {
       botBubble._activity ||= [];
       botBubble._activity.push("Response saved");
-      delete botBubble.dataset.activity;
+      setAnswer(botBubble, { activity: null });
     }
   }
   function ensureReasoningPanel() {
@@ -1796,26 +1832,12 @@ export default function initialize(scope, context) {
     if (/timeout|network|failed to fetch|connection/i.test(message)) return "The connection dropped before the answer arrived.";
     return "The model couldn't answer this message.";
   }
+  /** The answer failed: React shows why, with Retry and Edit. */
   function showTurnError(botBubble, message, onRetry, onEdit) {
-    botBubble.classList.remove("streaming");
-    botBubble.classList.add("gx-turn-failed");
-    botBubble.querySelector(".bot-message-actions")?.remove();
-    botBubble.querySelector(".message-meta")?.remove();
-    const content = botBubble.querySelector(".message-content") || botBubble;
-    content.style.color = "";
-    content.innerHTML = scope.sanitizeHtml(`
-      <div class="gx-turn-error" role="alert">
-        <span class="gx-turn-error-icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></span>
-        <div class="gx-turn-error-copy"><strong></strong><small></small></div>
-        <div class="gx-turn-error-actions">
-          <button type="button" class="gx-retry-btn"><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Retry</span></button>
-          <button type="button" class="gx-edit-btn"><span>Edit</span></button>
-        </div>
-      </div>`);
-    content.querySelector("strong").textContent = describeTurnError(message);
-    content.querySelector("small").textContent = message;
-    scope.listen(content.querySelector(".gx-retry-btn"), "click", onRetry);
-    scope.listen(content.querySelector(".gx-edit-btn"), "click", onEdit);
+    const key = messageList.keyOf(botBubble);
+    if (!key) return;
+    failedTurns.set(key, { onRetry, onEdit });
+    setAnswer(botBubble, { status: "failed", activity: null, error: { title: describeTurnError(message), detail: String(message || "") } });
   }
   function stopGeneration() {
     if (!activeSendController) return false;
@@ -1839,91 +1861,27 @@ export default function initialize(scope, context) {
   // still coming, and loads it once the server has saved it.
   function showPendingReply() {
     const bubble = appendMessage("bot", "");
-    const content = bubble?.querySelector(".message-content");
-    if (!bubble || !content) return;
-    bubble.classList.add("gx-pending-reply");
-    bubble.dataset.activity = "Still answering";
-    content.innerHTML = scope.sanitizeHtml('<div class="chat-loader" aria-label="AI is still answering"></div>');
+    setAnswer(bubble, { status: "pending", activity: "Still answering" });
     scrollToBottom(true);
   }
-  function createBotActions(botBubble) {
-    const actions = scope.document.createElement("div");
-    actions.className = "bot-message-actions";
-    const moreWrap = scope.document.createElement("div");
-    moreWrap.className = "bot-more-wrap";
-    const moreMenu = scope.document.createElement("div");
-    moreMenu.className = "bot-more-menu";
-    moreMenu.innerHTML = scope.sanitizeHtml(`
-        <button type="button" data-action="canvas"><i class="fas fa-up-right-from-square"></i><span>Open in canvas</span></button>
-        <button type="button" data-action="listen"><i class="fas fa-volume-high"></i><span>Read aloud</span></button>
-        <button type="button" data-action="download"><i class="fas fa-download"></i><span>Download as Markdown</span></button>
-        <button type="button" data-action="report"><i class="far fa-flag"></i><span>Report a problem</span></button>
-        <button type="button" data-action="sources"><i class="fas fa-link"></i><span>View sources</span></button>
-        <button type="button" data-action="reasoning"><i class="fas fa-timeline"></i><span>Response activity</span></button>
-    `);
-    scope.listen(moreMenu, "click", (event) => {
-      const item = event.target.closest("button");
-      if (!item) return;
-      if (item.dataset.action === "reasoning") {
-        openReasoningPanel(botBubble);
-        moreMenu.classList.remove("show");
-        return;
-      }
-      if (item.dataset.action === "sources") {
-        openReasoningPanel(botBubble, true);
-        moreMenu.classList.remove("show");
-        return;
-      }
-      const answer = botBubble._botText || botBubble.textContent || "";
-      if (item.dataset.action === "canvas") openInCanvas(answer, "markdown");
-      if (item.dataset.action === "listen") toggleReadAloud(answer, item);
-      if (item.dataset.action === "download") {
-        const url = URL.createObjectURL(new Blob([answer], { type: "text/markdown" }));
-        const link = scope.document.createElement("a");
-        link.href = url;
-        link.download = "genyxo-answer.md";
-        link.click();
-        URL.revokeObjectURL(url);
-      }
-      if (item.dataset.action === "report") {
-        scope.window.location.href = `mailto:info@genyxo.com?subject=${encodeURIComponent("Genyxo answer report")}&body=${encodeURIComponent(`Conversation: ${currentChatId || "new"}\nMessage: ${botBubble.dataset.messageId || "unsaved"}\n\nWhat went wrong:\n`)}`;
-      }
-      moreMenu.classList.remove("show");
-    });
-    const moreBtn = createBotActionButton(
-      "fas fa-ellipsis",
-      "More",
-      (event) => {
-        event.stopPropagation();
-        const willShow = !moreMenu.classList.contains("show");
-        closeBotMoreMenus(moreMenu);
-        moreMenu.classList.toggle("show", willShow);
-      },
-    );
-    moreWrap.append(moreBtn, moreMenu);
-    const likeBtn = createBotActionButton("far fa-thumbs-up", "Like", () =>
-      rateBotMessage(botBubble, likeBtn, dislikeBtn),
-    );
-    const dislikeBtn = createBotActionButton(
-      "far fa-thumbs-down",
-      "Dislike",
-      () => rateBotMessage(botBubble, dislikeBtn, likeBtn),
-    );
-    const compareBtn = createBotActionButton("fas fa-columns", "Compare answers", () => showComparison(botBubble));
-    compareBtn.hidden = true;
-    actions.append(
-      likeBtn,
-      dislikeBtn,
-      createBotActionButton("fas fa-wand-magic-sparkles", "Answer with another model", () => openAlternativePicker(botBubble)),
-      createBotActionButton("fas fa-shield-halved", "Check facts", () => startFactCheck(botBubble)),
-      compareBtn,
-      createBotActionButton("far fa-bookmark", "Save as document", () => saveAnswerToLibrary(botBubble)),
-      createBotActionButton("far fa-copy", "Copy response", () =>
-        copyTextToClipboard(botBubble._botText || botBubble.textContent || ""),
-      ),
-      moreWrap,
-    );
-    return actions;
+  /** The actions in an answer's "More" menu (also used by keyboard shortcuts). */
+  function runAnswerAction(botBubble, action, item = null) {
+    if (action === "reasoning") return openReasoningPanel(botBubble);
+    if (action === "sources") return openReasoningPanel(botBubble, true);
+    const answer = botBubble._botText || botBubble.querySelector(".message-content")?.textContent || "";
+    if (action === "canvas") openInCanvas(answer, "markdown");
+    if (action === "listen") toggleReadAloud(answer, item);
+    if (action === "download") {
+      const url = URL.createObjectURL(new Blob([answer], { type: "text/markdown" }));
+      const link = scope.document.createElement("a");
+      link.href = url;
+      link.download = "genyxo-answer.md";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+    if (action === "report") {
+      scope.window.location.href = `mailto:info@genyxo.com?subject=${encodeURIComponent("Genyxo answer report")}&body=${encodeURIComponent(`Conversation: ${currentChatId || "new"}\nMessage: ${botBubble.dataset.messageId || "unsaved"}\n\nWhat went wrong:\n`)}`;
+    }
   }
   function getModelIconSrc(value = "") {
     if (value === "auto") return "/images/auto-route.svg";
@@ -1970,12 +1928,8 @@ export default function initialize(scope, context) {
     if (!route?.model) return;
     botBubble._route = route;
     botBubble._messageModel = route.model;
-    let slot = botBubble.querySelector(":scope > .gx-route-slot");
-    if (!slot) {
-      slot = scope.document.createElement("div");
-      slot.className = "gx-route-slot";
-      botBubble.prepend(slot);
-    }
+    const slot = answerSlot(botBubble, "route");
+    if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:route-badge", {
       detail: { element: slot, route, answerWith: (model) => answerWithModel(botBubble, model) },
     }));
@@ -1983,26 +1937,14 @@ export default function initialize(scope, context) {
   // Agent mode's plan sits above the answer and updates as the agent works.
   function setMessagePlan(botBubble, plan, live = false) {
     if (!Array.isArray(plan) || !plan.length) return;
-    let slot = botBubble.querySelector(":scope > .gx-plan-slot");
-    if (!slot) {
-      slot = scope.document.createElement("div");
-      slot.className = "gx-plan-slot";
-      const route = botBubble.querySelector(":scope > .gx-route-slot");
-      if (route) route.after(slot);
-      else botBubble.prepend(slot);
-    }
+    const slot = answerSlot(botBubble, "plan");
+    if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:agent-plan", { detail: { element: slot, plan, live } }));
   }
   // A second model checks the answer's facts; the card sits above the actions.
   function showFactCheck(botBubble, { result = null, run = false } = {}) {
-    let slot = botBubble.querySelector(":scope > .gx-factcheck-slot");
-    if (!slot) {
-      slot = scope.document.createElement("div");
-      slot.className = "gx-factcheck-slot";
-      const actions = botBubble.querySelector(":scope > .bot-message-actions");
-      if (actions) actions.before(slot);
-      else botBubble.appendChild(slot);
-    }
+    const slot = answerSlot(botBubble, "factCheck");
+    if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:fact-check", {
       detail: {
         element: slot,
@@ -2098,46 +2040,42 @@ export default function initialize(scope, context) {
       if (options.at !== "top") scrollToBottom();
       return element;
     }
-    const msgDiv = commitRow({ kind: "legacy", key }, placement);
-    msgDiv.className = `message ${sender}-message ${modelClass}${options.restored ? " is-restored" : ""}`;
+    // An answer: React draws its frame (ui/AssistantMessage.tsx); the
+    // controller renders the markdown into its .message-content.
+    const msgDiv = commitRow(
+      {
+        kind: "assistant",
+        key,
+        messageId: messageId ? String(messageId) : null,
+        alternativeTo: alternativeToMessageId ? String(alternativeToMessageId) : null,
+        model: model || "",
+        modelClass,
+        restored: Boolean(options.restored),
+        status: "idle",
+        voice: false,
+        rated: null,
+        activity: null,
+        slots: { route: false, plan: false, factCheck: false },
+        error: null,
+      },
+      placement,
+      !options.older,
+    );
     msgDiv._messageText = text || "";
     msgDiv._messageFiles = files || [];
     msgDiv._messageModel = model || "";
     msgDiv._activity = Array.isArray(activity) ? activity : [];
     msgDiv._sources = Array.isArray(sources) ? sources : [];
-    if (messageId) msgDiv.dataset.messageId = String(messageId);
-    if (alternativeToMessageId) msgDiv.dataset.alternativeTo = String(alternativeToMessageId);
-    const contentDiv = scope.document.createElement("div");
-    contentDiv.className = "message-content";
-
-    // The answer's text, rendered from markdown.
+    msgDiv._botText = text || "";
+    const contentDiv = msgDiv.querySelector(":scope > .message-content");
     const textContainer = scope.document.createElement("div");
     textContainer.className = "message-text bot-message-text";
-    msgDiv._botText = text || "";
     renderMarkdownInto(textContainer, text || "");
     contentDiv.appendChild(textContainer);
-    msgDiv.appendChild(contentDiv);
-    if (sender === "bot" && text) attachCanvasCard(msgDiv, text, false);
-    if (sender === "bot" && meta?.route) setMessageRoute(msgDiv, meta.route);
-    if (sender === "bot" && meta?.plan) setMessagePlan(msgDiv, meta.plan);
-    if (sender === "bot") {
-      if (!options.older) {
-        scope.document
-          .querySelectorAll(".latest-bot-message")
-          .forEach((message) => {
-            message.classList.remove("latest-bot-message");
-          });
-        msgDiv.classList.add("latest-bot-message");
-      }
-      msgDiv.appendChild(createBotActions(msgDiv));
-      if (meta?.factCheck) showFactCheck(msgDiv, { result: meta.factCheck });
-    }
-    if (model) {
-      const meta = scope.document.createElement("div");
-      meta.className = "message-meta";
-      meta.textContent = model;
-      msgDiv.appendChild(meta);
-    }
+    if (text) attachCanvasCard(msgDiv, text, false);
+    if (meta?.route) setMessageRoute(msgDiv, meta.route);
+    if (meta?.plan) setMessagePlan(msgDiv, meta.plan);
+    if (meta?.factCheck) showFactCheck(msgDiv, { result: meta.factCheck });
     if (options.at !== "top") scrollToBottom();
     return msgDiv;
   }
@@ -2309,7 +2247,6 @@ export default function initialize(scope, context) {
       keepPinnedToBottom();
     }
     if (revision !== historyView.revision) return;
-    refreshVariantActions();
     setHistoryLoading(false);
     // Messages near the end settle their real height on the next frame.
     scope.requestAnimationFrame(keepPinnedToBottom);
@@ -2353,7 +2290,6 @@ export default function initialize(scope, context) {
     historySentinel();
     setHistoryLoading(false);
     recent.forEach((msg) => renderStoredMessage(msg, { restored: true }));
-    refreshVariantActions();
     if (scope.window.genyxoGenerating?.has(Number(id)) && !activeSendController) showPendingReply();
     historyView.pinned = true;
     keepPinnedToBottom();
@@ -2468,25 +2404,6 @@ export default function initialize(scope, context) {
       item.dataset.messageId === originalId || item.dataset.alternativeTo === originalId,
     );
   }
-  function refreshVariantActions() {
-    const answers = Array.from(chatBox.querySelectorAll(".bot-message"));
-    const groupSize = new Map();
-    for (const item of answers) {
-      const key = item.dataset.alternativeTo || item.dataset.messageId;
-      if (key) groupSize.set(key, (groupSize.get(key) || 0) + 1);
-    }
-    answers.forEach((item) => {
-      const compare = item.querySelector('[aria-label="Compare answers"]');
-      const key = item.dataset.alternativeTo || item.dataset.messageId;
-      if (compare) compare.hidden = !key || (groupSize.get(key) || 0) < 2;
-      if (item.dataset.alternativeTo && !item.querySelector(".variant-label")) {
-        const label = scope.document.createElement("span");
-        label.className = "variant-label";
-        label.textContent = "Alternative answer";
-        item.prepend(label);
-      }
-    });
-  }
   function showComparison(botBubble) {
     const group = variantGroup(botBubble);
     if (group.length < 2) return;
@@ -2559,7 +2476,6 @@ export default function initialize(scope, context) {
     if (!originalId) throw new Error("This answer is still being saved");
     const result = await workspaceRequest("alternative", { method: "POST", body: JSON.stringify({ messageId: Number(originalId), model }) });
     appendMessage("bot", result.content, result.model, [], result.activity, result.sources, result.id, result.alternativeToMessageId);
-    refreshVariantActions();
     return result;
   }
   async function saveAnswerToLibrary(botBubble) {
@@ -2938,7 +2854,8 @@ export default function initialize(scope, context) {
     if (!contentDiv) return;
     sendBtn.disabled = true;
     userInput.disabled = true;
-    botBubble.classList.add("streaming", "latest-bot-message");
+    setAnswer(botBubble, { status: "streaming", error: null });
+    messageList.setLatest(messageList.keyOf(botBubble));
     botBubble._activity = [];
     botBubble._sources = [];
     contentDiv.innerHTML = scope.sanitizeHtml(
@@ -3037,7 +2954,7 @@ export default function initialize(scope, context) {
       else if (controller.signal.aborted && botBubble.isConnected) {
         contentDiv.innerHTML = scope.sanitizeHtml('<div class="message-text bot-message-text gx-stopped">Response stopped.</div>');
       }
-      botBubble.classList.remove("streaming");
+      if (messageList.assistant(messageList.keyOf(botBubble))?.status === "streaming") setAnswer(botBubble, { status: "idle" });
       if (activeSendController === controller) activeSendController = null;
       if (!activeSendController) DOM.chatForm?.classList.remove("is-generating");
       sendBtn.disabled = false;
@@ -3093,7 +3010,7 @@ export default function initialize(scope, context) {
       '<div class="chat-loader" aria-label="AI is thinking"></div>',
     );
     botBubble._messageModel = selectedModel;
-    botBubble.classList.add("streaming");
+    setAnswer(botBubble, { status: "streaming" });
     botBubble._activity = [];
     botBubble._sources = [];
     const contentDiv = botBubble.querySelector(".message-content") || botBubble;
@@ -3216,7 +3133,7 @@ export default function initialize(scope, context) {
                 continue;
               }
               recordResponseActivity(botBubble, data);
-              if (data.messageId) botBubble.dataset.messageId = String(data.messageId);
+              if (data.messageId) setAnswer(botBubble, { messageId: String(data.messageId) });
               if (data.token) {
                 if (fullContent === "")
                   contentDiv.innerHTML = scope.sanitizeHtml("");
@@ -3260,7 +3177,7 @@ export default function initialize(scope, context) {
                   botBubble._messageModel.includes("luma"))
               ) {
                 if (fullContent.trim()) streamingRenderer.flush(fullContent);
-                botBubble.classList.remove("streaming");
+                setAnswer(botBubble, { status: "idle" });
                 startVideoPolling(data.messageId, contentDiv);
                 reader.cancel();
                 break;
@@ -3312,7 +3229,7 @@ export default function initialize(scope, context) {
       else if (controller.signal.aborted && botBubble.isConnected) {
         contentDiv.innerHTML = scope.sanitizeHtml('<div class="message-text bot-message-text gx-stopped">Response stopped.</div>');
       }
-      botBubble.classList.remove("streaming");
+      if (messageList.assistant(messageList.keyOf(botBubble))?.status === "streaming") setAnswer(botBubble, { status: "idle" });
       if (activeSendController === controller || !activeSendController) DOM.chatForm?.classList.remove("is-generating");
       if (requestViewRevision === chatViewRevision) {
         sendBtn.disabled = false;
@@ -3515,8 +3432,7 @@ export default function initialize(scope, context) {
       return;
     }
     if (action === "read-aloud") {
-      const item = bot?.querySelector('.bot-more-menu [data-action="listen"]');
-      if (item) item.click();
+      if (bot) runAnswerAction(bot, "listen");
       else say("There is no answer to read yet.");
     }
   });
@@ -3734,7 +3650,6 @@ export default function initialize(scope, context) {
     scope.document
       .querySelectorAll(".options-dropdown")
       .forEach((d) => d.classList.remove("show"));
-    closeBotMoreMenus();
   });
   (function () {
     const docEl = scope.document.documentElement;
@@ -4711,18 +4626,6 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => getPreviousUserMessage,
   });
-  Object.defineProperty(context, "createBotActionButton", {
-    configurable: true,
-    get: () => createBotActionButton,
-  });
-  Object.defineProperty(context, "rateBotMessage", {
-    configurable: true,
-    get: () => rateBotMessage,
-  });
-  Object.defineProperty(context, "closeBotMoreMenus", {
-    configurable: true,
-    get: () => closeBotMoreMenus,
-  });
   Object.defineProperty(context, "ensureReasoningPanel", {
     configurable: true,
     get: () => ensureReasoningPanel,
@@ -4730,10 +4633,6 @@ export default function initialize(scope, context) {
   Object.defineProperty(context, "openReasoningPanel", {
     configurable: true,
     get: () => openReasoningPanel,
-  });
-  Object.defineProperty(context, "createBotActions", {
-    configurable: true,
-    get: () => createBotActions,
   });
   Object.defineProperty(context, "getModelIconSrc", {
     configurable: true,
@@ -4842,12 +4741,8 @@ export default function initialize(scope, context) {
   scope.expose("normalizeBotMarkdown", normalizeBotMarkdown);
   scope.expose("renderMarkdownInto", renderMarkdownInto);
   scope.expose("getPreviousUserMessage", getPreviousUserMessage);
-  scope.expose("createBotActionButton", createBotActionButton);
-  scope.expose("rateBotMessage", rateBotMessage);
-  scope.expose("closeBotMoreMenus", closeBotMoreMenus);
   scope.expose("ensureReasoningPanel", ensureReasoningPanel);
   scope.expose("openReasoningPanel", openReasoningPanel);
-  scope.expose("createBotActions", createBotActions);
   scope.expose("getModelIconSrc", getModelIconSrc);
   scope.expose("getModelProviderName", getModelProviderName);
   scope.expose("appendMessage", appendMessage);
@@ -4870,7 +4765,7 @@ export default function initialize(scope, context) {
     if (!currentChatId) toggleChatView(true);
     const userBubble = user ? appendMessage("user", user) : null;
     const botBubble = appendMessage("bot", "");
-    botBubble.classList.add("streaming", "gx-voice-reply");
+    setAnswer(botBubble, { status: "streaming", voice: true });
     const content = botBubble.querySelector(".message-content") || botBubble;
     liveTurn = { userBubble, botBubble, renderer: createStreamingMarkdownRenderer(content, scrollToBottom), markdown: "" };
     return liveTurn;
@@ -4893,7 +4788,7 @@ export default function initialize(scope, context) {
     turn.botBubble._botText = markdown;
     turn.botBubble._messageText = markdown;
     turn.renderer.flush(markdown);
-    turn.botBubble.classList.remove("streaming");
+    setAnswer(turn.botBubble, { status: "idle" });
     attachCanvasCard(turn.botBubble, markdown, false);
     // Saved one after another so the first turn's new chat id reaches the next.
     liveSaving = liveSaving.then(async () => {
@@ -4905,9 +4800,9 @@ export default function initialize(scope, context) {
         });
         const saved = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(saved.message || `Saving failed (${response.status})`);
-        if (saved.messageId) turn.botBubble.dataset.messageId = String(saved.messageId);
+        if (saved.messageId) setAnswer(turn.botBubble, { messageId: String(saved.messageId) });
         const userKey = turn.userBubble && messageList.keyOf(turn.userBubble);
-        if (saved.userMessageId && userKey) messageList.update(userKey, { messageId: String(saved.userMessageId) });
+        if (saved.userMessageId && userKey) messageList.updateUser(userKey, { messageId: String(saved.userMessageId) });
         if (saved.conversationId && !currentChatId) {
           currentChatId = saved.conversationId;
           updateUrl(saved.conversationId);

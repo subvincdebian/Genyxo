@@ -3,9 +3,11 @@
 // (ui/MessageList.tsx); the chat controller changes it only through this
 // store, never by inserting or removing message elements itself.
 //
-// Migration note: user messages are React components. Assistant answers and
-// task runs are still built by the controller inside a row element React
-// creates and owns ("legacy" rows); they move to React one by one.
+// Migration note: user messages are React components. An assistant answer's
+// frame (state, slots, actions, error, model) is React too; only the
+// rendered markdown inside its .message-content still comes from the
+// controller. Task runs are still built by the controller inside a row
+// element React creates and owns ("legacy" rows).
 
 export type HistoryState = "more" | "loading" | "start";
 
@@ -30,9 +32,34 @@ export type UserRow = {
   restored: boolean;
 };
 
+export type AssistantStatus = "idle" | "streaming" | "pending" | "failed";
+
+export type AssistantRow = {
+  kind: "assistant";
+  key: string;
+  messageId: string | null;
+  /** The answer this one is an alternative to. */
+  alternativeTo: string | null;
+  /** Model shown under the answer (only for answers loaded with one). */
+  model: string;
+  modelClass: string;
+  restored: boolean;
+  status: AssistantStatus;
+  /** Spoken in a live voice call. */
+  voice: boolean;
+  rated: "like" | "dislike" | null;
+  /** The step the model is on while it works. */
+  activity: string | null;
+  /** Places for Auto's route badge, the agent plan and the fact check (mounted by IntelligenceHost). */
+  slots: { route: boolean; plan: boolean; factCheck: boolean };
+  error: { title: string; detail: string } | null;
+};
+
 export type LegacyRow = { kind: "legacy"; key: string };
 
-export type MessageRow = UserRow | LegacyRow;
+export type MessageRow = UserRow | AssistantRow | LegacyRow;
+
+export type AnswerMenuAction = "canvas" | "listen" | "download" | "report" | "sources" | "reasoning";
 
 export type Placement = { at: "end" } | { at: "top" } | { after: string };
 
@@ -44,15 +71,29 @@ export type UserMessageHandlers = {
   resized(): void;
 };
 
-type Snapshot = { rows: readonly MessageRow[]; history: HistoryState };
+/** What assistant answers ask the controller to do. */
+export type AssistantMessageHandlers = {
+  rate(rowKey: string, value: "like" | "dislike"): void;
+  alternative(rowKey: string): void;
+  factCheck(rowKey: string): void;
+  compare(rowKey: string): void;
+  save(rowKey: string): void;
+  copy(rowKey: string): void;
+  menu(rowKey: string, action: AnswerMenuAction, item: HTMLElement): void;
+  retry(rowKey: string): void;
+  edit(rowKey: string): void;
+};
+
+type Snapshot = { rows: readonly MessageRow[]; history: HistoryState; latestKey: string | null };
 
 class MessageListStore {
-  private snapshot: Snapshot = { rows: [], history: "start" };
+  private snapshot: Snapshot = { rows: [], history: "start", latestKey: null };
   private readonly listeners = new Set<() => void>();
   private readonly elements = new Map<string, HTMLElement>();
   private readonly keys = new WeakMap<HTMLElement, string>();
   private sequence = 0;
   handlers: UserMessageHandlers | null = null;
+  assistantHandlers: AssistantMessageHandlers | null = null;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -67,24 +108,32 @@ class MessageListStore {
     return `local-${this.sequence}`;
   }
 
-  add(row: MessageRow, placement: Placement = { at: "end" }) {
+  /** `latest` makes an assistant answer the one marked as the newest. */
+  add(row: MessageRow, placement: Placement = { at: "end" }, latest = false) {
     const rows = this.snapshot.rows.filter((item) => item.key !== row.key);
     if ("after" in placement) {
       const index = rows.findIndex((item) => item.key === placement.after);
       rows.splice(index < 0 ? rows.length : index + 1, 0, row);
     } else if (placement.at === "top") rows.unshift(row);
     else rows.push(row);
-    this.set({ rows });
+    this.set(latest ? { rows, latestKey: row.key } : { rows });
   }
 
-  update(key: string, patch: Partial<Omit<UserRow, "kind" | "key">>) {
-    let changed = false;
-    const rows = this.snapshot.rows.map((row) => {
-      if (row.key !== key || row.kind !== "user") return row;
-      changed = true;
-      return { ...row, ...patch };
-    });
-    if (changed) this.set({ rows });
+  updateUser(key: string, patch: Partial<Omit<UserRow, "kind" | "key">>) {
+    this.patch(key, "user", patch);
+  }
+
+  updateAssistant(key: string, patch: Partial<Omit<AssistantRow, "kind" | "key">>) {
+    this.patch(key, "assistant", patch);
+  }
+
+  assistant(key: string) {
+    const row = this.snapshot.rows.find((item) => item.key === key);
+    return row?.kind === "assistant" ? row : null;
+  }
+
+  setLatest(key: string) {
+    if (this.snapshot.latestKey !== key) this.set({ latestKey: key });
   }
 
   remove(key: string) {
@@ -93,7 +142,7 @@ class MessageListStore {
   }
 
   clear() {
-    if (this.snapshot.rows.length) this.set({ rows: [] });
+    if (this.snapshot.rows.length || this.snapshot.latestKey) this.set({ rows: [], latestKey: null });
   }
 
   setHistory(history: HistoryState) {
@@ -114,6 +163,16 @@ class MessageListStore {
 
   keyOf(element: Element | null | undefined) {
     return element ? this.keys.get(element as HTMLElement) || null : null;
+  }
+
+  private patch(key: string, kind: MessageRow["kind"], patch: object) {
+    let changed = false;
+    const rows = this.snapshot.rows.map((row) => {
+      if (row.key !== key || row.kind !== kind) return row;
+      changed = true;
+      return { ...row, ...patch } as MessageRow;
+    });
+    if (changed) this.set({ rows });
   }
 
   private set(patch: Partial<Snapshot>) {

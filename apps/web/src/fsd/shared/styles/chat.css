@@ -1313,6 +1313,11 @@ body {
   contain-intrinsic-block-size: auto 260px;
 }
 
+/* An answer's own content area steps aside while it waits or shows an error. */
+#chatBox .message-content[hidden] {
+  display: none !important;
+}
+
 /* Top of the loaded history: watched to fetch older messages. */
 #chatBox > .gx-history-more {
   flex: none;
