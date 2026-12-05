@@ -183,7 +183,8 @@ test("chat preserves SSE contract, Markdown sanitization, history and balance", 
   await page.locator("#sendBtn").click();
   await expect(page.locator("#chatBox")).toContainText("Hello React");
   await expect(page.locator("#sidebar")).toContainText("Test conversation");
-  await expect(page.locator("#chatBox .message-text").last()).toHaveCSS("font-size", "17px");
+  // Answers read two points larger than the chosen interface size (17px).
+  await expect(page.locator("#chatBox .message-text").last()).toHaveCSS("font-size", "19px");
   const added = page.locator("#chatBox .gx-diff-add").first();
   await expect(added).toHaveCSS("font-size", "15px");
   await expect(added).toContainText("Added <script>alert(1)</script>");

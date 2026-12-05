@@ -3,16 +3,11 @@ html[data-gx-appearance] .workspace-shell {
 }
 html[data-gx-appearance]
   .workspace-shell
-  :is(
-    .message-content,
-    .message-text,
-    .markdown-body,
-    .ws-sidebar-inner,
-    .input-wrapper textarea
-  ) {
+  :is(.ws-sidebar-inner, .input-wrapper textarea) {
   font-size: var(--gx-ui-size) !important;
   font-weight: 450;
 }
+/* Messages read two points larger than the interface (answer.css and the user-message rule below). */
 html[data-gx-appearance] .workspace-shell :is(pre, pre code, .code-block code) {
   font-size: var(--gx-code-size) !important;
 }
@@ -45,10 +40,7 @@ html[data-gx-appearance]
     select,
     .ws-row-title,
     .ws-expanded-label,
-    .ws-sidebar-menu-item,
-    .message-text,
-    .message-content,
-    .markdown-body
+    .ws-sidebar-menu-item
   ) {
   font-size: var(--gx-ui-size) !important;
 }
@@ -66,12 +58,10 @@ html[data-gx-appearance] :is(.workspace-shell, .account-appearance-scope) ins {
   color: var(--gx-accent);
 }
 
-html[data-gx-appearance] .workspace-shell #chatBox .message-text {
-  font-size: var(--gx-ui-size) !important;
+html[data-gx-appearance] .workspace-shell #chatBox .user-message-text {
+  /* The same reading size as answers (answer.css). */
+  font-size: calc(var(--gx-ui-size) + 2px) !important;
   font-weight: 450 !important;
-}
-html[data-gx-appearance] .workspace-shell #chatBox .message-text pre {
-  background: var(--gx-surface-2) !important;
 }
 html[data-gx-appearance]
   .workspace-shell
@@ -224,7 +214,9 @@ html[data-gx-appearance]
   border-color: var(--gx-border) !important;
 }
 /* Dictation preferences apply even when legacy composer button styles set display. */
-#voiceBtn[hidden] { display: none !important; }
+#voiceBtn[hidden] {
+  display: none !important;
+}
 
 /* General → Interface font: every surface except code, icon fonts and math. */
 html[data-gx-ui-font]
@@ -285,8 +277,12 @@ html[data-gx-reply-font]
 
 /* General → Animations: Reduced turns off motion everywhere settings apply. */
 html[data-gx-motion="on"] body *:not([class*="spinner"], [class*="loader"]),
-html[data-gx-motion="on"] body *:not([class*="spinner"], [class*="loader"])::before,
-html[data-gx-motion="on"] body *:not([class*="spinner"], [class*="loader"])::after {
+html[data-gx-motion="on"]
+  body
+  *:not([class*="spinner"], [class*="loader"])::before,
+html[data-gx-motion="on"]
+  body
+  *:not([class*="spinner"], [class*="loader"])::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   animation-delay: 0ms !important;

@@ -1374,17 +1374,6 @@ body {
   gap: 8px;
 }
 
-.bot-message .message-content {
-  max-width: 760px;
-  color: #e8eaed;
-  font-size: 1.02rem;
-  line-height: 1.72;
-}
-
-.bot-message .message-content p {
-  margin: 0 0 0.9rem;
-}
-
 #chatBox .message.bot-message .message-content p {
   animation: none !important;
 }
@@ -1412,12 +1401,6 @@ body {
     opacity: 1;
     transform: scaleY(1);
   }
-}
-
-.bot-message .message-content pre,
-.bot-message .message-content code {
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 .message-attachments {
@@ -1569,13 +1552,6 @@ body {
 .message-action-btn:hover {
   color: #f1f3f4;
   background: rgba(255, 255, 255, 0.08);
-}
-
-.message-meta {
-  align-self: flex-start;
-  margin-top: 4px;
-  color: #80868b;
-  font-size: 0.72rem;
 }
 
 .file-inspect-overlay {
@@ -1789,11 +1765,6 @@ body {
     font-size: 0.96rem;
   }
 
-  .bot-message .message-content {
-    max-width: 100%;
-    font-size: 0.98rem;
-  }
-
   .chat-image-preview {
     width: 132px;
     height: 96px;
@@ -1925,75 +1896,6 @@ body {
   letter-spacing: 0 !important;
 }
 
-#chatBox .message.bot-message .bot-message-text > :first-child {
-  margin-top: 0 !important;
-}
-
-#chatBox .message.bot-message p {
-  margin: 0 0 1.05rem !important;
-}
-
-#chatBox .message.bot-message h1,
-#chatBox .message.bot-message h2,
-#chatBox .message.bot-message h3 {
-  margin: 1.6rem 0 0.65rem !important;
-  color: #f1f3f4 !important;
-  font-weight: 650 !important;
-  line-height: 1.28 !important;
-}
-
-#chatBox .message.bot-message h1 {
-  font-size: 1.55rem !important;
-}
-
-#chatBox .message.bot-message h2 {
-  font-size: 1.36rem !important;
-}
-
-#chatBox .message.bot-message h3 {
-  font-size: 1.18rem !important;
-}
-
-#chatBox .message.bot-message ul,
-#chatBox .message.bot-message ol {
-  margin: 0.2rem 0 1.15rem 1.35rem !important;
-  padding: 0 !important;
-}
-
-#chatBox .message.bot-message li {
-  margin: 0.35rem 0 !important;
-  padding-left: 0.15rem !important;
-}
-
-#chatBox .message.bot-message strong {
-  color: #f1f3f4 !important;
-  font-weight: 700 !important;
-}
-
-#chatBox .message.bot-message code {
-  padding: 0.12rem 0.38rem !important;
-  border-radius: 7px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #e8eaed !important;
-  font-size: 0.92em !important;
-}
-
-#chatBox .message.bot-message pre {
-  margin: 1rem 0 1.2rem !important;
-  padding: 16px 18px !important;
-  border-radius: 14px !important;
-  background: #171717 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  overflow-x: auto !important;
-  overflow-y: visible !important;
-  max-height: none !important;
-}
-
-#chatBox .message.bot-message pre code {
-  padding: 0 !important;
-  background: transparent !important;
-}
-
 #chatBox .message-action-btn.copy-message-btn {
   position: relative !important;
   width: 38px !important;
@@ -2051,14 +1953,6 @@ body {
   color: #1f1f1f !important;
 }
 
-[data-theme="light"] #chatBox .message.bot-message .message-content,
-[data-theme="light"] #chatBox .message.bot-message strong,
-[data-theme="light"] #chatBox .message.bot-message h1,
-[data-theme="light"] #chatBox .message.bot-message h2,
-[data-theme="light"] #chatBox .message.bot-message h3 {
-  color: #1f1f1f !important;
-}
-
 .current-model-name,
 .custom-options li {
   display: flex !important;
@@ -2084,36 +1978,6 @@ body {
   @apply gx:whitespace-nowrap;
 }
 
-.ai-code-block {
-  margin: 1.2rem 0 1.45rem;
-  @apply gx:overflow-hidden;
-  border-radius: 24px;
-  background: #171717;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  max-width: 100%;
-}
-
-.ai-code-header {
-  min-height: 58px;
-  @apply gx:flex;
-  @apply gx:items-center;
-  @apply gx:justify-between;
-  gap: 12px;
-  padding: 12px 18px 8px 22px;
-}
-
-.ai-code-language {
-  color: #f1f3f4;
-  font-weight: 700;
-  font-size: 0.95rem;
-}
-
-.ai-code-actions {
-  @apply gx:flex;
-  @apply gx:items-center;
-  gap: 8px;
-}
-
 .code-action-btn {
   width: 34px;
   height: 34px;
@@ -2134,33 +1998,6 @@ body {
 .code-action-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   transform: translateY(-1px);
-}
-
-#chatBox .message.bot-message .ai-code-block pre,
-.file-code-preview .ai-code-block pre {
-  margin: 0 !important;
-  padding: 12px 22px 28px !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  overflow-x: auto !important;
-  overflow-y: visible !important;
-  max-height: none !important;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-}
-
-#chatBox .message.bot-message .ai-code-block code,
-.file-code-preview .ai-code-block code {
-  @apply gx:block;
-  padding: 0 !important;
-  background: transparent !important;
-  color: #f1f3f4 !important;
-  font:
-    0.95rem/1.58 "SFMono-Regular",
-    Consolas,
-    "Liberation Mono",
-    monospace !important;
-  white-space: pre !important;
 }
 
 #chatBox .message.bot-message .ai-code-block pre::-webkit-scrollbar,
@@ -2190,41 +2027,6 @@ body {
 .file-code-preview .ai-code-block {
   width: 100%;
   margin: 0;
-}
-
-#chatBox .message.bot-message .ai-code-block .tok-comment,
-.file-code-preview .ai-code-block .tok-comment {
-  color: #7f858e !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-keyword,
-.file-code-preview .ai-code-block .tok-keyword {
-  color: #9da8ff !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-string,
-.file-code-preview .ai-code-block .tok-string {
-  color: #71e083 !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-number,
-.file-code-preview .ai-code-block .tok-number {
-  color: #ff8bd1 !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-builtin,
-.file-code-preview .ai-code-block .tok-builtin {
-  color: #ff6464 !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-tag,
-.file-code-preview .ai-code-block .tok-tag {
-  color: #62a8ff !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-attr,
-.file-code-preview .ai-code-block .tok-attr {
-  color: #ff8bd1 !important;
-}
-#chatBox .message.bot-message .ai-code-block .tok-selector,
-#chatBox .message.bot-message .ai-code-block .tok-property,
-.file-code-preview .ai-code-block .tok-selector,
-.file-code-preview .ai-code-block .tok-property {
-  color: #62a8ff !important;
 }
 
 .bot-message-actions {

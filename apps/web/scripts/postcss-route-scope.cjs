@@ -39,6 +39,7 @@ const routeStylesheets = {
   "src/fsd/pages/notifications/ui/page.css": [".gx-route-notifications"],
   "app/share/[token]/share.css": [".gx-route-share"],
   "src/fsd/shared/styles/chat.css": workspace,
+  "src/fsd/shared/styles/answer.css": workspace,
   "src/fsd/pages/chat/ui/page.css": workspace,
   "src/fsd/shared/styles/workspace.css": workspace,
   "src/fsd/shared/styles/genyxo-icons.css": [...workspace, ".gx-route-home"],

@@ -167,9 +167,14 @@ export const AssistantMessage = memo(function AssistantMessage({
           <ActionButton icon="far fa-bookmark" label={t("chat.answer_save", "Save as document")} onClick={() => handlers()?.save(row.key)} />
           <ActionButton icon="far fa-copy" label={t("chat.answer_copy", "Copy response")} onClick={() => handlers()?.copy(row.key)} />
           <AnswerMenu rowKey={row.key} />
+          {row.model && (
+            <span className="message-meta">
+              {row.modelIcon && <img src={row.modelIcon} alt="" width={14} height={14} />}
+              {row.model}
+            </span>
+          )}
         </div>
       )}
-      {row.model && !failed && <div className="message-meta">{row.model}</div>}
     </div>
   );
 });

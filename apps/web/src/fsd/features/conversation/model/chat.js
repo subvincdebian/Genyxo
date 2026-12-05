@@ -1522,7 +1522,7 @@ export default function initialize(scope, context) {
     header.className = "ai-code-header";
     const label = scope.document.createElement("span");
     label.className = "ai-code-language";
-    label.textContent = normalizedLanguage.toUpperCase();
+    label.textContent = normalizedLanguage;
     const actions = scope.document.createElement("div");
     actions.className = "ai-code-actions";
     if (context.workspaceManaged) {
@@ -1544,8 +1544,9 @@ export default function initialize(scope, context) {
       ),
     );
     header.append(label, actions);
+    // Shown without the trailing newline, which would add an empty last line.
     codeEl.innerHTML = scope.sanitizeHtml(
-      highlightCode(rawCode, normalizedLanguage),
+      highlightCode(rawCode.replace(/\n+$/, ""), normalizedLanguage),
     );
     pre.replaceWith(wrapper);
     wrapper.append(header, pre);
@@ -2048,7 +2049,8 @@ export default function initialize(scope, context) {
         key,
         messageId: messageId ? String(messageId) : null,
         alternativeTo: alternativeToMessageId ? String(alternativeToMessageId) : null,
-        model: model || "",
+        model: model ? readableModelName(model) : "",
+        modelIcon: model ? getModelIconSrc(model) : "",
         modelClass,
         restored: Boolean(options.restored),
         status: "idle",
@@ -2966,6 +2968,18 @@ export default function initialize(scope, context) {
   function modelLabel(value) {
     const option = modelSelect && Array.from(modelSelect.options || []).find((item) => item.value === value);
     return (option && option.textContent && option.textContent.trim()) || "";
+  }
+  /** A model id as people say it: "google/gemini-2.5-flash" → "Gemini 2.5 Flash". */
+  function readableModelName(value = "") {
+    const listed = modelLabel(value);
+    if (listed) return listed;
+    const name = String(value).split("/").pop().replace(/:free$/, "");
+    const words = { gpt: "GPT", oss: "OSS", ai: "AI", glm: "GLM", lfm: "LFM", dall: "DALL", it: "IT", vl: "VL" };
+    return name
+      .split(/[-_]+/)
+      .filter(Boolean)
+      .map((word) => words[word.toLowerCase()] || (/^\d/.test(word) ? word : word[0].toUpperCase() + word.slice(1)))
+      .join(" ");
   }
   async function sendMessage(background = false) {
     let navigateInBackground = background === true;

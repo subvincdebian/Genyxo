@@ -40,8 +40,10 @@ export type AssistantRow = {
   messageId: string | null;
   /** The answer this one is an alternative to. */
   alternativeTo: string | null;
-  /** Model shown under the answer (only for answers loaded with one). */
+  /** Readable name of the model that wrote the answer (only for answers loaded with one). */
   model: string;
+  /** The model family's mark, shown next to its name. */
+  modelIcon: string;
   modelClass: string;
   restored: boolean;
   status: AssistantStatus;

@@ -1,0 +1,385 @@
+/*
+ * How an AI answer reads. One type scale and one spacing rhythm for every
+ * block (paragraphs, headings, lists, quotes, tables, code), built on the
+ * --gx-* tokens so light and dark themes, the user's text size (Appearance →
+ * Interface size) and reply font all apply. Only the answer's own blocks are
+ * styled (direct children of .bot-message-text); cards placed inside an
+ * answer (weather, plans, fact checks, media) keep their own look.
+ */
+
+#chatBox .bot-message {
+  /* Reading size follows the interface size the user picked, two points larger. */
+  --gx-answer-size: calc(var(--gx-ui-size, 14px) + 2px);
+  --gx-answer-leading: 1.65;
+  /* About 70 characters per line: comfortable to read on any screen. */
+  --gx-answer-measure: 46rem;
+  /* The gap between any two blocks of an answer. */
+  --gx-answer-gap: 1em;
+  --gx-answer-mono:
+    ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --gx-answer-code-size: var(--gx-code-size, 13px);
+  /* Derived from the theme, so custom appearances get a matching code surface. */
+  --gx-answer-code-bg: color-mix(in srgb, var(--gx-text) 4%, var(--gx-bg));
+  --gx-answer-inline-bg: color-mix(in srgb, var(--gx-text) 7%, transparent);
+  --gx-answer-link: var(--gx-accent);
+  --gx-answer-quote: color-mix(in srgb, var(--gx-accent) 55%, transparent);
+}
+[data-theme="light"] #chatBox .bot-message {
+  /* Darker than the accent so links keep a 4.5:1 contrast on white. */
+  --gx-answer-link: #137561;
+}
+
+/* ---------- Text ---------- */
+#chatBox .bot-message .bot-message-text {
+  max-width: var(--gx-answer-measure);
+  color: var(--gx-text);
+  font-size: var(--gx-answer-size);
+  line-height: var(--gx-answer-leading);
+  letter-spacing: -0.003em;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+#chatBox .bot-message .bot-message-text > * {
+  margin: 0;
+}
+#chatBox .bot-message .bot-message-text > * + * {
+  margin-top: var(--gx-answer-gap);
+}
+#chatBox .bot-message .bot-message-text strong {
+  color: var(--gx-text);
+  font-weight: 650;
+}
+
+/* ---------- Headings: smaller than they look on a page, with room above ---------- */
+#chatBox .bot-message .bot-message-text > :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--gx-text);
+  font-family: var(--gx-display);
+  font-weight: 640;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+#chatBox .bot-message .bot-message-text > h1 {
+  font-size: 1.375em;
+}
+#chatBox .bot-message .bot-message-text > h2 {
+  font-size: 1.2em;
+}
+#chatBox .bot-message .bot-message-text > h3 {
+  font-size: 1.05em;
+}
+#chatBox .bot-message .bot-message-text > :is(h4, h5, h6) {
+  font-size: 1em;
+}
+#chatBox .bot-message .bot-message-text > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1.6em;
+}
+#chatBox .bot-message .bot-message-text > :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 0.5em;
+}
+
+/* ---------- Lists ---------- */
+#chatBox .bot-message .bot-message-text > :is(ul, ol),
+#chatBox .bot-message .bot-message-text > :is(ul, ol) :is(ul, ol) {
+  padding-left: 1.5em;
+}
+#chatBox .bot-message .bot-message-text > :is(ul, ol) li {
+  margin: 0;
+  padding-left: 0.2em;
+}
+#chatBox .bot-message .bot-message-text > :is(ul, ol) li + li,
+#chatBox .bot-message .bot-message-text > :is(ul, ol) li > :is(ul, ol, p + p) {
+  margin-top: 0.4em;
+}
+#chatBox .bot-message .bot-message-text > :is(ul, ol) li > :is(ul, ol) {
+  margin-bottom: 0;
+}
+#chatBox .bot-message .bot-message-text > :is(ul, ol) li > p {
+  margin: 0;
+}
+#chatBox .bot-message .bot-message-text > :is(ul, ol) li::marker {
+  color: var(--gx-muted);
+}
+#chatBox .bot-message .bot-message-text > ol li::marker {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Links ---------- */
+#chatBox .bot-message .bot-message-text a:not(.gx-cite, .gx-kcite) {
+  color: var(--gx-answer-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(
+    in srgb,
+    var(--gx-answer-link) 40%,
+    transparent
+  );
+  transition: text-decoration-color 140ms ease;
+}
+#chatBox .bot-message .bot-message-text a:not(.gx-cite, .gx-kcite):hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---------- Quotes and rules ---------- */
+#chatBox .bot-message .bot-message-text > blockquote {
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 3px solid var(--gx-answer-quote);
+  color: var(--gx-text-2);
+}
+#chatBox .bot-message .bot-message-text > blockquote > * + * {
+  margin-top: 0.5em;
+}
+#chatBox .bot-message .bot-message-text > blockquote p {
+  margin: 0;
+}
+#chatBox .bot-message .bot-message-text > hr {
+  height: 1px;
+  border: 0;
+  background: var(--gx-border-strong);
+}
+#chatBox .bot-message .bot-message-text > * + hr,
+#chatBox .bot-message .bot-message-text > hr + * {
+  margin-top: 1.75em;
+}
+
+/* ---------- Tables: framed, scroll sideways when wider than the answer ---------- */
+#chatBox .bot-message .bot-message-text > table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9375em;
+  font-variant-numeric: tabular-nums;
+}
+#chatBox .bot-message .bot-message-text > table :is(th, td) {
+  padding: 0.55em 0.9em;
+  border-bottom: 1px solid var(--gx-border);
+  text-align: left;
+  vertical-align: top;
+}
+#chatBox .bot-message .bot-message-text > table :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--gx-border);
+}
+#chatBox .bot-message .bot-message-text > table th {
+  background: var(--gx-hover);
+  color: var(--gx-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#chatBox .bot-message .bot-message-text > table tr:last-child td {
+  border-bottom: 0;
+}
+#chatBox .bot-message .bot-message-text > table :is(th, td)[align="right"] {
+  text-align: right;
+}
+#chatBox .bot-message .bot-message-text > table :is(th, td)[align="center"] {
+  text-align: center;
+}
+
+/* ---------- Inline code ---------- */
+#chatBox
+  .bot-message
+  .bot-message-text
+  :is(p, li, td, th, blockquote, h1, h2, h3, h4, h5, h6)
+  > code {
+  padding: 0.12em 0.38em;
+  border: 1px solid var(--gx-border);
+  border-radius: 6px;
+  background: var(--gx-answer-inline-bg);
+  color: var(--gx-text);
+  font-family: var(--gx-answer-mono);
+  font-size: 0.86em;
+  white-space: break-spaces;
+}
+
+/* ---------- Code blocks ---------- */
+#chatBox .bot-message .ai-code-block,
+.file-code-preview .ai-code-block {
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  background: var(--gx-answer-code-bg);
+}
+/* The file inspector shows code with the same block, outside any answer. */
+.file-code-preview .ai-code-block {
+  --gx-answer-code-size: var(--gx-code-size, 13px);
+  --gx-answer-code-bg: color-mix(in srgb, var(--gx-text) 4%, var(--gx-bg));
+  --gx-answer-mono:
+    ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
+.ai-code-block .ai-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 3px 6px 3px 14px;
+  border-bottom: 1px solid var(--gx-border);
+}
+.ai-code-block .ai-code-language {
+  color: var(--gx-muted);
+  font: 500 12px/1 var(--gx-font);
+  letter-spacing: 0.01em;
+}
+.ai-code-block .ai-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ai-code-block .code-action-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gx-muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.ai-code-block .code-action-btn:hover {
+  background: var(--gx-hover);
+  color: var(--gx-text);
+  transform: none;
+}
+#chatBox .bot-message .ai-code-block pre,
+.file-code-preview .ai-code-block pre {
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+  scrollbar-color: var(--gx-border-strong) transparent;
+  scrollbar-width: thin;
+}
+#chatBox .bot-message .ai-code-block code,
+.file-code-preview .ai-code-block code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: var(--gx-text);
+  font: 400 var(--gx-answer-code-size) / 1.6 var(--gx-answer-mono);
+  tab-size: 4;
+  white-space: pre;
+}
+
+/* Syntax colours: tuned per theme for at least 4.5:1 contrast. */
+.ai-code-block .tok-comment {
+  color: #7f8984;
+  font-style: italic;
+}
+.ai-code-block .tok-keyword {
+  color: #a5aefd;
+}
+.ai-code-block .tok-string {
+  color: #7ddc8f;
+}
+.ai-code-block :is(.tok-number, .tok-attr) {
+  color: #f59ad2;
+}
+.ai-code-block .tok-builtin {
+  color: #ffa070;
+}
+.ai-code-block :is(.tok-tag, .tok-selector, .tok-property) {
+  color: #6cb6ff;
+}
+[data-theme="light"] .ai-code-block .tok-comment {
+  color: #69736e;
+}
+[data-theme="light"] .ai-code-block .tok-keyword {
+  color: #5340c6;
+}
+[data-theme="light"] .ai-code-block .tok-string {
+  color: #18733a;
+}
+[data-theme="light"] .ai-code-block :is(.tok-number, .tok-attr) {
+  color: #a3216a;
+}
+[data-theme="light"] .ai-code-block .tok-builtin {
+  color: #b2430c;
+}
+[data-theme="light"]
+  .ai-code-block
+  :is(.tok-tag, .tok-selector, .tok-property) {
+  color: #0b5cad;
+}
+
+/* ---------- Actions and model, quiet until wanted ---------- */
+#chatBox .bot-message .bot-message-actions {
+  gap: 2px;
+  max-width: var(--gx-answer-measure);
+  min-height: 32px;
+  margin-top: 0.75rem;
+}
+#chatBox .bot-message .bot-action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--gx-muted);
+  font-size: 14px;
+}
+#chatBox .bot-message .bot-action-btn:hover {
+  background: var(--gx-hover);
+  color: var(--gx-text);
+}
+#chatBox .bot-message .bot-action-btn.selected {
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
+}
+#chatBox .bot-message .bot-message-actions .message-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 8px;
+  color: var(--gx-muted);
+  font: 500 12px/1 var(--gx-font);
+  white-space: nowrap;
+}
+#chatBox .bot-message .message-meta img {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+/* ---------- Focus and selection ---------- */
+#chatBox .bot-message :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#chatBox ::selection {
+  background: color-mix(in srgb, var(--gx-accent) 28%, transparent);
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 760px) {
+  #chatBox .bot-message {
+    --gx-answer-gap: 0.9em;
+  }
+  #chatBox .bot-message .ai-code-block pre {
+    padding: 12px 14px 14px;
+  }
+}
+
+/* ---------- Less motion when asked for ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #chatBox .bot-message.streaming .message-content.is-streaming-render::after {
+    animation: none;
+  }
+  #chatBox .bot-message .bot-message-text a {
+    transition: none;
+  }
+}

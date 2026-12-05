@@ -30,7 +30,7 @@ test("an answer's actions: rating, the More menu, alternatives and comparing the
   // The newest answer is the one marked latest; the model shows under answers that have one.
   await expect(page.locator("#chatBox .latest-bot-message")).toHaveCount(1);
   await expect(answers.nth(2)).toHaveClass(/latest-bot-message/);
-  await expect(answers.nth(0).locator(".message-meta")).toHaveText("google/gemini-2.5-flash");
+  await expect(answers.nth(0).locator(".message-meta")).toHaveText(/Gemini 2.5 Flash/);
 
   // Rating: one choice per answer.
   const last = answers.nth(2);

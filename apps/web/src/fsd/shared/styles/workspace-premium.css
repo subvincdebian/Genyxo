@@ -182,15 +182,11 @@
 /* ---------- Messages ---------- */
 .workspace-shell #chatBox .message { animation: gx-message-in 460ms var(--gx-ease) both; }
 .workspace-shell #chatBox .user-message .message-content { border-radius: 22px 22px 6px 22px !important; padding: 11px 16px !important; background: var(--gx-elevated) !important; border: 1px solid var(--gx-border) !important; color: var(--gx-text) !important; box-shadow: none !important; }
-.workspace-shell #chatBox .message-text { font: 400 15.5px/1.7 var(--gx-font) !important; letter-spacing: -.006em; color: var(--gx-text); }
-.workspace-shell #chatBox .bot-message .message-text :is(h1, h2, h3) { font-family: var(--gx-display); letter-spacing: -.025em; }
-.workspace-shell #chatBox .bot-message .message-text pre { border: 1px solid var(--gx-border) !important; border-radius: 14px !important; background: #0a0b0b !important; }
-.workspace-shell #chatBox .bot-message .message-text code:not(pre code) { padding: .15em .4em; border-radius: 6px; background: var(--gx-hover); font-size: .9em; }
+.workspace-shell #chatBox .user-message-text { font: 400 15.5px/1.7 var(--gx-font) !important; letter-spacing: -.006em; color: var(--gx-text); }
 .workspace-shell #chatBox .bot-message-actions, .workspace-shell #chatBox .user-message-actions { transition: opacity 200ms var(--gx-ease), transform 240ms var(--gx-ease); }
-.workspace-shell #chatBox .message-action-btn, .workspace-shell #chatBox .bot-message-actions button { border-radius: 8px !important; color: var(--gx-muted) !important; transition: background 140ms, color 140ms, transform 200ms var(--gx-spring) !important; }
-.workspace-shell #chatBox .message-action-btn:hover, .workspace-shell #chatBox .bot-message-actions button:hover { color: var(--gx-text) !important; background: var(--gx-hover) !important; }
-.workspace-shell #chatBox .message-action-btn:active, .workspace-shell #chatBox .bot-message-actions button:active { transform: scale(.88); }
-.workspace-shell #chatBox .message-meta { color: var(--gx-muted) !important; font-size: 11.5px !important; }
+.workspace-shell #chatBox .message-action-btn { border-radius: 8px !important; color: var(--gx-muted) !important; transition: background 140ms, color 140ms, transform 200ms var(--gx-spring) !important; }
+.workspace-shell #chatBox .message-action-btn:hover { color: var(--gx-text) !important; background: var(--gx-hover) !important; }
+.workspace-shell #chatBox .message-action-btn:active { transform: scale(.88); }
 .workspace-shell #chatBox .bot-message.streaming .message-text > *:last-child::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--gx-accent); box-shadow: 0 0 12px var(--gx-accent-glow); vertical-align: middle; animation: gx-breathe 1.2s ease-in-out infinite; }
 .workspace-shell .typing-indicator .dot { background: var(--gx-accent) !important; }
 
@@ -381,8 +377,6 @@
 .workspace-shell #chatBox .user-message .user-message-actions { position: absolute; right: 2px; top: 100%; display: flex; gap: 2px; margin: 0 !important; padding: 4px 0 0 !important; border: 0 !important; opacity: 0; transform: translateY(-3px); pointer-events: none; }
 .workspace-shell #chatBox .user-message:hover .user-message-actions, .workspace-shell #chatBox .user-message:focus-within .user-message-actions { opacity: 1; transform: none; pointer-events: auto; }
 .workspace-shell #chatBox .user-message { margin-bottom: 30px !important; }
-.workspace-shell #chatBox .user-message > .message-meta { display: none; }
-.workspace-shell #chatBox .bot-message > .message-meta { margin-top: 6px; opacity: .7; }
 .workspace-shell .ws-sidebar-row[data-workspace-active="true"] .ws-row-open { color: var(--gx-text); font-weight: 500; }
 
 /* Stop generating: replaces send while a response streams. */
