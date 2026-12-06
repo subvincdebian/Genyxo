@@ -364,6 +364,21 @@
     "uv_very_high": "Muy alto",
     "uv_extreme": "Extremo"
   },
+  "market": {
+    "day": "24 horas",
+    "month": "30 días",
+    "as_of": "A fecha de"
+  },
+  "time": {
+    "title": "Reloj mundial",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "yesterday": "Ayer",
+    "same": "misma hora",
+    "hours": "h",
+    "day": "Día",
+    "night": "Noche"
+  },
   "chat": {
     "meta_title": "Sala de chat - Genyxo",
     "meta_description": "Interactúa con múltiples IAs usando Genyxo AI. Obtén ayuda con codificación, escritura y análisis de datos en tiempo real.",
@@ -402,7 +417,8 @@
     "alternative_answer": "Respuesta alternativa",
     "still_answering": "La IA sigue respondiendo",
     "retry": "Reintentar",
-    "edit": "Editar"
+    "edit": "Editar",
+    "outline": "Contenido"
   },
   "notifications": {
     "meta_title": "Notificaciones - Genyxo",

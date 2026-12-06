@@ -61,6 +61,13 @@
   letter-spacing: -0.018em;
   text-wrap: balance;
 }
+#chatBox .bot-message .bot-message-text > :is(h1, h2, h3) {
+  /* Jumps from the outline leave a little air above the heading. */
+  scroll-margin-top: 16px;
+}
+#chatBox .bot-message .bot-message-text > :is(h1, h2, h3):focus {
+  outline: none;
+}
 #chatBox .bot-message .bot-message-text > h1 {
   font-size: 1.375em;
 }

@@ -1,7 +1,12 @@
 import { publicGet } from "./public-fetch";
 import { deepResearch, parseQueries, pickPages } from "./deep-research";
 import { runMemoryTool } from "./memory-tools";
-import { describeWebFences, runWebTool, sourcesFence } from "./web-tools";
+import {
+  describeWebFences,
+  runWebTool,
+  sourcesFence,
+  type Source,
+} from "./web-tools";
 import {
   htmlToText,
   isPrivateAddress,
@@ -84,7 +89,7 @@ describe("web tools", () => {
         text: "Released.",
       }),
     } as any;
-    const sources: { title: string; url: string }[] = [];
+    const sources: Source[] = [];
     const output = await runWebTool(
       service,
       "genyxo_read_page",
@@ -95,11 +100,57 @@ describe("web tools", () => {
       expect.objectContaining({ title: "Next.js 16", text: "Released." }),
     );
     expect(sources).toEqual([
-      { title: "Next.js 16", url: "https://nextjs.org/blog/next-16" },
+      {
+        title: "Next.js 16",
+        url: "https://nextjs.org/blog/next-16",
+        snippet: "Released.",
+        read: true,
+        n: 1,
+      },
     ]);
     expect(describeWebFences(`Done.${sourcesFence(sources)}`)).toBe(
       "Done.\n\n[Sources: https://nextjs.org/blog/next-16]\n",
     );
+  });
+
+  it("numbers sources once across searches and lists only what the answer used", async () => {
+    const service = {
+      search: jest
+        .fn()
+        .mockResolvedValueOnce([
+          { title: "A", url: "https://a.test/1", snippet: "first" },
+          { title: "B", url: "https://b.test/2", snippet: "second" },
+        ])
+        .mockResolvedValueOnce([
+          { title: "B", url: "https://b.test/2", snippet: "second" },
+          { title: "C", url: "https://c.test/3", snippet: "third" },
+        ]),
+    } as any;
+    const sources: Source[] = [];
+    const numbers = async (query: string) =>
+      (
+        (await runWebTool(
+          service,
+          "genyxo_web_search",
+          { query },
+          sources,
+        )) as {
+          results: { n: number }[];
+        }
+      ).results.map((result) => result.n);
+    expect(await numbers("x")).toEqual([1, 2]);
+    // A page found again keeps its number; a new one gets the next.
+    expect(await numbers("y")).toEqual([2, 3]);
+
+    const card = sourcesFence(
+      sources,
+      "Fact [3](https://c.test/3), and [1](https://a.test/1).",
+    );
+    const shown = JSON.parse(/```genyxo-sources\n(.*)\n```/.exec(card)![1])
+      .sources as Source[];
+    expect(shown.map((source) => source.n)).toEqual([1, 3]);
+    expect(shown[0]).toMatchObject({ title: "A", snippet: "first" });
+    expect(sourcesFence(sources, "No citations at all.")).toBe("");
   });
 });
 

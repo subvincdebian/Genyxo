@@ -478,6 +478,9 @@ export class MapsService {
         .filter(Boolean)
         .join(", "),
       name: String(match.name || name),
+      country: String(match.country || ""),
+      /** IANA time zone of the place, e.g. "Asia/Tokyo". */
+      timezone: String(match.timezone || ""),
     };
   }
 

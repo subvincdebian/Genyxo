@@ -1497,7 +1497,7 @@ export default function initialize(scope, context) {
       createMapCard(pre, rawCode);
       return;
     }
-    const rich = /(?:^|\s)language-genyxo-(sources|memory|task|weather|code)(?:\s|$)/.exec(codeEl?.className || "");
+    const rich = /(?:^|\s)language-genyxo-(sources|memory|task|weather|code|market|time)(?:\s|$)/.exec(codeEl?.className || "");
     if (rich) {
       createRichCard(pre, rawCode, rich[1]);
       return;

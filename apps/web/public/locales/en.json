@@ -346,6 +346,21 @@
     "uv_very_high": "Very high",
     "uv_extreme": "Extreme"
   },
+  "market": {
+    "day": "24 hours",
+    "month": "30 days",
+    "as_of": "As of"
+  },
+  "time": {
+    "title": "World clock",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "same": "same time",
+    "hours": "h",
+    "day": "Day",
+    "night": "Night"
+  },
   "chat": {
     "meta_title": "Chat Room - Genyxo",
     "meta_description": "Interact with multiple AIs using Genyxo AI. Get help with coding, writing, and data analysis in real time.",
@@ -384,7 +399,8 @@
     "alternative_answer": "Alternative answer",
     "still_answering": "AI is still answering",
     "retry": "Retry",
-    "edit": "Edit"
+    "edit": "Edit",
+    "outline": "Contents"
   },
   "notifications": {
     "meta_title": "Notifications - Genyxo",

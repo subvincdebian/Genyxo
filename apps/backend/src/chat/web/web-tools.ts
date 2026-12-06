@@ -58,13 +58,28 @@ export const webOpenAiTools = () =>
     function: { name, description, parameters },
   }));
 
+/** How answers cite: the source's number as a link right after the claim. */
+const CITE =
+  "Cite each fact taken from a source right after its sentence with the source's number n as a Markdown link, like [1](https://example.com/page), or [2](url)[4](url) for several. Use only the n and url the tools gave you; never invent sources or numbers.";
+
 export function webPrompt(forced: boolean) {
   return forced
-    ? "Web search is on for this message: call genyxo_web_search first (several focused queries if needed), read the most relevant pages with genyxo_read_page, and answer from them. Cite sources inline as Markdown links [title](url). Do not invent sources."
-    : "You can search the web (genyxo_web_search) and read pages (genyxo_read_page). Use them only when the question needs current, local or niche facts you are not sure of, then cite the pages inline as Markdown links [title](url).";
+    ? `Web search is on for this message: call genyxo_web_search first (several focused queries if needed), read the most relevant pages with genyxo_read_page, and answer from them. ${CITE}`
+    : `You can search the web (genyxo_web_search) and read pages (genyxo_read_page). Use them only when the question needs current, local or niche facts you are not sure of. ${CITE}`;
 }
 
-export type Source = { title: string; url: string };
+/**
+ * A page the answer may cite. `n` is its number across the whole answer
+ * (search results and pages read share one numbering); `read` marks pages
+ * the model opened, which are listed even when not cited.
+ */
+export type Source = {
+  title: string;
+  url: string;
+  snippet?: string;
+  n?: number;
+  read?: boolean;
+};
 const hostOf = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -87,8 +102,19 @@ export async function runWebTool(
   sources: Source[],
   language?: string,
 ) {
-  const add = (source: Source) => {
-    if (!sources.some((item) => item.url === source.url)) sources.push(source);
+  /** Registers a page once and returns its number. */
+  const add = (source: Omit<Source, "n">) => {
+    const known = sources.find((item) => item.url === source.url);
+    if (known) {
+      if (source.read) known.read = true;
+      if (!known.title && source.title) known.title = source.title;
+      if (!known.snippet && source.snippet) known.snippet = source.snippet;
+      known.n ??= sources.filter((item) => item.n).length + 1;
+      return known.n;
+    }
+    const n = sources.filter((item) => item.n).length + 1;
+    sources.push({ ...source, n });
+    return n;
   };
   try {
     if (name === "genyxo_web_search") {
@@ -97,8 +123,12 @@ export async function runWebTool(
       const results = await service.search(query, 6, language);
       return results.length
         ? {
-            results: results.map((result: WebResult, index) => ({
-              n: index + 1,
+            results: results.map((result: WebResult) => ({
+              n: add({
+                title: result.title,
+                url: result.url,
+                snippet: result.snippet.slice(0, 280),
+              }),
               ...result,
             })),
           }
@@ -106,8 +136,13 @@ export async function runWebTool(
     }
     if (name === "genyxo_read_page") {
       const page = await service.read(String(args.url || ""));
-      add({ title: page.title, url: page.url });
-      return { title: page.title, url: page.url, text: page.text };
+      const n = add({
+        title: page.title,
+        url: page.url,
+        snippet: page.text.replace(/\s+/g, " ").slice(0, 280),
+        read: true,
+      });
+      return { n, title: page.title, url: page.url, text: page.text };
     }
     return { error: "Unknown web tool" };
   } catch (error: any) {
@@ -120,9 +155,18 @@ export async function runWebTool(
   }
 }
 
-/** The Sources card under an answer. */
-export const sourcesFence = (sources: Source[]) =>
-  `\n\n\`\`\`genyxo-sources\n${JSON.stringify({ sources: sources.slice(0, 20) })}\n\`\`\`\n`;
+/**
+ * The Sources card under an answer: the pages it cites, the pages it read,
+ * and any source without a number (deep research), in citation order.
+ */
+export function sourcesFence(sources: Source[], answer = "") {
+  const shown = sources
+    .filter((source) => !source.n || source.read || answer.includes(source.url))
+    .sort((a, b) => (a.n ?? 999) - (b.n ?? 999))
+    .slice(0, 20);
+  if (!shown.length) return "";
+  return `\n\n\`\`\`genyxo-sources\n${JSON.stringify({ sources: shown })}\n\`\`\`\n`;
+}
 
 const FENCE = /```genyxo-(sources|memory)\n(\{.*\})\n```/g;
 /** Later turns see one line instead of the cards' data. */

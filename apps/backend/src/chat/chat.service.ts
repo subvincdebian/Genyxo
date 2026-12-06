@@ -170,6 +170,16 @@ import {
   weatherGeminiDeclarations,
   weatherOpenAiTools,
 } from "./weather/weather-tools";
+import { LiveDataService } from "./live-data/live-data.service";
+import {
+  LIVE_DATA_PROMPT,
+  isLiveDataTool,
+  liveDataActivity,
+  liveDataGeminiDeclarations,
+  liveDataOpenAiTools,
+  runLiveDataTool,
+  describeLiveDataFences,
+} from "./live-data/live-data-tools";
 
 /** Model ↔ plugin round trips allowed in one reply. */
 const MAX_TOOL_STEPS = 10;
@@ -292,6 +302,7 @@ export class ChatService {
     @Optional() private integrationTools?: IntegrationToolsService,
     @Optional() private mediaService?: MediaService,
     @Optional() private mapsService?: MapsService,
+    @Optional() private liveData?: LiveDataService,
     @Optional() private webSearch?: WebSearchService,
     // Scheduled tasks run through this service, so the two refer to each other.
     @Optional()
@@ -1835,6 +1846,15 @@ export class ChatService {
         ?.getPreferences(userId)
         .then((preferences) => String(preferences.timezone || "UTC"))
         .catch(() => "UTC");
+      // Exchange rates, crypto prices and world time, with cards.
+      const liveData =
+        this.liveData && this.mapsService && !turnOptions.voice
+          ? {
+              language:
+                turnOptions.language || turnOptions.locales?.[0]?.split("-")[0],
+              timezone,
+            }
+          : null;
       const tasks =
         Boolean(this.scheduled) &&
         !turnOptions.voice &&
@@ -1870,6 +1890,7 @@ export class ChatService {
         media.length > 0 ||
         Boolean(mapsContext) ||
         Boolean(weather) ||
+        Boolean(liveData) ||
         web ||
         memory ||
         tasks ||
@@ -1885,6 +1906,7 @@ export class ChatService {
         media.length ? MEDIA_PROMPT : "",
         mapsContext ? mapsPrompt(mapsContext) : "",
         weather ? WEATHER_PROMPT : "",
+        liveData ? LIVE_DATA_PROMPT : "",
         web ? webPrompt(turnOptions.mode === "search") : "",
         memory ? MEMORY_PROMPT : "",
         recall ? RECALL_PROMPT : "",
@@ -1928,6 +1950,21 @@ export class ChatService {
         turnProgress++;
         const input =
           args && typeof args === "object" ? (args as Record<string, any>) : {};
+        if (liveData && isLiveDataTool(name)) {
+          const step = liveDataActivity(name);
+          toolSteps.push(step);
+          res.write(
+            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
+          );
+          const found = await runLiveDataTool(
+            { data: this.liveData!, maps: this.mapsService! },
+            name,
+            input,
+            liveData,
+          );
+          if (found.markdown) await emit(found.markdown);
+          return found.output;
+        }
         if (weather && isWeatherTool(name)) {
           toolSteps.push(WEATHER_ACTIVITY);
           res.write(
@@ -2256,6 +2293,7 @@ export class ChatService {
                               ...mediaGeminiDeclarations(media),
                               ...(mapsContext ? mapsGeminiDeclarations() : []),
                               ...(weather ? weatherGeminiDeclarations() : []),
+                              ...(liveData ? liveDataGeminiDeclarations() : []),
                               ...(web ? webGeminiDeclarations() : []),
                               ...(memory ? memoryGeminiDeclarations() : []),
                               ...(recall ? recallGeminiDeclarations() : []),
@@ -2306,8 +2344,10 @@ export class ChatService {
                         ? describeTaskFences(
                             describeWebFences(
                               describeMapFences(
-                                describeMediaFences(
-                                  describeActionFences(m.content),
+                                describeLiveDataFences(
+                                  describeMediaFences(
+                                    describeActionFences(m.content),
+                                  ),
                                 ),
                               ),
                             ),
@@ -2407,8 +2447,10 @@ export class ChatService {
                   content: describeTaskFences(
                     describeWebFences(
                       describeMapFences(
-                        describeMediaFences(
-                          describeActionFences(m.content || " "),
+                        describeLiveDataFences(
+                          describeMediaFences(
+                            describeActionFences(m.content || " "),
+                          ),
                         ),
                       ),
                     ),
@@ -2483,6 +2525,7 @@ export class ChatService {
                     ...mediaOpenAiTools(media),
                     ...(mapsContext ? mapsOpenAiTools() : []),
                     ...(weather ? weatherOpenAiTools() : []),
+                    ...(liveData ? liveDataOpenAiTools() : []),
                     ...(web ? webOpenAiTools() : []),
                     ...(memory ? memoryOpenAiTools() : []),
                     ...(recall ? recallOpenAiTools() : []),
@@ -2662,8 +2705,10 @@ export class ChatService {
       }
 
       // Pages the answer used, as a Sources card under it.
-      if (fullReply.trim() && webSources.length)
-        await emit(sourcesFence(webSources));
+      const sourcesCard = fullReply.trim()
+        ? sourcesFence(webSources, fullReply)
+        : "";
+      if (sourcesCard) await emit(sourcesCard);
 
       if (!fullReply.trim()) {
         await this.workspaceService?.failRequest(userId, clientRequestId);

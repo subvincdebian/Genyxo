@@ -5,8 +5,11 @@ import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { TaskCard } from "./TaskPanel";
 import { CodeRunCard, type CodeRunData } from "./intelligence/CodeRun";
 import { WeatherCard, type WeatherData } from "./WeatherCard";
+import { CitationPreview, type CitedSource } from "./CitationPreview";
+import { MarketCard, type MarketData } from "./MarketCard";
+import { WorldTimeCard, type WorldTimeData } from "./WorldTimeCard";
 
-type Source = { title: string; url: string };
+type Source = CitedSource;
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
 /** "en.cppreference.com" → "cppreference", the way ChatGPT names a citation. */
 const siteName = (url: string) => {
@@ -26,24 +29,27 @@ function Favicon({ url, size = 16 }: { url: string; size?: number }) {
 /**
  * The pages an answer used, like ChatGPT's Sources button: overlapping site
  * icons that open into a list. Numbered links in the answer ([1](url)) become
- * small pills with the site's name.
+ * small pills with the site's name that preview the page on hover or focus.
  */
 function SourcesCard({ sources, element }: { sources: Source[]; element: HTMLElement }) {
   const [open, setOpen] = useState(false);
+  const message = (element.closest(".message-content") as HTMLElement | null) || element.parentElement;
   useEffect(() => {
-    const message = element.closest(".message-content") || element.parentElement;
     message?.querySelectorAll<HTMLAnchorElement>("a[href^='http']").forEach((link) => {
       if (link.classList.contains("gx-cite") || !/^\[?\d{1,2}\]?$/.test(link.textContent?.trim() || "")) return;
       link.classList.add("gx-cite");
       link.dataset.index = link.textContent!.replace(/\D/g, "");
       link.textContent = siteName(link.href);
-      link.title = sources.find((source) => source.url === link.href)?.title || hostOf(link.href);
+      // The preview card shows the details; screen readers get the same in the name.
+      const title = sources.find((source) => source.url === link.href)?.title;
+      link.setAttribute("aria-label", `${siteName(link.href)}${title ? `: ${title}` : ""}`);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
     });
-  }, [element, sources]);
+  }, [message, sources]);
   const shown = sources.slice(0, 3);
   return <div className="gx-src">
+    <CitationPreview scope={message} sources={sources} />
     <button type="button" className="gx-src-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
       <span className="gx-src-stack" aria-hidden="true">{shown.map((source) => <Favicon key={source.url} url={source.url} size={18} />)}</span>
       <span>Sources</span>
@@ -79,6 +85,8 @@ function renderCard({ kind, element, data }: Card) {
   if (kind === "task" && Number.isFinite(data.id)) return <TaskCard id={Number(data.id)} title={String(data.title || "")} />;
   if (kind === "weather" && Number.isFinite(data.temperature) && Array.isArray(data.hours)) return <WeatherCard data={data as WeatherData} />;
   if (kind === "code" && typeof (data as unknown as CodeRunData).code === "string") return <CodeRunCard data={data as unknown as CodeRunData} />;
+  if (kind === "market" && Number.isFinite((data as unknown as MarketData).rate)) return <MarketCard data={data as unknown as MarketData} />;
+  if (kind === "time" && Array.isArray((data as unknown as WorldTimeData).places)) return <WorldTimeCard data={data as unknown as WorldTimeData} />;
   return null;
 }
 

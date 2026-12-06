@@ -364,6 +364,21 @@
     "uv_very_high": "Sehr hoch",
     "uv_extreme": "Extrem"
   },
+  "market": {
+    "day": "24 Stunden",
+    "month": "30 Tage",
+    "as_of": "Stand"
+  },
+  "time": {
+    "title": "Weltuhr",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "yesterday": "Gestern",
+    "same": "gleiche Zeit",
+    "hours": "Std.",
+    "day": "Tag",
+    "night": "Nacht"
+  },
   "chat": {
     "meta_title": "Chatraum - Genyxo",
     "meta_description": "Interagieren Sie mit mehreren KIs mithilfe von Genyxo AI. Holen Sie sich in Echtzeit Hilfe bei Codierung, Schreiben und Datenanalyse.",
@@ -402,7 +417,8 @@
     "alternative_answer": "Alternative Antwort",
     "still_answering": "Die KI antwortet noch",
     "retry": "Erneut versuchen",
-    "edit": "Bearbeiten"
+    "edit": "Bearbeiten",
+    "outline": "Inhalt"
   },
   "notifications": {
     "meta_title": "Benachrichtigungen - Genyxo",

@@ -2,6 +2,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { messageList, type AnswerMenuAction, type AssistantRow } from "../model/message-list";
+import { AnswerOutline } from "./AnswerOutline";
 
 const MENU: { action: AnswerMenuAction; icon: string; key: string; label: string }[] = [
   { action: "canvas", icon: "fas fa-up-right-from-square", key: "chat.answer_canvas", label: "Open in canvas" },
@@ -97,6 +98,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 }) {
   const { t } = useLanguage();
   const handlers = () => messageList.assistantHandlers;
+  const content = useRef<HTMLDivElement>(null);
   const failed = row.status === "failed";
   const pending = row.status === "pending";
   const className = [
@@ -124,11 +126,12 @@ export const AssistantMessage = memo(function AssistantMessage({
       data-activity={row.activity ?? undefined}
       data-rated={row.rated ? "true" : undefined}
     >
+      <AnswerOutline content={content} ready={row.status === "idle"} />
       {row.alternativeTo && <span className="variant-label">{t("chat.alternative_answer", "Alternative answer")}</span>}
       {row.slots.route && <div className="gx-route-slot" />}
       {row.slots.plan && <div className="gx-plan-slot" />}
       {/* Filled by the controller (markdown, code blocks, cards). */}
-      <div className="message-content" hidden={failed || pending} />
+      <div ref={content} className="message-content" hidden={failed || pending} />
       {pending && (
         <div className="message-content">
           <div className="chat-loader" aria-label={t("chat.still_answering", "AI is still answering")}></div>
