@@ -8,6 +8,7 @@
 // rendered markdown inside its .message-content still comes from the
 // controller. Task runs are still built by the controller inside a row
 // element React creates and owns ("legacy" rows).
+import { flushSync } from "react-dom";
 
 export type HistoryState = "more" | "loading" | "start";
 
@@ -86,10 +87,11 @@ export type AssistantMessageHandlers = {
   edit(rowKey: string): void;
 };
 
-type Snapshot = { rows: readonly MessageRow[]; history: HistoryState; latestKey: string | null };
+type Snapshot = { rows: readonly MessageRow[]; history: HistoryState; latestKey: string | null; epoch: number };
 
 class MessageListStore {
-  private snapshot: Snapshot = { rows: [], history: "start", latestKey: null };
+  private snapshot: Snapshot = { rows: [], history: "start", latestKey: null, epoch: 0 };
+  private committedEpoch = -1;
   private readonly listeners = new Set<() => void>();
   private readonly elements = new Map<string, HTMLElement>();
   private readonly keys = new WeakMap<HTMLElement, string>();
@@ -101,6 +103,26 @@ class MessageListStore {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+
+  /** Called by the list as it commits, with the epoch it rendered. */
+  committed(epoch: number) {
+    this.committedEpoch = epoch;
+  }
+
+  /**
+   * Resolves once React commits the list synchronously again. Rows are added
+   * with flushSync and used at once, but while the page is still starting (the
+   * list not yet mounted, or React holding a commit under load) a flush can
+   * render nothing. Callers that add many rows wait here first.
+   */
+  async committable(timeoutMs = 4000) {
+    const until = performance.now() + timeoutMs;
+    for (;;) {
+      flushSync(() => this.set({ epoch: this.snapshot.epoch + 1 }));
+      if (this.committedEpoch === this.snapshot.epoch || performance.now() > until) return;
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+  }
 
   getSnapshot = () => this.snapshot;
 
@@ -151,12 +173,19 @@ class MessageListStore {
     if (history !== this.snapshot.history) this.set({ history });
   }
 
-  /** Called by React as row elements mount and unmount. */
-  register(key: string, element: HTMLElement | null) {
-    if (element) {
-      this.elements.set(key, element);
-      this.keys.set(element, key);
-    } else this.elements.delete(key);
+  /** Called by React as a row element mounts. */
+  register(key: string, element: HTMLElement) {
+    this.elements.set(key, element);
+    this.keys.set(element, key);
+  }
+
+  /**
+   * Called as a row element unmounts. Only that element is forgotten: when the
+   * chat page remounts (a route change), the old list can let go of a row after
+   * the new list has already mounted the same row.
+   */
+  unregister(key: string, element: HTMLElement) {
+    if (this.elements.get(key) === element) this.elements.delete(key);
   }
 
   element(key: string) {

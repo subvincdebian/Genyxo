@@ -206,6 +206,154 @@
   white-space: break-spaces;
 }
 
+/* ---------- Formulas (KaTeX) ---------- */
+#chatBox .bot-message .gx-math-inline .katex {
+  font-size: 1.07em;
+}
+/* A display formula: centred, scrolls sideways when wider than the answer. */
+#chatBox .bot-message .gx-math-block {
+  position: relative;
+  display: block;
+  margin: 0.55em 0;
+}
+#chatBox .bot-message .bot-message-text > .gx-math-block {
+  margin-block: calc(var(--gx-answer-gap) * 0.85);
+}
+#chatBox .bot-message .bot-message-text > .gx-math-block + .gx-math-block {
+  margin-top: calc(var(--gx-answer-gap) * 0.35);
+}
+#chatBox .bot-message .gx-math-scroll {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.4em 2.25rem;
+  border-radius: 10px;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+#chatBox .bot-message .gx-math-scroll:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
+#chatBox .bot-message .gx-math-scroll .katex-display {
+  margin: 0;
+}
+#chatBox .bot-message .gx-math-scroll .katex-display > .katex {
+  font-size: 1.12em;
+}
+/* Fades the edge that has more formula past it. */
+@property --gx-math-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --gx-math-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes gx-math-edge {
+  from {
+    --gx-math-fade-start: 0px;
+    --gx-math-fade-end: 28px;
+  }
+  8%,
+  92% {
+    --gx-math-fade-start: 28px;
+    --gx-math-fade-end: 28px;
+  }
+  to {
+    --gx-math-fade-start: 28px;
+    --gx-math-fade-end: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  #chatBox .bot-message .gx-math-scroll {
+    animation: gx-math-edge linear both;
+    animation-timeline: scroll(self inline);
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--gx-math-fade-start),
+      #000 calc(100% - var(--gx-math-fade-end)),
+      transparent
+    );
+  }
+}
+#chatBox .bot-message .gx-math-copy {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gx-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+#chatBox .bot-message .gx-math-block:is(:hover, :focus-within) .gx-math-copy,
+#chatBox .bot-message .gx-math-copy.is-copied {
+  opacity: 1;
+}
+#chatBox .bot-message .gx-math-copy:hover {
+  border-color: var(--gx-border);
+  background: var(--gx-answer-inline-bg);
+  color: var(--gx-text);
+}
+#chatBox .bot-message .gx-math-copy.is-copied {
+  color: var(--gx-accent);
+}
+@media (hover: none) {
+  #chatBox .bot-message .gx-math-copy {
+    opacity: 0.7;
+  }
+}
+/* LaTeX that could not be read shows as written, marked as such. */
+#chatBox .bot-message .gx-math-error {
+  padding: 0.12em 0.38em;
+  border: 1px dashed color-mix(in srgb, #e5a50a 55%, var(--gx-border));
+  border-radius: 6px;
+  background: var(--gx-answer-inline-bg);
+  color: var(--gx-text);
+  font-family: var(--gx-answer-mono);
+  font-size: 0.86em;
+  white-space: pre-wrap;
+  cursor: help;
+}
+#chatBox .bot-message .gx-math-block .gx-math-error {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.6em 0.9em;
+  overflow-x: auto;
+}
+/* A formula still being written, or shown while KaTeX loads. */
+#chatBox .bot-message .gx-math-inline.is-loading code {
+  color: var(--gx-muted);
+  font-family: var(--gx-answer-mono);
+  font-size: 0.86em;
+}
+#chatBox .bot-message .gx-math-block:is(.is-pending, .is-loading) code {
+  display: block;
+  padding: 0.5em 2.25rem;
+  color: var(--gx-muted);
+  font-family: var(--gx-answer-mono);
+  font-size: 0.86em;
+  text-align: center;
+  white-space: pre-wrap;
+  opacity: 0.75;
+}
+
 /* ---------- Code blocks ---------- */
 #chatBox .bot-message .ai-code-block,
 .file-code-preview .ai-code-block {

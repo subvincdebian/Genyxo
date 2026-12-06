@@ -56,6 +56,7 @@ const routeStylesheets = {
   "src/fsd/widgets/chat/ui/intelligence/intelligence.css": workspace,
   "src/fsd/widgets/maps/ui/maps.css": workspace,
   "node_modules/maplibre-gl/dist/maplibre-gl.css": workspace,
+  "node_modules/katex/dist/katex.min.css": workspace,
   "src/fsd/widgets/workspace/ui/WorkspaceSidebar.css": workspace,
 };
 

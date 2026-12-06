@@ -117,8 +117,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <div
       ref={(element) => {
+        if (!element) return;
         messageList.register(row.key, element);
-        return () => messageList.register(row.key, null);
+        return () => messageList.unregister(row.key, element);
       }}
       className={className}
       data-message-id={row.messageId ?? undefined}

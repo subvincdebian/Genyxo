@@ -1,11 +1,11 @@
 "use client";
-import { memo, useMemo, useSyncExternalStore } from "react";
+import { memo, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { messageList, type MessageRow } from "../model/message-list";
 import { AssistantMessage } from "./AssistantMessage";
 import { UserMessage } from "./UserMessage";
 
-const EMPTY = { rows: [] as readonly MessageRow[], history: "start" as const, latestKey: null };
+const EMPTY = { rows: [] as readonly MessageRow[], history: "start" as const, latestKey: null, epoch: -1 };
 
 /**
  * A row whose content the chat controller still builds (task runs). React owns the element and its place in the list; it renders
@@ -15,8 +15,9 @@ const ControllerMessage = memo(function ControllerMessage({ rowKey }: { rowKey: 
   return (
     <div
       ref={(element) => {
+        if (!element) return;
         messageList.register(rowKey, element);
-        return () => messageList.register(rowKey, null);
+        return () => messageList.unregister(rowKey, element);
       }}
     />
   );
@@ -29,7 +30,9 @@ const ControllerMessage = memo(function ControllerMessage({ rowKey }: { rowKey: 
  */
 export function MessageList() {
   const { t } = useLanguage();
-  const { rows, history, latestKey } = useSyncExternalStore(messageList.subscribe, messageList.getSnapshot, () => EMPTY);
+  const { rows, history, latestKey, epoch } = useSyncExternalStore(messageList.subscribe, messageList.getSnapshot, () => EMPTY);
+  // Tells the controller which state is on screen (see messageList.committable).
+  useLayoutEffect(() => messageList.committed(epoch), [epoch]);
   // Answers sharing an original (the original and its alternatives) can be compared.
   const groups = useMemo(() => {
     const sizes = new Map<string, number>();

@@ -27,8 +27,9 @@ export const UserMessage = memo(function UserMessage({ row }: { row: UserRow }) 
   return (
     <div
       ref={(element) => {
+        if (!element) return;
         messageList.register(row.key, element);
-        return () => messageList.register(row.key, null);
+        return () => messageList.unregister(row.key, element);
       }}
       className={["message", "user-message", row.modelClass, row.restored ? "is-restored" : ""].filter(Boolean).join(" ")}
       data-message-id={row.messageId ?? undefined}

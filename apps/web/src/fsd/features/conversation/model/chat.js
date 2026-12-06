@@ -7,6 +7,7 @@ import { chatKeyFromPath, chatPath, isChatPath, rememberChatKeys, resolveChatKey
 import { flushSync } from "react-dom";
 import { FIRST_PAINT, FRAME_BUDGET_MS, HISTORY_PAGE, SLICE, displayOrder, keepingView, yieldToMain } from "./message-window";
 import { messageList } from "./message-list";
+import { extractMath, loadMath, restoreMath, upgradeMath } from "./math";
 export default function initialize(scope, context) {
   let currentChatId = null;
   let conversations = [];
@@ -1639,11 +1640,14 @@ export default function initialize(scope, context) {
       ? closeOpenMarkdownCodeFence(markdown || "")
       : markdown || "";
     const normalizedMarkdown = markFileFences(normalizeBotMarkdown(sourceMarkdown));
-    const parsed = DOMPurify.sanitize(marked.parse(normalizedMarkdown));
+    const math = extractMath(normalizedMarkdown, { streaming: options.streaming });
+    const parsed = restoreMath(DOMPurify.sanitize(marked.parse(math.text)), math.segments);
     element.innerHTML = scope.sanitizeHtml(
       parsed || `<pre><code>${escapeHtml(markdown || "")}</code></pre>`,
     );
     enhanceCodeBlocks(element, inferCodeLanguageFromText(markdown || ""));
+    if (element.querySelector("[data-math-loading]"))
+      void loadMath().then(() => upgradeMath(element, scope.sanitizeHtml), () => {});
   }
   function createStreamingMarkdownRenderer(element, onRender) {
     let animationFrame = 0;
@@ -2154,7 +2158,8 @@ export default function initialize(scope, context) {
    * "new" settles back to the welcome screen. View Transitions morph the two
    * states; elsewhere the new content plays the same entrance on its own.
    */
-  function transitionChat(kind, update) {
+  async function transitionChat(kind, update) {
+    await messageList.committable();
     const root = scope.document.documentElement;
     if (reducedMotion() || scope.document.hidden) {
       update();
@@ -2238,6 +2243,7 @@ export default function initialize(scope, context) {
   async function drainOlderHistory(revision) {
     while (historyView.queue.length) {
       await yieldToMain();
+      await messageList.committable();
       if (revision !== historyView.revision) return;
       // Build from the newest queued message upwards, each one above the
       // last, until the frame budget is spent; then hand the frame back.
@@ -2324,7 +2330,10 @@ export default function initialize(scope, context) {
         // Instant: show what we have, then quietly bring in anything newer.
         await transitionChat(kind, () => renderHistory(id, cached));
         const fresh = await fetchHistory(id);
-        if (revision === chatViewRevision && historySignature(fresh) !== historySignature(cached) && !activeSendController) renderHistory(id, fresh);
+        if (revision === chatViewRevision && historySignature(fresh) !== historySignature(cached) && !activeSendController) {
+          await messageList.committable();
+          if (revision === chatViewRevision && !activeSendController) renderHistory(id, fresh);
+        }
       } else {
         // While it loads, the current chat recedes a little instead of freezing.
         if (DOM.chatBox && !DOM.chatBox.classList.contains("hidden") && !reducedMotion()) DOM.chatBox.classList.add("gx-chat-pending");
@@ -3404,6 +3413,33 @@ export default function initialize(scope, context) {
       e.preventDefault();
       startNewChat();
     };
+  }
+  // Formulas copy as the LaTeX they were written in: from their button, and
+  // when a selection of an answer includes them.
+  if (DOM.chatBox) {
+    scope.listen(DOM.chatBox, "click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest(".gx-math-copy") : null;
+      const tex = button?.closest(".gx-math-block")?.getAttribute("data-tex");
+      if (!button || !tex) return;
+      void navigator.clipboard?.writeText(tex).then(() => {
+        button.classList.add("is-copied");
+        button.setAttribute("aria-label", "Copied");
+        setTimeout(() => { button.classList.remove("is-copied"); button.setAttribute("aria-label", "Copy LaTeX"); }, 1400);
+      }, () => copyTextToClipboard(tex));
+    });
+    scope.listen(DOM.chatBox, "copy", (event) => {
+      const selection = scope.document.getSelection();
+      if (!selection || selection.isCollapsed || !event.clipboardData) return;
+      const fragment = selection.getRangeAt(0).cloneContents();
+      if (!fragment.querySelector("[data-tex]")) return;
+      fragment.querySelectorAll(".gx-math-inline[data-tex], .gx-math-block[data-tex]").forEach((node) => {
+        const tex = node.getAttribute("data-tex") || "";
+        const display = node.classList.contains("gx-math-block");
+        node.replaceWith(scope.document.createTextNode(display ? `\n$$\n${tex}\n$$\n` : `$${tex}$`));
+      });
+      event.clipboardData.setData("text/plain", fragment.textContent || "");
+      event.preventDefault();
+    });
   }
   const stopBtn = scope.document.getElementById("stopBtn");
   if (stopBtn) scope.listen(stopBtn, "click", stopGeneration);
