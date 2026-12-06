@@ -46,7 +46,8 @@
 #chatBox .bot-message .bot-message-text > * + * {
   margin-top: var(--gx-answer-gap);
 }
-#chatBox .bot-message .bot-message-text strong {
+/* Only the answer's own text; cards inside an answer set their own colours. */
+#chatBox .bot-message .bot-message-text > :is(p, ul, ol, blockquote, table, h1, h2, h3, h4, h5, h6) strong {
   color: var(--gx-text);
   font-weight: 650;
 }

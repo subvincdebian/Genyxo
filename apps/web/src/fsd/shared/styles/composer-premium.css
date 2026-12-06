@@ -393,26 +393,6 @@
 .gx-memory-footer button.is-danger-link:hover { background: rgba(255, 69, 58, .08); }
 
 /* ---------- Weather card (Apple Weather widget) ---------- */
-.gx-wx { --wx-a: #3d8bd9; --wx-b: #69aee8; width: min(440px, 100%); padding: 16px 18px 14px; border-radius: 22px; color: #fff; background: linear-gradient(170deg, var(--wx-a), var(--wx-b)); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); animation: gx-src-in 420ms var(--gx-spring) both; }
-.gx-wx[data-sky="cloud"] { --wx-a: #5b6b7d; --wx-b: #8796a8; }
-.gx-wx[data-sky="rain"] { --wx-a: #3f4d61; --wx-b: #66768c; }
-.gx-wx[data-sky="night"] { --wx-a: #0f1a33; --wx-b: #2a3a63; }
-#chatBox .gx-wx p { margin: 0; }
-.gx-wx-now { display: flex; justify-content: space-between; gap: 12px; }
-#chatBox .gx-wx-place { display: inline-flex; align-items: center; gap: 5px; font: 600 15px/1.2 var(--gx-font); }
-#chatBox .gx-wx-temp { font: 300 52px/1 var(--gx-display); letter-spacing: -.03em; }
-.gx-wx-side { display: grid; justify-items: end; align-content: start; gap: 3px; font: 600 13px/1.2 var(--gx-font); }
-.gx-wx-side svg { margin-bottom: 2px; }
-#chatBox .gx-wx-hours { display: flex; gap: 4px; margin: 14px 0 0; padding: 12px 0 0; overflow-x: auto; border-top: 1px solid rgba(255, 255, 255, .22); list-style: none; scrollbar-width: none; }
-#chatBox .gx-wx-hours li { display: grid; flex: 1 0 44px; justify-items: center; gap: 6px; margin: 0; font: 600 12.5px/1 var(--gx-font); }
-#chatBox .gx-wx-hours li::marker { content: none; }
-.gx-wx-hours span { opacity: .85; }
-.gx-wx-hours small { margin-top: -3px; color: #9fd8ff; font-size: 10.5px; }
-.gx-wx-hours strong { font-size: 14px; }
-.gx-wx-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font: 500 12px/1.3 var(--gx-font); opacity: .82; }
-.gx-wx-icon .gx-wx-sun { color: #ffd60a; }
-.gx-wx-icon .gx-wx-moon { color: #e8edff; }
-.gx-wx-icon .gx-wx-rain { color: #8fd3ff; }
 
 /* ---------- Scheduled tasks: chat card, run header, side panel ---------- */
 .gx-task-card { display: flex; align-items: center; gap: 14px; width: min(560px, 100%); padding: 12px 12px 12px 12px; border: 1px solid var(--gx-border); border-radius: 20px; background: var(--gx-surface-2); animation: gx-src-in 380ms var(--gx-spring) both; }
@@ -569,7 +549,7 @@
 .gx-sched-rows > li.is-loading .gx-sched-copy span { display: block; width: 50%; height: 12px; border-radius: 6px; }
 .gx-sched-rows > li.is-loading .gx-sched-copy span + span { width: 70%; }
 @media (max-width: 560px) { .gx-sched { padding-top: 20px; } .gx-sched-head h1 { font-size: 26px; } }
-@media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-wx, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { .gx-mode-chip, .gx-think-steps li, .gx-src-list, .gx-memory-pill, .gx-memory-list li { animation: none !important; } }
 /* The streaming dot belongs to text, not to the progress list or the orb. */
 .workspace-shell #chatBox .bot-message.streaming .message-text > .gx-think-steps::after, .workspace-shell #chatBox .bot-message.streaming .message-text > .gx-think-loader::after { content: none; display: none; }

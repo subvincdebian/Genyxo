@@ -53,25 +53,6 @@ const TOOLS: MapsTool[] = [
       required: ["toLat", "toLng", "mode"],
     },
   },
-  {
-    name: "genyxo_weather",
-    label: "Checking the weather",
-    description:
-      "Current weather and today's forecast (hourly temperature and rain chance, high/low, sunrise/sunset) at the user's location or at given coordinates. The user sees a weather card.",
-    parameters: {
-      type: "object",
-      properties: {
-        lat: {
-          type: "number",
-          description: "Latitude; omit for the user's location",
-        },
-        lng: {
-          type: "number",
-          description: "Longitude; omit for the user's location",
-        },
-      },
-    },
-  },
 ];
 
 export const isMapsTool = (name: string) =>
@@ -99,7 +80,7 @@ export function mapsPrompt(context: MapsContext) {
   const { lat, lng, accuracy } = context.origin;
   return [
     `The user shared their current location: ${lat.toFixed(5)}, ${lng.toFixed(5)}${accuracy ? ` (±${Math.round(accuracy)} m)` : ""}.`,
-    "For anything about nearby places, distances, opening hours or how to get somewhere, call genyxo_maps_search and genyxo_maps_route instead of guessing, and never invent places or addresses. For the weather call genyxo_weather.",
+    "For anything about nearby places, distances, opening hours or how to get somewhere, call genyxo_maps_search and genyxo_maps_route instead of guessing, and never invent places or addresses.",
     "Routes have no live traffic data: give the usual travel time and say it is without live traffic.",
     "The map with the pins or the route appears to the user automatically: do not paste coordinates, map links or markdown for it.",
     "Answer briefly in the user's language: the best few options with distance and time, and whether they are open if hours are known. For public transport, name the nearby stops you found and the walk to them; you have no live timetables.",
@@ -213,17 +194,6 @@ export async function runMapsTool(
         },
       };
     }
-    if (name === "genyxo_weather") {
-      const point =
-        Number.isFinite(number(args.lat)) && Number.isFinite(number(args.lng))
-          ? { lat: number(args.lat), lng: number(args.lng) }
-          : origin;
-      const weather = await service.weather(point, context.language);
-      return {
-        markdown: `\n\n\`\`\`genyxo-weather\n${JSON.stringify(weather)}\n\`\`\`\n\n`,
-        output: { ...weather, hours: weather.hours.slice(0, 8) },
-      };
-    }
     return { output: { error: "Unknown map tool" } };
   } catch (error: any) {
     return {
@@ -245,7 +215,8 @@ export function describeMapFences(content: string) {
     content = content.replace(WEATHER_FENCE, (_match, json: string) => {
       try {
         const card = JSON.parse(json);
-        return `[Weather${card.place ? ` in ${card.place}` : ""}: ${card.temperature}°, ${card.condition}, ${card.low}–${card.high}°]`;
+        const unit = card.units === "imperial" ? "°F" : "°C";
+        return `[Weather${card.place ? ` in ${card.place}` : ""}${card.updatedAt ? ` at ${card.updatedAt}` : ""}: ${card.temperature}${unit}, ${card.condition}, ${card.low}–${card.high}${unit}]`;
       } catch {
         return "[Weather]";
       }

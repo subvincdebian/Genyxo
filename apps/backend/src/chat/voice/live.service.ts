@@ -9,6 +9,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { ChatService } from "../chat.service";
 import { mapsGeminiDeclarations, mapsPrompt } from "../maps/maps-tools";
+import { weatherGeminiDeclarations } from "../weather/weather-tools";
 import { languageName } from "../language/language";
 import {
   LanguageProfileService,
@@ -162,7 +163,10 @@ export class LiveVoiceService {
         ? [
             CREATE_FILE_TOOL,
             {
-              functionDeclarations: liveDeclarations(mapsGeminiDeclarations()),
+              functionDeclarations: liveDeclarations([
+                ...mapsGeminiDeclarations(),
+                ...weatherGeminiDeclarations(),
+              ]),
             },
           ]
         : [CREATE_FILE_TOOL],

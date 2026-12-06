@@ -98,6 +98,7 @@ const MAP_HOSTS = new Set([
   "photon.komoot.io",
   "routing.openstreetmap.de",
   "api.open-meteo.com",
+  "geocoding-api.open-meteo.com",
 ]);
 const coordinate = (value: unknown, limit: number) => {
   const number = Number(value);
@@ -106,15 +107,35 @@ const coordinate = (value: unknown, limit: number) => {
   return number;
 };
 
+export type WeatherUnits = "metric" | "imperial";
+
+/**
+ * Weather as the card shows it and the model reads it. Times are local to
+ * the place (Open-Meteo answers in the place's time zone): "HH:MM" for
+ * times of day, ISO "YYYY-MM-DDTHH:MM" where a date is needed.
+ */
 export type Weather = {
   place: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  /** metric: °C, km/h, mm; imperial: °F, mph, in. */
+  units: WeatherUnits;
+  /** When the current conditions were measured (local ISO). */
+  updatedAt: string;
   temperature: number;
   feelsLike: number;
   code: number;
   condition: string;
   isDay: boolean;
   wind: number;
+  /** Degrees the wind blows from (0 = north). */
+  windDirection: number;
+  windGusts: number;
   humidity: number;
+  uvIndex: number;
+  /** Precipitation in the last hour. */
+  precipitation: number;
   high: number;
   low: number;
   rainChance: number;
@@ -122,9 +143,22 @@ export type Weather = {
   sunset: string;
   hours: {
     time: string;
+    at: string;
     temperature: number;
     code: number;
     rainChance: number;
+    isDay: boolean;
+  }[];
+  days: {
+    date: string;
+    code: number;
+    condition: string;
+    high: number;
+    low: number;
+    rainChance: number;
+    sunrise: string;
+    sunset: string;
+    uvMax: number;
   }[];
 };
 
@@ -396,61 +430,146 @@ export class MapsService {
     });
   }
 
-  /** Current weather and today's hours from Open-Meteo (free, no key), in the place's time zone. */
-  async weather(point: LatLng, language?: string): Promise<Weather> {
-    const key = `weather:${point.lat.toFixed(2)},${point.lng.toFixed(2)}`;
+  /**
+   * A place by name ("Asheville", "Paris, Texas") with Open-Meteo's
+   * geocoder (GeoNames). Words after the first comma narrow the match to a
+   * region or country; otherwise the best-known place of that name wins.
+   */
+  async geocode(query: string, language?: string) {
+    const [name, ...hints] = query
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (!name) return null;
+    const key = `geocode:${query.toLowerCase()}:${language || ""}`;
+    const results = await this.cached(key, async () => {
+      const params = new URLSearchParams({
+        name: name.slice(0, 80),
+        count: "10",
+        language: language || "en",
+        format: "json",
+      });
+      const data = await this.getJson<{ results?: any[] }>(
+        `https://geocoding-api.open-meteo.com/v1/search?${params}`,
+      );
+      return data.results || [];
+    });
+    const hint = hints.join(" ").toLowerCase();
+    const match =
+      (hint &&
+        results.find((row) =>
+          [row.admin1, row.admin2, row.country, row.country_code]
+            .filter(Boolean)
+            .some((value: string) => {
+              const field = String(value).toLowerCase();
+              return field.includes(hint) || hint.includes(field);
+            }),
+        )) ||
+      results[0];
+    if (!match) return null;
+    return {
+      lat: Number(match.latitude),
+      lng: Number(match.longitude),
+      label: [
+        match.name,
+        match.admin1 !== match.name ? match.admin1 : "",
+        match.country,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      name: String(match.name || name),
+    };
+  }
+
+  /**
+   * Current conditions, the next 24 hours and 7 days from Open-Meteo (free,
+   * no key), in the place's own time zone and the user's units.
+   */
+  async weather(
+    point: LatLng,
+    options: { language?: string; units?: WeatherUnits; place?: string } = {},
+  ): Promise<Weather> {
+    const units: WeatherUnits =
+      options.units === "imperial" ? "imperial" : "metric";
+    const key = `weather:${point.lat.toFixed(2)},${point.lng.toFixed(2)}:${units}`;
     const forecast = await this.cached(key, async () => {
       const params = new URLSearchParams({
         latitude: point.lat.toFixed(4),
         longitude: point.lng.toFixed(4),
         current:
-          "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day",
-        hourly: "temperature_2m,weather_code,precipitation_probability",
+          "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,is_day,uv_index,precipitation",
+        hourly: "temperature_2m,weather_code,precipitation_probability,is_day",
         daily:
-          "temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+          "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max",
         timezone: "auto",
-        forecast_days: "2",
+        forecast_days: "7",
+        temperature_unit: units === "imperial" ? "fahrenheit" : "celsius",
+        wind_speed_unit: units === "imperial" ? "mph" : "kmh",
+        precipitation_unit: units === "imperial" ? "inch" : "mm",
       });
       return this.getJson<any>(
         `https://api.open-meteo.com/v1/forecast?${params}`,
       );
     });
-    const place = await this.reverse(point, language).catch(() => ({
-      label: "",
-      city: "",
-    }));
+    const place =
+      options.place ||
+      (await this.reverse(point, options.language)
+        .then((found) => found.city || found.label || "")
+        .catch(() => ""));
     const now = String(forecast.current?.time || "");
     const hourly = forecast.hourly || {};
+    const daily = forecast.daily || {};
     const start = Math.max(
       0,
       (hourly.time || []).findIndex((time: string) => time >= now.slice(0, 13)),
     );
+    const round = (value: unknown) => Math.round(Number(value));
     return {
-      place: place.city || place.label || "",
-      temperature: Math.round(forecast.current?.temperature_2m),
-      feelsLike: Math.round(forecast.current?.apparent_temperature),
+      place,
+      latitude: Number(forecast.latitude ?? point.lat),
+      longitude: Number(forecast.longitude ?? point.lng),
+      timezone: String(forecast.timezone || ""),
+      units,
+      updatedAt: now,
+      temperature: round(forecast.current?.temperature_2m),
+      feelsLike: round(forecast.current?.apparent_temperature),
       code: Number(forecast.current?.weather_code),
       condition: weatherCondition(Number(forecast.current?.weather_code)),
       isDay: forecast.current?.is_day !== 0,
-      wind: Math.round(forecast.current?.wind_speed_10m),
-      humidity: Math.round(forecast.current?.relative_humidity_2m),
-      high: Math.round(forecast.daily?.temperature_2m_max?.[0]),
-      low: Math.round(forecast.daily?.temperature_2m_min?.[0]),
-      rainChance: Number(
-        forecast.daily?.precipitation_probability_max?.[0] ?? 0,
-      ),
-      sunrise: String(forecast.daily?.sunrise?.[0] || "").slice(11, 16),
-      sunset: String(forecast.daily?.sunset?.[0] || "").slice(11, 16),
+      wind: round(forecast.current?.wind_speed_10m),
+      windDirection: round(forecast.current?.wind_direction_10m),
+      windGusts: round(forecast.current?.wind_gusts_10m),
+      humidity: round(forecast.current?.relative_humidity_2m),
+      uvIndex: Math.round(Number(forecast.current?.uv_index ?? 0) * 10) / 10,
+      precipitation: Number(forecast.current?.precipitation ?? 0),
+      high: round(daily.temperature_2m_max?.[0]),
+      low: round(daily.temperature_2m_min?.[0]),
+      rainChance: Number(daily.precipitation_probability_max?.[0] ?? 0),
+      sunrise: String(daily.sunrise?.[0] || "").slice(11, 16),
+      sunset: String(daily.sunset?.[0] || "").slice(11, 16),
       hours: (hourly.time || [])
-        .slice(start, start + 12)
+        .slice(start, start + 24)
         .map((time: string, index: number) => ({
           time: time.slice(11, 16),
-          temperature: Math.round(hourly.temperature_2m[start + index]),
+          at: time,
+          temperature: round(hourly.temperature_2m[start + index]),
           code: Number(hourly.weather_code[start + index]),
           rainChance: Number(
             hourly.precipitation_probability?.[start + index] ?? 0,
           ),
+          isDay: hourly.is_day?.[start + index] !== 0,
         })),
+      days: (daily.time || []).map((date: string, index: number) => ({
+        date,
+        code: Number(daily.weather_code?.[index]),
+        condition: weatherCondition(Number(daily.weather_code?.[index])),
+        high: round(daily.temperature_2m_max?.[index]),
+        low: round(daily.temperature_2m_min?.[index]),
+        rainChance: Number(daily.precipitation_probability_max?.[index] ?? 0),
+        sunrise: String(daily.sunrise?.[index] || ""),
+        sunset: String(daily.sunset?.[index] || ""),
+        uvMax: Math.round(Number(daily.uv_index_max?.[index] ?? 0)),
+      })),
     };
   }
 

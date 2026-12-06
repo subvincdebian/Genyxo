@@ -161,6 +161,15 @@ import {
   pinnedPlacesPrompt,
   runMapsTool,
 } from "./maps/maps-tools";
+import {
+  WEATHER_ACTIVITY,
+  WEATHER_PROMPT,
+  isWeatherTool,
+  runWeatherTool,
+  usualUnits,
+  weatherGeminiDeclarations,
+  weatherOpenAiTools,
+} from "./weather/weather-tools";
 
 /** Model ↔ plugin round trips allowed in one reply. */
 const MAX_TOOL_STEPS = 10;
@@ -1801,6 +1810,16 @@ export class ChatService {
                 turnOptions.language || turnOptions.locales?.[0]?.split("-")[0],
             }
           : null;
+      // Live weather in every text chat: by place name, or where the user is.
+      const weather =
+        this.mapsService && !turnOptions.voice
+          ? {
+              origin: turnOptions.location,
+              language:
+                turnOptions.language || turnOptions.locales?.[0]?.split("-")[0],
+              units: usualUnits(turnOptions.country, turnOptions.locales),
+            }
+          : null;
       // Web search for every text model (the model decides; Search mode insists),
       // and memory when the user keeps it on.
       const web = Boolean(this.webSearch) && !turnOptions.voice;
@@ -1850,6 +1869,7 @@ export class ChatService {
         Boolean(toolset) ||
         media.length > 0 ||
         Boolean(mapsContext) ||
+        Boolean(weather) ||
         web ||
         memory ||
         tasks ||
@@ -1864,6 +1884,7 @@ export class ChatService {
           : "",
         media.length ? MEDIA_PROMPT : "",
         mapsContext ? mapsPrompt(mapsContext) : "",
+        weather ? WEATHER_PROMPT : "",
         web ? webPrompt(turnOptions.mode === "search") : "",
         memory ? MEMORY_PROMPT : "",
         recall ? RECALL_PROMPT : "",
@@ -1907,6 +1928,15 @@ export class ChatService {
         turnProgress++;
         const input =
           args && typeof args === "object" ? (args as Record<string, any>) : {};
+        if (weather && isWeatherTool(name)) {
+          toolSteps.push(WEATHER_ACTIVITY);
+          res.write(
+            `data: ${stringifyActivityEvent({ status: "activity", step: WEATHER_ACTIVITY })}\n\n`,
+          );
+          const found = await runWeatherTool(this.mapsService!, input, weather);
+          if (found.markdown) await emit(found.markdown);
+          return found.output;
+        }
         if (web && isWebTool(name)) {
           const step = activityFor(name, input);
           toolSteps.push(step);
@@ -2225,6 +2255,7 @@ export class ChatService {
                                 : []),
                               ...mediaGeminiDeclarations(media),
                               ...(mapsContext ? mapsGeminiDeclarations() : []),
+                              ...(weather ? weatherGeminiDeclarations() : []),
                               ...(web ? webGeminiDeclarations() : []),
                               ...(memory ? memoryGeminiDeclarations() : []),
                               ...(recall ? recallGeminiDeclarations() : []),
@@ -2451,6 +2482,7 @@ export class ChatService {
                       : []),
                     ...mediaOpenAiTools(media),
                     ...(mapsContext ? mapsOpenAiTools() : []),
+                    ...(weather ? weatherOpenAiTools() : []),
                     ...(web ? webOpenAiTools() : []),
                     ...(memory ? memoryOpenAiTools() : []),
                     ...(recall ? recallOpenAiTools() : []),

@@ -245,6 +245,24 @@
         "tags": ["Profile"]
       }
     },
+    "/profile/avatar": {
+      "get": {
+        "operationId": "ProfileController_avatar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Current user's uploaded avatar image",
+        "tags": ["Profile"]
+      }
+    },
     "/profile/update": {
       "post": {
         "operationId": "ProfileController_updateProfile",
@@ -629,6 +647,22 @@
             "in": "path",
             "schema": {
               "type": "number"
+            }
+          },
+          {
+            "name": "before",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1347,6 +1381,58 @@
     "/are-you-sure-you-want-to-admin/transactions/{id}/payment-events": {
       "get": {
         "operationId": "AdminController_paymentEvents",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Admin"]
+      }
+    },
+    "/are-you-sure-you-want-to-admin/invoices/audit": {
+      "get": {
+        "operationId": "AdminController_invoiceAudit",
+        "parameters": [
+          {
+            "name": "series",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Admin"]
+      }
+    },
+    "/are-you-sure-you-want-to-admin/transactions/{id}/invoice": {
+      "get": {
+        "operationId": "AdminController_invoice",
         "parameters": [
           {
             "name": "id",

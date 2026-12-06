@@ -113,7 +113,7 @@ export class VoiceLocationDto {
 }
 
 export class LiveMapsToolDto {
-  @IsIn(["genyxo_maps_search", "genyxo_maps_route"])
+  @IsIn(["genyxo_maps_search", "genyxo_maps_route", "genyxo_weather"])
   name!: string;
 
   @IsObject()

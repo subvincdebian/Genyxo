@@ -231,6 +231,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current user's uploaded avatar image */
+        get: operations["ProfileController_avatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile/update": {
         parameters: {
             query?: never;
@@ -1024,6 +1041,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/are-you-sure-you-want-to-admin/invoices/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_invoiceAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/are-you-sure-you-want-to-admin/transactions/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/are-you-sure-you-want-to-admin/decline-transaction": {
         parameters: {
             query?: never;
@@ -1537,6 +1586,23 @@ export interface operations {
             };
         };
     };
+    ProfileController_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ProfileController_updateProfile: {
         parameters: {
             query?: never;
@@ -1860,7 +1926,10 @@ export interface operations {
     };
     ChatController_getChatHistory: {
         parameters: {
-            query?: never;
+            query: {
+                before: string;
+                limit: string;
+            };
             header?: never;
             path: {
                 id: number;
@@ -2552,6 +2621,44 @@ export interface operations {
         };
     };
     AdminController_paymentEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_invoiceAudit: {
+        parameters: {
+            query: {
+                series: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_invoice: {
         parameters: {
             query?: never;
             header?: never;
