@@ -2212,6 +2212,7 @@ export default function initialize(scope, context) {
   /** The actions in an answer's "More" menu (also used by keyboard shortcuts). */
   function runAnswerAction(botBubble, action, item = null) {
     if (action === "reader") return openReader(botBubble);
+    if (action === "factcheck") return startFactCheck(botBubble);
     if (action === "reasoning") return openReasoningPanel(botBubble);
     if (action === "sources") return openReasoningPanel(botBubble, true);
     const answer = botBubble._botText || botBubble.querySelector(".message-content")?.textContent || "";

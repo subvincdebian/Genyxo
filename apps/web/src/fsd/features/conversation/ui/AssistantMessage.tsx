@@ -11,6 +11,7 @@ const MENU: { action: AnswerMenuAction; icon: string; key: string; label: string
   { action: "reader", icon: "fas fa-book-open", key: "chat.answer_reader", label: "Reading mode" },
   { action: "canvas", icon: "fas fa-up-right-from-square", key: "chat.answer_canvas", label: "Open in canvas" },
   { action: "listen", icon: "fas fa-volume-high", key: "chat.answer_listen", label: "Read aloud" },
+  { action: "factcheck", icon: "fas fa-shield-halved", key: "chat.answer_factcheck", label: "Check facts" },
   { action: "download", icon: "fas fa-download", key: "chat.answer_download", label: "Download as Markdown" },
   { action: "report", icon: "far fa-flag", key: "chat.answer_report", label: "Report a problem" },
   { action: "sources", icon: "fas fa-link", key: "chat.answer_sources", label: "View sources" },
@@ -183,7 +184,6 @@ export const AssistantMessage = memo(function AssistantMessage({
           <ActionButton icon="far fa-thumbs-up" label={t("chat.answer_like", "Like")} pressed={row.rated === "like"} disabled={row.rated === "dislike"} onClick={() => handlers()?.rate(row.key, "like")} />
           <ActionButton icon="far fa-thumbs-down" label={t("chat.answer_dislike", "Dislike")} pressed={row.rated === "dislike"} disabled={row.rated === "like"} onClick={() => handlers()?.rate(row.key, "dislike")} />
           <ActionButton icon="fas fa-wand-magic-sparkles" label={t("chat.answer_alternative", "Answer with another model")} onClick={() => handlers()?.alternative(row.key)} />
-          <ActionButton icon="fas fa-shield-halved" label={t("chat.answer_factcheck", "Check facts")} onClick={() => handlers()?.factCheck(row.key)} />
           {canCompare && <ActionButton icon="fas fa-columns" label={t("chat.answer_compare", "Compare answers")} onClick={() => handlers()?.compare(row.key)} />}
           <ActionButton icon="far fa-bookmark" label={t("chat.answer_save", "Save as document")} onClick={() => handlers()?.save(row.key)} />
           <ActionButton icon="far fa-copy" label={t("chat.answer_copy", "Copy response")} onClick={() => handlers()?.copy(row.key)} />

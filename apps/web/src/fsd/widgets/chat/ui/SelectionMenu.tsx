@@ -1,15 +1,26 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useLanguage } from "@/shared/i18n";
 import styles from "./SelectionMenu.module.css";
 
-type View = "main" | "translate" | "rewrite" | "ask" | "custom";
-type Snapshot = { text: string; range: Range; bubble: HTMLElement; editable: boolean; touch: boolean };
-type Item = { id: string; label: string; icon: ReactNode; run: () => void; submenu?: boolean; primary?: boolean };
+type View = "main" | "translate" | "ask";
+type Mode = "ask" | "rewrite";
+type Snapshot = { text: string; range: Range; bubble: HTMLElement; editable: boolean; touch: boolean; code: boolean };
+type ItemId = "explain" | "more" | "simpler" | "translate" | "ask";
+type Item = { id: ItemId; label: string; icon: ReactNode; submenu?: boolean; primary?: boolean };
 
 const ANSWER_TEXT = ".bot-message .bot-message-text";
 const MAX_QUOTE = 4000;
 const LANGUAGES = ["en", "uk", "de", "es", "fr", "pl", "it", "pt", "ru", "zh", "ja", "ko", "tr", "ar"];
+const EXIT_MS = 150;
+
+/** Which actions fit the selection: a short phrase is explained, a passage simplified, code is not translated. */
+export const SHOWN = {
+  explain: (length: number) => length <= 200,
+  more: (length: number) => length >= 10 && length <= 500,
+  simpler: (length: number) => length >= 40,
+  translate: (code: boolean) => !code,
+};
 
 const svg = (d: string) => (
   <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true">
@@ -21,8 +32,6 @@ const ICONS = {
   simpler: svg("M4 6h12 M4 10h8 M4 14h5"),
   more: svg("M4 5h12 M4 9h12 M4 13h12 M4 17h7"),
   translate: svg("M3 5h8 M7 3v2 M9.5 5c-.6 3-2.6 5.4-5.5 6.8 M5.5 7.5c1 1.8 2.6 3.2 4.5 4 M10.5 17l3.25-7.5L17 17 M11.6 14.5h4.3"),
-  check: svg("M10 2.75 16 5v4.5c0 3.7-2.5 6.6-6 7.75-3.5-1.15-6-4.05-6-7.75V5Z M7.2 10.2l2 2 3.8-4"),
-  rewrite: svg("M13.5 3.5l3 3L8 15H5v-3Z M11.5 5.5l3 3"),
   ask: svg("M4 4.5h12v8.5H9l-3.5 3v-3H4Z M7.5 8.75h5"),
   chevron: (
     <svg className={styles.chevron} width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
@@ -38,50 +47,65 @@ const ICONS = {
 };
 
 const isTyping = (element: Element | null) => Boolean(element?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"));
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The selection, when it lies inside one finished answer. */
 function readSelection(touch: boolean): Snapshot | null {
   const selection = document.getSelection();
   if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
-  const host = (node: Node | null) => (node instanceof Element ? node : node?.parentElement)?.closest(ANSWER_TEXT) || null;
+  const element = (node: Node | null) => (node instanceof Element ? node : node?.parentElement) || null;
+  const host = (node: Node | null) => element(node)?.closest(ANSWER_TEXT) || null;
   const start = host(range.startContainer);
   if (!start || start !== host(range.endContainer)) return null;
   const bubble = start.closest<HTMLElement>(".bot-message");
   if (!bubble || bubble.classList.contains("streaming")) return null;
   const text = selection.toString().replace(/​/g, "").replace(/\n{3,}/g, "\n\n").trim();
   if (text.length < 2) return null;
-  return { text: text.slice(0, MAX_QUOTE), range: range.cloneRange(), bubble, editable: Boolean(bubble.dataset.messageId), touch };
+  const inCode = (node: Node | null) => Boolean(element(node)?.closest("pre, code, .ai-code-block"));
+  return {
+    text: text.slice(0, MAX_QUOTE),
+    range: range.cloneRange(),
+    bubble,
+    editable: Boolean(bubble.dataset.messageId),
+    touch,
+    code: inCode(range.startContainer) && inCode(range.endContainer),
+  };
 }
 
 function setQuoteHighlight(range: Range | null) {
   const registry = typeof CSS !== "undefined" && "highlights" in CSS ? (CSS as unknown as { highlights: Map<string, unknown> }).highlights : null;
-  const Highlight = (window as unknown as { Highlight?: new (range: Range) => unknown }).Highlight;
+  const Highlight = typeof window !== "undefined" ? (window as unknown as { Highlight?: new (range: Range) => unknown }).Highlight : undefined;
   if (!registry || !Highlight) return;
   if (range) registry.set("gx-quote", new Highlight(range));
   else registry.delete("gx-quote");
 }
 
 /**
- * Select part of an answer and a glass toolbar appears above it: explain,
- * simplify, expand, translate or check that part, rewrite it in place, or
- * ask your own question. Questions go out with the selection quoted.
- * Keyboard: Tab moves into the toolbar, arrows move along it, Enter acts,
- * Escape steps back and then closes.
+ * Select part of an answer and a glass toolbar appears above it, with only
+ * the actions that fit what was selected: Explain a short phrase, Tell me
+ * more about a sentence or two, make a passage Simpler, Translate (not code),
+ * and Ask, where the question can also be a rewrite of that part.
+ * Keyboard: Tab moves in, arrows move along, Enter acts, Escape steps back
+ * and then closes.
  */
 export function SelectionMenu() {
   const { t, lang } = useLanguage();
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [view, setView] = useState<View>("main");
+  const [mode, setMode] = useState<Mode>("ask");
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  const [glide, setGlide] = useState<{ x: number; width: number; shown: boolean }>({ x: 0, width: 0, shown: false });
   const [announcement, setAnnouncement] = useState("");
   const menu = useRef<HTMLDivElement>(null);
   const pointer = useRef("mouse");
   const snapRef = useRef<Snapshot | null>(null);
   const viewRef = useRef<View>("main");
-  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const morphFrom = useRef<DOMRect | null>(null);
+  const exitTimer = useRef(0);
 
   // Synced before the menu is measured and placed (the layout effect below).
   useLayoutEffect(() => {
@@ -89,24 +113,45 @@ export function SelectionMenu() {
     viewRef.current = view;
   }, [snap, view]);
 
-  const close = useCallback((collapse = false) => {
+  const reset = useCallback(() => {
     setSnap(null);
     setView("main");
+    setMode("ask");
     setDraft("");
     setPlace(null);
+    setLeaving(false);
+    setGlide((current) => ({ ...current, shown: false }));
     setQuoteHighlight(null);
-    if (collapse) document.getSelection()?.removeAllRanges();
   }, []);
 
-  const open = useCallback((next: Snapshot) => {
-    const current = snapRef.current;
-    if (current && current.text === next.text && current.bubble === next.bubble) return;
-    setSnap(next);
-    setView("main");
-    setActive(0);
-    setDraft("");
-    setAnnouncement(t("chat.selection.announce", "Actions for the selected text. Press Tab to use them."));
-  }, [t]);
+  /** Closes with a short fade (none when motion is reduced). */
+  const close = useCallback(
+    (collapse = false) => {
+      if (collapse) document.getSelection()?.removeAllRanges();
+      setQuoteHighlight(null);
+      window.clearTimeout(exitTimer.current);
+      if (!snapRef.current || reducedMotion()) return reset();
+      setLeaving(true);
+      exitTimer.current = window.setTimeout(reset, EXIT_MS);
+    },
+    [reset],
+  );
+
+  const open = useCallback(
+    (next: Snapshot) => {
+      window.clearTimeout(exitTimer.current);
+      setLeaving(false);
+      const current = snapRef.current;
+      if (current && current.text === next.text && current.bubble === next.bubble) return;
+      setSnap(next);
+      setView("main");
+      setMode("ask");
+      setActive(0);
+      setDraft("");
+      setAnnouncement(t("chat.selection.announce", "Actions for the selected text. Press Tab to use them."));
+    },
+    [t],
+  );
 
   // Where the selection ends (mouse, touch or keyboard), the toolbar appears.
   useEffect(() => {
@@ -173,7 +218,11 @@ export function SelectionMenu() {
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [snap, close]);
 
-  // Placed above the selection (below it on touch, where the system menu is), inside the window.
+  /**
+   * Placed above the selection (below it on touch, where the system menu is),
+   * inside the window. When the view changes, the panel morphs from its old
+   * box to the new one.
+   */
   const position = useCallback(() => {
     const current = snapRef.current;
     const element = menu.current;
@@ -190,7 +239,7 @@ export function SelectionMenu() {
       setPlace(null);
       return;
     }
-    const size = element.getBoundingClientRect();
+    const size = { width: element.offsetWidth, height: element.offsetHeight };
     const gap = 10;
     let below = current.touch || first.top - size.height - gap < top;
     let y = below ? last.bottom + gap : first.top - size.height - gap;
@@ -200,14 +249,28 @@ export function SelectionMenu() {
     }
     // Centred on the whole selection (a line's first fragment can be tiny).
     const bounds = current.range.getBoundingClientRect();
-    const center = bounds.left + bounds.width / 2;
-    const x = Math.min(Math.max(8, center - size.width / 2), window.innerWidth - size.width - 8);
-    setPlace({ x: Math.round(x), y: Math.round(Math.max(8, y)), below });
+    // Within the chat (never over the sidebar), or the window when the chat is narrower than the panel.
+    const fitsChat = chat && chat.width >= size.width + 16;
+    const minX = fitsChat ? chat.left + 8 : 8;
+    const maxX = (fitsChat ? chat.right : window.innerWidth) - size.width - 8;
+    const x = Math.round(Math.min(Math.max(minX, bounds.left + bounds.width / 2 - size.width / 2), maxX));
+    y = Math.round(Math.max(8, y));
+    const from = morphFrom.current;
+    morphFrom.current = null;
+    if (from && !reducedMotion())
+      element.animate(
+        [
+          { width: `${from.width}px`, height: `${from.height}px`, transform: `translate(${from.left - x}px, ${from.top - y}px)` },
+          { width: `${size.width}px`, height: `${size.height}px`, transform: "translate(0, 0)" },
+        ],
+        { duration: 340, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+      );
+    setPlace({ x, y, below });
   }, [close]);
 
   useLayoutEffect(() => {
     if (snap) position();
-  }, [snap, view, draft, position]);
+  }, [snap, view, mode, position]);
   useEffect(() => {
     if (!snap) return;
     let frame = 0;
@@ -226,9 +289,15 @@ export function SelectionMenu() {
 
   // Typing a question moves focus away from the text: the selection stays visible as a highlight.
   useEffect(() => {
-    setQuoteHighlight(snap && view !== "main" ? snap.range : null);
-  }, [snap, view]);
-  useEffect(() => () => setQuoteHighlight(null), []);
+    setQuoteHighlight(snap && view !== "main" && !leaving ? snap.range : null);
+  }, [snap, view, leaving]);
+  useEffect(
+    () => () => {
+      window.clearTimeout(exitTimer.current);
+      setQuoteHighlight(null);
+    },
+    [],
+  );
 
   const ask = useCallback(
     (question: string) => {
@@ -240,21 +309,29 @@ export function SelectionMenu() {
   );
   const revise = useCallback(
     (instruction: string, label: string) => {
-      if (!snap) return;
+      if (!snap || !instruction.trim()) return;
       document.dispatchEvent(new CustomEvent("genyxo:revise-answer", { detail: { element: snap.bubble, selection: snap.text, instruction, label, range: snap.range } }));
       close(true);
     },
     [snap, close],
   );
-  const goTo = (next: View, from?: string) => {
-    setReturnTo(from ?? null);
+  /** Switches views; the panel morphs from where it stands now. */
+  const goTo = (next: View) => {
+    morphFrom.current = menu.current?.getBoundingClientRect() ?? null;
+    setGlide((current) => ({ ...current, shown: false }));
     setView(next);
   };
-  const back = () => {
-    setView("main");
+  const back = (focus: string) => {
+    goTo("main");
     setDraft("");
-    const id = returnTo;
-    requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>(id ? `[data-item="${id}"]` : "[data-item][tabindex='0']")?.focus());
+    setMode("ask");
+    requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>(`[data-item="${focus}"]`)?.focus());
+  };
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    morphFrom.current = menu.current?.getBoundingClientRect() ?? null;
+    setMode(next);
+    requestAnimationFrame(() => menu.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
   };
 
   const languageName = useMemo(() => {
@@ -266,79 +343,81 @@ export function SelectionMenu() {
   }, [lang]);
   const languages = useMemo(() => [...new Set([lang.split("-")[0], ...LANGUAGES])], [lang]);
 
+  const length = snap?.text.length ?? 0;
   const mainItems: Item[] = [
-    { id: "explain", label: t("chat.selection.explain", "Explain"), icon: ICONS.explain, run: () => ask(t("chat.selection.prompt_explain", "Explain this.")) },
-    { id: "simpler", label: t("chat.selection.simpler", "Simpler"), icon: ICONS.simpler, run: () => ask(t("chat.selection.prompt_simpler", "Explain this in simpler words.")) },
-    { id: "more", label: t("chat.selection.more", "Tell me more"), icon: ICONS.more, run: () => ask(t("chat.selection.prompt_more", "Tell me more about this.")) },
-    { id: "translate", label: t("chat.selection.translate", "Translate"), icon: ICONS.translate, submenu: true, run: () => goTo("translate", "translate") },
-    { id: "check", label: t("chat.selection.check", "Check it"), icon: ICONS.check, run: () => ask(t("chat.selection.prompt_check", "Is this accurate? Check it and cite reliable sources.")) },
-    ...(snap?.editable ? [{ id: "rewrite", label: t("chat.selection.rewrite", "Rewrite"), icon: ICONS.rewrite, submenu: true, run: () => goTo("rewrite", "rewrite") }] : []),
-    { id: "ask", label: t("chat.selection.ask", "Ask…"), icon: ICONS.ask, primary: true, run: () => goTo("ask", "ask") },
+    ...(SHOWN.explain(length) ? [{ id: "explain" as const, label: t("chat.selection.explain", "Explain"), icon: ICONS.explain }] : []),
+    ...(SHOWN.more(length) ? [{ id: "more" as const, label: t("chat.selection.more", "Tell me more"), icon: ICONS.more }] : []),
+    ...(SHOWN.simpler(length) ? [{ id: "simpler" as const, label: t("chat.selection.simpler", "Simpler"), icon: ICONS.simpler }] : []),
+    ...(SHOWN.translate(Boolean(snap?.code)) ? [{ id: "translate" as const, label: t("chat.selection.translate", "Translate"), icon: ICONS.translate, submenu: true }] : []),
+    { id: "ask", label: t("chat.selection.ask", "Ask…"), icon: ICONS.ask, primary: true },
   ];
-  const rewriteItems: Item[] = [
-    { id: "shorter", label: t("chat.selection.rewrite_shorter", "Shorter"), icon: null, run: () => revise("Make it shorter and tighter. Keep the meaning and every important fact.", t("chat.selection.rewrite_shorter", "Shorter")) },
-    { id: "plainer", label: t("chat.selection.rewrite_simpler", "Simpler words"), icon: null, run: () => revise("Rewrite it in simpler, everyday words for someone new to the topic.", t("chat.selection.rewrite_simpler", "Simpler words")) },
-    { id: "longer", label: t("chat.selection.rewrite_longer", "More detailed"), icon: null, run: () => revise("Expand it with more detail and, if it helps, a short example.", t("chat.selection.rewrite_longer", "More detailed")) },
-    { id: "formal", label: t("chat.selection.rewrite_formal", "More formal"), icon: null, run: () => revise("Make the tone more formal and professional.", t("chat.selection.rewrite_formal", "More formal")) },
-    { id: "friendly", label: t("chat.selection.rewrite_friendly", "Friendlier"), icon: null, run: () => revise("Make the tone warmer and more conversational.", t("chat.selection.rewrite_friendly", "Friendlier")) },
-    { id: "fix", label: t("chat.selection.rewrite_fix", "Fix mistakes"), icon: null, run: () => revise("Fix grammar, spelling, and any factual or logical mistakes.", t("chat.selection.rewrite_fix", "Fix mistakes")) },
-    { id: "custom", label: t("chat.selection.rewrite_custom", "Your instruction…"), icon: null, run: () => goTo("custom", "rewrite") },
+  const runItem = (id: ItemId) => {
+    if (id === "explain") ask(t("chat.selection.prompt_explain", "Explain this."));
+    else if (id === "more") ask(t("chat.selection.prompt_more", "Tell me more about this."));
+    else if (id === "simpler") ask(t("chat.selection.prompt_simpler", "Explain this in simpler words."));
+    else goTo(id);
+  };
+  const presets = [
+    { id: "shorter", label: t("chat.selection.rewrite_shorter", "Shorter"), instruction: "Make it shorter and tighter. Keep the meaning and every important fact." },
+    { id: "plainer", label: t("chat.selection.rewrite_simpler", "Simpler words"), instruction: "Rewrite it in simpler, everyday words for someone new to the topic." },
+    { id: "fix", label: t("chat.selection.rewrite_fix", "Fix mistakes"), instruction: "Fix grammar, spelling, and any factual or logical mistakes." },
   ];
-  const translateItems: Item[] = languages.map((code) => ({
-    id: `lang-${code}`,
-    label: languageName(code),
-    icon: null,
-    run: () => ask(t("chat.selection.prompt_translate", "Translate this into {language}.").replace("{language}", languageName(code))),
-  }));
-  const items = view === "main" ? mainItems : view === "rewrite" ? rewriteItems : view === "translate" ? translateItems : [];
 
-  // A submenu opens with its first choice focused.
+  // The list opens with its first choice focused; Ask with its field focused.
   useEffect(() => {
-    if (view === "rewrite" || view === "translate") requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus());
-    if (view === "ask" || view === "custom") requestAnimationFrame(() => menu.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
+    if (view === "translate") requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus());
+    if (view === "ask") requestAnimationFrame(() => menu.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
   }, [view]);
 
-  /** Arrow keys move along the toolbar (or down a submenu), letters jump, Escape steps back. */
+  /** The hover pill glides to the item under the pointer or with focus (not under Ask, which has its own colour). */
+  const glideTo = (target: HTMLElement) => {
+    if (target.dataset.primary) setGlide((current) => ({ ...current, shown: false }));
+    else setGlide({ x: target.offsetLeft, width: target.offsetWidth, shown: true });
+  };
+
+  /** Arrow keys move along the toolbar (or down the list), letters jump, Escape steps back. */
   const onKeyDown = (event: ReactKeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (view === "main") close(true);
+      else back(view);
+      return;
+    }
     const buttons = [...(menu.current?.querySelectorAll<HTMLElement>("[data-item]") || [])];
     const index = buttons.indexOf(document.activeElement as HTMLElement);
-    const vertical = view === "rewrite" || view === "translate";
+    if (index < 0) return;
+    const vertical = view === "translate";
     const move = (to: number) => {
       event.preventDefault();
       const next = (to + buttons.length) % buttons.length;
       if (view === "main") setActive(next);
       buttons[next]?.focus();
     };
-    if (event.key === "Escape") {
+    if (event.key === (vertical ? "ArrowDown" : "ArrowRight")) move(index + 1);
+    else if (event.key === (vertical ? "ArrowUp" : "ArrowLeft")) move(index - 1);
+    else if (vertical && event.key === "ArrowLeft") {
       event.preventDefault();
-      event.stopPropagation();
-      if (view === "main") close(true);
-      else back();
-    } else if (index < 0) return;
-    else if (event.key === (vertical ? "ArrowDown" : "ArrowRight")) move(index + 1);
-    else if (event.key === (vertical ? "ArrowUp" : "ArrowLeft")) {
-      if (vertical && index === 0) return move(buttons.length - 1);
-      move(index - 1);
-    } else if (vertical && event.key === "ArrowLeft") {
-      event.preventDefault();
-      back();
+      back(view);
     } else if (event.key === "Home") move(0);
     else if (event.key === "End") move(buttons.length - 1);
-    else if (!vertical && event.key === "ArrowDown" && items[index]?.submenu) {
+    else if (!vertical && event.key === "ArrowDown" && mainItems[index]?.submenu) {
       event.preventDefault();
-      items[index].run();
-    } else if (event.key.length === 1 && /\p{L}/u.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      runItem(mainItems[index].id);
+    } else if (!vertical && event.key.length === 1 && /\p{L}/u.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const letter = event.key.toLocaleLowerCase(lang);
-      const order = [...items.slice(index + 1), ...items.slice(0, index + 1)];
+      const order = [...mainItems.slice(index + 1), ...mainItems.slice(0, index + 1)];
       const match = order.find((item) => item.label.toLocaleLowerCase(lang).startsWith(letter));
-      if (match) move(items.indexOf(match));
+      if (match) move(mainItems.indexOf(match));
     }
   };
 
   if (!snap) return <span className={styles.live} role="status" aria-live="polite">{announcement}</span>;
 
-  const submit = () => (view === "ask" ? ask(draft) : revise(draft.trim(), draft.trim()));
+  const rewriting = mode === "rewrite" && snap.editable;
+  const submit = () => (rewriting ? revise(draft.trim(), draft.trim()) : ask(draft));
   const quotePreview = snap.text.replace(/\s+/g, " ");
+  const focusable = Math.min(active, mainItems.length - 1);
 
   return (
     <>
@@ -348,6 +427,7 @@ export function SelectionMenu() {
         className={styles.menu}
         data-view={view}
         data-below={place?.below || undefined}
+        data-leaving={leaving || undefined}
         style={{ left: place?.x ?? -9999, top: place?.y ?? -9999, visibility: place ? "visible" : "hidden" }}
         onKeyDown={onKeyDown}
         // Clicks on the toolbar keep the text selected.
@@ -359,19 +439,32 @@ export function SelectionMenu() {
         }}
       >
         {view === "main" && (
-          <div className={styles.toolbar} role="toolbar" aria-label={t("chat.selection.label", "Selected text")} aria-orientation="horizontal">
+          <div
+            className={styles.toolbar}
+            role="toolbar"
+            aria-label={t("chat.selection.label", "Selected text")}
+            aria-orientation="horizontal"
+            onPointerLeave={() => setGlide((current) => ({ ...current, shown: false }))}
+          >
+            <span className={styles.glide} aria-hidden="true" data-shown={glide.shown || undefined} style={{ width: glide.width, transform: `translateX(${glide.x}px)` }} />
             {mainItems.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
                 data-item={item.id}
-                tabIndex={index === active ? 0 : -1}
+                data-primary={item.primary || undefined}
+                tabIndex={index === focusable ? 0 : -1}
                 className={`${styles.item}${item.primary ? ` ${styles.primary}` : ""}`}
+                style={{ "--i": index } as CSSProperties}
                 aria-haspopup={item.submenu ? "menu" : undefined}
                 aria-label={item.label}
                 title={item.label}
-                onFocus={() => setActive(index)}
-                onClick={item.run}
+                onPointerEnter={(event) => glideTo(event.currentTarget)}
+                onFocus={(event) => {
+                  setActive(index);
+                  glideTo(event.currentTarget);
+                }}
+                onClick={() => runItem(item.id)}
               >
                 {item.icon}
                 <span className={styles.label}>{item.label}</span>
@@ -381,45 +474,79 @@ export function SelectionMenu() {
           </div>
         )}
 
-        {(view === "translate" || view === "rewrite") && (
-          <div className={styles.panel}>
-            <button type="button" className={styles.back} onClick={back} aria-label={t("chat.selection.back", "Back")}>
+        {view === "translate" && (
+          <div className={`${styles.panel} ${styles.view}`}>
+            <button type="button" className={styles.back} onClick={() => back("translate")} aria-label={t("chat.selection.back", "Back")}>
               {ICONS.back}
-              <span>{view === "translate" ? t("chat.selection.translate_into", "Translate into") : t("chat.selection.rewrite_part", "Rewrite this part")}</span>
+              <span>{t("chat.selection.translate_into", "Translate into")}</span>
             </button>
-            <div className={styles.list} role="menu" aria-label={view === "translate" ? t("chat.selection.translate_into", "Translate into") : t("chat.selection.rewrite_part", "Rewrite this part")} data-columns={view === "translate" || undefined}>
-              {items.map((item, index) => (
-                <button key={item.id} type="button" role="menuitem" data-item={item.id} tabIndex={index === 0 ? 0 : -1} className={styles.option} onClick={item.run}>
-                  {item.label}
+            <div className={styles.list} role="menu" aria-label={t("chat.selection.translate_into", "Translate into")}>
+              {languages.map((code, index) => (
+                <button
+                  key={code}
+                  type="button"
+                  role="menuitem"
+                  data-item={code}
+                  tabIndex={index === 0 ? 0 : -1}
+                  className={styles.option}
+                  style={{ "--i": index } as CSSProperties}
+                  onClick={() => ask(t("chat.selection.prompt_translate", "Translate this into {language}.").replace("{language}", languageName(code)))}
+                >
+                  {languageName(code)}
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {(view === "ask" || view === "custom") && (
+        {view === "ask" && (
           <form
-            className={styles.ask}
+            className={`${styles.ask} ${styles.view}`}
             onSubmit={(event) => {
               event.preventDefault();
               submit();
             }}
           >
-            <div className={styles.quote}>
-              <button type="button" className={styles.backIcon} onClick={back} aria-label={t("chat.selection.back", "Back")} title={t("chat.selection.back", "Back")}>
+            <div className={styles.askHead}>
+              <button type="button" className={styles.backIcon} onClick={() => back("ask")} aria-label={t("chat.selection.back", "Back")} title={t("chat.selection.back", "Back")}>
                 {ICONS.back}
               </button>
-              <span className={styles.quoteText} title={snap.text}>
-                {view === "custom" ? t("chat.selection.rewrite_part", "Rewrite this part") + ": " : ""}“{quotePreview}”
-              </span>
+              {snap.editable ? (
+                <div className={styles.modes} role="radiogroup" aria-label={t("chat.selection.mode", "What to do with it")} data-mode={mode}>
+                  <span className={styles.modeThumb} aria-hidden="true" />
+                  {(["ask", "rewrite"] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === value}
+                      tabIndex={mode === value ? 0 : -1}
+                      onClick={() => switchMode(value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                          event.preventDefault();
+                          switchMode(mode === "ask" ? "rewrite" : "ask");
+                        }
+                      }}
+                    >
+                      {value === "ask" ? t("chat.selection.mode_ask", "Ask") : t("chat.selection.mode_rewrite", "Rewrite")}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className={styles.askTitle}>{t("chat.selection.mode_ask", "Ask")}</span>
+              )}
             </div>
+            <span className={styles.quoteText} title={snap.text}>
+              “{quotePreview}”
+            </span>
             <div className={styles.field}>
               <textarea
                 rows={1}
                 value={draft}
-                maxLength={view === "custom" ? 500 : 4000}
-                placeholder={view === "ask" ? t("chat.selection.ask_placeholder", "Ask about this…") : t("chat.selection.custom_placeholder", "How should it change?")}
-                aria-label={view === "ask" ? t("chat.selection.ask_placeholder", "Ask about this…") : t("chat.selection.custom_placeholder", "How should it change?")}
+                maxLength={rewriting ? 500 : 4000}
+                placeholder={rewriting ? t("chat.selection.custom_placeholder", "How should it change?") : t("chat.selection.ask_placeholder", "Ask about this…")}
+                aria-label={rewriting ? t("chat.selection.custom_placeholder", "How should it change?") : t("chat.selection.ask_placeholder", "Ask about this…")}
                 onChange={(event) => {
                   setDraft(event.target.value);
                   event.target.style.height = "auto";
@@ -432,10 +559,19 @@ export function SelectionMenu() {
                   }
                 }}
               />
-              <button type="submit" className={styles.send} disabled={!draft.trim()} aria-label={view === "ask" ? t("chat.selection.send", "Send") : t("chat.selection.apply", "Rewrite")} title={view === "ask" ? t("chat.selection.send", "Send") : t("chat.selection.apply", "Rewrite")}>
+              <button type="submit" className={styles.send} disabled={!draft.trim()} aria-label={rewriting ? t("chat.selection.apply", "Rewrite") : t("chat.selection.send", "Send")} title={rewriting ? t("chat.selection.apply", "Rewrite") : t("chat.selection.send", "Send")}>
                 {ICONS.send}
               </button>
             </div>
+            {rewriting && (
+              <div className={styles.presets} role="group" aria-label={t("chat.selection.quick_rewrites", "Quick rewrites")}>
+                {presets.map((preset, index) => (
+                  <button key={preset.id} type="button" className={styles.preset} style={{ "--i": index } as CSSProperties} onClick={() => revise(preset.instruction, preset.label)}>
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <p className={styles.hint}>{t("chat.selection.hint", "Enter to send · Shift+Enter for a new line · Esc to go back")}</p>
           </form>
         )}
