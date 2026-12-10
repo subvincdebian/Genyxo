@@ -18,6 +18,7 @@ import { SessionCookieSync } from "@/shared/ui/SessionCookieSync";
 import { NotificationSync } from "@/shared/ui/NotificationSync";
 import { NavigationProgress } from "@/shared/ui/NavigationProgress";
 import { PetHost } from "./pet-host";
+import { CIRCLE_TRANSITION_CSS, CIRCLE_TRANSITION_SCRIPT } from "@/shared/lib/checkout-transition";
 import "@/shared/styles/tailwind.css";
 import "@/shared/styles/theme.css";
 import "@/shared/styles/fonts.css";
@@ -108,6 +109,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang={locale} suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
+        {/* Circular checkout transition: must run before the first paint. */}
+        <style dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
       </head>
       <body>
         <LanguageProvider>

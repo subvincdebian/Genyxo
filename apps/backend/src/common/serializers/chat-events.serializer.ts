@@ -1,32 +1,5 @@
 import fastJson from "fast-json-stringify";
 
-export interface TokenEventPayload {
-  token: string;
-  conversationId: number;
-}
-
-export interface ConversationEventPayload {
-  status: string;
-  conversationId: number;
-  conversationTitle?: string;
-}
-
-export interface DoneEventPayload {
-  status: string;
-  messageId: number;
-  creditBalance: number;
-}
-
-export interface ErrorEventPayload {
-  error: string;
-}
-
-export interface ActivityEventPayload {
-  status: "activity";
-  step: string;
-  sources?: string[];
-}
-
 export const stringifyTokenEvent = fastJson({
   title: "TokenEvent",
   type: "object",
@@ -71,12 +44,24 @@ export const stringifyErrorEvent = fastJson({
   required: ["error"],
 });
 
+export const stringifyThoughtEvent = fastJson({
+  title: "ThoughtEvent",
+  type: "object",
+  properties: {
+    status: { type: "string" },
+    text: { type: "string" },
+  },
+  required: ["status", "text"],
+});
+
 export const stringifyActivityEvent = fastJson({
   title: "ActivityEvent",
   type: "object",
   properties: {
     status: { type: "string" },
     step: { type: "string" },
+    /** Milliseconds since the turn started. */
+    at: { type: "integer" },
     sources: { type: "array", items: { type: "string" } },
   },
   required: ["status", "step"],

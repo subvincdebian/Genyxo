@@ -124,28 +124,7 @@ export default function initialize(scope, context) {
     attachedFiles.length = 0;
     renderAllPreviews();
   };
-  function handleFileSelect(input) {
-    if (input.files && input.files[0]) {
-      const newFiles = Array.from(input.files);
-      const MAX_FILES = 5;
-      const MAX_SIZE_MB = 50;
-      for (let file of newFiles) {
-        if (attachedFiles.length >= MAX_FILES) {
-          alert("Maximum 5 files");
-          break;
-        }
-        if (file.size > MAX_SIZE_MB * 1024 * 1024) {
-          alert(`File ${file.name} exceeds 50MB and won't be added.`);
-          continue;
-        }
-        attachedFiles.push(file);
-      }
-      renderAllPreviews();
-      const menu = scope.document.getElementById("attachmentMenu");
-      if (menu) menu.classList.remove("active");
-      input.value = "";
-    }
-  }
+
   scope.document.addEventListener("DOMContentLoaded", () => {
     const fileInput = scope.document.getElementById("fileInput");
     const photoInput = scope.document.getElementById("photoInput");
@@ -302,13 +281,10 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => renderAllPreviews,
   });
-  Object.defineProperty(context, "handleFileSelect", {
-    configurable: true,
-    get: () => handleFileSelect,
-  });
+
   scope.expose("toggleSidebar", toggleSidebar);
   scope.expose("setInput", setInput);
   scope.expose("formatFileSize", formatFileSize);
   scope.expose("renderAllPreviews", renderAllPreviews);
-  scope.expose("handleFileSelect", handleFileSelect);
+
 }

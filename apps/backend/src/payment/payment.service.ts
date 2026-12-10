@@ -3,9 +3,13 @@ import {
   BadRequestException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Not, Repository } from "typeorm";
+import { In, MoreThan, Not, Repository } from "typeorm";
 import axios from "axios";
 import * as crypto from "crypto";
 import * as https from "https";
@@ -32,25 +36,121 @@ import {
   TransactionStatus,
   TransactionType,
 } from "../transactions/transaction.entity";
+
+/** Orders a buyer may still pay; NOWPayments invoices stay usable for hours. */
+const OPEN_STATUSES = [
+  TransactionStatus.PENDING,
+  TransactionStatus.WAITING,
+  TransactionStatus.PARTIALLY_PAID,
+];
+const OPEN_ORDER_WINDOW_MS = 3 * 60 * 60 * 1000;
+/** How long an unpaid invoice is handed back instead of opening a new one. */
+const REUSE_WINDOW_MS = 60 * 60 * 1000;
+/** Unpaid invoices one buyer may hold at once (across packs). */
+const MAX_OPEN_ORDERS = 5;
+
+/** NOWPayments ids arrive as numbers or strings; anything else is no id. */
+function idOf(value: unknown): string | null {
+  return typeof value === "number" || typeof value === "string"
+    ? String(value)
+    : null;
+}
+
+/** NOWPayments payment status -> our order status (credits excluded). */
+function providerStatusToOrder(status: string): TransactionStatus {
+  switch (status) {
+    // Credits only once the money has arrived ("finished"); "confirmed" is
+    // still on its way to us.
+    case "finished":
+      return TransactionStatus.APPROVED;
+    case "failed":
+    case "expired":
+    case "rejected":
+    case "refunded":
+      return TransactionStatus.DECLINED;
+    // The coins are on the way.
+    case "confirming":
+    case "confirmed":
+    case "sending":
+      return TransactionStatus.CONFIRMING;
+    // The buyer still owes the rest.
+    case "partially_paid":
+      return TransactionStatus.PARTIALLY_PAID;
+    default:
+      return TransactionStatus.WAITING;
+  }
+}
+
+const PAYLOAD_LIMIT = 16_000;
+
+/** A verified payload, kept whole unless it is unreasonably large. */
+function trustedPayload(data: object): Record<string, unknown> | null {
+  try {
+    const text = JSON.stringify(data);
+    return text.length <= PAYLOAD_LIMIT
+      ? (JSON.parse(text) as Record<string, unknown>)
+      : { truncated: true, size: text.length };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * From a body we could not verify keep only a few short identifiers, so a
+ * stranger cannot fill the audit table with arbitrary data.
+ */
+function untrustedSummary(body: Record<string, unknown>) {
+  const pick = (value: unknown) =>
+    typeof value === "string" || typeof value === "number"
+      ? String(value).slice(0, 64)
+      : null;
+  return {
+    order_id: pick(body.order_id),
+    payment_id: pick(body.payment_id),
+    invoice_id: pick(body.invoice_id),
+    payment_status: pick(body.payment_status),
+  };
+}
+
+function sameMoney(a: unknown, b: unknown): boolean {
+  const x = Number(a);
+  const y = Number(b);
+  return (
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    Math.round(x * 100) === Math.round(y * 100)
+  );
+}
+
+function safeInvoiceUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 512) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 import { User } from "../users/user.entity";
 import { NotificationType } from "../notifications/notification.entity";
 import { UsersService } from "../users/users.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { frontendUrl } from "../common/frontend-url";
+import { STALE_ORDER_MS } from "../transactions/order-expiry";
+import { PACKS } from "./packs";
+import {
+  PaymentEvent,
+  PaymentEventOutcome,
+  PaymentEventSource,
+} from "./payment-event.entity";
+import type { ProviderPayment } from "./nowpayments.client";
+import { EmailService } from "../email/email.service";
+import { AlertsService } from "../alerts/alerts.service";
+import { BillingService } from "../billing/billing.service";
+import { InvoicesService } from "../invoices/invoices.service";
+import type { Invoice } from "../invoices/invoice.entity";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
-
-export const PACKS: Record<
-  number,
-  { name: string; price: number; credits: number }
-> = {
-  1: { name: "Start AI", price: 3.99, credits: 750 },
-  2: { name: "AI Explorer", price: 9.99, credits: 2000 },
-  3: { name: "Pro Creator", price: 24.99, credits: 5000 },
-  4: { name: "AI Master", price: 49.99, credits: 10000 },
-  5: { name: "Power Credits", price: 99.99, credits: 20000 },
-  6: { name: "Titan Credits", price: 219.99, credits: 45000 },
-};
 
 @Injectable()
 export class PaymentService {
@@ -59,10 +159,16 @@ export class PaymentService {
   constructor(
     @InjectRepository(Transaction)
     private transactionRepo: Repository<Transaction>,
+    @InjectRepository(PaymentEvent)
+    private eventRepo: Repository<PaymentEvent>,
     private usersService: UsersService,
     private notificationsService: NotificationsService,
     private configService: ConfigService,
     private readonly auditService: AuditService,
+    private readonly emailService: EmailService,
+    private readonly billingService: BillingService,
+    private readonly alerts: AlertsService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   /**
@@ -88,6 +194,95 @@ export class PaymentService {
     if (method === "card" && !this.methods().card)
       throw new BadRequestException("Card payments are not available yet");
 
+    // One buyer's clicks are handled one at a time, so a double click can
+    // never open two invoices.
+    return this.withBuyerLock(userId, async () => {
+      const reusable = await this.reusableOrder(userId, packId, method);
+      if (reusable?.invoiceUrl)
+        return {
+          url: reusable.invoiceUrl,
+          orderId: reusable.id,
+          reused: true,
+        };
+      const open = await this.transactionRepo.count({
+        where: {
+          userId,
+          type: TransactionType.PURCHASE,
+          provider: "NOWPAYMENTS",
+          status: In(OPEN_STATUSES),
+          createdAt: MoreThan(new Date(Date.now() - REUSE_WINDOW_MS)),
+        },
+      });
+      if (open >= MAX_OPEN_ORDERS)
+        throw new HttpException(
+          "Too many unpaid invoices. Finish or wait for one of them first.",
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      return this.openInvoice(userId, packId, method);
+    });
+  }
+
+  /**
+   * The buyer's unpaid invoice for the same pack and method from the last
+   * hour. NOWPayments keeps the invoice page usable, so sending the buyer
+   * back there beats opening a second one.
+   */
+  private async reusableOrder(
+    userId: number,
+    packId: number,
+    method: "crypto" | "card",
+  ) {
+    const orders = await this.transactionRepo.find({
+      where: {
+        userId,
+        packId,
+        type: TransactionType.PURCHASE,
+        provider: "NOWPAYMENTS",
+        status: In(OPEN_STATUSES),
+        createdAt: MoreThan(new Date(Date.now() - REUSE_WINDOW_MS)),
+      },
+      select: ["id", "invoiceUrl", "description", "status"],
+      order: { createdAt: "DESC", id: "DESC" },
+      take: 5,
+    });
+    return (
+      orders.find(
+        (order) =>
+          order.invoiceUrl &&
+          (order.description ?? "").endsWith(`${method} checkout`),
+      ) ?? null
+    );
+  }
+
+  /** MySQL named lock per buyer, held on one dedicated connection. */
+  private async withBuyerLock<T>(userId: number, work: () => Promise<T>) {
+    const runner = this.transactionRepo.manager.connection.createQueryRunner();
+    await runner.connect();
+    const name = `genyxo:buy:${userId}`;
+    try {
+      const [row] = (await runner.query("SELECT GET_LOCK(?, 10) AS ok", [
+        name,
+      ])) as { ok: number | string | null }[];
+      if (Number(row?.ok) !== 1)
+        throw new ConflictException(
+          "Another payment is being prepared. Try again in a moment.",
+        );
+      try {
+        return await work();
+      } finally {
+        await runner.query("SELECT RELEASE_LOCK(?)", [name]);
+      }
+    } finally {
+      await runner.release();
+    }
+  }
+
+  private async openInvoice(
+    userId: number,
+    packId: number,
+    method: "crypto" | "card",
+  ) {
+    const pack = PACKS[packId];
     const transaction = this.transactionRepo.create({
       userId,
       amount: pack.price,
@@ -111,8 +306,14 @@ export class PaymentService {
           ipn_callback_url: this.configService.get<string>(
             "NOWPAYMENTS_IPN_URL",
           ),
-          success_url: frontendUrl("/#success").href,
-          cancel_url: frontendUrl("/#cancel").href,
+          // The checkout page plays the confirmation and sends the buyer to chat;
+          // credits are still granted only by the signed IPN webhook.
+          success_url: frontendUrl(
+            `/checkout?status=success&pack=${packId}&order=${savedTx.id}`,
+          ).href,
+          cancel_url: frontendUrl(
+            `/checkout?status=cancel&pack=${packId}&order=${savedTx.id}`,
+          ).href,
         },
         {
           headers: {
@@ -125,40 +326,164 @@ export class PaymentService {
       );
 
       const externalId = response.data.payment_id || response.data.id;
-      if (externalId) {
-        await this.transactionRepo.update(savedTx.id, { externalId });
+      const invoiceUrl = safeInvoiceUrl(response.data.invoice_url);
+      if (externalId || invoiceUrl) {
+        await this.transactionRepo.update(savedTx.id, {
+          ...(externalId ? { externalId: String(externalId) } : {}),
+          ...(invoiceUrl ? { invoiceUrl } : {}),
+        });
       }
 
-      return { url: response.data.invoice_url };
+      return { url: response.data.invoice_url, orderId: savedTx.id };
     } catch (error: any) {
       this.logger.error(
         "NowPayments Create Error:",
         error.response?.data || error.message,
       );
+      void this.alerts.alert({
+        key: "nowpayments-invoice",
+        severity: "critical",
+        title: "NOWPayments could not create an invoice",
+        details: {
+          order: savedTx.id,
+          pack: pack.name,
+          "http status": error.response?.status ?? "no response",
+          reason:
+            typeof error.response?.data?.message === "string"
+              ? error.response.data.message
+              : typeof error.code === "string"
+                ? error.code
+                : "unknown",
+        },
+      });
+      // The order never got an invoice; close it so it is not shown as
+      // waiting for payment or offered back to the buyer.
+      await this.transactionRepo
+        .update(savedTx.id, { status: TransactionStatus.DECLINED })
+        .catch(() => undefined);
       throw new BadRequestException("Payment gateway error");
     }
   }
 
+  /** One of the buyer's own orders, for the live status on /checkout. */
+  async getOrder(userId: number, orderId: number) {
+    const order = await this.transactionRepo.findOne({
+      where: { id: orderId, userId, type: TransactionType.PURCHASE },
+      select: [
+        "id",
+        "status",
+        "packId",
+        "amount",
+        "creditsAmount",
+        "createdAt",
+        "invoiceUrl",
+      ],
+    });
+    if (!order) throw new NotFoundException("Order not found");
+    return this.describeOrder(userId, order);
+  }
+
+  /**
+   * The newest unpaid NOWPayments order from the last few hours, so checkout
+   * can send the buyer back to it instead of opening a second invoice.
+   */
+  async getOpenOrder(userId: number) {
+    const order = await this.transactionRepo.findOne({
+      where: {
+        userId,
+        type: TransactionType.PURCHASE,
+        provider: "NOWPAYMENTS",
+        status: In(OPEN_STATUSES),
+        createdAt: MoreThan(new Date(Date.now() - OPEN_ORDER_WINDOW_MS)),
+      },
+      order: { createdAt: "DESC" },
+      select: [
+        "id",
+        "status",
+        "packId",
+        "amount",
+        "creditsAmount",
+        "createdAt",
+        "invoiceUrl",
+      ],
+    });
+    if (!order || !order.invoiceUrl) return { order: null };
+    return { order: await this.describeOrder(userId, order) };
+  }
+
+  private async describeOrder(userId: number, order: Transaction) {
+    if (
+      order.status === TransactionStatus.PENDING &&
+      Date.now() - new Date(order.createdAt).getTime() > STALE_ORDER_MS
+    ) {
+      order.status = TransactionStatus.DECLINED;
+    }
+    const approved = order.status === TransactionStatus.APPROVED;
+    const user = approved
+      ? await this.transactionRepo.manager.findOne(User, {
+          where: { id: userId },
+          select: ["id", "credits"],
+        })
+      : null;
+    return {
+      id: order.id,
+      status: order.status,
+      packId: order.packId ?? null,
+      amount: order.amount,
+      credits: order.creditsAmount,
+      createdAt: order.createdAt,
+      // The invoice link only matters while the order can still be paid.
+      invoiceUrl: OPEN_STATUSES.includes(order.status)
+        ? (order.invoiceUrl ?? null)
+        : null,
+      balance: user ? Number(user.credits) : null,
+    };
+  }
+
+  /**
+   * NOWPayments IPN. Every call is written to payment_events, whatever its
+   * outcome, before the HTTP answer goes back.
+   */
   async handleWebhook(
     headers: Record<string, string | string[] | undefined>,
     body: Record<string, unknown>,
+    meta: { ip?: string | null } = {},
   ) {
     const signature = headers["x-nowpayments-sig"];
     const ipnSecret =
       this.configService.get<string>("NOWPAYMENTS_IPN_SECRET") ||
       process.env.NOWPAYMENTS_IPN_SECRET;
+    const event = {
+      source: PaymentEventSource.IPN,
+      sourceIp: meta.ip ?? null,
+    };
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      await this.recordEvent({
+        ...event,
+        outcome: PaymentEventOutcome.INVALID,
+        signatureValid: null,
+        note: "Body is not a JSON object",
+      });
+      throw new BadRequestException("Invalid payment notification");
+    }
     if (
       typeof signature !== "string" ||
       !/^[a-f\d]{128}$/i.test(signature) ||
       !ipnSecret
     ) {
       this.logger.error("Missing signature or IPN secret configuration");
+      await this.recordEvent({
+        ...event,
+        outcome: PaymentEventOutcome.BAD_SIGNATURE,
+        signatureValid: false,
+        note: ipnSecret
+          ? "Signature header missing or malformed"
+          : "IPN secret not configured",
+        payload: untrustedSummary(body),
+      });
       throw new BadRequestException("Invalid signature configuration");
     }
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      throw new BadRequestException("Invalid payment notification");
-    }
     // NOWPayments signs recursively sorted JSON, not form/query parameters.
     const jsonString = JSON.stringify(sortNowPaymentsPayload(body));
     const hmac = crypto.createHmac("sha512", ipnSecret);
@@ -172,114 +497,285 @@ export class PaymentService {
       !crypto.timingSafeEqual(sigBuf, calcBuf)
     ) {
       this.logger.error("Invalid signature");
+      await this.recordEvent({
+        ...event,
+        outcome: PaymentEventOutcome.BAD_SIGNATURE,
+        signatureValid: false,
+        note: "Signature does not match",
+        payload: untrustedSummary(body),
+      });
       throw new BadRequestException("Invalid signature");
     }
 
-    const txId = Number(body.order_id);
-    const status = body.payment_status;
+    const result = await this.applyProviderUpdate(body, {
+      ...event,
+      signatureValid: true,
+    });
+    if (
+      result.outcome === PaymentEventOutcome.INVALID ||
+      result.outcome === PaymentEventOutcome.MISMATCH
+    ) {
+      throw new BadRequestException(
+        result.outcome === PaymentEventOutcome.MISMATCH
+          ? "Payment notification does not match"
+          : "Invalid payment notification",
+      );
+    }
+    if (result.outcome === PaymentEventOutcome.ERROR)
+      throw new ServiceUnavailableException("Payment update failed");
+    // Unknown orders are acknowledged so NOWPayments stops retrying them.
+    return result.outcome === PaymentEventOutcome.UNKNOWN_ORDER
+      ? undefined
+      : { status: "ok" };
+  }
+
+  /**
+   * Applies a trusted NOWPayments payment snapshot (a signed IPN or our own
+   * API call) to its order and records the result. Shared by the webhook
+   * and reconciliation so both follow exactly the same rules.
+   */
+  async applyProviderUpdate(
+    data: ProviderPayment,
+    event: {
+      source: PaymentEventSource;
+      signatureValid: boolean | null;
+      sourceIp?: string | null;
+      expectedOrderId?: number;
+      /** Reconciliation polls often; it records only what changed or failed. */
+      quiet?: boolean;
+    },
+  ): Promise<{ outcome: PaymentEventOutcome; statusAfter: string | null }> {
+    const txId = Number(data.order_id);
+    const status = data.payment_status;
+    const base = {
+      source: event.source,
+      signatureValid: event.signatureValid,
+      sourceIp: event.sourceIp ?? null,
+      orderId: Number.isSafeInteger(txId) && txId > 0 ? txId : null,
+      paymentId: idOf(data.payment_id),
+      invoiceId: idOf(data.invoice_id),
+      providerStatus: typeof status === "string" ? status.slice(0, 32) : null,
+      payload: trustedPayload(data),
+    };
     if (
       !Number.isSafeInteger(txId) ||
       txId <= 0 ||
-      typeof status !== "string"
+      typeof status !== "string" ||
+      (event.expectedOrderId !== undefined && txId !== event.expectedOrderId)
     ) {
-      throw new BadRequestException("Invalid payment notification");
+      await this.recordEvent({
+        ...base,
+        outcome: PaymentEventOutcome.INVALID,
+        note: "order_id or payment_status missing or unexpected",
+      });
+      return { outcome: PaymentEventOutcome.INVALID, statusAfter: null };
     }
 
     const transaction = await this.transactionRepo.findOne({
       where: { id: txId },
-      select: ["id", "status", "type", "amount", "externalId"],
+      select: [
+        "id",
+        "status",
+        "amount",
+        "externalId",
+        "paymentId",
+        "provider",
+        "type",
+      ],
     });
-
-    if (!transaction) return;
-    // A delayed or repeated IPN must never reopen an already credited payment.
-    if (transaction.status === TransactionStatus.APPROVED)
-      return { status: "ok" };
-
-    if (transaction.type !== TransactionType.PURCHASE) {
-      this.logger.warn(
-        `Ignoring webhook for non-purchase transaction ${txId} (type=${transaction.type})`,
-      );
-      throw new BadRequestException("Invalid payment transaction");
+    if (!transaction) {
+      await this.recordEvent({
+        ...base,
+        outcome: PaymentEventOutcome.UNKNOWN_ORDER,
+        note: "No such order",
+      });
+      return { outcome: PaymentEventOutcome.UNKNOWN_ORDER, statusAfter: null };
+    }
+    // Defence in depth on top of the signature: the notification must be
+    // about this very invoice and price, never another order's payment. A
+    // missing price, currency or invoice id counts as a mismatch too.
+    const incomingIds = [idOf(data.invoice_id), idOf(data.payment_id)];
+    const mismatch =
+      transaction.provider !== "NOWPAYMENTS"
+        ? "Order is not a NOWPayments purchase"
+        : transaction.type !== TransactionType.PURCHASE
+          ? "Order is not a purchase"
+          : !sameMoney(data.price_amount, transaction.amount)
+            ? "Price differs from the order"
+            : typeof data.price_currency !== "string" ||
+                data.price_currency.toLowerCase() !== "usd"
+              ? "Currency is not USD"
+              : transaction.externalId &&
+                  !incomingIds.includes(transaction.externalId)
+                ? "Invoice belongs to another order"
+                : null;
+    if (mismatch) {
+      this.logger.error(`Payment update for order ${txId}: ${mismatch}`);
+      await this.recordEvent({
+        ...base,
+        outcome: PaymentEventOutcome.MISMATCH,
+        statusBefore: transaction.status,
+        statusAfter: transaction.status,
+        note: mismatch,
+      });
+      return {
+        outcome: PaymentEventOutcome.MISMATCH,
+        statusAfter: transaction.status,
+      };
     }
 
-    const priceCurrency =
-      typeof body.price_currency === "string"
-        ? body.price_currency.toLowerCase()
-        : "";
-    if (priceCurrency !== "usd") {
-      this.logger.warn(
-        `Webhook currency mismatch for tx ${txId}: got ${String(body.price_currency)}`,
-      );
-      throw new BadRequestException("Payment currency mismatch");
-    }
+    try {
+      // Remember the payment id so reconciliation can ask about it directly.
+      const paymentId = idOf(data.payment_id);
+      if (paymentId && paymentId !== transaction.paymentId)
+        await this.transactionRepo.update(txId, { paymentId });
 
-    const priceAmount = Number(body.price_amount);
-    if (
-      !Number.isFinite(priceAmount) ||
-      Math.abs(priceAmount - Number(transaction.amount)) > 0.01
-    ) {
-      this.logger.warn(
-        `Webhook amount mismatch for tx ${txId}: expected ${transaction.amount}, got ${String(body.price_amount)}`,
-      );
-      throw new BadRequestException("Payment amount mismatch");
-    }
-
-    if (transaction.externalId != null) {
-      const incomingIds = [body.payment_id, body.invoice_id]
-        .filter((v) => v !== undefined && v !== null)
-        .map(String);
-      if (
-        incomingIds.length === 0 ||
-        !incomingIds.includes(String(transaction.externalId))
-      ) {
-        this.logger.warn(
-          `Webhook externalId mismatch for tx ${txId}: expected ${transaction.externalId}, got ${incomingIds.join(",")}`,
-        );
-        throw new BadRequestException("Payment external ID mismatch");
+      // A delayed or repeated update must never reopen a credited payment.
+      if (transaction.status === TransactionStatus.APPROVED) {
+        if (!event.quiet)
+          await this.recordEvent({
+            ...base,
+            outcome: PaymentEventOutcome.UNCHANGED,
+            statusBefore: transaction.status,
+            statusAfter: transaction.status,
+            note: "Already credited",
+          });
+        return {
+          outcome: PaymentEventOutcome.UNCHANGED,
+          statusAfter: transaction.status,
+        };
       }
-    }
 
-    if (status === "finished") {
-      await this.finalizeTransaction(txId);
-    } else if (
-      status === "failed" ||
-      status === "expired" ||
-      status === "rejected"
-    ) {
-      await this.transactionRepo.update(
-        { id: txId, status: Not(TransactionStatus.APPROVED) },
-        {
-          status: TransactionStatus.DECLINED,
-        },
+      let next: TransactionStatus;
+      let credited = 0;
+      if (status === "finished") {
+        next = TransactionStatus.APPROVED;
+        credited = await this.finalizeTransaction(txId);
+      } else {
+        next = providerStatusToOrder(status);
+        if (next !== transaction.status)
+          await this.transactionRepo.update(
+            { id: txId, status: Not(TransactionStatus.APPROVED) },
+            { status: next },
+          );
+      }
+      const changed = next !== transaction.status;
+      if (changed || !event.quiet)
+        await this.recordEvent({
+          ...base,
+          outcome: changed
+            ? PaymentEventOutcome.APPLIED
+            : PaymentEventOutcome.UNCHANGED,
+          statusBefore: transaction.status,
+          statusAfter: next,
+          creditsAdded: credited,
+          note: credited ? `Credited ${credited}` : null,
+        });
+      return {
+        outcome: changed
+          ? PaymentEventOutcome.APPLIED
+          : PaymentEventOutcome.UNCHANGED,
+        statusAfter: next,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Payment update for order ${txId} failed: ${error instanceof Error ? error.message : "unknown"}`,
       );
-    } else if (status === "partially_paid") {
-      await this.transactionRepo.update(
-        { id: txId, status: Not(TransactionStatus.APPROVED) },
-        {
-          status: TransactionStatus.PARTIALLY_PAID,
-        },
+      await this.recordEvent({
+        ...base,
+        outcome: PaymentEventOutcome.ERROR,
+        statusBefore: transaction.status,
+        note: "Applying the update failed",
+      });
+      return {
+        outcome: PaymentEventOutcome.ERROR,
+        statusAfter: transaction.status,
+      };
+    }
+  }
+
+  /** The audit trail of one order, newest first (admin only). */
+  async paymentEvents(orderId: number) {
+    return this.eventRepo.find({
+      where: { orderId },
+      order: { createdAt: "DESC", id: "DESC" },
+      take: 200,
+    });
+  }
+
+  /** Writing the audit trail must never break payment handling itself. */
+  async recordEvent(
+    event: Partial<PaymentEvent> & {
+      source: PaymentEventSource;
+      outcome: PaymentEventOutcome;
+    },
+  ) {
+    try {
+      const { sourceIp, note, ...rest } = event;
+      await this.eventRepo.save(
+        this.eventRepo.create({
+          provider: "NOWPAYMENTS",
+          creditsAdded: 0,
+          ...rest,
+          sourceIp: sourceIp ? String(sourceIp).slice(0, 64) : null,
+          note: note ? note.slice(0, 255) : null,
+        }),
       );
-    } else if (
-      status === "confirming" ||
-      status === "confirmed" ||
-      status === "sending"
-    ) {
-      await this.transactionRepo.update(
-        { id: txId, status: Not(TransactionStatus.APPROVED) },
-        {
-          status: TransactionStatus.CONFIRMING,
-        },
-      );
-    } else {
-      await this.transactionRepo.update(
-        { id: txId, status: Not(TransactionStatus.APPROVED) },
-        {
-          status: TransactionStatus.WAITING,
-        },
+    } catch (error) {
+      this.logger.error(
+        `Payment event could not be recorded: ${error instanceof Error ? error.message : "unknown"}`,
       );
     }
+    this.alertFor(event);
+  }
 
-    return { status: "ok" };
+  /** Payment events the team must hear about, not only find in the logs. */
+  private alertFor(
+    event: Partial<PaymentEvent> & {
+      outcome: PaymentEventOutcome;
+      source: PaymentEventSource;
+    },
+  ) {
+    const rules: Partial<
+      Record<
+        PaymentEventOutcome,
+        { key: string; severity: "critical" | "warning"; title: string }
+      >
+    > = {
+      [PaymentEventOutcome.BAD_SIGNATURE]: {
+        key: "ipn-bad-signature",
+        severity: "warning",
+        title: "Rejected a payment webhook with a bad signature",
+      },
+      [PaymentEventOutcome.MISMATCH]: {
+        key: `ipn-mismatch:${event.orderId ?? "none"}`,
+        severity: "critical",
+        title: "A signed payment update did not match its order",
+      },
+      [PaymentEventOutcome.UNKNOWN_ORDER]: {
+        key: "ipn-unknown-order",
+        severity: "warning",
+        title: "A signed payment update named an unknown order",
+      },
+      [PaymentEventOutcome.ERROR]: {
+        key: `payment-apply-error:${event.source}`,
+        severity: "critical",
+        title: "Applying a payment update failed",
+      },
+    };
+    const rule = rules[event.outcome];
+    if (!rule) return;
+    void this.alerts.alert({
+      ...rule,
+      details: {
+        source: event.source,
+        order: event.orderId ?? null,
+        "provider status": event.providerStatus ?? null,
+        "order status": event.statusBefore ?? null,
+        reason: event.note ?? null,
+        "caller ip": event.sourceIp ?? null,
+      },
+    });
   }
 
   async updateTransactionStatus(
@@ -341,7 +837,8 @@ export class PaymentService {
     return { status: "success", newStatus };
   }
 
-  private async finalizeTransaction(txId: number) {
+  /** Credits the order once; returns the credits added (0 if already done). */
+  private async finalizeTransaction(txId: number): Promise<number> {
     const finalizationData = await this.transactionRepo.manager.transaction(
       async (manager) => {
         const transaction = await manager.findOne(Transaction, {
@@ -356,8 +853,12 @@ export class PaymentService {
             creditsAmount: true,
             packId: true,
             userId: true,
+            amount: true,
+            description: true,
             user: {
               id: true,
+              email: true,
+              name: true,
             },
           },
           lock: { mode: "pessimistic_write" },
@@ -387,16 +888,25 @@ export class PaymentService {
 
         return {
           userId: user.id,
+          email: user.email,
+          name: user.name ?? null,
           creditsAmount: transaction.creditsAmount,
           packId: transaction.packId,
+          amount: transaction.amount,
+          method: transaction.description?.endsWith("card checkout")
+            ? ("card" as const)
+            : ("crypto" as const),
         };
       },
     );
 
     if (!finalizationData) {
-      return;
+      return 0;
     }
 
+    // The invoice is numbered before the receipt goes out, so the one email
+    // the buyer gets carries it. Issuing never blocks or undoes the credits.
+    const invoice = await this.invoices.issueAfterPayment(txId);
     await Promise.all([
       this.usersService.invalidateUserCache(finalizationData.userId),
       finalizationData.packId
@@ -410,9 +920,64 @@ export class PaymentService {
         title: "Payment successful",
         message: `${finalizationData.creditsAmount} credits were added to your balance.`,
         type: NotificationType.SYSTEM,
-        link: "/profile#billing",
-        action: "View billing",
+        link: `/profile?receipt=${txId}#billing`,
+        action: "View receipt",
+        // The receipt below is the payment email; no second one.
+        email: false,
       }),
+      this.sendReceipt(txId, finalizationData, invoice),
     ]);
+    return Number(finalizationData.creditsAmount);
+  }
+
+  /**
+   * Emails the receipt to the invoice address from the billing profile, or
+   * the account email. Runs once per order: finalizeTransaction only gets
+   * here for the call that actually credited it. A mail failure never undoes
+   * the credits.
+   */
+  private async sendReceipt(
+    txId: number,
+    data: {
+      userId: number;
+      email: string;
+      name: string | null;
+      creditsAmount: number;
+      packId?: number | null;
+      amount: number;
+      method: "crypto" | "card";
+    },
+    invoice: Invoice | null,
+  ) {
+    try {
+      let email = data.email;
+      let name = data.name;
+      try {
+        const billing = await this.billingService.details(data.userId);
+        if (billing.details?.invoiceEmail) email = billing.details.invoiceEmail;
+        if (billing.details?.fullName) name = billing.details.fullName;
+      } catch {
+        // Unreadable billing details: fall back to the account email.
+      }
+      if (!email) return;
+      await this.emailService.sendPurchaseReceipt({
+        email,
+        name,
+        orderId: txId,
+        pack: (data.packId && PACKS[data.packId]?.name) || "Credit pack",
+        credits: Number(data.creditsAmount),
+        amount: Number(data.amount),
+        method: data.method,
+        paidAt: invoice?.paidAt ?? new Date(),
+        invoice: invoice
+          ? {
+              number: invoice.number,
+              pdf: await this.invoices.render(invoice).catch(() => null),
+            }
+          : null,
+      });
+    } catch {
+      this.logger.error(`Receipt for order ${txId} was not sent`);
+    }
   }
 }

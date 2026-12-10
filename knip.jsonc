@@ -1,7 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Agent skills, design tooling and the browser sidecar are not part of the product.
   "ignore": [
     ".agents/**",
+    ".design-rules/**",
     "apps/browser/**"
   ],
   "ignoreDependencies": [
@@ -9,12 +11,14 @@
   ],
   "workspaces": {
     "apps/backend": {
+      // TypeORM loads migrations by glob; scripts run from package.json.
       "entry": [
         "src/main.ts!",
         "src/database/data-source.ts!",
-        "src/database/migrations/*.ts!"
+        "src/database/migrations/*.ts!",
+        "scripts/*.{ts,mjs}"
       ],
-      "project": ["src/**/*.ts!"],
+      "project": ["src/**/*.ts!", "scripts/*.{ts,mjs}"],
       "ignoreDependencies": [
         "source-map-support",
         "ts-loader",
@@ -36,7 +40,7 @@
         "app/**/{page,layout,loading,error,not-found,route,sitemap,robots,manifest}.ts{,x}!",
         "tests/**/*.spec.ts"
       ],
-      "project": ["src/**/*.{ts,tsx}!", "app/**/*.{ts,tsx}!"],
+      "project": ["src/**/*.{ts,tsx,js}!", "app/**/*.{ts,tsx}!"],
       "playwright": false,
       "ignoreDependencies": [
         "canvas-confetti",

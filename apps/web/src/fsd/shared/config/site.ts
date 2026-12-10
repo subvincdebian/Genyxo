@@ -16,6 +16,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "d
   { path: "/policies/faq", priority: .6, changeFrequency: "monthly", lastModified: "2026-03-15T00:00:00.000Z" },
   { path: "/policies/privacy-policy", priority: .3, changeFrequency: "yearly", lastModified: "2026-03-01T00:00:00.000Z" },
   { path: "/policies/terms-of-service", priority: .3, changeFrequency: "yearly", lastModified: "2026-03-01T00:00:00.000Z" },
+  { path: "/policies/refund-policy", priority: .3, changeFrequency: "yearly", lastModified: "2026-12-06T00:00:00.000Z" },
   { path: "/policies/policies", priority: .3, changeFrequency: "yearly", lastModified: "2026-03-01T00:00:00.000Z" },
 ];
 

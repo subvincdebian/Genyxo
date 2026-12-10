@@ -3,16 +3,11 @@ html[data-gx-appearance] .workspace-shell {
 }
 html[data-gx-appearance]
   .workspace-shell
-  :is(
-    .message-content,
-    .message-text,
-    .markdown-body,
-    .ws-sidebar-inner,
-    .input-wrapper textarea
-  ) {
+  :is(.ws-sidebar-inner, .input-wrapper textarea) {
   font-size: var(--gx-ui-size);
   font-weight: 450;
 }
+/* Messages read two points larger than the interface (answer.css and the user-message rule below). */
 html[data-gx-appearance] .workspace-shell :is(pre, pre code, .code-block code) {
   font-size: var(--gx-code-size);
 }
@@ -45,10 +40,7 @@ html[data-gx-appearance]
     select,
     .ws-row-title,
     .ws-expanded-label,
-    .ws-sidebar-menu-item,
-    .message-text,
-    .message-content,
-    .markdown-body
+    .ws-sidebar-menu-item
   ) {
   font-size: var(--gx-ui-size);
 }
@@ -66,12 +58,10 @@ html[data-gx-appearance] :is(.workspace-shell, .account-appearance-scope) ins {
   color: var(--gx-accent);
 }
 
-html[data-gx-appearance] .workspace-shell #chatBox .message-text {
-  font-size: var(--gx-ui-size);
+html[data-gx-appearance] .workspace-shell #chatBox .user-message-text {
+  /* The same reading size as answers (answer.css). */
+  font-size: calc(var(--gx-ui-size) + 2px);
   font-weight: 450;
-}
-html[data-gx-appearance] .workspace-shell #chatBox .message-text pre {
-  background: var(--gx-surface-2);
 }
 html[data-gx-appearance]
   .workspace-shell

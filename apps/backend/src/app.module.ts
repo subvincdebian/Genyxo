@@ -18,6 +18,8 @@ import { NotificationsModule } from "./notifications/notifications.module";
 import { AdminModule } from "./admin/admin.module";
 import { SupportModule } from "./support/support.module";
 import { EmailModule } from "./email/email.module";
+import { AlertsModule } from "./alerts/alerts.module";
+import { InvoicesModule } from "./invoices/invoices.module";
 import { RedisCacheModule } from "./common/redis-cache.module";
 import { HealthModule } from "./health/health.module";
 import { MetricsModule } from "./metrics/metrics.module";
@@ -239,11 +241,13 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     ChatModule,
     PaymentModule,
     BillingModule,
+    InvoicesModule,
     NotificationsModule,
     AdminModule,
     SupportModule,
     AnalyticsModule,
     EmailModule,
+    AlertsModule,
     HealthModule,
     MetricsModule,
     IdempotencyModule,

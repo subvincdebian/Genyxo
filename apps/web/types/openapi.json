@@ -598,6 +598,105 @@
         "tags": ["Chat"]
       }
     },
+    "/chat/run": {
+      "post": {
+        "operationId": "ChatController_runSnippet",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSnippetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Run a code block from an answer in the sandbox",
+        "tags": ["Chat"]
+      }
+    },
+    "/chat/messages/{id}/simplify": {
+      "post": {
+        "operationId": "ChatController_simplify",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Rewrite an answer in plain language (Reading mode)",
+        "tags": ["Chat"]
+      }
+    },
+    "/chat/messages/{id}/revise": {
+      "post": {
+        "operationId": "ChatController_revise",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Rewrite the selected part of an answer in place",
+        "tags": ["Chat"]
+      }
+    },
+    "/chat/messages/{id}/revise/undo": {
+      "post": {
+        "operationId": "ChatController_undoRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Undo the last in-place rewrite of an answer",
+        "tags": ["Chat"]
+      }
+    },
     "/chat/messages/{id}/fact-check": {
       "post": {
         "operationId": "ChatController_factCheck",
@@ -658,6 +757,22 @@
             "in": "path",
             "schema": {
               "type": "number"
+            }
+          },
+          {
+            "name": "before",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2635,6 +2750,19 @@
         "tags": ["Health"]
       }
     },
+    "/health/live": {
+      "get": {
+        "operationId": "HealthController_checkLiveness[2]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kubernetes liveness probe",
+        "tags": ["Health"]
+      }
+    },
     "/health/readiness": {
       "get": {
         "operationId": "HealthController_checkReadiness",
@@ -3024,6 +3152,51 @@
         "tags": ["Payment"]
       }
     },
+    "/payment/orders/open": {
+      "get": {
+        "operationId": "PaymentController_openOrder",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Newest unpaid order the buyer can return to",
+        "tags": ["Payment"]
+      }
+    },
+    "/payment/orders/{id}": {
+      "get": {
+        "operationId": "PaymentController_order",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Live status of one of the buyer's orders",
+        "tags": ["Payment"]
+      }
+    },
     "/payment/methods": {
       "get": {
         "operationId": "PaymentController_methods",
@@ -3064,6 +3237,24 @@
           }
         ],
         "summary": "Get current authenticated user profile",
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/avatar": {
+      "get": {
+        "operationId": "ProfileController_avatar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Current user's uploaded avatar image",
         "tags": ["Profile"]
       }
     },
@@ -3541,6 +3732,14 @@
         "properties": {}
       },
       "RoutePreviewDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RunSnippetDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ReviseAnswerDto": {
         "type": "object",
         "properties": {}
       },

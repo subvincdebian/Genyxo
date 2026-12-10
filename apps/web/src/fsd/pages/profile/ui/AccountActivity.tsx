@@ -150,7 +150,20 @@ export function AccountBilling({ account }: { account: Account }) {
                             </div>
                           </td>
                           <td
-                            className={`${styles.numeric} ${item.type !== "SPEND" ? styles.positive : ""}`}
+                            className={`${styles.numeric} ${
+                              item.type === "PURCHASE" && item.status !== "APPROVED"
+                                ? item.status === "DECLINED"
+                                  ? styles.notCredited
+                                  : styles.awaiting
+                                : item.type !== "SPEND"
+                                  ? styles.positive
+                                  : ""
+                            }`}
+                            title={
+                              item.type === "PURCHASE" && item.status !== "APPROVED"
+                                ? text("not_credited", "Not added to your balance")
+                                : undefined
+                            }
                           >
                             {item.type === "SPEND" ? "−" : "+"}
                             {number(Math.abs(item.creditsAmount))}
@@ -159,10 +172,14 @@ export function AccountBilling({ account }: { account: Account }) {
                             <span
                               className={`${styles.status} ${item.status === "APPROVED" ? styles.approved : ""}`}
                             >
-                              {text(
-                                `status_${item.status.toLowerCase()}`,
-                                item.status.replaceAll("_", " ").toLowerCase(),
-                              )}
+                              {item.type === "PURCHASE" && item.status === "DECLINED"
+                                ? text("status_unpaid", "Not paid")
+                                : item.type === "PURCHASE" && item.status === "PENDING"
+                                  ? text("status_waiting", "Awaiting payment")
+                                  : text(
+                                      `status_${item.status.toLowerCase()}`,
+                                      item.status.replaceAll("_", " ").toLowerCase(),
+                                    )}
                             </span>
                           </td>
                           <td className={styles.dateCell}>

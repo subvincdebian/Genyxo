@@ -16,9 +16,6 @@ export default function initialize(scope) {
   scope.register("home-3", function (event) {
     scope.window.location.hash = "#products";
   });
-  scope.register("home-4", function (event) {
-    context.processPayment();
-  });
   scope.register("home-5", function (event) {
     scope.window.openFaqPage("page-general");
   });

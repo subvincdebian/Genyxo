@@ -1,10 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
+
+// PLAYWRIGHT_BASE_URL runs the suite against a server that is already up
+// (for example `next start --port 3006` while the Docker stack holds 3001).
+const external = process.env.PLAYWRIGHT_BASE_URL;
+const baseURL = external || "http://127.0.0.1:3001";
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   workers: 3,
   use: {
-    baseURL: "http://127.0.0.1:3001",
+    baseURL,
     ...devices["Desktop Chrome"],
     // Voice tests synthesise the microphone with Web Audio after a few awaits
     // following the click; headless Chromium on Linux CI may otherwise keep
@@ -12,10 +18,12 @@ export default defineConfig({
     launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: "npm run start",
-    url: "http://127.0.0.1:3001",
-    reuseExistingServer: !process.env.CI,
-    timeout: 60000,
-  },
+  webServer: external
+    ? undefined
+    : {
+        command: "npm run start",
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 60000,
+      },
 });

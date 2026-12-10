@@ -1,0 +1,121 @@
+/* Wide screens: a rail beside the answer's text column; the outline sticks while the answer scrolls. */
+.rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  width: clamp(150px, calc(100% - var(--gx-answer-measure, 46rem) - 32px), 200px);
+  pointer-events: none;
+}
+.outline {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--gx-border);
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+.heading {
+  margin: 0 0 6px !important;
+  color: var(--gx-muted);
+  font: 600 11.5px/1.2 var(--gx-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rail ol,
+.folded ol {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail li,
+.folded li {
+  margin: 0;
+  padding: 0;
+}
+.rail li::marker,
+.folded li::marker {
+  content: none;
+}
+.rail li[data-level="3"] button,
+.folded li[data-level="3"] button {
+  padding-left: 18px;
+}
+.rail button,
+.folded button {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--gx-muted);
+  font: 450 12.5px/1.35 var(--gx-font);
+  text-align: left;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.rail button:hover,
+.folded button:hover {
+  background: var(--gx-hover);
+  color: var(--gx-text);
+}
+.rail button[aria-current],
+.folded button[aria-current] {
+  color: var(--gx-text);
+  font-weight: 600;
+}
+.rail button[aria-current] {
+  box-shadow: inset 2px 0 0 var(--gx-accent);
+}
+.rail button:focus-visible,
+.folded button:focus-visible,
+.folded summary:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 1px;
+}
+
+/* Narrow screens: a folded list above the answer. */
+.folded {
+  order: -1;
+  max-width: var(--gx-answer-measure, 46rem);
+  margin: 0 0 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+}
+.folded summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 12px;
+  color: var(--gx-text-2);
+  font: 600 13px/1.2 var(--gx-font);
+  list-style: none;
+  cursor: pointer;
+}
+.folded summary::-webkit-details-marker {
+  display: none;
+}
+.folded summary span {
+  color: var(--gx-muted);
+  font-weight: 500;
+}
+.folded nav {
+  padding: 0 6px 8px;
+}
+
+/* The rail needs room beside the text column; otherwise the folded list shows. */
+@media (min-width: 1360px) {
+  .rail {
+    display: block;
+  }
+  .folded {
+    display: none;
+  }
+}

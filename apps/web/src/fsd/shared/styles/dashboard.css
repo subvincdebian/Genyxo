@@ -86,10 +86,6 @@ body {
   top: 0;
   z-index: var(--z-dropdown);
 }
-
-.neon-text {
-  color: var(--accent);
-}
 .nav-logo {
   @apply gx:flex;
   @apply gx:items-center;
@@ -207,13 +203,6 @@ body {
   @apply gx:flex;
   @apply gx:items-center;
   gap: 14px;
-}
-
-.avatar-big {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 2px solid rgba(16, 230, 204, 0.2);
 }
 
 .user-text h3 {
@@ -1015,7 +1004,6 @@ body {
 
   /* --- СЕТКИ И ТАБЛИЦЫ --- */
   .stats-grid,
-  .grids-layout,
   .tables-grid,
   .charts-grid,
   .analytics-grid {

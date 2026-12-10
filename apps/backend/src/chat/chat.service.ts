@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   Logger,
   Optional,
 } from "@nestjs/common";
@@ -30,8 +31,14 @@ import {
   stringifyDoneEvent,
   stringifyErrorEvent,
   stringifyActivityEvent,
+  stringifyThoughtEvent,
 } from "../common/serializers/chat-events.serializer";
-import { Message, IAttachedFile, type MessageMeta } from "./message.entity";
+import {
+  Message,
+  IAttachedFile,
+  type MessageMeta,
+  type MessageReasoning,
+} from "./message.entity";
 import { Conversation } from "./conversation.entity";
 import { ChatProject } from "./project.entity";
 import { ChatLibraryItem } from "./library-item.entity";
@@ -161,9 +168,111 @@ import {
   pinnedPlacesPrompt,
   runMapsTool,
 } from "./maps/maps-tools";
+import {
+  WEATHER_ACTIVITY,
+  WEATHER_PROMPT,
+  isWeatherTool,
+  runWeatherTool,
+  usualUnits,
+  weatherGeminiDeclarations,
+  weatherOpenAiTools,
+} from "./weather/weather-tools";
+import { LiveDataService } from "./live-data/live-data.service";
+import {
+  LIVE_DATA_PROMPT,
+  isLiveDataTool,
+  liveDataActivity,
+  liveDataGeminiDeclarations,
+  liveDataOpenAiTools,
+  runLiveDataTool,
+  describeLiveDataFences,
+} from "./live-data/live-data-tools";
 
 /** Model ↔ plugin round trips allowed in one reply. */
 const MAX_TOOL_STEPS = 10;
+// Rewriting one part of an answer in place.
+const REVISE_PROMPT = [
+  "You edit one part of an assistant answer written in Markdown.",
+  "The user selected some text as it appears on screen (formatting removed) and gave an instruction.",
+  'Return JSON: {"find": "...", "replace": "..."}.',
+  "find: the smallest exact, character-for-character excerpt of the Markdown answer that contains the selected text, extended to whole sentences or list items; copy it exactly, Markdown included.",
+  "replace: that excerpt rewritten as instructed, in the same language and Markdown style, fitting the text around it. Change nothing outside find.",
+  "Keep facts, numbers, links, code and formulas correct; never invent facts.",
+].join(" ");
+
+/** The answer's text with every run of whitespace as one space, and where each character came from. */
+function looseText(text: string) {
+  let loose = "";
+  const origin: number[] = [];
+  for (let index = 0; index < text.length; index++) {
+    const space = /\s/.test(text[index]);
+    if (space && loose.endsWith(" ")) continue;
+    loose += space ? " " : text[index];
+    origin.push(index);
+  }
+  return { loose, origin };
+}
+
+/** Where an excerpt sits in the text: exactly, or ignoring differences in whitespace. */
+export function locateExcerpt(text: string, excerpt: string) {
+  const exact = text.indexOf(excerpt);
+  if (exact >= 0) return { start: exact, end: exact + excerpt.length };
+  const target = looseText(excerpt.trim()).loose;
+  if (!target) return null;
+  const { loose, origin } = looseText(text);
+  const at = loose.indexOf(target);
+  if (at < 0) return null;
+  return { start: origin[at], end: origin[at + target.length - 1] + 1 };
+}
+
+// Reading mode's "Simple" version of an answer.
+const SIMPLIFY_PROMPT = [
+  "Rewrite the assistant answer below in plain language for someone new to the topic.",
+  "Write in the same language as the answer. Use short sentences and everyday words; explain any term you keep in a few words.",
+  "Keep every fact, number, name, step and warning, and keep code blocks, formulas, tables and links exactly as they are.",
+  "Use short paragraphs and lists, about half the length or less. Start with the answer itself: no preface, no comments about rewriting.",
+  "Return only the rewritten answer in Markdown.",
+].join(" ");
+// One way of writing mathematics, diagrams and data for every model, so the
+// chat renders them (KaTeX, Mermaid, sortable tables that chart) the same
+// whichever model answered.
+const FORMAT_PROMPT = [
+  "Write mathematics in LaTeX: inline as $...$ (no space right inside the dollars) and display formulas as $$...$$ on their own lines.",
+  "For a step-by-step solution, write each step as its own display formula, or one $$\\begin{aligned} ... \\end{aligned}$$ with steps aligned at & and separated by \\\\.",
+  "Never put formulas in code blocks or backticks, and write a money amount as $5 or 5 USD, never wrapped in dollars on both sides.",
+  "When a diagram explains better than text (a process, flow, sequence, architecture, state machine, timeline, hierarchy), draw it in one ```mermaid block with short node labels.",
+  "Put comparable data in a Markdown table: one row per item, one value per cell, numbers without words in their own columns and units in the header (Revenue, $M), so the user can sort it and see it as a chart.",
+  'After the answer, as the very last thing, add one ```genyxo-next block holding a JSON array of 1 to 3 messages the user is likely to send next, written as they would type them: in their language, in their voice ("Show an example in Python", not "Would you like an example?"), specific to this answer, under 60 characters each. Leave the block out when nothing natural follows, such as after a greeting, thanks or a finished task. Never mention the block.',
+].join(" ");
+
+const NEXT_FENCE = /\n*```genyxo-next[^\n]*\n([\s\S]*?)(?:\n```|$)\s*/g;
+
+/**
+ * The follow-ups a model suggested (```genyxo-next) and the answer without
+ * them: they are shown in the composer, never as part of the answer.
+ */
+export function takeNextSuggestions(content: string) {
+  const next: string[] = [];
+  const text = content.replace(NEXT_FENCE, (_match, body: string) => {
+    try {
+      const list: unknown = JSON.parse(body.trim());
+      if (Array.isArray(list))
+        for (const item of list)
+          if (typeof item === "string") {
+            const value = item.replace(/\s+/g, " ").trim().slice(0, 120);
+            if (value && !next.includes(value)) next.push(value);
+          }
+    } catch {
+      /* A half-written block is dropped. */
+    }
+    // What follows (a sources card) still starts on its own line.
+    return "\n\n";
+  });
+  return {
+    text: text.replace(/\n{3,}/g, "\n\n").trimEnd(),
+    next: next.slice(0, 3),
+  };
+}
 
 export type ChatTurnOptions = {
   /** The turn was spoken in voice mode. */
@@ -283,6 +392,7 @@ export class ChatService {
     @Optional() private integrationTools?: IntegrationToolsService,
     @Optional() private mediaService?: MediaService,
     @Optional() private mapsService?: MapsService,
+    @Optional() private liveData?: LiveDataService,
     @Optional() private webSearch?: WebSearchService,
     // Scheduled tasks run through this service, so the two refer to each other.
     @Optional()
@@ -404,6 +514,12 @@ export class ChatService {
     alternativeToMessageId: number | null = null,
     meta: MessageMeta | null = null,
   ) {
+    // Suggested follow-ups live in meta, never in the answer's text.
+    if (sender === "bot" && content.includes("```genyxo-next")) {
+      const taken = takeNextSuggestions(content);
+      content = taken.text;
+      if (taken.next.length) meta = { ...(meta || {}), next: taken.next };
+    }
     const msg = this.messageRepository.create({
       meta,
       content,
@@ -485,7 +601,11 @@ export class ChatService {
         ?.preferredLanguages(userId, options)
         .catch(() => [])) || [];
     const spoken = options.language || "";
-    const written = detectTextLanguage(text);
+    // A quoted excerpt (a question about part of an answer) may be in another
+    // language: the user's own words decide the reply's language.
+    const written = detectTextLanguage(
+      text.replace(/^(?:>[^\n]*\n)+\s*/, "") || text,
+    );
     const current = spoken || written;
     const fallback = preferred[0];
     const lines = [
@@ -499,6 +619,7 @@ export class ChatService {
       "Never switch to a different language unless the user does or asks for it, and never translate their words unless asked.",
       "When you produce a complete file the user may want to save (code, a document, data, a config), put it in one fenced block whose info string is the language followed by file=<name>, for example ```python file=calc.py. The chat shows it as a downloadable file.",
     ];
+    if (!options.voice) lines.push(FORMAT_PROMPT);
     if (options.voice)
       lines.push(
         "This is a live voice conversation: your reply is read aloud as soon as it streams.",
@@ -1269,7 +1390,11 @@ export class ChatService {
     });
   }
 
-  async getConversationMessages(userId: number, conversationId: number) {
+  async getConversationMessages(
+    userId: number,
+    conversationId: number,
+    page: { before?: number; limit?: number } = {},
+  ): Promise<{ messages: Message[]; hasMore: boolean }> {
     const cached = this.getCachedConversation(conversationId, userId);
     if (!cached) {
       const conversation = await this.conversationRepository.findOne({
@@ -1288,8 +1413,14 @@ export class ChatService {
       this.setCachedConversation(conversationId, userId, conversation);
     }
 
+    const limit = Math.min(Math.max(Math.trunc(page.limit || 200), 1), 200);
     const recent = await this.messageRepository.find({
-      where: { conversationId },
+      where: {
+        conversationId,
+        ...(page.before && page.before > 0
+          ? { id: LessThan(Math.trunc(page.before)) }
+          : {}),
+      },
       order: { id: "DESC" },
       select: [
         "id",
@@ -1305,9 +1436,11 @@ export class ChatService {
         "alternativeToMessageId",
         "meta",
       ],
-      take: 200,
+      // One extra row tells whether anything older is left.
+      take: limit + 1,
     });
-    return recent.reverse();
+    const hasMore = recent.length > limit;
+    return { messages: recent.slice(0, limit).reverse(), hasMore };
   }
 
   private async getOrCreateConversation(
@@ -1566,6 +1699,22 @@ export class ChatService {
     let streamTimeout = setTimeout(() => {
       abortController.abort();
     }, 45000);
+    // How the model reached the answer: each step with its time, and the
+    // reasoning summary the provider shares. Saved with the reply.
+    const turnStartedAt = Date.now();
+    const timeline: { title: string; ms: number }[] = [];
+    let thoughts = "";
+    let firstTokenMs: number | undefined;
+    const activityEvent = (step: string, sources?: string[]) => {
+      const at = Date.now() - turnStartedAt;
+      timeline.push({ title: step, ms: at });
+      return stringifyActivityEvent({
+        status: "activity",
+        step,
+        at,
+        ...(sources ? { sources } : {}),
+      });
+    };
 
     // Leaving the page only detaches the browser: the reply keeps generating
     // and is saved, so it is there when the user comes back. Only Stop
@@ -1612,7 +1761,7 @@ export class ChatService {
       const modelType = this.pricingService.getModelConfig(model)?.type;
       if (modelType && modelType !== ModelType.TEXT) {
         res.write(
-          `data: ${stringifyActivityEvent({ status: "activity", step: modelType === ModelType.IMAGE ? "Generating image" : "Generating video" })}\n\n`,
+          `data: ${activityEvent(modelType === ModelType.IMAGE ? "Generating image" : "Generating video")}\n\n`,
         );
         const result = await this.processMessage(
           userId,
@@ -1656,9 +1805,7 @@ export class ChatService {
         res.end();
         return;
       }
-      res.write(
-        `data: ${stringifyActivityEvent({ status: "activity", step: "Preparing attachments" })}\n\n`,
-      );
+      res.write(`data: ${activityEvent("Preparing attachments")}\n\n`);
       const normalizedFiles = await this.normalizeAttachedFiles(files);
       if (
         providerOf(model) !== "gemini" &&
@@ -1740,9 +1887,7 @@ export class ChatService {
         normalizedFiles,
       );
       turn.userMessage = userMsg;
-      res.write(
-        `data: ${stringifyActivityEvent({ status: "activity", step: "Loading conversation context" })}\n\n`,
-      );
+      res.write(`data: ${activityEvent("Loading conversation context")}\n\n`);
       let summarized = false;
       const {
         messages: dbMessages,
@@ -1750,16 +1895,12 @@ export class ChatService {
         projectSources,
       } = await this.prepareConversationContext(conversation, userMsg, () => {
         summarized = true;
-        res.write(
-          `data: ${stringifyActivityEvent({ status: "activity", step: "Summarizing earlier messages" })}\n\n`,
-        );
+        res.write(`data: ${activityEvent("Summarizing earlier messages")}\n\n`);
       });
       const sources = [
         ...new Set([...this.getContextSources(dbMessages), ...projectSources]),
       ];
-      res.write(
-        `data: ${stringifyActivityEvent({ status: "activity", step: "Generating response", sources })}\n\n`,
-      );
+      res.write(`data: ${activityEvent("Generating response", sources)}\n\n`);
 
       const baseInstruction = await this.buildSystemInstruction(
         userId,
@@ -1789,6 +1930,16 @@ export class ChatService {
                 turnOptions.language || turnOptions.locales?.[0]?.split("-")[0],
             }
           : null;
+      // Live weather in every text chat: by place name, or where the user is.
+      const weather =
+        this.mapsService && !turnOptions.voice
+          ? {
+              origin: turnOptions.location,
+              language:
+                turnOptions.language || turnOptions.locales?.[0]?.split("-")[0],
+              units: usualUnits(turnOptions.country, turnOptions.locales),
+            }
+          : null;
       // Web search for every text model (the model decides; Search mode insists),
       // and memory when the user keeps it on.
       const web = Boolean(this.webSearch) && !turnOptions.voice;
@@ -1804,6 +1955,15 @@ export class ChatService {
         ?.getPreferences(userId)
         .then((preferences) => String(preferences.timezone || "UTC"))
         .catch(() => "UTC");
+      // Exchange rates, crypto prices and world time, with cards.
+      const liveData =
+        this.liveData && this.mapsService && !turnOptions.voice
+          ? {
+              language:
+                turnOptions.language || turnOptions.locales?.[0]?.split("-")[0],
+              timezone,
+            }
+          : null;
       const tasks =
         Boolean(this.scheduled) &&
         !turnOptions.voice &&
@@ -1838,6 +1998,8 @@ export class ChatService {
         Boolean(toolset) ||
         media.length > 0 ||
         Boolean(mapsContext) ||
+        Boolean(weather) ||
+        Boolean(liveData) ||
         web ||
         memory ||
         tasks ||
@@ -1852,6 +2014,8 @@ export class ChatService {
           : "",
         media.length ? MEDIA_PROMPT : "",
         mapsContext ? mapsPrompt(mapsContext) : "",
+        weather ? WEATHER_PROMPT : "",
+        liveData ? LIVE_DATA_PROMPT : "",
         web ? webPrompt(turnOptions.mode === "search") : "",
         memory ? MEMORY_PROMPT : "",
         recall ? RECALL_PROMPT : "",
@@ -1884,6 +2048,10 @@ export class ChatService {
       // until it is complete (and saved) unless Stop or a timeout aborts it.
       const emit = async (token: string) => {
         turnProgress++;
+        if (firstTokenMs === undefined && token.trim()) {
+          firstTokenMs = Date.now() - turnStartedAt;
+          timeline.push({ title: "Writing the answer", ms: firstTokenMs });
+        }
         fullReply += token;
         await this.writeStreamChunk(
           res,
@@ -1891,16 +2059,44 @@ export class ChatService {
         );
         return !abortController.signal.aborted;
       };
+      // The model's reasoning summary: shown in the answer's "How it got
+      // there" panel, never in the answer itself.
+      const thought = (chunk: string) => {
+        if (!chunk) return;
+        turnProgress++;
+        if (thoughts.length < 40_000) thoughts += chunk;
+        res.write(
+          `data: ${stringifyThoughtEvent({ status: "thought", text: chunk })}\n\n`,
+        );
+      };
       const runTool = async (name: string, args: unknown) => {
         turnProgress++;
         const input =
           args && typeof args === "object" ? (args as Record<string, any>) : {};
+        if (liveData && isLiveDataTool(name)) {
+          const step = liveDataActivity(name);
+          toolSteps.push(step);
+          res.write(`data: ${activityEvent(step)}\n\n`);
+          const found = await runLiveDataTool(
+            { data: this.liveData!, maps: this.mapsService! },
+            name,
+            input,
+            liveData,
+          );
+          if (found.markdown) await emit(found.markdown);
+          return found.output;
+        }
+        if (weather && isWeatherTool(name)) {
+          toolSteps.push(WEATHER_ACTIVITY);
+          res.write(`data: ${activityEvent(WEATHER_ACTIVITY)}\n\n`);
+          const found = await runWeatherTool(this.mapsService!, input, weather);
+          if (found.markdown) await emit(found.markdown);
+          return found.output;
+        }
         if (web && isWebTool(name)) {
           const step = activityFor(name, input);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           return runWebTool(
             this.webSearch!,
             name,
@@ -1913,7 +2109,7 @@ export class ChatService {
           const step = taskActivity();
           toolSteps.push(step);
           res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}
+            `data: ${activityEvent(step)}
 
 `,
           );
@@ -1951,9 +2147,7 @@ export class ChatService {
                   .slice(0, 60)}`
               : "Using the browser";
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const outcome = await runBrowserTool(
             this.browser!,
             this.integrationTools,
@@ -1968,9 +2162,7 @@ export class ChatService {
         if (code && isCodeTool(name)) {
           const step = codeActivity();
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const done = await runCodeTool(
             this.sandbox!,
             input,
@@ -1992,17 +2184,13 @@ export class ChatService {
         if (recall && isRecallTool(name)) {
           const step = recallActivity();
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           return runRecallTool(this.recall!, userId, input, conversation.id);
         }
         if (memory && isMemoryTool(name)) {
           const step = memoryActivity();
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           // Read afresh: the chat may have moved into or out of a project.
           const scope = await this.conversationRepository.findOne({
             where: { id: conversation.id, userId },
@@ -2021,9 +2209,7 @@ export class ChatService {
         if (mapsContext && isMapsTool(name)) {
           const step = mapsActivity(name);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const found = await runMapsTool(
             this.mapsService!,
             name,
@@ -2038,9 +2224,7 @@ export class ChatService {
         if (isMediaTool(name)) {
           const step = mediaActivity(name);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const made = await runMediaTool(
             this.mediaService!,
             name,
@@ -2069,9 +2253,7 @@ export class ChatService {
           };
         const step = this.integrationTools.activity(toolset, name);
         toolSteps.push(step);
-        res.write(
-          `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-        );
+        res.write(`data: ${activityEvent(step)}\n\n`);
         const outcome = await this.integrationTools.call(
           userId,
           toolset,
@@ -2174,9 +2356,7 @@ export class ChatService {
               signal: abortController.signal,
               step: (step) => {
                 toolSteps.push(step);
-                res.write(
-                  `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-                );
+                res.write(`data: ${activityEvent(step)}\n\n`);
               },
               complete: (system, prompt) =>
                 this.completeText(
@@ -2213,6 +2393,8 @@ export class ChatService {
                                 : []),
                               ...mediaGeminiDeclarations(media),
                               ...(mapsContext ? mapsGeminiDeclarations() : []),
+                              ...(weather ? weatherGeminiDeclarations() : []),
+                              ...(liveData ? liveDataGeminiDeclarations() : []),
                               ...(web ? webGeminiDeclarations() : []),
                               ...(memory ? memoryGeminiDeclarations() : []),
                               ...(recall ? recallGeminiDeclarations() : []),
@@ -2263,8 +2445,10 @@ export class ChatService {
                         ? describeTaskFences(
                             describeWebFences(
                               describeMapFences(
-                                describeMediaFences(
-                                  describeActionFences(m.content),
+                                describeLiveDataFences(
+                                  describeMediaFences(
+                                    describeActionFences(m.content),
+                                  ),
                                 ),
                               ),
                             ),
@@ -2300,7 +2484,10 @@ export class ChatService {
                         ...(turnOptions.voice &&
                         geminiModelName.startsWith("gemini-3")
                           ? { thinkingConfig: { thinkingLevel: "minimal" } }
-                          : {}),
+                          : !turnOptions.voice &&
+                              /^gemini-(2\.5|3)/.test(geminiModelName)
+                            ? { thinkingConfig: { includeThoughts: true } }
+                            : {}),
                       },
                     },
                     { signal: attempt.signal },
@@ -2321,8 +2508,9 @@ export class ChatService {
                 for (const part of (chunk.candidates?.[0]?.content?.parts ||
                   []) as any[]) {
                   if (part.functionCall) calls.push(part.functionCall);
-                  else if (typeof part.text === "string" && !part.thought)
-                    content += part.text;
+                  else if (typeof part.text === "string" && part.thought)
+                    thought(part.text);
+                  else if (typeof part.text === "string") content += part.text;
                   modelParts.push(part);
                 }
                 if (content && !(await emit(content))) {
@@ -2364,8 +2552,10 @@ export class ChatService {
                   content: describeTaskFences(
                     describeWebFences(
                       describeMapFences(
-                        describeMediaFences(
-                          describeActionFences(m.content || " "),
+                        describeLiveDataFences(
+                          describeMediaFences(
+                            describeActionFences(m.content || " "),
+                          ),
                         ),
                       ),
                     ),
@@ -2439,6 +2629,8 @@ export class ChatService {
                       : []),
                     ...mediaOpenAiTools(media),
                     ...(mapsContext ? mapsOpenAiTools() : []),
+                    ...(weather ? weatherOpenAiTools() : []),
+                    ...(liveData ? liveDataOpenAiTools() : []),
                     ...(web ? webOpenAiTools() : []),
                     ...(memory ? memoryOpenAiTools() : []),
                     ...(recall ? recallOpenAiTools() : []),
@@ -2489,6 +2681,15 @@ export class ChatService {
               for await (const chunk of response) {
                 const delta = chunk.choices[0]?.delta;
                 const content = delta?.content || "";
+                const reasoning =
+                  (
+                    delta as {
+                      reasoning?: unknown;
+                      reasoning_content?: unknown;
+                    }
+                  )?.reasoning ??
+                  (delta as { reasoning_content?: unknown })?.reasoning_content;
+                if (typeof reasoning === "string") thought(reasoning);
                 for (const call of delta?.tool_calls || []) {
                   const slot = (calls[call.index ?? 0] ||= {
                     id: "",
@@ -2618,8 +2819,10 @@ export class ChatService {
       }
 
       // Pages the answer used, as a Sources card under it.
-      if (fullReply.trim() && webSources.length)
-        await emit(sourcesFence(webSources));
+      const sourcesCard = fullReply.trim()
+        ? sourcesFence(webSources, fullReply)
+        : "";
+      if (sourcesCard) await emit(sourcesCard);
 
       if (!fullReply.trim()) {
         await this.workspaceService?.failRequest(userId, clientRequestId);
@@ -2644,6 +2847,20 @@ export class ChatService {
         return;
       }
 
+      // A model that thinks out loud (<think>…</think>) keeps that out of the
+      // saved answer: it belongs to the reasoning.
+      const inlineThinking =
+        /^\s*<(think|thinking|reasoning)>([\s\S]*?)<\/\1>\s*/i.exec(fullReply);
+      if (inlineThinking) {
+        thoughts = `${thoughts}\n\n${inlineThinking[2]}`.trim();
+        fullReply = fullReply.slice(inlineThinking[0].length);
+      }
+      const reasoning: MessageReasoning = {
+        steps: timeline,
+        ...(thoughts.trim() ? { thoughts: thoughts.trim() } : {}),
+        ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
+        totalMs: Date.now() - turnStartedAt,
+      };
       const [savedMsg, , creditBalance] = await Promise.all([
         this.saveMessage(
           conversation,
@@ -2663,12 +2880,11 @@ export class ChatService {
           ],
           sources,
           null,
-          turnOptions.route || plan.length
-            ? {
-                ...(turnOptions.route ? { route: turnOptions.route } : {}),
-                ...(plan.length ? { plan } : {}),
-              }
-            : null,
+          {
+            ...(turnOptions.route ? { route: turnOptions.route } : {}),
+            ...(plan.length ? { plan } : {}),
+            reasoning,
+          },
         ),
         this.usersService.logTransaction(
           userId,
@@ -2692,6 +2908,13 @@ export class ChatService {
         status: "done",
       });
 
+      res.write(
+        `data: ${JSON.stringify({ status: "reasoning", reasoning })}\n\n`,
+      );
+      if (savedMsg.meta?.next?.length)
+        res.write(
+          `data: ${JSON.stringify({ status: "next", suggestions: savedMsg.meta.next })}\n\n`,
+        );
       res.write(
         `data: ${stringifyDoneEvent({
           status: "done",
@@ -2733,6 +2956,189 @@ export class ChatService {
       clearTimeout(streamTimeout);
       this.activeStreams.delete(active);
     }
+  }
+
+  /**
+   * Runs a code block from an answer in the isolated sandbox (no network, no
+   * files of the user's), so the user sees its output without leaving the chat.
+   */
+  async runSnippet(code: string) {
+    if (!this.sandbox?.available)
+      throw new BadRequestException("Running code is not available right now");
+    const result = await this.sandbox.run(code, [], 20);
+    return {
+      ok: result.ok,
+      stdout: result.stdout.slice(-60_000),
+      stderr: result.stderr.slice(-20_000),
+      error: result.error,
+      seconds: result.seconds,
+      // Pictures it drew (plots), small enough to show inline.
+      files: result.files
+        .filter(
+          (file) =>
+            /^image\/(png|jpeg|gif|svg\+xml|webp)$/.test(file.mime) &&
+            file.size <= 4_000_000,
+        )
+        .slice(0, 6),
+    };
+  }
+
+  /**
+   * The answer in plain language for Reading mode: the first fast model that
+   * answers rewrites it once, and the result is kept with the message.
+   */
+  async simplifyMessage(userId: number, messageId: number) {
+    const message = await this.messageRepository.findOne({
+      where: { id: messageId, userId, sender: "bot" },
+    });
+    if (!message) throw new NotFoundException("Answer not found");
+    if (message.meta?.simplified?.markdown)
+      return { markdown: message.meta.simplified.markdown, cached: true };
+    const source = String(message.content || "").trim();
+    if (source.length < 40) return { markdown: source, cached: false };
+    const models = [
+      this.configService.get<string>("CHAT_SIMPLIFY_MODEL"),
+      this.configService.get<string>("CHAT_SUMMARY_MODEL"),
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-2.5-flash",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ].filter(
+      (model, index, all): model is string =>
+        Boolean(model) && all.indexOf(model) === index,
+    );
+    for (const model of models) {
+      try {
+        const markdown = (
+          await this.completeText(
+            model,
+            SIMPLIFY_PROMPT,
+            source.slice(0, 40_000),
+            AbortSignal.timeout(60_000),
+            { maxTokens: 4000 },
+          )
+        )
+          .trim()
+          .replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, "$1");
+        if (markdown.length < 20) continue;
+        await this.messageRepository.update(
+          { id: message.id },
+          {
+            meta: {
+              ...(message.meta || {}),
+              simplified: { markdown, model, at: new Date().toISOString() },
+            },
+          },
+        );
+        return { markdown, cached: false };
+      } catch (error) {
+        this.logger.warn(
+          `Simplifying with ${model} failed: ${(error as Error).message}`,
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      "The simple version could not be made right now. Try again in a moment.",
+    );
+  }
+
+  /**
+   * Rewrites only the part of an answer the user selected: a fast model
+   * returns that excerpt and its new wording, the excerpt is found in the
+   * saved answer, and only it is replaced. The previous version is kept for
+   * Undo.
+   */
+  async reviseMessage(
+    userId: number,
+    messageId: number,
+    selection: string,
+    instruction: string,
+  ) {
+    const message = await this.messageRepository.findOne({
+      where: { id: messageId, userId, sender: "bot" },
+    });
+    if (!message) throw new NotFoundException("Answer not found");
+    const content = String(message.content || "");
+    if (!selection.trim() || !instruction.trim())
+      throw new BadRequestException(
+        "Select some text and say how to change it",
+      );
+    const models = [
+      this.configService.get<string>("CHAT_REVISE_MODEL"),
+      "google/gemini-2.5-flash",
+      "google/gemini-3.5-flash-lite",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ].filter(
+      (model, index, all): model is string =>
+        Boolean(model) && all.indexOf(model) === index,
+    );
+    const prompt = `<answer>\n${content.slice(0, 60_000)}\n</answer>\n<selection>\n${selection.trim()}\n</selection>\n<instruction>${instruction.trim()}</instruction>`;
+    for (const model of models) {
+      try {
+        const raw = await this.completeText(
+          model,
+          REVISE_PROMPT,
+          prompt,
+          AbortSignal.timeout(60_000),
+          { maxTokens: 4000, json: true },
+        );
+        const json = /\{[\s\S]*\}/.exec(raw)?.[0];
+        const edit = json
+          ? (JSON.parse(json) as { find?: unknown; replace?: unknown })
+          : null;
+        if (typeof edit?.find !== "string" || typeof edit.replace !== "string")
+          continue;
+        const place = edit.find.trim()
+          ? locateExcerpt(content, edit.find)
+          : null;
+        // The model must point at real text of the answer, around what was selected.
+        if (
+          !place ||
+          place.end - place.start > Math.max(4000, selection.length * 6)
+        )
+          continue;
+        const before = content.slice(place.start, place.end);
+        const after = edit.replace.trim();
+        if (!after || after === before.trim()) continue;
+        const revised =
+          content.slice(0, place.start) + after + content.slice(place.end);
+        const revisions = [
+          ...(message.meta?.revisions || []),
+          {
+            content,
+            instruction: instruction.trim(),
+            at: new Date().toISOString(),
+          },
+        ].slice(-10);
+        await this.messageRepository.update(
+          { id: message.id },
+          { content: revised, meta: { ...(message.meta || {}), revisions } },
+        );
+        return { content: revised, before, after, canUndo: true };
+      } catch (error) {
+        this.logger.warn(
+          `Revising with ${model} failed: ${(error as Error).message}`,
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      "This part could not be rewritten right now. Try again or select a little more text.",
+    );
+  }
+
+  /** Puts back the answer as it was before its last in-place rewrite. */
+  async undoRevision(userId: number, messageId: number) {
+    const message = await this.messageRepository.findOne({
+      where: { id: messageId, userId, sender: "bot" },
+    });
+    if (!message) throw new NotFoundException("Answer not found");
+    const revisions = [...(message.meta?.revisions || [])];
+    const last = revisions.pop();
+    if (!last) throw new BadRequestException("There is nothing to undo");
+    await this.messageRepository.update(
+      { id: message.id },
+      { content: last.content, meta: { ...(message.meta || {}), revisions } },
+    );
+    return { content: last.content, canUndo: revisions.length > 0 };
   }
 
   /** One plain answer from the chosen model (Deep research planning). */

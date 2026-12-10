@@ -393,26 +393,6 @@
 .gx-memory-footer button.is-danger-link:hover { background: rgba(255, 69, 58, .08); }
 
 /* ---------- Weather card (Apple Weather widget) ---------- */
-.gx-wx { --wx-a: #3d8bd9; --wx-b: #69aee8; width: min(440px, 100%); padding: 16px 18px 14px; border-radius: 22px; color: #fff; background: linear-gradient(170deg, var(--wx-a), var(--wx-b)); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); animation: gx-src-in 420ms var(--gx-spring) both; }
-.gx-wx[data-sky="cloud"] { --wx-a: #5b6b7d; --wx-b: #8796a8; }
-.gx-wx[data-sky="rain"] { --wx-a: #3f4d61; --wx-b: #66768c; }
-.gx-wx[data-sky="night"] { --wx-a: #0f1a33; --wx-b: #2a3a63; }
-#chatBox .gx-wx p { margin: 0; }
-.gx-wx-now { display: flex; justify-content: space-between; gap: 12px; }
-#chatBox .gx-wx-place { display: inline-flex; align-items: center; gap: 5px; font: 600 15px/1.2 var(--gx-font); }
-#chatBox .gx-wx-temp { font: 300 52px/1 var(--gx-display); letter-spacing: -.03em; }
-.gx-wx-side { display: grid; justify-items: end; align-content: start; gap: 3px; font: 600 13px/1.2 var(--gx-font); }
-.gx-wx-side svg { margin-bottom: 2px; }
-#chatBox .gx-wx-hours { display: flex; gap: 4px; margin: 14px 0 0; padding: 12px 0 0; overflow-x: auto; border-top: 1px solid rgba(255, 255, 255, .22); list-style: none; scrollbar-width: none; }
-#chatBox .gx-wx-hours li { display: grid; flex: 1 0 44px; justify-items: center; gap: 6px; margin: 0; font: 600 12.5px/1 var(--gx-font); }
-#chatBox .gx-wx-hours li::marker { content: none; }
-.gx-wx-hours span { opacity: .85; }
-.gx-wx-hours small { margin-top: -3px; color: #9fd8ff; font-size: 10.5px; }
-.gx-wx-hours strong { font-size: 14px; }
-.gx-wx-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font: 500 12px/1.3 var(--gx-font); opacity: .82; }
-.gx-wx-icon .gx-wx-sun { color: #ffd60a; }
-.gx-wx-icon .gx-wx-moon { color: #e8edff; }
-.gx-wx-icon .gx-wx-rain { color: #8fd3ff; }
 
 /* ---------- Scheduled tasks: chat card, run header, side panel ---------- */
 .gx-task-card { display: flex; align-items: center; gap: 14px; width: min(560px, 100%); padding: 12px 12px 12px 12px; border: 1px solid var(--gx-border); border-radius: 20px; background: var(--gx-surface-2); animation: gx-src-in 380ms var(--gx-spring) both; }
@@ -569,7 +549,7 @@
 .gx-sched-rows > li.is-loading .gx-sched-copy span { display: block; width: 50%; height: 12px; border-radius: 6px; }
 .gx-sched-rows > li.is-loading .gx-sched-copy span + span { width: 70%; }
 @media (max-width: 560px) { .gx-sched { padding-top: 20px; } .gx-sched-head h1 { font-size: 26px; } }
-@media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-wx, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { .gx-mode-chip, .gx-think-steps li, .gx-src-list, .gx-memory-pill, .gx-memory-list li { animation: none !important; } }
 /* The streaming dot belongs to text, not to the progress list or the orb. */
 .workspace-shell #chatBox .bot-message.streaming .message-text > .gx-think-steps::after, .workspace-shell #chatBox .bot-message.streaming .message-text > .gx-think-loader::after { content: none; display: none; }
@@ -621,3 +601,61 @@
 }
 @media (prefers-reduced-motion: reduce) { .gx-vision, .gx-vision-pip, .gx-vision-live, .gx-voice-bar { animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .gx-vision-meta, .gx-vision-actions { background: rgba(14, 15, 15, .92); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* What to send next: shown where the placeholder is while the composer is empty (Tab takes it). */
+.workspace-shell .input-form .textarea-wrapper { position: relative; }
+/* The theme sets the placeholder colour with !important; the suggestion takes its place. */
+.workspace-shell .input-form textarea#userInput.has-next::placeholder { color: transparent !important; opacity: 0 !important; }
+.workspace-shell .gx-next-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--gx-muted);
+  pointer-events: none;
+}
+.workspace-shell .gx-next-ghost[hidden] { display: none; }
+.workspace-shell .gx-next-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-shell .gx-next-text.is-new { animation: gx-next-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes gx-next-in {
+  from { opacity: 0; filter: blur(2px); transform: translateY(3px); }
+}
+.workspace-shell .gx-next-count {
+  flex: none;
+  align-self: center;
+  color: var(--gx-muted);
+  font: 500 11px/1 var(--gx-font);
+  font-variant-numeric: tabular-nums;
+}
+.workspace-shell .gx-next-key {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.workspace-shell .gx-next-key kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--gx-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gx-text) 4%, transparent);
+  color: var(--gx-text-2);
+  font: 600 10.5px/1.5 var(--gx-font);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.workspace-shell .gx-next-key:hover kbd { border-color: var(--gx-accent); color: var(--gx-text); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell .gx-next-text.is-new { animation: none; }
+}

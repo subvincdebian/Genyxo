@@ -22,13 +22,15 @@ function service(overrides: Record<string, unknown> = {}) {
   };
   const transactions = { find: jest.fn().mockResolvedValue([]) };
   const users = { findOne: jest.fn() };
+  const invoices = { find: jest.fn().mockResolvedValue([]) };
   const instance = new BillingService(
     profiles as never,
     transactions as never,
     users as never,
+    invoices as never,
   );
   Object.assign(instance, overrides);
-  return { instance, profiles, transactions };
+  return { instance, profiles, transactions, invoices };
 }
 
 describe("billing", () => {
@@ -44,6 +46,7 @@ describe("billing", () => {
     const { instance } = service();
     expect(instance.validate(valid)).toEqual({
       ...valid,
+      companyName: "",
       invoiceEmail: "billing@example.com",
       fullName: "Olena Kovalenko",
       country: "UA",
@@ -59,6 +62,7 @@ describe("billing", () => {
     [{ postalCode: "ABC" }, "postalCode"],
     [{ country: "US", postalCode: "" }, "postalCode"],
     [{ taxId: "{bad}" }, "taxId"],
+    [{ companyName: "-" }, "companyName"],
   ])("rejects %j", (patch, field) => {
     const { instance } = service();
     try {
@@ -87,7 +91,10 @@ describe("billing", () => {
   });
 
   it("lists credit packs with a readable status", async () => {
-    const { instance, transactions } = service();
+    const { instance, transactions, invoices } = service();
+    invoices.find.mockResolvedValue([
+      { transactionId: 4, number: "GX-2026-000001" },
+    ]);
     transactions.find.mockResolvedValue([
       {
         id: 4,
@@ -114,6 +121,7 @@ describe("billing", () => {
         amount: 9.99,
         status: "paid",
         reference: "GX-000004",
+        invoiceNumber: "GX-2026-000001",
       }),
     ]);
   });

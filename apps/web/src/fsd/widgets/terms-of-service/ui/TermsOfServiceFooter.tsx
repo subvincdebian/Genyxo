@@ -154,6 +154,17 @@ export function TermsOfServiceFooter({}: {
             <li>
               <Localized
                 as="a"
+                translationKey="footer.refunds"
+                href="/policies/refund-policy"
+                data-i18n="footer.refunds"
+              >
+                {"Refund Policy"}
+              </Localized>
+            </li>
+            {"\n                    "}
+            <li>
+              <Localized
+                as="a"
                 translationKey="footer.faq"
                 href="#"
                 id="openFaqBtn"

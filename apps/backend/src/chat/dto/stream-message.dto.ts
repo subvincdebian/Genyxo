@@ -155,3 +155,25 @@ export class RecallDto {
   @MaxLength(500)
   question!: string;
 }
+
+/** A code block from an answer, run in the isolated sandbox. */
+export class RunSnippetDto {
+  @IsIn(["python"])
+  language!: "python";
+
+  @IsString()
+  @MaxLength(20_000)
+  code!: string;
+}
+
+/** Rewrite one part of an answer in place. */
+export class ReviseAnswerDto {
+  /** The text the user selected, as shown on screen. */
+  @IsString()
+  @MaxLength(6000)
+  selection!: string;
+
+  @IsString()
+  @MaxLength(500)
+  instruction!: string;
+}

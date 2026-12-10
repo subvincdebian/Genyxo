@@ -13,7 +13,7 @@ const MAX_PAGE_CHARS = 14000;
 /** The readable text of the page: its main region, without navigation or the pet itself. */
 function pageContext() {
   const main =
-    document.querySelector<HTMLElement>("#chatBox:not(:empty)") ||
+    document.querySelector<HTMLElement>("#chatBox:has(.message)") ||
     document.querySelector<HTMLElement>("main, [role='main']") ||
     document.body;
   const copy = main.cloneNode(true) as HTMLElement;

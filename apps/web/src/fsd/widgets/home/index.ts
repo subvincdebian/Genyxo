@@ -9,7 +9,6 @@ export { HomeFunnel } from "./ui/HomeFunnel";
 export { HomeFreeModels } from "./ui/HomeFreeModels";
 export { HomeAbout } from "./ui/HomeAbout";
 export { HomeFooter } from "./ui/HomeFooter";
-export { HomeCheckoutModal } from "./ui/HomeCheckoutModal";
 export { HomeLangModal } from "./ui/HomeLangModal";
 export { HomeFaqWindow } from "./ui/HomeFaqWindow";
 export { HomeAiModelModal } from "./ui/HomeAiModelModal";
