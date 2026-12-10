@@ -1,0 +1,212 @@
+/* "How the model got there": a quiet line above the answer, a timeline and the model's reasoning below it. */
+.block {
+  max-width: var(--gx-answer-measure, 46rem);
+  margin: 0 0 10px;
+  font-family: var(--gx-font);
+}
+.toggle {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gx-muted);
+  font: 500 13px/1.3 var(--gx-font);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.toggle:hover,
+.toggle[aria-expanded="true"] {
+  background: var(--gx-hover);
+  color: var(--gx-text);
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 1px;
+}
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--gx-muted);
+}
+.block[data-live] .icon {
+  color: var(--gx-accent);
+}
+.title {
+  flex: none;
+  color: inherit;
+}
+/* While the model thinks, its label shimmers. */
+.block[data-live] .title {
+  background: linear-gradient(90deg, var(--gx-muted) 0%, var(--gx-text) 50%, var(--gx-muted) 100%) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+}
+.current,
+.meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--gx-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.current::before,
+.meta::before {
+  content: "·";
+  margin-right: 8px;
+}
+.chevron {
+  flex: none;
+  transition: transform 0.2s var(--gx-ease, ease);
+}
+.toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  margin: 6px 0 4px 14px;
+  padding: 4px 0 4px 16px;
+  border-left: 1px solid var(--gx-border-strong);
+  animation: reveal 0.18s ease-out;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/* Timeline */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 4px 0;
+  color: var(--gx-text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.timeline li::marker {
+  content: none;
+}
+.dot {
+  position: absolute;
+  top: 10px;
+  left: -20px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--gx-muted);
+  border-radius: 50%;
+  background: var(--gx-bg);
+}
+.timeline li[data-active] .dot {
+  border-color: var(--gx-accent);
+  background: var(--gx-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gx-accent) 22%, transparent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--gx-accent) 10%, transparent);
+  }
+}
+.stepTitle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stepTime {
+  flex: none;
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The model's own reasoning */
+.thoughts {
+  margin-top: 10px;
+}
+.thoughts h3 {
+  margin: 0 0 6px;
+  color: var(--gx-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.thoughtsBody {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 6px;
+  color: var(--gx-text-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.thoughtsBody h4 {
+  margin: 12px 0 2px;
+  color: var(--gx-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.thoughtsBody h4:first-child {
+  margin-top: 0;
+}
+.thoughtsBody p,
+.thoughtsBody ul {
+  margin: 0 0 8px;
+}
+.thoughtsBody ul {
+  padding-left: 18px;
+}
+.thoughtsBody strong {
+  color: var(--gx-text);
+  font-weight: 600;
+}
+.thoughtsBody code {
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  background: var(--gx-hover);
+  font-size: 0.92em;
+}
+.total {
+  margin: 10px 0 0;
+  color: var(--gx-muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block[data-live] .title,
+  .timeline li[data-active] .dot,
+  .panel {
+    animation: none;
+  }
+  .block[data-live] .title {
+    color: var(--gx-text);
+    background: none;
+  }
+}

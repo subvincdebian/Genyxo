@@ -1,10 +1,13 @@
 "use client";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { messageList, type AnswerMenuAction, type AssistantRow } from "../model/message-list";
 import { AnswerOutline } from "./AnswerOutline";
+import { ReasoningBlock } from "./ReasoningBlock";
+import { ROUTINE_STEPS } from "../model/thinking";
 
 const MENU: { action: AnswerMenuAction; icon: string; key: string; label: string }[] = [
+  { action: "reader", icon: "fas fa-book-open", key: "chat.answer_reader", label: "Reading mode" },
   { action: "canvas", icon: "fas fa-up-right-from-square", key: "chat.answer_canvas", label: "Open in canvas" },
   { action: "listen", icon: "fas fa-volume-high", key: "chat.answer_listen", label: "Read aloud" },
   { action: "download", icon: "fas fa-download", key: "chat.answer_download", label: "Download as Markdown" },
@@ -33,7 +36,16 @@ function ActionButton({ icon, label, onClick, pressed, disabled }: { icon: strin
 function AnswerMenu({ rowKey }: { rowKey: string }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [below, setBelow] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  // Opens upward; below the button when the chat has no room above it (a short first answer).
+  useLayoutEffect(() => {
+    if (!open || !wrap.current) return;
+    const menu = wrap.current.querySelector<HTMLElement>(".bot-more-menu");
+    const box = wrap.current.closest("#chatBox")?.getBoundingClientRect() || { top: 0 };
+    const room = wrap.current.getBoundingClientRect().top - Math.max(0, box.top);
+    setBelow(Boolean(menu && menu.offsetHeight + 16 > room));
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const close = (event: Event) => {
@@ -59,7 +71,7 @@ function AnswerMenu({ rowKey }: { rowKey: string }) {
       >
         <i className="fas fa-ellipsis" aria-hidden="true"></i>
       </button>
-      <div className={`bot-more-menu${open ? " show" : ""}`} role="menu">
+      <div className={`bot-more-menu${open ? " show" : ""}`} role="menu" data-side={below ? "below" : undefined}>
         {MENU.map((item) => (
           <button
             key={item.action}
@@ -100,6 +112,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   const handlers = () => messageList.assistantHandlers;
   const content = useRef<HTMLDivElement>(null);
   const failed = row.status === "failed";
+  // The reasoning block shows the steps; the old one-line activity label would repeat them.
+  const reasoningShown = Boolean(row.reasoning && (row.reasoning.thoughts.trim() || row.reasoning.steps.some((step) => !ROUTINE_STEPS.has(step.title))));
   const pending = row.status === "pending";
   const className = [
     "message",
@@ -124,13 +138,14 @@ export const AssistantMessage = memo(function AssistantMessage({
       className={className}
       data-message-id={row.messageId ?? undefined}
       data-alternative-to={row.alternativeTo ?? undefined}
-      data-activity={row.activity ?? undefined}
+      data-activity={reasoningShown ? undefined : (row.activity ?? undefined)}
       data-rated={row.rated ? "true" : undefined}
     >
       <AnswerOutline content={content} ready={row.status === "idle"} />
       {row.alternativeTo && <span className="variant-label">{t("chat.alternative_answer", "Alternative answer")}</span>}
       {row.slots.route && <div className="gx-route-slot" />}
       {row.slots.plan && <div className="gx-plan-slot" />}
+      {row.reasoning && !failed && <ReasoningBlock reasoning={row.reasoning} />}
       {/* Filled by the controller (markdown, code blocks, cards). */}
       <div ref={content} className="message-content" hidden={failed || pending} />
       {pending && (

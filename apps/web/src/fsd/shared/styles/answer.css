@@ -432,6 +432,214 @@
   white-space: pre;
 }
 
+/* Lines: numbered in a gutter that never scrolls out of step, wrapped on request. */
+.ai-code-block {
+  --gx-code-added: color-mix(in srgb, #2ea043 16%, transparent);
+  --gx-code-removed: color-mix(in srgb, #f85149 15%, transparent);
+  --gx-code-marked: color-mix(in srgb, var(--gx-accent) 13%, transparent);
+  --gx-code-added-ink: #3fb950;
+  --gx-code-removed-ink: #f85149;
+}
+[data-theme="light"] .ai-code-block {
+  --gx-code-added-ink: #1a7f37;
+  --gx-code-removed-ink: #cf222e;
+}
+#chatBox .bot-message .ai-code-block pre:has(.ai-code-line),
+.file-code-preview .ai-code-block pre:has(.ai-code-line) {
+  padding-inline: 0;
+}
+.ai-code-block code .ai-code-line {
+  display: block;
+  min-height: 1.6em;
+  padding: 0 16px;
+}
+.ai-code-block.has-gutter code .ai-code-line {
+  position: relative;
+  padding-left: calc(var(--gx-gutter, 3ch) + 22px);
+}
+.ai-code-block.has-gutter code .ai-code-line::before {
+  content: attr(data-n);
+  position: absolute;
+  left: 0;
+  width: calc(var(--gx-gutter, 3ch) + 8px);
+  padding-right: 6px;
+  color: color-mix(in srgb, var(--gx-muted) 70%, transparent);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+/* Keeps empty lines one line tall. */
+.ai-code-block code .ai-code-line::after {
+  content: "\200b";
+}
+.ai-code-block:not(.is-wrapped) code {
+  width: max-content;
+  min-width: 100%;
+}
+.ai-code-block.is-wrapped code,
+.ai-code-block.is-wrapped code .ai-code-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ai-code-block code .ai-code-line.is-marked {
+  background: var(--gx-code-marked);
+  box-shadow: inset 3px 0 0 var(--gx-accent);
+}
+.ai-code-block code .ai-code-line.is-changed {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gx-code-added-ink) 75%, transparent);
+}
+.ai-code-block code .ai-code-line.is-added {
+  background: var(--gx-code-added);
+}
+.ai-code-block code .ai-code-line.is-removed {
+  background: var(--gx-code-removed);
+}
+.ai-code-block code .ai-code-line.is-removed > * {
+  opacity: 0.78;
+}
+.ai-code-block.has-gutter code .ai-code-line:is(.is-added, .is-removed)::before {
+  color: var(--gx-code-added-ink);
+}
+.ai-code-block.has-gutter code .ai-code-line.is-removed::before {
+  content: "−";
+  color: var(--gx-code-removed-ink);
+}
+.ai-code-block.is-diff.has-gutter code .ai-code-line.is-added::before {
+  content: "+ " attr(data-n);
+}
+.ai-code-block code .ai-code-line.is-hunk {
+  color: var(--gx-muted);
+  background: color-mix(in srgb, var(--gx-accent) 7%, transparent);
+}
+.ai-code-block .ai-code-changes {
+  margin-right: auto;
+  margin-left: 10px;
+  font: 600 11.5px/1 var(--gx-answer-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ai-code-block .ai-code-changes .is-added {
+  color: var(--gx-code-added-ink);
+}
+.ai-code-block .ai-code-changes .is-removed {
+  color: var(--gx-code-removed-ink);
+}
+.ai-code-block .code-action-btn[aria-pressed="true"] {
+  background: var(--gx-hover);
+  color: var(--gx-accent);
+}
+.ai-code-block .code-action-btn.ai-code-run {
+  color: var(--gx-accent);
+}
+.ai-code-block .code-action-btn.ai-code-run.is-running {
+  color: var(--gx-code-removed-ink);
+}
+.ai-code-block .code-action-btn:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 1px;
+}
+
+/* Output of a run, under the code. */
+.ai-code-block .ai-code-output {
+  border-top: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-text) 2.5%, var(--gx-answer-code-bg));
+}
+.ai-code-block .ai-code-output-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 6px 2px 14px;
+  color: var(--gx-muted);
+  font: 500 12px/1 var(--gx-font);
+}
+.ai-code-block .ai-code-output-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--gx-code-added-ink);
+  vertical-align: 1px;
+}
+.ai-code-block .ai-code-output[data-state="error"] .ai-code-output-status::before {
+  background: var(--gx-code-removed-ink);
+}
+.ai-code-block .ai-code-output[data-state="running"] .ai-code-output-status::before {
+  background: var(--gx-accent);
+  animation: gx-code-pulse 1s ease-in-out infinite;
+}
+@keyframes gx-code-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.ai-code-block .ai-code-output-time {
+  font-variant-numeric: tabular-nums;
+}
+.ai-code-block .ai-code-output-spacer {
+  flex: 1;
+}
+.ai-code-block .ai-code-output-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--gx-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.ai-code-block .ai-code-output-head button:hover {
+  background: var(--gx-hover);
+  color: var(--gx-text);
+}
+.ai-code-block .ai-code-output[data-state="running"] .ai-code-output-again {
+  visibility: hidden;
+}
+#chatBox .bot-message .ai-code-block .ai-code-output-text {
+  max-height: 320px;
+  margin: 0;
+  padding: 2px 16px 12px;
+  overflow: auto;
+  font: 400 var(--gx-answer-code-size) / 1.55 var(--gx-answer-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ai-code-block .ai-code-output-line {
+  display: block;
+}
+.ai-code-block .ai-code-output-line.is-err {
+  color: var(--gx-code-removed-ink);
+}
+.ai-code-block .ai-code-output-line.is-info {
+  color: var(--gx-muted);
+  font-style: italic;
+}
+.ai-code-block .ai-code-output-image {
+  display: block;
+  max-width: calc(100% - 32px);
+  margin: 4px 16px 14px;
+  border-radius: 8px;
+  background: #fff;
+}
+.ai-code-block .ai-code-preview {
+  display: block;
+  width: 100%;
+  height: 360px;
+  border: 0;
+  background: #fff;
+  resize: vertical;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-code-block .ai-code-output[data-state="running"] .ai-code-output-status::before {
+    animation: none;
+  }
+}
+
 /* Syntax colours: tuned per theme for at least 4.5:1 contrast. */
 .ai-code-block .tok-comment {
   color: #7f8984;
@@ -538,4 +746,13 @@
   #chatBox .bot-message .bot-message-text a {
     transition: none;
   }
+}
+
+/* ---------- Read aloud: the sentence being read, and its current word ---------- */
+::highlight(gx-reading) {
+  background-color: color-mix(in srgb, var(--gx-accent) 20%, transparent);
+}
+::highlight(gx-reading-word) {
+  background-color: color-mix(in srgb, var(--gx-accent) 42%, transparent);
+  color: var(--gx-text);
 }

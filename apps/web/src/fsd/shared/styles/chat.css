@@ -2112,6 +2112,11 @@ body {
   @apply gx:flex;
 }
 
+.bot-more-menu[data-side="below"] {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
 .bot-more-menu button {
   min-height: 40px;
   @apply gx:flex;

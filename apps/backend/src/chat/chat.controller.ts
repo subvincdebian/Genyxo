@@ -21,7 +21,7 @@ import {
 import type { FastifyReply } from "fastify";
 import { ConfigService } from "@nestjs/config";
 import { AuthGuard } from "@nestjs/passport";
-import { SkipThrottle } from "@nestjs/throttler";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { TransactionType } from "../transactions/transaction.entity";
 import { UsersService } from "../users/users.service";
 import { ChatService } from "./chat.service";
@@ -31,6 +31,7 @@ import { SendMessageDto } from "./dto/send-message.dto";
 import {
   RecallDto,
   FactCheckDto,
+  RunSnippetDto,
   RoutePreviewDto,
   StreamMessageDto,
 } from "./dto/stream-message.dto";
@@ -104,6 +105,24 @@ export class ChatController {
   @Post("route")
   previewRoute(@Body() dto: RoutePreviewDto, @Request() req) {
     return this.route(req.user.id, dto);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Run a code block from an answer in the sandbox" })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("run")
+  runSnippet(@Body() dto: RunSnippetDto) {
+    return this.chatService.runSnippet(dto.code);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({
+    summary: "Rewrite an answer in plain language (Reading mode)",
+  })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("messages/:id/simplify")
+  simplify(@Param("id") id: number, @Request() req) {
+    return this.chatService.simplifyMessage(req.user.id, Number(id));
   }
 
   @UseGuards(AuthGuard("jwt"))

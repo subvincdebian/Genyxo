@@ -8,7 +8,7 @@ import { WorkspaceProvider, useWorkspace, type WorkspaceConversation } from "@/f
 import { WorkspaceSidebar } from "@/widgets/workspace/ui/WorkspaceSidebar";
 import { CanvasPanel } from "@/widgets/canvas";
 import { MapCardsHost, MapsHome } from "@/widgets/maps";
-import { IntelligenceHost, MemoryManager, ReplyNotifier, RichCardsHost, TaskPanel, ThinkingOrbs } from "@/widgets/chat";
+import { IntelligenceHost, MemoryManager, ReaderView, ReplyNotifier, RichCardsHost, TaskPanel, ThinkingOrbs } from "@/widgets/chat";
 import { WorkspaceIcon, WorkspaceTooltip, lockWorkspaceScroll } from "@/shared/ui/workspace";
 import { useLanguage } from "@/shared/i18n";
 import { isChatPath } from "@/shared/lib/chat-url";
@@ -257,6 +257,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
       <ThinkingOrbs/>
       <ReplyNotifier/>
       <RichCardsHost/>
+      <ReaderView/>
       <IntelligenceHost/>
       <MemoryManager/>
       <TaskPanel/>

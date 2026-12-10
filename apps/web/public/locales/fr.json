@@ -453,6 +453,41 @@
       "zoom_out": "Zoom arrière",
       "zoom_reset": "Ajuster",
       "zoom_in": "Zoom avant"
+    },
+    "answer_reader": "Mode lecture",
+    "reasoning": {
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s",
+      "thinking": "Réflexion",
+      "thought_for": "A réfléchi {time}",
+      "steps": "{n} étapes",
+      "writing": "A rédigé la réponse",
+      "label": "Comment le modèle est arrivé à la réponse",
+      "model_thoughts": "Raisonnement du modèle",
+      "total": "Réponse en {time}",
+      "thought_process": "Raisonnement",
+      "one_step": "1 étape"
+    },
+    "reader": {
+      "title": "Mode lecture",
+      "version": "Version",
+      "original": "Original",
+      "simple": "Plus simple",
+      "simple_after_save": "Disponible une fois la réponse enregistrée",
+      "minutes": "{n} min de lecture",
+      "text_size": "Taille du texte",
+      "smaller": "Texte plus petit",
+      "larger": "Texte plus grand",
+      "serif": "Police à empattements",
+      "simplifying": "Rédaction d'une version plus simple…",
+      "too_many": "Trop de demandes. Réessayez dans une minute.",
+      "simple_failed": "La version simple n'a pas pu être créée pour l'instant.",
+      "simple_note": "Une reformulation plus simple de la réponse. Tous les détails sont dans l'original.",
+      "read_aloud": "Lire à voix haute",
+      "pause": "Pause",
+      "previous": "Phrase précédente",
+      "next": "Phrase suivante",
+      "speed": "Vitesse"
     }
   },
   "notifications": {

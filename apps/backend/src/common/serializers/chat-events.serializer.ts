@@ -44,12 +44,24 @@ export const stringifyErrorEvent = fastJson({
   required: ["error"],
 });
 
+export const stringifyThoughtEvent = fastJson({
+  title: "ThoughtEvent",
+  type: "object",
+  properties: {
+    status: { type: "string" },
+    text: { type: "string" },
+  },
+  required: ["status", "text"],
+});
+
 export const stringifyActivityEvent = fastJson({
   title: "ActivityEvent",
   type: "object",
   properties: {
     status: { type: "string" },
     step: { type: "string" },
+    /** Milliseconds since the turn started. */
+    at: { type: "integer" },
     sources: { type: "array", items: { type: "string" } },
   },
   required: ["status", "step"],

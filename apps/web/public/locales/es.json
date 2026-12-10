@@ -453,6 +453,41 @@
       "zoom_out": "Alejar",
       "zoom_reset": "Ajustar",
       "zoom_in": "Acercar"
+    },
+    "answer_reader": "Modo lectura",
+    "reasoning": {
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s",
+      "thinking": "Pensando",
+      "thought_for": "Pensó durante {time}",
+      "steps": "{n} pasos",
+      "writing": "Escribió la respuesta",
+      "label": "Cómo llegó el modelo a la respuesta",
+      "model_thoughts": "Razonamiento del modelo",
+      "total": "Respondió en {time}",
+      "thought_process": "Razonamiento",
+      "one_step": "1 paso"
+    },
+    "reader": {
+      "title": "Modo lectura",
+      "version": "Versión",
+      "original": "Original",
+      "simple": "Más sencillo",
+      "simple_after_save": "Disponible cuando se guarde la respuesta",
+      "minutes": "{n} min de lectura",
+      "text_size": "Tamaño del texto",
+      "smaller": "Texto más pequeño",
+      "larger": "Texto más grande",
+      "serif": "Fuente con serifa",
+      "simplifying": "Escribiendo una versión más sencilla…",
+      "too_many": "Demasiadas solicitudes. Inténtalo en un minuto.",
+      "simple_failed": "No se pudo crear la versión sencilla ahora.",
+      "simple_note": "Una versión más sencilla de la respuesta. Consulta el original para todos los detalles.",
+      "read_aloud": "Leer en voz alta",
+      "pause": "Pausa",
+      "previous": "Frase anterior",
+      "next": "Frase siguiente",
+      "speed": "Velocidad"
     }
   },
   "notifications": {

@@ -453,6 +453,41 @@
       "zoom_out": "Verkleinern",
       "zoom_reset": "Einpassen",
       "zoom_in": "Vergrößern"
+    },
+    "answer_reader": "Lesemodus",
+    "reasoning": {
+      "seconds": "{n} s",
+      "minutes": "{m} Min. {s} s",
+      "thinking": "Denkt nach",
+      "thought_for": "{time} nachgedacht",
+      "steps": "{n} Schritte",
+      "writing": "Antwort geschrieben",
+      "label": "Wie das Modell zur Antwort kam",
+      "model_thoughts": "Überlegungen des Modells",
+      "total": "Antwort in {time}",
+      "thought_process": "Gedankengang",
+      "one_step": "1 Schritt"
+    },
+    "reader": {
+      "title": "Lesemodus",
+      "version": "Version",
+      "original": "Original",
+      "simple": "Einfacher",
+      "simple_after_save": "Verfügbar, sobald die Antwort gespeichert ist",
+      "minutes": "{n} Min. Lesezeit",
+      "text_size": "Textgröße",
+      "smaller": "Kleinerer Text",
+      "larger": "Größerer Text",
+      "serif": "Serifenschrift",
+      "simplifying": "Einfachere Fassung wird geschrieben…",
+      "too_many": "Zu viele Anfragen. Versuche es in einer Minute erneut.",
+      "simple_failed": "Die einfache Fassung konnte gerade nicht erstellt werden.",
+      "simple_note": "Eine einfachere Nacherzählung der Antwort. Alle Details stehen im Original.",
+      "read_aloud": "Vorlesen",
+      "pause": "Pause",
+      "previous": "Vorheriger Satz",
+      "next": "Nächster Satz",
+      "speed": "Geschwindigkeit"
     }
   },
   "notifications": {

@@ -435,6 +435,41 @@
       "zoom_out": "Zoom out",
       "zoom_reset": "Fit",
       "zoom_in": "Zoom in"
+    },
+    "answer_reader": "Reading mode",
+    "reasoning": {
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s",
+      "thinking": "Thinking",
+      "thought_for": "Thought for {time}",
+      "steps": "{n} steps",
+      "writing": "Wrote the answer",
+      "label": "How the model got to the answer",
+      "model_thoughts": "The model's reasoning",
+      "total": "Answered in {time}",
+      "thought_process": "Thought process",
+      "one_step": "1 step"
+    },
+    "reader": {
+      "title": "Reading mode",
+      "version": "Version",
+      "original": "Original",
+      "simple": "Simpler",
+      "simple_after_save": "Available once the answer is saved",
+      "minutes": "{n} min read",
+      "text_size": "Text size",
+      "smaller": "Smaller text",
+      "larger": "Larger text",
+      "serif": "Serif font",
+      "simplifying": "Writing a simpler version…",
+      "too_many": "Too many requests. Try again in a minute.",
+      "simple_failed": "The simple version could not be made right now.",
+      "simple_note": "A simpler retelling of the answer. Check the original for every detail.",
+      "read_aloud": "Read aloud",
+      "pause": "Pause",
+      "previous": "Previous sentence",
+      "next": "Next sentence",
+      "speed": "Speed"
     }
   },
   "notifications": {

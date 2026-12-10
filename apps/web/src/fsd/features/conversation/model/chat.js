@@ -8,6 +8,10 @@ import { flushSync } from "react-dom";
 import { FIRST_PAINT, FRAME_BUDGET_MS, HISTORY_PAGE, SLICE, displayOrder, keepingView, yieldToMain } from "./message-window";
 import { messageList } from "./message-list";
 import { extractMath, loadMath, restoreMath, upgradeMath } from "./math";
+import { diffLines, findPreviousVersion, parseLineRanges, splitHighlightedLines } from "./code-lines";
+import { runJavaScript, runLanguageOf, runPython } from "./code-runner";
+import { reasoningFromHistory, splitThinking } from "./thinking";
+import { Speaker, collectSentences, detectLanguage } from "./read-aloud";
 export default function initialize(scope, context) {
   let currentChatId = null;
   let conversations = [];
@@ -1214,10 +1218,15 @@ export default function initialize(scope, context) {
   }
   // Fences labelled ```lang file=name.ext are files the model made for the user.
   function markFileFences(markdown = "") {
-    return markdown.replace(/```([\w#+.-]*)[ \t]+file=(["']?)([^\s"'`]+)\2[^\n]*/g, "```$1:file=$3");
+    return markdown.replace(/```([\w#+.-]*)[ \t]+([^\n`]*)/g, (match, language, info) => {
+      const file = /file=(["']?)([^\s"'`]+)\1/.exec(info)?.[2];
+      const marks = /\{([\d,\s-]+)\}/.exec(info)?.[1]?.replace(/\s/g, "");
+      if (!file && !marks) return match;
+      return "```" + language + (file ? `:file=${file}` : "") + (marks ? `:hl=${marks}` : "");
+    });
   }
   function getCodeFileName(codeEl) {
-    const match = (codeEl?.className || "").match(/:file=([^\s]+)/);
+    const match = (codeEl?.className || "").match(/:file=([^\s:]+)/);
     return match ? match[1].split(/[\/]/).pop().slice(0, 120) : "";
   }
   const FILE_KINDS = {
@@ -1552,8 +1561,10 @@ export default function initialize(scope, context) {
       return;
     }
     const normalizedLanguage = normalizeCodeLanguage(language);
+    const code = rawCode.replace(/\n+$/, "");
     const wrapper = scope.document.createElement("div");
     wrapper.className = "ai-code-block";
+    if (codeWrapPreferred()) wrapper.classList.add("is-wrapped");
     const header = scope.document.createElement("div");
     header.className = "ai-code-header";
     const label = scope.document.createElement("span");
@@ -1561,6 +1572,38 @@ export default function initialize(scope, context) {
     label.textContent = normalizedLanguage;
     const actions = scope.document.createElement("div");
     actions.className = "ai-code-actions";
+    // Lines the answer points at (```js {2,4-6}), and lines changed since the
+    // same code appeared in an earlier answer.
+    const marked = parseLineRanges(/:hl=([\d,-]+)/.exec(codeEl?.className || "")?.[1] || "");
+    const previous = finalMarkdownRender ? previousCodeVersion(pre, code, normalizedLanguage, getCodeFileName(codeEl)) : null;
+    const changes = previous === null ? null : diffLines(previous, code);
+    const changed = new Set((changes || []).filter((line) => line.kind === "added").map((line) => line.newLine));
+    let showingChanges = false;
+    let badge = null;
+    const paint = () => renderCodeLines(codeEl, wrapper, code, normalizedLanguage, showingChanges ? { diff: changes } : { marked, changed });
+    const runAs = finalMarkdownRender ? runLanguageOf(normalizedLanguage) : null;
+    if (runAs) actions.append(createRunButton(wrapper, code, runAs));
+    if (changes && changed.size + changes.filter((line) => line.kind === "removed").length) {
+      const added = changes.filter((line) => line.kind === "added").length;
+      const removed = changes.filter((line) => line.kind === "removed").length;
+      badge = scope.document.createElement("span");
+      badge.className = "ai-code-changes";
+      badge.innerHTML = scope.sanitizeHtml(`<span class="is-added">+${added}</span> <span class="is-removed">−${removed}</span>`);
+      badge.title = "Changed since the previous version";
+      const toggle = createCodeActionButton("fas fa-code-compare", "Show changes", () => {
+        showingChanges = !showingChanges;
+        toggle.setAttribute("aria-pressed", String(showingChanges));
+        toggle.setAttribute("aria-label", showingChanges ? "Hide changes" : "Show changes");
+        toggle.title = showingChanges ? "Hide changes" : "Show changes";
+        paint();
+      });
+      toggle.setAttribute("aria-pressed", "false");
+      actions.append(toggle);
+    }
+    const wrapToggle = createCodeActionButton("fas fa-arrow-turn-down", "Wrap long lines", () => setCodeWrap(!wrapper.classList.contains("is-wrapped")));
+    wrapToggle.classList.add("ai-code-wrap-toggle");
+    wrapToggle.setAttribute("aria-pressed", String(wrapper.classList.contains("is-wrapped")));
+    actions.append(wrapToggle);
     if (context.workspaceManaged) {
       actions.append(
         createCodeActionButton("fas fa-up-right-from-square", "Open in canvas", () =>
@@ -1579,13 +1622,164 @@ export default function initialize(scope, context) {
         copyTextToClipboard(rawCode),
       ),
     );
-    header.append(label, actions);
-    // Shown without the trailing newline, which would add an empty last line.
-    codeEl.innerHTML = scope.sanitizeHtml(
-      highlightCode(rawCode.replace(/\n+$/, ""), normalizedLanguage),
-    );
+    header.append(label, ...(badge ? [badge] : []), actions);
+    paint();
     pre.replaceWith(wrapper);
     wrapper.append(header, pre);
+  }
+  /* ---------- Code blocks: lines, wrapping, changes, running ---------- */
+  const CODE_WRAP_KEY = "gx-code-wrap";
+  function codeWrapPreferred() {
+    try { return scope.window.localStorage.getItem(CODE_WRAP_KEY) === "1"; } catch { return false; }
+  }
+  /** Wrapping is one preference for every code block. */
+  function setCodeWrap(wrap) {
+    try { scope.window.localStorage.setItem(CODE_WRAP_KEY, wrap ? "1" : "0"); } catch { /* private mode */ }
+    scope.document.querySelectorAll(".ai-code-block").forEach((block) => {
+      block.classList.toggle("is-wrapped", wrap);
+      block.querySelector(".ai-code-wrap-toggle")?.setAttribute("aria-pressed", String(wrap));
+    });
+  }
+  /** The same code as it stood in an earlier answer of this chat, if any. */
+  function previousCodeVersion(pre, code, language, file) {
+    const bubble = pre.closest(".bot-message");
+    if (!bubble || !DOM.chatBox || code.split("\n").length < 2) return null;
+    const answers = [...DOM.chatBox.querySelectorAll(".bot-message")];
+    const index = answers.indexOf(bubble);
+    if (index <= 0) return null;
+    const earlier = answers.slice(Math.max(0, index - 6), index).filter((item) => !item.dataset.alternativeTo).map((item) => item._botText || "");
+    return findPreviousVersion(code, language, file, earlier);
+  }
+  /**
+   * The code as numbered lines: highlighted, with marked and changed lines, or
+   * as a diff against the previous version (removed lines in place).
+   */
+  function renderCodeLines(codeEl, wrapper, code, language, view) {
+    const line = (html, n, className = "") => `<span class="ai-code-line${className}"${n ? ` data-n="${n}"` : ""}>${html}</span>`;
+    let html;
+    let count;
+    if (view.diff) {
+      count = view.diff.length;
+      html = view.diff
+        .map((item) => {
+          const highlighted = highlightCode(item.text, language);
+          return line(highlighted || "", item.kind === "removed" ? "" : item.newLine, item.kind === "added" ? " is-added" : item.kind === "removed" ? " is-removed" : "");
+        })
+        .join("");
+    } else if (language === "diff" || language === "patch") {
+      const lines = escapeHtml(code).split("\n");
+      count = lines.length;
+      html = lines
+        .map((text, index) => line(text, index + 1, /^\+(?!\+\+ )/.test(text) ? " is-added" : /^-(?!-- )/.test(text) ? " is-removed" : /^@@/.test(text) ? " is-hunk" : ""))
+        .join("");
+    } else {
+      const lines = splitHighlightedLines(highlightCode(code, language));
+      count = lines.length;
+      html = lines.map((text, index) => line(text, index + 1, `${view.marked?.has(index + 1) ? " is-marked" : ""}${view.changed?.has(index + 1) ? " is-changed" : ""}`)).join("");
+    }
+    codeEl.innerHTML = scope.sanitizeHtml(html);
+    wrapper.classList.toggle("has-gutter", count >= 3);
+    wrapper.classList.toggle("is-diff", Boolean(view.diff));
+    wrapper.style.setProperty("--gx-gutter", `${String(count).length + 1.5}ch`);
+  }
+  function createRunButton(wrapper, code, language) {
+    const button = createCodeActionButton("fas fa-play", language === "html" ? "Preview" : "Run code", () => {
+      if (wrapper._run) {
+        wrapper._run.abort();
+        return;
+      }
+      void runCodeBlock(wrapper, code, language, button);
+    });
+    button.classList.add("ai-code-run");
+    return button;
+  }
+  /** Runs the block and shows its output under it. */
+  async function runCodeBlock(wrapper, code, language, button) {
+    let panel = wrapper.querySelector(".ai-code-output");
+    if (!panel) {
+      panel = scope.document.createElement("div");
+      panel.className = "ai-code-output";
+      panel.setAttribute("role", "region");
+      panel.setAttribute("aria-label", "Output");
+      panel.innerHTML = scope.sanitizeHtml(`<div class="ai-code-output-head"><span class="ai-code-output-status" role="status"></span><span class="ai-code-output-time"></span><span class="ai-code-output-spacer"></span><button type="button" class="ai-code-output-again"><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Run again</span></button><button type="button" class="ai-code-output-close" aria-label="Close output" title="Close output"><i class="fas fa-xmark" aria-hidden="true"></i></button></div><div class="ai-code-output-body"></div>`);
+      scope.listen(panel.querySelector(".ai-code-output-again"), "click", () => !wrapper._run && runCodeBlock(wrapper, code, language, button));
+      scope.listen(panel.querySelector(".ai-code-output-close"), "click", () => {
+        wrapper._run?.abort();
+        panel.remove();
+      });
+      wrapper.append(panel);
+    }
+    const status = panel.querySelector(".ai-code-output-status");
+    const time = panel.querySelector(".ai-code-output-time");
+    const body = panel.querySelector(".ai-code-output-body");
+    panel.dataset.state = "running";
+    if (language === "html") {
+      // The page itself, live, in a frame that cannot reach the app.
+      const frame = scope.document.createElement("iframe");
+      frame.className = "ai-code-preview";
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.setAttribute("title", "Preview");
+      frame.srcdoc = code;
+      body.replaceChildren(frame);
+      status.textContent = "Preview";
+      time.textContent = "";
+      panel.dataset.state = "done";
+      return;
+    }
+    if (language === "python" && !context.token) {
+      status.textContent = "Sign in to run Python";
+      body.replaceChildren();
+      panel.dataset.state = "error";
+      return;
+    }
+    const controller = new AbortController();
+    wrapper._run = controller;
+    button.classList.add("is-running");
+    button.setAttribute("aria-label", "Stop");
+    button.title = "Stop";
+    button.querySelector("i").className = "fas fa-stop";
+    status.textContent = language === "python" ? "Running in the sandbox…" : "Running…";
+    time.textContent = "";
+    body.replaceChildren();
+    let result;
+    try {
+      result = language === "python"
+        ? await runPython(code, { apiBase: context.API_BASE_URL, token: context.token, signal: controller.signal })
+        : await runJavaScript(code, controller.signal);
+    } catch (error) {
+      result = { ok: false, seconds: 0, images: [], lines: [{ stream: controller.signal.aborted ? "info" : "err", text: controller.signal.aborted ? "Stopped." : "The run could not start. Check your connection and try again." }] };
+    }
+    wrapper._run = null;
+    button.classList.remove("is-running");
+    button.setAttribute("aria-label", "Run code");
+    button.title = "Run code";
+    button.querySelector("i").className = "fas fa-play";
+    if (!panel.isConnected) return;
+    panel.dataset.state = result.ok ? "done" : "error";
+    status.textContent = result.ok ? "Finished" : "Finished with errors";
+    time.textContent = result.seconds ? `${result.seconds < 1 ? Math.round(result.seconds * 1000) + " ms" : result.seconds.toFixed(2) + " s"}` : "";
+    const out = scope.document.createElement("pre");
+    out.className = "ai-code-output-text";
+    for (const item of result.lines) {
+      const row = scope.document.createElement("span");
+      row.className = `ai-code-output-line is-${item.stream}`;
+      row.textContent = item.text;
+      out.append(row);
+    }
+    if (!result.lines.length) {
+      const empty = scope.document.createElement("span");
+      empty.className = "ai-code-output-line is-info";
+      empty.textContent = "No output.";
+      out.append(empty);
+    }
+    body.replaceChildren(out);
+    for (const image of result.images) {
+      const picture = scope.document.createElement("img");
+      picture.className = "ai-code-output-image";
+      picture.src = image.src;
+      picture.alt = image.name;
+      body.append(picture);
+    }
   }
   function enhanceCodeBlocks(root, defaultLanguage = "") {
     if (!root) return;
@@ -1671,6 +1865,20 @@ export default function initialize(scope, context) {
     return `${intro ? `${intro}\n\n` : ""}\`\`\`${language}\n${code}\n\`\`\``;
   }
   function renderMarkdownInto(element, markdown, options = {}) {
+    // A model's <think> block is not part of the answer: it joins the answer's reasoning.
+    const thinking = splitThinking(markdown || "");
+    if (thinking.thinking || thinking.open) {
+      markdown = thinking.answer;
+      const bubble = element.closest?.(".bot-message");
+      if (bubble && messageList.keyOf(bubble)) {
+        const reasoning = bubble._reasoning || (bubble._reasoning = { steps: [], thoughts: "", firstTokenMs: null, totalMs: null, live: Boolean(options.streaming), startedAt: performance.now() });
+        if (reasoning.thoughts !== thinking.thinking && (!reasoning.thoughts || reasoning._inline)) {
+          reasoning.thoughts = thinking.thinking;
+          reasoning._inline = true;
+          publishReasoning(bubble);
+        }
+      }
+    }
     const sourceMarkdown = options.streaming
       ? closeOpenMarkdownCodeFence(markdown || "")
       : markdown || "";
@@ -1690,6 +1898,22 @@ export default function initialize(scope, context) {
         if (final) enhanceTables(element);
       }, () => final && enhanceTables(element));
     else if (final) enhanceTables(element);
+  }
+  /**
+   * The answer's text container. A streamed answer writes into the same
+   * .bot-message-text a saved one has, so both read (and are styled) alike;
+   * the waiting loader it replaces goes.
+   */
+  function answerTextOf(element) {
+    if (!element?.classList?.contains("message-content")) return element;
+    let text = element.querySelector(":scope > .bot-message-text");
+    if (!text) {
+      text = scope.document.createElement("div");
+      text.className = "message-text bot-message-text";
+      element.querySelector(":scope > .chat-loader")?.remove();
+      element.prepend(text);
+    }
+    return text;
   }
   function createStreamingMarkdownRenderer(element, onRender) {
     let animationFrame = 0;
@@ -1712,7 +1936,7 @@ export default function initialize(scope, context) {
     const render = (streaming = true) => {
       lastRenderAt = performance.now();
       if (streaming) element.classList.add("is-streaming-render");
-      renderMarkdownInto(element, latestMarkdown, { streaming });
+      renderMarkdownInto(answerTextOf(element), latestMarkdown, { streaming });
       if (typeof onRender === "function") onRender();
     };
     return {
@@ -1764,7 +1988,52 @@ export default function initialize(scope, context) {
     }
     return steps;
   }
+  // How the model reached the answer, as it happens: steps with their time,
+  // its reasoning summary, then the record the server saved. Thought chunks
+  // arrive fast, so the panel is updated at most once a frame.
+  function liveReasoning(botBubble) {
+    if (!botBubble._reasoning)
+      botBubble._reasoning = { steps: [], thoughts: "", firstTokenMs: null, totalMs: null, live: true, startedAt: performance.now() };
+    return botBubble._reasoning;
+  }
+  function publishReasoning(botBubble, now = false) {
+    const push = () => {
+      botBubble._reasoningFrame = 0;
+      const reasoning = botBubble._reasoning;
+      if (reasoning) setAnswer(botBubble, { reasoning: { ...reasoning, steps: [...reasoning.steps] } });
+    };
+    if (now) {
+      if (botBubble._reasoningFrame) scope.cancelAnimationFrame(botBubble._reasoningFrame);
+      push();
+    } else if (!botBubble._reasoningFrame) botBubble._reasoningFrame = scope.requestAnimationFrame(push);
+  }
+  function recordReasoning(botBubble, data) {
+    if (data.status === "activity" && typeof data.step === "string") {
+      const reasoning = liveReasoning(botBubble);
+      reasoning.steps.push({ title: data.step, ms: Number.isFinite(data.at) ? data.at : Math.round(performance.now() - reasoning.startedAt) });
+      publishReasoning(botBubble);
+    } else if (data.status === "thought" && typeof data.text === "string") {
+      liveReasoning(botBubble).thoughts += data.text;
+      publishReasoning(botBubble);
+    } else if (data.token && botBubble._reasoning && botBubble._reasoning.firstTokenMs === null && String(data.token).trim()) {
+      botBubble._reasoning.firstTokenMs = Math.round(performance.now() - botBubble._reasoning.startedAt);
+      publishReasoning(botBubble);
+    } else if (data.status === "reasoning" && data.reasoning) {
+      const saved = reasoningFromHistory({ reasoning: data.reasoning }, null);
+      if (saved) {
+        const startedAt = botBubble._reasoning?.startedAt ?? null;
+        botBubble._reasoning = { ...saved, thoughts: saved.thoughts || botBubble._reasoning?.thoughts || "", startedAt };
+        publishReasoning(botBubble, true);
+      }
+    } else if (data.status === "done" && botBubble._reasoning) {
+      const reasoning = botBubble._reasoning;
+      reasoning.live = false;
+      reasoning.totalMs ??= Math.round(performance.now() - (reasoning.startedAt || performance.now()));
+      publishReasoning(botBubble, true);
+    }
+  }
   function recordResponseActivity(botBubble, data) {
+    recordReasoning(botBubble, data);
     if (data.status === "activity" && typeof data.step === "string") {
       botBubble._activity ||= [];
       if (botBubble._activity.at(-1) !== data.step) botBubble._activity.push(data.step);
@@ -1852,23 +2121,43 @@ export default function initialize(scope, context) {
     content?.appendChild(card);
     if (autoOpen && isChatPath(scope.window.location.pathname)) openInCanvas(artifact.content, artifact.language);
   }
-  function toggleReadAloud(text, item) {
-    const synth = scope.window.speechSynthesis;
-    if (!synth) {
+  // Read aloud in the chat: sentence by sentence, the one being read highlighted.
+  let chatReading = null;
+  function toggleReadAloud(botBubble, item) {
+    if (!Speaker.supported()) {
       context.showToast?.("Read aloud is not supported in this browser.", "error");
       return;
     }
-    if (synth.speaking) {
-      synth.cancel();
-      return;
-    }
-    // Speak the visible prose, not Markdown syntax.
-    const plain = text.replace(/```[\s\S]*?```/g, " code block ").replace(/[#*_`>|~-]+/g, " ");
-    const utterance = new SpeechSynthesisUtterance(plain);
-    utterance.lang = scope.document.documentElement.lang || "en";
+    const same = chatReading?.bubble === botBubble;
+    if (chatReading) chatReading.speaker.stop();
+    if (same) return;
+    const root = botBubble.querySelector(".bot-message-text");
+    if (!root) return;
+    const language = detectLanguage(root.textContent || "");
+    const reading = { bubble: botBubble, speaker: null };
+    reading.speaker = new Speaker(collectSentences(root, language), language, (state) => {
+      botBubble.classList.toggle("is-reading-aloud", state.playing);
+      if (!state.playing && chatReading === reading) chatReading = null;
+    }, DOM.chatBox);
+    chatReading = reading;
     item?.classList.add("is-speaking");
-    utterance.onend = utterance.onerror = () => item?.classList.remove("is-speaking");
-    synth.speak(utterance);
+    reading.speaker.play(0);
+  }
+  /** Reading mode: the answer full screen, large, read aloud and simplified (widgets/chat/ui/ReaderView). */
+  function openReader(botBubble) {
+    chatReading?.speaker.stop();
+    const text = botBubble.querySelector(".bot-message-text");
+    if (!text) return;
+    scope.document.dispatchEvent(new CustomEvent("genyxo:reader-open", {
+      detail: {
+        messageId: botBubble.dataset.messageId || null,
+        html: text.innerHTML,
+        markdown: botBubble._botText || text.textContent || "",
+        model: botBubble._messageModel || "",
+        apiBase: context.API_BASE_URL,
+        token: context.token || "",
+      },
+    }));
   }
   function describeTurnError(message = "") {
     if (/safety filter|flagged|declined/i.test(message)) return "The image models declined this request.";
@@ -1913,11 +2202,12 @@ export default function initialize(scope, context) {
   }
   /** The actions in an answer's "More" menu (also used by keyboard shortcuts). */
   function runAnswerAction(botBubble, action, item = null) {
+    if (action === "reader") return openReader(botBubble);
     if (action === "reasoning") return openReasoningPanel(botBubble);
     if (action === "sources") return openReasoningPanel(botBubble, true);
     const answer = botBubble._botText || botBubble.querySelector(".message-content")?.textContent || "";
     if (action === "canvas") openInCanvas(answer, "markdown");
-    if (action === "listen") toggleReadAloud(answer, item);
+    if (action === "listen") toggleReadAloud(botBubble, item);
     if (action === "download") {
       const url = URL.createObjectURL(new Blob([answer], { type: "text/markdown" }));
       const link = scope.document.createElement("a");
@@ -2105,6 +2395,7 @@ export default function initialize(scope, context) {
         activity: null,
         slots: { route: false, plan: false, factCheck: false },
         error: null,
+        reasoning: reasoningFromHistory(meta, activity),
       },
       placement,
       !options.older,
@@ -2118,8 +2409,9 @@ export default function initialize(scope, context) {
     const contentDiv = msgDiv.querySelector(":scope > .message-content");
     const textContainer = scope.document.createElement("div");
     textContainer.className = "message-text bot-message-text";
-    renderMarkdownInto(textContainer, text || "");
+    // Attached first: rendering looks at the answer around it (earlier code versions, reasoning).
     contentDiv.appendChild(textContainer);
+    renderMarkdownInto(textContainer, text || "");
     if (text) attachCanvasCard(msgDiv, text, false);
     if (meta?.route) setMessageRoute(msgDiv, meta.route);
     if (meta?.plan) setMessagePlan(msgDiv, meta.plan);
@@ -2910,6 +3202,7 @@ export default function initialize(scope, context) {
     setAnswer(botBubble, { status: "streaming", error: null });
     messageList.setLatest(messageList.keyOf(botBubble));
     botBubble._activity = [];
+    botBubble._reasoning = null;
     botBubble._sources = [];
     contentDiv.innerHTML = scope.sanitizeHtml(
       '<div class="chat-loader" aria-label="AI is thinking"></div>',
@@ -3077,6 +3370,7 @@ export default function initialize(scope, context) {
     botBubble._messageModel = selectedModel;
     setAnswer(botBubble, { status: "streaming" });
     botBubble._activity = [];
+    botBubble._reasoning = null;
     botBubble._sources = [];
     const contentDiv = botBubble.querySelector(".message-content") || botBubble;
     let fullContent = "";

@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   Logger,
   Optional,
 } from "@nestjs/common";
@@ -30,8 +31,14 @@ import {
   stringifyDoneEvent,
   stringifyErrorEvent,
   stringifyActivityEvent,
+  stringifyThoughtEvent,
 } from "../common/serializers/chat-events.serializer";
-import { Message, IAttachedFile, type MessageMeta } from "./message.entity";
+import {
+  Message,
+  IAttachedFile,
+  type MessageMeta,
+  type MessageReasoning,
+} from "./message.entity";
 import { Conversation } from "./conversation.entity";
 import { ChatProject } from "./project.entity";
 import { ChatLibraryItem } from "./library-item.entity";
@@ -183,6 +190,14 @@ import {
 
 /** Model ↔ plugin round trips allowed in one reply. */
 const MAX_TOOL_STEPS = 10;
+// Reading mode's "Simple" version of an answer.
+const SIMPLIFY_PROMPT = [
+  "Rewrite the assistant answer below in plain language for someone new to the topic.",
+  "Write in the same language as the answer. Use short sentences and everyday words; explain any term you keep in a few words.",
+  "Keep every fact, number, name, step and warning, and keep code blocks, formulas, tables and links exactly as they are.",
+  "Use short paragraphs and lists, about half the length or less. Start with the answer itself: no preface, no comments about rewriting.",
+  "Return only the rewritten answer in Markdown.",
+].join(" ");
 // One way of writing mathematics, diagrams and data for every model, so the
 // chat renders them (KaTeX, Mermaid, sortable tables that chart) the same
 // whichever model answered.
@@ -1609,6 +1624,22 @@ export class ChatService {
     let streamTimeout = setTimeout(() => {
       abortController.abort();
     }, 45000);
+    // How the model reached the answer: each step with its time, and the
+    // reasoning summary the provider shares. Saved with the reply.
+    const turnStartedAt = Date.now();
+    const timeline: { title: string; ms: number }[] = [];
+    let thoughts = "";
+    let firstTokenMs: number | undefined;
+    const activityEvent = (step: string, sources?: string[]) => {
+      const at = Date.now() - turnStartedAt;
+      timeline.push({ title: step, ms: at });
+      return stringifyActivityEvent({
+        status: "activity",
+        step,
+        at,
+        ...(sources ? { sources } : {}),
+      });
+    };
 
     // Leaving the page only detaches the browser: the reply keeps generating
     // and is saved, so it is there when the user comes back. Only Stop
@@ -1655,7 +1686,7 @@ export class ChatService {
       const modelType = this.pricingService.getModelConfig(model)?.type;
       if (modelType && modelType !== ModelType.TEXT) {
         res.write(
-          `data: ${stringifyActivityEvent({ status: "activity", step: modelType === ModelType.IMAGE ? "Generating image" : "Generating video" })}\n\n`,
+          `data: ${activityEvent(modelType === ModelType.IMAGE ? "Generating image" : "Generating video")}\n\n`,
         );
         const result = await this.processMessage(
           userId,
@@ -1699,9 +1730,7 @@ export class ChatService {
         res.end();
         return;
       }
-      res.write(
-        `data: ${stringifyActivityEvent({ status: "activity", step: "Preparing attachments" })}\n\n`,
-      );
+      res.write(`data: ${activityEvent("Preparing attachments")}\n\n`);
       const normalizedFiles = await this.normalizeAttachedFiles(files);
       if (
         providerOf(model) !== "gemini" &&
@@ -1783,9 +1812,7 @@ export class ChatService {
         normalizedFiles,
       );
       turn.userMessage = userMsg;
-      res.write(
-        `data: ${stringifyActivityEvent({ status: "activity", step: "Loading conversation context" })}\n\n`,
-      );
+      res.write(`data: ${activityEvent("Loading conversation context")}\n\n`);
       let summarized = false;
       const {
         messages: dbMessages,
@@ -1793,16 +1820,12 @@ export class ChatService {
         projectSources,
       } = await this.prepareConversationContext(conversation, userMsg, () => {
         summarized = true;
-        res.write(
-          `data: ${stringifyActivityEvent({ status: "activity", step: "Summarizing earlier messages" })}\n\n`,
-        );
+        res.write(`data: ${activityEvent("Summarizing earlier messages")}\n\n`);
       });
       const sources = [
         ...new Set([...this.getContextSources(dbMessages), ...projectSources]),
       ];
-      res.write(
-        `data: ${stringifyActivityEvent({ status: "activity", step: "Generating response", sources })}\n\n`,
-      );
+      res.write(`data: ${activityEvent("Generating response", sources)}\n\n`);
 
       const baseInstruction = await this.buildSystemInstruction(
         userId,
@@ -1950,12 +1973,26 @@ export class ChatService {
       // until it is complete (and saved) unless Stop or a timeout aborts it.
       const emit = async (token: string) => {
         turnProgress++;
+        if (firstTokenMs === undefined && token.trim()) {
+          firstTokenMs = Date.now() - turnStartedAt;
+          timeline.push({ title: "Writing the answer", ms: firstTokenMs });
+        }
         fullReply += token;
         await this.writeStreamChunk(
           res,
           `data: ${stringifyTokenEvent({ token, conversationId: conversation.id })}\n\n`,
         );
         return !abortController.signal.aborted;
+      };
+      // The model's reasoning summary: shown in the answer's "How it got
+      // there" panel, never in the answer itself.
+      const thought = (chunk: string) => {
+        if (!chunk) return;
+        turnProgress++;
+        if (thoughts.length < 40_000) thoughts += chunk;
+        res.write(
+          `data: ${stringifyThoughtEvent({ status: "thought", text: chunk })}\n\n`,
+        );
       };
       const runTool = async (name: string, args: unknown) => {
         turnProgress++;
@@ -1964,9 +2001,7 @@ export class ChatService {
         if (liveData && isLiveDataTool(name)) {
           const step = liveDataActivity(name);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const found = await runLiveDataTool(
             { data: this.liveData!, maps: this.mapsService! },
             name,
@@ -1978,9 +2013,7 @@ export class ChatService {
         }
         if (weather && isWeatherTool(name)) {
           toolSteps.push(WEATHER_ACTIVITY);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step: WEATHER_ACTIVITY })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(WEATHER_ACTIVITY)}\n\n`);
           const found = await runWeatherTool(this.mapsService!, input, weather);
           if (found.markdown) await emit(found.markdown);
           return found.output;
@@ -1988,9 +2021,7 @@ export class ChatService {
         if (web && isWebTool(name)) {
           const step = activityFor(name, input);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           return runWebTool(
             this.webSearch!,
             name,
@@ -2003,7 +2034,7 @@ export class ChatService {
           const step = taskActivity();
           toolSteps.push(step);
           res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}
+            `data: ${activityEvent(step)}
 
 `,
           );
@@ -2041,9 +2072,7 @@ export class ChatService {
                   .slice(0, 60)}`
               : "Using the browser";
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const outcome = await runBrowserTool(
             this.browser!,
             this.integrationTools,
@@ -2058,9 +2087,7 @@ export class ChatService {
         if (code && isCodeTool(name)) {
           const step = codeActivity();
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const done = await runCodeTool(
             this.sandbox!,
             input,
@@ -2082,17 +2109,13 @@ export class ChatService {
         if (recall && isRecallTool(name)) {
           const step = recallActivity();
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           return runRecallTool(this.recall!, userId, input, conversation.id);
         }
         if (memory && isMemoryTool(name)) {
           const step = memoryActivity();
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           // Read afresh: the chat may have moved into or out of a project.
           const scope = await this.conversationRepository.findOne({
             where: { id: conversation.id, userId },
@@ -2111,9 +2134,7 @@ export class ChatService {
         if (mapsContext && isMapsTool(name)) {
           const step = mapsActivity(name);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const found = await runMapsTool(
             this.mapsService!,
             name,
@@ -2128,9 +2149,7 @@ export class ChatService {
         if (isMediaTool(name)) {
           const step = mediaActivity(name);
           toolSteps.push(step);
-          res.write(
-            `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-          );
+          res.write(`data: ${activityEvent(step)}\n\n`);
           const made = await runMediaTool(
             this.mediaService!,
             name,
@@ -2159,9 +2178,7 @@ export class ChatService {
           };
         const step = this.integrationTools.activity(toolset, name);
         toolSteps.push(step);
-        res.write(
-          `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-        );
+        res.write(`data: ${activityEvent(step)}\n\n`);
         const outcome = await this.integrationTools.call(
           userId,
           toolset,
@@ -2264,9 +2281,7 @@ export class ChatService {
               signal: abortController.signal,
               step: (step) => {
                 toolSteps.push(step);
-                res.write(
-                  `data: ${stringifyActivityEvent({ status: "activity", step })}\n\n`,
-                );
+                res.write(`data: ${activityEvent(step)}\n\n`);
               },
               complete: (system, prompt) =>
                 this.completeText(
@@ -2394,7 +2409,10 @@ export class ChatService {
                         ...(turnOptions.voice &&
                         geminiModelName.startsWith("gemini-3")
                           ? { thinkingConfig: { thinkingLevel: "minimal" } }
-                          : {}),
+                          : !turnOptions.voice &&
+                              /^gemini-(2\.5|3)/.test(geminiModelName)
+                            ? { thinkingConfig: { includeThoughts: true } }
+                            : {}),
                       },
                     },
                     { signal: attempt.signal },
@@ -2415,8 +2433,9 @@ export class ChatService {
                 for (const part of (chunk.candidates?.[0]?.content?.parts ||
                   []) as any[]) {
                   if (part.functionCall) calls.push(part.functionCall);
-                  else if (typeof part.text === "string" && !part.thought)
-                    content += part.text;
+                  else if (typeof part.text === "string" && part.thought)
+                    thought(part.text);
+                  else if (typeof part.text === "string") content += part.text;
                   modelParts.push(part);
                 }
                 if (content && !(await emit(content))) {
@@ -2587,6 +2606,15 @@ export class ChatService {
               for await (const chunk of response) {
                 const delta = chunk.choices[0]?.delta;
                 const content = delta?.content || "";
+                const reasoning =
+                  (
+                    delta as {
+                      reasoning?: unknown;
+                      reasoning_content?: unknown;
+                    }
+                  )?.reasoning ??
+                  (delta as { reasoning_content?: unknown })?.reasoning_content;
+                if (typeof reasoning === "string") thought(reasoning);
                 for (const call of delta?.tool_calls || []) {
                   const slot = (calls[call.index ?? 0] ||= {
                     id: "",
@@ -2744,6 +2772,20 @@ export class ChatService {
         return;
       }
 
+      // A model that thinks out loud (<think>…</think>) keeps that out of the
+      // saved answer: it belongs to the reasoning.
+      const inlineThinking =
+        /^\s*<(think|thinking|reasoning)>([\s\S]*?)<\/\1>\s*/i.exec(fullReply);
+      if (inlineThinking) {
+        thoughts = `${thoughts}\n\n${inlineThinking[2]}`.trim();
+        fullReply = fullReply.slice(inlineThinking[0].length);
+      }
+      const reasoning: MessageReasoning = {
+        steps: timeline,
+        ...(thoughts.trim() ? { thoughts: thoughts.trim() } : {}),
+        ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
+        totalMs: Date.now() - turnStartedAt,
+      };
       const [savedMsg, , creditBalance] = await Promise.all([
         this.saveMessage(
           conversation,
@@ -2763,12 +2805,11 @@ export class ChatService {
           ],
           sources,
           null,
-          turnOptions.route || plan.length
-            ? {
-                ...(turnOptions.route ? { route: turnOptions.route } : {}),
-                ...(plan.length ? { plan } : {}),
-              }
-            : null,
+          {
+            ...(turnOptions.route ? { route: turnOptions.route } : {}),
+            ...(plan.length ? { plan } : {}),
+            reasoning,
+          },
         ),
         this.usersService.logTransaction(
           userId,
@@ -2792,6 +2833,9 @@ export class ChatService {
         status: "done",
       });
 
+      res.write(
+        `data: ${JSON.stringify({ status: "reasoning", reasoning })}\n\n`,
+      );
       res.write(
         `data: ${stringifyDoneEvent({
           status: "done",
@@ -2833,6 +2877,89 @@ export class ChatService {
       clearTimeout(streamTimeout);
       this.activeStreams.delete(active);
     }
+  }
+
+  /**
+   * Runs a code block from an answer in the isolated sandbox (no network, no
+   * files of the user's), so the user sees its output without leaving the chat.
+   */
+  async runSnippet(code: string) {
+    if (!this.sandbox?.available)
+      throw new BadRequestException("Running code is not available right now");
+    const result = await this.sandbox.run(code, [], 20);
+    return {
+      ok: result.ok,
+      stdout: result.stdout.slice(-60_000),
+      stderr: result.stderr.slice(-20_000),
+      error: result.error,
+      seconds: result.seconds,
+      // Pictures it drew (plots), small enough to show inline.
+      files: result.files
+        .filter(
+          (file) =>
+            /^image\/(png|jpeg|gif|svg\+xml|webp)$/.test(file.mime) &&
+            file.size <= 4_000_000,
+        )
+        .slice(0, 6),
+    };
+  }
+
+  /**
+   * The answer in plain language for Reading mode: the first fast model that
+   * answers rewrites it once, and the result is kept with the message.
+   */
+  async simplifyMessage(userId: number, messageId: number) {
+    const message = await this.messageRepository.findOne({
+      where: { id: messageId, userId, sender: "bot" },
+    });
+    if (!message) throw new NotFoundException("Answer not found");
+    if (message.meta?.simplified?.markdown)
+      return { markdown: message.meta.simplified.markdown, cached: true };
+    const source = String(message.content || "").trim();
+    if (source.length < 40) return { markdown: source, cached: false };
+    const models = [
+      this.configService.get<string>("CHAT_SIMPLIFY_MODEL"),
+      this.configService.get<string>("CHAT_SUMMARY_MODEL"),
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-2.5-flash",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ].filter(
+      (model, index, all): model is string =>
+        Boolean(model) && all.indexOf(model) === index,
+    );
+    for (const model of models) {
+      try {
+        const markdown = (
+          await this.completeText(
+            model,
+            SIMPLIFY_PROMPT,
+            source.slice(0, 40_000),
+            AbortSignal.timeout(60_000),
+            { maxTokens: 4000 },
+          )
+        )
+          .trim()
+          .replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, "$1");
+        if (markdown.length < 20) continue;
+        await this.messageRepository.update(
+          { id: message.id },
+          {
+            meta: {
+              ...(message.meta || {}),
+              simplified: { markdown, model, at: new Date().toISOString() },
+            },
+          },
+        );
+        return { markdown, cached: false };
+      } catch (error) {
+        this.logger.warn(
+          `Simplifying with ${model} failed: ${(error as Error).message}`,
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      "The simple version could not be made right now. Try again in a moment.",
+    );
   }
 
   /** One plain answer from the chosen model (Deep research planning). */

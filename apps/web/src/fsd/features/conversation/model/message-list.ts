@@ -9,6 +9,7 @@
 // controller. Task runs are still built by the controller inside a row
 // element React creates and owns ("legacy" rows).
 import { flushSync } from "react-dom";
+import type { Reasoning } from "./thinking";
 
 export type HistoryState = "more" | "loading" | "start";
 
@@ -56,13 +57,15 @@ export type AssistantRow = {
   /** Places for Auto's route badge, the agent plan and the fact check (mounted by IntelligenceHost). */
   slots: { route: boolean; plan: boolean; factCheck: boolean };
   error: { title: string; detail: string } | null;
+  /** How the model reached the answer: timed steps and its reasoning summary. */
+  reasoning: Reasoning | null;
 };
 
 export type LegacyRow = { kind: "legacy"; key: string };
 
 export type MessageRow = UserRow | AssistantRow | LegacyRow;
 
-export type AnswerMenuAction = "canvas" | "listen" | "download" | "report" | "sources" | "reasoning";
+export type AnswerMenuAction = "reader" | "canvas" | "listen" | "download" | "report" | "sources" | "reasoning";
 
 export type Placement = { at: "end" } | { at: "top" } | { after: string };
 

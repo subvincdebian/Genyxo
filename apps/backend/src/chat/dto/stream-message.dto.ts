@@ -155,3 +155,13 @@ export class RecallDto {
   @MaxLength(500)
   question!: string;
 }
+
+/** A code block from an answer, run in the isolated sandbox. */
+export class RunSnippetDto {
+  @IsIn(["python"])
+  language!: "python";
+
+  @IsString()
+  @MaxLength(20_000)
+  code!: string;
+}
