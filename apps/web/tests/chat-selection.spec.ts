@@ -213,12 +213,13 @@ test("rewrite a part in place from Ask, see what changed, and undo it", async ({
   await expect(bot.getByRole("status").filter({ hasText: "Edited" })).toHaveCount(0);
 });
 
-test("checking facts moved from the answer's buttons into its More menu", async ({ page }) => {
+test("an answer offers no fact-check button or menu item", async ({ page }) => {
   await open(page);
   const bot = page.locator("#chatBox .bot-message");
   await expect(bot.getByRole("button", { name: "Check facts" })).toHaveCount(0);
   await bot.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("menuitem", { name: "Check facts" })).toBeVisible();
+  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Check facts" })).toHaveCount(0);
 });
 
 test("solid glass for more contrast, no motion when reduced, and below the text on touch", async ({ page }) => {

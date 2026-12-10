@@ -77,7 +77,7 @@ export type LegacyRow = { kind: "legacy"; key: string };
 
 export type MessageRow = UserRow | AssistantRow | LegacyRow;
 
-export type AnswerMenuAction = "reader" | "factcheck" | "canvas" | "listen" | "download" | "report" | "sources" | "reasoning";
+export type AnswerMenuAction = "reader" | "canvas" | "listen" | "download" | "report" | "sources" | "reasoning";
 
 export type Placement = { at: "end" } | { at: "top" } | { after: string };
 
@@ -95,7 +95,6 @@ export type AssistantMessageHandlers = {
   dismissRevision(rowKey: string): void;
   rate(rowKey: string, value: "like" | "dislike"): void;
   alternative(rowKey: string): void;
-  factCheck(rowKey: string): void;
   compare(rowKey: string): void;
   save(rowKey: string): void;
   copy(rowKey: string): void;

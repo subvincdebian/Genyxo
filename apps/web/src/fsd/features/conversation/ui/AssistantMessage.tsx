@@ -11,7 +11,6 @@ const MENU: { action: AnswerMenuAction; icon: string; key: string; label: string
   { action: "reader", icon: "fas fa-book-open", key: "chat.answer_reader", label: "Reading mode" },
   { action: "canvas", icon: "fas fa-up-right-from-square", key: "chat.answer_canvas", label: "Open in canvas" },
   { action: "listen", icon: "fas fa-volume-high", key: "chat.answer_listen", label: "Read aloud" },
-  { action: "factcheck", icon: "fas fa-shield-halved", key: "chat.answer_factcheck", label: "Check facts" },
   { action: "download", icon: "fas fa-download", key: "chat.answer_download", label: "Download as Markdown" },
   { action: "report", icon: "far fa-flag", key: "chat.answer_report", label: "Report a problem" },
   { action: "sources", icon: "fas fa-link", key: "chat.answer_sources", label: "View sources" },

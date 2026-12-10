@@ -102,10 +102,6 @@ export default function initialize(scope, context) {
       const element = answerElement(rowKey);
       if (element) openAlternativePicker(element);
     },
-    factCheck(rowKey) {
-      const element = answerElement(rowKey);
-      if (element) startFactCheck(element);
-    },
     compare(rowKey) {
       const element = answerElement(rowKey);
       if (element) showComparison(element);
@@ -2221,7 +2217,6 @@ export default function initialize(scope, context) {
   /** The actions in an answer's "More" menu (also used by keyboard shortcuts). */
   function runAnswerAction(botBubble, action, item = null) {
     if (action === "reader") return openReader(botBubble);
-    if (action === "factcheck") return startFactCheck(botBubble);
     if (action === "reasoning") return openReasoningPanel(botBubble);
     if (action === "sources") return openReasoningPanel(botBubble, true);
     const answer = botBubble._botText || botBubble.querySelector(".message-content")?.textContent || "";
@@ -2298,7 +2293,7 @@ export default function initialize(scope, context) {
     scope.document.dispatchEvent(new CustomEvent("genyxo:agent-plan", { detail: { element: slot, plan, live } }));
   }
   // A second model checks the answer's facts; the card sits above the actions.
-  function showFactCheck(botBubble, { result = null, run = false } = {}) {
+  function showFactCheck(botBubble, { result = null } = {}) {
     const slot = answerSlot(botBubble, "factCheck");
     if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:fact-check", {
@@ -2308,17 +2303,11 @@ export default function initialize(scope, context) {
         messageId: Number(botBubble.dataset.messageId),
         answerModel: botBubble._messageModel || "",
         result,
-        run,
         api: context.API_BASE_URL,
         token: () => context.token,
         onBalance: (balance) => context.updateBalanceUI?.(balance),
       },
     }));
-  }
-  function startFactCheck(botBubble) {
-    if (!botBubble.dataset.messageId) return context.showToast("This answer is still being saved", "info");
-    if (botBubble.classList.contains("streaming")) return;
-    showFactCheck(botBubble, { run: true });
   }
   // A scheduled task's run shows as a quiet header with the task's name (as in
   // ChatGPT) instead of a user bubble; it opens to the instruction it ran.

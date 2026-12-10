@@ -20,13 +20,11 @@ export function IntelligenceHost() {
 
   useEffect(() => {
     const roots = new Map<HTMLElement, Root>();
-    const signals = new Map<HTMLElement, number>();
     const sweep = () =>
       roots.forEach((root, element) => {
         if (element.isConnected) return;
         root.unmount();
         roots.delete(element);
-        signals.delete(element);
       });
     const rootFor = (element: HTMLElement) => {
       let root = roots.get(element);
@@ -42,9 +40,7 @@ export function IntelligenceHost() {
     };
     const onFactCheck = (event: Event) => {
       const detail = (event as CustomEvent<FactCheckDetail>).detail;
-      const signal = (signals.get(detail.element) || 0) + 1;
-      signals.set(detail.element, signal);
-      rootFor(detail.element).render(<FactCheckCard detail={detail} signal={signal} />);
+      rootFor(detail.element).render(<FactCheckCard detail={detail} />);
     };
     const onPlan = (event: Event) => {
       const { element, plan, live } = (event as CustomEvent<{ element: HTMLElement; plan: PlanStep[]; live: boolean }>).detail;
