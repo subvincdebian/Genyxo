@@ -60,9 +60,10 @@ export function AuthPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const exchangeCode = search.get("code") || "";
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
-  const [oauthBusy, setOauthBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(Boolean(exchangeCode));
   const [error, setError] = useState(search.get("oauth_error") ? "Could not sign in with Google. Please try again." : "");
   const [notice, setNotice] = useState("");
   const [checkKind, setCheckKind] = useState<"verify" | "reset">("verify");
@@ -70,6 +71,40 @@ export function AuthPage() {
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const next = useMemo(() => safeNext(search.get("next")), [search]);
   const resetToken = search.get("token") || "";
+
+  useEffect(() => {
+    if (!exchangeCode) return;
+    let active = true;
+    let redirecting = false;
+    const cleaned = new URL(window.location.href);
+    cleaned.searchParams.delete("code");
+    window.history.replaceState({}, "", cleaned.pathname + cleaned.search);
+    void postAuth("exchange", { code: exchangeCode })
+      .then((data) => {
+        if (!active) return;
+        if (!data.access_token || !data.user) {
+          throw new Error("Invalid exchange response");
+        }
+        localStorage.setItem("authToken", data.access_token);
+        localStorage.setItem("userName", data.user.name || "");
+        localStorage.setItem("userEmail", data.user.email || "");
+        localStorage.setItem("userRole", data.user.role || "user");
+        const returnTo = sessionStorage.getItem("authReturnTo");
+        sessionStorage.removeItem("authReturnTo");
+        redirecting = true;
+        window.location.replace(returnTo ? safeNext(returnTo) : next);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Could not complete sign-in. Please try again.");
+      })
+      .finally(() => {
+        if (active && !redirecting) setOauthBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [exchangeCode, next]);
 
   useEffect(() => {
     if (!window.location.hash.startsWith("#auth-token=")) return;
