@@ -62,7 +62,7 @@
     "@commitlint/config-conventional": "^21.3.0",
     "cross-env": "^10.1.0",
     "husky": "^9.1.7",
-    "knip": "^6.46.1",
+    "knip": "^6.53.0",
     "lint-staged": "^17.6.3",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.1",
