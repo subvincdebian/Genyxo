@@ -27,7 +27,7 @@ export type WorkspaceKind =
 export class WorkspaceRecord {
   @PrimaryGeneratedColumn() id!: number;
   @Column() userId!: number;
-  @Column({ length: 24 }) kind!: WorkspaceKind;
+  @Column({ type: "varchar", length: 24 }) kind!: WorkspaceKind;
   @Column({ length: 64 }) recordKey!: string;
   @Column({ type: "json" }) data!: Record<string, any>;
   @CreateDateColumn() createdAt!: Date;

@@ -29,7 +29,8 @@ export class IntegrationAction {
   @Column({ length: 64 }) tool!: string;
   @Column({ type: "json" }) args!: Record<string, unknown>;
   @Column({ type: "json" }) preview!: Record<string, unknown>;
-  @Column({ length: 16, default: "pending" }) status!: IntegrationActionStatus;
+  @Column({ type: "varchar", length: 16, default: "pending" })
+  status!: IntegrationActionStatus;
   @Column({ type: "json", nullable: true }) result!: Record<
     string,
     unknown
