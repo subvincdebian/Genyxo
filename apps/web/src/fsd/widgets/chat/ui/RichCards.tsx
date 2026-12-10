@@ -8,6 +8,9 @@ import { WeatherCard, type WeatherData } from "./WeatherCard";
 import { CitationPreview, type CitedSource } from "./CitationPreview";
 import { MarketCard, type MarketData } from "./MarketCard";
 import { WorldTimeCard, type WorldTimeData } from "./WorldTimeCard";
+import { DataTable } from "./DataTable";
+import { MermaidDiagram } from "./MermaidDiagram";
+import type { TableData } from "../lib/table-data";
 
 type Source = CitedSource;
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
@@ -87,6 +90,8 @@ function renderCard({ kind, element, data }: Card) {
   if (kind === "code" && typeof (data as unknown as CodeRunData).code === "string") return <CodeRunCard data={data as unknown as CodeRunData} />;
   if (kind === "market" && Number.isFinite((data as unknown as MarketData).rate)) return <MarketCard data={data as unknown as MarketData} />;
   if (kind === "time" && Array.isArray((data as unknown as WorldTimeData).places)) return <WorldTimeCard data={data as unknown as WorldTimeData} />;
+  if (kind === "table" && Array.isArray((data as unknown as TableData).head) && Array.isArray((data as unknown as TableData).rows)) return <DataTable table={data as unknown as TableData} />;
+  if (kind === "mermaid" && typeof (data as { source?: unknown }).source === "string") return <MermaidDiagram source={(data as { source: string }).source} />;
   return null;
 }
 

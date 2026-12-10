@@ -418,7 +418,42 @@
     "still_answering": "Die KI antwortet noch",
     "retry": "Erneut versuchen",
     "edit": "Bearbeiten",
-    "outline": "Inhalt"
+    "outline": "Inhalt",
+    "table": {
+      "column": "Spalte",
+      "chart_bar": "Balkendiagramm",
+      "chart_line": "Liniendiagramm",
+      "chart_pie": "Ringdiagramm",
+      "bars": "Balken",
+      "line": "Linie",
+      "donut": "Ring",
+      "by": "nach",
+      "chart_type": "Diagrammtyp",
+      "first_rows": "Die ersten {count} Zeilen",
+      "rows": "{count} Zeilen",
+      "view": "Ansicht",
+      "table": "Tabelle",
+      "chart": "Diagramm",
+      "copied": "Kopiert",
+      "copy_csv": "Als CSV kopieren",
+      "download_csv": "CSV herunterladen",
+      "close": "Schließen",
+      "expand": "Vollbild",
+      "label": "Tabelle"
+    },
+    "diagram": {
+      "diagram": "Diagramm",
+      "code": "Code",
+      "copy": "Mermaid-Code kopieren",
+      "download_svg": "SVG herunterladen",
+      "download_png": "PNG herunterladen",
+      "failed": "Dieses Diagramm ließ sich nicht zeichnen. Der Code steht unten.",
+      "drawing": "Diagramm wird gezeichnet…",
+      "label": "Diagramm",
+      "zoom_out": "Verkleinern",
+      "zoom_reset": "Einpassen",
+      "zoom_in": "Vergrößern"
+    }
   },
   "notifications": {
     "meta_title": "Benachrichtigungen - Genyxo",

@@ -418,7 +418,42 @@
     "still_answering": "La IA sigue respondiendo",
     "retry": "Reintentar",
     "edit": "Editar",
-    "outline": "Contenido"
+    "outline": "Contenido",
+    "table": {
+      "column": "Columna",
+      "chart_bar": "Gráfico de barras",
+      "chart_line": "Gráfico de líneas",
+      "chart_pie": "Gráfico de anillo",
+      "bars": "Barras",
+      "line": "Línea",
+      "donut": "Anillo",
+      "by": "por",
+      "chart_type": "Tipo de gráfico",
+      "first_rows": "Se muestran las primeras {count} filas",
+      "rows": "{count} filas",
+      "view": "Vista",
+      "table": "Tabla",
+      "chart": "Gráfico",
+      "copied": "Copiado",
+      "copy_csv": "Copiar como CSV",
+      "download_csv": "Descargar CSV",
+      "close": "Cerrar",
+      "expand": "Pantalla completa",
+      "label": "Tabla"
+    },
+    "diagram": {
+      "diagram": "Diagrama",
+      "code": "Código",
+      "copy": "Copiar código Mermaid",
+      "download_svg": "Descargar SVG",
+      "download_png": "Descargar PNG",
+      "failed": "No se pudo dibujar este diagrama. Su código está debajo.",
+      "drawing": "Dibujando el diagrama…",
+      "label": "Diagrama",
+      "zoom_out": "Alejar",
+      "zoom_reset": "Ajustar",
+      "zoom_in": "Acercar"
+    }
   },
   "notifications": {
     "meta_title": "Notificaciones - Genyxo",

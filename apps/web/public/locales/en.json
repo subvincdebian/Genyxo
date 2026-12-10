@@ -400,7 +400,42 @@
     "still_answering": "AI is still answering",
     "retry": "Retry",
     "edit": "Edit",
-    "outline": "Contents"
+    "outline": "Contents",
+    "table": {
+      "column": "Column",
+      "chart_bar": "Bar chart",
+      "chart_line": "Line chart",
+      "chart_pie": "Donut chart",
+      "bars": "Bars",
+      "line": "Line",
+      "donut": "Donut",
+      "by": "by",
+      "chart_type": "Chart type",
+      "first_rows": "Showing the first {count} rows",
+      "rows": "{count} rows",
+      "view": "View",
+      "table": "Table",
+      "chart": "Chart",
+      "copied": "Copied",
+      "copy_csv": "Copy as CSV",
+      "download_csv": "Download CSV",
+      "close": "Close",
+      "expand": "Full screen",
+      "label": "Table"
+    },
+    "diagram": {
+      "diagram": "Diagram",
+      "code": "Code",
+      "copy": "Copy Mermaid code",
+      "download_svg": "Download SVG",
+      "download_png": "Download PNG",
+      "failed": "This diagram could not be drawn. Its code is below.",
+      "drawing": "Drawing the diagram…",
+      "label": "Diagram",
+      "zoom_out": "Zoom out",
+      "zoom_reset": "Fit",
+      "zoom_in": "Zoom in"
+    }
   },
   "notifications": {
     "meta_title": "Notifications - Genyxo",

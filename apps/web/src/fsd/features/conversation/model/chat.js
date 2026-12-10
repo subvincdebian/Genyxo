@@ -1493,7 +1493,42 @@ export default function initialize(scope, context) {
     pre.replaceWith(element);
     scope.document.dispatchEvent(new CustomEvent("genyxo:rich-card", { detail: { kind, element, data } }));
   }
+  // Interactive cards that are not JSON fences (tables, diagrams), kept by content like the others.
+  function createRichSlot(node, kind, key, data) {
+    let element = richCards.get(key);
+    if (element) { node.replaceWith(element); return; }
+    element = scope.document.createElement("div");
+    element.className = `gx-rich-slot gx-rich-${kind}`;
+    richCards.set(key, element);
+    node.replaceWith(element);
+    scope.document.dispatchEvent(new CustomEvent("genyxo:rich-card", { detail: { kind, element, data } }));
+  }
+  // While an answer streams, diagrams show as code and tables as plain tables;
+  // the finished answer turns them into interactive cards.
+  let finalMarkdownRender = false;
+  function cellText(cell) {
+    const clone = cell.cloneNode(true);
+    clone.querySelectorAll("[data-tex]").forEach((node) => node.replaceWith(`$${node.getAttribute("data-tex")}$`));
+    return (clone.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function enhanceTables(root) {
+    root.querySelectorAll("table").forEach((table) => {
+      if (table.closest(".gx-rich-slot, .ai-code-block, .gx-file-card")) return;
+      const headRow = table.querySelector("thead tr") || table.querySelector("tr");
+      if (!headRow) return;
+      const read = (cell) => ({ html: cell.innerHTML, text: cellText(cell) });
+      const head = [...headRow.children].map(read);
+      const rows = [...table.querySelectorAll("tbody tr")].filter((row) => row !== headRow).map((row) => head.map((_, column) => (row.children[column] ? read(row.children[column]) : { html: "", text: "" })));
+      if (!head.length || !rows.length) return;
+      const align = [...headRow.children].map((cell) => cell.getAttribute("align") || cell.style.textAlign || null);
+      createRichSlot(table, "table", `table:${table.outerHTML}`, { head, rows, align });
+    });
+  }
   function createHighlightedCodeBlock(pre, codeEl, rawCode, language, index) {
+    if (finalMarkdownRender && /(?:^|\s)language-mermaid(?:\s|$)/.test(codeEl?.className || "") && rawCode.trim()) {
+      createRichSlot(pre, "mermaid", `mermaid:${rawCode.trim()}`, { source: rawCode.trim() });
+      return;
+    }
     if (/(?:^|\s)language-genyxo-map(?:\s|$)/.test(codeEl?.className || "")) {
       createMapCard(pre, rawCode);
       return;
@@ -1645,9 +1680,16 @@ export default function initialize(scope, context) {
     element.innerHTML = scope.sanitizeHtml(
       parsed || `<pre><code>${escapeHtml(markdown || "")}</code></pre>`,
     );
+    finalMarkdownRender = !options.streaming;
     enhanceCodeBlocks(element, inferCodeLanguageFromText(markdown || ""));
+    finalMarkdownRender = false;
+    const final = !options.streaming;
     if (element.querySelector("[data-math-loading]"))
-      void loadMath().then(() => upgradeMath(element, scope.sanitizeHtml), () => {});
+      void loadMath().then(() => {
+        upgradeMath(element, scope.sanitizeHtml);
+        if (final) enhanceTables(element);
+      }, () => final && enhanceTables(element));
+    else if (final) enhanceTables(element);
   }
   function createStreamingMarkdownRenderer(element, onRender) {
     let animationFrame = 0;

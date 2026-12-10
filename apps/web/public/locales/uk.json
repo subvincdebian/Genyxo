@@ -418,7 +418,42 @@
     "still_answering": "ШІ ще відповідає",
     "retry": "Повторити",
     "edit": "Змінити",
-    "outline": "Зміст"
+    "outline": "Зміст",
+    "table": {
+      "column": "Стовпець",
+      "chart_bar": "Стовпчикова діаграма",
+      "chart_line": "Лінійний графік",
+      "chart_pie": "Кільцева діаграма",
+      "bars": "Стовпці",
+      "line": "Лінія",
+      "donut": "Кільце",
+      "by": "за",
+      "chart_type": "Тип діаграми",
+      "first_rows": "Показано перші {count} рядків",
+      "rows": "Рядків: {count}",
+      "view": "Вигляд",
+      "table": "Таблиця",
+      "chart": "Графік",
+      "copied": "Скопійовано",
+      "copy_csv": "Копіювати як CSV",
+      "download_csv": "Завантажити CSV",
+      "close": "Закрити",
+      "expand": "На весь екран",
+      "label": "Таблиця"
+    },
+    "diagram": {
+      "diagram": "Схема",
+      "code": "Код",
+      "copy": "Копіювати код Mermaid",
+      "download_svg": "Завантажити SVG",
+      "download_png": "Завантажити PNG",
+      "failed": "Не вдалося намалювати схему. Її код нижче.",
+      "drawing": "Малюємо схему…",
+      "label": "Схема",
+      "zoom_out": "Зменшити",
+      "zoom_reset": "Скинути масштаб",
+      "zoom_in": "Збільшити"
+    }
   },
   "notifications": {
     "meta_title": "Сповіщення - Genyxo",

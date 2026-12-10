@@ -183,12 +183,15 @@ import {
 
 /** Model ↔ plugin round trips allowed in one reply. */
 const MAX_TOOL_STEPS = 10;
-// One way of writing mathematics for every model, so the chat renders it with
-// KaTeX the same whichever model answered.
-const MATH_PROMPT = [
+// One way of writing mathematics, diagrams and data for every model, so the
+// chat renders them (KaTeX, Mermaid, sortable tables that chart) the same
+// whichever model answered.
+const FORMAT_PROMPT = [
   "Write mathematics in LaTeX: inline as $...$ (no space right inside the dollars) and display formulas as $$...$$ on their own lines.",
   "For a step-by-step solution, write each step as its own display formula, or one $$\\begin{aligned} ... \\end{aligned}$$ with steps aligned at & and separated by \\\\.",
   "Never put formulas in code blocks or backticks, and write a money amount as $5 or 5 USD, never wrapped in dollars on both sides.",
+  "When a diagram explains better than text (a process, flow, sequence, architecture, state machine, timeline, hierarchy), draw it in one ```mermaid block with short node labels.",
+  "Put comparable data in a Markdown table: one row per item, one value per cell, numbers without words in their own columns and units in the header (Revenue, $M), so the user can sort it and see it as a chart.",
 ].join(" ");
 
 export type ChatTurnOptions = {
@@ -526,7 +529,7 @@ export class ChatService {
       "Never switch to a different language unless the user does or asks for it, and never translate their words unless asked.",
       "When you produce a complete file the user may want to save (code, a document, data, a config), put it in one fenced block whose info string is the language followed by file=<name>, for example ```python file=calc.py. The chat shows it as a downloadable file.",
     ];
-    if (!options.voice) lines.push(MATH_PROMPT);
+    if (!options.voice) lines.push(FORMAT_PROMPT);
     if (options.voice)
       lines.push(
         "This is a live voice conversation: your reply is read aloud as soon as it streams.",
