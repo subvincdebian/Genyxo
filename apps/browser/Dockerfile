@@ -1,5 +1,5 @@
 # Genyxo agent browser: Chromium driven by the chat agent, one session per chat.
-FROM mcr.microsoft.com/playwright:v1.55.1-noble
+FROM mcr.microsoft.com/playwright:v1.65.2-noble
 
 WORKDIR /srv
 COPY package.json /srv/
