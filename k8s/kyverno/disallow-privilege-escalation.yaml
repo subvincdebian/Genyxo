@@ -3,16 +3,14 @@ kind: ClusterPolicy
 metadata:
   name: disallow-privilege-escalation
   annotations:
-    policies.kyverno.io/title: Disallow Privilege Escalation
+    policies.kyverno.io/title: Disallow Privilege Escalation and Privileged Containers
     policies.kyverno.io/category: Pod Security Standards (Restricted)
     policies.kyverno.io/severity: high
-    policies.kyverno.io/description: >-
-      Privilege escalation allows a process to gain more privileges than its parent process.
 spec:
   validationFailureAction: Enforce
   background: true
   rules:
-    - name: check-privilege-escalation
+    - name: privilege-escalation-and-capabilities
       match:
         any:
           - resources:
@@ -21,11 +19,31 @@ spec:
               namespaces:
                 - genyxo
                 - genyxo-staging
-                - genyxo-production
       validate:
-        message: "Privilege escalation is disallowed. Container securityContext must set allowPrivilegeEscalation: false."
+        message: "All containers must set allowPrivilegeEscalation: false, privileged: false, drop ALL capabilities, and use RuntimeDefault seccomp."
         pattern:
           spec:
+            securityContext:
+              seccompProfile:
+                type: RuntimeDefault
+            =(ephemeralContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  =(privileged): false
+                  capabilities:
+                    drop:
+                      - ALL
+            =(initContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  =(privileged): false
+                  capabilities:
+                    drop:
+                      - ALL
             containers:
               - securityContext:
                   allowPrivilegeEscalation: false
+                  =(privileged): false
+                  capabilities:
+                    drop:
+                      - ALL

@@ -3,16 +3,14 @@ kind: ClusterPolicy
 metadata:
   name: disallow-host-namespaces
   annotations:
-    policies.kyverno.io/title: Disallow Host Namespaces
-    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/title: Disallow Host Namespaces, HostPort, and HostPath
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
     policies.kyverno.io/severity: high
-    policies.kyverno.io/description: >-
-      Sharing host namespaces (network, PID, IPC) bypasses node isolation boundaries and is strictly forbidden.
 spec:
   validationFailureAction: Enforce
   background: true
   rules:
-    - name: check-host-namespaces
+    - name: host-namespaces
       match:
         any:
           - resources:
@@ -21,11 +19,48 @@ spec:
               namespaces:
                 - genyxo
                 - genyxo-staging
-                - genyxo-production
       validate:
-        message: "Sharing hostNetwork, hostPID, or hostIPC is strictly disallowed."
+        message: "Sharing host namespaces (hostPID, hostIPC, hostNetwork, hostUsers) is disallowed."
         pattern:
           spec:
-            =(hostNetwork): false
-            =(hostPID): false
-            =(hostIPC): false
+            =(hostPID): "false"
+            =(hostIPC): "false"
+            =(hostNetwork): "false"
+            =(hostUsers): "false"
+    - name: disallow-host-path
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - genyxo
+                - genyxo-staging
+      validate:
+        message: "HostPath volumes are disallowed."
+        pattern:
+          spec:
+            =(volumes):
+              - X(hostPath): "null"
+    - name: disallow-host-port
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - genyxo
+                - genyxo-staging
+      validate:
+        message: "HostPort is disallowed on all containers."
+        pattern:
+          spec:
+            =(ephemeralContainers):
+              - =(ports):
+                  - =(hostPort): 0
+            =(initContainers):
+              - =(ports):
+                  - =(hostPort): 0
+            containers:
+              - =(ports):
+                  - =(hostPort): 0

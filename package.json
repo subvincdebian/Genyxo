@@ -5,10 +5,10 @@
   "license": "UNLICENSED",
   "description": "Genyxo repository orchestration and shared development tooling",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.1"
   },
   "scripts": {
-    "deps:install": "npm --prefix apps/backend ci && npm --prefix apps/web ci",
+    "deps:install": "npm --prefix apps/backend ci && npm --prefix apps/web ci && npm --prefix apps/browser ci",
     "build": "npm run backend:build && npm run web:build",
     "lint": "npm run backend:lint && npm run web:lint",
     "typecheck": "npm run backend:typecheck && npm run web:typecheck",
@@ -67,10 +67,5 @@
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.1",
     "yaml": "2.9.1"
-  },
-  "overrides": {
-    "fast-xml-parser": "5.3.4",
-    "glob": "13.0.0",
-    "lodash": "4.17.23"
   }
 }

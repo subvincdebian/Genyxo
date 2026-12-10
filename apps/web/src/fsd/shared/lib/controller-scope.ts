@@ -2,6 +2,33 @@ import DOMPurify from "dompurify";
 /** Owns the lifetime of imperative browser integrations mounted by React. */
 export type PageAction = (this: Element, event: Event) => unknown;
 
+let sanitizeHooksRegistered = false;
+
+function ensureSanitizeHooks() {
+  if (sanitizeHooksRegistered) return;
+  sanitizeHooksRegistered = true;
+  DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
+    if (data.attrName.toLowerCase().startsWith("data-gx-")) {
+      data.keepAttr = false;
+      data.forceKeepAttr = false;
+    }
+  });
+}
+
+export function sanitizeControllerHtml(value: string): string {
+  ensureSanitizeHooks();
+  // HTML parsers discard standalone rows outside a table. Preserve their
+  // parsing context while sanitizing every cell, attribute and handler.
+  if (/^\s*<tr(?:\s|>)/i.test(value)) {
+    const fragment = DOMPurify.sanitize(
+      "<table><tbody>" + value + "</tbody></table>",
+      { RETURN_DOM_FRAGMENT: true },
+    );
+    return fragment.querySelector("tbody")?.innerHTML || "";
+  }
+  return DOMPurify.sanitize(value);
+}
+
 export class ControllerScope {
   private cleanups: Array<() => void> = [];
   private callbacks: Array<() => unknown> = [];
@@ -10,6 +37,7 @@ export class ControllerScope {
   private nextAction = 0;
   private isReady = false;
   private ownedNodes = new Set<Element>();
+  private pruneScheduled = false;
   private abort = new AbortController();
   readonly context: Record<string, unknown> = {};
   readonly document: Document;
@@ -20,12 +48,12 @@ export class ControllerScope {
       get: (target, key) => {
         if (key === "createElement") return (tag: string, options?: ElementCreationOptions) => {
           const node = target.createElement(tag, options);
-          this.ownedNodes.add(node);
+          this.trackOwnedNode(node);
           return node;
         };
         if (key === "createElementNS") return (namespace: string | null, tag: string, options?: ElementCreationOptions) => {
           const node = target.createElementNS(namespace, tag, options);
-          this.ownedNodes.add(node);
+          this.trackOwnedNode(node);
           return node;
         };
         if (key === "addEventListener")
@@ -116,13 +144,23 @@ export class ControllerScope {
       );
     }
     const bodyStyle = document.body.getAttribute("style");
-    const htmlStyle = document.documentElement.getAttribute("style");
     this.cleanup(() => {
       if (bodyStyle === null) document.body.removeAttribute("style");
       else document.body.setAttribute("style", bodyStyle);
-      if (htmlStyle === null) document.documentElement.removeAttribute("style");
-      else document.documentElement.setAttribute("style", htmlStyle);
     });
+  }
+
+  private trackOwnedNode(node: Element) {
+    this.ownedNodes.add(node);
+    if (this.ownedNodes.size > 100 && !this.pruneScheduled) {
+      this.pruneScheduled = true;
+      queueMicrotask(() => {
+        this.pruneScheduled = false;
+        for (const el of this.ownedNodes) {
+          if (!el.isConnected) this.ownedNodes.delete(el);
+        }
+      });
+    }
   }
 
   cleanup(callback: () => void) {
@@ -149,16 +187,7 @@ export class ControllerScope {
     this.cleanup(() => target.removeEventListener(type, callback, options));
   }
   sanitizeHtml(value: string) {
-    // HTML parsers discard standalone rows outside a table. Preserve their
-    // parsing context while sanitizing every cell, attribute and handler.
-    if (/^\s*<tr(?:\s|>)/i.test(value)) {
-      const fragment = DOMPurify.sanitize(
-        "<table><tbody>" + value + "</tbody></table>",
-        { RETURN_DOM_FRAGMENT: true },
-      );
-      return fragment.querySelector("tbody")?.innerHTML || "";
-    }
-    return DOMPurify.sanitize(value);
+    return sanitizeControllerHtml(value);
   }
   bindHandler(handler: PageAction) {
     const name = "dynamic-" + ++this.nextAction;
@@ -236,7 +265,13 @@ export class ControllerScope {
     if (this.disposed) return;
     this.disposed = true;
     this.abort.abort();
-    for (const callback of this.cleanups.reverse()) callback();
+    for (const callback of this.cleanups.reverse()) {
+      try {
+        callback();
+      } catch {
+        // Keep running remaining cleanups even if one throws.
+      }
+    }
     this.cleanups = [];
     this.callbacks = [];
     this.actions.clear();

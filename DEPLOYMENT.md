@@ -1,8 +1,18 @@
 # Развёртывание Genyxo
 
-Приложения находятся в `apps/backend` и `apps/web`. Общая инфраструктура
+Приложения находятся в `apps/backend`, `apps/web`, `apps/sandbox` (Python code execution sandbox, порт `8080`) и `apps/browser` (Playwright headless browser service, порт `8090`). Общая инфраструктура
 остаётся в корне: `nginx/`, `k8s/`, `helm/`, `gitops/`, `scripts/`.
 Настройка приложений и границы модулей описаны в `docs/architecture.md`.
+
+### Матрица совместимости сред
+
+| Функция                                                                         | Vercel (Serverless)                     | Docker Compose (Single-host)  | Kubernetes / Helm               |
+| ------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------- | ------------------------------- |
+| Next.js Web + NestJS API                                                        | Да (Fluid Compute, `maxDuration: 300s`) | Да                            | Да                              |
+| Socket.IO (Redis adapter)                                                       | Ограничено 300s на соединение           | Да (sticky `socket_upstream`) | Да (`genyxo-socket-ingress`)    |
+| BullMQ workers / `ScheduledService` (`setInterval`) / `WorkspaceService` timers | Нет (отключены на serverless)           | Да                            | Да (+ KEDA)                     |
+| `apps/sandbox` (`SANDBOX_URL`, `SANDBOX_TOKEN`)                                 | Нет (требует внешний сервис)            | Да (опционально)              | Да (опциональный Helm workload) |
+| `apps/browser` (`BROWSER_URL`, `BROWSER_TOKEN`)                                 | Нет (требует внешний сервис)            | Да (опционально)              | Да (опциональный Helm workload) |
 
 ## Vercel: Next.js и NestJS в одном проекте
 
@@ -41,8 +51,9 @@ NestJS использует один HTTP server с Redis Socket.IO adapter. К�
 
 ## Локальная разработка
 
-Нужны Node.js 22+, npm, Docker Engine и актуальный Docker Compose v2+.
+Нужны Node.js 22.22.1+ (см. `.nvmrc`), npm, Docker Engine и актуальный Docker Compose v2+.
 Для проверки Helm используется версия 3.19.0.
+Подробное руководство по локальному стеку (включая Mailpit, OAuth и плагины) см. в `docs/local-development.md`.
 
 ```sh
 npm ci
@@ -50,10 +61,12 @@ npm run deps:install
 cp apps/backend/.env.example apps/backend/.env
 cp apps/web/.env.example apps/web/.env.local
 # Заполните параметры приложения перед запуском.
-bash scripts/dev.sh up
+npm run local:up      # Быстрый локальный стек (собранные образы)
+# или npm run local:dev  # Режим hot-reload (next dev + nest --watch)
 ```
 
-Windows: `./scripts/dev.ps1 -Action up`.
+Альтернативно: `bash scripts/dev.sh up` или `./scripts/dev.ps1 -Action up` на Windows.
+Для локальной работы `apps/sandbox` и `apps/browser` задайте `SANDBOX_TOKEN` и `BROWSER_TOKEN` в `apps/backend/.env`.
 Dev Compose использует отдельные volumes и локальные пароли; API доступен
 на `localhost:3000`, web на `localhost:3001`, MySQL на `localhost:3306`,
 Redis на `localhost:6379`, Redis Commander на `localhost:8081`.

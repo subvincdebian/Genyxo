@@ -8,7 +8,7 @@
  *
  * The JSON stays on one line so a body containing backticks cannot close the fence.
  */
-export const ACTION_FENCE = "genyxo-action";
+const ACTION_FENCE = "genyxo-action";
 
 export interface ActionCard {
   id: string;

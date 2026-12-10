@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 
-export type SessionProfile = {
+type SessionProfile = {
   name: string;
   email: string;
   avatar: string;

@@ -28,7 +28,7 @@ export interface MapRoute {
   /** Turn-by-turn: where each maneuver is and what to say there. */
   maneuvers: MapManeuver[];
 }
-export interface MapManeuver {
+interface MapManeuver {
   lat: number;
   lng: number;
   /** OSRM maneuver type, e.g. "turn", "roundabout", "arrive". */
@@ -129,7 +129,7 @@ export type Weather = {
 };
 
 /** WMO weather codes as Open-Meteo reports them. */
-export function weatherCondition(code: number) {
+function weatherCondition(code: number) {
   if (code === 0) return "Clear";
   if (code <= 2) return "Partly cloudy";
   if (code === 3) return "Cloudy";

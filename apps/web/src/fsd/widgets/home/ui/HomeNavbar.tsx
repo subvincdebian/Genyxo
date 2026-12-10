@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import type { SyntheticEvent } from "react";
 import { AvatarNavbar } from "@/entities/session";
 
@@ -29,7 +30,7 @@ export function HomeNavbar({
           {"\n                "}
           <a className="nav-logo" href="#home" aria-label="Genyxo home">
             {"\n                    "}
-            <img
+            <SafeImage
               src="/images/logo.svg"
               width="40"
               height="40"
@@ -48,7 +49,7 @@ export function HomeNavbar({
         <div className="right-side">
           {"\n                "}
           <div className="nav-links">
-            <img className="gx-nav-brain" src="/images/logo.svg" width="34" height="34" alt="" aria-hidden="true" />
+            <SafeImage className="gx-nav-brain" src="/images/logo.svg" width="34" height="34" alt="" aria-hidden="true" />
             <span className="gx-nav-bubble" aria-hidden="true" />
             {"\n                    "}
             <Localized

@@ -1,3 +1,4 @@
+import { SafeImage } from "@/shared/ui/SafeImage";
 // Official brand logos for the plugin catalog, served from /images/plugins.
 // Sources: theSVG (@thesvg/icons, MIT) and each brand's own site icon for
 // Xmind, Mobbin, Higgsfield and Prime Radiant (Superpowers). Logos that are
@@ -52,8 +53,6 @@ const LOGOS: Record<string, Logo> = {
   zoom: { ext: "png" },
 };
 
-export const hasPluginLogo = (id: string) => id in LOGOS;
-
 /** A plugin's brand logo sized to fit inside a rounded tile. */
 export function PluginLogo({ id, size = 24 }: { id: string; size?: number }) {
   const logo = LOGOS[id];
@@ -62,7 +61,7 @@ export function PluginLogo({ id, size = 24 }: { id: string; size?: number }) {
       <path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.3 5.5l-2.6 13" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>;
   const source = `/images/plugins/${id}`;
-  const image = (src: string, className: string) => <img className={`gx-plugin-logo ${className}`} data-plugin={id} src={src} width={size} height={size} alt="" aria-hidden="true" decoding="async" draggable={false} />;
+  const image = (src: string, className: string) => <SafeImage className={`gx-plugin-logo ${className}`} data-plugin={id} src={src} width={size} height={size} alt="" aria-hidden="true" decoding="async" draggable={false} />;
   return logo.light
     ? <>{image(`${source}.${logo.ext}`, "gx-logo-on-dark")}{image(`${source}-light.${logo.ext}`, "gx-logo-on-light")}</>
     : image(`${source}.${logo.ext}`, "");

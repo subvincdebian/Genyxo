@@ -132,8 +132,10 @@ export class MetricsService {
         const driver = this.dataSource.driver as any;
         const pool = driver?.pool;
         if (pool) {
-          const total = pool._allObjects?.length ?? 0;
-          const free = pool._freeObjects?.length ?? 0;
+          const total =
+            pool._allConnections?.length ?? pool._allObjects?.length ?? 0;
+          const free =
+            pool._freeConnections?.length ?? pool._freeObjects?.length ?? 0;
           this.dbConnectionsActive.set(Math.max(0, total - free));
           this.dbConnectionsIdle.set(free);
         } else {

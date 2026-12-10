@@ -31,12 +31,16 @@ export class AnalyticsService {
     }
     const day = today();
     try {
-      for (const { event, label, count } of totals.values()) {
-        await this.rows.query(
-          "INSERT INTO funnel_daily (day, event, label, count) VALUES (?, ?, ?, ?) AS incoming ON DUPLICATE KEY UPDATE count = funnel_daily.count + incoming.count",
-          [day, event, label, count],
-        );
+      const entries = Array.from(totals.values());
+      const placeholders = entries.map(() => "(?, ?, ?, ?)").join(", ");
+      const params: Array<string | number> = [];
+      for (const { event, label, count } of entries) {
+        params.push(day, event, label, count);
       }
+      await this.rows.query(
+        `INSERT INTO funnel_daily (day, event, label, count) VALUES ${placeholders} ON DUPLICATE KEY UPDATE count = count + VALUES(count)`,
+        params,
+      );
     } catch (error) {
       this.logger.warn(
         `Funnel counters not saved: ${error instanceof Error ? error.message : "unknown error"}`,

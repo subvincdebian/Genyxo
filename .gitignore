@@ -91,3 +91,7 @@ apps/web/AGENTS.md
 
 # Pet sprite sources (large Gemini sheets); built atlases live in public/pets
 apps/web/pets-src/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

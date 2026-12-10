@@ -48,7 +48,7 @@ function fixture(t, { secret = true, failure = "" } = {}) {
     `#!/usr/bin/env bash
 set -eu
 printf '%s\\n' "$*" >> "$MOCK_LOG"
-if [[ "$MOCK_FAILURE" == 'secret-apply' && "$1" == 'apply' && "$2" == '-f' && "$3" == */02-secret.yaml ]] ||
+if [[ "$MOCK_FAILURE" == 'secret-apply' && "$1" == 'apply' && "$*" != *--dry-run* && "$*" == */02-secret.yaml* ]] ||
    [[ -n "$MOCK_FAILURE" && "$*" == *"$MOCK_FAILURE"* ]]; then
   echo 'mock failure: sensitive-manifest-value' >&2
   exit 1
@@ -79,12 +79,12 @@ fi
 }
 
 const mutating = (commands) =>
-  commands.filter((command) => !command.includes("--dry-run=client"));
+  commands.filter((command) => !command.includes("--dry-run="));
 const workloadApplied = (commands) =>
   commands.some(
     (command) =>
       command.startsWith("apply ") &&
-      !command.includes("--dry-run=client") &&
+      !command.includes("--dry-run=") &&
       /03-|04-services/.test(command),
   );
 

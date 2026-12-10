@@ -78,7 +78,7 @@ button:active {
   top: 0;
   width: 100%;
   padding: 1rem 2rem;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   background: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--glass-border);
@@ -151,7 +151,7 @@ button:active {
   padding: 0;
   color: var(--text-dark);
   @apply gx:cursor-pointer;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   @apply gx:flex;
   @apply gx:items-center;
   @apply gx:justify-center;
@@ -206,7 +206,7 @@ button:active {
   border: 1px solid var(--glass-border);
   border-radius: 16px;
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   @apply gx:overflow-hidden;
 }
 
@@ -462,8 +462,8 @@ button:active {
 }
 
 .menu-item.active {
-  background: #0fb1a0 !important;
-  color: #fff !important;
+  background: #0fb1a0;
+  color: #fff;
 }
 
 .menu-item.active svg,
@@ -522,7 +522,7 @@ button:active {
   @apply gx:justify-center;
   @apply gx:items-center;
   background: rgba(4, 6, 8, 0.45);
-  z-index: 1200;
+  z-index: var(--z-dropdown);
   padding: 28px;
   transition:
     opacity 0.3s ease,
@@ -593,8 +593,8 @@ button:active {
 .profile-page .glass-card,
 .glass-card.referral-share-box,
 .stat-card.glass-card {
-  transform: none !important;
-  opacity: 1 !important;
+  transform: none;
+  opacity: 1;
   width: auto;
   max-width: 100%;
 }
@@ -784,7 +784,7 @@ button:active {
   @apply gx:absolute;
   right: 12px;
   top: 50%;
-  transform: translateY(-50%) !important;
+  transform: translateY(-50%);
   background: transparent;
   border: none;
   line-height: 0;
@@ -942,7 +942,7 @@ button:active {
   border-radius: 20px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   padding: 20px;
-  z-index: 10000;
+  z-index: var(--z-max);
   color: var(--text-light);
   @apply gx:overflow-hidden;
   animation: dropdownFade 0.2s ease;
@@ -1052,7 +1052,7 @@ button:active {
   font-weight: 700;
   font-size: 0.95rem;
   @apply gx:cursor-pointer;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .upgrade-full-btn:hover {
@@ -1166,7 +1166,7 @@ button:active {
   color: white;
   @apply gx:cursor-pointer;
   font-size: 1rem;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   @apply gx:text-left;
   width: 100%;
 }
@@ -1246,7 +1246,7 @@ button:active {
 .animate-on-scroll {
   opacity: 0;
   transform: translateY(20px);
-  transition: all 0.8s ease-out;
+  transition: opacity 0.8s ease-out, transform 0.8s ease-out, background-color 0.8s ease-out, border-color 0.8s ease-out, color 0.8s ease-out, box-shadow 0.8s ease-out;
 }
 
 .animate-active {
@@ -1284,7 +1284,7 @@ button:active {
   @apply gx:flex-col;
   gap: 6px;
   @apply gx:cursor-pointer;
-  z-index: 2000;
+  z-index: var(--z-modal);
 }
 
 .burger span {
@@ -1323,7 +1323,7 @@ button:active {
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
 
   transition: 0.45s ease;
-  z-index: 1500;
+  z-index: var(--z-overlay);
 }
 
 .mobile-menu.active {
@@ -1360,7 +1360,7 @@ button:active {
   opacity: 0;
   @apply gx:pointer-events-none;
   transition: 0.35s ease;
-  z-index: 1400;
+  z-index: var(--z-dropdown);
 }
 
 .menu-overlay.active {
@@ -1372,7 +1372,7 @@ button:active {
   @apply gx:fixed;
   top: 20px;
   right: 20px;
-  z-index: 9999;
+  z-index: var(--z-tooltip);
   @apply gx:flex;
   @apply gx:flex-col;
   gap: 10px;
@@ -1382,7 +1382,7 @@ button:active {
   min-width: 300px;
   padding: 16px 20px;
   border-radius: 12px;
-  background: rgba(20, 20, 20, 0.95) !important;
+  background: rgba(20, 20, 20, 0.95);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: white;
@@ -1836,7 +1836,7 @@ button:active {
   @apply gx:justify-center;
   gap: 8px;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .add-method-btn:hover {
@@ -2059,7 +2059,7 @@ button:active {
 }
 
 .genyxo-table {
-  font-family: "Plus Jakarta Sans", sans-serif !important;
+  font-family: "Plus Jakarta Sans", sans-serif;
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -2318,7 +2318,7 @@ td {
   @apply gx:cursor-pointer;
   font-size: 14px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .page-btn:hover:not(:disabled) {
@@ -2549,7 +2549,7 @@ td {
   padding: 10px 20px;
   border-radius: 10px;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .btn-outline:hover {
@@ -2564,7 +2564,7 @@ td {
   padding: 10px 20px;
   border-radius: 10px;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .btn-danger-soft:hover {
@@ -2589,11 +2589,11 @@ td {
   @apply gx:flex;
   @apply gx:flex-col;
   @apply gx:overflow-hidden;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   opacity: 0;
   @apply gx:invisible;
   transform: translateY(10px);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -2748,7 +2748,7 @@ td {
   text-decoration: none;
   font-size: 13px;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .faq-report-btn:hover {
@@ -2770,7 +2770,7 @@ td {
 @media (max-width: 768px) {
   .nav-container {
     @apply gx:relative;
-    flex-direction: row !important;
+    flex-direction: row;
     @apply gx:items-center;
     @apply gx:justify-start;
     width: 100%;
@@ -2794,8 +2794,8 @@ td {
     @apply gx:justify-end;
     @apply gx:items-center;
     margin-left: 0;
-    flex: 0 0 auto !important;
-    width: auto !important;
+    flex: 0 0 auto;
+    width: auto;
     gap: 8px;
     @apply gx:absolute;
     right: 0;
@@ -2803,7 +2803,7 @@ td {
   }
 
   .nav-links {
-    display: none !important;
+    display: none;
   }
 
   .left-side .search-container {
@@ -2822,7 +2822,7 @@ td {
     @apply gx:justify-between;
     @apply gx:cursor-pointer;
     @apply gx:relative;
-    z-index: 2100;
+    z-index: var(--z-modal);
     margin-left: 4px;
   }
 
@@ -2846,7 +2846,7 @@ td {
     padding: 80px 30px;
     backdrop-filter: blur(10px);
     transition: 0.3s ease;
-    z-index: 2000;
+    z-index: var(--z-modal);
   }
 
   .mobile-menu.active {
@@ -2876,7 +2876,7 @@ td {
     height: 100%;
     backdrop-filter: blur(2px);
     background: rgba(0, 0, 0, 0.5);
-    z-index: 1900;
+    z-index: var(--z-overlay);
   }
 
   .menu-overlay.active {
@@ -2886,27 +2886,27 @@ td {
   }
 
   .profile-container {
-    width: auto !important;
+    width: auto;
   }
 
   #profilePanel {
-    position: fixed !important;
-    top: 80px !important;
+    position: fixed;
+    top: 80px;
 
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    left: 50%;
+    transform: translateX(-50%);
 
-    right: auto !important;
-    margin: 0 !important;
+    right: auto;
+    margin: 0;
 
-    width: 90% !important;
-    max-width: 360px !important;
-    z-index: 2001;
+    width: 90%;
+    max-width: 360px;
+    z-index: var(--z-modal);
 
     border-radius: 18px;
     background: var(--primary-color);
     border: 1px solid var(--glass-border);
-    padding: 20px !important;
+    padding: 20px;
     animation: slideDown 0.25s ease;
   }
 
@@ -2975,7 +2975,7 @@ td {
     inset: 0;
     background: rgba(0, 0, 0, 0.6);
     backdrop-filter: blur(4px);
-    z-index: 1900;
+    z-index: var(--z-overlay);
     @apply gx:hidden;
   }
 
@@ -3009,8 +3009,8 @@ td {
   }
 
   .nav-logo {
-    position: absolute !important;
-    margin-left: 6px !important;
+    position: absolute;
+    margin-left: 6px;
     font-size: 1.25rem;
     @apply gx:flex;
     @apply gx:items-center;
@@ -3058,7 +3058,7 @@ td {
     color: #fff;
     font-size: 18px;
     @apply gx:cursor-pointer;
-    z-index: 2100;
+    z-index: var(--z-modal);
     backdrop-filter: blur(5px);
   }
 
@@ -3084,8 +3084,8 @@ td {
 
   .login-btn,
   .profile-toggle-btn {
-    position: relative !important;
-    left: auto !important;
+    position: relative;
+    left: auto;
     margin: 0 6px 0 0;
     width: 40px;
     height: 40px;
@@ -3105,7 +3105,7 @@ td {
   }
 
   .search-container {
-    display: none !important;
+    display: none;
   }
 
   .sidebar {
@@ -3419,8 +3419,8 @@ td {
   }
 
   #creditsChart {
-    width: 100% !important;
-    height: 100% !important;
+    width: 100%;
+    height: 100%;
   }
 
   .products-table__price {

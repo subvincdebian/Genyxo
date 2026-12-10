@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { HomeArrow } from "./HomeArrow";
@@ -12,7 +13,7 @@ const rows: FreeModel[][] = [all.filter((_, i) => i % 3 === 0), all.filter((_, i
 
 function Chip({ model }: { model: FreeModel }) {
   return <span className="gx-free-chip">
-    <img src={model.logo} width="20" height="20" style={{ width: 20, height: 20 }} className={model.mono ? "is-mono" : ""} alt="" loading="lazy" />
+    <SafeImage src={model.logo} width="20" height="20" style={{ width: 20, height: 20 }} className={model.mono ? "is-mono" : ""} alt="" loading="lazy" />
     <span>{model.name}</span><b>0 cr</b>
   </span>;
 }

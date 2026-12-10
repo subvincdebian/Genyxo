@@ -29,7 +29,7 @@ function remember(keys: Set<string>) {
   try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...keys])); } catch { /* private mode: count again next page */ }
 }
 
-export function flushFunnel() {
+function flushFunnel() {
   window.clearTimeout(timer);
   timer = 0;
   if (!queue.length) return;

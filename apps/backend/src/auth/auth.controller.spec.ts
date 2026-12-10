@@ -1,4 +1,3 @@
-import { sessionMarker } from "./session-cookie";
 import { Test, TestingModule } from "@nestjs/testing";
 import { AuthController } from "./auth.controller";
 
@@ -7,7 +6,12 @@ import { ConfigService } from "@nestjs/config";
 
 describe("AuthController", () => {
   let controller: AuthController;
-  const auth = { verifyEmail: jest.fn(), login: jest.fn() };
+  const auth = {
+    verifyEmail: jest.fn(),
+    login: jest.fn(),
+    issueOAuthExchangeCode: jest.fn(() => "one-time-code-123"),
+    exchangeOAuthCode: jest.fn(),
+  };
   const originalFrontend = process.env.FRONTEND_URL;
   afterEach(() => {
     jest.clearAllMocks();
@@ -45,15 +49,10 @@ describe("AuthController", () => {
       const result = new URL(redirect.mock.calls[0][0]);
       expect(result.origin).toBe("http://localhost:3001");
       expect(result.pathname).toBe("/sign-in");
-      // The JWT goes to the httpOnly cookie; the page only gets the marker.
-      expect(header).toHaveBeenCalledWith(
-        "Set-Cookie",
-        expect.stringContaining(
-          "gx_session=valid+token&value; Path=/; HttpOnly",
-        ),
-      );
-      expect(result.hash).toBe(`#auth-token=${sessionMarker(7)}`);
+      expect(result.searchParams.get("code")).toBe("one-time-code-123");
+      expect(result.hash).toBe("");
       expect(redirect.mock.calls[0][1]).toBe(302);
+      expect(auth.issueOAuthExchangeCode).toHaveBeenCalledWith(req.user);
       expect(auth.login).not.toHaveBeenCalled();
     },
   );
@@ -66,13 +65,13 @@ describe("AuthController", () => {
     const redirect = jest.fn();
     const header = jest.fn();
     await controller.verify("verification-token", { redirect, header });
-    expect(header).toHaveBeenCalledWith(
-      "Set-Cookie",
-      expect.stringContaining("gx_session=verified;"),
-    );
     expect(auth.verifyEmail).toHaveBeenCalledWith("verification-token");
+    expect(auth.issueOAuthExchangeCode).toHaveBeenCalledWith({
+      access_token: "verified",
+      user: { id: 7 },
+    });
     expect(redirect).toHaveBeenCalledWith(
-      `http://localhost:3001/sign-in#auth-token=${sessionMarker(7)}`,
+      "http://localhost:3001/sign-in?code=one-time-code-123",
       302,
     );
   });

@@ -21,44 +21,43 @@ export default function initialize(scope, context) {
   function renderAllPreviews() {
     const previewContainer = scope.document.getElementById("allPreviewItems");
     const featuresGrid = scope.document.querySelector(".features-grid");
-    previewContainer.innerHTML = scope.sanitizeHtml("");
+    previewContainer.replaceChildren();
     attachedFiles.forEach((file, index) => {
       if (file.type.startsWith("image/")) {
         const reader = new FileReader();
         const div = scope.document.createElement("div");
         div.className = "unified-preview-item unified-preview-img";
         reader.onload = (e) => {
-          div.innerHTML = scope.sanitizeHtml(`
-                            <img src="${e.target.result}" alt="preview" title="${file.name}" 
-                                style="cursor: pointer; transition: opacity 0.2s;" 
-                                data-gx-mouseover="${scope.bindHandler(
-                                  function (event) {
-                                    this.style.opacity = 0.8;
-                                  },
-                                )}" 
-                                data-gx-mouseout="${scope.bindHandler(
-                                  function (event) {
-                                    this.style.opacity = 1;
-                                  },
-                                )}"
-                                data-gx-click="${scope.bindHandler(
-                                  function (event) {
-                                    scope.window.openImageEditor(
-                                      this.src,
-                                      this,
-                                      index,
-                                    );
-                                  },
-                                )}">
-                            <button type="button" class="unified-remove-btn" data-gx-click="${scope.bindHandler(
-                              function (event) {
-                                event.stopPropagation();
-                                scope.window.removeFile(index);
-                              },
-                            )}" title="Remove">
-                                <i class="fas fa-times"></i>
-                            </button>
-                        `);
+          div.replaceChildren();
+          const img = scope.document.createElement("img");
+          img.src = String(e.target?.result || "");
+          img.alt = "preview";
+          img.title = file.name;
+          img.style.cursor = "pointer";
+          img.style.transition = "opacity 0.2s";
+          scope.listen(img, "mouseover", () => {
+            img.style.opacity = "0.8";
+          });
+          scope.listen(img, "mouseout", () => {
+            img.style.opacity = "1";
+          });
+          scope.listen(img, "click", () => {
+            scope.window.openImageEditor(img.src, img, index);
+          });
+
+          const removeBtn = scope.document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "unified-remove-btn";
+          removeBtn.title = "Remove";
+          const icon = scope.document.createElement("i");
+          icon.className = "fas fa-times";
+          removeBtn.appendChild(icon);
+          scope.listen(removeBtn, "click", (event) => {
+            event.stopPropagation();
+            scope.window.removeFile(index);
+          });
+
+          div.append(img, removeBtn);
         };
         reader.readAsDataURL(file);
         previewContainer.appendChild(div);
@@ -70,22 +69,36 @@ export default function initialize(scope, context) {
             ? file.name.substring(0, 27) + "..."
             : file.name;
         const fileSize = formatFileSize(file.size);
-        div.innerHTML = scope.sanitizeHtml(`
-                        <div class="unified-preview-file-icon">
-                            <i class="fas fa-file-alt"></i>
-                        </div>
-                        <div class="unified-preview-file-info">
-                            <div class="unified-preview-file-name" title="${file.name}">${fileName}</div>
-                            <div class="unified-preview-file-size">${fileSize}</div>
-                        </div>
-                        <button type="button" class="unified-remove-btn" data-gx-click="${scope.bindHandler(
-                          function (event) {
-                            scope.window.removeFile(index);
-                          },
-                        )}" title="Remove">
-                            <i class="fas fa-times"></i>
-                        </button>
-                    `);
+
+        const iconWrap = scope.document.createElement("div");
+        iconWrap.className = "unified-preview-file-icon";
+        const fileIcon = scope.document.createElement("i");
+        fileIcon.className = "fas fa-file-alt";
+        iconWrap.appendChild(fileIcon);
+
+        const infoWrap = scope.document.createElement("div");
+        infoWrap.className = "unified-preview-file-info";
+        const nameEl = scope.document.createElement("div");
+        nameEl.className = "unified-preview-file-name";
+        nameEl.title = file.name;
+        nameEl.textContent = fileName;
+        const sizeEl = scope.document.createElement("div");
+        sizeEl.className = "unified-preview-file-size";
+        sizeEl.textContent = fileSize;
+        infoWrap.append(nameEl, sizeEl);
+
+        const removeBtn = scope.document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "unified-remove-btn";
+        removeBtn.title = "Remove";
+        const removeIcon = scope.document.createElement("i");
+        removeIcon.className = "fas fa-times";
+        removeBtn.appendChild(removeIcon);
+        scope.listen(removeBtn, "click", () => {
+          scope.window.removeFile(index);
+        });
+
+        div.append(iconWrap, infoWrap, removeBtn);
         previewContainer.appendChild(div);
       }
     });

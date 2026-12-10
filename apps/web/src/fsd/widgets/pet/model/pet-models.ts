@@ -67,7 +67,7 @@ export const PET_MODELS: PetModel[] = [
   { value: "cf/leonardo/lucid-origin", label: "Lucid Origin", provider: "Leonardo", kind: "image", credits: 0 },
 ];
 export const PROVIDER_ORDER = ["Auto", "Gemini", "Claude", "OpenAI", "Qwen", "Llama", "Mistral", "MiniMax", "StepFun", "GLM", "NVIDIA Nemotron", "Gemma", "FLUX", "Leonardo"];
-export const DEFAULT_PET_MODEL = PET_MODELS[0].value;
+const DEFAULT_PET_MODEL = PET_MODELS[0].value;
 export const IMAGE_MODEL = "nim/black-forest-labs/flux.1-schnell";
 export const VIDEO_MODEL = "kling-video";
 

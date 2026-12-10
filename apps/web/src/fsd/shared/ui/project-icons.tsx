@@ -36,9 +36,9 @@ const ICONS: Record<string, { keywords: string; node: ReactNode }> = {
   leaf: { keywords: "nature plant garden eco", node: <path d="M5 19.5c0-8 5-14 15-14 0 10-6 15-14 15m-1-1c3-4 6-6.5 9.5-8.5" /> },
 };
 
-export const PROJECT_ICON_NAMES = Object.keys(ICONS);
+const PROJECT_ICON_NAMES = Object.keys(ICONS);
 
-export const PROJECT_COLORS: { name: string | null; value: string; label: string }[] = [
+const PROJECT_COLORS: { name: string | null; value: string; label: string }[] = [
   { name: null, value: "currentColor", label: "Default" },
   { name: "red", value: "#f87171", label: "Red" },
   { name: "orange", value: "#fb923c", label: "Orange" },

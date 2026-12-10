@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import type { SyntheticEvent } from "react";
 
 import { Localized } from "@/shared/i18n";
@@ -18,7 +19,7 @@ export function TermsOfServiceFooter({}: {
           {"\n                "}
           <span className="footer-logo">
             {"\n                    "}
-            <img
+            <SafeImage
               src="/images/logo.svg"
               width="40"
               height="40"
@@ -53,7 +54,7 @@ export function TermsOfServiceFooter({}: {
               href="https://instagram.com/username"
               className="social-icon"
               title="Instagram"
-              target="_blank"
+              target="_blank" rel="noopener noreferrer"
               aria-label="Instagram"
             >
               {"\n                    "}
@@ -74,7 +75,7 @@ export function TermsOfServiceFooter({}: {
               href="/policies/paste your tiktok profile link"
               className="social-icon"
               title="TikTok"
-              target="_blank"
+              target="_blank" rel="noopener noreferrer"
               aria-label="TikTok"
             >
               {"\n                    "}
@@ -95,7 +96,7 @@ export function TermsOfServiceFooter({}: {
               href="https://wa.me/phonenumber"
               className="social-icon"
               title="WhatsApp"
-              target="_blank"
+              target="_blank" rel="noopener noreferrer"
               aria-label="WhatsApp"
             >
               {"\n                    "}

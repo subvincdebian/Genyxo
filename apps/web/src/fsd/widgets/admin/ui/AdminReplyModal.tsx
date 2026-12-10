@@ -11,7 +11,12 @@ export function AdminReplyModal({
   return (
     <div id="replyModal" className="modal-overlay">
       {"\n        "}
-      <div className="modal-content glass">
+      <div
+        className="modal-content glass"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Reply to Ticket"
+      >
         {"\n            "}
         <h3>
           {"Reply to Ticket #"}

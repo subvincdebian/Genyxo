@@ -4,6 +4,7 @@ metadata:
   name: {{ include "genyxo.fullname" . }}-backend-svc
   labels:
     {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-backend
     app.kubernetes.io/component: backend
 spec:
   type: {{ .Values.backend.service.type }}

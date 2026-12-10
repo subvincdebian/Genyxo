@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useRef, useState } from "react";
 import { Floating, credits, modelIcon, type Route } from "./shared";
 import { RouteDetails } from "./RouteBadge";
@@ -122,9 +123,9 @@ export function AutoRoutePreview() {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen(!open)}
       >
-        <img className="gx-ai-preview-auto" src="/images/auto-route.svg" alt="" width={13} height={13} />
+        <SafeImage className="gx-ai-preview-auto" src="/images/auto-route.svg" alt="" width={13} height={13} />
         <span className="gx-ai-preview-swap" key={route.model}>
-          <img src={modelIcon(route.model)} alt="" width={14} height={14} />
+          <SafeImage src={modelIcon(route.model)} alt="" width={14} height={14} />
           <strong>{route.label}</strong>
         </span>
         {(route.cost > 0 || route.shortfall) && (

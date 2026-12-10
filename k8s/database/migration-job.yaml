@@ -24,7 +24,7 @@ spec:
         fsGroup: 1001
       containers:
         - name: migration-runner
-          image: ghcr.io/subvincdebian/genyxo/genyxo-backend:latest
+          image: ghcr.io/subvincdebian/genyxo/genyxo-backend:1.0.0
           imagePullPolicy: IfNotPresent
           command: ["node", "dist/database/runner.js"]
           envFrom:

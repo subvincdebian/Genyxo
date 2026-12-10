@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/features/workspace";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
@@ -35,8 +36,8 @@ function ago(iso: string | null) {
 }
 
 function KindIcon({ kind }: { kind: Kind }) {
-  if (kind === "gdrive") return <img src="/images/plugins/google-drive.svg" alt="" width={18} height={18} />;
-  if (kind === "notion") return <img className="gx-kb-notion" src="/images/plugins/notion.svg" alt="" width={18} height={18} />;
+  if (kind === "gdrive") return <SafeImage src="/images/plugins/google-drive.svg" alt="" width={18} height={18} />;
+  if (kind === "notion") return <SafeImage className="gx-kb-notion" src="/images/plugins/notion.svg" alt="" width={18} height={18} />;
   return <WorkspaceIcon name={kind === "url" ? "link" : "file"} size={18} />;
 }
 

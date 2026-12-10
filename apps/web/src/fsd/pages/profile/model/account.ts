@@ -28,7 +28,7 @@ export type Usage = {
   days: { date: string; credits: number; requests: number }[];
   models: { name: string; credits: number; requests: number }[];
 };
-export type LedgerItem = {
+type LedgerItem = {
   id: number;
   description?: string;
   type: "PURCHASE" | "SPEND" | "REFUND";

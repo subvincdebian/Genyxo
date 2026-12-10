@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import type { SyntheticEvent } from "react";
 import { AvatarNavbar } from "@/entities/session";
 
@@ -29,7 +30,7 @@ export function TermsOfServiceNavbar({
               {"\n                        "}
               <div className="brand-icon">
                 {"\n                            "}
-                <img
+                <SafeImage
                   src="/images/logo.svg"
                   width="40"
                   height="40"
@@ -196,7 +197,7 @@ export function TermsOfServiceNavbar({
               }}
             >
               {"\n                        "}
-              <img
+              <SafeImage
                 src="/images/logo.svg"
                 width="40"
                 height="40"

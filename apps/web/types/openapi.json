@@ -1,6 +1,83 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/analytics/events": {
+      "post": {
+        "operationId": "AnalyticsController_events",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Analytics"]
+      }
+    },
+    "/analytics/funnel": {
+      "get": {
+        "operationId": "AnalyticsController_funnel",
+        "parameters": [
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Analytics"]
+      }
+    },
+    "/are-you-sure-you-want-to-admin/audit-logs": {
+      "get": {
+        "operationId": "AuditController_getAuditLogs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Query immutable audit logs",
+        "tags": ["Audit"]
+      }
+    },
+    "/are-you-sure-you-want-to-admin/audit-logs/{id}": {
+      "get": {
+        "operationId": "AuditController_getAuditLogById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Audit"]
+      }
+    },
     "/auth/providers": {
       "get": {
         "operationId": "AuthController_providers",
@@ -179,6 +256,28 @@
         "tags": ["Auth"]
       }
     },
+    "/auth/exchange": {
+      "post": {
+        "operationId": "AuthController_oauthExchange",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthExchangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
     "/auth/google": {
       "get": {
         "operationId": "AuthController_googleAuth",
@@ -227,9 +326,9 @@
         "tags": ["Auth"]
       }
     },
-    "/profile": {
+    "/billing/details": {
       "get": {
-        "operationId": "ProfileController_getProfile",
+        "operationId": "BillingController_details",
         "parameters": [],
         "responses": {
           "200": {
@@ -238,231 +337,98 @@
         },
         "security": [
           {
-            "JWT-auth": []
+            "bearer": []
           }
         ],
-        "summary": "Get current authenticated user profile",
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/update": {
-      "post": {
-        "operationId": "ProfileController_updateProfile",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateProfileDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/affiliate": {
-      "get": {
-        "operationId": "ProfileController_getAffiliateStats",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/transactions": {
-      "get": {
-        "operationId": "ProfileController_getTransactions",
-        "parameters": [
-          {
-            "name": "type",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["PURCHASE", "SPEND", "REFUND"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/usage": {
-      "get": {
-        "operationId": "ProfileController_usage",
-        "parameters": [
-          {
-            "name": "period",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [7, 30, 90],
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/security": {
-      "get": {
-        "operationId": "ProfileController_security",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/password": {
-      "post": {
-        "operationId": "ProfileController_password",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangePasswordDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/logout": {
-      "post": {
-        "operationId": "ProfileController_logout",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/sessions": {
-      "get": {
-        "operationId": "ProfileController_sessions",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/security-history": {
-      "get": {
-        "operationId": "ProfileController_securityHistory",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
-      }
-    },
-    "/profile/interaction-settings": {
-      "get": {
-        "operationId": "ProfileController_interactionSettings",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Profile"]
+        "tags": ["billing"]
       },
-      "post": {
-        "operationId": "ProfileController_updateInteractionSettings",
+      "put": {
+        "operationId": "BillingController_saveDetails",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InteractionSettingsDto"
+                "$ref": "#/components/schemas/BillingProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["billing"]
+      }
+    },
+    "/billing/purchases": {
+      "get": {
+        "operationId": "BillingController_purchases",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["billing"]
+      }
+    },
+    "/billing/payment-methods": {
+      "get": {
+        "operationId": "BillingController_paymentMethods",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["billing"]
+      }
+    },
+    "/billing/payment-methods/setup": {
+      "post": {
+        "operationId": "BillingController_startSetup",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["billing"]
+      }
+    },
+    "/billing/payment-methods/confirm": {
+      "post": {
+        "operationId": "BillingController_confirmSetup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupConfirmDto"
               }
             }
           }
@@ -474,15 +440,15 @@
         },
         "security": [
           {
-            "JWT-auth": []
+            "bearer": []
           }
         ],
-        "tags": ["Profile"]
+        "tags": ["billing"]
       }
     },
-    "/profile/sessions/{id}/revoke": {
+    "/billing/payment-methods/{id}/default": {
       "post": {
-        "operationId": "ProfileController_revokeSession",
+        "operationId": "BillingController_makeDefault",
         "parameters": [
           {
             "name": "id",
@@ -500,16 +466,52 @@
         },
         "security": [
           {
-            "JWT-auth": []
+            "bearer": []
           }
         ],
-        "tags": ["Profile"]
+        "tags": ["billing"]
       }
     },
-    "/profile/logout-all": {
+    "/billing/payment-methods/{id}": {
+      "delete": {
+        "operationId": "BillingController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["billing"]
+      }
+    },
+    "/chat/canvas/edit": {
       "post": {
-        "operationId": "ProfileController_logoutAll",
+        "operationId": "CanvasController_edit",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanvasEditDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -520,7 +522,34 @@
             "JWT-auth": []
           }
         ],
-        "tags": ["Profile"]
+        "tags": ["Canvas"]
+      }
+    },
+    "/chat/canvas/export": {
+      "post": {
+        "operationId": "CanvasController_export",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanvasExportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Canvas"]
       }
     },
     "/chat/recall": {
@@ -1005,6 +1034,305 @@
         "tags": ["Chat"]
       }
     },
+    "/chat/workspace/projects/{id}/knowledge": {
+      "get": {
+        "operationId": "KnowledgeController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/projects/{id}/knowledge/search": {
+      "get": {
+        "operationId": "KnowledgeController_search",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/projects/{id}/knowledge/files": {
+      "post": {
+        "operationId": "KnowledgeController_addFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/projects/{id}/knowledge/url": {
+      "post": {
+        "operationId": "KnowledgeController_addUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/projects/{id}/knowledge/drive": {
+      "post": {
+        "operationId": "KnowledgeController_addDrive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeDriveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/projects/{id}/knowledge/notion": {
+      "post": {
+        "operationId": "KnowledgeController_addNotion",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/knowledge/drive": {
+      "get": {
+        "operationId": "KnowledgeController_searchDrive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/knowledge/{sourceId}/refresh": {
+      "post": {
+        "operationId": "KnowledgeController_refresh",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/knowledge/{sourceId}": {
+      "delete": {
+        "operationId": "KnowledgeController_remove",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
+    "/chat/workspace/knowledge/{sourceId}/passage": {
+      "get": {
+        "operationId": "KnowledgeController_passage",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "chunk",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Knowledge"]
+      }
+    },
     "/chat/maps/route": {
       "get": {
         "operationId": "MapsController_route",
@@ -1029,16 +1357,79 @@
         "tags": ["Chat maps"]
       }
     },
-    "/payment/buy": {
+    "/chat/media/{id}/status": {
+      "get": {
+        "operationId": "MediaController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Chat media"]
+      }
+    },
+    "/chat/media/{id}": {
+      "get": {
+        "operationId": "MediaController_file",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Chat media"]
+      }
+    },
+    "/share/{token}": {
+      "get": {
+        "operationId": "ShareController_view",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Shared chats"]
+      }
+    },
+    "/chat/voice/transcribe": {
       "post": {
-        "operationId": "PaymentController_buyPack",
+        "operationId": "VoiceController_transcribe",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BuyPackDto"
+                "$ref": "#/components/schemas/TranscribeVoiceDto"
               }
             }
           }
@@ -1050,36 +1441,1481 @@
         },
         "security": [
           {
+            "bearer": []
+          }
+        ],
+        "summary": "Transcribe speech and detect its language",
+        "tags": ["Chat voice"]
+      }
+    },
+    "/chat/voice/speak": {
+      "post": {
+        "operationId": "VoiceController_speak",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakVoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Synthesize speech for a reply sentence",
+        "tags": ["Chat voice"]
+      }
+    },
+    "/chat/voice/live": {
+      "post": {
+        "operationId": "VoiceController_liveSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a Gemini Live voice call (single-use token)",
+        "tags": ["Chat voice"]
+      }
+    },
+    "/chat/voice/maps-tool": {
+      "post": {
+        "operationId": "VoiceController_mapsTool",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveMapsToolDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Run a map tool a live call asked for (places, routes)",
+        "tags": ["Chat voice"]
+      }
+    },
+    "/chat/voice/turn": {
+      "post": {
+        "operationId": "VoiceController_saveTurn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceTurnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save one spoken exchange of a live call to the chat",
+        "tags": ["Chat voice"]
+      }
+    },
+    "/chat/workspace/generating": {
+      "get": {
+        "operationId": "WorkspaceController_generating",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
             "JWT-auth": []
           }
         ],
-        "summary": "Purchase credit pack with idempotency support",
-        "tags": ["Payment"]
+        "tags": ["Chat Workspace"]
       }
     },
-    "/payment/methods": {
-      "get": {
-        "operationId": "PaymentController_methods",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Payment methods available at checkout",
-        "tags": ["Payment"]
-      }
-    },
-    "/payment/webhook": {
+    "/chat/workspace/stop": {
       "post": {
-        "operationId": "PaymentController_webhook",
+        "operationId": "WorkspaceController_stop",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopGenerationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace": {
+      "get": {
+        "operationId": "WorkspaceController_snapshot",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "tags": ["Payment"]
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations": {
+      "get": {
+        "operationId": "WorkspaceController_conversations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations/key/{key}": {
+      "get": {
+        "operationId": "WorkspaceController_resolveConversationKey",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations/{id}/key": {
+      "get": {
+        "operationId": "WorkspaceController_conversationKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations/{id}": {
+      "patch": {
+        "operationId": "WorkspaceController_patchConversation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteConversation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations/{id}/title-generation": {
+      "post": {
+        "operationId": "WorkspaceController_title",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations/{id}/preset": {
+      "post": {
+        "operationId": "WorkspaceController_applyPreset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/projects": {
+      "get": {
+        "operationId": "WorkspaceController_projects",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "post": {
+        "operationId": "WorkspaceController_createProject",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/projects/{id}": {
+      "get": {
+        "operationId": "WorkspaceController_project",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "patch": {
+        "operationId": "WorkspaceController_updateProject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteProject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/projects/{id}/files/{fileId}": {
+      "get": {
+        "operationId": "WorkspaceController_getProjectFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/memory": {
+      "get": {
+        "operationId": "WorkspaceController_memory",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "post": {
+        "operationId": "WorkspaceController_createMemory",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/memory/{id}": {
+      "patch": {
+        "operationId": "WorkspaceController_updateMemory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteMemory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/preferences": {
+      "get": {
+        "operationId": "WorkspaceController_preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "patch": {
+        "operationId": "WorkspaceController_updatePreferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/library": {
+      "get": {
+        "operationId": "WorkspaceController_library",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "post": {
+        "operationId": "WorkspaceController_createLibrary",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/library/{id}": {
+      "get": {
+        "operationId": "WorkspaceController_libraryItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "patch": {
+        "operationId": "WorkspaceController_updateLibrary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteLibrary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/folders": {
+      "post": {
+        "operationId": "WorkspaceController_createFolder",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/folders/{id}": {
+      "patch": {
+        "operationId": "WorkspaceController_updateFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/presets": {
+      "get": {
+        "operationId": "WorkspaceController_presets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "post": {
+        "operationId": "WorkspaceController_createPreset",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/presets/{id}": {
+      "patch": {
+        "operationId": "WorkspaceController_updatePreset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deletePreset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/plugins": {
+      "get": {
+        "operationId": "WorkspaceController_plugins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/connections": {
+      "post": {
+        "operationId": "WorkspaceController_createConnection",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/connections/{id}": {
+      "patch": {
+        "operationId": "WorkspaceController_updateConnection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteConnection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/scheduled": {
+      "get": {
+        "operationId": "WorkspaceController_scheduled",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "post": {
+        "operationId": "WorkspaceController_createScheduled",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/scheduled/{id}": {
+      "get": {
+        "operationId": "WorkspaceController_scheduledTask",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "patch": {
+        "operationId": "WorkspaceController_updateScheduled",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_deleteScheduled",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/scheduled/{id}/run": {
+      "post": {
+        "operationId": "WorkspaceController_runScheduled",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/conversations/{id}/share": {
+      "get": {
+        "operationId": "WorkspaceController_shareStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "post": {
+        "operationId": "WorkspaceController_share",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_unshare",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "HealthController_checkLiveness[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kubernetes liveness probe",
+        "tags": ["Health"]
+      }
+    },
+    "/health/liveness": {
+      "get": {
+        "operationId": "HealthController_checkLiveness[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kubernetes liveness probe",
+        "tags": ["Health"]
+      }
+    },
+    "/health/readiness": {
+      "get": {
+        "operationId": "HealthController_checkReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kubernetes readiness probe",
+        "tags": ["Health"]
+      }
+    },
+    "/integrations": {
+      "get": {
+        "operationId": "IntegrationsController_catalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/{plugin}/authorize": {
+      "post": {
+        "operationId": "IntegrationsController_authorize",
+        "parameters": [
+          {
+            "name": "plugin",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/{family}/callback": {
+      "get": {
+        "operationId": "IntegrationsController_callback",
+        "parameters": [
+          {
+            "name": "family",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/{plugin}/token": {
+      "post": {
+        "operationId": "IntegrationsController_connectToken",
+        "parameters": [
+          {
+            "name": "plugin",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/{plugin}/enable": {
+      "post": {
+        "operationId": "IntegrationsController_enable",
+        "parameters": [
+          {
+            "name": "plugin",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/{plugin}/settings": {
+      "patch": {
+        "operationId": "IntegrationsController_settings",
+        "parameters": [
+          {
+            "name": "plugin",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/{plugin}": {
+      "get": {
+        "operationId": "IntegrationsController_detail",
+        "parameters": [
+          {
+            "name": "plugin",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      },
+      "delete": {
+        "operationId": "IntegrationsController_disconnect",
+        "parameters": [
+          {
+            "name": "plugin",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/actions/{id}": {
+      "get": {
+        "operationId": "IntegrationsController_action",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/actions/{id}/confirm": {
+      "post": {
+        "operationId": "IntegrationsController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
+      }
+    },
+    "/integrations/actions/{id}/cancel": {
+      "post": {
+        "operationId": "IntegrationsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Integrations"]
       }
     },
     "/notifications": {
@@ -1160,84 +2996,87 @@
         "tags": ["Notifications"]
       }
     },
-    "/are-you-sure-you-want-to-admin/panel": {
-      "get": {
-        "operationId": "AdminController_getAdminPanel",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Admin"]
-      }
-    },
-    "/are-you-sure-you-want-to-admin/users": {
-      "get": {
-        "operationId": "AdminController_getUsers",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Admin"]
-      }
-    },
-    "/are-you-sure-you-want-to-admin/transactions": {
-      "get": {
-        "operationId": "AdminController_getTransactions",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Admin"]
-      }
-    },
-    "/are-you-sure-you-want-to-admin/tickets": {
-      "get": {
-        "operationId": "AdminController_getTickets",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Admin"]
-      }
-    },
-    "/are-you-sure-you-want-to-admin/add-credits": {
+    "/payment/buy": {
       "post": {
-        "operationId": "AdminController_addCredits",
+        "operationId": "PaymentController_buyPack",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminAddCreditsDto"
+                "$ref": "#/components/schemas/BuyPackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Purchase credit pack with idempotency support",
+        "tags": ["Payment"]
+      }
+    },
+    "/payment/methods": {
+      "get": {
+        "operationId": "PaymentController_methods",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Payment methods available at checkout",
+        "tags": ["Payment"]
+      }
+    },
+    "/payment/webhook": {
+      "post": {
+        "operationId": "PaymentController_webhook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Payment"]
+      }
+    },
+    "/profile": {
+      "get": {
+        "operationId": "ProfileController_getProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Get current authenticated user profile",
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/update": {
+      "post": {
+        "operationId": "ProfileController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
               }
             }
           }
@@ -1252,23 +3091,13 @@
             "JWT-auth": []
           }
         ],
-        "tags": ["Admin"]
+        "tags": ["Profile"]
       }
     },
-    "/are-you-sure-you-want-to-admin/approve-transaction": {
-      "post": {
-        "operationId": "AdminController_approveTransaction",
+    "/profile/affiliate": {
+      "get": {
+        "operationId": "ProfileController_getAffiliateStats",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminTransactionActionDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": ""
@@ -1279,23 +3108,23 @@
             "JWT-auth": []
           }
         ],
-        "tags": ["Admin"]
+        "tags": ["Profile"]
       }
     },
-    "/are-you-sure-you-want-to-admin/decline-transaction": {
-      "post": {
-        "operationId": "AdminController_declineTransaction",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminTransactionActionDto"
-              }
+    "/profile/transactions": {
+      "get": {
+        "operationId": "ProfileController_getTransactions",
+        "parameters": [
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PURCHASE", "SPEND", "REFUND"]
             }
           }
-        },
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1306,7 +3135,214 @@
             "JWT-auth": []
           }
         ],
-        "tags": ["Admin"]
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/usage": {
+      "get": {
+        "operationId": "ProfileController_usage",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [7, 30, 90],
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/security": {
+      "get": {
+        "operationId": "ProfileController_security",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/password": {
+      "post": {
+        "operationId": "ProfileController_password",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/logout": {
+      "post": {
+        "operationId": "ProfileController_logout",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/sessions": {
+      "get": {
+        "operationId": "ProfileController_sessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/security-history": {
+      "get": {
+        "operationId": "ProfileController_securityHistory",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/interaction-settings": {
+      "get": {
+        "operationId": "ProfileController_interactionSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      },
+      "post": {
+        "operationId": "ProfileController_updateInteractionSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/sessions/{id}/revoke": {
+      "post": {
+        "operationId": "ProfileController_revokeSession",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
+      }
+    },
+    "/profile/logout-all": {
+      "post": {
+        "operationId": "ProfileController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Profile"]
       }
     },
     "/support/create": {
@@ -1397,102 +3433,6 @@
         ],
         "tags": ["Support"]
       }
-    },
-    "/health": {
-      "get": {
-        "operationId": "HealthController_checkLiveness[0]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Kubernetes liveness probe",
-        "tags": ["Health"]
-      }
-    },
-    "/health/liveness": {
-      "get": {
-        "operationId": "HealthController_checkLiveness[1]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Kubernetes liveness probe",
-        "tags": ["Health"]
-      }
-    },
-    "/health/readiness": {
-      "get": {
-        "operationId": "HealthController_checkReadiness",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Kubernetes readiness probe",
-        "tags": ["Health"]
-      }
-    },
-    "/metrics": {
-      "get": {
-        "operationId": "MetricsController_getMetrics",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Prometheus scraping metrics endpoint",
-        "tags": ["Metrics"]
-      }
-    },
-    "/are-you-sure-you-want-to-admin/audit-logs": {
-      "get": {
-        "operationId": "AuditController_getAuditLogs",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Query immutable audit logs",
-        "tags": ["Audit"]
-      }
-    },
-    "/are-you-sure-you-want-to-admin/audit-logs/{id}": {
-      "get": {
-        "operationId": "AuditController_getAuditLogById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "tags": ["Audit"]
-      }
     }
   },
   "info": {
@@ -1576,30 +3516,23 @@
         "type": "object",
         "properties": {}
       },
-      "UpdateProfileDto": {
+      "OAuthExchangeDto": {
         "type": "object",
         "properties": {}
       },
-      "ChangePasswordDto": {
+      "BillingProfileDto": {
         "type": "object",
-        "properties": {
-          "currentPassword": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128,
-            "writeOnly": true
-          },
-          "newPassword": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 128,
-            "writeOnly": true,
-            "description": "At most 72 UTF-8 bytes (bcrypt limit)."
-          }
-        },
-        "required": ["currentPassword", "newPassword"]
+        "properties": {}
       },
-      "InteractionSettingsDto": {
+      "SetupConfirmDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CanvasEditDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CanvasExportDto": {
         "type": "object",
         "properties": {}
       },
@@ -1635,6 +3568,42 @@
         "type": "object",
         "properties": {}
       },
+      "KnowledgeFileDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "KnowledgeLinkDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "KnowledgeDriveDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "TranscribeVoiceDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SpeakVoiceDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "LiveSessionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "LiveMapsToolDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "VoiceTurnDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "StopGenerationDto": {
+        "type": "object",
+        "properties": {}
+      },
       "BuyPackDto": {
         "type": "object",
         "properties": {
@@ -1653,11 +3622,30 @@
         },
         "required": ["packId"]
       },
-      "AdminAddCreditsDto": {
+      "UpdateProfileDto": {
         "type": "object",
         "properties": {}
       },
-      "AdminTransactionActionDto": {
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "writeOnly": true,
+            "description": "At most 72 UTF-8 bytes (bcrypt limit)."
+          }
+        },
+        "required": ["currentPassword", "newPassword"]
+      },
+      "InteractionSettingsDto": {
         "type": "object",
         "properties": {}
       },

@@ -1,5 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe, Res } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { MediaService } from "./media.service";
 
 const INLINE_TYPES =
@@ -10,6 +11,7 @@ const INLINE_TYPES =
  * load it without a bearer token (the id is the capability).
  */
 @ApiTags("Chat media")
+@Throttle({ default: { limit: 60, ttl: 60_000 } })
 @Controller("chat/media")
 export class MediaController {
   constructor(private readonly media: MediaService) {}

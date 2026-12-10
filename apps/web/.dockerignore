@@ -14,6 +14,15 @@ npm-debug.log*
 .vscode
 .DS_Store
 Dockerfile*
+docker-compose*
+pets-src
+.lighthouseci
+AGENTS.md
+*.pem
+*.key
+*.crt
+*.sql
+src/**/*.spec.ts
 
 .tmp
 test-results

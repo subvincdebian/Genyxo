@@ -3,7 +3,7 @@
 // is sent to a model and no credits are used. Prices mirror the backend price
 // list (pricing.service), and free models mirror the chat picker (cost 0).
 
-export type CompareModelId = "gemini" | "claude" | "gpt";
+type CompareModelId = "gemini" | "claude" | "gpt";
 export interface CompareModel { id: CompareModelId; name: string; provider: string; logo: string; credits: number; mono?: boolean; delay: number; charMs: number; thinks?: boolean }
 
 /** Order, speed and "thinking" time give each column its own rhythm. */

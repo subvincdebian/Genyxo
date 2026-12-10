@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import type { SyntheticEvent } from "react";
 import { AvatarNavbar } from "@/entities/session";
 
@@ -15,7 +16,7 @@ export function SupportNavbar({
     <nav className={styles.bar} aria-label="Main">
       <div className={styles.inner}>
         <a href="/" className={styles.brand} aria-label="Home Page">
-          <img
+          <SafeImage
             src="/images/logo.svg"
             width="28"
             height="28"

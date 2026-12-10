@@ -100,8 +100,8 @@ printf '%s\\n' 'fixture SQL dump'
             MOCK_CONTAINERS: "genyxo-mysql",
             MOCK_SECRET: secret,
             MYSQL_CONTAINER: "genyxo-mysql",
-            MYSQL_DATABASE: "fixture database",
-            MYSQLDATABASE: "fallback database",
+            MYSQL_DATABASE: "fixture_database",
+            MYSQLDATABASE: "fallback_database",
             BACKUP_DIR: shellPath(output),
             BACKUP_SCRIPT: shellPath(script),
             RETENTION_DAYS: "14",
@@ -142,7 +142,7 @@ test("backs up the selected database, publishes gzip and then applies retention"
   assert.equal(readFileSync(f.unrelated, "utf8"), "unrelated archive");
   assert.match(
     f.commands(),
-    /mysqldump arg: --databases\nmysqldump arg: fixture database\n/,
+    /mysqldump arg: --databases\nmysqldump arg: --\nmysqldump arg: fixture_database\n/,
   );
   assert.doesNotMatch(
     f.commands(),
@@ -157,7 +157,7 @@ test("backs up the selected database, publishes gzip and then applies retention"
 test("uses MYSQLDATABASE when MYSQL_DATABASE is empty", (t) => {
   const f = fixture(t, { MYSQL_DATABASE: "" });
   assert.equal(f.run().status, 0);
-  assert.match(f.commands(), /mysqldump arg: fallback database\n/);
+  assert.match(f.commands(), /mysqldump arg: fallback_database\n/);
 });
 
 for (const failure of ["ps", "docker", "dump", "gzip"]) {

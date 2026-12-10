@@ -16,7 +16,12 @@ export function homeStructuredData() {
         "@id": organization,
         name: SITE_NAME,
         url: `${SITE_URL}/`,
-        logo: { "@type": "ImageObject", url: `${SITE_URL}/images/logo.svg` },
+        logo: {
+          "@type": "ImageObject",
+          url: `${SITE_URL}/images/icon-512.png`,
+          width: 512,
+          height: 512,
+        },
         email: "info@genyxo.com",
       },
       {

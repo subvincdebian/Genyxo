@@ -710,7 +710,7 @@ export function TermsOfServicePrivacyLayout({
               {"\n                        "}
               <a href="mailto:info@genyxo.com">{"Email Support"}</a>
               {"\n                        "}
-              <a href="https://t.me/gmblessed" target="_blank">
+              <a href="https://t.me/gmblessed" target="_blank" rel="noopener noreferrer">
                 {"Telegram Support"}
               </a>
               {"\n                    "}

@@ -42,8 +42,12 @@ export function stripFence(text: string) {
 
 /** The instruction for a canvas edit: a selection or the whole document. */
 export function editPrompt(input: CanvasEditInput) {
-  const markdown = input.language === "markdown";
-  const kind = markdown ? "Markdown document" : `${input.language} file`;
+  const safeLanguage =
+    String(input.language || "text")
+      .replace(/[^a-zA-Z0-9+#._-]/g, "")
+      .slice(0, 40) || "text";
+  const markdown = safeLanguage === "markdown";
+  const kind = markdown ? "Markdown document" : `${safeLanguage} file`;
   const rules = [
     "Output only the new text: no explanations, no quotes around it, no code fences.",
     markdown
@@ -107,6 +111,10 @@ export class CanvasService {
         throw new BadRequestException(
           "The selection is out of date. Select the text again.",
         );
+      if (end - start > 60_000)
+        throw new BadRequestException(
+          "The selection is too long for one edit.",
+        );
     } else if (input.content.length > 60_000)
       throw new BadRequestException(
         "Select the part to edit: the whole document is too long for one edit.",
@@ -131,6 +139,12 @@ export class CanvasService {
     res.on("close", () => controller.abort());
     let text = "";
     let used = model;
+    let settled = false;
+    const refundOnce = async () => {
+      if (settled || cost <= 0) return;
+      settled = true;
+      await this.users.addCredits(userId, cost);
+    };
     try {
       // Before the first word arrives, a busy model hands over to the next one.
       for (const candidate of [
@@ -159,6 +173,7 @@ export class CanvasService {
         }
       }
       if (!text.trim()) throw new Error("The model returned nothing");
+      settled = true;
       const spent = Math.min(cost, this.pricing.getCost(used));
       if (cost > spent) await this.users.addCredits(userId, cost - spent);
       if (spent > 0)
@@ -175,12 +190,30 @@ export class CanvasService {
         creditBalance: await this.users.getBalance(userId),
       });
     } catch (error) {
-      if (cost > 0) await this.users.addCredits(userId, cost);
-      send({
-        error: controller.signal.aborted
-          ? "The edit was stopped."
-          : "The edit could not be finished. Nothing was charged.",
-      });
+      if (controller.signal.aborted && text.length > 0) {
+        if (!settled) {
+          settled = true;
+          const spent = Math.min(cost, this.pricing.getCost(used));
+          if (cost > spent) await this.users.addCredits(userId, cost - spent);
+          if (spent > 0)
+            await this.users
+              .logTransaction(
+                userId,
+                -spent,
+                TransactionType.SPEND,
+                `Canvas edit: ${used}`,
+              )
+              .catch(() => undefined);
+        }
+        send({ error: "The edit was stopped." });
+      } else {
+        await refundOnce();
+        send({
+          error: controller.signal.aborted
+            ? "The edit was stopped."
+            : "The edit could not be finished. Nothing was charged.",
+        });
+      }
       this.logger.warn(`Canvas edit failed: ${(error as Error).message}`);
     } finally {
       clearTimeout(timeout);

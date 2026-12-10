@@ -20,7 +20,6 @@ function publicContent(content: string) {
     .replace(FENCE, (match, kind: string, json: string) => {
       try {
         const card = JSON.parse(json);
-        if (kind === "task-run") return `⏰ ${card.title}`;
         if (kind === "media")
           return card.kind === "image" && card.status !== "failed"
             ? `![${String(card.title || "Image").replace(/[[\]]/g, "")}](/api/chat/media/${encodeURIComponent(card.id)})`
@@ -118,11 +117,21 @@ export class ShareService {
   }
 
   async unshare(userId: number, conversationId: number) {
-    const row = await this.record(
-      userId,
-      (await this.owned(userId, conversationId)).id,
-    );
-    if (row) await this.records.delete({ id: row.id, userId });
+    const conversation = await this.owned(userId, conversationId);
+    const rows = await this.records.find({ where: { userId, kind: "share" } });
+    const matchingIds = rows
+      .filter((r) => (r.data as ShareData).conversationId === conversation.id)
+      .map((r) => r.id);
+    if (matchingIds.length) {
+      await this.records
+        .createQueryBuilder()
+        .delete()
+        .where("userId = :userId AND id IN (:...ids)", {
+          userId,
+          ids: matchingIds,
+        })
+        .execute();
+    }
     return { shared: false };
   }
 
@@ -149,16 +158,13 @@ export class ShareService {
       take: 300,
     });
     const messages = rows
-      .map((message) => ({
-        id: message.id,
+      .map((message, index) => ({
+        id: index + 1,
         role: message.sender === "bot" ? "assistant" : "user",
         content: publicContent(message.content || ""),
-        attachments: (message.files || [])
-          .map((file) => file.name)
-          .slice(0, 10),
-        model: message.sender === "bot" ? message.model : undefined,
+        attachments: [] as string[],
       }))
-      .filter((message) => message.content || message.attachments.length);
+      .filter((message) => message.content);
     return {
       title: conversation.title,
       sharedAt: data.sharedAt,

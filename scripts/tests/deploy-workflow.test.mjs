@@ -23,10 +23,13 @@ test("only the current scanned commit is eligible for deployment", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "genyxo-release-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const output = join(cwd, "output");
-  for (const [remoteStatus, remoteSha, expectedStatus, shouldDeploy] of [
-    ["0", "scanned", 0, true],
-    ["0", "newer", 0, false],
-    ["2", "", 2, false],
+  const scannedSha = "a".repeat(40);
+  const newerSha = "b".repeat(40);
+  for (const [remoteStatus, releaseSha, remoteSha, expectedStatus, shouldDeploy] of [
+    ["0", scannedSha, scannedSha, 0, true],
+    ["0", scannedSha, newerSha, 0, false],
+    ["2", scannedSha, "", 2, false],
+    ["0", "not-a-valid-sha", scannedSha, 1, false],
   ]) {
     writeFileSync(output, "");
     const result = spawnSync(
@@ -38,7 +41,7 @@ test("only the current scanned commit is eligible for deployment", (t) => {
         "pipefail",
         "-c",
         [
-          'git() { [[ "$*" == "ls-remote --exit-code origin refs/heads/master" ]] || return 3; printf "%s\\trefs/heads/master\\n" "$REMOTE_SHA"; return "$REMOTE_STATUS"; }',
+          'gh() { [[ "$1" == "api" && "$2" == "repos/subvincdebian/Genyxo/git/ref/heads/master" ]] || return 3; printf "%s\\n" "$REMOTE_SHA"; return "$REMOTE_STATUS"; }',
           headCheck,
         ].join("\n"),
       ],
@@ -47,7 +50,8 @@ test("only the current scanned commit is eligible for deployment", (t) => {
         encoding: "utf8",
         env: {
           ...process.env,
-          RELEASE_SHA: "scanned",
+          GITHUB_REPOSITORY: "subvincdebian/Genyxo",
+          RELEASE_SHA: releaseSha,
           RELEASE_BRANCH: "master",
           REMOTE_SHA: remoteSha,
           REMOTE_STATUS: remoteStatus,

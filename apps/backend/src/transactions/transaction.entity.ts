@@ -24,7 +24,7 @@ export enum TransactionType {
   REFUND = "REFUND", // Возврат при ошибке
 }
 
-export class ColumnNumericTransformer {
+class ColumnNumericTransformer {
   to(data: number): number {
     return data;
   }

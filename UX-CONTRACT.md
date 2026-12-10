@@ -2,7 +2,7 @@
 
 ## Account settings extension
 
-`/profile` uses hash-linked sections and explicit saves for profile and personalization. Unsaved edits prompt before leaving; failed requests preserve drafts and provide retry. A pending save blocks section navigation. Avatar uploads are validated, centre-cropped and compressed locally before persistence. Email remains a verified sign-in identity; changes go through Support. Unsupported card management, device inventories, MFA and passkeys are never simulated.
+`/profile` uses hash-linked sections and explicit saves for profile and personalization. Unsaved edits prompt before leaving; failed requests preserve drafts and provide retry. A pending save blocks section navigation. Avatar uploads are validated, centre-cropped and compressed locally before persistence. Email remains a verified sign-in identity; changes go through Support. Billing payment methods use Stripe Billing Portal / PaymentMethods APIs and active sessions use owner-scoped session inventories (see Active account sessions below); unsupported MFA and passkeys are never simulated.
 
 Profile identity, balances, referral links and ledger pages come from authenticated owner-scoped APIs. The transaction filter is server-side with bounded pagination; usage aggregates approved SPEND entries into 7/30/90 UTC days and exports those same rows to CSV. No extrapolated percentages or synthetic graph points are displayed. Zero-cost requests remain visible as requests. Ledger precision is decimal; previously truncated amounts cannot be reconstructed.
 
@@ -10,7 +10,7 @@ Password changes verify the current credential, reject bcrypt-equivalent credent
 
 Verification: `tests-profile/account.spec.ts` uses a disposable account and real local MySQL/Mailpit, covers reload persistence, offline save recovery, filtered pagination, fractional usage, reduced motion, mobile fit, language/theme selection, and session revocation. `scripts/verify-profile-migration.ts` proves preservation against isolated MySQL tables and blocks a lossy rollback.
 
-Scope: `/chat`, `/library`, `/plugins`, `/scheduled`. Existing marketing/authentication have their own maintained behavior. The shared workspace layout preserves sidebar DOM, scroll and composer drafts across section navigation.
+Scope: `/chat`, `/c/[key]`, `/library`, `/maps`, `/plugins`, `/scheduled`. Existing marketing/authentication have their own maintained behavior. The shared workspace layout preserves sidebar DOM, scroll and composer drafts across section navigation.
 
 ## Canonical UI Map
 
@@ -33,7 +33,7 @@ Dialog uses native focus containment, Escape, focus return and a reference-count
 
 ## Honest availability
 
-Sharing is visibly planned. Unconfigured scheduled execution and external plugin adapters expose their actual availability; storing API configuration never claims that a provider is connected. No simulated AI responses or unconditional success states. Real provider/DB integration must be verified in a configured test environment before release.
+Public conversation sharing is implemented via revocable share links (`/share/[token]`). Unconfigured scheduled execution and external plugin adapters expose their actual availability; storing API configuration never claims that a provider is connected. No simulated AI responses or unconditional success states. Real provider/DB integration must be verified in a configured test environment before release.
 
 ## Workspace control follow-up
 

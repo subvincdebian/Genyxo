@@ -22,6 +22,15 @@ const config: NextConfig = {
   // nginx compresses in production; Lighthouse CI builds with NEXT_COMPRESS=1
   // so it measures what visitors download.
   compress: process.env.NEXT_COMPRESS === "1",
+  images: {
+    formats: ["image/avif", "image/webp"],
+    dangerouslyAllowSVG: true,
+    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+    remotePatterns: [
+      { protocol: "https", hostname: "**" },
+      { protocol: "http", hostname: "localhost" },
+    ],
+  },
   async headers() {
     const production = process.env.NODE_ENV === "production";
     return [
@@ -57,13 +66,12 @@ const config: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://cdn.jsdelivr.net https://js.stripe.com",
+              "script-src 'self' 'unsafe-inline' https://js.stripe.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
-              // Plain http/ws only to local servers (the dev stack's socket
-              // runs on its own port); production traffic is TLS only.
-              `connect-src 'self' wss: https: ws://localhost:* http://localhost:*${production ? "" : " ws: http:"}`,
+              // Plain http/ws only to local servers in development; production traffic is TLS only.
+              `connect-src 'self' wss: https:${production ? "" : " ws://localhost:* http://localhost:* ws: http:"}`,
               "object-src 'none'",
               // The map library renders tiles in a worker it starts from a blob.
               "worker-src 'self' blob:",
@@ -72,6 +80,7 @@ const config: NextConfig = {
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",
+              ...(production ? ["upgrade-insecure-requests"] : []),
             ].join("; "),
           },
         ],

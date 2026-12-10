@@ -19,33 +19,40 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: production
     concurrency:
       group: genyxo-production
-      queue: max
+      cancel-in-progress: false
     env:
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
       RELEASE_BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
       - name: Checkout Scanned Commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Setup Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@b9e51907a09c216f16ebe8536097933489208112 # v4.3.0
         with:
           version: v3.19.0
 
       - name: Confirm Commit Is Still Current
         id: release
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          branch_ref="$(git ls-remote --exit-code origin "refs/heads/$RELEASE_BRANCH")"
-          branch_sha="${branch_ref%%$'\t'*}"
+          set -euo pipefail
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid RELEASE_SHA format: $RELEASE_SHA"
+            exit 1
+          fi
+          branch_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${RELEASE_BRANCH}" --jq '.object.sha')"
           if [[ "$branch_sha" != "$RELEASE_SHA" ]]; then
-            echo "Skipping superseded commit $RELEASE_SHA"
+            echo "Skipping superseded commit $RELEASE_SHA (current head: $branch_sha)"
             exit 0
           fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
@@ -56,6 +63,7 @@ jobs:
         env:
           KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
         run: |
+          set -euo pipefail
           test -n "$KUBECONFIG_DATA" || { echo 'Configure the KUBECONFIG production secret'; exit 1; }
           umask 077
           KUBECONFIG="$(mktemp)"
@@ -70,7 +78,11 @@ jobs:
             -f ./helm/genyxo/values-production.yaml \
             --set-string backend.image.repository="$repository/genyxo-backend" \
             --set-string frontend.image.repository="$repository/genyxo-frontend" \
+            --set-string sandbox.image.repository="$repository/genyxo-sandbox" \
+            --set-string browser.image.repository="$repository/genyxo-browser" \
             --set-string backend.image.tag="$RELEASE_SHA" \
             --set-string frontend.image.tag="$RELEASE_SHA" \
+            --set-string sandbox.image.tag="$RELEASE_SHA" \
+            --set-string browser.image.tag="$RELEASE_SHA" \
             --set-string secrets.existingSecret=genyxo-secrets \
             --atomic --wait --timeout 10m

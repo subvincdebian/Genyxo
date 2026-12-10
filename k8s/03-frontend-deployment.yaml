@@ -32,7 +32,7 @@ spec:
         fsGroup: 1001
       containers:
         - name: frontend
-          image: ghcr.io/subvincdebian/genyxo/genyxo-frontend:latest
+          image: ghcr.io/subvincdebian/genyxo/genyxo-frontend:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -18,7 +18,7 @@ export class ChatLibraryItem {
   @Column({ length: 255 })
   name!: string;
 
-  @Column({ length: 20 })
+  @Column({ type: "varchar", length: 20 })
   /** "place": a saved map place; content holds {lat, lng, address?, kind?}. */
   type!: "image" | "video" | "audio" | "document" | "place";
 

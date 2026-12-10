@@ -56,9 +56,13 @@ if (isOtelEnabled) {
   process.on("SIGTERM", () => {
     sdk
       ?.shutdown()
-      .then(() => console.log("[OpenTelemetry] Tracing terminated gracefully"))
+      .then(() =>
+        process.stdout.write("[OpenTelemetry] Tracing terminated gracefully\n"),
+      )
       .catch((err) =>
-        console.error("[OpenTelemetry] Error terminating tracing", err),
+        process.stderr.write(
+          `[OpenTelemetry] Error terminating tracing: ${err instanceof Error ? err.message : String(err)}\n`,
+        ),
       );
   });
 }

@@ -6,9 +6,11 @@
   "description": "Headless browser the Genyxo chat agent drives step by step",
   "main": "server.mjs",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
+    "ipaddr.js": "^2.2.0",
     "playwright": "1.55.1"
   }
 }

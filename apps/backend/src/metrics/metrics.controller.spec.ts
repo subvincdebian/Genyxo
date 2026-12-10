@@ -22,7 +22,9 @@ describe("MetricsController", () => {
   });
 
   it("should return prometheus metrics text", async () => {
-    const metrics = await controller.getMetrics();
+    const metrics = await controller.getMetrics({
+      raw: { socket: { remoteAddress: "127.0.0.1" } },
+    });
     expect(typeof metrics).toBe("string");
     expect(metrics).toContain("genyxo_");
   });

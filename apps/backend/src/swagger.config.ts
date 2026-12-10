@@ -45,6 +45,13 @@ export function createSwaggerDocument(app: INestApplication): OpenAPIObject {
 }
 
 export function setupSwagger(app: any) {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.SWAGGER_ENABLED !== "true"
+  ) {
+    return null;
+  }
+
   const document = createSwaggerDocument(app);
 
   let isStaticPluginAvailable = false;

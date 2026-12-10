@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspace, type WorkspaceConversation } from "@/features/workspace";
@@ -394,7 +395,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
               onClick={row.run}
             >
               <span className={styles.icon} aria-hidden="true">
-                {row.image ? <img src={row.image} alt="" width={16} height={16} /> : <WorkspaceIcon name={row.icon || "grid"} size={16} />}
+                {row.image ? <SafeImage src={row.image} alt="" width={16} height={16} /> : <WorkspaceIcon name={row.icon || "grid"} size={16} />}
               </span>
               <span className={styles.copy}>
                 <strong>{row.title}</strong>

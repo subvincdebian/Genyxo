@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import {
@@ -149,7 +150,7 @@ function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean 
         <div className={styles.replyActions}>
           {message.model && (
             <span className={styles.replyModel}>
-              <img src={modelIcon(message.model)} alt="" width={13} height={13} />
+              <SafeImage src={modelIcon(message.model)} alt="" width={13} height={13} />
               {findPetModel(message.model).label}
             </span>
           )}
@@ -723,6 +724,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                 box
                   ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
                   : { x: innerWidth / 2, y: innerHeight / 2 },
+                (href) => router.push(href),
               );
             }}
           >
@@ -937,7 +939,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                 data-open={popover === "model"}
                 onClick={() => showPopover(popover === "model" ? null : "model")}
               >
-                <img src={modelIcon(model)} alt="" width={15} height={15} />
+                <SafeImage src={modelIcon(model)} alt="" width={15} height={15} />
                 <span key={model}>{findPetModel(model).label}</span>
                 {icon(ICONS.chevron)}
               </button>

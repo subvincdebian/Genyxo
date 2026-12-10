@@ -26,11 +26,11 @@ services:
 
   mysql:
     ports: !override
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
 
   redis:
     ports: !override
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
 
   redis-commander:
     profiles: [tools]
@@ -41,6 +41,21 @@ services:
     container_name: genyxo-mailpit
     restart: unless-stopped
     ports:
-      - "8025:8025"
+      - "127.0.0.1:8025:8025"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+          pids: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - dev_net

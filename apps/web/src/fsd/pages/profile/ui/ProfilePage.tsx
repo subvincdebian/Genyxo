@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useSettingsSidebar } from "../model/use-settings-sidebar";
 import {
   revealSetting,
@@ -338,7 +339,7 @@ export function ProfilePage() {
               }
             }}
           >
-            <img src="/images/logo.svg" alt="" width="27" height="27" />
+            <SafeImage src="/images/logo.svg" alt="" width="27" height="27" />
             <span>Genyxo</span>
           </a>
           <span className={styles.topDivider} />
@@ -666,7 +667,7 @@ export function ProfilePage() {
             </State>
           </div>
           <footer className={styles.pageFooter}>
-            <img src="/images/logo.svg" alt="" width="15" height="15" />
+            <SafeImage src="/images/logo.svg" alt="" width="15" height="15" />
             <span>{text("footer", "Genyxo · Account settings")}</span>
           </footer>
         </main>

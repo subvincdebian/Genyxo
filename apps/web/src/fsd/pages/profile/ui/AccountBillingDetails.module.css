@@ -263,7 +263,7 @@
   border-color: var(--gx-danger, #f0897c);
 }
 .fieldError {
-  margin: 0 0 0 4px !important;
+  margin: 0 0 0 4px;
   color: var(--gx-danger, #f0897c);
   font-size: 12px;
   animation: rowIn 0.2s ease both;
@@ -305,9 +305,9 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 4px 2px 0 !important;
+  margin: 4px 2px 0;
   color: var(--gx-muted);
-  font-size: 12px !important;
+  font-size: 12px;
   line-height: 1.55;
 }
 .privacy svg {

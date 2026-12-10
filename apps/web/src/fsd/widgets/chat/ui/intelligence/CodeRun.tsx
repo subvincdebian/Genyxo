@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useState } from "react";
 
 export type CodeRunData = {
@@ -55,7 +56,7 @@ export function CodeRunCard({ data }: { data: CodeRunData }) {
         <div className="gx-run-charts">
           {images.map((image) => (
             <button key={image.id} type="button" className="gx-run-chart" onClick={() => setWide(image.url)} aria-label={`Open ${image.name}`}>
-              <img src={image.url} alt={image.name} loading="lazy" />
+              <SafeImage src={image.url} alt={image.name} loading="lazy" />
             </button>
           ))}
         </div>
@@ -85,7 +86,7 @@ export function CodeRunCard({ data }: { data: CodeRunData }) {
       )}
       {wide && (
         <div className="gx-run-lightbox" role="dialog" aria-label="Chart" onClick={() => setWide(null)}>
-          <img src={wide} alt="" />
+          <SafeImage src={wide} alt="" />
           <a href={wide} download onClick={(event) => event.stopPropagation()}>Download chart</a>
         </div>
       )}

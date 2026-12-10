@@ -3287,7 +3287,7 @@ export default function initialize(scope, context) {
                             Your browser does not support the video tag.
                         </video>
                         <div class="video-actions">
-                            <a href="${data.videoUrl}" target="_blank" class="download-btn">
+                            <a href="${data.videoUrl}" target="_blank" rel="noopener noreferrer" class="download-btn">
                                 <i class="fas fa-download"></i> Download Video
                             </a>
                         </div>
@@ -4055,9 +4055,8 @@ export default function initialize(scope, context) {
     const searchQuery = urlParams.get("q");
     if (searchQuery && userInput) {
       userInput.value = searchQuery;
-      scope.setTimeout(() => {
-        sendMessage();
-      }, 500);
+      userInput.dispatchEvent(new Event("input", { bubbles: true }));
+      userInput.focus();
     }
   });
   scope.document.addEventListener("DOMContentLoaded", () => {

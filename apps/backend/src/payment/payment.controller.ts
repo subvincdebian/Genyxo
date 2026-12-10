@@ -11,7 +11,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
-import { SkipThrottle } from "@nestjs/throttler";
+import { Throttle } from "@nestjs/throttler";
 import { PaymentService } from "./payment.service";
 import { BuyPackDto } from "./dto/payment.dto";
 import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
@@ -44,7 +44,7 @@ export class PaymentController {
     return this.paymentService.methods();
   }
 
-  @SkipThrottle()
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Post("webhook")
   @HttpCode(HttpStatus.OK)
   async webhook(@Headers() headers, @Body() payload: any) {

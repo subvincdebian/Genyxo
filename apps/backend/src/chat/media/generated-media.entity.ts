@@ -23,8 +23,9 @@ export class GeneratedMedia {
   @PrimaryColumn({ length: 36 }) id!: string;
   @Column() userId!: number;
   @Column({ type: "int", nullable: true }) conversationId!: number | null;
-  @Column({ length: 12 }) kind!: StoredMediaKind;
-  @Column({ length: 12, default: "pending" }) status!: MediaStatus;
+  @Column({ type: "varchar", length: 12 }) kind!: StoredMediaKind;
+  @Column({ type: "varchar", length: 12, default: "pending" })
+  status!: MediaStatus;
   @Column({ length: 80, nullable: true, type: "varchar" })
   mimeType!: string | null;
   @Column({ type: "text" }) prompt!: string;

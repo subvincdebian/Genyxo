@@ -1,7 +1,6 @@
 // Builds sandboxed preview documents for the canvas. Previews run in an
 // iframe without allow-same-origin, so code never reaches the app session.
 
-export type CanvasLanguage = "html" | "svg" | "javascript" | "jsx" | "markdown" | "css" | string;
 export type PreviewMode = "frame" | "markdown" | "none";
 
 const aliases: Record<string, string> = {

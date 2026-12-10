@@ -10,14 +10,15 @@ backend:
   replicaCount: 1
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-backend
-    pullPolicy: Always
-    tag: "staging"
+    pullPolicy: IfNotPresent
+    tag: "sha-0000000"
+    digest: ""
   service:
     type: ClusterIP
     port: 3000
   resources:
     requests:
-      cpu: 100m
+      cpu: 200m
       memory: 256Mi
     limits:
       cpu: 500m
@@ -33,14 +34,15 @@ frontend:
   replicaCount: 1
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-frontend
-    pullPolicy: Always
-    tag: "staging"
+    pullPolicy: IfNotPresent
+    tag: "sha-0000000"
+    digest: ""
   service:
     type: ClusterIP
     port: 3001
   resources:
     requests:
-      cpu: 50m
+      cpu: 100m
       memory: 128Mi
     limits:
       cpu: 300m
@@ -56,13 +58,22 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-staging"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "15m"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/hsts: "true"
+    nginx.ingress.kubernetes.io/hsts-max-age: "31536000"
+    nginx.ingress.kubernetes.io/hsts-include-subdomains: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "32m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
     nginx.ingress.kubernetes.io/affinity: "cookie"
     nginx.ingress.kubernetes.io/affinity-mode: "persistent"
     nginx.ingress.kubernetes.io/session-cookie-name: "GENYXO_SID"
     nginx.ingress.kubernetes.io/session-cookie-path: "/socket.io"
     nginx.ingress.kubernetes.io/session-cookie-max-age: "86400"
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
     nginx.ingress.kubernetes.io/limit-rps: "20"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
   hosts:
     - host: staging.genyxo.com
       paths:
@@ -97,7 +108,7 @@ ingress:
           pathType: Prefix
           service: frontend
   tls:
-    - secretName: genyxo-tls-staging
+    - secretName: genyxo-tls-secret
       hosts:
         - staging.genyxo.com
 

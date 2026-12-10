@@ -6,7 +6,7 @@ import { NOTIFICATION_CATEGORIES } from "@/shared/lib/notification-settings";
  * fallback of its visible label (also used to find it on the page), and
  * extra words people search for.
  */
-export type SettingEntry = {
+type SettingEntry = {
   section: string;
   key: string;
   label: string;
@@ -20,7 +20,7 @@ const e = (
   keywords = "",
 ): SettingEntry => ({ section, key, label, keywords });
 
-export const SETTINGS_INDEX: SettingEntry[] = [
+const SETTINGS_INDEX: SettingEntry[] = [
   e("general", "interface_language", "Interface language", "language locale translate english ukrainian spanish german french auto detect"),
   e("general", "send_key", "Send key combination", "enter shift ctrl newline submit send message keyboard"),
   e("general", "interface_font", "Interface font", "font typeface typography minecraft elden ring dyslexia"),

@@ -194,7 +194,10 @@ helmTest(
       "WEBHOOK_SECRET",
       "MYSQLPASSWORD",
       "REDISPASSWORD",
-    ].flatMap((key) => ["--set", `secrets.${key}=regression-fixture-value`]);
+    ].flatMap((key) => [
+      "--set",
+      `secrets.${key}=regression-fixture-value-32-chars-ok`,
+    ]);
     const result = render(args);
     assert.equal(result.status, 0, result.stderr);
     const migrationSecret = resource(

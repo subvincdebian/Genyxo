@@ -44,7 +44,7 @@ function normalize(text: string, dropMarkup = false) {
   return { out: out.trimEnd(), map };
 }
 
-export function findQuote(root: HTMLElement, quote: string) {
+function findQuote(root: HTMLElement, quote: string) {
   const { pieces, text } = textPieces(root);
   const haystack = normalize(text);
   const needle = normalize(quote, true).out.trim();

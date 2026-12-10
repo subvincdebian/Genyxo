@@ -207,7 +207,7 @@ code {
   display: none;
   justify-content: center;
   align-items: center;
-  z-index: 2000;
+  z-index: var(--z-modal);
   backdrop-filter: blur(5px);
 }
 .user-message-box {
@@ -336,7 +336,7 @@ code {
   }
 
   .col-action div {
-    display: grid !important;
+    display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
     width: 100%;

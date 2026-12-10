@@ -1,3 +1,4 @@
+import { Kind, parse } from "graphql";
 import {
   IntegrationTool,
   need,
@@ -185,8 +186,17 @@ function parseBody(text: string | undefined) {
   }
 }
 
-const isMutation = (query: string) =>
-  /^\s*mutation\b/i.test(query.replace(/^\s*#[^\n]*\n/gm, ""));
+export function isMutation(query: string): boolean {
+  try {
+    const doc = parse(query);
+    return doc.definitions.some(
+      (def) =>
+        def.kind === Kind.OPERATION_DEFINITION && def.operation === "mutation",
+    );
+  } catch {
+    return true;
+  }
+}
 
 function restTool(api: RawApi, plugin: string): IntegrationTool {
   const methods = api.readOnly

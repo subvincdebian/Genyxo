@@ -155,6 +155,12 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: genyxo-backend
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
+          podSelector:
+            matchLabels:
+              app: keda-operator
       ports:
         - protocol: TCP
           port: 6379

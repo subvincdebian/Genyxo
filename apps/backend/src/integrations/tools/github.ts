@@ -24,7 +24,19 @@ const gh = <T = any>(
     ...init,
     headers: { ...headers, ...init.headers },
   });
-const seg = (value: string) => encodeURIComponent(value);
+const seg = (value: string) => {
+  const trimmed = value.trim();
+  if (
+    !trimmed ||
+    trimmed === "." ||
+    trimmed === ".." ||
+    trimmed.includes("/") ||
+    trimmed.includes("\\")
+  ) {
+    throw new Error("Invalid path segment");
+  }
+  return encodeURIComponent(trimmed);
+};
 const repoPath = (args: Record<string, any>) =>
   `/repos/${seg(need(args, "owner", 100))}/${seg(need(args, "repo", 100))}`;
 

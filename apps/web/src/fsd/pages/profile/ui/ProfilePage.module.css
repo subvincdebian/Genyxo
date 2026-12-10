@@ -99,13 +99,13 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: var(--gx-text-2) !important;
+  color: var(--gx-text-2);
   font-size: 13px;
   padding: 9px 0 9px 14px;
   transition: color 0.2s;
 }
 .backLink:hover {
-  color: var(--gx-text) !important;
+  color: var(--gx-text);
 }
 .backLink svg {
   transition: transform 0.25s var(--gx-ease);
@@ -175,8 +175,8 @@
   padding: 0;
   background: transparent;
   color: var(--gx-text);
-  outline: 0 !important;
-  font-size: 12px !important;
+  outline: 0;
+  font-size: 12px;
 }
 .search input::placeholder {
   color: var(--gx-muted);
@@ -279,13 +279,13 @@
   gap: 11px;
   padding: 22px 12px;
   font-size: 12px;
-  color: var(--gx-muted) !important;
+  color: var(--gx-muted);
 }
 .supportLink > svg:last-child {
   margin-left: auto;
 }
 .supportLink:hover {
-  color: var(--gx-text) !important;
+  color: var(--gx-text);
 }
 .sidebarIdentity {
   border-top: 1px solid var(--gx-border);
@@ -433,8 +433,8 @@
   background: var(--gx-hover);
   color: var(--gx-text);
   white-space: nowrap;
-  font-size: 12px !important;
-  font-weight: 500 !important;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.5;
   transition:
     background 0.18s,
@@ -456,7 +456,7 @@
 }
 .primary {
   background: var(--gx-mint);
-  color: var(--gx-on-accent, #13251c) !important;
+  color: var(--gx-on-accent, #13251c);
   border-color: transparent;
   box-shadow: 0 1px 1px #00000012;
 }
@@ -701,7 +701,7 @@
   line-height: 1.7;
 }
 .error {
-  margin-top: 14px !important;
+  margin-top: 14px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, #ee8177 24%, transparent);
   background: color-mix(in srgb, #df5148 7%, transparent);
@@ -763,7 +763,7 @@
   border: none;
   background: none;
   color: var(--gx-muted);
-  font-size: 11px !important;
+  font-size: 11px;
 }
 .textButton:hover {
   color: var(--gx-text);
@@ -779,7 +779,7 @@
   border-radius: 10px;
   background: var(--gx-bg);
   color: var(--gx-text);
-  font-size: 12px !important;
+  font-size: 12px;
   line-height: 1.8;
   transition:
     border-color 0.2s,
@@ -788,7 +788,7 @@
 .instructions textarea::placeholder {
   color: var(--gx-muted);
 }
-.instructions textarea:focus {
+.instructions textarea:focus:not(:focus-visible) {
   border-color: var(--gx-accent-strong);
   box-shadow: 0 0 0 3px var(--gx-accent-soft);
   outline: 0;
@@ -1457,7 +1457,7 @@
   background: none;
   font:
     11px/1.5 ui-monospace,
-    monospace !important;
+    monospace;
 }
 .note {
   display: flex;
@@ -1535,7 +1535,7 @@
   color: var(--gx-muted);
   font-size: 12px;
   line-height: 1.7;
-  margin-bottom: 20px !important;
+  margin-bottom: 20px;
 }
 .form {
   display: flex;
@@ -1562,7 +1562,7 @@
     border-color 0.2s,
     box-shadow 0.2s;
 }
-.field input:focus {
+.field input:focus:not(:focus-visible) {
   border-color: var(--gx-accent-strong);
   box-shadow: 0 0 0 3px var(--gx-accent-soft);
   outline: 0;
@@ -1606,7 +1606,7 @@
 .dropzone .button {
   min-height: 32px;
   padding: 6px 9px;
-  font-size: 10px !important;
+  font-size: 10px;
 }
 .dropzone + .hint {
   margin-top: -9px;
@@ -1691,7 +1691,7 @@
   left: 20px;
   transform: translateY(-200%);
   background: var(--gx-mint);
-  color: var(--gx-on-accent, #13251c) !important;
+  color: var(--gx-on-accent, #13251c);
   padding: 10px 18px;
   border-radius: 9px;
 }
@@ -1925,7 +1925,7 @@
     padding: 17px 16px;
   }
   .instructions textarea {
-    font-size: 16px !important;
+    font-size: 16px;
   }
   .instructionsTitle label {
     font-size: 12px;
@@ -2068,10 +2068,10 @@
     font-size: 9px;
   }
   .page :is(input, select) {
-    font-size: 16px !important;
+    font-size: 16px;
   }
   .search input {
-    font-size: 12px !important;
+    font-size: 12px;
   }
   .dialog {
     width: calc(100vw - 24px);
@@ -2144,7 +2144,7 @@
   font-size: 14px;
 }
 .button {
-  font-size: 13px !important;
+  font-size: 13px;
 }
 .rowLabel > span,
 .rowControl,
@@ -2364,7 +2364,7 @@
 }
 
 .navGroup {
-  margin: 18px 12px 8px !important;
+  margin: 18px 12px 8px;
   color: var(--gx-muted);
   font-size: 11px;
   font-weight: 600;
@@ -2934,7 +2934,7 @@
   left: 50vw;
   margin: 0;
   width: max-content;
-  z-index: 2147483000;
+  z-index: var(--z-max);
 }
 .sidebarFrame {
   position: sticky;
@@ -2992,7 +2992,7 @@
 }
 .layoutResizing,
 .layoutResizing .sidebar {
-  transition: none !important;
+  transition: none;
 }
 .layoutResizing {
   user-select: none;
@@ -3064,7 +3064,7 @@
   white-space: nowrap;
 }
 .layoutCollapsed .searchHit {
-  display: none !important;
+  display: none;
 }
 @keyframes searchIn {
   from {

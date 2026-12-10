@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import {
@@ -92,7 +93,7 @@ export function PetModelPicker({
         onMouseMove={() => key !== active && setActive(key)}
         onClick={() => onPick(model.value)}
       >
-        <img src={modelIcon(model.value)} alt="" width={18} height={18} />
+        <SafeImage src={modelIcon(model.value)} alt="" width={18} height={18} />
         <span className={styles.modelName}>{model.label}</span>
         {model.credits ? <small className={styles.credits}>{model.credits} cr</small> : null}
         <button
@@ -168,7 +169,7 @@ export function PetModelPicker({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setExpanded(open ? null : group.provider)}
                 >
-                  <img src={modelIcon(group.models[0].value)} alt="" width={18} height={18} />
+                  <SafeImage src={modelIcon(group.models[0].value)} alt="" width={18} height={18} />
                   <span>{group.provider}</span>
                   <small>{group.models.length}</small>
                   <WorkspaceIcon name="chevron" size={14} />

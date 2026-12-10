@@ -9,6 +9,7 @@ import { PaymentService } from "./payment.service";
 import {
   Transaction,
   TransactionStatus,
+  TransactionType,
 } from "../transactions/transaction.entity";
 import { UsersService } from "../users/users.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -63,15 +64,25 @@ describe("PaymentService invoice and IPN contracts", () => {
     process.env.NOWPAYMENTS_API_URL = "https://payments.example.test/invoice";
     repo.create.mockImplementation((value) => value);
     repo.save.mockImplementation((value) => ({ ...value, id: 21 }));
-    repo.findOne.mockImplementation(async () => ({ id: 21, status }));
+    repo.findOne.mockImplementation(async () => ({
+      id: 21,
+      status,
+      type: TransactionType.PURCHASE,
+      amount: 9.99,
+      externalId: "91",
+      userId: 7,
+    }));
     repo.update.mockImplementation(async (where, change) => {
-      if (typeof where === "number" || status !== TransactionStatus.APPROVED)
+      if (typeof where === "number" || status !== TransactionStatus.APPROVED) {
         status = change.status || status;
-      return { affected: 1 };
+        return { affected: 1 };
+      }
+      return { affected: 0 };
     });
     manager.findOne.mockImplementation(async () => ({
       id: 21,
       status,
+      type: TransactionType.PURCHASE,
       userId: 7,
       creditsAmount: 2000,
       packId: 2,
@@ -221,7 +232,13 @@ describe("PaymentService invoice and IPN contracts", () => {
       release = resolve;
     });
     repo.findOne.mockImplementationOnce(async () => {
-      const snapshot = { id: 21, status };
+      const snapshot = {
+        id: 21,
+        status,
+        type: TransactionType.PURCHASE,
+        amount: 9.99,
+        externalId: "91",
+      };
       await blocked;
       return snapshot;
     });
@@ -236,5 +253,60 @@ describe("PaymentService invoice and IPN contracts", () => {
     );
     expect(status).toBe(TransactionStatus.APPROVED);
     expect(manager.increment).toHaveBeenCalledTimes(1);
+  });
+
+  it("credits ONLY on finished status and never on intermediate statuses", async () => {
+    for (const payment_status of [
+      "confirming",
+      "confirmed",
+      "sending",
+      "partially_paid",
+      "waiting",
+    ]) {
+      await send({ ...payload, payment_status });
+    }
+    expect(manager.increment).not.toHaveBeenCalled();
+    expect(status).not.toBe(TransactionStatus.APPROVED);
+
+    await send({ ...payload, payment_status: "finished" });
+    expect(status).toBe(TransactionStatus.APPROVED);
+    expect(manager.increment).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects crediting non-PURCHASE transactions", async () => {
+    repo.findOne.mockResolvedValueOnce({
+      id: 21,
+      status: TransactionStatus.PENDING,
+      type: TransactionType.SPEND,
+      amount: 9.99,
+      externalId: "91",
+    });
+    await expect(send()).rejects.toThrow("Invalid payment transaction");
+    expect(manager.increment).not.toHaveBeenCalled();
+  });
+
+  it("rejects webhook when price_amount, price_currency, or externalId mismatches", async () => {
+    await expect(send({ ...payload, price_currency: "eur" })).rejects.toThrow(
+      "Payment currency mismatch",
+    );
+    await expect(send({ ...payload, price_amount: 1.0 })).rejects.toThrow(
+      "Payment amount mismatch",
+    );
+    await expect(send({ ...payload, payment_id: 9999 })).rejects.toThrow(
+      "Payment external ID mismatch",
+    );
+    expect(manager.increment).not.toHaveBeenCalled();
+  });
+
+  it("forbids admin updateTransactionStatus from mutating a terminal APPROVED transaction", async () => {
+    status = TransactionStatus.APPROVED;
+    await expect(
+      service.updateTransactionStatus(21, TransactionStatus.DECLINED, 1),
+    ).rejects.toThrow("Cannot modify an already approved transaction.");
+    await expect(
+      service.updateTransactionStatus(21, TransactionStatus.APPROVED, 1),
+    ).rejects.toThrow("Cannot modify an already approved transaction.");
+    expect(status).toBe(TransactionStatus.APPROVED);
+    expect(manager.increment).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
+import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
 import { Type } from "class-transformer";
@@ -65,6 +66,7 @@ export class CanvasController {
 
   /** The document as a Word, PDF or PowerPoint file. */
   @Post("export")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async export(@Body() dto: CanvasExportDto, @Res() reply: FastifyReply) {
     const file = await this.canvas.export(dto);
     return reply

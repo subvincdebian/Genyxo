@@ -14,4 +14,12 @@ npm-debug.log*
 .DS_Store
 Dockerfile*
 docker-compose*
+AGENTS.md
+*.pem
+*.key
+*.crt
+*.sql
+*.tsbuildinfo
+src/**/*.spec.ts
+.tmp
 

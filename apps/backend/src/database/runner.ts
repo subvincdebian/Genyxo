@@ -1,8 +1,17 @@
+import { Logger } from "@nestjs/common";
 import type { QueryRunner } from "typeorm";
 import dataSource from "./data-source";
 
+const logger = new Logger("MigrationRunner");
+
 const LOCK_NAME = "genyxo_db_migration_lock";
-const LOCK_TIMEOUT_SECONDS = 60;
+const RAW_LOCK_TIMEOUT = parseInt(
+  process.env.MIGRATION_LOCK_TIMEOUT_SECONDS || "60",
+  10,
+);
+const LOCK_TIMEOUT_SECONDS = Number.isFinite(RAW_LOCK_TIMEOUT)
+  ? Math.max(5, Math.min(RAW_LOCK_TIMEOUT, 600))
+  : 60;
 
 function hasMigrationLock(result: unknown): boolean {
   const row: unknown = Array.isArray(result) ? result[0] : undefined;
@@ -18,7 +27,7 @@ export async function runMigrationsWithLock(): Promise<void> {
   let lockRunner: QueryRunner | undefined;
   let hasLock = false;
   try {
-    console.log("[Migration Runner] Initializing database connection...");
+    logger.log("Initializing database connection...");
     await dataSource.initialize();
     // MySQL advisory locks belong to a connection, not to the connection pool.
     lockRunner = dataSource.createQueryRunner("master");
@@ -28,24 +37,28 @@ export async function runMigrationsWithLock(): Promise<void> {
       [LOCK_NAME, LOCK_TIMEOUT_SECONDS],
     );
     if (!hasMigrationLock(result)) {
-      throw new Error("Timed out waiting for the migration lock.");
+      throw new Error(
+        `Timed out waiting ${LOCK_TIMEOUT_SECONDS}s for the migration lock.`,
+      );
     }
     hasLock = true;
-    const executed = await dataSource.runMigrations();
-    console.log(
-      `[Migration Runner] Completed ${executed.length} migration(s).`,
-    );
+    const executed = await dataSource.runMigrations({ transaction: "each" });
+    logger.log(`Completed ${executed.length} migration(s).`);
   } finally {
     // Always release the same connection, including failed migrations and timeouts.
     try {
       if (hasLock && lockRunner) {
-        await lockRunner.query("SELECT RELEASE_LOCK(?)", [LOCK_NAME]);
+        await lockRunner
+          .query("SELECT RELEASE_LOCK(?)", [LOCK_NAME])
+          .catch(() => undefined);
       }
     } finally {
       try {
-        await lockRunner?.release();
+        await lockRunner?.release().catch(() => undefined);
       } finally {
-        if (dataSource.isInitialized) await dataSource.destroy();
+        if (dataSource.isInitialized) {
+          await dataSource.destroy().catch(() => undefined);
+        }
       }
     }
   }
@@ -56,8 +69,8 @@ export async function runMigrationCli(): Promise<void> {
     await runMigrationsWithLock();
   } catch {
     // Database errors may contain SQL or credentials; keep deployment logs safe.
-    console.error(
-      "[Migration Runner] Migration failed. Check database access, lock contention and pending migrations.",
+    logger.error(
+      "Migration failed. Check database access, lock contention and pending migrations.",
     );
     process.exitCode = 1;
   }

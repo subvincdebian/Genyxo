@@ -4,7 +4,7 @@ import { BadRequestException } from "@nestjs/common";
  * Notification categories and channel defaults. Mirrors
  * apps/web/src/fsd/shared/lib/notification-settings.ts.
  */
-export const NOTIFICATION_CHANNELS = {
+const NOTIFICATION_CHANNELS = {
   responses: ["push"],
   scheduled: ["push", "email"],
   support: ["push", "email"],
@@ -13,7 +13,7 @@ export const NOTIFICATION_CHANNELS = {
   product: ["email"],
 } as const;
 export type NotificationCategory = keyof typeof NOTIFICATION_CHANNELS;
-export type ChannelChoice = { push: boolean; email: boolean };
+type ChannelChoice = { push: boolean; email: boolean };
 export type NotificationPreferences = {
   categories: Record<NotificationCategory, ChannelChoice>;
   sound: boolean;

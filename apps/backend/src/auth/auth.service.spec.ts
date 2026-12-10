@@ -115,7 +115,17 @@ describe("AuthService", () => {
   it("verifies a saved account once and permits login with its password", async () => {
     const rawToken = "verification-secret";
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
-    const account = {
+    const account: {
+      id: number;
+      email: string;
+      name: string;
+      password: string;
+      role: string;
+      credits: number;
+      isEmailVerified: boolean;
+      verificationToken: string | null;
+      verificationExpires: Date | null;
+    } = {
       id: 7,
       email: "test@example.com",
       name: "Test User",
@@ -134,6 +144,14 @@ describe("AuthService", () => {
         ),
       findOneByEmail: jest.fn().mockResolvedValue(account),
       getSessionVersion: jest.fn().mockResolvedValue(0),
+      registerSession: jest.fn().mockResolvedValue("session-1"),
+      verifyEmailWithToken: jest.fn().mockImplementation(async (h) => {
+        if (account.verificationToken !== h) return null;
+        account.isEmailVerified = true;
+        account.verificationToken = null;
+        account.verificationExpires = null;
+        return account;
+      }),
       save: jest.fn().mockImplementation(async (value) => value),
     };
     const jwt = { sign: jest.fn().mockReturnValue("signed-token") };
@@ -153,7 +171,7 @@ describe("AuthService", () => {
     expect(verified.access_token).toBe("signed-token");
     expect(account.verificationToken).toBeNull();
     expect(account.verificationExpires).toBeNull();
-    expect(users.save).toHaveBeenCalledTimes(1);
+    expect(users.verifyEmailWithToken).toHaveBeenCalledTimes(1);
     expect(
       await auth.validateUser(account.email, "valid-password"),
     ).toMatchObject({
@@ -167,7 +185,13 @@ describe("AuthService", () => {
   it("uses a one-time hashed reset token and saves a new password", async () => {
     const token = "reset-secret";
     const hash = createHash("sha256").update(token).digest("hex");
-    const account = {
+    const account: {
+      id: number;
+      email: string;
+      resetPasswordToken: string | null;
+      resetPasswordExpires: Date | null;
+      password: string;
+    } = {
       id: 7,
       email: "test@example.com",
       resetPasswordToken: hash,
@@ -175,8 +199,15 @@ describe("AuthService", () => {
       password: "old-hash",
     };
     const users = {
-      findByResetToken: jest.fn().mockResolvedValue(account),
-      save: jest.fn().mockImplementation(async (value) => value),
+      resetPasswordWithToken: jest
+        .fn()
+        .mockImplementation(async (h, pwdHash) => {
+          if (account.resetPasswordToken !== h) return null;
+          account.resetPasswordToken = null;
+          account.resetPasswordExpires = null;
+          account.password = pwdHash;
+          return account;
+        }),
     };
     const module = await Test.createTestingModule({
       providers: [
@@ -187,10 +218,12 @@ describe("AuthService", () => {
       ],
     }).compile();
     await module.get(AuthService).resetPassword(token, "new-long-password");
-    expect(users.findByResetToken).toHaveBeenCalledWith(hash);
+    expect(users.resetPasswordWithToken).toHaveBeenCalledWith(
+      hash,
+      expect.any(String),
+    );
     expect(account.resetPasswordToken).toBeNull();
     expect(account.resetPasswordExpires).toBeNull();
     expect(account.password).not.toBe("old-hash");
-    expect(users.save).toHaveBeenCalledTimes(1);
   });
 });

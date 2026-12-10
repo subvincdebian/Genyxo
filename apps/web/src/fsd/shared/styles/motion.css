@@ -154,11 +154,11 @@
 
 /* ---------- Dialogs ---------- */
 .ws-dialog:not(.gx-own-motion)[open] {
-  animation: gx-dialog-enter 460ms var(--gx-m-out) both !important;
+  animation: gx-dialog-enter 460ms var(--gx-m-out) both;
   transform-origin: 50% 40%;
 }
 .ws-dialog:not(.gx-own-motion)[data-closing] {
-  animation: gx-dialog-leave 170ms var(--gx-m-in) both !important;
+  animation: gx-dialog-leave 170ms var(--gx-m-in) both;
   pointer-events: none;
 }
 .ws-dialog[open]::backdrop {
@@ -194,7 +194,7 @@
 
 /* ---------- Menus ---------- */
 .ws-menu {
-  animation: gx-menu-enter 280ms var(--gx-m-out) both !important;
+  animation: gx-menu-enter 280ms var(--gx-m-out) both;
 }
 @keyframes gx-menu-enter {
   from {
@@ -299,5 +299,5 @@
 :root[data-gx-motion="on"] .ws-dialog,
 :root[data-gx-motion="on"] .ws-menu,
 :root[data-gx-motion="on"] .workspace-shell .ws-toast {
-  animation: none !important;
+  animation: none;
 }

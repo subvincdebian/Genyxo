@@ -9,6 +9,20 @@ function buildDataSourceOptions(): DataSourceOptions {
     process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
   const tidbHost = process.env.MYSQL_TIDB_HOST;
   const replicaHost = process.env.MYSQL_REPLICA_HOST;
+  const sslEnabled = process.env.MYSQL_SSL === "true";
+  const sslCa = process.env.MYSQL_SSL_CA;
+  const sslConfig = sslEnabled
+    ? {
+        rejectUnauthorized: true,
+        ...(sslCa ? { ca: sslCa } : {}),
+      }
+    : undefined;
+  const rawPoolLimit = parseInt(process.env.MYSQL_POOL_LIMIT || "20", 10);
+  const poolLimit = process.env.VERCEL
+    ? 3
+    : Number.isFinite(rawPoolLimit) && rawPoolLimit > 0
+      ? rawPoolLimit
+      : 20;
 
   const baseConfig = {
     entities: [path.join(__dirname, "../**/*.entity{.ts,.js}")],
@@ -19,16 +33,16 @@ function buildDataSourceOptions(): DataSourceOptions {
     charset: "utf8mb4",
     timezone: "Z",
     extra: {
-      connectionLimit: process.env.VERCEL ? 3 : 100,
+      connectionLimit: poolLimit,
       enableKeepAlive: true,
       keepAliveInitialDelay: 10000,
       waitForConnections: true,
-      queueLimit: 0,
+      queueLimit: 200,
       connectTimeout: 20000,
       idleTimeout: 60000,
-      maxIdle: 50,
+      maxIdle: Math.min(poolLimit, 10),
       decimalNumbers: true,
-      maxPreparedStatements: 16000,
+      maxPreparedStatements: 256,
     },
   };
 
@@ -44,6 +58,7 @@ function buildDataSourceOptions(): DataSourceOptions {
       database: process.env.MYSQL_TIDB_DATABASE || "test",
       ssl: {
         rejectUnauthorized: true,
+        ...(sslCa ? { ca: sslCa } : {}),
       },
     };
   }
@@ -52,8 +67,10 @@ function buildDataSourceOptions(): DataSourceOptions {
   if (replicaHost) {
     const masterHost = process.env.MYSQLHOST || "localhost";
     const masterPort = parseInt(process.env.MYSQLPORT || "3306", 10);
-    const masterUser = process.env.MYSQLUSER || "root";
-    const masterPassword = process.env.MYSQLPASSWORD || "";
+    const masterUser =
+      process.env.MYSQLUSER || (isProduction ? undefined : "root");
+    const masterPassword =
+      process.env.MYSQLPASSWORD ?? (isProduction ? undefined : "");
     const database = process.env.MYSQLDATABASE || "genyxo";
 
     return {
@@ -66,6 +83,7 @@ function buildDataSourceOptions(): DataSourceOptions {
           username: masterUser,
           password: masterPassword,
           database,
+          ...(sslConfig ? { ssl: sslConfig } : {}),
         },
         slaves: [
           {
@@ -75,8 +93,9 @@ function buildDataSourceOptions(): DataSourceOptions {
               10,
             ),
             username: process.env.MYSQL_REPLICA_USER || masterUser,
-            password: process.env.MYSQL_REPLICA_PASSWORD || masterPassword,
+            password: process.env.MYSQL_REPLICA_PASSWORD ?? masterPassword,
             database,
+            ...(sslConfig ? { ssl: sslConfig } : {}),
           },
         ],
       },
@@ -89,10 +108,10 @@ function buildDataSourceOptions(): DataSourceOptions {
     ...baseConfig,
     host: process.env.MYSQLHOST || "localhost",
     port: parseInt(process.env.MYSQLPORT || "3306", 10),
-    username: process.env.MYSQLUSER || "root",
-    password: process.env.MYSQLPASSWORD || "",
+    username: process.env.MYSQLUSER || (isProduction ? undefined : "root"),
+    password: process.env.MYSQLPASSWORD ?? (isProduction ? undefined : ""),
     database: process.env.MYSQLDATABASE || "genyxo",
-    ssl: process.env.MYSQL_SSL ? { rejectUnauthorized: false } : undefined,
+    ssl: sslConfig,
   };
 }
 

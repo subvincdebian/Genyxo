@@ -349,18 +349,22 @@ export const teamsTools: IntegrationTool[] = [
       },
       ["message"],
     ),
-    preview: (args) => ({
-      title: "Send Teams message",
-      fields: [
-        {
-          label: "To",
-          value:
-            str(args, "destination", { max: 300 }) ||
-            (args.chatId ? `Chat ${args.chatId}` : `Channel ${args.channelId}`),
-        },
-      ],
-      body: need(args, "message", 20_000),
-    }),
+    preview: (args) => {
+      const targetId = args.chatId
+        ? `Chat ${args.chatId}`
+        : `Team ${args.teamId || "?"} / Channel ${args.channelId || "?"}`;
+      const label = str(args, "destination", { max: 300 });
+      return {
+        title: "Send Teams message",
+        fields: [
+          {
+            label: "To",
+            value: label ? `${label} (${targetId})` : targetId,
+          },
+        ],
+        body: need(args, "message", 20_000),
+      };
+    },
     run: async (ctx, args) => {
       const body = {
         body: {

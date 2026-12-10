@@ -123,9 +123,8 @@ export class PricingService {
   };
 
   getModelConfig(modelId: string) {
-    const config = this.MODELS_CONFIG[modelId];
-    if (!config) return undefined;
-    return config;
+    if (!Object.hasOwn(this.MODELS_CONFIG, modelId)) return undefined;
+    return this.MODELS_CONFIG[modelId as keyof typeof this.MODELS_CONFIG];
   }
 
   getCost(modelId: string): number {

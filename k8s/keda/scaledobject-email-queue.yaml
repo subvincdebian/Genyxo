@@ -40,6 +40,14 @@ spec:
               periodSeconds: 60
           selectPolicy: Min
   triggers:
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "75"
+    - type: memory
+      metricType: Utilization
+      metadata:
+        value: "80"
     - type: redis
       metadata:
         address: genyxo-redis-svc.genyxo.svc.cluster.local:6379

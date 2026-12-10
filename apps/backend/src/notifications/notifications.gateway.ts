@@ -12,9 +12,21 @@ import { requestDevice } from "../auth/device";
 import { NotificationsService } from "./notifications.service";
 import { UsersService } from "../users/users.service";
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-  : ["https://genyxo.com", "http://localhost:3000", "http://localhost:3001"];
+const isProd = process.env.NODE_ENV === "production";
+const allowedOrigins = (
+  process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
+    : isProd
+      ? ["https://genyxo.com"]
+      : ["https://genyxo.com", "http://localhost:3000", "http://localhost:3001"]
+).filter((o) => {
+  if (!o) return false;
+  if (o === "*") return false;
+  if (isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o)) {
+    return false;
+  }
+  return true;
+});
 
 @WebSocketGateway({
   cors: {
@@ -22,11 +34,7 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        allowedOrigins.includes("*")
-      ) {
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         callback(null, false);
@@ -71,12 +79,9 @@ export class NotificationsGateway
       )
         return client.disconnect();
 
-      const sessionId = await this.usersService.trackSession(
+      const sessionId = await this.usersService.verifySession(
         Number(userId),
         token,
-        payload,
-        client.handshake.headers["user-agent"] || "",
-        client.handshake.address || "",
         payload.deviceId || requestDevice(client.handshake),
       );
       if (!sessionId) return client.disconnect();
@@ -92,13 +97,7 @@ export class NotificationsGateway
           (await this.usersService.getSessionVersion(Number(userId)))
         )
           return client.disconnect();
-        if (
-          !(await this.usersService.trackSession(
-            Number(userId),
-            token,
-            payload,
-          ))
-        )
+        if (!(await this.usersService.verifySession(Number(userId), token)))
           return client.disconnect();
         client.emit("unread_count_update", { count: unreadCount });
       }
@@ -120,7 +119,7 @@ export class NotificationsGateway
   }
 
   sendUnreadCount(userId: number, count: number) {
-    this.server.to(`user_${userId}`).emit("unread_count_update", { count });
+    this.server?.to(`user_${userId}`).emit("unread_count_update", { count });
   }
   sendInteractionSettings(userId: number, settings: unknown) {
     this.server
@@ -129,6 +128,6 @@ export class NotificationsGateway
   }
 
   sendNotificationToUser(userId: number, data: any) {
-    this.server.to(`user_${userId}`).emit("new_notification", data);
+    this.server?.to(`user_${userId}`).emit("new_notification", data);
   }
 }

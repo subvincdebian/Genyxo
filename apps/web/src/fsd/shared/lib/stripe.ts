@@ -9,7 +9,7 @@ export type StripeElement = {
   destroy: () => void;
   on: (event: string, handler: (event: { complete?: boolean }) => void) => void;
 };
-export type StripeElements = {
+type StripeElements = {
   create: (type: "payment", options?: Record<string, unknown>) => StripeElement;
   submit: () => Promise<{ error?: { message?: string } }>;
 };

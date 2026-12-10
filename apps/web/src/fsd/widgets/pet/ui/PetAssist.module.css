@@ -167,7 +167,7 @@
 /* Selection bar */
 .selectionBar {
   position: fixed;
-  z-index: 2147483001;
+  z-index: var(--z-max);
   display: flex;
   gap: 2px;
   padding: 4px;

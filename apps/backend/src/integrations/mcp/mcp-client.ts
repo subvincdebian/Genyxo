@@ -7,7 +7,7 @@ const PROTOCOL_VERSION = "2025-06-18";
 const SESSION_TTL_MS = 10 * 60_000;
 const CLIENT_INFO = { name: "Genyxo", version: "1.0.0" };
 
-export interface McpToolAnnotations {
+interface McpToolAnnotations {
   title?: string;
   readOnlyHint?: boolean;
   destructiveHint?: boolean;
@@ -32,7 +32,7 @@ export class McpAuthError extends Error {
     super("The MCP server needs a valid sign-in");
   }
 }
-export class McpError extends Error {}
+class McpError extends Error {}
 
 interface Session {
   id: string | null;
@@ -139,7 +139,7 @@ async function initialize(url: string, token: string): Promise<Session> {
 }
 
 /** Sends one JSON-RPC request, starting or renewing the session as needed. */
-export async function mcpRequest(
+async function mcpRequest(
   url: string,
   token: string,
   method: string,

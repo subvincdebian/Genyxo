@@ -1,8 +1,9 @@
+import { SafeImage } from "@/shared/ui/SafeImage";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Marked, type Tokens } from "marked";
+import { SITE_URL } from "@/shared/config/site";
 import { loadSharedChat, plainText, splitSources } from "./data";
 import "./share.css";
 import { RouteScopeScript } from "@/shared/ui/route-scope";
@@ -28,17 +29,10 @@ const markdown = new Marked({
     },
     image(token: Tokens.Image) {
       const src = safeUrl(token.href, true);
-      return src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(token.text)}" loading="lazy">` : "";
+      return src ? `<SafeImage src="${escapeHtml(src)}" alt="${escapeHtml(token.text)}" loading="lazy">` : "";
     },
   },
 });
-
-async function origin() {
-  const list = await headers();
-  const host = list.get("x-forwarded-host") || list.get("host") || "localhost:3001";
-  const proto = list.get("x-forwarded-proto") || (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
@@ -47,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const answer = chat.messages.find((message) => message.role === "assistant");
   const description = plainText(answer?.content || chat.messages[0]?.content || "").slice(0, 180) || "A conversation shared from Genyxo.";
   return {
-    metadataBase: new URL(await origin()),
+    metadataBase: new URL(SITE_URL),
     title: `${chat.title} · Genyxo`,
     description,
     robots: { index: false, follow: false },
@@ -64,7 +58,7 @@ export default async function SharedChatPage({ params }: Props) {
   return <div className="gx-share gx-route-share">
     <RouteScopeScript name="share" />
     <header className="gx-share-bar">
-      <Link href="/" className="gx-share-brand" aria-label="Genyxo home"><img src="/images/logo.svg" alt="" width={26} height={26} /><span>Genyxo</span></Link>
+      <Link href="/" className="gx-share-brand" aria-label="Genyxo home"><SafeImage src="/images/logo.svg" alt="" width={26} height={26} /><span>Genyxo</span></Link>
       <Link href="/chat" className="gx-share-cta">Try Genyxo</Link>
     </header>
     <main className="gx-share-main">

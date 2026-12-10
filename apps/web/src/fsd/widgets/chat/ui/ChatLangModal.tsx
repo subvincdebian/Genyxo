@@ -9,7 +9,13 @@ export function ChatLangModal({}: {
   return (
     <div className="modal" id="langModal">
       {"\n        "}
-      <div className="modal-content glass" style={{ maxWidth: "400px" }}>
+      <div
+        className="modal-content glass"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Select Language"
+        style={{ maxWidth: "400px" }}
+      >
         {"\n            "}
         <span className="close-btn" id="closeLangModal">
           {"×"}

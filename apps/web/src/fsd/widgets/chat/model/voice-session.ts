@@ -6,6 +6,9 @@
 // genyxo:answer-token / genyxo:answer-done events.
 
 import { getInteractions } from "@/shared/lib/interaction-settings";
+import { createLogger } from "@/shared/lib/logger";
+
+const voiceLogger = createLogger("voice-session");
 import { getAudioSettings, microphoneConstraints, routeAudioOutput, subscribeAudioSettings } from "@/shared/lib/audio-settings";
 import { getVoiceName } from "./voice-preferences";
 import { openChatId } from "@/shared/lib/chat-url";
@@ -55,6 +58,8 @@ let playback: Promise<void> = Promise.resolve();
 let playing = 0;
 let currentSource: AudioBufferSourceNode | null = null;
 let turn = 0;
+let starting = false;
+let startEpoch = 0;
 
 export const subscribeVoice = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 export const getVoiceSnapshot = () => snapshot;
@@ -234,6 +239,7 @@ async function synthesize(text: string, language: string, voice: string) {
 export async function previewVoice(voice: string) {
   const language = snapshot.language || navigator.language || "en";
   const sample = SAMPLE[language.split("-")[0]] || SAMPLE.en;
+  const ownsContext = !audio;
   const context = audio || new AudioContext();
   try {
     const { audio: data } = await api<{ audio: string; mimeType: string }>("speak", { text: sample, language, voice });
@@ -241,9 +247,11 @@ export async function previewVoice(voice: string) {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
+    if (ownsContext) source.onended = () => { void context.close().catch(() => {}); };
     source.start();
     return true;
   } catch (error) {
+    if (ownsContext) void context.close().catch(() => {});
     if ((error as { status?: number }).status === 429) serverSpeechPausedUntil = Date.now() + 10 * 60_000;
     return false;
   }
@@ -413,56 +421,79 @@ async function startLive() {
     startVideoLoop();
     return true;
   } catch (error) {
-    console.warn("Live voice unavailable, using the fallback pipeline:", error);
+    voiceLogger.warn("Live voice unavailable, using the fallback pipeline", {
+      error: error instanceof Error ? error.message : String(error),
+    });
     return false;
   }
 }
 
 export async function startVoice() {
-  if (snapshot.active) return;
+  if (snapshot.active || starting) return;
   if (!token()) { notify("Sign in to talk with the model.", "info"); return; }
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { notify("Voice conversation is not supported in this browser."); return; }
+  starting = true;
+  const epoch = ++startEpoch;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints() });
-  } catch {
-    notify("Allow microphone access to talk with the model.");
-    return;
+    let nextStream: MediaStream;
+    try {
+      nextStream = await navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints() });
+    } catch {
+      notify("Allow microphone access to talk with the model.");
+      return;
+    }
+    if (epoch !== startEpoch) {
+      nextStream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    stream = nextStream;
+    const choice = chosenEngine();
+    set({ ...idle, active: true, ...choice, language: getInteractions().settings.callLanguage === "auto" ? "" : getInteractions().settings.callLanguage });
+    watchModel();
+    if (choice.engine === "live" && await startLive()) return;
+    if (!snapshot.active || epoch !== startEpoch || !stream) return;
+    // Gemini Live could not start: the chat's model answers instead.
+    if (choice.engine === "live") set({ engine: "model", modelName: "Gemini" });
+    const localAudio = new AudioContext();
+    audio = localAudio;
+    // Created after the permission prompt, the context can start suspended and would hear silence.
+    if (localAudio.state === "suspended") await localAudio.resume().catch(() => {});
+    if (!snapshot.active || epoch !== startEpoch || !stream || audio !== localAudio) {
+      void localAudio.close().catch(() => {});
+      return;
+    }
+    const source = localAudio.createMediaStreamSource(stream);
+    const gain = localAudio.createGain();
+    gain.gain.value = MIC_GAIN * getAudioSettings().microphone;
+    input = localAudio.createAnalyser();
+    input.fftSize = 512;
+    destination = localAudio.createMediaStreamDestination();
+    source.connect(gain);
+    gain.connect(input);
+    gain.connect(destination);
+    output = localAudio.createAnalyser();
+    output.fftSize = 512;
+    const outputVolume = localAudio.createGain();
+    outputVolume.gain.value = getAudioSettings().speaker;
+    output.connect(outputVolume).connect(localAudio.destination);
+    await routeAudioOutput(localAudio).catch(() => {});
+    if (!snapshot.active || epoch !== startEpoch || audio !== localAudio) {
+      void localAudio.close().catch(() => {});
+      return;
+    }
+    releaseAudioSettings = subscribeAudioSettings(() => {
+      if (!audio) return;
+      gain.gain.setTargetAtTime(MIC_GAIN * getAudioSettings().microphone, audio.currentTime, .02);
+      outputVolume.gain.setTargetAtTime(getAudioSettings().speaker, audio.currentTime, .02);
+      void routeAudioOutput(audio).catch(() => {});
+    });
+    document.addEventListener("genyxo:answer-token", onToken);
+    document.addEventListener("genyxo:answer-done", onDone);
+    loop();
+    listen();
+  } finally {
+    starting = false;
   }
-  const choice = chosenEngine();
-  set({ ...idle, active: true, ...choice, language: getInteractions().settings.callLanguage === "auto" ? "" : getInteractions().settings.callLanguage });
-  watchModel();
-  if (choice.engine === "live" && await startLive()) return;
-  if (!snapshot.active) return;
-  // Gemini Live could not start: the chat's model answers instead.
-  if (choice.engine === "live") set({ engine: "model", modelName: "Gemini" });
-  audio = new AudioContext();
-  // Created after the permission prompt, the context can start suspended and would hear silence.
-  if (audio.state === "suspended") await audio.resume().catch(() => {});
-  const source = audio.createMediaStreamSource(stream);
-  const gain = audio.createGain();
-  gain.gain.value = MIC_GAIN * getAudioSettings().microphone;
-  input = audio.createAnalyser();
-  input.fftSize = 512;
-  destination = audio.createMediaStreamDestination();
-  source.connect(gain);
-  gain.connect(input);
-  gain.connect(destination);
-  output = audio.createAnalyser();
-  output.fftSize = 512;
-  const outputVolume = audio.createGain();
-  outputVolume.gain.value = getAudioSettings().speaker;
-  output.connect(outputVolume).connect(audio.destination);
-  await routeAudioOutput(audio).catch(() => {});
-  releaseAudioSettings = subscribeAudioSettings(() => {
-    if (!audio) return;
-    gain.gain.setTargetAtTime(MIC_GAIN * getAudioSettings().microphone, audio.currentTime, .02);
-    outputVolume.gain.setTargetAtTime(getAudioSettings().speaker, audio.currentTime, .02);
-    void routeAudioOutput(audio).catch(() => {});
-  });
-  document.addEventListener("genyxo:answer-token", onToken);
-  document.addEventListener("genyxo:answer-done", onDone);
-  loop();
-  listen();
 }
 
 // Picking another model during a call moves the call to it; the camera and screen stay on.
@@ -488,6 +519,7 @@ export function stopVoice() {
 }
 
 function teardown(keepVision: boolean) {
+  startEpoch += 1;
   releaseModelWatch?.(); releaseModelWatch = null;
   releaseAudioSettings?.(); releaseAudioSettings = null;
   window.clearInterval(videoTimer);

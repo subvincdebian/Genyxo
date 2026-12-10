@@ -3,11 +3,9 @@ kind: ClusterPolicy
 metadata:
   name: disallow-root-user
   annotations:
-    policies.kyverno.io/title: Disallow Root User
+    policies.kyverno.io/title: Require runAsNonRoot and Non-Zero UID
     policies.kyverno.io/category: Pod Security Standards (Restricted)
     policies.kyverno.io/severity: high
-    policies.kyverno.io/description: >-
-      Containers must run as a non-root user. Enforces securityContext.runAsNonRoot: true.
 spec:
   validationFailureAction: Enforce
   background: true
@@ -21,14 +19,35 @@ spec:
               namespaces:
                 - genyxo
                 - genyxo-staging
-                - genyxo-production
       validate:
-        message: "Running as root is disallowed. Pod and container securityContext must define runAsNonRoot: true."
+        message: "Running as root is not allowed. Pod and all containers must enforce runAsNonRoot: true and non-zero runAsUser."
         anyPattern:
           - spec:
               securityContext:
                 runAsNonRoot: true
+                =(runAsUser): ">0"
+              =(ephemeralContainers):
+                - =(securityContext):
+                    =(runAsNonRoot): true
+                    =(runAsUser): ">0"
+              =(initContainers):
+                - =(securityContext):
+                    =(runAsNonRoot): true
+                    =(runAsUser): ">0"
+              containers:
+                - =(securityContext):
+                    =(runAsNonRoot): true
+                    =(runAsUser): ">0"
           - spec:
+              =(ephemeralContainers):
+                - securityContext:
+                    runAsNonRoot: true
+                    =(runAsUser): ">0"
+              =(initContainers):
+                - securityContext:
+                    runAsNonRoot: true
+                    =(runAsUser): ">0"
               containers:
                 - securityContext:
                     runAsNonRoot: true
+                    =(runAsUser): ">0"

@@ -3,7 +3,7 @@
  * Web fonts are fetched from Google Fonts (already allowed by the CSP) only
  * when someone selects them, so unused families never cost a request.
  */
-export type FontCategory = "default" | "sans" | "serif" | "mono" | "readable" | "fun";
+type FontCategory = "default" | "sans" | "serif" | "mono" | "readable" | "fun";
 export type FontOption = {
   id: string;
   label: string;

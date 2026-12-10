@@ -3,7 +3,7 @@
 const token = () => (typeof window !== "undefined" ? localStorage.getItem("authToken") || "" : "");
 
 /** The chat's current model, so canvas edits use what the user picked. */
-export function currentModel() {
+function currentModel() {
   const value = (document.getElementById("modelSelect") as HTMLSelectElement | null)?.value || "";
   return value && value !== "auto" && !/dall-e|kling/.test(value) ? value : undefined;
 }

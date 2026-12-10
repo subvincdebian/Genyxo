@@ -1,4 +1,6 @@
 "use client";
+import { Spinner } from "@/shared/ui/Spinner";
+import { SafeImage } from "@/shared/ui/SafeImage";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from "react";
 import { workspaceRequest, useWorkspace } from "@/features/workspace";
@@ -122,7 +124,7 @@ export function WorkspaceLibraryPage() {
           <WorkspaceTooltip label={`${l("itemActions", "Actions for")} ${item.name}`} side="bottom"><button className="lb-icon lb-small" aria-label={`${l("itemActions", "Actions for")} ${item.name}`} onClick={(event) => openMenu(item, event.currentTarget)}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
         </div>
       </article>} />}
-    {tab !== "places" && !resource.loading && (extra?.path === path ? extra.hasMore : resource.data?.hasMore) && <button className="lb-more" disabled={loadingMore} onClick={() => void loadMore()}>{l("loadMore", "Load more")}</button>}
+    {tab !== "places" && !resource.loading && (extra?.path === path ? extra.hasMore : resource.data?.hasMore) && <button className="lb-more" disabled={loadingMore} aria-busy={loadingMore} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }} onClick={() => void loadMore()}>{loadingMore ? <><Spinner size="sm" />{l("loading", "Loading…")}</> : l("loadMore", "Load more")}</button>}
     {menu && <WorkspaceMenu anchor={menu} onClose={() => setMenu(null)}>
       {menu.item?.url && <a role="menuitem" href={menu.item.url} download={fileName(menu.item)} onClick={() => setMenu(null)}><WorkspaceIcon name="download" size={18} />{l("download", "Download")}</a>}
       <button role="menuitem" onClick={() => { setEdit({ kind: menu.folder ? "folder" : "document", id: menu.folder?.id || menu.item!.id, name: menu.folder?.name || menu.item!.name, content: menu.item?.type === "document" ? menu.item.content || "" : undefined }); setMenu(null); }}><WorkspaceIcon name="edit" size={18} />{l("rename", "Rename")}</button>
@@ -162,7 +164,7 @@ function Masonry({ items, list, busy, render }: { items: LibraryItem[]; list: bo
 function Thumb({ item, l, list }: { item: LibraryItem; l: Label; list: boolean }) {
   const [failed, setFailed] = useState(false);
   const broken = () => setFailed(true);
-  if (item.type === "image" && item.url && !failed) return <span className="lb-thumb"><img src={item.url} alt="" loading="lazy" decoding="async" onError={broken} /></span>;
+  if (item.type === "image" && item.url && !failed) return <span className="lb-thumb"><SafeImage src={item.url} alt="" loading="lazy" decoding="async" onError={broken} /></span>;
   if (item.type === "video" && item.url && !failed) return <span className="lb-thumb lb-thumb-video">
     {/* The first frame is the poster; #t nudges Safari to paint it. */}
     <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" onError={broken} aria-hidden="true" tabIndex={-1} />
@@ -275,7 +277,7 @@ function LibraryViewer({ item, items, onNavigate, onClose, onFavorite, onDelete,
     <div ref={stage} className={`lb-stage${zoom !== "fit" && item.type === "image" ? " is-zoomed" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       {previous && <WorkspaceTooltip label={l("previousItem", "Previous")} side="right"><button className="lb-nav lb-nav-prev" aria-label={l("previousItem", "Previous")} onClick={() => go(previous)}><WorkspaceIcon name="arrow-left" size={20} /></button></WorkspaceTooltip>}
       <div className="lb-media" key={item.id}>
-        {item.type === "image" && item.url ? <img src={item.url} alt={item.name} onLoad={onImage} style={natural ? { width: natural.width * scale, height: natural.height * scale } : undefined} />
+        {item.type === "image" && item.url ? <SafeImage src={item.url} alt={item.name} onLoad={onImage} style={natural ? { width: natural.width * scale, height: natural.height * scale } : undefined} />
           : item.type === "video" && item.url ? <video src={item.url} controls autoPlay playsInline />
           : item.type === "audio" && item.url ? <div className="lb-audio"><span className="lb-wave lb-wave-big" aria-hidden="true">{Array.from({ length: 48 }, (_, index) => <i key={index} style={{ height: `${18 + Math.abs(Math.sin((index + 3) * 1.3)) * 78}%` }} />)}</span><strong>{item.name}</strong><audio src={item.url} controls autoPlay /></div>
           : item.type === "document" ? <article className="lb-doc"><h2>{item.name}</h2><pre>{item.content || l("noPreview", "No preview available")}</pre></article>

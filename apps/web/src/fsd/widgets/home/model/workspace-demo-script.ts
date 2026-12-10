@@ -18,7 +18,7 @@ export const demoModels: DemoModel[] = [
   { id: "flux-1-schnell", name: "FLUX.1 Schnell", provider: "FLUX", logo: "/images/flux-mark.svg", tab: "image", mono: true },
 ];
 
-export type DemoStep = { icon: "file" | "globe" | "code" | "image" | "mail" | "plugins"; verb: string; target: string };
+type DemoStep = { icon: "file" | "globe" | "code" | "image" | "mail" | "plugins"; verb: string; target: string };
 export type DemoBlock =
   | { type: "text"; text: string }
   | { type: "list"; items: string[] }
@@ -28,7 +28,7 @@ export type DemoBlock =
   | { type: "cta"; text: string; label: string }
   | { type: "action"; to: string[]; subject: string; body: string };
 export interface DemoTurn { prompt: string; model: string; thought: number; steps: DemoStep[]; blocks: DemoBlock[] }
-export interface DemoChat { id: string; title: string; turn: DemoTurn }
+interface DemoChat { id: string; title: string; turn: DemoTurn }
 
 export interface DemoCopy {
   brand: string; new_chat: string; scheduled: string; library: string; plugins: string; overview: string; recent: string; menu: string;

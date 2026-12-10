@@ -10,7 +10,12 @@ export function ChatSearchChatsModal({
   return (
     <div id="searchChatsModal" className="search-modal-overlay">
       {"\n        "}
-      <div className="search-modal-window">
+      <div
+        className="search-modal-window"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search history"
+      >
         {"\n            "}
         <div className="search-modal-header">
           {"\n                "}

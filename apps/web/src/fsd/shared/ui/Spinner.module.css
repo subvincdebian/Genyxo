@@ -1,0 +1,129 @@
+.spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  vertical-align: middle;
+}
+
+.svg {
+  display: block;
+  animation: gx-spin 0.72s linear infinite;
+  transform-origin: center;
+}
+
+.track {
+  stroke: currentColor;
+  opacity: 0.22;
+}
+
+.arc {
+  stroke: currentColor;
+  stroke-linecap: round;
+  animation: gx-arc 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.xs {
+  width: 12px;
+  height: 12px;
+}
+
+.sm {
+  width: 14px;
+  height: 14px;
+}
+
+.md {
+  width: 16px;
+  height: 16px;
+}
+
+.lg {
+  width: 20px;
+  height: 20px;
+}
+
+.xl {
+  width: 26px;
+  height: 26px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Top indeterminate progress bar */
+.bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: var(--z-max, 900);
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(198, 236, 208, 0.12);
+}
+
+.barFill {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent 0%, var(--gx-accent, #5ee0c4) 45%, var(--gx-mint, #c8efd2) 100%);
+  border-radius: 999px;
+  animation: gx-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes gx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gx-arc {
+  0% {
+    stroke-dasharray: 12 64;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 38 64;
+    stroke-dashoffset: -14;
+  }
+  100% {
+    stroke-dasharray: 12 64;
+    stroke-dashoffset: -52;
+  }
+}
+
+@keyframes gx-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg,
+  .arc,
+  .barFill {
+    animation: none;
+  }
+  .arc {
+    stroke-dasharray: 28 64;
+  }
+  .barFill {
+    width: 100%;
+    opacity: 0.45;
+    transform: none;
+  }
+}

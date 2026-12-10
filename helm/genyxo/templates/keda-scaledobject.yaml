@@ -50,10 +50,14 @@ spec:
               value: 1
               periodSeconds: 60
           selectPolicy: Min
+{{- $redisHost := .Values.config.REDISHOST }}
+{{- if not (contains "." $redisHost) }}
+{{- $redisHost = printf "%s.%s.svc.cluster.local" $redisHost .Release.Namespace }}
+{{- end }}
   triggers:
     - type: redis
       metadata:
-        address: {{ .Values.config.REDISHOST }}:{{ .Values.config.REDISPORT }}
+        address: {{ $redisHost }}:{{ .Values.config.REDISPORT }}
         listName: bull:email-queue:wait
         listLength: "{{ .Values.backend.keda.listLength | default 10 }}"
         enableTLS: "false"
@@ -61,7 +65,7 @@ spec:
         name: {{ include "genyxo.fullname" . }}-keda-redis-auth
     - type: redis
       metadata:
-        address: {{ .Values.config.REDISHOST }}:{{ .Values.config.REDISPORT }}
+        address: {{ $redisHost }}:{{ .Values.config.REDISPORT }}
         listName: bull:email-queue:active
         listLength: "25"
         enableTLS: "false"

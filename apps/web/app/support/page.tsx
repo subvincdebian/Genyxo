@@ -3,11 +3,10 @@ import { SupportPage } from "@/pages/support";
 
 import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
-  title: "Support Center - Genyxo",
+  title: "Support Center",
   description:
-    "Discover a new level with our service - subscriptions to AI, social networks, and more. Convenient access to modern tools that open up limitless opportunities for your development and business.",
+    "Contact Genyxo Support, submit and track support tickets, and get help with your AI workspace, billing, and account settings.",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://genyxo.com/support" },
 };
 export default function Page() {
   return (

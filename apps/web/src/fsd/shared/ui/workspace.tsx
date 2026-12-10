@@ -5,6 +5,7 @@ import { useTopLayer } from "@/shared/lib/top-layer";
 import { MENU_EXIT, leaveGhost, prefersReducedMotion } from "@/shared/lib/motion";
 import tooltipStyles from "./Tooltip.module.css";
 import { useLanguage } from "@/shared/i18n";
+import { useFocusTrap } from "@/shared/lib/use-focus-trap";
 import { GenyxoIcon, hasGenyxoIcon } from "./genyxo-icons";
 
 let scrollLocks = 0;
@@ -94,7 +95,8 @@ export function WorkspaceDialog({ title, onClose, children, wide = false, classN
     dialog?.showModal();
     return () => { dialog?.close(); unlock(); if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, []);
-  return <dialog ref={ref} aria-labelledby={id} className={`ws-dialog ${wide ? "ws-dialog-wide" : ""} ${className}`} onCancel={(e) => { e.preventDefault(); dismiss(); }} onClick={(e) => { if (e.target === e.currentTarget) { const bounds = e.currentTarget.getBoundingClientRect(); if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) dismiss(); } }}>
+  useFocusTrap(ref, true, dismiss);
+  return <dialog ref={ref} aria-modal="true" aria-labelledby={id} className={`ws-dialog ${wide ? "ws-dialog-wide" : ""} ${className}`} onCancel={(e) => { e.preventDefault(); dismiss(); }} onClick={(e) => { if (e.target === e.currentTarget) { const bounds = e.currentTarget.getBoundingClientRect(); if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) dismiss(); } }}>
     <div className="ws-dialog-header"><h2 id={id}>{title}</h2><WorkspaceTooltip label={t("workspace.close", "Close dialog")} side="bottom"><button type="button" className="ws-icon-btn" aria-label={t("workspace.close", "Close dialog")} onClick={dismiss}><WorkspaceIcon name="close"/></button></WorkspaceTooltip></div>
     <div className="ws-dialog-body">{children}</div>
   </dialog>;

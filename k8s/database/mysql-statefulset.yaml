@@ -35,10 +35,23 @@ spec:
         app.kubernetes.io/name: genyxo-mysql
         app.kubernetes.io/component: database
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
         - name: mysql
           image: mysql:8.4
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           env:
             - name: MYSQL_ROOT_PASSWORD
               valueFrom:
@@ -72,13 +85,23 @@ spec:
               memory: 1536Mi
           readinessProbe:
             exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -u $MYSQL_USER -p$MYSQL_PASSWORD"]
+              command:
+                [
+                  "sh",
+                  "-c",
+                  "mysqladmin ping -h 127.0.0.1 -u $MYSQL_USER -p$MYSQL_PASSWORD",
+                ]
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:
             exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -u $MYSQL_USER -p$MYSQL_PASSWORD"]
+              command:
+                [
+                  "sh",
+                  "-c",
+                  "mysqladmin ping -h 127.0.0.1 -u $MYSQL_USER -p$MYSQL_PASSWORD",
+                ]
             initialDelaySeconds: 30
             periodSeconds: 15
             timeoutSeconds: 5

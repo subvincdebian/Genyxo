@@ -1,0 +1,143 @@
+{{- if .Values.sandbox.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "genyxo.fullname" . }}-sandbox
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
+    app.kubernetes.io/component: sandbox
+spec:
+  replicas: {{ .Values.sandbox.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
+        app.kubernetes.io/component: sandbox
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sandbox
+          image: "{{ .Values.sandbox.image.repository }}:{{ .Values.sandbox.image.tag }}"
+          imagePullPolicy: {{ .Values.sandbox.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.sandbox.service.port | default 8080 }}
+          env:
+            - name: SANDBOX_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default (printf "%s-secrets" (include "genyxo.fullname" .)) }}
+                  key: SANDBOX_TOKEN
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.sandbox.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "genyxo.fullname" . }}-sandbox-svc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.sandbox.service.port | default 8080 }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
+{{- end }}
+{{- if .Values.browser.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "genyxo.fullname" . }}-browser
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+    app.kubernetes.io/component: browser
+spec:
+  replicas: {{ .Values.browser.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+        app.kubernetes.io/component: browser
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: browser
+          image: "{{ .Values.browser.image.repository }}:{{ .Values.browser.image.tag }}"
+          imagePullPolicy: {{ .Values.browser.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.browser.service.port | default 8090 }}
+          env:
+            - name: BROWSER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default (printf "%s-secrets" (include "genyxo.fullname" .)) }}
+                  key: BROWSER_TOKEN
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.browser.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "genyxo.fullname" . }}-browser-svc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.browser.service.port | default 8090 }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+{{- end }}

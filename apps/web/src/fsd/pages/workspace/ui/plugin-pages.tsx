@@ -1,4 +1,5 @@
 "use client";
+import { Spinner } from "@/shared/ui/Spinner";
 
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -197,7 +198,7 @@ export function WorkspacePluginSettingsPage({ id }: { id: string }) {
         <div className="pl-detail-title"><h1 id="pl-settings-title">{plugin.name}</h1><p>{plugin.description}</p></div>
         <div className="pl-detail-actions">
           <Link className="pl-pill" href={pluginPath(plugin.id)}>{l("viewDetails", "View details")}</Link>
-          {installed ? <button className="pl-pill pl-pill-danger" onClick={() => setRemoving(true)}>{l("remove", "Remove")}</button> : plugin.configured && <button className="pl-pill" disabled={actions.busy === plugin.id} onClick={() => void actions.connect(plugin)}>{l("connect", "Connect")}</button>}
+          {installed ? <button className="pl-pill pl-pill-danger" onClick={() => setRemoving(true)}>{l("remove", "Remove")}</button> : plugin.configured && <button className="pl-pill" disabled={actions.busy === plugin.id} aria-busy={actions.busy === plugin.id} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }} onClick={() => void actions.connect(plugin)}>{actions.busy === plugin.id ? <><Spinner size="sm" />{l("connecting", "Connecting…")}</> : l("connect", "Connect")}</button>}
         </div>
       </header>
 

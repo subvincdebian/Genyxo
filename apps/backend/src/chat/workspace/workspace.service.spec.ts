@@ -15,12 +15,15 @@ function repository(initial: any[] = []) {
       rows.find((row) => matches(row, where)) || null,
     find: async ({ where = {} }: any = {}) =>
       rows.filter((row) => matches(row, where)),
-    save: async (row: any) => {
-      if (!row.id) {
-        row.id = Math.max(0, ...rows.map((old) => Number(old.id) || 0)) + 1;
-        rows.push(row);
-      }
-      return row;
+    save: async (input: any) => {
+      const saveOne = (row: any) => {
+        if (!row.id) {
+          row.id = Math.max(0, ...rows.map((old) => Number(old.id) || 0)) + 1;
+          rows.push(row);
+        }
+        return row;
+      };
+      return Array.isArray(input) ? input.map(saveOne) : saveOne(input);
     },
     insert: async (row: any) => {
       if (

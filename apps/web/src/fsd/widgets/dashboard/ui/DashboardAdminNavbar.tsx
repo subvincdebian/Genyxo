@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { AvatarNavbar } from "@/entities/session";
 import type { SyntheticEvent } from "react";
 
@@ -31,7 +32,7 @@ export function DashboardAdminNavbar({
           {"\n            "}
           <div className="nav-logo">
             {"\n                "}
-            <img src="/images/logo.svg" width="30" height="30" alt="Logo" />
+            <SafeImage src="/images/logo.svg" width="30" height="30" alt="Logo" />
             {"\n                "}
             <span>
               {"Genyxo "}

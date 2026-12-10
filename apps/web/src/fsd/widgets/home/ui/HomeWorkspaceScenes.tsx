@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useState, type CSSProperties } from "react";
 import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
 import { GenyxoOrb, type OrbState } from "@/shared/ui/GenyxoOrb";
@@ -52,7 +53,7 @@ export function VoiceScene({ copy, closing, origin, compact, onEnd }: { copy: De
   return <section className={`gxd-voice${closing ? " is-closing" : ""}${compact ? " is-compact" : ""}`} data-phase={phase} style={{ "--ox": `${origin.x}px`, "--oy": `${origin.y}px` } as CSSProperties} aria-label={copy.live.title}>
     <div className="gxd-voice-sky" aria-hidden="true"><i /><i /><i /></div>
     <header className="gxd-voice-top">
-      <span className="gxd-voice-model"><img src="/images/models/gemini.svg" width="18" height="18" style={{ width: 18, height: 18 }} alt="" />{copy.live.title}</span>
+      <span className="gxd-voice-model"><SafeImage src="/images/models/gemini.svg" width="18" height="18" style={{ width: 18, height: 18 }} alt="" />{copy.live.title}</span>
       <span className="gxd-voice-clock"><i aria-hidden="true" />{reduced ? "00:12" : clock}</span>
     </header>
     <div className="gxd-voice-stage">
@@ -90,7 +91,7 @@ export function ActionCard({ block, status, copy, onConfirm, onCancel }: {
     <article className="gxd-action" data-status={status}>
       <span className="gxd-action-sheen" aria-hidden="true" />
       <header className="gxd-action-head">
-        <span className="gxd-action-mark"><img src="/images/plugins/gmail.svg" width="20" height="20" style={{ width: 20, height: 20 }} alt="" />{status === "running" && <i className="gxd-action-fly" aria-hidden="true"><GenyxoIcon name="mail" size={14} /></i>}</span>
+        <span className="gxd-action-mark"><SafeImage src="/images/plugins/gmail.svg" width="20" height="20" style={{ width: 20, height: 20 }} alt="" />{status === "running" && <i className="gxd-action-fly" aria-hidden="true"><GenyxoIcon name="mail" size={14} /></i>}</span>
         <span className="gxd-action-heading"><strong>{copy.action.title}</strong><small>{copy.action.via}</small></span>
         <span className="gxd-action-badge" key={status}>{status === "running" && <i className="gxd-spinner" aria-hidden="true" />}{status === "done" && <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path className="gxd-draw" pathLength={1} d="m5 10.5 3.2 3L15 6.5" /></svg>}{badge}</span>
       </header>

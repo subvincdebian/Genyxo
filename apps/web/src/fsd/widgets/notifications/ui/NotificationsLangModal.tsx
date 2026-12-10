@@ -27,6 +27,9 @@ export function NotificationsLangModal({}: {
       {"\n        "}
       <div
         className="modal-content glass"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Select Language"
         style={{
           maxWidth: "400px",
           background: "#121212",

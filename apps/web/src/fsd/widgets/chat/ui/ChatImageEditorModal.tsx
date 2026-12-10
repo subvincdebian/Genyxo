@@ -11,6 +11,9 @@ export function ChatImageEditorModal({
     <div
       id="imageEditorModal"
       className="editor-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Image Editor"
       style={{ display: "none" }}
     >
       {"\n    "}

@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
@@ -19,7 +20,7 @@ const favicon = (url: string) => `https://www.google.com/s2/favicons?domain=${en
 function Favicon({ url, size = 16 }: { url: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="gx-src-letter" style={{ width: size, height: size }}>{siteName(url).charAt(0).toUpperCase()}</span>;
-  return <img className="gx-src-favicon" src={favicon(url)} width={size} height={size} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  return <SafeImage className="gx-src-favicon" src={favicon(url)} width={size} height={size} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
 /**

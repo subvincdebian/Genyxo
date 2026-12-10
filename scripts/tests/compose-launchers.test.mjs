@@ -170,7 +170,7 @@ for (const platform of ["bash", "powershell"]) {
         [
           "config --quiet",
           "build",
-          "up -d mysql redis",
+          "up -d --wait mysql redis",
           "run --rm db-migrate",
           "up -d --wait",
           "ps",
@@ -190,7 +190,7 @@ for (const platform of ["bash", "powershell"]) {
         [
           "config --quiet",
           "build",
-          "up -d mysql redis",
+          "up -d --wait mysql redis",
           "run --rm db-migrate",
         ].map((command) => `${prefix} ${command}`),
       );

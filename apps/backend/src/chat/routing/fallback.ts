@@ -1,5 +1,6 @@
+import { HttpException } from "@nestjs/common";
 import { labelOf, type RouteDecision } from "./model-router";
-import { seesImages } from "./providers";
+import { providerOf, seesImages, usesTools } from "./providers";
 
 /**
  * Reserve models: when a provider fails before the first word of an answer
@@ -61,6 +62,7 @@ export class EmptyReplyError extends Error {
 /** True for failures another provider can fix; false for the user's stop or bad input. */
 export function isProviderFailure(error: unknown) {
   if (!error) return false;
+  if (error instanceof HttpException) return false;
   const anyError = error as {
     name?: string;
     status?: number;
@@ -71,7 +73,9 @@ export function isProviderFailure(error: unknown) {
   if (anyError instanceof EmptyReplyError) return true;
   const status = Number(anyError.status);
   if (
+    status === 401 ||
     status === 402 ||
+    status === 403 ||
     status === 404 ||
     status === 408 ||
     status === 413 ||
@@ -79,8 +83,10 @@ export function isProviderFailure(error: unknown) {
     status >= 500
   )
     return true;
-  return /\b(402|404|408|429|500|502|503|504)\b|overloaded|high demand|unavailable|quota|rate.?limit|resource.?exhausted|no endpoints|not found|is not supported|deprecated|insufficient credits|timed? ?out|timeout|fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|network|circuit|empty reply|Failed to parse stream|request too large|tokens per minute|context.?length|is unavailable: its provider|tool call validation failed|not in request.tools/i.test(
-    String(anyError.message || anyError.code || ""),
+  const combined =
+    `${String(anyError.message || "")} ${String(anyError.code || "")}`.trim();
+  return /\b(401|402|403|404|408|429|500|502|503|504)\b|overloaded|high demand|unavailable|quota|rate.?limit|resource.?exhausted|no endpoints|not found|is not supported|deprecated|insufficient credits|timed? ?out|timeout|fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|network|circuit|empty reply|Failed to parse stream|request too large|tokens per minute|context.?length|is unavailable: its provider|tool call validation failed|not in request.tools/i.test(
+    combined,
   );
 }
 
@@ -93,17 +99,23 @@ export function isProviderFailure(error: unknown) {
 export function nextReserve(
   failed: string,
   tried: Set<string>,
-  options: { needsVision?: boolean } = {},
+  options: { needsVision?: boolean; needsTools?: boolean } = {},
 ) {
   if (/dall-e|kling|imagen|veo|flux|leonardo|-image/i.test(failed)) return null;
   if (tried.size > MAX_RESERVES) return null;
+  const failedProviders = new Set<string>([providerOf(failed)]);
+  for (const m of tried) failedProviders.add(providerOf(m));
+  const eligible = (model: string) =>
+    model !== failed &&
+    !tried.has(model) &&
+    (!options.needsVision || seesImages(model)) &&
+    (!options.needsTools || usesTools(model));
   return (
     QUALITY.find(
-      (model) =>
-        model !== failed &&
-        !tried.has(model) &&
-        (!options.needsVision || seesImages(model)),
-    ) || null
+      (model) => eligible(model) && !failedProviders.has(providerOf(model)),
+    ) ||
+    QUALITY.find(eligible) ||
+    null
   );
 }
 

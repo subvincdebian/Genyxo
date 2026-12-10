@@ -14,7 +14,7 @@ import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 // Title and description target what people search for: free AI chat, and
 // Gemini / Claude / GPT / other models in one place.
 export const metadata: Metadata = {
-  title: SITE_TITLE,
+  title: { absolute: SITE_TITLE },
   description: SITE_DESCRIPTION,
   keywords: ["AI chat", "free AI chat", "all AI models in one place", "Gemini", "Claude", "GPT", "Llama", "Mistral", "Nemotron", "Qwen", "AI image generator", "AI voice chat", "Genyxo"],
   alternates: { canonical: "/" },

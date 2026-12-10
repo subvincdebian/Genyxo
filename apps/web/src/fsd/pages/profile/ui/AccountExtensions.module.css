@@ -152,7 +152,7 @@
 }
 .keyboardNote {
   display: block;
-  margin: 0 !important;
+  margin: 0;
   padding-bottom: 18px;
 }
 .recording {

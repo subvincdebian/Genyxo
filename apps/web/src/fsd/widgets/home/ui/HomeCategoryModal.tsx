@@ -12,6 +12,9 @@ export function HomeCategoryModal({
       {"\n        "}
       <div
         className="modal-content glass"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="categoryModalTitle"
         style={{ maxWidth: "450px", textAlign: "left" }}
       >
         {"\n            "}

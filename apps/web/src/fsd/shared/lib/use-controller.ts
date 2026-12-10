@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ControllerScope } from "./controller-scope";
+import { createLogger } from "./logger";
 import type { SyntheticEvent } from "react";
 
-export type Initializer = (scope: ControllerScope) => void;
+const logger = createLogger("use-controller");
+
+type Initializer = (scope: ControllerScope) => void;
 export type ControllerLoader = () => Promise<Initializer>;
 
 export function useController(loader: ControllerLoader) {
@@ -22,10 +25,9 @@ export function useController(loader: ControllerLoader) {
       })
       .catch((error) => {
         if (cancelled) return;
-        console.error(
-          "Page initialization failed",
-          error instanceof Error ? error.message : "Unknown error",
-        );
+        logger.error("Page initialization failed", {
+          error: error instanceof Error ? error.message : "Unknown error",
+        });
         const alert = document.createElement("div");
         alert.setAttribute("role", "alert");
         alert.textContent =

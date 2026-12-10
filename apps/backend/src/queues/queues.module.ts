@@ -22,7 +22,9 @@ import { MetricsModule } from "../metrics/metrics.module";
         const redisUrl = config.get<string>("REDIS_URL");
         const isTls =
           config.get<string>("REDIS_TLS") === "true" ||
-          config.get<string>("REDIS_SSL") === "true";
+          config.get<string>("REDIS_SSL") === "true" ||
+          Boolean(redisUrl?.startsWith("rediss://"));
+        const tlsConfig = isTls ? { rejectUnauthorized: true } : undefined;
 
         if (redisUrl) {
           return {
@@ -30,7 +32,7 @@ import { MetricsModule } from "../metrics/metrics.module";
               url: redisUrl,
               maxRetriesPerRequest: null,
               enableReadyCheck: false,
-              tls: isTls ? { rejectUnauthorized: false } : undefined,
+              tls: tlsConfig,
             },
           };
         }
@@ -57,7 +59,7 @@ import { MetricsModule } from "../metrics/metrics.module";
             password,
             maxRetriesPerRequest: null,
             enableReadyCheck: false,
-            tls: isTls ? { rejectUnauthorized: false } : undefined,
+            tls: tlsConfig,
           },
         };
       },

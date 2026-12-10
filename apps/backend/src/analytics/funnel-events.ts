@@ -3,7 +3,7 @@
  * labels) are counted; anything else is dropped. Counts are daily aggregates:
  * no user id, IP address, cookie or free text is stored.
  */
-export const FUNNEL_EVENTS = {
+const FUNNEL_EVENTS = {
   landing_view: [],
   story_chapter: ["model", "composer", "voice", "plugins"],
   demo_interact: [],

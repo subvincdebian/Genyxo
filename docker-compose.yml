@@ -15,7 +15,15 @@ services:
       - "443:443"
     volumes:
       - nginx_ssl:/etc/nginx/ssl
-      - nginx_logs:/var/log/nginx
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       app:
         condition: service_healthy
@@ -28,6 +36,7 @@ services:
         limits:
           cpus: "1.0"
           memory: 256M
+          pids: 256
     logging:
       driver: json-file
       options:
@@ -56,11 +65,16 @@ services:
         condition: service_healthy
     networks:
       - frontend_net
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     deploy:
       resources:
         limits:
           cpus: "1.5"
           memory: 512M
+          pids: 256
         reservations:
           cpus: "0.2"
           memory: 128M
@@ -92,7 +106,7 @@ services:
       - REDISHOST=redis
       - REDISPORT=6379
       - REDISPASSWORD=${REDISPASSWORD:?Set REDISPASSWORD in apps/backend/.env}
-      - ALLOWED_ORIGINS=https://genyxo.com,http://localhost,http://localhost:3000,http://localhost:3001
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://genyxo.com,https://www.genyxo.com}
       - SANDBOX_URL=http://sandbox:8080
       - BROWSER_URL=http://browser:8090
       - BROWSER_TOKEN=${BROWSER_TOKEN:?Set BROWSER_TOKEN in apps/backend/.env}
@@ -107,11 +121,16 @@ services:
       - backend_net
       - sandbox_net
       - browser_net
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     deploy:
       resources:
         limits:
           cpus: "2.0"
           memory: 1024M
+          pids: 512
         reservations:
           cpus: "0.25"
           memory: 256M
@@ -162,6 +181,7 @@ services:
     environment:
       - BROWSER_TOKEN=${BROWSER_TOKEN:?Set BROWSER_TOKEN in apps/backend/.env}
       - BROWSER_SESSIONS=6
+    read_only: true
     tmpfs:
       - /tmp:size=512m,mode=1777
     cap_drop:
@@ -177,12 +197,20 @@ services:
           cpus: "2.0"
           memory: 2G
           pids: 1024
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Explicit migration gate, invoked by production launchers before rollout.
   db-migrate:
     extends:
       service: app
     profiles: [tools]
+    depends_on:
+      mysql:
+        condition: service_healthy
     command: [node, dist/database/runner.js]
     restart: "no"
     deploy:
@@ -205,15 +233,25 @@ services:
       - --collation-server=utf8mb4_unicode_ci
       - --max_connections=300
       - --innodb_buffer_pool_size=512M
+      - --skip-name-resolve
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
       - backend_net
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER -p$$MYSQL_PASSWORD || exit 1",
+          'MYSQL_PWD="$$MYSQL_PASSWORD" mysqladmin ping -h 127.0.0.1 -u "$$MYSQL_USER" --silent || exit 1',
         ]
       interval: 10s
       timeout: 5s
@@ -223,7 +261,8 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 1024M
+          memory: 2048M
+          pids: 512
         reservations:
           cpus: "0.5"
           memory: 512M
@@ -242,16 +281,23 @@ services:
     restart: unless-stopped
     environment:
       REDISPASSWORD: ${REDISPASSWORD:?Set REDISPASSWORD in apps/backend/.env}
-    command: >
-      sh -c 'redis-server
-      --appendonly yes
-      --requirepass "$${REDISPASSWORD}"
-      --maxmemory 256mb
-      --maxmemory-policy noeviction'
+    command:
+      - sh
+      - -c
+      - |
+        printf 'appendonly yes\nrequirepass %s\nmaxmemory 256mb\nmaxmemory-policy noeviction\n' "$$REDISPASSWORD" | exec redis-server -
     volumes:
       - redis_data:/data
     networks:
       - backend_net
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test:
         [
@@ -267,6 +313,7 @@ services:
         limits:
           cpus: "1.0"
           memory: 512M
+          pids: 256
         reservations:
           cpus: "0.1"
           memory: 64M
@@ -300,6 +347,4 @@ volumes:
   redis_data:
     driver: local
   nginx_ssl:
-    driver: local
-  nginx_logs:
     driver: local

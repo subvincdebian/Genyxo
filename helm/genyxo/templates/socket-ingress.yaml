@@ -14,8 +14,18 @@ metadata:
   name: {{ include "genyxo.fullname" . }}-socket-ingress
   labels:
     {{- include "genyxo.labels" . | nindent 4 }}
+  {{- $socketAnnotations := omit .Values.ingress.annotations "cert-manager.io/cluster-issuer" "cert-manager.io/issuer" "nginx.ingress.kubernetes.io/proxy-read-timeout" "nginx.ingress.kubernetes.io/proxy-send-timeout" "nginx.ingress.kubernetes.io/limit-rps" "nginx.ingress.kubernetes.io/limit-burst-multiplier" "nginx.ingress.kubernetes.io/limit-connections" "nginx.ingress.kubernetes.io/session-cookie-secure" "nginx.ingress.kubernetes.io/session-cookie-samesite" }}
+  {{- with $socketAnnotations }}
   annotations:
-    {{- omit .Values.ingress.annotations "cert-manager.io/cluster-issuer" "cert-manager.io/issuer" | toYaml | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "86400"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "86400"
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "4"
+    nginx.ingress.kubernetes.io/limit-connections: "30"
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
+  {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   {{- with .Values.ingress.tls }}

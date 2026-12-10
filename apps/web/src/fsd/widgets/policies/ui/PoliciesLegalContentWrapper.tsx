@@ -9,6 +9,7 @@ export function PoliciesLegalContentWrapper({
 }) {
   return (
     <div className="legal-content-wrapper">
+      <h1 className="sr-only">{"Policies & Legal Hub"}</h1>
       {"\n    "}
       <div id="review" className="tab-content active">
         {"\n        "}

@@ -229,16 +229,16 @@
   background: var(--wp-soft);
 }
 .wp-material-open {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   text-align: left;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   width: 100%;
-  gap: 0 !important;
+  gap: 0;
 }
 .wp-material-preview {
   height: 188px;
@@ -301,8 +301,8 @@
   color: #bcebcf;
 }
 .wp-list .wp-material-open {
-  flex-direction: row !important;
-  align-items: center !important;
+  flex-direction: row;
+  align-items: center;
 }
 .wp-list .wp-material-preview {
   height: 74px;
@@ -341,10 +341,10 @@
 .wp-folder-open {
   flex: 1;
   min-width: 0;
-  justify-content: flex-start !important;
-  background: transparent !important;
-  border: 0 !important;
-  gap: 14px !important;
+  justify-content: flex-start;
+  background: transparent;
+  border: 0;
+  gap: 14px;
   text-align: left;
 }
 .wp-folder-open span {
@@ -424,7 +424,7 @@
   height: 270px;
 }
 .wp-load-more {
-  display: flex !important;
+  display: flex;
   margin: 28px auto 0;
 }
 .wp-form {
@@ -464,8 +464,8 @@
   padding-top: 13px;
 }
 .wp-danger {
-  color: #ffb9ac !important;
-  background: rgba(222, 109, 91, 0.1) !important;
+  color: #ffb9ac;
+  background: rgba(222, 109, 91, 0.1);
 }
 .wp-confirm {
   line-height: 1.65;
@@ -732,7 +732,7 @@
   font-size: 12px;
 }
 .wp-sr {
-  position: absolute !important;
+  position: absolute;
   width: 1px;
   height: 1px;
   padding: 0;
@@ -768,7 +768,7 @@
   color: #9e3528;
 }
 [data-theme="light"] .wp-danger {
-  color: #a73827 !important;
+  color: #a73827;
 }
 @keyframes wp-pulse {
   50% {
@@ -903,6 +903,6 @@
 /* The search pill shows the focus ring; the input inside must not draw a second one. */
 .wp-search input:focus,
 .wp-search input:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+  outline: none;
+  box-shadow: none;
 }

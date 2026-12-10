@@ -27,7 +27,7 @@
 [data-theme="light"] .gx-map { background: #f4f2ed; }
 .gx-map-canvas { position: absolute; inset: 0; }
 .gx-map-loading { position: absolute; inset: 0; z-index: 1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .06) 50%, transparent 70%) 0 0 / 200% 100%; animation: gx-shimmer 1.4s linear infinite; pointer-events: none; }
-.gx-map .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255, 255, 255, .55) !important; border-radius: 8px !important; }
+.gx-map .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255, 255, 255, .55); border-radius: 8px; }
 .gx-map .maplibregl-ctrl-bottom-right { right: 6px; bottom: 6px; }
 
 .gx-map-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; flex-direction: column; gap: 10px; }
@@ -39,7 +39,7 @@
 .gx-map-compass, .gx-map-locate { border-radius: 12px; }
 .gx-map-compass { animation: gx-map-pop 260ms var(--gx-spring) both; }
 .gx-map-compass svg { transition: transform 120ms linear; }
-.gx-map-locate { color: #0a84ff !important; }
+.gx-map-locate { color: #0a84ff; }
 
 /* You: the blue dot with a breathing halo. */
 /* Marker roots stay as MapLibre positions them (absolute); only their insides are styled. */
@@ -54,7 +54,7 @@
 .gx-map-pin-label { max-width: 140px; margin-top: 8px; overflow: hidden; color: #fff; font: 600 11.5px/1.2 var(--gx-font); text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, .8); opacity: .92; transition: transform 200ms var(--gx-spring); }
 [data-theme="light"] .gx-map-pin-label { color: #1d1d1f; text-shadow: 0 0 3px #fff, 0 0 6px #fff; }
 .gx-map-pin:hover .gx-map-pin-head { transform: scale(1.12); }
-.gx-map-pin.is-selected { z-index: 2 !important; }
+.gx-map-pin.is-selected { z-index: 2; }
 .gx-map-pin.is-selected .gx-map-pin-head { transform: scale(1.32); }
 .gx-map-pin.is-selected .gx-map-pin-label { transform: translateY(6px); font-weight: 700; }
 .gx-map-pin:focus-visible .gx-map-pin-head { outline: 2px solid #0a84ff; outline-offset: 3px; }
@@ -91,7 +91,7 @@
 /* ---------- Maps page ---------- */
 :root[data-gx-route="maps"] .workspace-chat-app #chatContainer:has(> #welcomeScreen:not(.hidden)) .gx-welcome-orb,
 :root[data-gx-route="maps"] .workspace-chat-app #chatContainer:has(> #welcomeScreen:not(.hidden)) .welcome-text,
-:root[data-gx-route="maps"] .workspace-chat-app #chatContainer:has(> #welcomeScreen:not(.hidden)) .welcome-subtext { display: none !important; }
+:root[data-gx-route="maps"] .workspace-chat-app #chatContainer:has(> #welcomeScreen:not(.hidden)) .welcome-subtext { display: none; }
 :root[data-gx-route="maps"] #chatContainer:has(> #welcomeScreen:not(.hidden)) { justify-content: flex-start; padding-top: clamp(28px, 7vh, 72px); overflow-y: auto; }
 #chatContainer:not(:has(> #welcomeScreen:not(.hidden))) > .gx-maps-head,
 #chatContainer:not(:has(> #welcomeScreen:not(.hidden))) > .gx-maps-stage,
@@ -113,7 +113,7 @@
 .gx-maps-cta:hover { transform: translateY(-1px); box-shadow: 0 10px 26px -10px rgba(255, 255, 255, .45); }
 .gx-maps-cta:active { transform: scale(.96); }
 .gx-maps-cta:disabled { opacity: .7; cursor: progress; }
-.gx-maps-blocked { color: #ffb4a6 !important; }
+.gx-maps-blocked { color: #ffb4a6; }
 
 .gx-maps-map { position: relative; height: clamp(280px, 48vh, 480px); overflow: hidden; border: 1px solid var(--gx-border); border-radius: 28px; box-shadow: 0 30px 80px -40px rgba(0, 0, 0, .8); animation: gx-maps-open 760ms cubic-bezier(.22, 1, .36, 1) both; }
 .gx-maps-map > .gx-map { position: absolute; inset: 0; }
@@ -128,10 +128,10 @@
 /* ---------- Map answers ---------- */
 .gx-map-card-slot { margin: 12px 0; }
 /* Inside an answer, the chat's own list and paragraph styles must not reach the card. */
-.gx-mapcard ul, .gx-mapcard li { margin: 0 !important; padding: 0 !important; list-style: none !important; }
+.gx-mapcard ul, .gx-mapcard li { margin: 0; padding: 0; list-style: none; }
 .gx-mapcard li::marker { content: none; }
-.gx-mapcard p { margin: 0 0 3px !important; line-height: 1.4 !important; }
-.gx-mapcard a { text-decoration: none !important; }
+.gx-mapcard p { margin: 0 0 3px; line-height: 1.4; }
+.gx-mapcard a { text-decoration: none; }
 .gx-mapcard { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--gx-border); border-radius: 24px; background: var(--gx-surface); animation: gx-maps-card-in 620ms cubic-bezier(.22, 1, .36, 1) both; }
 .gx-mapcard > .gx-map { height: 300px; }
 .gx-mapcard.is-wide { height: 440px; }
@@ -205,7 +205,7 @@
 @keyframes gx-map-star { 40% { transform: scale(1.35) rotate(-12deg); } }
 
 /* ---------- Turn-by-turn navigation ---------- */
-.gx-nav { position: fixed; inset: 0; z-index: 2000; background: #111; animation: gx-nav-in 520ms cubic-bezier(.22, 1, .36, 1) both; }
+.gx-nav { position: fixed; inset: 0; z-index: var(--z-modal); background: #111; animation: gx-nav-in 520ms cubic-bezier(.22, 1, .36, 1) both; }
 .gx-nav > .gx-map { position: absolute; inset: 0; border-radius: 0; }
 .gx-nav .gx-map-controls { top: auto; bottom: 120px; }
 .gx-nav-top { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: min(560px, calc(100% - 24px)); transform: translateX(-50%); }

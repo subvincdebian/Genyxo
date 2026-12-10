@@ -11,13 +11,14 @@ backend:
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-backend
     pullPolicy: IfNotPresent
-    tag: "latest"
+    tag: "sha-0000000"
+    digest: ""
   service:
     type: ClusterIP
     port: 3000
   resources:
     requests:
-      cpu: 250m
+      cpu: 500m
       memory: 384Mi
     limits:
       cpu: 1500m
@@ -41,15 +42,19 @@ backend:
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: topology.kubernetes.io/zone
-      whenUnsatisfiable: DoNotSchedule
+      whenUnsatisfiable: ScheduleAnyway
       labelSelector:
         matchLabels:
+          app.kubernetes.io/name: genyxo
+          app.kubernetes.io/instance: genyxo
           app.kubernetes.io/component: backend
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: ScheduleAnyway
       labelSelector:
         matchLabels:
+          app.kubernetes.io/name: genyxo
+          app.kubernetes.io/instance: genyxo
           app.kubernetes.io/component: backend
 
 frontend:
@@ -57,13 +62,14 @@ frontend:
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-frontend
     pullPolicy: IfNotPresent
-    tag: "latest"
+    tag: "sha-0000000"
+    digest: ""
   service:
     type: ClusterIP
     port: 3001
   resources:
     requests:
-      cpu: 150m
+      cpu: 300m
       memory: 256Mi
     limits:
       cpu: 800m
@@ -80,15 +86,19 @@ frontend:
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: topology.kubernetes.io/zone
-      whenUnsatisfiable: DoNotSchedule
+      whenUnsatisfiable: ScheduleAnyway
       labelSelector:
         matchLabels:
+          app.kubernetes.io/name: genyxo
+          app.kubernetes.io/instance: genyxo
           app.kubernetes.io/component: frontend
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: ScheduleAnyway
       labelSelector:
         matchLabels:
+          app.kubernetes.io/name: genyxo
+          app.kubernetes.io/instance: genyxo
           app.kubernetes.io/component: frontend
 
 ingress:
@@ -97,28 +107,27 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "86400"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "86400"
-    nginx.ingress.kubernetes.io/websocket-services: "genyxo-backend-svc"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/hsts: "true"
+    nginx.ingress.kubernetes.io/hsts-max-age: "31536000"
+    nginx.ingress.kubernetes.io/hsts-include-subdomains: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "32m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
     nginx.ingress.kubernetes.io/affinity: "cookie"
     nginx.ingress.kubernetes.io/affinity-mode: "persistent"
     nginx.ingress.kubernetes.io/session-cookie-name: "GENYXO_SID"
     nginx.ingress.kubernetes.io/session-cookie-path: "/socket.io"
     nginx.ingress.kubernetes.io/session-cookie-max-age: "86400"
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
     nginx.ingress.kubernetes.io/limit-rps: "50"
-    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
     nginx.ingress.kubernetes.io/enable-brotli: "true"
   hosts:
     - host: genyxo.com
       paths:
         - path: /chat/webhook/video
-          pathType: Exact
-          service: backend
-        - path: /docs-json
-          pathType: Exact
-          service: backend
-        - path: /docs-yaml
           pathType: Exact
           service: backend
         - path: /socket.io
@@ -131,12 +140,6 @@ ingress:
           pathType: Prefix
           service: backend
         - path: /health
-          pathType: Prefix
-          service: backend
-        - path: /docs
-          pathType: Prefix
-          service: backend
-        - path: /metrics
           pathType: Prefix
           service: backend
         - path: /
@@ -147,12 +150,6 @@ ingress:
         - path: /chat/webhook/video
           pathType: Exact
           service: backend
-        - path: /docs-json
-          pathType: Exact
-          service: backend
-        - path: /docs-yaml
-          pathType: Exact
-          service: backend
         - path: /socket.io
           pathType: Prefix
           service: backend
@@ -165,18 +162,12 @@ ingress:
         - path: /health
           pathType: Prefix
           service: backend
-        - path: /docs
-          pathType: Prefix
-          service: backend
-        - path: /metrics
-          pathType: Prefix
-          service: backend
         - path: /
           pathType: Prefix
           service: frontend
 
   tls:
-    - secretName: genyxo-tls-prod
+    - secretName: genyxo-tls-secret
       hosts:
         - genyxo.com
         - www.genyxo.com

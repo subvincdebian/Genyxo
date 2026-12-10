@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { LANGUAGE_NAMES, LANGUAGES, useLanguage } from "@/shared/i18n";
@@ -41,7 +42,7 @@ export function HomeFooter({}: {
     <footer className="footer gx-footer">
       <div className="gx-footer-top">
         <div className="gx-footer-identity">
-          <a className="gx-footer-brand" href="#home" aria-label="Genyxo"><img src="/images/logo.svg" width="42" height="42" alt="" /><strong>Genyxo</strong></a>
+          <a className="gx-footer-brand" href="#home" aria-label="Genyxo"><SafeImage src="/images/logo.svg" width="42" height="42" alt="" /><strong>Genyxo</strong></a>
           <p>{t("landing.footer_description")}</p>
           <label className="gx-footer-language">
             <span>{t("menu.language")}</span>

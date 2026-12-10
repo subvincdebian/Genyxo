@@ -10,7 +10,12 @@ export function ChatCustomModal({
   return (
     <div id="customModal" className="modal-overlay" style={{ display: "none" }}>
       {"\n        "}
-      <div className="modal-content">
+      <div
+        className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modalTitle"
+      >
         {"\n            "}
         <h3 id="modalTitle" style={{ marginTop: "0", color: "#fff" }}>
           {"Confirm:"}

@@ -22,7 +22,7 @@ case "$ACTION" in
         echo "==> Starting Genyxo Production Stack..."
         "${COMPOSE[@]}" config --quiet
         "${COMPOSE[@]}" build
-        "${COMPOSE[@]}" up -d mysql redis
+        "${COMPOSE[@]}" up -d --wait mysql redis
         "${COMPOSE[@]}" run --rm db-migrate
         "${COMPOSE[@]}" up -d --wait
         "${COMPOSE[@]}" ps

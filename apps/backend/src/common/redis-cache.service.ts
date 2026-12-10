@@ -2,6 +2,10 @@ import { Injectable, Logger } from "@nestjs/common";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 import Redis from "ioredis";
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 @Injectable()
 export class RedisCacheService {
   private readonly logger = new Logger(RedisCacheService.name);
@@ -11,7 +15,7 @@ export class RedisCacheService {
     this.redis = this.redisService.getOrThrow();
   }
 
-  async get<T = any>(key: string): Promise<T | null> {
+  async get<T = unknown>(key: string): Promise<T | null> {
     try {
       const data = await this.redis.get(key);
       if (!data) return null;
@@ -20,13 +24,15 @@ export class RedisCacheService {
       } catch {
         return data as unknown as T;
       }
-    } catch (err: any) {
-      this.logger.warn(`Redis GET error for key "${key}": ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Redis GET error for key "${key}": ${errorMessage(err)}`,
+      );
       return null;
     }
   }
 
-  async mget<T = any>(keys: string[]): Promise<(T | null)[]> {
+  async mget<T = unknown>(keys: string[]): Promise<(T | null)[]> {
     if (!keys || keys.length === 0) return [];
     try {
       const results = await this.redis.mget(...keys);
@@ -38,13 +44,17 @@ export class RedisCacheService {
           return data as unknown as T;
         }
       });
-    } catch (err: any) {
-      this.logger.warn(`Redis MGET error: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Redis MGET error: ${errorMessage(err)}`);
       return keys.map(() => null);
     }
   }
 
-  async set(key: string, value: any, ttlSeconds: number = 3600): Promise<void> {
+  async set(
+    key: string,
+    value: unknown,
+    ttlSeconds: number = 3600,
+  ): Promise<void> {
     try {
       const serialized =
         typeof value === "string" ? value : JSON.stringify(value);
@@ -53,8 +63,10 @@ export class RedisCacheService {
       } else {
         await this.redis.set(key, serialized);
       }
-    } catch (err: any) {
-      this.logger.warn(`Redis SET error for key "${key}": ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Redis SET error for key "${key}": ${errorMessage(err)}`,
+      );
     }
   }
 
@@ -63,9 +75,9 @@ export class RedisCacheService {
       if (keys.length > 0) {
         await this.redis.del(...keys);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Redis DEL error for keys "${keys.join(", ")}": ${err.message}`,
+        `Redis DEL error for keys "${keys.join(", ")}": ${errorMessage(err)}`,
       );
     }
   }
@@ -74,9 +86,9 @@ export class RedisCacheService {
     try {
       const res = await this.redis.get(`user_balance:${userId}`);
       return res ? parseFloat(res) : null;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Redis getBalance error for user ${userId}: ${err.message}`,
+        `Redis getBalance error for user ${userId}: ${errorMessage(err)}`,
       );
       return null;
     }
@@ -90,9 +102,9 @@ export class RedisCacheService {
         "EX",
         3600,
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Redis setBalance error for user ${userId}: ${err.message}`,
+        `Redis setBalance error for user ${userId}: ${errorMessage(err)}`,
       );
     }
   }
@@ -105,9 +117,9 @@ export class RedisCacheService {
         `user_auth:${userId}`,
         `affiliate_stats:${userId}`,
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Redis invalidate error for user ${userId}: ${err.message}`,
+        `Redis invalidate error for user ${userId}: ${errorMessage(err)}`,
       );
     }
   }

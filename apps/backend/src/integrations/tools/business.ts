@@ -1,3 +1,4 @@
+import { createHmac } from "crypto";
 import { shopDomain } from "./raw-api";
 import {
   int,
@@ -100,9 +101,24 @@ const ATLAS = "https://cloud.mongodb.com/api/atlas/v2";
 const atlasHeaders = { Accept: "application/vnd.atlas.2023-02-01+json" };
 const tokens = new Map<string, { value: string; expires: number }>();
 
+export function atlasTokenCacheKey(
+  credentials: Record<string, string>,
+  userId?: number,
+): string {
+  const secret = process.env.JWT_SECRET || "atlas-token-cache";
+  return createHmac("sha256", secret)
+    .update(
+      `${userId ?? ""}:${credentials.clientId || ""}:${credentials.clientSecret || ""}`,
+    )
+    .digest("hex");
+}
+
 /** Exchanges the service account's client credentials for a one-hour token. */
-export async function atlasToken(credentials: Record<string, string>) {
-  const key = credentials.clientId;
+export async function atlasToken(
+  credentials: Record<string, string>,
+  userId?: number,
+) {
+  const key = atlasTokenCacheKey(credentials, userId);
   const cached = tokens.get(key);
   if (cached && cached.expires > Date.now() + 60_000) return cached.value;
   const response = await fetch("https://cloud.mongodb.com/api/oauth/token", {

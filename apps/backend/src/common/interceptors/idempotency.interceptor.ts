@@ -5,8 +5,10 @@ import {
   CallHandler,
   BadRequestException,
   ConflictException,
+  UnauthorizedException,
   Logger,
 } from "@nestjs/common";
+import { createHash } from "crypto";
 import { Reflector } from "@nestjs/core";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 import { Observable, of, throwError } from "rxjs";
@@ -18,10 +20,31 @@ import {
 
 interface IdempotentRecord {
   status: "IN_FLIGHT" | "COMPLETED";
+  requestHash?: string;
   statusCode?: number;
-  body?: any;
+  body?: unknown;
   createdAt?: number;
   completedAt?: number;
+}
+
+interface HttpRequestLike {
+  headers?: Record<string, string | string[] | undefined>;
+  user?: { id?: number | string; sub?: number | string };
+  method?: string;
+  url?: string;
+  body?: unknown;
+  query?: unknown;
+  res?: { statusCode?: number };
+}
+
+interface HttpReplyLike {
+  statusCode?: number;
+  header?: (name: string, value: string) => unknown;
+  status?: (code?: number) => unknown;
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 @Injectable()
@@ -36,7 +59,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
   async intercept(
     context: ExecutionContext,
     next: CallHandler,
-  ): Promise<Observable<any>> {
+  ): Promise<Observable<unknown>> {
     const options = this.reflector.getAllAndOverride<
       IdempotentOptions | undefined
     >(IDEMPOTENT_KEY, [context.getHandler(), context.getClass()]);
@@ -46,8 +69,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     const http = context.switchToHttp();
-    const req = http.getRequest<any>();
-    const reply = http.getResponse<any>();
+    const req = http.getRequest<HttpRequestLike>();
+    const reply = http.getResponse<HttpReplyLike>();
 
     const headerName = options.headerName || "idempotency-key";
     const rawHeader = req.headers?.[headerName];
@@ -73,9 +96,23 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     const sanitizedKey = idempotencyKey.trim();
-    const userId = req.user?.id ? String(req.user.id) : "anon";
+    const rawUserId = req.user?.id ?? req.user?.sub;
+    if (rawUserId === undefined || rawUserId === null || rawUserId === "") {
+      throw new UnauthorizedException(
+        "Authenticated user is required for idempotent operations.",
+      );
+    }
+    const userId = String(rawUserId);
     const method = (req.method || "POST").toUpperCase();
     const route = req.url ? req.url.split("?")[0] : "/";
+    const requestHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          body: req.body ?? null,
+          query: (req as { query?: unknown }).query ?? null,
+        }),
+      )
+      .digest("hex");
     const redisKey = `idempotency:${userId}:${method}:${route}:${sanitizedKey}`;
 
     const client = this.redisService.getOrThrow();
@@ -85,6 +122,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
       const existing = await client.get(redisKey);
       if (existing) {
         const record = JSON.parse(existing) as IdempotentRecord;
+        if (record.requestHash && record.requestHash !== requestHash) {
+          throw new ConflictException(
+            "Idempotency-Key was already used with different request payload or query parameters.",
+          );
+        }
         if (record.status === "IN_FLIGHT") {
           throw new ConflictException(
             "A request with this Idempotency-Key is currently being processed. Please retry shortly.",
@@ -105,18 +147,19 @@ export class IdempotencyInterceptor implements NestInterceptor {
           return of(record.body);
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ConflictException) {
         throw err;
       }
       this.logger.warn(
-        `Idempotency cache lookup error for key "${redisKey}": ${err.message}`,
+        `Idempotency cache lookup error for key "${redisKey}": ${errorMessage(err)}`,
       );
     }
 
     // 2. Acquire atomic lock
     const inFlightPayload: IdempotentRecord = {
       status: "IN_FLIGHT",
+      requestHash,
       createdAt: Date.now(),
     };
 
@@ -129,9 +172,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
         120,
         "NX",
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(
-        `Failed to acquire idempotency lock for "${redisKey}": ${err.message}`,
+        `Failed to acquire idempotency lock for "${redisKey}": ${errorMessage(err)}`,
       );
       // Fail-open or continue if Redis is degraded
       return next.handle();
@@ -157,6 +200,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
               200;
             const completedRecord: IdempotentRecord = {
               status: "COMPLETED",
+              requestHash,
               statusCode: typeof statusCode === "number" ? statusCode : 200,
               body: responseBody,
               completedAt: Date.now(),
@@ -167,9 +211,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
               "EX",
               ttl,
             );
-          } catch (cacheErr: any) {
+          } catch (cacheErr: unknown) {
             this.logger.warn(
-              `Failed to store completed idempotent response for "${redisKey}": ${cacheErr.message}`,
+              `Failed to store completed idempotent response for "${redisKey}": ${errorMessage(cacheErr)}`,
             );
           }
         })();
@@ -178,9 +222,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
         void (async () => {
           try {
             await client.del(redisKey);
-          } catch (delErr: any) {
+          } catch (delErr: unknown) {
             this.logger.warn(
-              `Failed to release in-flight lock for "${redisKey}": ${delErr.message}`,
+              `Failed to release in-flight lock for "${redisKey}": ${errorMessage(delErr)}`,
             );
           }
         })();

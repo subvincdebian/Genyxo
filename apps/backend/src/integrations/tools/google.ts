@@ -286,20 +286,33 @@ export const driveTools: IntegrationTool[] = [
       },
       ["name", "content"],
     ),
-    preview: (args) => ({
-      title: "Upload to Google Drive",
-      fields: [{ label: "File", value: need(args, "name", 300) }],
-      body: need(args, "content", 1_000_000),
-    }),
+    preview: (args) => {
+      const rawMime = str(args, "mimeType", { max: 100 }) || "text/plain";
+      const safeMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(rawMime)
+        ? rawMime
+        : "text/plain";
+      return {
+        title: "Upload to Google Drive",
+        fields: [
+          { label: "File", value: need(args, "name", 300) },
+          { label: "MIME type", value: safeMime },
+        ],
+        body: need(args, "content", 1_000_000),
+      };
+    },
     run: async (ctx, args) => {
-      const boundary = `gx${Date.now().toString(36)}`;
+      const rawMime = str(args, "mimeType", { max: 100 }) || "text/plain";
+      const safeMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(rawMime)
+        ? rawMime
+        : "text/plain";
+      const boundary = `gx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
       const body = [
         `--${boundary}`,
         "Content-Type: application/json; charset=UTF-8",
         "",
         JSON.stringify({ name: need(args, "name", 300) }),
         `--${boundary}`,
-        `Content-Type: ${str(args, "mimeType", { max: 100 }) || "text/plain"}; charset=UTF-8`,
+        `Content-Type: ${safeMime}; charset=UTF-8`,
         "",
         need(args, "content", 1_000_000),
         `--${boundary}--`,

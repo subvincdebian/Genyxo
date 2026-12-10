@@ -1,11 +1,19 @@
-import { Injectable, NotFoundException, Logger } from "@nestjs/common";
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  Optional,
+  Logger,
+} from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { Not, Repository } from "typeorm";
 import { SupportTicket, TicketStatus, TicketPriority } from "./support.entity";
 import { PaginationQueryDto } from "../common/dto/pagination-query.dto";
 import { NotificationType } from "../notifications/notification.entity";
 import { NotificationsService } from "../notifications/notifications.service";
 import { EmailService } from "../email/email.service";
+import { AuditService } from "../audit/audit.service";
+import { AuditAction } from "../audit/entities/audit-log.entity";
 
 @Injectable()
 export class SupportService {
@@ -16,6 +24,7 @@ export class SupportService {
     private ticketRepo: Repository<SupportTicket>,
     private notificationsService: NotificationsService,
     private emailService: EmailService,
+    @Optional() private auditService?: AuditService,
   ) {}
 
   async create(
@@ -94,7 +103,12 @@ export class SupportService {
     };
   }
 
-  async resolveTicket(ticketId: number, response: string) {
+  async resolveTicket(
+    ticketId: number,
+    response: string,
+    actorId?: number,
+    auditMeta?: { ipAddress?: string | null; userAgent?: string | null },
+  ) {
     const ticket = await this.ticketRepo.findOne({
       where: { id: ticketId },
       relations: {
@@ -120,15 +134,25 @@ export class SupportService {
       throw new NotFoundException(`Ticket with ID ${ticketId} not found`);
     }
 
+    const updateResult = await this.ticketRepo.update(
+      { id: ticketId, status: Not(TicketStatus.CLOSED) },
+      {
+        adminResponse: response,
+        status: TicketStatus.CLOSED,
+      },
+    );
+
+    if (!updateResult.affected) {
+      throw new ConflictException(
+        `Ticket with ID ${ticketId} is already resolved`,
+      );
+    }
+
     ticket.adminResponse = response;
     ticket.status = TicketStatus.CLOSED;
 
-    await Promise.all([
-      this.ticketRepo.update(ticketId, {
-        adminResponse: response,
-        status: TicketStatus.CLOSED,
-      }),
-      this.notificationsService.notify(ticket.user.id, {
+    try {
+      await this.notificationsService.notify(ticket.user.id, {
         category: "support",
         title: "Support replied",
         message: `Our team replied to your request "${ticket.subject}".`,
@@ -136,8 +160,12 @@ export class SupportService {
         link: "/support",
         // The reply email below carries the full answer.
         email: false,
-      }),
-    ]);
+      });
+    } catch (err: any) {
+      this.logger.warn(
+        `Failed to send support notification for ticket ${ticketId}: ${err?.message}`,
+      );
+    }
 
     if (
       ticket.user.email &&
@@ -152,6 +180,17 @@ export class SupportService {
         )
         .catch(() => this.logger.error("Failed to send support reply email"));
     }
+
+    await this.auditService?.record({
+      action: AuditAction.TICKET_RESOLVED,
+      actorId: actorId ?? null,
+      userId: ticket.user.id,
+      resource: "support_tickets",
+      resourceId: String(ticketId),
+      newValues: { status: TicketStatus.CLOSED },
+      ipAddress: auditMeta?.ipAddress ?? null,
+      userAgent: auditMeta?.userAgent ?? null,
+    });
 
     return ticket;
   }

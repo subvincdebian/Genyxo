@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/shared/config/site";
+
 const hopByHopHeaders = [
   "connection",
   "keep-alive",
@@ -8,6 +10,64 @@ const hopByHopHeaders = [
   "transfer-encoding",
   "upgrade",
 ];
+
+const untrustedProxyHeaders = [
+  "x-forwarded-for",
+  "x-real-ip",
+  "x-forwarded-proto",
+  "x-forwarded-host",
+  "forwarded",
+  "x-original-url",
+  "x-rewrite-url",
+];
+
+const blockedPrefixes = [
+  "/health",
+  "/metrics",
+  "/payment/webhook",
+  "/chat/webhook/video",
+];
+
+const MAX_CONTENT_LENGTH = 50 * 1024 * 1024; // 50 MB
+const UPSTREAM_TIMEOUT_MS = 30_000;
+
+const allowedHosts = (() => {
+  const hosts = new Set<string>();
+  try {
+    const siteHost = new URL(SITE_URL).host.toLowerCase();
+    hosts.add(siteHost);
+    if (!siteHost.startsWith("www.")) hosts.add(`www.${siteHost}`);
+  } catch {
+    // ignore invalid SITE_URL
+  }
+  if (process.env.VERCEL_URL) {
+    hosts.add(process.env.VERCEL_URL.toLowerCase());
+  }
+  return hosts;
+})();
+
+function isAllowedHost(host: string | null): host is string {
+  if (!host) return false;
+  const normalized = host.trim().toLowerCase();
+  if (allowedHosts.has(normalized)) return true;
+  if (process.env.NODE_ENV !== "production") {
+    return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalized);
+  }
+  return false;
+}
+
+function isBlockedPath(path: string): boolean {
+  const normalized = path.toLowerCase();
+  return blockedPrefixes.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+}
+
+function isStreamingRequest(request: Request, path: string): boolean {
+  const accept = request.headers.get("accept") || "";
+  if (accept.includes("text/event-stream")) return true;
+  return /\/(stream|sse|events)(\/|$)/i.test(path);
+}
 
 function forwardedHeaders(original: Headers): Headers {
   const headers = new Headers(original);
@@ -21,28 +81,51 @@ function forwardedHeaders(original: Headers): Headers {
 /** Same-origin HTTP bridge; BACKEND_URL is read at runtime, never in the browser. */
 export async function proxyBackendRequest(request: Request): Promise<Response> {
   try {
+    const contentLengthHeader = request.headers.get("content-length");
+    if (contentLengthHeader) {
+      const length = Number(contentLengthHeader);
+      if (!Number.isFinite(length) || length < 0 || length > MAX_CONTENT_LENGTH) {
+        return Response.json({ message: "Payload too large" }, { status: 413 });
+      }
+    }
+
     const incoming = new URL(request.url);
     const target = new URL(process.env.BACKEND_URL || "http://127.0.0.1:3000");
-    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) {
+    if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
       throw new Error("Invalid backend origin");
     }
     const path = incoming.pathname.replace(/^\/api(?=\/|$)/, "") || "/";
+    if (isBlockedPath(path)) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
+
     // Assign pathname rather than resolving a user-controlled //host URL.
     target.pathname = target.pathname.replace(/\/$/, "") + path;
     target.search = incoming.search;
     target.hash = "";
+
     const headers = forwardedHeaders(request.headers);
     headers.delete("host");
     headers.delete("content-length");
-    // The Host header is what the browser used (request.url may be normalized).
-    headers.set("x-forwarded-host", request.headers.get("host") || incoming.host);
+    for (const name of untrustedProxyHeaders) {
+      headers.delete(name);
+    }
+
+    const candidateHost = request.headers.get("host") || incoming.host;
+    if (isAllowedHost(candidateHost)) {
+      headers.set("x-forwarded-host", candidateHost);
+    }
+
+    const signal = isStreamingRequest(request, path)
+      ? request.signal
+      : AbortSignal.any([request.signal, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)]);
 
     const options: RequestInit & { duplex: "half" } = {
       method: request.method,
       headers,
       body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
       duplex: "half",
-      signal: request.signal,
+      signal,
       redirect: "manual",
       cache: "no-store",
     };
@@ -51,7 +134,8 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
     // fetch decodes compressed upstream responses, including streamed ones.
     responseHeaders.delete("content-encoding");
     responseHeaders.delete("content-length");
-    return new Response(upstream.body, {
+    const noBody = upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
+    return new Response(noBody ? null : upstream.body, {
       status: upstream.status,
       headers: responseHeaders,
     });

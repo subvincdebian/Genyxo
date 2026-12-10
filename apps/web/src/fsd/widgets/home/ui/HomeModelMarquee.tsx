@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 
 import { useLanguage } from "@/shared/i18n";
 
@@ -18,7 +19,7 @@ export function HomeModelMarquee() {
       <div className="gx-model-marquee-track">
         {[0, 1].map(copy => <div className="gx-model-marquee-set" key={copy} aria-hidden={copy === 1}>
           {families.map(family => <span className="gx-model-family" key={`${copy}-${family.model}`}>
-            <img src={family.icon} alt="" width="27" height="27" />
+            <SafeImage src={family.icon} alt="" width="27" height="27" />
             <span>{family.name}</span>
           </span>)}
         </div>)}

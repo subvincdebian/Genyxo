@@ -10,11 +10,8 @@ paths = [
   '''^apps/backend/\.env\.example$''',
   '''^apps/web/\.env\.example$''',
   '''^k8s/02-secret\.example\.yaml$''',
-  '''^helm/genyxo/values\.yaml$''',
-  '''\.spec\.ts$''',
-  '''test/''',
-  '''package-lock\.json$''',
-  '''apps/web/package-lock\.json$'''
+  '''(^|/)test/''',
+  '''(^|/)package-lock\.json$'''
 ]
 regexes = [
   '''replace_with_''',

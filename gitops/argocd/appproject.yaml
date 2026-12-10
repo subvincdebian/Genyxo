@@ -12,8 +12,6 @@ spec:
   description: "Enterprise Production & Staging project for Genyxo Platform"
   sourceRepos:
     - "https://github.com/subvincdebian/Genyxo.git"
-    - "https://github.com/subvincdebian/Genyxo.git"
-    - "https://github.com/subvincdebian/Genyxo.git"
   destinations:
     - namespace: "genyxo"
       server: "https://kubernetes.default.svc"
@@ -22,48 +20,72 @@ spec:
     - namespace: "genyxo-production"
       server: "https://kubernetes.default.svc"
   clusterResourceWhitelist:
-    - group: "networking.k8s.io"
-      kind: "IngressClass"
-    - group: "cert-manager.io"
-      kind: "ClusterIssuer"
-    - group: "kyverno.io"
-      kind: "ClusterPolicy"
-    - group: "keda.sh"
-      kind: "ClusterTriggerAuthentication"
+    - group: ""
+      kind: "Namespace"
   namespaceResourceWhitelist:
     - group: ""
-      kind: "*"
+      kind: "ConfigMap"
+    - group: ""
+      kind: "Service"
+    - group: ""
+      kind: "Secret"
+    - group: ""
+      kind: "ServiceAccount"
+    - group: ""
+      kind: "PersistentVolumeClaim"
     - group: "apps"
-      kind: "*"
+      kind: "Deployment"
+    - group: "apps"
+      kind: "StatefulSet"
     - group: "batch"
-      kind: "*"
+      kind: "Job"
+    - group: "batch"
+      kind: "CronJob"
     - group: "networking.k8s.io"
-      kind: "*"
+      kind: "Ingress"
+    - group: "networking.k8s.io"
+      kind: "NetworkPolicy"
     - group: "autoscaling"
-      kind: "*"
+      kind: "HorizontalPodAutoscaler"
     - group: "policy"
-      kind: "*"
+      kind: "PodDisruptionBudget"
     - group: "monitoring.coreos.com"
-      kind: "*"
+      kind: "ServiceMonitor"
+    - group: "monitoring.coreos.com"
+      kind: "PrometheusRule"
     - group: "keda.sh"
-      kind: "*"
+      kind: "ScaledObject"
+    - group: "keda.sh"
+      kind: "TriggerAuthentication"
   namespaceResourceBlacklist:
     - group: ""
       kind: "ResourceQuota"
+    - group: ""
+      kind: "LimitRange"
   roles:
     - name: platform-developer
       description: "Read-only access and sync capability on staging for developers"
+      groups:
+        - "genyxo-developers" # Replace with your OIDC/SSO developer group claim
       policies:
         - p, proj:genyxo-project:platform-developer, applications, get, genyxo-project/*, allow
         - p, proj:genyxo-project:platform-developer, applications, sync, genyxo-project/genyxo-staging, allow
     - name: platform-sre
-      description: "Full administration and manual override capability for SRE team"
+      description: "Administration and manual override capability for SRE team (no prod delete)"
+      groups:
+        - "genyxo-sre" # Replace with your OIDC/SSO SRE group claim
       policies:
-        - p, proj:genyxo-project:platform-sre, applications, *, genyxo-project/*, allow
+        - p, proj:genyxo-project:platform-sre, applications, get, genyxo-project/*, allow
+        - p, proj:genyxo-project:platform-sre, applications, sync, genyxo-project/*, allow
+        - p, proj:genyxo-project:platform-sre, applications, update, genyxo-project/*, allow
+        - p, proj:genyxo-project:platform-sre, applications, override, genyxo-project/*, allow
+        - p, proj:genyxo-project:platform-sre, applications, action/*, genyxo-project/*, allow
+        - p, proj:genyxo-project:platform-sre, applications, delete, genyxo-project/genyxo-staging, allow
   syncWindows:
     - kind: allow
       schedule: "0 9 * * 1-5"
       duration: 8h
       applications:
         - "genyxo-production"
+      manualSync: true
       timeZone: "UTC"

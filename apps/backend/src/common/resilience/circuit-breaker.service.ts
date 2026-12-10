@@ -99,13 +99,12 @@ export class CircuitBreakerService implements OnApplicationShutdown {
   ): Promise<T> {
     const breaker = this.getBreaker(name, customOptions);
 
-    if (fallback) {
-      breaker.fallback(fallback);
-    }
-
     try {
       return (await breaker.fire(action)) as T;
     } catch (error: any) {
+      if (fallback) {
+        return await fallback(error);
+      }
       if (error?.code === "EOPENBREAKER") {
         this.logger.warn(
           `Circuit breaker [${name}] rejected execution (Circuit is OPEN).`,

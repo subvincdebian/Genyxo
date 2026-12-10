@@ -15,30 +15,49 @@ export default function initialize(scope, context) {
   let verificationRequest = null;
   let currentProduct = null;
   const urlParams = new URLSearchParams(scope.window.location.search);
-  const tokenFromUrl = urlParams.get("token") || (scope.window.location.hash.startsWith("#auth-token=") ? scope.window.location.hash.slice(12) : null);
+  const authCode = urlParams.get("code");
+  const tokenFromUrl = null;
+  const hasLegacyTokenInUrl =
+    urlParams.has("token") ||
+    scope.window.location.hash.startsWith("#auth-token=");
   const refCode = urlParams.get("referralCode") || urlParams.get("ref");
-  if (tokenFromUrl) {
-    localStorage.setItem("authToken", tokenFromUrl);
-    scope.window.token = tokenFromUrl;
-  }
   if (refCode) {
     localStorage.setItem("pending_referral_code", refCode);
   }
-  if (tokenFromUrl || refCode) {
+  if (authCode || hasLegacyTokenInUrl || refCode) {
     const cleanUrl =
       scope.window.location.origin + scope.window.location.pathname;
     scope.window.history.replaceState({}, scope.document.title, cleanUrl);
   }
-  if (tokenFromUrl) {
-    const returnTo = sessionStorage.getItem("authReturnTo");
-    sessionStorage.removeItem("authReturnTo");
-    if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.startsWith("/\\")) {
-      scope.window.location.replace(returnTo);
-      return () => {};
-    }
-  }
-  let token = localStorage.getItem("authToken");
-  scope.window.token = token;
+  let token = null;
+  const pendingCodeExchange = authCode
+    ? scope
+        .fetch(`${API_BASE_URL}/auth/exchange`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: authCode }),
+        })
+        .then(async (res) => {
+          if (!res.ok) return null;
+          const data = await res.json().catch(() => null);
+          if (data?.user) {
+            applyAuthenticatedUser(data);
+          }
+          const returnTo = sessionStorage.getItem("authReturnTo");
+          sessionStorage.removeItem("authReturnTo");
+          if (
+            returnTo &&
+            returnTo.startsWith("/") &&
+            !returnTo.startsWith("//") &&
+            !returnTo.startsWith("/\\")
+          ) {
+            scope.window.location.replace(returnTo);
+          }
+          return data;
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
   let currentUserName = localStorage.getItem("userName") || "Username";
   let currentUserEmail = localStorage.getItem("userEmail");
   let currentUserAvatar = localStorage.getItem("userAvatar");
@@ -264,7 +283,7 @@ export default function initialize(scope, context) {
       console.warn("Failed to update notification counter:", e.message);
     }
   }
-  function handleLogout() {
+  async function handleLogout() {
     stopPolling();
     if (socket && typeof socket.disconnect === "function") {
       socket.disconnect();
@@ -273,8 +292,18 @@ export default function initialize(scope, context) {
       clearInterval(pollingInterval);
       pollingInterval = null;
     }
+    try {
+      await scope.fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // Proceed with local cleanup even if network fails.
+    }
     const userKeys = [
       "authToken",
+      "token",
+      "user",
       "userName",
       "userEmail",
       "userAvatar",
@@ -417,10 +446,12 @@ export default function initialize(scope, context) {
     };
     const toast = scope.document.createElement("div");
     toast.className = `toast ${type}`;
-    toast.innerHTML = scope.sanitizeHtml(`
-        <i class="fas ${icons[type] || "fa-info-circle"}"></i>
-        <span>${message}</span>
-    `);
+    const icon = scope.document.createElement("i");
+    icon.className = `fas ${icons[type] || "fa-info-circle"}`;
+    const span = scope.document.createElement("span");
+    span.textContent = String(message ?? "");
+    toast.appendChild(icon);
+    toast.appendChild(span);
     container.appendChild(toast);
     scope.requestAnimationFrame(() => {
       toast.style.animation = "slideInToast 0.3s forwards";
@@ -511,9 +542,21 @@ export default function initialize(scope, context) {
         dropdownAvatar: scope.document.querySelector(".dropdown-avatar"),
       };
       if (user.id) {
+        const rawAvatar = typeof user.avatar === "string" ? user.avatar.trim() : "";
+        let safeAvatar = "";
+        if (rawAvatar.startsWith("data:image/")) {
+          safeAvatar = rawAvatar;
+        } else if (rawAvatar) {
+          try {
+            const parsed = new URL(rawAvatar, scope.window.location.origin);
+            if (parsed.protocol === "https:") safeAvatar = parsed.href;
+          } catch {
+            // Invalid avatar URL; fall back to generated avatar.
+          }
+        }
         const avatarUrl =
-          user.avatar ||
-          `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`;
+          safeAvatar ||
+          `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name || "User")}`;
         if (elements.navUsername)
           elements.navUsername.textContent = user.name || "Profile";
         if (elements.navIcon) elements.navIcon.style.display = "none";
@@ -669,6 +712,21 @@ export default function initialize(scope, context) {
     loginForm.style.display = "none";
     signupForm.style.display = "block";
   }
+  function isSafePaymentRedirectUrl(rawUrl) {
+    try {
+      const parsed = new URL(String(rawUrl));
+      if (parsed.protocol === "https:") return true;
+      if (
+        parsed.protocol === "http:" &&
+        (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+      ) {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
   async function processPayment() {
     if (!token) {
       if (currentProduct) sessionStorage.setItem("pendingAuthPack", String(currentProduct.id));
@@ -692,7 +750,7 @@ export default function initialize(scope, context) {
         }),
       });
       const data = await response.json();
-      if (response.ok && data.url) {
+      if (response.ok && data.url && isSafePaymentRedirectUrl(data.url)) {
         scope.window.location.href = data.url;
       } else {
         showToast(
@@ -1248,7 +1306,7 @@ export default function initialize(scope, context) {
           });
       });
     }
-    scope.window.addEventListener("click", (e) => {
+    scope.listen(scope.window, "click", (e) => {
       if (
         !e.target.closest(".profile-container") &&
         profilePanel?.classList.contains("show")
@@ -1472,7 +1530,7 @@ export default function initialize(scope, context) {
         }),
       });
       const result = await res.json();
-      if (result.url) {
+      if (result.url && isSafePaymentRedirectUrl(result.url)) {
         scope.window.location.href = result.url;
       } else {
         showToast("Something went wrong", "error");
@@ -1569,7 +1627,9 @@ export default function initialize(scope, context) {
       if (this.els.backBtn) this.els.backBtn.style.visibility = "hidden";
     },
     bindEvents() {
-      this.els.backBtn?.addEventListener("click", () => this.goBack());
+      if (this.els.backBtn) {
+        scope.listen(this.els.backBtn, "click", () => this.goBack());
+      }
       this.els.openBtns.forEach((btn) => {
         scope.listen(btn, "click", (e) => {
           e.stopPropagation();
@@ -1577,14 +1637,16 @@ export default function initialize(scope, context) {
           this.goBack();
         });
       });
-      this.els.closeBtn?.addEventListener("click", () => {
-        this.els.window.classList.remove("active");
-        scope.setTimeout(() => this.goBack(), 300);
-      });
+      if (this.els.closeBtn) {
+        scope.listen(this.els.closeBtn, "click", () => {
+          this.els.window.classList.remove("active");
+          scope.setTimeout(() => this.goBack(), 300);
+        });
+      }
     },
   };
   function setupGlobalClickHandlers() {
-    scope.window.addEventListener("click", (event) => {
+    scope.listen(scope.window, "click", (event) => {
       if (event.target.classList.contains(CONFIG.MODAL_CLASS)) {
         event.target.style.display = "none";
         if (event.target.id === "verifyEmailModal") stopPolling();
@@ -1595,13 +1657,11 @@ export default function initialize(scope, context) {
 
   // --- INITIALIZATION ---
   async function init() {
-    const urlParams = new URLSearchParams(scope.window.location.search);
-    let activeToken =
-      urlParams.get("token") || localStorage.getItem("authToken");
-    scope.window.token = activeToken;
+    await pendingCodeExchange;
     currentUserName = localStorage.getItem("userName") || "User";
     currentUserAvatar = localStorage.getItem("userAvatar");
     currentUserEmail = localStorage.getItem("userEmail");
+    const activeToken = token;
     if (activeToken) {
       updateUIState(true, {
         name: currentUserName,
@@ -1618,16 +1678,6 @@ export default function initialize(scope, context) {
     setupTabs();
     FAQManager.init();
     initScrollAnimations();
-    if (urlParams.has("token")) {
-      localStorage.setItem("authToken", activeToken);
-      scope.window.history.replaceState({}, scope.document.title, "/");
-      await fetchUserProfile(activeToken);
-      updateUIState(true, {
-        name: localStorage.getItem("userName"),
-        email: localStorage.getItem("userEmail"),
-        avatar: localStorage.getItem("userAvatar"),
-      });
-    }
     updateLoginButton(currentUserName, activeToken);
     updateAdminDashboardVisibility();
     checkPaymentStatus();
@@ -1921,7 +1971,7 @@ export default function initialize(scope, context) {
         resultsState.style.display = "none";
       }
     });
-    scope.document.addEventListener("click", (e) => {
+    scope.listen(scope.document, "click", (e) => {
       if (!e.target.closest(".search-container")) {
         dropdown.classList.remove("show");
       }
@@ -2257,9 +2307,7 @@ export default function initialize(scope, context) {
   scope.document.addEventListener("DOMContentLoaded", init);
   function applyAuthenticatedUser(data) {
     stopPolling();
-    token = data.access_token;
-    scope.window.token = token;
-    localStorage.setItem("authToken", token);
+    token = data.access_token || null;
     const user = data.user;
     for (const [key, value] of Object.entries({
       userId: user.id,

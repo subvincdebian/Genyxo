@@ -16,9 +16,13 @@ spec:
     targetRevision: master
     path: helm/genyxo
     helm:
+      releaseName: genyxo
       valueFiles:
         - values.yaml
         - values-staging.yaml
+      # Immutable tag strategy: pin backend.image.tag / frontend.image.tag to git SHA
+      # (e.g. sha-<short-sha>) or digest via CI/ArgoCD Image Updater rather than a
+      # mutable `:staging` tag to prevent tag-overwrite race conditions.
       parameters:
         - name: global.environment
           value: "staging"
@@ -36,6 +40,14 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
       - RespectIgnoreDifferences=true
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted
+        pod-security.kubernetes.io/enforce-version: latest
+        pod-security.kubernetes.io/audit: restricted
+        pod-security.kubernetes.io/audit-version: latest
+        pod-security.kubernetes.io/warn: restricted
+        pod-security.kubernetes.io/warn-version: latest
     retry:
       limit: 5
       backoff:

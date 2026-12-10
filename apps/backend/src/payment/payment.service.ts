@@ -30,6 +30,7 @@ function sortNowPaymentsPayload(value: unknown): unknown {
 import {
   Transaction,
   TransactionStatus,
+  TransactionType,
 } from "../transactions/transaction.entity";
 import { User } from "../users/user.entity";
 import { NotificationType } from "../notifications/notification.entity";
@@ -186,7 +187,7 @@ export class PaymentService {
 
     const transaction = await this.transactionRepo.findOne({
       where: { id: txId },
-      select: ["id", "status"],
+      select: ["id", "status", "type", "amount", "externalId"],
     });
 
     if (!transaction) return;
@@ -194,7 +195,51 @@ export class PaymentService {
     if (transaction.status === TransactionStatus.APPROVED)
       return { status: "ok" };
 
-    if (status === "finished" || status === "confirmed") {
+    if (transaction.type !== TransactionType.PURCHASE) {
+      this.logger.warn(
+        `Ignoring webhook for non-purchase transaction ${txId} (type=${transaction.type})`,
+      );
+      throw new BadRequestException("Invalid payment transaction");
+    }
+
+    const priceCurrency =
+      typeof body.price_currency === "string"
+        ? body.price_currency.toLowerCase()
+        : "";
+    if (priceCurrency !== "usd") {
+      this.logger.warn(
+        `Webhook currency mismatch for tx ${txId}: got ${String(body.price_currency)}`,
+      );
+      throw new BadRequestException("Payment currency mismatch");
+    }
+
+    const priceAmount = Number(body.price_amount);
+    if (
+      !Number.isFinite(priceAmount) ||
+      Math.abs(priceAmount - Number(transaction.amount)) > 0.01
+    ) {
+      this.logger.warn(
+        `Webhook amount mismatch for tx ${txId}: expected ${transaction.amount}, got ${String(body.price_amount)}`,
+      );
+      throw new BadRequestException("Payment amount mismatch");
+    }
+
+    if (transaction.externalId != null) {
+      const incomingIds = [body.payment_id, body.invoice_id]
+        .filter((v) => v !== undefined && v !== null)
+        .map(String);
+      if (
+        incomingIds.length === 0 ||
+        !incomingIds.includes(String(transaction.externalId))
+      ) {
+        this.logger.warn(
+          `Webhook externalId mismatch for tx ${txId}: expected ${transaction.externalId}, got ${incomingIds.join(",")}`,
+        );
+        throw new BadRequestException("Payment external ID mismatch");
+      }
+    }
+
+    if (status === "finished") {
       await this.finalizeTransaction(txId);
     } else if (
       status === "failed" ||
@@ -205,6 +250,24 @@ export class PaymentService {
         { id: txId, status: Not(TransactionStatus.APPROVED) },
         {
           status: TransactionStatus.DECLINED,
+        },
+      );
+    } else if (status === "partially_paid") {
+      await this.transactionRepo.update(
+        { id: txId, status: Not(TransactionStatus.APPROVED) },
+        {
+          status: TransactionStatus.PARTIALLY_PAID,
+        },
+      );
+    } else if (
+      status === "confirming" ||
+      status === "confirmed" ||
+      status === "sending"
+    ) {
+      await this.transactionRepo.update(
+        { id: txId, status: Not(TransactionStatus.APPROVED) },
+        {
+          status: TransactionStatus.CONFIRMING,
         },
       );
     } else {
@@ -226,17 +289,36 @@ export class PaymentService {
   ) {
     const transaction = await this.transactionRepo.findOne({
       where: { id: txId },
-      select: ["id", "status", "userId"],
+      select: ["id", "status", "userId", "type"],
     });
 
     if (!transaction) throw new NotFoundException("Transaction not found.");
 
+    if (transaction.status === TransactionStatus.APPROVED) {
+      throw new BadRequestException(
+        "Cannot modify an already approved transaction.",
+      );
+    }
+
     const previousStatus = transaction.status;
 
     if (newStatus === TransactionStatus.APPROVED) {
+      if (transaction.type !== TransactionType.PURCHASE) {
+        throw new BadRequestException(
+          "Only purchase transactions can be approved.",
+        );
+      }
       await this.finalizeTransaction(txId);
     } else {
-      await this.transactionRepo.update(txId, { status: newStatus });
+      const updated = await this.transactionRepo.update(
+        { id: txId, status: Not(TransactionStatus.APPROVED) },
+        { status: newStatus },
+      );
+      if (updated.affected === 0) {
+        throw new BadRequestException(
+          "Cannot modify an already approved transaction.",
+        );
+      }
     }
 
     await this.auditService.record({
@@ -270,6 +352,7 @@ export class PaymentService {
           select: {
             id: true,
             status: true,
+            type: true,
             creditsAmount: true,
             packId: true,
             userId: true,
@@ -280,7 +363,11 @@ export class PaymentService {
           lock: { mode: "pessimistic_write" },
         });
 
-        if (!transaction || transaction.status === TransactionStatus.APPROVED) {
+        if (
+          !transaction ||
+          transaction.status === TransactionStatus.APPROVED ||
+          transaction.type !== TransactionType.PURCHASE
+        ) {
           return null;
         }
 

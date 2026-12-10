@@ -41,13 +41,13 @@ export class Conversation {
   @Column({ type: "datetime", default: () => "CURRENT_TIMESTAMP" })
   lastActivityAt!: Date;
 
-  @Column({ length: 16, default: "fallback" })
+  @Column({ type: "varchar", length: 16, default: "fallback" })
   titleSource!: "fallback" | "generated" | "manual";
 
   @Column({ default: 0 })
   titleVersion!: number;
 
-  @Column({ length: 16, default: "idle" })
+  @Column({ type: "varchar", length: 16, default: "idle" })
   titleStatus!: "idle" | "queued" | "running" | "complete" | "failed";
 
   @Column({ default: 0 })

@@ -4,17 +4,99 @@ import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
+/** Expand an IPv6 address into 8 16-bit hex groups for reliable prefix checks. */
+function expandIPv6(raw: string): number[] | null {
+  const addr = raw.split("%")[0].toLowerCase();
+  // Handle embedded IPv4 (e.g. ::ffff:127.0.0.1)
+  const lastColon = addr.lastIndexOf(":");
+  let head = addr;
+  let ipv4Groups: number[] = [];
+  if (lastColon !== -1 && addr.slice(lastColon + 1).includes(".")) {
+    const v4 = addr.slice(lastColon + 1);
+    if (isIP(v4) !== 4) return null;
+    const octets = v4.split(".").map(Number);
+    ipv4Groups = [(octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]];
+    head = addr.slice(0, lastColon);
+  }
+  const halves = head.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const right = halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  const targetGroups = 8 - ipv4Groups.length;
+  const missing = targetGroups - left.length - right.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+  const groups = [
+    ...left.map((g) => parseInt(g, 16)),
+    ...Array<number>(missing).fill(0),
+    ...right.map((g) => parseInt(g, 16)),
+    ...ipv4Groups,
+  ];
+  if (
+    groups.length !== 8 ||
+    groups.some((g) => Number.isNaN(g) || g < 0 || g > 0xffff)
+  )
+    return null;
+  return groups;
+}
+
 /** True for loopback, private, link-local and other addresses a server must never fetch for a user. */
 export function isPrivateAddress(address: string): boolean {
-  if (isIP(address) === 6) {
-    const value = address.toLowerCase();
-    if (value === "::1" || value === "::") return true;
-    if (value.startsWith("::ffff:")) return isPrivateAddress(value.slice(7));
-    // Unique local, link-local, NAT64 and documentation ranges.
-    return /^(fc|fd|fe8|fe9|fea|feb|64:ff9b:|2001:db8:)/.test(value);
+  const clean = address.split("%")[0].trim();
+  if (isIP(clean) === 6) {
+    const g = expandIPv6(clean);
+    if (!g) return true;
+    const isAllZero = g.every((x) => x === 0);
+    // Unspecified (::) and loopback (::1)
+    if (isAllZero || (g.slice(0, 7).every((x) => x === 0) && g[7] === 1))
+      return true;
+    // IPv4-mapped (::ffff:0:0/96) or IPv4-compatible (::/96)
+    if (
+      g.slice(0, 5).every((x) => x === 0) &&
+      (g[5] === 0xffff || g[5] === 0)
+    ) {
+      const a = (g[6] >> 8) & 0xff;
+      const b = g[6] & 0xff;
+      const c = (g[7] >> 8) & 0xff;
+      const d = g[7] & 0xff;
+      return isPrivateAddress(`${a}.${b}.${c}.${d}`);
+    }
+    // IPv4-translated (::ffff:0:0:0/96)
+    if (
+      g[0] === 0 &&
+      g[1] === 0 &&
+      g[2] === 0 &&
+      g[3] === 0 &&
+      g[4] === 0xffff &&
+      g[5] === 0
+    )
+      return true;
+    // Unique local (fc00::/7)
+    if ((g[0] & 0xfe00) === 0xfc00) return true;
+    // Link-local (fe80::/10) and deprecated site-local (fec0::/10)
+    if ((g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return true;
+    // Multicast (ff00::/8)
+    if ((g[0] & 0xff00) === 0xff00) return true;
+    // Discard-only (100::/64)
+    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+    // NAT64 well-known (64:ff9b::/96) & local-use (64:ff9b:1::/48)
+    if (g[0] === 0x0064 && g[1] === 0xff9b && (g[2] === 0 || g[2] === 1))
+      return true;
+    // Documentation (2001:db8::/32), Teredo (2001::/32), Benchmarking (2001:2::/48), ORCHID (2001:10::/28, 2001:20::/28)
+    if (
+      g[0] === 0x2001 &&
+      (g[1] === 0x0db8 ||
+        g[1] === 0x0000 ||
+        (g[1] === 0x0002 && g[2] === 0) ||
+        (g[1] & 0xfff0) === 0x0010 ||
+        (g[1] & 0xfff0) === 0x0020)
+    )
+      return true;
+    // 6to4 (2002::/16)
+    if (g[0] === 0x2002) return true;
+    return false;
   }
-  if (isIP(address) !== 4) return true;
-  const [a, b, c] = address.split(".").map(Number);
+  if (isIP(clean) !== 4) return true;
+  const [a, b, c] = clean.split(".").map(Number);
   return (
     a === 0 ||
     a === 10 ||
@@ -69,15 +151,17 @@ export interface PublicResponse {
   body: string;
 }
 
-function decoded(response: IncomingMessage) {
+function decoded(response: IncomingMessage, maxBytes: number) {
   switch (String(response.headers["content-encoding"] || "").toLowerCase()) {
     case "gzip":
     case "x-gzip":
-      return response.pipe(createGunzip());
+      return response.pipe(createGunzip({ maxOutputLength: maxBytes }));
     case "deflate":
-      return response.pipe(createInflate());
+      return response.pipe(createInflate({ maxOutputLength: maxBytes }));
     case "br":
-      return response.pipe(createBrotliDecompress());
+      return response.pipe(
+        createBrotliDecompress({ maxOutputLength: maxBytes }),
+      );
     default:
       return response;
   }
@@ -119,11 +203,13 @@ export function publicGet(
         }
         const chunks: Buffer[] = [];
         let size = 0;
-        const stream = decoded(response);
+        const stream = decoded(response, maxBytes);
         stream.on("data", (chunk: Buffer) => {
           size += chunk.length;
           chunks.push(chunk);
           if (size >= maxBytes) {
+            if (stream !== response) stream.destroy();
+            response.destroy();
             req.destroy();
             finish();
           }
@@ -140,7 +226,15 @@ export function publicGet(
           });
         };
         stream.on("end", finish);
-        stream.on("error", (error) => (done ? undefined : reject(error)));
+        stream.on("error", (error) => {
+          if (stream !== response) stream.destroy();
+          response.destroy();
+          req.destroy();
+          if (!done) {
+            done = true;
+            reject(error);
+          }
+        });
       },
     );
     req.on("timeout", () => req.destroy(new Error("The page took too long")));

@@ -40,6 +40,9 @@ export function countryFromHeaders(
  */
 @Injectable()
 export class LanguageProfileService {
+  private static readonly CACHE_TTL_MS = 5 * 60_000;
+  private static readonly MAX_CACHE_ENTRIES = 5000;
+
   private readonly cache = new Map<
     number,
     { at: number; languages: string[] }
@@ -49,9 +52,27 @@ export class LanguageProfileService {
     @InjectRepository(Message) private readonly messages: Repository<Message>,
   ) {}
 
+  private evictCacheIfNeeded(now: number) {
+    if (this.cache.size < LanguageProfileService.MAX_CACHE_ENTRIES) return;
+    for (const [key, entry] of this.cache) {
+      if (now - entry.at >= LanguageProfileService.CACHE_TTL_MS) {
+        this.cache.delete(key);
+      }
+    }
+    while (this.cache.size >= LanguageProfileService.MAX_CACHE_ENTRIES) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.cache.delete(oldestKey);
+    }
+  }
+
   async historyLanguages(userId: number) {
+    const now = Date.now();
     const cached = this.cache.get(userId);
-    if (cached && Date.now() - cached.at < 5 * 60_000) return cached.languages;
+    if (cached && now - cached.at < LanguageProfileService.CACHE_TTL_MS) {
+      return cached.languages;
+    }
+    if (cached) this.cache.delete(userId);
     const rows = await this.messages.find({
       where: { userId, sender: "user" },
       select: { id: true, content: true },
@@ -69,7 +90,8 @@ export class LanguageProfileService {
       .filter(([, score]) => score >= 1.5)
       .sort((a, b) => b[1] - a[1])
       .map(([code]) => code);
-    this.cache.set(userId, { at: Date.now(), languages });
+    this.evictCacheIfNeeded(now);
+    this.cache.set(userId, { at: now, languages });
     return languages;
   }
 

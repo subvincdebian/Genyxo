@@ -110,6 +110,23 @@ import { AnalyticsModule } from "./analytics/analytics.module";
           !!configService.get("VERCEL");
 
         const replicaHost = configService.get<string>("MYSQL_REPLICA_HOST");
+        const sslEnabled = configService.get<string>("MYSQL_SSL") === "true";
+        const sslCa = configService.get<string>("MYSQL_SSL_CA");
+        const sslConfig = sslEnabled
+          ? {
+              rejectUnauthorized: true,
+              ...(sslCa ? { ca: sslCa } : {}),
+            }
+          : undefined;
+        const rawPoolLimit = parseInt(
+          configService.get<string>("MYSQL_POOL_LIMIT") || "20",
+          10,
+        );
+        const poolLimit = configService.get("VERCEL")
+          ? 3
+          : Number.isFinite(rawPoolLimit) && rawPoolLimit > 0
+            ? rawPoolLimit
+            : 20;
         let connectionOptions: any;
 
         if (tidbHost) {
@@ -123,6 +140,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
               configService.get<string>("MYSQL_TIDB_DATABASE") || "test",
             ssl: {
               rejectUnauthorized: true,
+              ...(sslCa ? { ca: sslCa } : {}),
             },
           };
         } else if (replicaHost) {
@@ -130,9 +148,12 @@ import { AnalyticsModule } from "./analytics/analytics.module";
             configService.get<string>("MYSQLHOST") || "localhost";
           const masterPort =
             parseInt(configService.get<string>("MYSQLPORT")!) || 3306;
-          const masterUser = configService.get<string>("MYSQLUSER") || "root";
+          const masterUser =
+            configService.get<string>("MYSQLUSER") ||
+            (isProduction ? undefined : "root");
           const masterPassword =
-            configService.get<string>("MYSQLPASSWORD") || "";
+            configService.get<string>("MYSQLPASSWORD") ??
+            (isProduction ? undefined : "");
           const database =
             configService.get<string>("MYSQLDATABASE") || "genyxo";
 
@@ -144,6 +165,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
                 username: masterUser,
                 password: masterPassword,
                 database,
+                ...(sslConfig ? { ssl: sslConfig } : {}),
               },
               slaves: [
                 {
@@ -158,9 +180,10 @@ import { AnalyticsModule } from "./analytics/analytics.module";
                     configService.get<string>("MYSQL_REPLICA_USER") ||
                     masterUser,
                   password:
-                    configService.get<string>("MYSQL_REPLICA_PASSWORD") ||
+                    configService.get<string>("MYSQL_REPLICA_PASSWORD") ??
                     masterPassword,
                   database,
+                  ...(sslConfig ? { ssl: sslConfig } : {}),
                 },
               ],
             },
@@ -169,12 +192,14 @@ import { AnalyticsModule } from "./analytics/analytics.module";
           connectionOptions = {
             host: configService.get<string>("MYSQLHOST") || "localhost",
             port: parseInt(configService.get<string>("MYSQLPORT")!) || 3306,
-            username: configService.get<string>("MYSQLUSER"),
-            password: configService.get<string>("MYSQLPASSWORD"),
+            username:
+              configService.get<string>("MYSQLUSER") ||
+              (isProduction ? undefined : "root"),
+            password:
+              configService.get<string>("MYSQLPASSWORD") ??
+              (isProduction ? undefined : ""),
             database: configService.get<string>("MYSQLDATABASE"),
-            ssl: configService.get("MYSQL_SSL")
-              ? { rejectUnauthorized: false }
-              : undefined,
+            ssl: sslConfig,
           };
         }
 
@@ -190,16 +215,16 @@ import { AnalyticsModule } from "./analytics/analytics.module";
           logging: !isProduction && configService.get("DB_LOGGING") === "true",
 
           extra: {
-            connectionLimit: configService.get("VERCEL") ? 3 : 100,
+            connectionLimit: poolLimit,
             enableKeepAlive: true,
             keepAliveInitialDelay: 10000,
             waitForConnections: true,
-            queueLimit: 0,
+            queueLimit: 200,
             connectTimeout: 20000,
             idleTimeout: 60000,
-            maxIdle: 50,
+            maxIdle: Math.min(poolLimit, 10),
             decimalNumbers: true,
-            maxPreparedStatements: 16000,
+            maxPreparedStatements: 256,
           },
           retryAttempts: 10,
           retryDelay: 3000,

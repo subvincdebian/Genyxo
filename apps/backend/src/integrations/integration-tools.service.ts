@@ -495,10 +495,11 @@ export class IntegrationToolsService {
           error: `Tool ${name} is not available. Only connected plugins can be used.`,
         },
       };
-    const args =
+    const rawObj =
       rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)
         ? (rawArgs as Record<string, any>)
         : {};
+    const { __key: _ignoredKey, ...args } = rawObj;
     try {
       const allowed =
         set.policies[tool.pluginId] === "low-risk" && tool.risk === "low";
@@ -530,8 +531,9 @@ export class IntegrationToolsService {
   private async execute(
     userId: number,
     tool: ChatTool,
-    args: Record<string, any>,
+    rawArgs: Record<string, any>,
   ) {
+    const { __key: _ignoredKey, ...args } = rawArgs;
     const ctx = await this.integrations.context(userId, tool.pluginId);
     try {
       return await tool.run(ctx, args);
@@ -555,7 +557,8 @@ export class IntegrationToolsService {
     scope: { conversationId?: number },
   ): Promise<ToolCallOutcome> {
     const plugin = findPlugin(tool.pluginId)!;
-    const preview = tool.preview(args);
+    const { __key: _ignoredKey, ...cleanArgs } = args;
+    const preview = tool.preview(cleanArgs);
     const action = await this.actions.save(
       this.actions.create({
         id: randomUUID(),
@@ -566,8 +569,8 @@ export class IntegrationToolsService {
         tool: tool.key.slice(0, 64),
         args:
           tool.key.startsWith("meta:") || tool.key.length > 64
-            ? { __key: tool.key, ...args }
-            : args,
+            ? { ...cleanArgs, __key: tool.key }
+            : cleanArgs,
         preview: preview as unknown as Record<string, unknown>,
         status: "pending",
         result: null,
@@ -607,15 +610,19 @@ export class IntegrationToolsService {
       const tools = await this.mcpToolsFor(userId, plugin);
       if (key.startsWith("meta:")) {
         const run = this.metaTools(plugin, tools).find(
-          (tool) => tool.key === key,
+          (tool) => tool.key === key && tool.pluginId === action.pluginId,
         );
         if (run) return { tool: run, args: rest };
       }
-      const tool = tools.find((item) => item.key === key);
+      const tool = tools.find(
+        (item) => item.key === key && item.pluginId === action.pluginId,
+      );
       if (tool) return { tool, args: rest };
       throw new Error("This tool is no longer offered by the provider");
     }
-    const rest_ = ALL_TOOLS.find((tool) => tool.name === key);
+    const rest_ = ALL_TOOLS.find(
+      (tool) => tool.name === key && tool.pluginId === action.pluginId,
+    );
     if (!rest_) throw new Error("This tool is no longer available");
     return { tool: fromRest(rest_, plugin), args: rest };
   }

@@ -36,7 +36,7 @@ export class Message {
   @Column({ type: "mediumtext" })
   content!: string;
 
-  @Column()
+  @Column({ type: "varchar" })
   sender!: "user" | "bot";
 
   @Column()
@@ -67,7 +67,7 @@ export class Message {
   @Column({ nullable: true })
   requestId!: string;
 
-  @Column({ default: "text" })
+  @Column({ type: "varchar", default: "text" })
   type!: "text" | "video";
 
   // meta + base64

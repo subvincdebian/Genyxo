@@ -4,7 +4,7 @@
     "npm --prefix apps/backend run format:staged --"
   ],
   "apps/web/{src,app,tests}/**/*.{ts,tsx,js,jsx}": [
-    "npm --prefix apps/web run lint"
+    "npx --prefix apps/web eslint --fix"
   ],
   "*.{json,md,yml,yaml}": ["prettier --write"]
 }

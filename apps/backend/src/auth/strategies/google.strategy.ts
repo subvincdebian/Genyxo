@@ -21,6 +21,23 @@ export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
     });
   }
 
+  authorizationParams(options: any): Record<string, string> {
+    const params: Record<string, string> = {};
+    if (options?.codeChallenge) {
+      params.code_challenge = options.codeChallenge;
+      params.code_challenge_method = options.codeChallengeMethod || "S256";
+    }
+    return params;
+  }
+
+  tokenParams(options: any): Record<string, string> {
+    const params: Record<string, string> = {};
+    if (options?.codeVerifier) {
+      params.code_verifier = options.codeVerifier;
+    }
+    return params;
+  }
+
   async validate(
     request: any,
     accessToken: string,

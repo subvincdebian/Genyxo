@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useState } from "react";
 import styles from "./Avatar.module.css";
 export type AvatarProps = {
@@ -16,7 +17,7 @@ export function Avatar({ name, src, size = 36, className = "" }: AvatarProps) {
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
       {src && failed !== src ? (
-        <img
+        <SafeImage
           src={src}
           alt=""
           width={size}

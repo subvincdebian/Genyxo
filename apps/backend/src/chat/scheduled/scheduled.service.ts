@@ -30,9 +30,9 @@ import {
   wallClock,
 } from "./schedule";
 
-export type TaskStatus = "active" | "paused" | "completed";
+type TaskStatus = "active" | "paused" | "completed";
 type Place = { name: string; lat: number; lng: number; address?: string };
-export type TaskData = {
+type TaskData = {
   title: string;
   prompt: string;
   schedule: Schedule;
@@ -398,17 +398,31 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
   /** One run: the task's prompt goes through the chat pipeline into its chat. */
   async run(row: WorkspaceRecord, scheduled: boolean) {
     const data = row.data as TaskData;
-    this.running.add(row.id);
     const started = new Date();
-    await this.records.save(
-      Object.assign(row, {
-        data: { ...data, runningSince: started.toISOString() },
-      }),
-    );
+    const stale = new Date(started.getTime() - STALE_RUN_MS).toISOString();
+    this.running.add(row.id);
+    let claimed = false;
     let error: string | null = null;
     // The answer's opening words, so a reminder can show what it says.
     let answer = "";
     try {
+      // Atomic cluster-safe claim: only one instance can transition runningSince.
+      const claimResult = await this.records
+        .createQueryBuilder()
+        .update(WorkspaceRecord)
+        .set({
+          data: () =>
+            `JSON_SET(data, '$.runningSince', '${started.toISOString()}')`,
+        })
+        .where("id = :id AND kind = 'task'", { id: row.id })
+        .andWhere(
+          "(JSON_EXTRACT(data, '$.runningSince') IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.runningSince')) = 'null' OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.runningSince')) <= :stale)",
+          { stale },
+        )
+        .execute();
+      if (!claimResult.affected) return;
+      claimed = true;
+
       const cost = this.pricing.getModelConfig(data.model)?.cost ?? 0;
       if (!(await this.users.deductCredits(row.userId, cost)))
         throw new Error("Not enough credits");
@@ -468,46 +482,49 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Task ${row.id} failed: ${error}`);
     } finally {
       this.running.delete(row.id);
-      // Re-read: the user may have edited or paused it while it ran.
-      const fresh = await this.records.findOne({ where: { id: row.id } });
-      if (fresh) {
-        const latest = { ...(fresh.data as TaskData) };
-        latest.runningSince = null;
-        latest.lastRunAt = started.toISOString();
-        latest.lastError = error;
-        latest.runs = (latest.runs || 0) + 1;
-        latest.conversationId = data.conversationId;
-        if (scheduled || latest.status === "active") {
-          const next = nextRun(latest.schedule, latest.timezone, new Date());
-          latest.nextRunAt = next?.toISOString() || null;
-          if (!next && latest.status === "active") latest.status = "completed";
+      if (claimed) {
+        // Re-read: the user may have edited or paused it while it ran.
+        const fresh = await this.records.findOne({ where: { id: row.id } });
+        if (fresh) {
+          const latest = { ...(fresh.data as TaskData) };
+          latest.runningSince = null;
+          latest.lastRunAt = started.toISOString();
+          latest.lastError = error;
+          latest.runs = (latest.runs || 0) + 1;
+          latest.conversationId = data.conversationId;
+          if (scheduled || latest.status === "active") {
+            const next = nextRun(latest.schedule, latest.timezone, new Date());
+            latest.nextRunAt = next?.toISOString() || null;
+            if (!next && latest.status === "active")
+              latest.status = "completed";
+          }
+          fresh.data = latest;
+          await this.records.save(fresh);
         }
-        fresh.data = latest;
-        await this.records.save(fresh);
+        const chat =
+          !error && data.conversationId
+            ? await this.conversations
+                .findOne({
+                  where: { id: data.conversationId, userId: row.userId },
+                  select: ["id", "publicId"],
+                })
+                .catch(() => null)
+            : null;
+        void this.notifications
+          ?.notify(row.userId, {
+            category: "scheduled",
+            title: error
+              ? `Scheduled task couldn’t run: ${data.title}`
+              : `Scheduled task finished: ${data.title}`,
+            message: error
+              ? `“${data.title}” stopped with an error: ${error}`
+              : `“${data.title}” has a new result ready for you.`,
+            link: chat?.publicId ? `/c/${chat.publicId}` : "/scheduled",
+            action: error ? "Review task" : "Open result",
+            preview: error ? undefined : answerPreview(answer),
+          })
+          .catch(() => this.logger.warn(`Task ${row.id} notification failed`));
       }
-      const chat =
-        !error && data.conversationId
-          ? await this.conversations
-              .findOne({
-                where: { id: data.conversationId, userId: row.userId },
-                select: ["id", "publicId"],
-              })
-              .catch(() => null)
-          : null;
-      void this.notifications
-        ?.notify(row.userId, {
-          category: "scheduled",
-          title: error
-            ? `Scheduled task couldn’t run: ${data.title}`
-            : `Scheduled task finished: ${data.title}`,
-          message: error
-            ? `“${data.title}” stopped with an error: ${error}`
-            : `“${data.title}” has a new result ready for you.`,
-          link: chat?.publicId ? `/c/${chat.publicId}` : "/scheduled",
-          action: error ? "Review task" : "Open result",
-          preview: error ? undefined : answerPreview(answer),
-        })
-        .catch(() => this.logger.warn(`Task ${row.id} notification failed`));
     }
   }
 }

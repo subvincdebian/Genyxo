@@ -1,8 +1,9 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export type RouteAlternative = { model: string; label: string; cost: number };
+type RouteAlternative = { model: string; label: string; cost: number };
 export type Route = {
   model: string;
   label: string;
@@ -19,7 +20,7 @@ export type Route = {
 };
 
 export type Verdict = "supported" | "disputed" | "false" | "unverified";
-export type ClaimSource = { title: string; url: string; kind?: "web" | "document"; excerpt?: string };
+type ClaimSource = { title: string; url: string; kind?: "web" | "document"; excerpt?: string };
 export type CheckScope = "web" | "documents" | "both";
 export type CheckedClaim = {
   id: string;
@@ -88,7 +89,7 @@ export function Favicon({ url, size = 14 }: { url: string; size?: number }) {
     );
   return (
      
-    <img
+    <SafeImage
       className="gx-ai-favicon"
       src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostOf(url))}&sz=64`}
       width={size}
@@ -154,7 +155,7 @@ export function useReducedMotion() {
 }
 
 /** Keeps a closing surface mounted long enough to play its exit. */
-export function usePresence(open: boolean, ms = 180) {
+function usePresence(open: boolean, ms = 180) {
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
   useEffect(() => {

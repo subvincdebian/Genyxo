@@ -3,31 +3,50 @@ kind: ClusterPolicy
 metadata:
   name: require-probes
   annotations:
-    policies.kyverno.io/title: Require Readiness and Liveness Probes
+    policies.kyverno.io/title: Require Liveness and Readiness Probes
     policies.kyverno.io/category: Best Practices
     policies.kyverno.io/severity: medium
-    policies.kyverno.io/description: >-
-      Liveness and readiness probes ensure high availability and prevent routing traffic to unready pods.
 spec:
   validationFailureAction: Enforce
   background: true
   rules:
-    - name: check-probes
+    - name: validate-probes
       match:
         any:
           - resources:
               kinds:
                 - Deployment
+                - StatefulSet
+                - DaemonSet
               namespaces:
                 - genyxo
                 - genyxo-staging
-                - genyxo-production
       validate:
-        message: "Both livenessProbe and readinessProbe must be configured for all containers in Deployments."
+        message: "All workload containers must define valid livenessProbe and readinessProbe with periodSeconds > 0."
         pattern:
           spec:
             template:
               spec:
                 containers:
-                  - livenessProbe: {}
-                    readinessProbe: {}
+                  - livenessProbe:
+                      periodSeconds: ">0"
+                      anyPattern:
+                        - httpGet:
+                            path: "?*"
+                            port: ">0"
+                        - exec:
+                            command:
+                              - "?*"
+                        - tcpSocket:
+                            port: ">0"
+                    readinessProbe:
+                      periodSeconds: ">0"
+                      anyPattern:
+                        - httpGet:
+                            path: "?*"
+                            port: ">0"
+                        - exec:
+                            command:
+                              - "?*"
+                        - tcpSocket:
+                            port: ">0"

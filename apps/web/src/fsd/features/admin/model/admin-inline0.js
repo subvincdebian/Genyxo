@@ -119,35 +119,61 @@ export default function initialize(scope, context) {
         lastPage: 1,
         total: users.length,
       };
-      tbody.innerHTML = scope.sanitizeHtml("");
+      tbody.replaceChildren();
       if (users.length === 0) {
-        tbody.innerHTML = scope.sanitizeHtml(
-          `<tr><td colspan="6" style="text-align:center;">No users found</td></tr>`,
-        );
+        const tr = scope.document.createElement("tr");
+        const td = scope.document.createElement("td");
+        td.colSpan = 6;
+        td.style.textAlign = "center";
+        td.textContent = "No users found";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
       } else {
         users.forEach((u) => {
-          const roleBadge =
-            u.role === "admin"
-              ? '<span class="badge badge-admin">ADMIN</span>'
-              : "User";
-          const userName = u.name ? u.name : "-";
-          const userCredits = u.credits ? u.credits : "0.00";
-          tbody.innerHTML += scope.sanitizeHtml(`
-                            <tr>
-                                <td data-label="ID">#${u.id}</td>
-                                <td data-label="Email" title="${u.email}">${u.email}</td>
-                                <td data-label="Name">${userName}</td>
-                                <td data-label="Role">${roleBadge}</td>
-                                <td data-label="Credits"><strong>${userCredits}</strong></td>
-                                <td data-label="Action" style="text-align:right;">
-                                    <button class="action-btn" aria-label="Add Credits" data-gx-click="${scope.bindHandler(
-                                      function (event) {
-                                        addCreditsPrompt(u.id);
-                                      },
-                                    )}">+ Credits</button>
-                                </td>
-                            </tr>
-                        `);
+          const tr = scope.document.createElement("tr");
+
+          const tdId = scope.document.createElement("td");
+          tdId.setAttribute("data-label", "ID");
+          tdId.textContent = `#${u.id ?? ""}`;
+
+          const tdEmail = scope.document.createElement("td");
+          tdEmail.setAttribute("data-label", "Email");
+          tdEmail.title = String(u.email ?? "");
+          tdEmail.textContent = String(u.email ?? "");
+
+          const tdName = scope.document.createElement("td");
+          tdName.setAttribute("data-label", "Name");
+          tdName.textContent = u.name ? String(u.name) : "-";
+
+          const tdRole = scope.document.createElement("td");
+          tdRole.setAttribute("data-label", "Role");
+          if (u.role === "admin") {
+            const badge = scope.document.createElement("span");
+            badge.className = "badge badge-admin";
+            badge.textContent = "ADMIN";
+            tdRole.appendChild(badge);
+          } else {
+            tdRole.textContent = "User";
+          }
+
+          const tdCredits = scope.document.createElement("td");
+          tdCredits.setAttribute("data-label", "Credits");
+          const strong = scope.document.createElement("strong");
+          strong.textContent = u.credits ? String(u.credits) : "0.00";
+          tdCredits.appendChild(strong);
+
+          const tdAction = scope.document.createElement("td");
+          tdAction.setAttribute("data-label", "Action");
+          tdAction.style.textAlign = "right";
+          const btn = scope.document.createElement("button");
+          btn.className = "action-btn";
+          btn.setAttribute("aria-label", "Add Credits");
+          btn.textContent = "+ Credits";
+          scope.listen(btn, "click", () => addCreditsPrompt(u.id));
+          tdAction.appendChild(btn);
+
+          tr.append(tdId, tdEmail, tdName, tdRole, tdCredits, tdAction);
+          tbody.appendChild(tr);
         });
       }
       updatePaginationUI("User", meta);
@@ -185,42 +211,71 @@ export default function initialize(scope, context) {
       };
       const purchaseBody = scope.document.getElementById("transactionsTable");
       const usageBody = scope.document.getElementById("usageTableBody");
-      purchaseBody.innerHTML = scope.sanitizeHtml("");
-      usageBody.innerHTML = scope.sanitizeHtml("");
+      purchaseBody.replaceChildren();
+      usageBody.replaceChildren();
       transactions.forEach((tx) => {
         const date = new Date(tx.createdAt).toLocaleString();
         const userEmail = tx.user?.email || "N/A";
+        const tr = scope.document.createElement("tr");
         if (tx.type === "PURCHASE" || !tx.type) {
           let statusClass = "status-pending";
           if (tx.status === "APPROVED") statusClass = "status-approved";
           if (tx.status === "DECLINED") statusClass = "status-declined";
-          purchaseBody.innerHTML += scope.sanitizeHtml(`
-                            <tr>
-                                <td>${tx.id}</td>
-                                <td style="word-break: break-all;">${userEmail}</td>
-                                <td>$${tx.amount}</td>
-                                <td style="color: #1dd1a1">+${tx.creditsAmount}</td>
-                                <td>${tx.provider}</td>
-                                <td><span class="${statusClass}">${tx.status}</span></td>
-                                <td>${date}</td>
-                            </tr>
-                        `);
+
+          const tdId = scope.document.createElement("td");
+          tdId.textContent = String(tx.id ?? "");
+          const tdEmail = scope.document.createElement("td");
+          tdEmail.style.wordBreak = "break-all";
+          tdEmail.textContent = String(userEmail);
+          const tdAmount = scope.document.createElement("td");
+          tdAmount.textContent = `$${tx.amount ?? ""}`;
+          const tdCredits = scope.document.createElement("td");
+          tdCredits.style.color = "#1dd1a1";
+          tdCredits.textContent = `+${tx.creditsAmount ?? ""}`;
+          const tdProvider = scope.document.createElement("td");
+          tdProvider.textContent = String(tx.provider ?? "");
+          const tdStatus = scope.document.createElement("td");
+          const statusSpan = scope.document.createElement("span");
+          statusSpan.className = statusClass;
+          statusSpan.textContent = String(tx.status ?? "");
+          tdStatus.appendChild(statusSpan);
+          const tdDate = scope.document.createElement("td");
+          tdDate.textContent = date;
+
+          tr.append(tdId, tdEmail, tdAmount, tdCredits, tdProvider, tdStatus, tdDate);
+          purchaseBody.appendChild(tr);
         } else {
           const isRefund = tx.type === "REFUND";
           const statusClass = isRefund ? "status-refund" : "status-spent";
-          const modelInfo = tx.model
-            ? `<code style="color: ##1dd1a1;">${tx.model}</code>`
-            : tx.description || "AI Request";
-          usageBody.innerHTML += scope.sanitizeHtml(`
-                            <tr>
-                                <td>${tx.id}</td>
-                                <td style="word-break: break-all;">${userEmail}</td>
-                                <td>${modelInfo}</td>
-                                <td style="font-weight: bold; color: ${tx.creditsAmount > 0 ? "#1dd1a1" : "#ee5253"}">${tx.creditsAmount > 0 ? "+" : ""}${tx.creditsAmount}</td>
-                                <td><span class="${statusClass}">${tx.type}</span></td>
-                                <td>${date}</td>
-                            </tr>
-                        `);
+
+          const tdId = scope.document.createElement("td");
+          tdId.textContent = String(tx.id ?? "");
+          const tdEmail = scope.document.createElement("td");
+          tdEmail.style.wordBreak = "break-all";
+          tdEmail.textContent = String(userEmail);
+          const tdModel = scope.document.createElement("td");
+          if (tx.model) {
+            const code = scope.document.createElement("code");
+            code.style.color = "#1dd1a1";
+            code.textContent = String(tx.model);
+            tdModel.appendChild(code);
+          } else {
+            tdModel.textContent = String(tx.description || "AI Request");
+          }
+          const tdCredits = scope.document.createElement("td");
+          tdCredits.style.fontWeight = "bold";
+          tdCredits.style.color = tx.creditsAmount > 0 ? "#1dd1a1" : "#ee5253";
+          tdCredits.textContent = `${tx.creditsAmount > 0 ? "+" : ""}${tx.creditsAmount ?? ""}`;
+          const tdType = scope.document.createElement("td");
+          const typeSpan = scope.document.createElement("span");
+          typeSpan.className = statusClass;
+          typeSpan.textContent = String(tx.type ?? "");
+          tdType.appendChild(typeSpan);
+          const tdDate = scope.document.createElement("td");
+          tdDate.textContent = date;
+
+          tr.append(tdId, tdEmail, tdModel, tdCredits, tdType, tdDate);
+          usageBody.appendChild(tr);
         }
       });
       updatePaginationUI("Tx", meta);
@@ -262,55 +317,86 @@ export default function initialize(scope, context) {
           total: tickets.length,
         };
         const tableBody = scope.document.getElementById("ticketsTableBody");
-        tableBody.innerHTML = scope.sanitizeHtml("");
+        tableBody.replaceChildren();
         if (tickets.length === 0) {
-          tableBody.innerHTML = scope.sanitizeHtml(
-            `<tr><td colspan="7" style="text-align:center; padding: 20px;">No tickets found</td></tr>`,
-          );
+          const tr = scope.document.createElement("tr");
+          const td = scope.document.createElement("td");
+          td.colSpan = 7;
+          td.style.textAlign = "center";
+          td.style.padding = "20px";
+          td.textContent = "No tickets found";
+          tr.appendChild(td);
+          tableBody.appendChild(tr);
         } else {
-          const html = tickets
-            .map((t) => {
-              const statusClass = `status-badge status-${t.status.toLowerCase().replace(" ", "_")}`;
-              const priorityClass = `status-badge priority-${t.priority ? t.priority.toLowerCase() : "medium"}`;
-              const creationDate = new Date(t.createdAt).toLocaleDateString(
-                "uk-UA",
-                {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                },
-              );
-              return `
-                                <tr data-ticket-id="${t.id}">
-                                    <td data-label="Ticket ID">Ticket #${t.id}</td>
-                                    <td data-label="User">${t.user ? t.user.name || t.user.email : "Unknown"}</td>
-                                    <td data-label="Subject" style="font-weight:600; color:white;">${t.subject}</td>
-                                    <td data-label="Priority"><span class="${priorityClass}">${t.priority || "MEDIUM"}</span></td>
-                                    <td data-label="Status"><span class="${statusClass}">${t.status}</span></td>
-                                    <td data-label="Created">${creationDate}</td>
-                                    <td data-label="Action" style="text-align:right;">
-                                        ${
-                                          t.status !== "CLOSED"
-                                            ? `
-                                            <button class="action-btn primary-btn" aria-label="Reply On Ticket" style="width:100%" data-gx-click="${scope.bindHandler(
-                                              function (event) {
-                                                openReplyModal(
-                                                  t.id,
-                                                  t.subject,
-                                                );
-                                              },
-                                            )}">Reply</button>
-                                        `
-                                            : `<span style="color: #2ecc71;">Resolved</span>`
-                                        }
-                                    </td>
-                                </tr>
-                            `;
-            })
-            .join("");
-          tableBody.innerHTML = scope.sanitizeHtml(html);
+          tickets.forEach((t) => {
+            const safeStatus = String(t.status || "").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+            const safePriority = String(t.priority || "medium").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+            const creationDate = new Date(t.createdAt).toLocaleDateString(
+              "uk-UA",
+              {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              },
+            );
+            const tr = scope.document.createElement("tr");
+            tr.setAttribute("data-ticket-id", String(t.id ?? ""));
+
+            const tdId = scope.document.createElement("td");
+            tdId.setAttribute("data-label", "Ticket ID");
+            tdId.textContent = `Ticket #${t.id ?? ""}`;
+
+            const tdUser = scope.document.createElement("td");
+            tdUser.setAttribute("data-label", "User");
+            tdUser.textContent = t.user ? String(t.user.name || t.user.email || "Unknown") : "Unknown";
+
+            const tdSubject = scope.document.createElement("td");
+            tdSubject.setAttribute("data-label", "Subject");
+            tdSubject.style.fontWeight = "600";
+            tdSubject.style.color = "white";
+            tdSubject.textContent = String(t.subject ?? "");
+
+            const tdPriority = scope.document.createElement("td");
+            tdPriority.setAttribute("data-label", "Priority");
+            const prioSpan = scope.document.createElement("span");
+            prioSpan.className = `status-badge priority-${safePriority}`;
+            prioSpan.textContent = String(t.priority || "MEDIUM");
+            tdPriority.appendChild(prioSpan);
+
+            const tdStatus = scope.document.createElement("td");
+            tdStatus.setAttribute("data-label", "Status");
+            const statusSpan = scope.document.createElement("span");
+            statusSpan.className = `status-badge status-${safeStatus}`;
+            statusSpan.textContent = String(t.status ?? "");
+            tdStatus.appendChild(statusSpan);
+
+            const tdCreated = scope.document.createElement("td");
+            tdCreated.setAttribute("data-label", "Created");
+            tdCreated.textContent = creationDate;
+
+            const tdAction = scope.document.createElement("td");
+            tdAction.setAttribute("data-label", "Action");
+            tdAction.style.textAlign = "right";
+            if (t.status !== "CLOSED") {
+              const btn = scope.document.createElement("button");
+              btn.className = "action-btn primary-btn";
+              btn.setAttribute("aria-label", "Reply On Ticket");
+              btn.style.width = "100%";
+              btn.textContent = "Reply";
+              scope.listen(btn, "click", () => openReplyModal(t.id, t.subject));
+              tdAction.appendChild(btn);
+            } else {
+              const resolved = scope.document.createElement("span");
+              resolved.style.color = "#2ecc71";
+              resolved.textContent = "Resolved";
+              tdAction.appendChild(resolved);
+            }
+
+            tr.append(tdId, tdUser, tdSubject, tdPriority, tdStatus, tdCreated, tdAction);
+            tableBody.appendChild(tr);
+          });
         }
         updatePaginationUI("Ticket", meta);
       }

@@ -11,7 +11,7 @@ const SKIP = "script, style, noscript, svg, canvas, video, iframe, nav, footer, 
 const MAX_PAGE_CHARS = 14000;
 
 /** The readable text of the page: its main region, without navigation or the pet itself. */
-export function pageContext() {
+function pageContext() {
   const main =
     document.querySelector<HTMLElement>("#chatBox:not(:empty)") ||
     document.querySelector<HTMLElement>("main, [role='main']") ||
@@ -117,7 +117,7 @@ export function snoozeReminder(id: string, minutes = 10) {
   reminders = reminders.map((item) => (item.id === id ? { ...item, dueAt: Date.now() + minutes * 60_000 } : item));
   emit();
 }
-export function addReminder(reminder: Omit<PetReminder, "dueAt">) {
+function addReminder(reminder: Omit<PetReminder, "dueAt">) {
   if (reminders.some((item) => item.id === reminder.id)) return;
   reminders = [...reminders, { ...reminder, dueAt: Date.now() }];
   emit();
@@ -128,7 +128,7 @@ type LiveNotification = { id?: number; title?: string; message?: string; categor
 /** "Scheduled task finished: Drink water" → "Drink water". */
 const taskTitle = (title: string) => title.replace(/^Scheduled task (finished|couldn’t run|couldn't run):\s*/i, "").trim();
 
-export function reminderFrom(notification: LiveNotification): Omit<PetReminder, "dueAt"> | null {
+function reminderFrom(notification: LiveNotification): Omit<PetReminder, "dueAt"> | null {
   if (notification.category !== "scheduled" || !notification.title) return null;
   const failed = /couldn.t run/i.test(notification.title);
   return {

@@ -103,7 +103,7 @@ export default function initialize(scope, context) {
       const gradient = ctx.getContext("2d").createLinearGradient(0, 0, 0, 400);
       gradient.addColorStop(0, "rgba(16, 230, 204, 0.4)");
       gradient.addColorStop(1, "rgba(16, 230, 204, 0)");
-      new Chart(ctx, {
+      const chart = new Chart(ctx, {
         type: "line",
         data: {
           labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -185,6 +185,7 @@ export default function initialize(scope, context) {
           },
         },
       });
+      scope.cleanup(() => chart.destroy());
     }
 
     // LIVE ONLINE COUNTER
@@ -232,11 +233,31 @@ export default function initialize(scope, context) {
     const dropdownLogoutBtn =
       scope.document.getElementById("dropdownLogoutBtn");
     if (dropdownLogoutBtn) {
-      scope.listen(dropdownLogoutBtn, "click", () => {
+      scope.listen(dropdownLogoutBtn, "click", async () => {
         if (confirm("Are you sure you want to logout?")) {
-          // Clear session/token and redirect
-          localStorage.removeItem("token");
-          scope.window.location.href = "index.html";
+          try {
+            await scope.fetch("/api/auth/logout", {
+              method: "POST",
+              credentials: "include",
+            });
+          } catch {
+            // Local cleanup still proceeds if the network is unavailable.
+          }
+          for (const key of [
+            "authToken",
+            "token",
+            "user",
+            "userName",
+            "userEmail",
+            "userAvatar",
+            "userCredits",
+            "userRole",
+            "userId",
+          ]) {
+            localStorage.removeItem(key);
+          }
+          scope.document.dispatchEvent(new Event("genyxo:session"));
+          scope.window.location.href = "/";
         }
       });
     }

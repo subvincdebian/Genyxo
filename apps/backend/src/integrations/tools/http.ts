@@ -10,6 +10,29 @@ export class ProviderError extends Error {
 }
 
 const TIMEOUT_MS = 20_000;
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+async function readLimitedText(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new ProviderError(502, "Provider response exceeded size limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
 
 function providerMessage(body: unknown, status: number): string {
   const data = body as Record<string, any> | null;
@@ -48,10 +71,10 @@ export async function providerFetch<T = any>(
       init.method || (init.json !== undefined || init.body ? "POST" : "GET"),
     headers,
     body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
-    redirect: "follow",
+    redirect: "error",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  const raw = await response.text();
+  const raw = await readLimitedText(response);
   if (!response.ok) {
     let parsed: unknown = null;
     try {

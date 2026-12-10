@@ -22,12 +22,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private configService: ConfigService,
     private usersService: UsersService,
   ) {
+    const secret = configService.get<string>("JWT_SECRET") || "";
+    if (process.env.NODE_ENV === "production" && secret.length < 32) {
+      throw new Error(
+        "JWT_SECRET must be at least 32 characters in production",
+      );
+    }
     super({
-      // A real bearer or ?token= first, else the httpOnly session cookie.
+      // A real bearer first, else the httpOnly session cookie.
       jwtFromRequest: (req: any) => requestToken(req),
       ignoreExpiration: false,
       passReqToCallback: true,
-      secretOrKey: configService.get<string>("JWT_SECRET")!,
+      secretOrKey: secret,
+      algorithms: ["HS256"],
     });
   }
 
@@ -50,22 +57,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     let sessionId: string | undefined;
     if (request) {
       const token = requestToken(request);
-      const tracked =
+      const verified =
         typeof token === "string"
-          ? await this.usersService.trackSession(
+          ? await this.usersService.verifySession(
               user.id,
               token,
-              payload,
-              request.headers?.["user-agent"] || "",
-              request.ip || "",
               payload.deviceId || requestDevice(request),
             )
           : null;
-      if (!tracked)
+      if (!verified)
         throw new UnauthorizedException(
           "Session revoked. Please sign in again.",
         );
-      sessionId = tracked;
+      sessionId = verified;
     }
     return {
       id: user.id,

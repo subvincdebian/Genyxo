@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
@@ -37,7 +38,7 @@ const Waves = () => <Svg><path d="M4 8.5v3M7.33 6v8M10.67 4.5v11M14 7v6M17 9v2" 
 const StopSquare = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2.2" fill="currentColor" /></svg>;
 
 function Logo({ src, mono, size = 18 }: { src: string; mono?: boolean; size?: number }) {
-  return <img className={`gxd-logo${mono ? " is-mono" : ""}`} src={src} width={size} height={size} style={{ width: size, height: size }} alt="" draggable={false} />;
+  return <SafeImage className={`gxd-logo${mono ? " is-mono" : ""}`} src={src} width={size} height={size} style={{ width: size, height: size }} alt="" draggable={false} />;
 }
 
 /* ---------- Replayed assistant output ---------- */
@@ -534,7 +535,7 @@ export function HomeWorkspaceDemo() {
   const rail = collapsed && !layout.compact;
   const sidebar = <aside className={`gxd-sidebar${rail ? " is-collapsed" : ""}${layout.compact ? " is-drawer" : ""}${drawer ? " is-open" : ""}`}>
     <div className="gxd-side-head">
-      <span className="gxd-brand"><img src="/images/logo.svg" width="22" height="22" style={{ width: 22, height: 22 }} alt="" /><span>{copy.brand}</span></span>
+      <span className="gxd-brand"><SafeImage src="/images/logo.svg" width="22" height="22" style={{ width: 22, height: 22 }} alt="" /><span>{copy.brand}</span></span>
       <div className="gxd-side-tools">
         <button type="button" className="gxd-icon-btn" data-tip={copy.search} aria-label={copy.search} onClick={() => setSearch(value => value === null ? "" : null)}><GenyxoIcon name="search" size={17} /></button>
         <button type="button" className="gxd-icon-btn" data-tip={layout.compact ? undefined : copy.collapse} aria-label={copy.collapse} onClick={() => layout.compact ? setDrawer(false) : setCollapsed(value => !value)}><GenyxoIcon name="panel" size={17} /></button>

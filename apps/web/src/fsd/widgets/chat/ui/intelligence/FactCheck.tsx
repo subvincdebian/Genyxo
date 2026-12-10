@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clearMarks, markQuote } from "./highlight";
 import {
@@ -521,7 +522,7 @@ export function FactCheckCard({ detail, signal }: { detail: FactCheckDetail; sig
                   void run(option.model, scope.scope);
                 }}
               >
-                <img src={modelIcon(option.model)} alt="" width={15} height={15} />
+                <SafeImage src={modelIcon(option.model)} alt="" width={15} height={15} />
                 <span>{option.label}</span>
                 <em data-free={option.cost === 0 || undefined}>{credits(option.cost)}</em>
               </button>

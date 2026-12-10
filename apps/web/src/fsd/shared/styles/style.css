@@ -96,7 +96,7 @@ h3,
   top: 0;
   width: 100%;
   padding: 1rem 2rem;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   background: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--glass-border);
@@ -136,7 +136,7 @@ h3,
   backdrop-filter: blur(10px);
   border-radius: 25px;
   padding: 0.5rem;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   border: 1px solid transparent;
 }
 
@@ -168,7 +168,7 @@ h3,
   height: 40px;
   color: var(--text-dark);
   @apply gx:cursor-pointer;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .search-btn:hover {
@@ -221,7 +221,7 @@ h3,
   padding: 0.75rem 1.5rem;
   color: var(--text-dark);
   @apply gx:cursor-pointer;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   @apply gx:whitespace-nowrap;
   min-width: 110px;
   @apply gx:flex;
@@ -305,7 +305,7 @@ h3,
   padding: 0.75rem 1.5rem;
   color: var(--text-dark);
   @apply gx:cursor-pointer;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   width: 100%;
   font-size: 1rem;
   font-weight: bold;
@@ -465,7 +465,7 @@ h3,
   height: 100%;
   background: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(5px);
-  z-index: 2000;
+  z-index: var(--z-modal);
   @apply gx:items-center;
   @apply gx:justify-center;
   animation: fadeIn 0.3s ease;
@@ -483,7 +483,7 @@ h3,
   @apply gx:flex;
   @apply gx:items-center;
   @apply gx:justify-center;
-  z-index: 10000;
+  z-index: var(--z-max);
   animation: modalFadeIn 0.3s ease;
 }
 
@@ -512,7 +512,7 @@ h3,
   margin-top: 20px;
   border-radius: 12px;
   font-size: 1rem;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   outline: none;
   box-sizing: border-box;
 }
@@ -535,7 +535,7 @@ h3,
   border-radius: 10px;
   font-weight: 500;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
   border: none;
 }
 
@@ -611,11 +611,11 @@ h3,
   border-radius: 8px;
   color: var(--text-light);
   font-size: 1rem;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .form-group input:focus,
-.form-group textarea:focus {
+.form-group textarea:focus:not(:focus-visible) {
   outline: none;
   border-color: var(--text-light);
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
@@ -634,7 +634,7 @@ h3,
   color: var(--text-dark);
   font-size: 1rem;
   @apply gx:cursor-pointer;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   width: 100%;
   font-weight: 600;
 }
@@ -728,7 +728,7 @@ h3,
   border-radius: 20px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   padding: 20px;
-  z-index: 10000;
+  z-index: var(--z-max);
   color: var(--text-light);
   @apply gx:overflow-hidden;
   animation: dropdownFade 0.2s ease;
@@ -838,7 +838,7 @@ h3,
   font-weight: 700;
   font-size: 0.95rem;
   @apply gx:cursor-pointer;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .upgrade-full-btn:hover {
@@ -1030,7 +1030,7 @@ h3,
 .animate-on-scroll {
   opacity: 0;
   transform: translateY(20px);
-  transition: all 0.8s ease-out;
+  transition: opacity 0.8s ease-out, transform 0.8s ease-out, background-color 0.8s ease-out, border-color 0.8s ease-out, color 0.8s ease-out, box-shadow 0.8s ease-out;
 }
 
 .animate-active {
@@ -1044,7 +1044,7 @@ h3,
   @apply gx:flex-col;
   gap: 6px;
   @apply gx:cursor-pointer;
-  z-index: 2000;
+  z-index: var(--z-modal);
 }
 
 .burger span {
@@ -1083,7 +1083,7 @@ h3,
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
 
   transition: 0.45s ease;
-  z-index: 1500;
+  z-index: var(--z-overlay);
 }
 
 .mobile-menu.active {
@@ -1120,7 +1120,7 @@ h3,
   opacity: 0;
   @apply gx:pointer-events-none;
   transition: 0.35s ease;
-  z-index: 1400;
+  z-index: var(--z-dropdown);
 }
 
 .menu-overlay.active {
@@ -1312,7 +1312,7 @@ h3,
   @apply gx:fixed;
   top: 20px;
   right: 20px;
-  z-index: 9999;
+  z-index: var(--z-tooltip);
   @apply gx:flex;
   @apply gx:flex-col;
   gap: 10px;
@@ -1385,7 +1385,7 @@ h3,
 .profile-toggle-btn {
   background: none;
   @apply gx:cursor-pointer;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   @apply gx:flex;
   @apply gx:items-center;
   @apply gx:justify-center;
@@ -1417,7 +1417,7 @@ h3,
 
 .profile-toggle-btn span,
 .profile-toggle-btn i {
-  display: none !important;
+  display: none;
 }
 
 .profile-toggle-btn .nav-avatar-small {
@@ -1539,10 +1539,10 @@ h3,
   border-radius: 8px;
   color: #fff;
   font-size: 1rem;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.auth-form input:focus {
+.auth-form input:focus:not(:focus-visible) {
   border-color: var(--primary-color);
   background: rgba(255, 255, 255, 0.1);
   outline: none;
@@ -1602,8 +1602,8 @@ h3,
 }
 
 html.auth-active .login-btn {
-  color: transparent !important;
-  font-size: 0 !important;
+  color: transparent;
+  font-size: 0;
   background: var(--text-light);
   border-radius: 50%;
   width: 40px;
@@ -1626,15 +1626,15 @@ html.auth-active .login-btn::before {
 }
 
 html.auth-active .login-btn span {
-  display: none !important;
+  display: none;
 }
 
 html.auth-active .login-btn i {
-  visibility: visible !important;
+  visibility: visible;
 }
 
 html.auth-active .login-btn img {
-  visibility: visible !important;
+  visibility: visible;
 }
 
 .product-card {
@@ -1647,7 +1647,7 @@ html.auth-active .login-btn img {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 24px;
   padding: 0;
-  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 0.5s cubic-bezier(0.23, 1, 0.32, 1), transform 0.5s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.5s cubic-bezier(0.23, 1, 0.32, 1), border-color 0.5s cubic-bezier(0.23, 1, 0.32, 1), color 0.5s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.5s cubic-bezier(0.23, 1, 0.32, 1);
   box-shadow:
     0 10px 30px rgba(0, 0, 0, 0.5),
     inset 0 0 20px rgba(255, 255, 255, 0.02);
@@ -1706,7 +1706,7 @@ html.auth-active .login-btn img {
   color: #000;
   font-weight: 700;
   box-shadow: 0 4px 15px rgba(16, 230, 204, 0.3);
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .buy-btn:hover {
@@ -1905,7 +1905,7 @@ html.auth-active .login-btn img {
   font-weight: 600;
   font-size: 0.95rem;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .btn-primary {
@@ -2197,7 +2197,7 @@ html.auth-active .login-btn img {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 1rem;
   padding: 2rem;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   @apply gx:cursor-default;
 }
 
@@ -2261,11 +2261,11 @@ html.auth-active .login-btn img {
   @apply gx:flex;
   @apply gx:flex-col;
   @apply gx:overflow-hidden;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   opacity: 0;
   @apply gx:invisible;
   transform: translateY(10px);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -2420,7 +2420,7 @@ html.auth-active .login-btn img {
   text-decoration: none;
   font-size: 13px;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .faq-report-btn:hover {
@@ -2533,7 +2533,7 @@ html.auth-active .login-btn img {
     top: 0;
     right: -100%;
     padding-top: 80px;
-    z-index: 1500;
+    z-index: var(--z-overlay);
     left: -100%;
     width: 75%;
     height: 100%;
@@ -2564,7 +2564,7 @@ html.auth-active .login-btn img {
     @apply gx:flex-col;
     @apply gx:justify-between;
     @apply gx:cursor-pointer;
-    z-index: 1100;
+    z-index: var(--z-dropdown);
     gap: 5px;
     flex-shrink: 0;
   }
@@ -2600,7 +2600,7 @@ html.auth-active .login-btn img {
     height: 100%;
     backdrop-filter: blur(2px);
     background: rgba(0, 0, 0, 0.5);
-    z-index: 1400;
+    z-index: var(--z-dropdown);
   }
 
   .menu-overlay.active {
@@ -2617,13 +2617,13 @@ html.auth-active .login-btn img {
     max-width: 360px;
 
     border-radius: 16px;
-    z-index: 2001;
+    z-index: var(--z-modal);
 
     background: var(--primary-color);
     opacity: 200%;
     border-radius: 18px;
     border: 1px solid var(--glass-border);
-    padding: 20px !important;
+    padding: 20px;
 
     animation: slideDown 0.25s ease;
   }
@@ -2691,9 +2691,9 @@ html.auth-active .login-btn img {
     content: "";
     @apply gx:fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.8) !important;
-    backdrop-filter: blur(8px) !important;
-    z-index: 1900;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(8px);
+    z-index: var(--z-overlay);
     @apply gx:hidden;
   }
 
@@ -2725,7 +2725,7 @@ html.auth-active .login-btn img {
     color: #fff;
     font-size: 18px;
     @apply gx:cursor-pointer;
-    z-index: 2100;
+    z-index: var(--z-modal);
     backdrop-filter: blur(5px);
   }
 
@@ -2741,7 +2741,7 @@ html.auth-active .login-btn img {
   }
 
   .nav-container {
-    flex-direction: row !important;
+    flex-direction: row;
     @apply gx:items-center;
     @apply gx:justify-start;
     width: 100%;
@@ -2778,7 +2778,7 @@ html.auth-active .login-btn img {
 
   .login-btn,
   .profile-toggle-btn {
-    position: relative !important;
+    position: relative;
     width: 40px;
     height: 40px;
     padding: 0;
@@ -2893,7 +2893,7 @@ html.auth-active .login-btn img {
   @apply gx:flex;
   @apply gx:justify-center;
   @apply gx:items-center;
-  z-index: 9999;
+  z-index: var(--z-tooltip);
   opacity: 0;
   @apply gx:pointer-events-none;
   transition: opacity 0.3s ease;
@@ -3257,7 +3257,7 @@ html.auth-active .login-btn img {
   color: var(--text-light);
   font-size: 0.75rem;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
   @apply gx:flex;
   @apply gx:flex-col;
   @apply gx:items-center;
@@ -3416,7 +3416,7 @@ html.auth-active .login-btn img {
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;
   @apply gx:cursor-pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 .category-modal-item:hover {
   background: rgba(255, 255, 255, 0.08);

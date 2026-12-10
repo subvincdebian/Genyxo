@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/name: genyxo-production
     app.kubernetes.io/part-of: genyxo-platform
     environment: production
-  finalizers:
-    - resources-finalizer.argocd.argoproj.io
+  # Finalizer intentionally omitted in production to prevent accidental cascading
+  # deletion of live workloads if the ArgoCD Application resource is removed.
 spec:
   project: genyxo-project
   source:
@@ -16,6 +16,7 @@ spec:
     targetRevision: master
     path: helm/genyxo
     helm:
+      releaseName: genyxo
       valueFiles:
         - values.yaml
         - values-production.yaml

@@ -38,14 +38,12 @@ describe("funnel analytics", () => {
       { event: "landing_view", label: "" },
       { event: "cta_click", label: "hero_chat" },
     ]);
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0][1]).toEqual([
       expect.any(String),
       "landing_view",
       "",
       2,
-    ]);
-    expect(query.mock.calls[1][1]).toEqual([
       expect.any(String),
       "cta_click",
       "hero_chat",

@@ -8,8 +8,8 @@
 
 import { getAudioSettings, routeAudioOutput, subscribeAudioSettings } from "@/shared/lib/audio-settings";
 
-export type LivePhase = "listening" | "thinking" | "speaking";
-export type LiveFile = { name: string; language: string; content: string };
+type LivePhase = "listening" | "thinking" | "speaking";
+type LiveFile = { name: string; language: string; content: string };
 export type LiveHooks = {
   onPhase: (phase: LivePhase) => void;
   onLevel: (level: number) => void;
@@ -63,37 +63,52 @@ type ServerMessage = {
 
 export async function startLiveSession(stream: MediaStream, session: { token: string; model: string; url: string }, hooks: LiveHooks): Promise<LiveSession> {
   const audio = new AudioContext();
-  // Resume first, as the record → transcribe call does: picking the speaker on
-  // a context that is still suspended can wait indefinitely on machines
-  // without an audio device, and the call would never start.
-  if (audio.state === "suspended") await audio.resume().catch(() => {});
-  await routeAudioOutput(audio).catch(() => {});
-  // Served as a static file: the site CSP does not allow worklets from blob: URLs.
-  await audio.audioWorklet.addModule("/worklets/genyxo-pcm.js");
+  let releaseAudio: (() => void) | null = null;
+  let source: MediaStreamAudioSourceNode;
+  let gain: GainNode;
+  let micMeter: AnalyserNode;
+  let pcm: AudioWorkletNode;
+  let sink: GainNode;
+  let speaker: AnalyserNode;
+  let outputVolume: GainNode;
+  let socket: WebSocket;
+  try {
+    // Resume first, as the record → transcribe call does: picking the speaker on
+    // a context that is still suspended can wait indefinitely on machines
+    // without an audio device, and the call would never start.
+    if (audio.state === "suspended") await audio.resume().catch(() => {});
+    await routeAudioOutput(audio).catch(() => {});
+    // Served as a static file: the site CSP does not allow worklets from blob: URLs.
+    await audio.audioWorklet.addModule("/worklets/genyxo-pcm.js");
 
-  const source = audio.createMediaStreamSource(stream);
-  const gain = audio.createGain();
-  gain.gain.value = MIC_GAIN * getAudioSettings().microphone;
-  const micMeter = audio.createAnalyser();
-  micMeter.fftSize = 512;
-  const pcm = new AudioWorkletNode(audio, "genyxo-pcm");
-  const sink = audio.createGain();
-  sink.gain.value = 0;
-  source.connect(gain).connect(micMeter);
-  gain.connect(pcm).connect(sink).connect(audio.destination);
-  const speaker = audio.createAnalyser();
-  speaker.fftSize = 512;
-  const outputVolume = audio.createGain();
-  outputVolume.gain.value = getAudioSettings().speaker;
-  speaker.connect(outputVolume).connect(audio.destination);
-  const releaseAudio = subscribeAudioSettings(() => {
-    const settings = getAudioSettings();
-    gain.gain.setTargetAtTime(MIC_GAIN * settings.microphone, audio.currentTime, .02);
-    outputVolume.gain.setTargetAtTime(settings.speaker, audio.currentTime, .02);
-    void routeAudioOutput(audio).catch(() => {});
-  });
+    source = audio.createMediaStreamSource(stream);
+    gain = audio.createGain();
+    gain.gain.value = MIC_GAIN * getAudioSettings().microphone;
+    micMeter = audio.createAnalyser();
+    micMeter.fftSize = 512;
+    pcm = new AudioWorkletNode(audio, "genyxo-pcm");
+    sink = audio.createGain();
+    sink.gain.value = 0;
+    source.connect(gain).connect(micMeter);
+    gain.connect(pcm).connect(sink).connect(audio.destination);
+    speaker = audio.createAnalyser();
+    speaker.fftSize = 512;
+    outputVolume = audio.createGain();
+    outputVolume.gain.value = getAudioSettings().speaker;
+    speaker.connect(outputVolume).connect(audio.destination);
+    releaseAudio = subscribeAudioSettings(() => {
+      const settings = getAudioSettings();
+      gain.gain.setTargetAtTime(MIC_GAIN * settings.microphone, audio.currentTime, .02);
+      outputVolume.gain.setTargetAtTime(settings.speaker, audio.currentTime, .02);
+      void routeAudioOutput(audio).catch(() => {});
+    });
 
-  const socket = new WebSocket(`${session.url}?access_token=${encodeURIComponent(session.token)}`);
+    socket = new WebSocket(`${session.url}?access_token=${encodeURIComponent(session.token)}`);
+  } catch (error) {
+    releaseAudio?.();
+    void audio.close().catch(() => {});
+    throw error;
+  }
   let ready = false;
   let closed = false;
   let muted = false;
@@ -168,13 +183,23 @@ export async function startLiveSession(stream: MediaStream, session: { token: st
   const stop = () => {
     if (closed) return;
     closed = true;
-    releaseAudio();
+    releaseAudio?.();
     cancelAnimationFrame(frame);
     window.clearTimeout(thinkingTimer);
     stopPlayback();
     pcm.port.onmessage = null;
+    try { pcm.port.close(); } catch { /* Already closed. */ }
+    try {
+      source.disconnect();
+      gain.disconnect();
+      micMeter.disconnect();
+      pcm.disconnect();
+      sink.disconnect();
+      speaker.disconnect();
+      outputVolume.disconnect();
+    } catch { /* Already disconnected. */ }
     try { socket.close(1000); } catch { /* Already closed. */ }
-    void audio.close();
+    void audio.close().catch(() => {});
   };
 
   await new Promise<void>((resolve, reject) => {

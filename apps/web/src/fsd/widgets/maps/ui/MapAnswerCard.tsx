@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { findSavedPlace, removePlace, savePlace, useSavedPlaces } from "@/features/workspace";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
+import { safeHttpUrl } from "@/shared/lib/safe-url";
 import { categoryOf, kindLabel } from "../model/map-look";
 import { appleMapsUrl, askAboutPlace, fetchRoute, startNavigation, formatDistance, formatDuration, googleMapsUrl, walkMinutes, type MapCardData, type MapPlace, type MapRoute, type TravelMode } from "../model/maps";
 import { MapView } from "./MapView";
@@ -85,7 +86,7 @@ export function MapAnswerCard({ data }: { data: MapCardData }) {
                   <button type="button" className="is-primary" onClick={() => void go(place, "walking")}>Directions</button>
                   <button type="button" onClick={() => askAboutPlace(place)}>Ask Genyxo</button>
                   <button type="button" className={findSavedPlace(savedPlaces, place) ? "is-saved" : ""} aria-pressed={Boolean(findSavedPlace(savedPlaces, place))} onClick={() => toggleSaved(place)}>{findSavedPlace(savedPlaces, place) ? "★ Saved" : "☆ Save"}</button>
-                  {place.website && <a href={place.website} target="_blank" rel="noopener noreferrer">Website</a>}
+                  {safeHttpUrl(place.website) && <a href={safeHttpUrl(place.website)!} target="_blank" rel="noopener noreferrer">Website</a>}
                 </div>
               </div>}
             </li>;

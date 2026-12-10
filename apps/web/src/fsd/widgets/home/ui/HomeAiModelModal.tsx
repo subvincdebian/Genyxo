@@ -13,6 +13,9 @@ export function HomeAiModelModal({
       {"\n        "}
       <div
         className="modal-content glass"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="aiModelTitle"
         style={{ maxWidth: "500px", textAlign: "left" }}
       >
         {"\n            "}

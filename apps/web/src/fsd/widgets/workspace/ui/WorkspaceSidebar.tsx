@@ -33,7 +33,9 @@ import {
   WorkspaceTooltip,
 } from "@/shared/ui/workspace";
 import { ProjectGlyph, ProjectIconPicker } from "@/shared/ui/project-icons";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { isChatPath } from "@/shared/lib/chat-url";
+import { useVirtualList } from "@/shared/lib/use-virtual-list";
 import { groupSidebarConversations } from "../model/sidebar-groups";
 import { sidebarCopy } from "../model/sidebar-copy";
 import "./WorkspaceSidebar.css";
@@ -202,6 +204,29 @@ export function WorkspaceSidebar({
     },
     now,
   );
+  const flatRecentRows = useMemo(() => {
+    if (recent.length <= 40) return [];
+    const rows: Array<
+      | { kind: "label"; key: string; label: string }
+      | { kind: "chat"; key: string; chat: WorkspaceConversation }
+    > = [];
+    for (const group of groups) {
+      if (group.label) {
+        rows.push({ kind: "label", key: `label:${group.key}`, label: group.label });
+      }
+      for (const chat of group.items) {
+        rows.push({ kind: "chat", key: `chat:${chat.id}`, chat });
+      }
+    }
+    return rows;
+  }, [groups, recent.length]);
+  const recentVirtual = useVirtualList({
+    count: flatRecentRows.length,
+    itemHeight: 34,
+    containerRef: scroll,
+    overscan: 10,
+    threshold: 40,
+  });
 
   const saveExpanded = useCallback(
     (ids: number[], show = expandedState.projects) => {
@@ -904,7 +929,7 @@ export function WorkspaceSidebar({
             onClick={onCloseMobile}
           >
             <span className="ws-brand-mark" aria-hidden="true">
-              <img src="/images/logo.svg" width="24" height="24" alt="" />
+              <SafeImage src="/images/logo.svg" width={24} height={24} alt="" />
             </span>
             <span>Genyxo</span>
           </Link>
@@ -1316,14 +1341,42 @@ export function WorkspaceSidebar({
                   {iconButton("new", label("newChat"), () => newChat())}
                 </div>
               </div>
-              {groups.map((group) => (
-                <div key={group.key}>
-                  {group.label && (
-                    <h3 className="ws-date-label">{group.label}</h3>
+              {recentVirtual.isVirtualized ? (
+                <>
+                  {recentVirtual.topSpacer > 0 && (
+                    <div
+                      style={{ height: recentVirtual.topSpacer }}
+                      aria-hidden="true"
+                    />
                   )}
-                  {group.items.map((chat) => chatRow(chat))}
-                </div>
-              ))}
+                  {flatRecentRows
+                    .slice(recentVirtual.startIndex, recentVirtual.endIndex)
+                    .map((row) =>
+                      row.kind === "label" ? (
+                        <h3 key={row.key} className="ws-date-label">
+                          {row.label}
+                        </h3>
+                      ) : (
+                        chatRow(row.chat)
+                      ),
+                    )}
+                  {recentVirtual.bottomSpacer > 0 && (
+                    <div
+                      style={{ height: recentVirtual.bottomSpacer }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </>
+              ) : (
+                groups.map((group) => (
+                  <div key={group.key}>
+                    {group.label && (
+                      <h3 className="ws-date-label">{group.label}</h3>
+                    )}
+                    {group.items.map((chat) => chatRow(chat))}
+                  </div>
+                ))
+              )}
               {recent.length === 0 && (
                 <p className="ws-sidebar-empty">{label("noChats")}</p>
               )}
@@ -1354,14 +1407,14 @@ export function WorkspaceSidebar({
             {profile ? (
               <>
                 <span className="gx-account-avatar" aria-hidden="true">
-                  <img
+                  <SafeImage
                     src={
                       profile.avatar ||
                       `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profile.name || "User")}`
                     }
                     alt=""
-                    width="32"
-                    height="32"
+                    width={32}
+                    height={32}
                   />
                 </span>
                 <span className="ws-expanded-label gx-account-copy">

@@ -6,35 +6,53 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from "@nestjs/platform-fastify";
-import { AuthController } from "../src/auth/auth.controller";
-import { ProfileController } from "../src/profile/profile.controller";
-import { ChatController } from "../src/chat/chat.controller";
-import { MapsController } from "../src/chat/maps/maps.controller";
-import { PaymentController } from "../src/payment/payment.controller";
-import { NotificationsController } from "../src/notifications/notifications.controller";
-import { AdminController } from "../src/admin/admin.controller";
-import { SupportController } from "../src/support/support.controller";
-import { HealthController } from "../src/health/health.controller";
-import { MetricsController } from "../src/metrics/metrics.controller";
+import { AnalyticsController } from "../src/analytics/analytics.controller";
 import { AuditController } from "../src/audit/audit.controller";
+import { AuthController } from "../src/auth/auth.controller";
+import { BillingController } from "../src/billing/billing.controller";
+import { CanvasController } from "../src/chat/canvas/canvas.controller";
+import { ChatController } from "../src/chat/chat.controller";
+import { KnowledgeController } from "../src/chat/knowledge/knowledge.controller";
+import { MapsController } from "../src/chat/maps/maps.controller";
+import { MediaController } from "../src/chat/media/media.controller";
+import { ShareController } from "../src/chat/share/share.controller";
+import { VoiceController } from "../src/chat/voice/voice.controller";
+import { WorkspaceController } from "../src/chat/workspace/workspace.controller";
+import { HealthController } from "../src/health/health.controller";
+import { IntegrationsController } from "../src/integrations/integrations.controller";
+import { NotificationsController } from "../src/notifications/notifications.controller";
+import { PaymentController } from "../src/payment/payment.controller";
+import { ProfileController } from "../src/profile/profile.controller";
+import { SupportController } from "../src/support/support.controller";
+import { UsersController } from "../src/users/users.controller";
 import { createSwaggerDocument } from "../src/swagger.config";
 import * as fs from "fs";
 import * as path from "path";
 
 async function generateOpenApi() {
+  // AdminController (/are-you-sure-you-want-to-admin/*) and MetricsController (/metrics)
+  // are intentionally excluded from the public OpenAPI contract.
   const moduleRef = await Test.createTestingModule({
     controllers: [
-      AuthController,
-      ProfileController,
-      ChatController,
-      MapsController,
-      PaymentController,
-      NotificationsController,
-      AdminController,
-      SupportController,
-      HealthController,
-      MetricsController,
+      AnalyticsController,
       AuditController,
+      AuthController,
+      BillingController,
+      CanvasController,
+      ChatController,
+      KnowledgeController,
+      MapsController,
+      MediaController,
+      ShareController,
+      VoiceController,
+      WorkspaceController,
+      HealthController,
+      IntegrationsController,
+      NotificationsController,
+      PaymentController,
+      ProfileController,
+      SupportController,
+      UsersController,
     ],
   })
     .useMocker(() => ({}))

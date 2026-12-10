@@ -64,6 +64,15 @@ export function chunkPages(pages: string[], paged: boolean): Passage[] {
       bufferHeading = heading;
     };
     const add = (piece: string, separator: string) => {
+      if (piece.length > TARGET) {
+        for (let offset = 0; offset < piece.length; offset += TARGET) {
+          const slice = piece.slice(offset, offset + TARGET);
+          if (fresh && buffer.length + slice.length > TARGET) flush();
+          buffer += slice + (offset + TARGET >= piece.length ? separator : "");
+          fresh += slice.length;
+        }
+        return;
+      }
       if (fresh && buffer.length + piece.length > TARGET) flush();
       buffer += piece + separator;
       fresh += piece.length + separator.length;

@@ -8,12 +8,12 @@ import {
 } from "@nestjs/common";
 import * as Sentry from "@sentry/node";
 
-export interface InvalidParam {
+interface InvalidParam {
   field?: string;
   reason: string;
 }
 
-export interface Rfc7807ProblemDetails {
+interface Rfc7807ProblemDetails {
   type: string;
   title: string;
   status: number;

@@ -81,11 +81,7 @@ export function documentEvidence(
 }
 
 /** The sentences of a text with the most wanted words, in text order. */
-export function bestSentences(
-  text: string,
-  wanted: Set<string>,
-  limit: number,
-) {
+function bestSentences(text: string, wanted: Set<string>, limit: number) {
   const sentences = text
     .replace(/\s+/g, " ")
     .split(/(?<=[.!?;:])\s+|\n+/)

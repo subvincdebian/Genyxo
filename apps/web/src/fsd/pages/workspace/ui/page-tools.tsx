@@ -1,4 +1,5 @@
 "use client";
+import { Spinner } from "@/shared/ui/Spinner";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -115,9 +116,9 @@ export function Form({ children, onSubmit, ...props }: FormHTMLAttributes<HTMLFo
 }
 export function FormFooter({ busy, error, onClose }: { busy: boolean; error: string; onClose: () => void }) {
   const l = useLabels();
-  return <>{error && <p className="wp-error" role="alert">{error}</p>}<div className="wp-form-actions"><button type="button" onClick={onClose} disabled={busy}>{l("cancel", "Cancel")}</button><button className="wp-primary" type="submit" disabled={busy}>{busy ? l("saving", "Saving…") : l("save", "Save")}</button></div></>;
+  return <>{error && <p className="wp-error" role="alert">{error}</p>}<div className="wp-form-actions"><button type="button" onClick={onClose} disabled={busy}>{l("cancel", "Cancel")}</button><button className="wp-primary" type="submit" disabled={busy} aria-busy={busy} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>{busy ? <><Spinner size="sm" />{l("saving", "Saving…")}</> : l("save", "Save")}</button></div></>;
 }
 export function ConfirmDelete({ name, message, onClose, onDelete }: { name: string; message?: string; onClose: () => void; onDelete: () => Promise<unknown> }) {
   const l = useLabels(); const action = useAction(onClose);
-  return <WorkspaceDialog title={l("delete", "Delete")} onClose={onClose}><p className="wp-confirm">{message || l("deleteConfirm", "Delete this item? This cannot be undone.")} <strong>{name}</strong></p>{action.error && <p role="alert" className="wp-error">{action.error}</p>}<div className="wp-form-actions"><button onClick={onClose} disabled={action.busy}>{l("cancel", "Cancel")}</button><button className="wp-danger" disabled={action.busy} onClick={() => void action.run(onDelete)}>{l("delete", "Delete")}</button></div></WorkspaceDialog>;
+  return <WorkspaceDialog title={l("delete", "Delete")} onClose={onClose}><p className="wp-confirm">{message || l("deleteConfirm", "Delete this item? This cannot be undone.")} <strong>{name}</strong></p>{action.error && <p role="alert" className="wp-error">{action.error}</p>}<div className="wp-form-actions"><button onClick={onClose} disabled={action.busy}>{l("cancel", "Cancel")}</button><button className="wp-danger" disabled={action.busy} aria-busy={action.busy} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }} onClick={() => void action.run(onDelete)}>{action.busy ? <><Spinner size="sm" />{l("deleting", "Deleting…")}</> : l("delete", "Delete")}</button></div></WorkspaceDialog>;
 }

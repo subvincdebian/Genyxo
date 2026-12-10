@@ -3,16 +3,18 @@ import {
   Logger,
   NotFoundException,
   OnModuleDestroy,
-  OnModuleInit,
   Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "crypto";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { Repository } from "typeorm";
 import { TransactionType } from "../../transactions/transaction.entity";
 import { UsersService } from "../../users/users.service";
 import { VoiceService } from "../voice/voice.service";
+import { isPrivateAddress } from "../web/public-fetch";
 import { GeneratedMedia, MediaKind } from "./generated-media.entity";
 
 /** Genyxo credits charged per successful generation. */
@@ -55,7 +57,7 @@ class ContentFlagged extends Error {}
  * Free image models on Cloudflare Workers AI, best first. They run on the
  * account's free daily allowance, so users pay nothing for them.
  */
-export const CLOUDFLARE_IMAGE_MODELS = [
+const CLOUDFLARE_IMAGE_MODELS = [
   "cf/black-forest-labs/flux-1-schnell",
   "cf/black-forest-labs/flux-2-klein-4b",
   "cf/leonardo/lucid-origin",
@@ -64,12 +66,9 @@ export const CLOUDFLARE_IMAGE_MODELS = [
   "cf/black-forest-labs/flux-2-dev",
 ];
 /** NVIDIA NIM's free FLUX.1 Schnell: about 3 s a picture, on NVIDIA's own quota. */
-export const NVIDIA_IMAGE_MODELS = ["nim/black-forest-labs/flux.1-schnell"];
+const NVIDIA_IMAGE_MODELS = ["nim/black-forest-labs/flux.1-schnell"];
 /** Every free image model, in the order they are tried. */
-export const FREE_IMAGE_MODELS = [
-  ...NVIDIA_IMAGE_MODELS,
-  ...CLOUDFLARE_IMAGE_MODELS,
-];
+const FREE_IMAGE_MODELS = [...NVIDIA_IMAGE_MODELS, ...CLOUDFLARE_IMAGE_MODELS];
 const ASPECT_SIZES: Record<string, [number, number]> = {
   "1:1": [1024, 1024],
   "16:9": [1344, 768],
@@ -103,7 +102,7 @@ function pcmToWav(pcm: Buffer, rate: number) {
  * speech only).
  */
 @Injectable()
-export class MediaService implements OnModuleInit, OnModuleDestroy {
+export class MediaService implements OnModuleDestroy {
   private readonly logger = new Logger(MediaService.name);
   private readonly timers = new Set<NodeJS.Timeout>();
 
@@ -114,20 +113,6 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     private readonly users: UsersService,
     @Optional() private readonly voice?: VoiceService,
   ) {}
-
-  /** Video jobs are watched in memory; ones a restart orphaned are refunded. */
-  async onModuleInit() {
-    try {
-      const orphaned = await this.media.find({ where: { status: "pending" } });
-      for (const record of orphaned)
-        await this.fail(
-          record.id,
-          "The server restarted before the video finished",
-        );
-    } catch (error: any) {
-      this.logger.warn(`Could not check pending media: ${error?.message}`);
-    }
-  }
 
   onModuleDestroy() {
     for (const timer of this.timers) clearTimeout(timer);
@@ -370,17 +355,71 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     return data;
   }
 
+  private assertFalQueueUrl(raw: string): string {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error("Invalid fal.ai queue URL");
+    }
+    if (parsed.origin !== "https://queue.fal.run")
+      throw new Error("Unexpected fal.ai queue URL origin");
+    return parsed.toString();
+  }
+
   private async download(url: string) {
-    if (!/^https:\/\//.test(url))
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
       throw new Error("The provider returned no file");
-    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    }
+    if (parsed.protocol !== "https:")
+      throw new Error("The provider returned no file");
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(host)) {
+      if (isPrivateAddress(host))
+        throw new Error("Blocked media download host");
+    } else {
+      const resolved = await dnsLookup(host, { all: true }).catch(
+        () => [] as Array<{ address: string }>,
+      );
+      if (!resolved.length || resolved.some((e) => isPrivateAddress(e.address)))
+        throw new Error("Blocked media download host");
+    }
+    const response = await fetch(parsed.toString(), {
+      redirect: "error",
+      signal: AbortSignal.timeout(120_000),
+    });
     if (!response.ok)
       throw new Error(
         `Could not fetch the generated file (${response.status})`,
       );
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length > MAX_STORED_BYTES)
+    const contentLength = Number(response.headers.get("content-length") || 0);
+    if (contentLength > MAX_STORED_BYTES)
       throw new Error("The generated file is too large to store");
+    const reader = response.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    if (reader) {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            total += value.byteLength;
+            if (total > MAX_STORED_BYTES) {
+              await reader.cancel().catch(() => undefined);
+              throw new Error("The generated file is too large to store");
+            }
+            chunks.push(value);
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    }
+    const bytes = Buffer.concat(chunks);
     return {
       bytes,
       mimeType:
@@ -431,21 +470,20 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
   // ---------- Credits and storage ----------
 
-  private async ensureCredits(userId: number, kind: MediaKind) {
+  private async reserveCredits(userId: number, kind: MediaKind) {
     const cost = MEDIA_COSTS[kind];
-    if (cost > 0 && (await this.users.getBalance(userId)) < cost)
+    if (cost > 0 && !(await this.users.deductCredits(userId, cost)))
       throw new Error(`Not enough credits: this ${kind} costs ${cost} credits`);
     return cost;
   }
-  private async charge(
+
+  private async logSpend(
     userId: number,
     kind: MediaKind,
     cost: number,
     provider: string,
   ) {
     if (cost <= 0) return;
-    if (!(await this.users.deductCredits(userId, cost)))
-      throw new Error(`Not enough credits: this ${kind} costs ${cost} credits`);
     await this.users.logTransaction(
       userId,
       -cost,
@@ -501,72 +539,84 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
           ? this.nvidiaImage(model, request.prompt, aspect)
           : this.cloudflareImage(model, request.prompt, aspect),
     }));
-    const cost = free.length
-      ? 0
-      : await this.ensureCredits(request.userId, "image");
+    let paidCost = 0;
+    const ensurePaidReserved = async () => {
+      if (paidCost > 0) return;
+      paidCost = await this.reserveCredits(request.userId, "image");
+    };
+    if (!free.length) {
+      await ensurePaidReserved();
+    }
     const geminiModel =
       this.env("MEDIA_IMAGE_MODEL") || "gemini-3.1-flash-image";
-    const result = await this.firstAvailable([
-      ...free,
-      ...(this.geminiKey
-        ? [
-            {
-              provider: geminiModel,
-              run: () =>
-                this.gemini(geminiModel, {
-                  contents: [
-                    {
-                      parts: [
-                        { text: request.prompt },
-                        ...references.map((image) => ({ inlineData: image })),
-                      ],
+    let result: { bytes: Buffer; mimeType: string; provider: string };
+    try {
+      result = await this.firstAvailable([
+        ...free,
+        ...(this.geminiKey
+          ? [
+              {
+                provider: geminiModel,
+                run: async () => {
+                  await ensurePaidReserved();
+                  return this.gemini(geminiModel, {
+                    contents: [
+                      {
+                        parts: [
+                          { text: request.prompt },
+                          ...references.map((image) => ({ inlineData: image })),
+                        ],
+                      },
+                    ],
+                    generationConfig: {
+                      responseModalities: ["TEXT", "IMAGE"],
+                      imageConfig: { aspectRatio: aspect },
                     },
-                  ],
-                  generationConfig: {
-                    responseModalities: ["TEXT", "IMAGE"],
-                    imageConfig: { aspectRatio: aspect },
-                  },
-                }),
-            },
-          ]
-        : []),
-      ...(this.falKey
-        ? [
-            {
-              provider: references.length
-                ? "fal-ai/nano-banana/edit"
-                : "fal-ai/nano-banana",
-              run: async () => {
-                const output = await this.fal(
-                  references.length
-                    ? "fal-ai/nano-banana/edit"
-                    : "fal-ai/nano-banana",
-                  {
-                    prompt: request.prompt,
-                    num_images: 1,
-                    aspect_ratio: aspect,
-                    output_format: "png",
-                    ...(references.length
-                      ? {
-                          image_urls: references.map(
-                            (image) =>
-                              `data:${image.mimeType};base64,${image.data}`,
-                          ),
-                        }
-                      : {}),
-                  },
-                );
-                return this.download(output.images?.[0]?.url);
+                  });
+                },
               },
-            },
-          ]
-        : []),
-    ]);
-    // Free Cloudflare models cost nothing; a paid fallback is charged as usual.
-    const paid = /^(cf|nim)\//.test(result.provider)
-      ? 0
-      : cost || MEDIA_COSTS.image;
-    await this.charge(request.userId, "image", paid, result.provider);
+            ]
+          : []),
+        ...(this.falKey
+          ? [
+              {
+                provider: references.length
+                  ? "fal-ai/nano-banana/edit"
+                  : "fal-ai/nano-banana",
+                run: async () => {
+                  await ensurePaidReserved();
+                  const output = await this.fal(
+                    references.length
+                      ? "fal-ai/nano-banana/edit"
+                      : "fal-ai/nano-banana",
+                    {
+                      prompt: request.prompt,
+                      num_images: 1,
+                      aspect_ratio: aspect,
+                      output_format: "png",
+                      ...(references.length
+                        ? {
+                            image_urls: references.map(
+                              (image) =>
+                                `data:${image.mimeType};base64,${image.data}`,
+                            ),
+                          }
+                        : {}),
+                    },
+                  );
+                  return this.download(output.images?.[0]?.url);
+                },
+              },
+            ]
+          : []),
+      ]);
+    } catch (error) {
+      if (paidCost > 0) await this.users.addCredits(request.userId, paidCost);
+      throw error;
+    }
+    // Free Cloudflare/NVIDIA models cost nothing; paid providers were reserved atomically.
+    const paid = /^(cf|nim)\//.test(result.provider) ? 0 : paidCost;
+    await this.logSpend(request.userId, "image", paid, result.provider);
     return this.save(request, "image", {
       provider: result.provider,
       mimeType: result.mimeType,
@@ -600,34 +650,43 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async music(request: MediaRequest) {
-    const cost = await this.ensureCredits(request.userId, "music");
+    const cost = await this.reserveCredits(request.userId, "music");
     const geminiModel = this.env("MEDIA_MUSIC_MODEL") || "lyria-3-clip-preview";
-    const result = await this.firstAvailable([
-      ...(this.geminiKey
-        ? [
-            {
-              provider: geminiModel,
-              run: () =>
-                this.gemini(geminiModel, {
-                  contents: [{ parts: [{ text: request.prompt }] }],
-                }),
-            },
-          ]
-        : []),
-      ...(this.falKey
-        ? [
-            {
-              provider: "fal-ai/lyria2",
-              run: async () =>
-                this.download(
-                  (await this.fal("fal-ai/lyria2", { prompt: request.prompt }))
-                    .audio?.url,
-                ),
-            },
-          ]
-        : []),
-    ]);
-    await this.charge(request.userId, "music", cost, result.provider);
+    let result: { bytes: Buffer; mimeType: string; provider: string };
+    try {
+      result = await this.firstAvailable([
+        ...(this.geminiKey
+          ? [
+              {
+                provider: geminiModel,
+                run: () =>
+                  this.gemini(geminiModel, {
+                    contents: [{ parts: [{ text: request.prompt }] }],
+                  }),
+              },
+            ]
+          : []),
+        ...(this.falKey
+          ? [
+              {
+                provider: "fal-ai/lyria2",
+                run: async () =>
+                  this.download(
+                    (
+                      await this.fal("fal-ai/lyria2", {
+                        prompt: request.prompt,
+                      })
+                    ).audio?.url,
+                  ),
+              },
+            ]
+          : []),
+      ]);
+    } catch (error) {
+      if (cost > 0) await this.users.addCredits(request.userId, cost);
+      throw error;
+    }
+    await this.logSpend(request.userId, "music", cost, result.provider);
     return this.save(request, "music", {
       provider: result.provider,
       mimeType: result.mimeType,
@@ -642,29 +701,37 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       throw new Error(
         "Video generation is not configured on this server (FAL_KEY)",
       );
-    const cost = await this.ensureCredits(request.userId, "video");
+    const cost = await this.reserveCredits(request.userId, "video");
     const model = this.env("MEDIA_VIDEO_MODEL") || "fal-ai/veo3.1/fast";
-    const response = await fetch(`https://queue.fal.run/${model}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Key ${this.falKey}`,
-      },
-      body: JSON.stringify({
-        prompt: request.prompt,
-        aspect_ratio: request.aspectRatio === "9:16" ? "9:16" : "16:9",
-        duration: "8s",
-        generate_audio: true,
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const job = await response.json().catch(() => ({}));
-    if (!response.ok || !job.request_id)
-      throw new Error(
-        String(job?.detail || `fal.ai error ${response.status}`).slice(0, 200),
-      );
-    // Charged when the job is accepted; a failed job is refunded.
-    await this.charge(request.userId, "video", cost, model);
+    let job: any;
+    try {
+      const response = await fetch(`https://queue.fal.run/${model}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Key ${this.falKey}`,
+        },
+        body: JSON.stringify({
+          prompt: request.prompt,
+          aspect_ratio: request.aspectRatio === "9:16" ? "9:16" : "16:9",
+          duration: "8s",
+          generate_audio: true,
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      job = await response.json().catch(() => ({}));
+      if (!response.ok || !job.request_id)
+        throw new Error(
+          String(job?.detail || `fal.ai error ${response.status}`).slice(
+            0,
+            200,
+          ),
+        );
+    } catch (error) {
+      if (cost > 0) await this.users.addCredits(request.userId, cost);
+      throw error;
+    }
+    await this.logSpend(request.userId, "video", cost, model);
     const record = await this.save(request, "video", {
       provider: model,
       status: "pending",
@@ -672,11 +739,13 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       mimeType: "video/mp4",
       cost,
     });
+    const statusUrl = this.assertFalQueueUrl(String(job.status_url || ""));
+    const responseUrl = this.assertFalQueueUrl(String(job.response_url || ""));
     this.watchVideo(
       record.id,
       model,
-      String(job.status_url || ""),
-      String(job.response_url || ""),
+      statusUrl,
+      responseUrl,
       Date.now() + VIDEO_DEADLINE_MS,
     );
     return record;
@@ -705,28 +774,33 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   ) {
     try {
       const headers = { Authorization: `Key ${this.falKey}` };
+      const safeStatusUrl = this.assertFalQueueUrl(statusUrl);
+      const safeResponseUrl = this.assertFalQueueUrl(responseUrl);
       const status = await (
-        await fetch(statusUrl, {
+        await fetch(safeStatusUrl, {
           headers,
+          redirect: "error",
           signal: AbortSignal.timeout(20_000),
         })
       ).json();
       if (status.status === "COMPLETED") {
         const result = await (
-          await fetch(responseUrl, {
+          await fetch(safeResponseUrl, {
             headers,
+            redirect: "error",
             signal: AbortSignal.timeout(30_000),
           })
         ).json();
         const file = await this.download(result.video?.url);
-        await this.media.update(
-          { id },
+        const updated = await this.media.update(
+          { id, status: "pending" },
           {
             status: "ready",
             data: file.bytes,
             mimeType: file.mimeType || "video/mp4",
           },
         );
+        if (updated.affected !== 1) return;
         return;
       }
       if (Date.now() > deadline || ["FAILED", "ERROR"].includes(status.status))
@@ -738,13 +812,13 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async fail(id: string, message: string) {
-    const record = await this.media.findOne({ where: { id } });
-    if (!record || record.status !== "pending") return;
-    await this.media.update(
-      { id },
+    const updated = await this.media.update(
+      { id, status: "pending" },
       { status: "failed", error: message.slice(0, 300) },
     );
-    if (record.cost > 0) {
+    if (updated.affected !== 1) return;
+    const record = await this.media.findOne({ where: { id } });
+    if (record && record.cost > 0) {
       await this.users.addCredits(record.userId, record.cost);
       await this.users.logTransaction(
         record.userId,

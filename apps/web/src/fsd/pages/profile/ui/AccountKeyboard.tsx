@@ -1,4 +1,5 @@
 "use client";
+import { Spinner } from "@/shared/ui/Spinner";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   DEFAULT_INTERACTIONS,
@@ -161,11 +162,16 @@ export function AccountKeyboard() {
         </p>
       )}
       <div className={styles.controls}>
-        <span className={styles.note} role="status">
-          {saving
-            ? text("saving", "Saving…")
-            : error ||
-              text("saved_automatically", "Changes save automatically.")}
+        <span className={styles.note} role="status" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {saving ? (
+            <>
+              <Spinner size="xs" />
+              {text("saving", "Saving…")}
+            </>
+          ) : (
+            error ||
+            text("saved_automatically", "Changes save automatically.")
+          )}
         </span>
         {error && (
           <Action

@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
+import { Throttle } from "@nestjs/throttler";
 import type { FastifyReply } from "fastify";
 import { frontendUrl } from "../common/frontend-url";
 import { Role } from "../users/role.enum";
@@ -34,6 +35,7 @@ import { ApiTags, ApiBearerAuth } from "@nestjs/swagger";
 @Controller("are-you-sure-you-want-to-admin")
 @UseGuards(AuthGuard("jwt"), RolesGuard)
 @Roles(Role.ADMIN)
+@Throttle({ default: { limit: 30, ttl: 60000 } })
 export class AdminController {
   constructor(
     private readonly adminService: AdminService,
@@ -77,6 +79,12 @@ export class AdminController {
       dto.userId,
       dto.amount,
       req.user.id,
+      {
+        ipAddress: req.ip || null,
+        userAgent: req.headers?.["user-agent"]
+          ? String(req.headers["user-agent"]).slice(0, 512)
+          : null,
+      },
     );
   }
 

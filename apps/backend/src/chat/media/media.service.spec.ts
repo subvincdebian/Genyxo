@@ -13,10 +13,17 @@ function setup(
     get: (name: string) => env[name],
   } as unknown as ConfigService;
   const repo = memoryRepository<any>();
+  let currentBalance = balance;
   const users = {
-    getBalance: jest.fn(async () => balance),
-    deductCredits: jest.fn(async () => true),
-    addCredits: jest.fn(),
+    getBalance: jest.fn(async () => currentBalance),
+    deductCredits: jest.fn(async (_userId: number, amount: number) => {
+      if (currentBalance < amount) return false;
+      currentBalance -= amount;
+      return true;
+    }),
+    addCredits: jest.fn(async (_userId: number, amount: number) => {
+      currentBalance += amount;
+    }),
     logTransaction: jest.fn(),
   };
   const voice = {
@@ -116,7 +123,67 @@ describe("MediaService", () => {
       "Not enough credits",
     );
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(users.deductCredits).not.toHaveBeenCalled();
+    expect(users.deductCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.image);
+  });
+
+  it("atomically deducts credits BEFORE calling paid provider and refunds on provider failure", async () => {
+    const { service, users } = setup(undefined, 100);
+    const events: string[] = [];
+    users.deductCredits.mockImplementationOnce(async () => {
+      events.push("deduct");
+      return true;
+    });
+    mockFetch(() => {
+      events.push("fetch");
+      return json({ error: { message: "boom" } }, 500);
+    });
+    await expect(
+      service.music({ userId: 1, prompt: "jazz" }),
+    ).rejects.toThrow();
+    expect(events[0]).toBe("deduct");
+    expect(events[1]).toBe("fetch");
+    expect(users.addCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.music);
+  });
+
+  it("checks balance before falling back from free provider to paid provider", async () => {
+    const { service, users } = setup(
+      { NVIDIA_API_KEY: "n", GOOGLE_API_KEY: "g" },
+      10,
+    );
+    const calledUrls: string[] = [];
+    mockFetch((url) => {
+      calledUrls.push(url);
+      return json({}, 429);
+    });
+    await expect(service.image({ userId: 1, prompt: "a cat" })).rejects.toThrow(
+      "Not enough credits",
+    );
+    expect(calledUrls.some((u) => u.includes("generativelanguage"))).toBe(
+      false,
+    );
+    expect(users.deductCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.image);
+  });
+
+  it("prevents double refund when fail() is called concurrently on a pending job", async () => {
+    const { service, users, repo } = setup();
+    await repo.save({
+      id: "vid-1",
+      userId: 1,
+      kind: "video",
+      status: "pending",
+      cost: MEDIA_COSTS.video,
+    });
+    await Promise.all([
+      (service as any).fail("vid-1", "timeout"),
+      (service as any).fail("vid-1", "timeout"),
+    ]);
+    expect(users.addCredits).toHaveBeenCalledTimes(1);
+    expect(users.addCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.video);
+  });
+
+  it("does not define onModuleInit to globally cancel pending jobs", () => {
+    const { service } = setup();
+    expect((service as any).onModuleInit).toBeUndefined();
   });
 
   it("wraps raw PCM speech in a WAV file and keeps speech free", async () => {

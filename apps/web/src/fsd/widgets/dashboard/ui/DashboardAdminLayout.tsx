@@ -297,7 +297,7 @@ export function DashboardAdminLayout({
             {"\n                    "}
             <div>
               {"\n                        "}
-              <h1>{"Users Management"}</h1>
+              <h2>{"Users Management"}</h2>
               {"\n                        "}
               <p className="sub">
                 {"Manage and monitor all registered users."}
@@ -520,7 +520,7 @@ export function DashboardAdminLayout({
             {"\n                    "}
             <div>
               {"\n                        "}
-              <h1>{"Prompts & AI Management"}</h1>
+              <h2>{"Prompts & AI Management"}</h2>
               {"\n                        "}
               <p className="sub">
                 {"Monitor and manage AI model usage and prompts."}
@@ -711,7 +711,7 @@ export function DashboardAdminLayout({
             {"\n                    "}
             <div>
               {"\n                        "}
-              <h1>{"Sales & Revenue"}</h1>
+              <h2>{"Sales & Revenue"}</h2>
               {"\n                        "}
               <p className="sub">
                 {"Track all transactions and revenue metrics."}

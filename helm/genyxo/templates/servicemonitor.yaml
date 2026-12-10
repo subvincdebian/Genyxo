@@ -1,0 +1,24 @@
+{{- if .Values.monitoring.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "genyxo.fullname" . }}-backend-monitor
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.serviceMonitor.release | default "prometheus" }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-backend
+      app.kubernetes.io/component: backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.monitoring.serviceMonitor.interval | default "15s" }}
+      scrapeTimeout: {{ .Values.monitoring.serviceMonitor.scrapeTimeout | default "10s" }}
+      honorLabels: false
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: "(genyxo_.*|process_.*|nodejs_.*)"
+          action: keep
+{{- end }}

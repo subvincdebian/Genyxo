@@ -26,6 +26,7 @@ export function createDictation(events: {
   let chunks: Blob[] = [];
   let state: DictationState = "idle";
   let disposed = false;
+  let starting = false;
   const set = (next: DictationState) => {
     state = next;
     if (!disposed) events.onState(next);
@@ -65,38 +66,44 @@ export function createDictation(events: {
   }
 
   async function start() {
+    if (starting || state !== "idle" || disposed) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       events.onError("Dictation is not supported in this browser.");
       return;
     }
+    starting = true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-    } catch {
-      events.onError("Allow microphone access to dictate.");
-      return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+      } catch {
+        events.onError("Allow microphone access to dictate.");
+        return;
+      }
+      if (disposed) return release();
+      const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((candidate) =>
+        MediaRecorder.isTypeSupported(candidate),
+      );
+      recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      chunks = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunks.push(event.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
+        recorder = null;
+        release();
+        if (disposed) return;
+        if (blob.size > 600) void transcribe(blob);
+        else set("idle");
+      };
+      recorder.start(250);
+      set("listening");
+      limit = setTimeout(stop, LIMIT_MS);
+    } finally {
+      starting = false;
     }
-    if (disposed) return release();
-    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((candidate) =>
-      MediaRecorder.isTypeSupported(candidate),
-    );
-    recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    chunks = [];
-    recorder.ondataavailable = (event) => {
-      if (event.data.size) chunks.push(event.data);
-    };
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
-      recorder = null;
-      release();
-      if (disposed) return;
-      if (blob.size > 600) void transcribe(blob);
-      else set("idle");
-    };
-    recorder.start(250);
-    set("listening");
-    limit = setTimeout(stop, LIMIT_MS);
   }
   function stop() {
     if (recorder && recorder.state !== "inactive") recorder.stop();

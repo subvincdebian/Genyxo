@@ -6,9 +6,11 @@
  * so the model and price the user saw are the ones they get.
  */
 
+import { seesImages } from "./providers";
+
 export const AUTO_MODEL = "auto";
 
-export type RouteCategory =
+type RouteCategory =
   | "image"
   | "video"
   | "code"
@@ -20,9 +22,9 @@ export type RouteCategory =
   | "quick"
   | "general";
 
-export type RoutePreference = "economy" | "balanced" | "quality";
+type RoutePreference = "economy" | "balanced" | "quality";
 
-export interface RouteAlternative {
+interface RouteAlternative {
   model: string;
   label: string;
   cost: number;
@@ -55,7 +57,7 @@ export interface RouteInput {
   costOf: (model: string) => number | undefined;
 }
 
-export const MODEL_LABELS: Record<string, string> = {
+const MODEL_LABELS: Record<string, string> = {
   "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
   "google/gemini-3.5-flash": "Gemini 3.5 Flash",
   "google/gemini-2.5-pro": "Gemini 2.5 Pro",
@@ -339,9 +341,11 @@ export function routeModel(input: RouteInput): RouteDecision {
     }
   }
   // Pictures and PDFs need a model that reads them, unless the user is asking
-  // for a new image or video, or clearly about code.
+  // for a new image or video, or explicitly requested search/research, or clearly about code.
+  const hasRichFiles = files.some((file) => isRich(file.mime_type));
   if (
-    files.some((file) => isRich(file.mime_type)) &&
+    hasRichFiles &&
+    !input.mode &&
     category !== "image" &&
     category !== "video" &&
     !(category === "code" && (scores.get("code") || 0) >= 5)
@@ -362,7 +366,15 @@ export function routeModel(input: RouteInput): RouteDecision {
 
   const cost = (model: string) => input.costOf(model) ?? 0;
   const tier = preference === "economy" ? 0 : preference === "quality" ? 2 : 1;
-  const preferred = TABLE[category][tier];
+  let preferred = TABLE[category][tier];
+  if (
+    hasRichFiles &&
+    category !== "image" &&
+    category !== "video" &&
+    !seesImages(preferred)
+  ) {
+    preferred = TABLE.files[tier];
+  }
   let model = preferred;
   let downgradedFrom: RouteAlternative | undefined;
   const balance = input.balance;
@@ -419,7 +431,7 @@ export function routeModel(input: RouteInput): RouteDecision {
     signals: signals.slice(0, 4),
     cost: cost(model),
     preference,
-    search: category === "search",
+    search: Boolean(input.mode) || category === "search",
     downgradedFrom,
     shortfall,
     alternatives: alternatives.slice(0, 3),

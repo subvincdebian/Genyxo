@@ -6,6 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: genyxo
     app.kubernetes.io/part-of: genyxo-platform
+    release: prometheus
     role: alert-rules
 spec:
   groups:
@@ -14,9 +15,9 @@ spec:
         # High HTTP Error Rate
         - alert: GenyxoHighHttpErrorRate
           expr: |
-            (sum(rate(genyxo_http_requests_total{status_code=~"5.."}[5m]))
+            (sum(rate(genyxo_http_requests_total{namespace="genyxo",status_code=~"5.."}[5m]))
             /
-            sum(rate(genyxo_http_requests_total[5m]))) * 100 > 2
+            clamp_min(sum(rate(genyxo_http_requests_total{namespace="genyxo"}[5m])), 1e-6)) * 100 > 2
           for: 3m
           labels:
             severity: critical
@@ -28,7 +29,7 @@ spec:
         # High Request Latency (p95 > 1.5s)
         - alert: GenyxoHighHttpLatency
           expr: |
-            histogram_quantile(0.95, sum(rate(genyxo_http_request_duration_seconds_bucket[5m])) by (le)) > 1.5
+            histogram_quantile(0.95, sum(rate(genyxo_http_request_duration_seconds_bucket{namespace="genyxo"}[5m])) by (le)) > 1.5
           for: 5m
           labels:
             severity: warning
@@ -39,7 +40,7 @@ spec:
 
         # Event Loop Lag Critical (Node.js thread blocked)
         - alert: GenyxoEventLoopLagCritical
-          expr: nodejs_eventloop_lag_seconds{namespace="genyxo"} > 0.25
+          expr: genyxo_nodejs_eventloop_lag_seconds{namespace="genyxo"} > 0.25
           for: 2m
           labels:
             severity: critical
@@ -51,7 +52,9 @@ spec:
         # Database Connection Pool Exhaustion
         - alert: GenyxoDatabasePoolExhausted
           expr: |
-            (genyxo_db_connections_active / (genyxo_db_connections_active + genyxo_db_connections_idle)) * 100 > 90
+            (genyxo_db_connections_active{namespace="genyxo"}
+            /
+            (genyxo_db_connections_active{namespace="genyxo"} + genyxo_db_connections_idle{namespace="genyxo"} > 1)) * 100 > 90
           for: 2m
           labels:
             severity: critical
@@ -62,7 +65,7 @@ spec:
 
         # Redis Connection Down
         - alert: GenyxoRedisDown
-          expr: genyxo_redis_status == 0
+          expr: genyxo_redis_status{namespace="genyxo"} == 0
           for: 1m
           labels:
             severity: critical
@@ -73,11 +76,14 @@ spec:
 
         # Pod CrashLooping
         - alert: GenyxoPodCrashLooping
-          expr: rate(kube_pod_container_status_restarts_total{namespace="genyxo"}[15m]) * 60 > 1
-          for: 5m
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="genyxo"}[15m]) > 3
+            or
+            kube_pod_container_status_waiting_reason{namespace="genyxo",reason="CrashLoopBackOff"} > 0
+          for: 2m
           labels:
             severity: critical
             tier: infrastructure
           annotations:
             summary: "Pod is crash looping in genyxo namespace"
-            description: "Pod {{ $labels.pod }} is restarting more than once per minute."
+            description: "Pod {{ $labels.pod }} is crash looping in namespace genyxo."

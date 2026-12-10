@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useState } from "react";
 import { Floating, credits, modelIcon, type Route } from "./shared";
 
@@ -15,7 +16,7 @@ export function RouteDetails({
   return (
     <div className="gx-ai-why">
       <header className="gx-ai-why-head">
-        <img src={modelIcon(route.model)} alt="" width={20} height={20} />
+        <SafeImage src={modelIcon(route.model)} alt="" width={20} height={20} />
         <strong>{route.label}</strong>
         <span className="gx-ai-cost" data-free={route.cost === 0 || undefined}>
           {credits(route.cost)}
@@ -36,13 +37,13 @@ export function RouteDetails({
                 data-busy={busy === option.model || undefined}
                 onClick={() => onAnswerWith(option.model)}
               >
-                <img src={modelIcon(option.model)} alt="" width={15} height={15} />
+                <SafeImage src={modelIcon(option.model)} alt="" width={15} height={15} />
                 <span>{option.label}</span>
                 <em>{busy === option.model ? "Answering…" : credits(option.cost)}</em>
               </button>
             ) : (
               <span key={option.model} className="gx-ai-alt" data-static="">
-                <img src={modelIcon(option.model)} alt="" width={15} height={15} />
+                <SafeImage src={modelIcon(option.model)} alt="" width={15} height={15} />
                 <span>{option.label}</span>
                 <em>{credits(option.cost)}</em>
               </span>
@@ -72,7 +73,7 @@ export function RouteBadge({ route, answerWith }: { route: Route; answerWith: (m
         title="Why this model?"
         onClick={() => setOpen(!open)}
       >
-        <img src="/images/auto-route.svg" alt="" width={13} height={13} />
+        <SafeImage src="/images/auto-route.svg" alt="" width={13} height={13} />
         <span>{route.label}</span>
         {route.cost > 0 && <span className="gx-ai-route-cost">{credits(route.cost)}</span>}
       </button>

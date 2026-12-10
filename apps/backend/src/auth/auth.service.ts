@@ -9,7 +9,10 @@ import {
   Logger,
 } from "@nestjs/common";
 import { NotificationsService } from "../notifications/notifications.service";
+import { NotificationsGateway } from "../notifications/notifications.gateway";
 import { AnalyticsService } from "../analytics/analytics.service";
+import { AuditService } from "../audit/audit.service";
+import { AuditAction } from "../audit/entities/audit-log.entity";
 import { describeDevice } from "../notifications/device-label";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
@@ -25,12 +28,19 @@ export class AuthService {
     return createHash("sha256").update(token).digest("hex");
   }
 
+  private readonly oauthCodes = new Map<
+    string,
+    { access_token: string; user: any; exp: number }
+  >();
+
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
     private emailService: EmailService,
     @Optional() private notifications?: NotificationsService,
     @Optional() private analytics?: AnalyticsService,
+    @Optional() private auditService?: AuditService,
+    @Optional() private notificationsGateway?: NotificationsGateway,
   ) {}
   private readonly logger = new Logger(AuthService.name);
 
@@ -79,7 +89,7 @@ export class AuthService {
         })
         .catch(() => this.logger.warn("Sign-in alert could not be sent"));
     if (request)
-      await this.usersService.trackSession(
+      await this.usersService.registerSession(
         user.id,
         token,
         this.jwtService.decode(token),
@@ -87,6 +97,16 @@ export class AuthService {
         request.ip || "",
         requestDevice(request),
       );
+    void this.auditService?.record({
+      actorId: user.id,
+      userId: user.id,
+      action: AuditAction.AUTH_LOGIN,
+      resource: "user",
+      resourceId: String(user.id),
+      ipAddress: request?.ip || null,
+      userAgent: agent ? agent.slice(0, 512) : null,
+      status: "SUCCESS",
+    });
     return {
       access_token: token,
       user: {
@@ -150,24 +170,46 @@ export class AuthService {
     };
   }
 
+  async logout(token: string | null, request?: any) {
+    if (!token) return;
+    try {
+      const payload = this.jwtService.verify<{ sub?: number }>(token);
+      if (typeof payload?.sub !== "number") return;
+      const sessionId = await this.usersService.revokeSessionByToken(
+        payload.sub,
+        token,
+      );
+      if (sessionId) {
+        this.notificationsGateway?.revokeSession(sessionId);
+      }
+      await this.auditService?.record({
+        actorId: payload.sub,
+        userId: payload.sub,
+        action: AuditAction.AUTH_LOGOUT,
+        resource: "session",
+        resourceId: sessionId ?? undefined,
+        ipAddress: request?.ip || null,
+        userAgent: request?.headers?.["user-agent"]
+          ? String(request.headers["user-agent"]).slice(0, 512)
+          : null,
+        status: "SUCCESS",
+      });
+    } catch {
+      // Invalid or expired token: still clear cookie on controller side.
+    }
+  }
+
   async verifyEmail(token: string) {
-    const user =
-      (await this.usersService.findByVerificationToken(
-        this.tokenHash(token),
-      )) || (await this.usersService.findByVerificationToken(token));
-    if (
-      !user ||
-      (user.verificationExpires &&
-        user.verificationExpires.getTime() < Date.now())
-    )
+    if (!token || typeof token !== "string" || !token.trim()) {
       throw new BadRequestException("Invalid or expired token");
-
-    user.isEmailVerified = true;
+    }
+    const user = await this.usersService.verifyEmailWithToken(
+      this.tokenHash(token),
+    );
+    if (!user) {
+      throw new BadRequestException("Invalid or expired token");
+    }
     void this.analytics?.track("email_verified");
-    user.verificationToken = null;
-    user.verificationExpires = null;
-    await this.usersService.save(user);
-
     return this.login(user);
   }
 
@@ -202,20 +244,53 @@ export class AuthService {
   }
 
   async resetPassword(token: string, password: string) {
-    const user = await this.usersService.findByResetToken(
+    const passwordHash = await bcrypt.hash(password, 12);
+    const user = await this.usersService.resetPasswordWithToken(
       this.tokenHash(token),
+      passwordHash,
     );
-    if (
-      !user ||
-      !user.resetPasswordExpires ||
-      user.resetPasswordExpires.getTime() < Date.now()
-    )
+    if (!user) {
       throw new BadRequestException("Invalid or expired reset link");
-    user.password = await bcrypt.hash(password, 12);
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-    await this.usersService.save(user);
+    }
+    this.notificationsGateway?.revokeSessions(user.id);
+    await this.auditService?.record({
+      actorId: user.id,
+      userId: user.id,
+      action: AuditAction.AUTH_PASSWORD_RESET,
+      resource: "user",
+      resourceId: String(user.id),
+      status: "SUCCESS",
+    });
     return { message: "Password updated. You can sign in now." };
+  }
+
+  issueOAuthExchangeCode(loginResult: {
+    access_token: string;
+    user: any;
+  }): string {
+    const now = Date.now();
+    for (const [key, entry] of this.oauthCodes) {
+      if (entry.exp <= now) this.oauthCodes.delete(key);
+    }
+    const code = randomBytes(32).toString("base64url");
+    this.oauthCodes.set(code, {
+      access_token: loginResult.access_token,
+      user: loginResult.user,
+      exp: now + 60_000,
+    });
+    return code;
+  }
+
+  exchangeOAuthCode(code: string): { access_token: string; user: any } {
+    if (!code || typeof code !== "string") {
+      throw new UnauthorizedException("Invalid or expired OAuth code");
+    }
+    const entry = this.oauthCodes.get(code);
+    this.oauthCodes.delete(code);
+    if (!entry || entry.exp <= Date.now()) {
+      throw new UnauthorizedException("Invalid or expired OAuth code");
+    }
+    return { access_token: entry.access_token, user: entry.user };
   }
 
   async validateOAuthLogin(
@@ -249,7 +324,7 @@ export class AuthService {
       email,
       name: `${profile.firstName} ${profile.lastName}`,
       avatar: profile.picture,
-      isEmailVerified: true,
+      isEmailVerified: provider === "google",
       referrerId,
       [`${provider}Id`]: profile.id,
     });

@@ -1,1 +1,1 @@
-export { CanvasPanel, openCanvas, type CanvasOpenDetail } from "./ui/CanvasPanel";
+export { CanvasPanel } from "./ui/CanvasPanel";

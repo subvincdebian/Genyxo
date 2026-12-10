@@ -1,34 +1,32 @@
 // Genyxo agent browser: a headless Chromium the chat agent drives one step at
 // a time (open, read, click, type, select). Each chat gets its own session.
-// Requests to private, loopback and link-local addresses are blocked, so the
-// browser cannot be pointed at the platform's own services. Only the backend,
-// holding BROWSER_TOKEN, can call it.
+// All outbound traffic is routed through an IP-pinning egress proxy that
+// resolves DNS once and blocks private, loopback, link-local, CGNAT, and
+// reserved addresses (closing DNS rebinding and 3xx redirect SSRF).
+// Only the backend, holding BROWSER_TOKEN, can call it.
 import http from "node:http";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chromium } from "playwright";
+import { createEgressProxy } from "./egress-proxy.mjs";
+import {
+  createConfirmToken,
+  evaluateRisk,
+  fingerprintElement,
+  originOf,
+  resolveAndValidateHost,
+  verifyConfirmToken,
+} from "./security.mjs";
 
 const TOKEN = process.env.BROWSER_TOKEN || "";
+const CONFIRM_SECRET = process.env.BROWSER_CONFIRM_SECRET || TOKEN || randomBytes(32).toString("hex");
 const PORT = Number(process.env.PORT || 8090);
 const MAX_SESSIONS = Number(process.env.BROWSER_SESSIONS || 6);
 const IDLE_MS = 15 * 60 * 1000;
 const NAV_TIMEOUT = 25_000;
 const sessions = new Map();
 let browser;
+let egressProxy;
 
-function privateAddress(address) {
-  if (isIP(address) === 6) {
-    const value = address.toLowerCase();
-    if (value === "::1" || value === "::") return true;
-    if (value.startsWith("::ffff:")) return privateAddress(value.slice(7));
-    return /^(fc|fd|fe8|fe9|fea|feb)/.test(value);
-  }
-  const [a, b] = address.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-}
-
-const allowedHosts = new Map();
 async function allowed(rawUrl) {
   let url;
   try {
@@ -38,23 +36,29 @@ async function allowed(rawUrl) {
   }
   if (url.protocol === "data:" || url.protocol === "blob:" || url.protocol === "about:") return true;
   if (!/^https?:$/.test(url.protocol)) return false;
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (!host.includes(".") && !isIP(host)) return false; // service names like "app", "mysql"
-  const cached = allowedHosts.get(host);
-  if (cached && cached.until > Date.now()) return cached.ok;
-  let ok = false;
   try {
-    const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-    ok = addresses.length > 0 && addresses.every((entry) => !privateAddress(entry.address));
+    await resolveAndValidateHost(url.hostname);
+    return true;
   } catch {
-    ok = false;
+    return false;
   }
-  allowedHosts.set(host, { ok, until: Date.now() + 60_000 });
-  return ok;
+}
+
+async function getEgressProxy() {
+  if (!egressProxy) {
+    egressProxy = await createEgressProxy();
+  }
+  return egressProxy;
 }
 
 async function getBrowser() {
-  if (!browser || !browser.isConnected()) browser = await chromium.launch({ args: ["--disable-dev-shm-usage"] });
+  if (!browser || !browser.isConnected()) {
+    const proxy = await getEgressProxy();
+    browser = await chromium.launch({
+      args: ["--disable-dev-shm-usage"],
+      proxy: { server: proxy.url },
+    });
+  }
   return browser;
 }
 
@@ -72,13 +76,14 @@ async function session(key) {
       acceptDownloads: false,
       serviceWorkers: "block",
     });
+    // Defense-in-depth route guard (egress proxy enforces IP-pinning at socket level).
     await context.route("**/*", async (route) => {
       if (await allowed(route.request().url())) return route.continue();
       return route.abort("blockedbyclient");
     });
     const page = await context.newPage();
     page.setDefaultTimeout(NAV_TIMEOUT);
-    entry = { context, page, used: Date.now() };
+    entry = { key, context, page, used: Date.now() };
     sessions.set(key, entry);
   }
   entry.used = Date.now();
@@ -94,9 +99,6 @@ async function close(key) {
 setInterval(() => {
   for (const [key, entry] of sessions) if (Date.now() - entry.used > IDLE_MS) void close(key);
 }, 60_000).unref();
-
-// Words on controls that commit something: these need the user's confirmation.
-const RISKY = /\b(submit|send|pay|purchase|buy|order|checkout|check out|place order|confirm|book|reserve|subscribe|sign up|register|delete|remove|transfer|donate|post|publish|apply|accept)\b|оплат|купит|заказ|отправ|подтверд|забронир|подписат|удалит|перевест|опубликов/i;
 
 /** Readable text and numbered interactive elements of the current page. */
 async function snapshot(page) {
@@ -144,16 +146,26 @@ async function element(page, ref) {
   return locator;
 }
 
-/** Why clicking an element would commit something, or null. */
-async function riskOf(page, locator) {
-  return locator.evaluate((el, pattern) => {
-    const text = `${el.innerText || ""} ${el.getAttribute("value") || ""} ${el.getAttribute("aria-label") || ""}`.trim();
-    const type = (el.getAttribute("type") || "").toLowerCase();
-    const inForm = Boolean(el.closest("form"));
-    if (new RegExp(pattern, "i").test(text)) return `“${text.slice(0, 60)}”`;
-    if (type === "submit" || (el.tagName === "BUTTON" && inForm && type !== "button" && type !== "reset")) return "submits a form";
-    return null;
-  }, RISKY.source);
+/**
+ * Extract raw element metadata from the page and evaluate risk strictly in Node.js.
+ */
+async function inspectElement(locator, ref) {
+  const meta = await locator.evaluate((el) => ({
+    tagName: el.tagName || "",
+    type: el.getAttribute("type") || "",
+    text: el.innerText || "",
+    value: el.getAttribute("value") || "",
+    ariaLabel: el.getAttribute("aria-label") || "",
+    name: el.getAttribute("name") || "",
+    id: el.getAttribute("id") || "",
+    inForm: Boolean(el.closest("form")),
+  }));
+  const fullMeta = { ref: String(ref ?? ""), ...meta };
+  return {
+    meta: fullMeta,
+    risk: evaluateRisk(fullMeta),
+    fingerprint: fingerprintElement(fullMeta),
+  };
 }
 
 async function settle(page) {
@@ -177,10 +189,25 @@ const actions = {
     await settle(page);
     return snapshot(page);
   },
-  async click({ page }, body) {
+  async click({ key, page }, body, context) {
     const locator = await element(page, body.ref);
-    const risk = await riskOf(page, locator);
-    if (risk && !body.confirmed) return { needsConfirmation: true, reason: risk, url: page.url() };
+    const { risk, fingerprint } = await inspectElement(locator, body.ref);
+    if (risk) {
+      const url = page.url();
+      const origin = originOf(url);
+      const userId = String(body.userId || context.userId || "").trim();
+      const binding = { sessionKey: key, userId, url, origin, fingerprint };
+
+      if (body.confirmToken) {
+        const valid = verifyConfirmToken(body.confirmToken, binding, CONFIRM_SECRET);
+        if (!valid) {
+          throw Object.assign(new Error("Confirmation token is invalid or expired"), { status: 403 });
+        }
+      } else {
+        const confirmToken = createConfirmToken(binding, CONFIRM_SECRET);
+        return { needsConfirmation: true, reason: risk, url, origin, fingerprint, confirmToken };
+      }
+    }
     await locator.click({ timeout: 10_000 });
     await settle(page);
     return snapshot(page);
@@ -239,7 +266,8 @@ http
         if (raw.length > 100_000) throw Object.assign(new Error("Request too large"), { status: 413 });
       }
       body = raw ? JSON.parse(raw) : {};
-      return reply(response, 200, await handler(await session(key), body));
+      const userId = String(request.headers["x-user-id"] || "").trim();
+      return reply(response, 200, await handler(await session(key), body, { userId }));
     } catch (error) {
       const message = String(error?.message || "Browser error").split("\n")[0].slice(0, 300);
       return reply(response, error?.status || 500, { error: /Timeout/i.test(message) ? "The page did not respond in time" : message });

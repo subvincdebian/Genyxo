@@ -26,7 +26,7 @@ switch ($Action.ToLower()) {
         Write-Host "==> Starting Genyxo Production Stack..." -ForegroundColor Cyan
         Invoke-Compose config --quiet
         Invoke-Compose build
-        Invoke-Compose up -d mysql redis
+        Invoke-Compose up -d --wait mysql redis
         Invoke-Compose run --rm db-migrate
         Invoke-Compose up -d --wait
         Invoke-Compose ps

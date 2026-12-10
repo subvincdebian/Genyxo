@@ -47,6 +47,11 @@ class ResetPasswordDto {
   password!: string;
 }
 
+class OAuthExchangeDto {
+  @IsString()
+  code!: string;
+}
+
 interface CookieReply {
   header(name: string, value: string): unknown;
 }
@@ -123,9 +128,11 @@ export class AuthController {
     return { access_token: sessionMarker(req.user.id) };
   }
 
-  /** Clears the session cookie; works without a valid session. */
+  /** Clears the session cookie and revokes the current session if present. */
   @Post("logout")
-  logout(@Res({ passthrough: true }) reply: CookieReply) {
+  async logout(@Req() req, @Res({ passthrough: true }) reply: CookieReply) {
+    const token = requestToken(req);
+    await this.authService.logout(token, req);
     reply.header("Set-Cookie", clearedSessionCookie());
     return { status: "success" };
   }
@@ -150,13 +157,21 @@ export class AuthController {
 
   @Get("verify")
   async verify(@Query("token") token: string, @Res() res) {
-    const result = withSessionCookie(
-      res,
-      await this.authService.verifyEmail(token),
-    );
+    const result = await this.authService.verifyEmail(token);
+    const code = this.authService.issueOAuthExchangeCode(result);
     const target = frontendUrl("/sign-in");
-    target.hash = `auth-token=${result.access_token}`;
+    target.searchParams.set("code", code);
     return res.redirect(target.href, HttpStatus.FOUND);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post("exchange")
+  oauthExchange(
+    @Body() body: OAuthExchangeDto,
+    @Res({ passthrough: true }) reply: CookieReply,
+  ) {
+    const result = this.authService.exchangeOAuthCode(body.code);
+    return withSessionCookie(reply, result);
   }
 
   @Get("google")
@@ -166,9 +181,9 @@ export class AuthController {
   @Get("google/callback")
   @UseGuards(GoogleOAuthGuard)
   async googleAuthRedirect(@Req() req, @Res() res) {
-    const token = withSessionCookie(res, req.user).access_token;
+    const code = this.authService.issueOAuthExchangeCode(req.user);
     const target = frontendUrl("/sign-in");
-    target.hash = `auth-token=${token}`;
+    target.searchParams.set("code", code);
     return res.redirect(target.href, HttpStatus.FOUND);
   }
 
@@ -179,9 +194,9 @@ export class AuthController {
   @Get("facebook/callback")
   @UseGuards(FacebookOAuthGuard)
   async facebookLoginCallback(@Req() req, @Res() res) {
-    // Both OAuth strategies return AuthService.login's token + user result.
+    const code = this.authService.issueOAuthExchangeCode(req.user);
     const target = frontendUrl("/sign-in");
-    target.hash = `auth-token=${withSessionCookie(res, req.user).access_token}`;
+    target.searchParams.set("code", code);
     return res.redirect(target.href, HttpStatus.FOUND);
   }
 }

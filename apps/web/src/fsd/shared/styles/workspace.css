@@ -25,8 +25,8 @@
 .workspace-chat-app .workspace-account-icon { display: inline-flex; align-items: center; color: inherit; font-style: normal; }
 .workspace-chat-app #workspaceMobileToggle { display: none; }
 .workspace-chat-app #chatContainer { min-height: 0; flex: 1 1 auto; width: 100%; }
-.workspace-chat-app.workspace-other-route #chatContainer { display: none !important; }
-.workspace-chat-app.workspace-other-route .model-select-wrapper, .workspace-chat-app.workspace-other-route #activeProjectBtn { display: none !important; }
+.workspace-chat-app.workspace-other-route #chatContainer { display: none; }
+.workspace-chat-app.workspace-other-route .model-select-wrapper, .workspace-chat-app.workspace-other-route #activeProjectBtn { display: none; }
 .workspace-route-content { flex: 1 1 auto; min-height: 0; width: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .workspace-route-content .wp-page header { position: static; width: 100%; height: auto; min-height: 0; padding: 0; background: transparent; border: 0; flex-shrink: initial; }
 .workspace-chat-app .profile-dropdown { max-height: min(700px,calc(100dvh - 90px)); overflow: auto; background: var(--ws-panel); border-color: var(--ws-border); }
@@ -55,14 +55,14 @@
 .ws-form input[type="file"] { padding: 10px; font-size: 12px; }
 .ws-form small,.ws-muted { color: var(--ws-muted); font-size: 12px; line-height: 1.65; }
 .ws-form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
-.ws-menu { position: fixed; z-index: 1200; min-width: 220px; max-width: min(340px,calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--ws-border); border-radius: 14px; padding: 6px; color: var(--ws-text); font: 13px/1.4 var(--ws-font); background: var(--ws-glass); backdrop-filter: blur(12px); box-shadow: 0 16px 46px rgba(0,0,0,.3); animation: ws-menu-in 140ms ease both; }
+.ws-menu { position: fixed; z-index: var(--z-dropdown); min-width: 220px; max-width: min(340px,calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--ws-border); border-radius: 14px; padding: 6px; color: var(--ws-text); font: 13px/1.4 var(--ws-font); background: var(--ws-glass); backdrop-filter: blur(12px); box-shadow: 0 16px 46px rgba(0,0,0,.3); animation: ws-menu-in 140ms ease both; }
 .ws-menu > button,.ws-menu > a,.ws-menu [role="menuitem"],.ws-menu [role="menuitemradio"],.ws-menu [role="menuitemcheckbox"] { min-height: 38px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; color: inherit; text-align: left; border: 0; border-radius: 8px; background: transparent; font: inherit; text-decoration: none; cursor: pointer; }
 .ws-menu button:hover,.ws-menu a:hover { background: var(--ws-selection); }
 .ws-menu [aria-disabled="true"] { color: var(--ws-muted); cursor: default; }
 .ws-menu .ws-danger { color: var(--ws-danger); }
 .ws-tooltip-owner { display: inline-flex; min-width: 0; vertical-align: middle; }
 .ws-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.ws-tooltip { position: fixed; z-index: 1500; display: flex; align-items: center; gap: 12px; max-width: min(320px,calc(100vw - 16px)); pointer-events: none; color: var(--ws-text); background: var(--ws-tooltip-bg,#303030); border: 1px solid rgba(255,255,255,.07); padding: 7px 11px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.2); font: 500 12px/1.4 var(--ws-font); white-space: normal; overflow-wrap: anywhere; opacity: 1; transform: translateY(0); transition: opacity 140ms ease,transform 140ms ease; animation: ws-tooltip-in 140ms ease both; }
+.ws-tooltip { position: fixed; z-index: var(--z-overlay); display: flex; align-items: center; gap: 12px; max-width: min(320px,calc(100vw - 16px)); pointer-events: none; color: var(--ws-text); background: var(--ws-tooltip-bg,#303030); border: 1px solid rgba(255,255,255,.07); padding: 7px 11px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.2); font: 500 12px/1.4 var(--ws-font); white-space: normal; overflow-wrap: anywhere; opacity: 1; transform: translateY(0); transition: opacity 140ms ease,transform 140ms ease; animation: ws-tooltip-in 140ms ease both; }
 .ws-tooltip[data-state="closed"] { opacity: 0; transform: translateY(3px); animation: none; }
 .ws-tooltip kbd { color: var(--ws-muted); font: inherit; font-size: 11px; }
 .ws-tooltip kbd { white-space: nowrap; }
@@ -112,7 +112,7 @@
 .ws-file-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 55dvh; overflow: auto; margin-bottom: 20px; color: var(--ws-text); font: 12px/1.7 ui-monospace,monospace; }
 .ws-memory-row { display: flex; align-items: flex-start; gap: 10px; background: var(--ws-hover); padding: 12px; border-radius: 10px; }
 .ws-memory-row p { flex: 1; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ws-toast-region { position: fixed; z-index: 1600; right: 20px; bottom: max(20px,env(safe-area-inset-bottom)); pointer-events: none; max-width: min(450px,calc(100vw - 32px)); }
+.ws-toast-region { position: fixed; z-index: var(--z-overlay); right: 20px; bottom: max(20px,env(safe-area-inset-bottom)); pointer-events: none; max-width: min(450px,calc(100vw - 32px)); }
 .ws-toast { display: flex; align-items: center; gap: 10px; border: 1px solid var(--ws-border); border-radius: 12px; padding: 10px 12px; background: var(--ws-panel); color: var(--ws-text); box-shadow: 0 8px 35px rgba(0,0,0,.28); pointer-events: auto; font-size: 13px; }
 .ws-toast-error { border-color: var(--ws-danger); }
 .workspace-shell *, .ws-dialog, .ws-dialog *, .ws-menu { scrollbar-width: thin; scrollbar-color: transparent transparent; }
@@ -137,7 +137,7 @@
   .workspace-chat-app .custom-select { min-width: 0; max-width: min(190px,43vw); font-size: 13px; padding: 9px 10px; border: 0; }
   .workspace-chat-app .current-model-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .workspace-chat-app .header-actions { gap: 6px; }
-  .workspace-chat-app .header-right { gap: 5px !important; }
+  .workspace-chat-app .header-right { gap: 5px; }
   .workspace-chat-app .creditsBtn { min-width: 0; padding: 7px 8px; font-size: 12px; gap: 4px; }
   .workspace-chat-app .credits-unit,.workspace-chat-app .credits-cta,.workspace-chat-app #navUsername { display: none; }
   .workspace-chat-app .chat-auth-btn { padding: 0; min-width: 30px; }

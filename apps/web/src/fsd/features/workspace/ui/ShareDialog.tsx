@@ -1,7 +1,9 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useState, type ReactNode } from "react";
 import { workspaceRequest } from "../model/types";
 import { WorkspaceDialog, WorkspaceIcon } from "@/shared/ui/workspace";
+import { Spinner } from "@/shared/ui/Spinner";
 
 type ShareState = { shared: false } | { shared: true; token: string; path: string; sharedAt: string; upToDate: boolean };
 
@@ -54,7 +56,7 @@ export function ShareDialog({ chatId, title, onClose, livePreview = true }: { ch
   };
   return <WorkspaceDialog title="Share chat" onClose={onClose} className="gx-share-dialog">
     <div className="gx-share-preview" aria-hidden="true">
-      <div className="gx-share-preview-brand"><img src="/images/logo.svg" alt="" width={18} height={18} /><span>Genyxo</span><em>Shared chat</em></div>
+      <div className="gx-share-preview-brand"><SafeImage src="/images/logo.svg" alt="" width={18} height={18} /><span>Genyxo</span><em>Shared chat</em></div>
       <strong>{title}</strong>
       {preview.question && <span className="gx-share-preview-q">{preview.question}</span>}
       {preview.answer && <p>{preview.answer}</p>}
@@ -63,8 +65,8 @@ export function ShareDialog({ chatId, title, onClose, livePreview = true }: { ch
     <div className="gx-share-link">
       {state === null ? <span className="gx-share-link-text is-loading" /> : <span className="gx-share-link-text">{link || `${location.host}/share/…`}</span>}
       {state?.shared
-        ? <button type="button" className="gx-share-primary" onClick={() => void (state.upToDate ? copy() : act("POST"))} disabled={busy}>{copied ? <><WorkspaceIcon name="check" size={15} />Copied</> : state.upToDate ? <><WorkspaceIcon name="copy" size={15} />Copy link</> : "Update link"}</button>
-        : <button type="button" className="gx-share-primary" onClick={() => void act("POST")} disabled={busy || state === null}>{busy ? "Creating…" : "Create link"}</button>}
+        ? <button type="button" className="gx-share-primary" onClick={() => void (state.upToDate ? copy() : act("POST"))} disabled={busy} aria-busy={busy}>{busy ? <><Spinner size="sm" />Updating…</> : copied ? <><WorkspaceIcon name="check" size={15} />Copied</> : state.upToDate ? <><WorkspaceIcon name="copy" size={15} />Copy link</> : "Update link"}</button>
+        : <button type="button" className="gx-share-primary" onClick={() => void act("POST")} disabled={busy || state === null} aria-busy={busy}>{busy ? <><Spinner size="sm" />Creating…</> : "Create link"}</button>}
     </div>
     {error && <p className="wp-error" role="alert">{error}</p>}
     {state?.shared && <>

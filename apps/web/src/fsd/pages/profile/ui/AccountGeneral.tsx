@@ -1,4 +1,5 @@
 "use client";
+import { Spinner } from "@/shared/ui/Spinner";
 import {
   useEffect,
   useRef,
@@ -396,7 +397,10 @@ export function AccountGeneral() {
             </p>
           )}
           {saving && !error && (
-            <p className={styles.saving}>{text("saving", "Saving…")}</p>
+            <p className={styles.saving} role="status" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Spinner size="xs" />
+              {text("saving", "Saving…")}
+            </p>
           )}
         </div>
       </Section>

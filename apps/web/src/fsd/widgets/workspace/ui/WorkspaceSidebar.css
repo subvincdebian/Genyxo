@@ -45,7 +45,7 @@
   opacity: 0.48;
 }
 .ws-sidebar-inner [hidden] {
-  display: none !important;
+  display: none;
 }
 .ws-sidebar-active-indicator {
   position: absolute;
@@ -885,7 +885,7 @@
 @media (forced-colors: active) {
   .ws-sidebar-active-indicator {
     background: Highlight;
-    opacity: 0.25 !important;
+    opacity: 0.25;
   }
   .ws-project-tree-item.is-drop-target {
     border: 2px solid Highlight;
@@ -954,7 +954,7 @@
 .ws-menu.ws-project-icon-picker {
   width: 312px;
   max-width: calc(100vw - 16px);
-  padding: 12px !important;
+  padding: 12px;
 }
 .ws-project-icon-search {
   display: flex;

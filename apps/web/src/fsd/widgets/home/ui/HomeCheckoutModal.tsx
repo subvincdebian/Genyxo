@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { Localized, useLanguage } from "@/shared/i18n";
@@ -51,7 +52,12 @@ export function HomeCheckoutModal({
   return (
     <div className="modal" id="checkoutModal">
       {"\n        "}
-      <div className="modal-content glass checkout-content">
+      <div
+        className="modal-content glass checkout-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Checkout"
+      >
         {"\n            "}
         <span className="close-btn" id="closeCheckout">
           {"×"}
@@ -78,7 +84,7 @@ export function HomeCheckoutModal({
           {"\n                "}
           <div className="checkout-product">
             {"\n                    "}
-            <img
+            <SafeImage
               id="checkoutImg"
               src=""
               width="70"

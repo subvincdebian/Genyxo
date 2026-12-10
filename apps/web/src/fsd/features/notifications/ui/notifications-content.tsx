@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/shared/i18n";
+import { Spinner } from "@/shared/ui/Spinner";
 import { useNotifications } from "../model/use-notifications";
 
 export function NotificationsContent() {
@@ -50,9 +51,18 @@ export function NotificationsContent() {
       <div id="notifList" aria-live="polite">
         {status === "loading" && (
           <p
-            style={{ textAlign: "center", color: "#666" }}
+            role="status"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              color: "#858d8a",
+              padding: "24px 0",
+            }}
             data-i18n="notifications.loading"
           >
+            <Spinner size="sm" />
             {t("notifications.loading", "Loading notifications...")}
           </p>
         )}

@@ -19,11 +19,7 @@ export class MetricsInterceptor implements NestInterceptor {
 
     const req = context.switchToHttp().getRequest();
     const method = req.method || "GET";
-    const route =
-      req.routeOptions?.url ||
-      req.routerPath ||
-      req.url?.split("?")[0] ||
-      "unknown";
+    const route = req.routeOptions?.url || req.routerPath || "unmatched";
 
     // Ignore polling metrics or health endpoint to prevent self-sampling distortion
     if (route === "/metrics" || route === "/health/liveness") {
@@ -39,8 +35,20 @@ export class MetricsInterceptor implements NestInterceptor {
           const statusCode = String(res.statusCode || 200);
           this.record(method, route, statusCode, start);
         },
-        error: (err) => {
-          const statusCode = String(err.status || err.statusCode || 500);
+        error: (err: unknown) => {
+          const errObj =
+            err && typeof err === "object"
+              ? (err as { status?: unknown; statusCode?: unknown })
+              : undefined;
+          const rawCode =
+            typeof errObj?.status === "number" ||
+            typeof errObj?.status === "string"
+              ? errObj.status
+              : typeof errObj?.statusCode === "number" ||
+                  typeof errObj?.statusCode === "string"
+                ? errObj.statusCode
+                : 500;
+          const statusCode = String(rawCode);
           this.record(method, route, statusCode, start);
         },
       }),

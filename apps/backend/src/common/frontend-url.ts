@@ -12,5 +12,12 @@ export function frontendUrl(path = "/"): URL {
       "FRONTEND_URL must be an HTTP(S) URL without credentials, query or fragment",
     );
   }
-  return new URL(path, base);
+  const resolved = new URL(path, base);
+  if (
+    resolved.origin !== base.origin ||
+    !["http:", "https:"].includes(resolved.protocol)
+  ) {
+    throw new Error("Invalid redirect path: cross-origin URL is not allowed");
+  }
+  return resolved;
 }

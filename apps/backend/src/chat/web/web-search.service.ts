@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { isPrivateAddress, publicGet } from "./public-fetch";
 
 export { isPrivateAddress };
@@ -45,20 +47,88 @@ const decode = (text: string) =>
     .trim();
 const stripTags = (html: string) => decode(html.replace(/<[^>]+>/g, " "));
 
+/** Linear-time removal of block tags like <script>...</script> without backtracking regexes. */
+function removeBlocks(html: string, tags: string[]): string {
+  let out = html;
+  for (const tag of tags) {
+    const openPrefix = `<${tag}`;
+    const closeToken = `</${tag}`;
+    const lower = out.toLowerCase();
+    let result = "";
+    let cursor = 0;
+    while (cursor < out.length) {
+      const start = lower.indexOf(openPrefix, cursor);
+      if (start === -1) {
+        result += out.slice(cursor);
+        break;
+      }
+      const nextCh = lower[start + openPrefix.length];
+      if (nextCh && !/[\s/>]/.test(nextCh)) {
+        result += out.slice(cursor, start + openPrefix.length);
+        cursor = start + openPrefix.length;
+        continue;
+      }
+      result += out.slice(cursor, start) + " ";
+      const end = lower.indexOf(closeToken, start + openPrefix.length);
+      if (end === -1) {
+        cursor = out.length;
+        break;
+      }
+      const closeGt = lower.indexOf(">", end + closeToken.length);
+      cursor = closeGt === -1 ? out.length : closeGt + 1;
+    }
+    out = result;
+  }
+  return out;
+}
+
+/** Linear-time removal of HTML comments <!-- ... -->. */
+function removeComments(html: string): string {
+  let result = "";
+  let cursor = 0;
+  while (cursor < html.length) {
+    const start = html.indexOf("<!--", cursor);
+    if (start === -1) {
+      result += html.slice(cursor);
+      break;
+    }
+    result += html.slice(cursor, start) + " ";
+    const end = html.indexOf("-->", start + 4);
+    cursor = end === -1 ? html.length : end + 3;
+  }
+  return result;
+}
+
+/** Linear-time extraction of the first <tag>...</tag> inner HTML. */
+function extractTag(html: string, tag: string): string {
+  const lower = html.toLowerCase();
+  const start = lower.indexOf(`<${tag}`);
+  if (start === -1) return "";
+  const openEnd = lower.indexOf(">", start + tag.length + 1);
+  if (openEnd === -1) return "";
+  const close = lower.indexOf(`</${tag}`, openEnd + 1);
+  if (close === -1) return "";
+  return html.slice(openEnd + 1, close);
+}
+
 /** Readable text of an HTML page: the article or main part when there is one. */
 export function htmlToText(html: string) {
-  const title = stripTags(
-    /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "",
+  const title = stripTags(extractTag(html, "title"));
+  let body = removeComments(
+    removeBlocks(html, [
+      "script",
+      "style",
+      "noscript",
+      "svg",
+      "template",
+      "iframe",
+      "form",
+    ]),
   );
-  let body = html
-    .replace(
-      /<(script|style|noscript|svg|template|iframe|form)[\s\S]*?<\/\1>/gi,
-      " ",
-    )
-    .replace(/<!--[\s\S]*?-->/g, " ");
-  const main = /<(article|main)[^>]*>([\s\S]*?)<\/\1>/i.exec(body)?.[2];
+  const article = extractTag(body, "article");
+  const main = article.length > 800 ? article : extractTag(body, "main");
   if (main && main.length > 800) body = main;
-  else body = body.replace(/<(nav|header|footer|aside)[\s\S]*?<\/\1>/gi, " ");
+  else body = removeBlocks(body, ["nav", "header", "footer", "aside"]);
   const text = decode(
     body
       .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section)[^>]*>/gi, "\n")
@@ -244,24 +314,66 @@ export class WebSearchService {
 
   /** Fetches a public page and returns its readable text (at most `max` characters). */
   async read(rawUrl: string, max = 9000): Promise<WebPage> {
-    return this.cached(`read:${max}:${rawUrl}`, async () => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new Error("Only http and https pages can be read");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+      throw new Error("Only http and https pages can be read");
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(host) && isPrivateAddress(host))
+      throw new Error("This address is not allowed");
+    if (!isIP(host)) {
+      const resolved = await dnsLookup(host, { all: true }).catch(() => []);
+      if (resolved.some((entry) => isPrivateAddress(entry.address)))
+        throw new Error("This address is not allowed");
+    }
+    const normalizedUrl = parsed.toString();
+    return this.cached(`read:${max}:${normalizedUrl}`, async () => {
       try {
-        return await this.readDirect(rawUrl, max);
+        return await this.readDirect(normalizedUrl, max);
       } catch (error: any) {
         if (/not allowed|Only http/.test(error.message)) throw error;
         // Pages that need a browser or block plain fetches: the Jina reader renders them.
-        const response = await fetch(`https://r.jina.ai/${rawUrl}`, {
+        const response = await fetch(`https://r.jina.ai/${normalizedUrl}`, {
           headers: { Accept: "text/plain", "User-Agent": BROWSER_UA },
+          redirect: "error",
           signal: AbortSignal.timeout(20_000),
         });
         if (!response.ok)
           throw new Error(`Could not read the page (${response.status})`);
-        const text = (await response.text()).slice(0, PAGE_LIMIT);
-        const title = /^Title:\s*(.+)$/m.exec(text)?.[1]?.trim() || rawUrl;
+        const reader = response.body?.getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        if (reader) {
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                chunks.push(value);
+                total += value.byteLength;
+                if (total >= PAGE_LIMIT) {
+                  await reader.cancel().catch(() => undefined);
+                  break;
+                }
+              }
+            }
+          } finally {
+            reader.releaseLock();
+          }
+        }
+        const text = Buffer.concat(chunks)
+          .subarray(0, PAGE_LIMIT)
+          .toString("utf8");
+        const title =
+          /^Title:\s*(.+)$/m.exec(text)?.[1]?.trim() || normalizedUrl;
         const body = text.split(/Markdown Content:\s*/)[1] || text;
         return {
           title,
-          url: rawUrl,
+          url: normalizedUrl,
           text: body.replace(/\n{3,}/g, "\n\n").slice(0, max),
         };
       }

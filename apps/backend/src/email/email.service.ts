@@ -25,8 +25,8 @@ export class EmailService {
           {
             attempts: 3,
             backoff: { type: "exponential", delay: 2000 },
-            removeOnComplete: 100,
-            removeOnFail: 500,
+            removeOnComplete: true,
+            removeOnFail: { age: 1800, count: 100 },
           },
         );
         this.logger.log(`Verification email job enqueued for ${email}`);
@@ -93,15 +93,22 @@ export class EmailService {
     link?: string;
     action?: string;
   }): Promise<void> {
-    const target = frontendUrl(input.link || "/notifications");
+    const rawLink = input.link || "/notifications";
+    const safeLink =
+      rawLink.startsWith("/") && !rawLink.startsWith("//")
+        ? rawLink
+        : "/notifications";
+    const target = frontendUrl(safeLink);
     const settings = frontendUrl("/profile");
     settings.hash = "notifications";
     const name = this.escapeHtml(input.name || "there");
+    const safeTargetHref = this.escapeHtml(target.href);
+    const safeSettingsHref = this.escapeHtml(settings.href);
     try {
       await this.mailerService.sendMail({
         to: input.email,
         subject: input.title,
-        html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#12231d"><p style="margin:0 0 24px;font-weight:700;font-size:18px">Genyxo</p><h1 style="font-size:22px;margin:0 0 12px">${this.escapeHtml(input.title)}</h1><p style="margin:0 0 8px">Hi ${name},</p><p style="margin:0 0 24px;line-height:1.6;white-space:pre-wrap">${this.escapeHtml(input.message)}</p><p style="margin:0 0 32px"><a href="${target.href}" style="display:inline-block;padding:14px 24px;background:#123d32;color:#fff;text-decoration:none;border-radius:8px">${this.escapeHtml(input.action || "Open Genyxo")}</a></p><p style="font-size:12px;color:#6b7a75;margin:0">You receive this email because of your notification settings. <a href="${settings.href}" style="color:#6b7a75">Manage notifications</a></p></div>`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#12231d"><p style="margin:0 0 24px;font-weight:700;font-size:18px">Genyxo</p><h1 style="font-size:22px;margin:0 0 12px">${this.escapeHtml(input.title)}</h1><p style="margin:0 0 8px">Hi ${name},</p><p style="margin:0 0 24px;line-height:1.6;white-space:pre-wrap">${this.escapeHtml(input.message)}</p><p style="margin:0 0 32px"><a href="${safeTargetHref}" style="display:inline-block;padding:14px 24px;background:#123d32;color:#fff;text-decoration:none;border-radius:8px">${this.escapeHtml(input.action || "Open Genyxo")}</a></p><p style="font-size:12px;color:#6b7a75;margin:0">You receive this email because of your notification settings. <a href="${safeSettingsHref}" style="color:#6b7a75">Manage notifications</a></p></div>`,
       });
     } catch {
       this.logger.error("Error sending notification email");
@@ -127,8 +134,8 @@ export class EmailService {
           {
             attempts: 3,
             backoff: { type: "exponential", delay: 2000 },
-            removeOnComplete: 100,
-            removeOnFail: 500,
+            removeOnComplete: true,
+            removeOnFail: { age: 1800, count: 100 },
           },
         );
         this.logger.log(`Support reply email job enqueued for ${email}`);

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Floating } from "./shared";
+import { safeHttpUrl } from "@/shared/lib/safe-url";
 
 export type KnowledgeTarget = { anchor: HTMLElement; sourceId: number; chunkId?: number };
 
@@ -81,8 +82,8 @@ export function KnowledgeViewer({ target, onClose }: { target: KnowledgeTarget |
             <p className="gx-kview-passage">{data.passage.text}</p>
             {data.after && <p className="gx-kview-context">{data.after.slice(0, 220)}…</p>}
           </div>
-          {data.source.url && (
-            <a className="gx-kview-open" href={data.source.url} target="_blank" rel="noopener noreferrer">
+          {safeHttpUrl(data.source.url) && (
+            <a className="gx-kview-open" href={safeHttpUrl(data.source.url)!} target="_blank" rel="noopener noreferrer">
               Open original
             </a>
           )}

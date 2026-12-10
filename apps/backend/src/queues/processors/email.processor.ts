@@ -1,6 +1,6 @@
 import { OnWorkerEvent, Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger, Optional } from "@nestjs/common";
-import { Job } from "bullmq";
+import { Job, UnrecoverableError } from "bullmq";
 import { MailerService } from "@nestjs-modules/mailer";
 import {
   EMAIL_JOBS,
@@ -11,7 +11,7 @@ import {
 import { frontendUrl } from "../../common/frontend-url";
 import { MetricsService } from "../../metrics/metrics.service";
 
-@Processor(QUEUE_NAMES.EMAIL)
+@Processor(QUEUE_NAMES.EMAIL, { concurrency: 5 })
 export class EmailProcessor extends WorkerHost {
   private readonly logger = new Logger(EmailProcessor.name);
 
@@ -40,7 +40,7 @@ export class EmailProcessor extends WorkerHost {
 
       default:
         this.logger.warn(`Unknown job name: ${job.name}`);
-        throw new Error(`Unsupported email job: ${job.name}`);
+        throw new UnrecoverableError(`Unsupported email job: ${job.name}`);
     }
   }
 
@@ -117,16 +117,23 @@ export class EmailProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent("failed")
-  onFailed(job: Job, error: Error) {
+  onFailed(job: Job | undefined, error: Error) {
+    this.metricsService?.queueJobsFailed.inc({ queue: QUEUE_NAMES.EMAIL });
+    if (!job) {
+      this.logger.error(
+        `Email queue job failed (no job metadata): ${error.message}`,
+        error.stack,
+      );
+      return;
+    }
     this.logger.error(
       `Job ${job.id} (${job.name}) failed with attempt ${job.attemptsMade}: ${error.message}`,
       error.stack,
     );
-    this.metricsService?.queueJobsFailed.inc({ queue: QUEUE_NAMES.EMAIL });
 
     if (job.attemptsMade >= (job.opts?.attempts || 3)) {
       this.logger.error(
-        `Job ${job.id} (${job.name}) moved to Dead-Letter Queue (exhausted all ${job.attemptsMade} attempts).`,
+        `Job ${job.id} (${job.name}) exhausted all ${job.attemptsMade} attempts (permanent failure).`,
       );
     }
   }

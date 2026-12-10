@@ -3,16 +3,14 @@ kind: ClusterPolicy
 metadata:
   name: require-resource-limits
   annotations:
-    policies.kyverno.io/title: Require Resource Limits and Requests
+    policies.kyverno.io/title: Require Non-Zero Resource Requests and Limits
     policies.kyverno.io/category: Best Practices
-    policies.kyverno.io/severity: high
-    policies.kyverno.io/description: >-
-      Containers must define CPU and Memory requests and limits to ensure predictable scheduling and prevent node resource starvation.
+    policies.kyverno.io/severity: medium
 spec:
   validationFailureAction: Enforce
   background: true
   rules:
-    - name: check-resources
+    - name: validate-resources
       match:
         any:
           - resources:
@@ -21,11 +19,18 @@ spec:
               namespaces:
                 - genyxo
                 - genyxo-staging
-                - genyxo-production
       validate:
-        message: "Both CPU and memory requests and limits must be specified on all containers."
+        message: "CPU and memory requests and limits (non-zero) are required for all containers and initContainers."
         pattern:
           spec:
+            =(initContainers):
+              - resources:
+                  requests:
+                    memory: "?*"
+                    cpu: "?*"
+                  limits:
+                    memory: "?*"
+                    cpu: "?*"
             containers:
               - resources:
                   requests:

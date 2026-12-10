@@ -97,6 +97,28 @@ export function describeCodeFences(content: string) {
   });
 }
 
+const MAX_CODE_BYTES = 64 * 1024;
+const MAX_OUTPUT_FILES = 10;
+const ALLOWED_MIME =
+  /^(image\/(png|jpeg|webp|gif)|text\/(plain|csv|markdown|tab-separated-values)|application\/(pdf|json|zip|vnd\.openxmlformats-officedocument\.(spreadsheetml\.sheet|wordprocessingml\.document|presentationml\.presentation)|vnd\.ms-excel|octet-stream))$/i;
+const ALLOWED_EXT =
+  /\.(png|jpe?g|webp|gif|txt|csv|tsv|md|json|pdf|xlsx|xls|docx|pptx|zip)$/i;
+
+function sanitizeOutputFilename(raw: string): string | null {
+  const base = raw.split(/[\\/]/).pop()?.trim() || "";
+  if (
+    !base ||
+    base === "." ||
+    base === ".." ||
+    base.includes("..") ||
+    /\p{Cc}/u.test(base)
+  )
+    return null;
+  const safe = base.replace(/[^a-zA-Z0-9._\- ()]/g, "_").slice(0, 120);
+  if (!safe || !ALLOWED_EXT.test(safe)) return null;
+  return safe;
+}
+
 export async function runCodeTool(
   sandbox: SandboxService,
   args: Record<string, unknown>,
@@ -110,19 +132,30 @@ export async function runCodeTool(
   const code = typeof args.code === "string" ? args.code : "";
   if (!code.trim())
     return { output: { error: "Invalid arguments: code is required" } };
+  if (Buffer.byteLength(code, "utf8") > MAX_CODE_BYTES)
+    return {
+      output: {
+        error: `Code exceeds maximum allowed length (${MAX_CODE_BYTES} bytes)`,
+      },
+    };
   try {
     const result = await sandbox.run(code, inputs);
     const files: CodeCard["files"] = [];
-    for (const file of result.files) {
+    for (const file of result.files.slice(0, MAX_OUTPUT_FILES)) {
+      const safeName = sanitizeOutputFilename(String(file.name || ""));
+      if (!safeName) continue;
+      const mime = ALLOWED_MIME.test(String(file.mime || ""))
+        ? String(file.mime)
+        : "application/octet-stream";
       const saved = await saveFile(
-        file.name,
-        file.mime,
+        safeName,
+        mime,
         Buffer.from(file.data, "base64"),
       );
       files.push({
         id: saved.id,
-        name: file.name,
-        mime: file.mime,
+        name: safeName,
+        mime,
         size: file.size,
         url: saved.url,
       });

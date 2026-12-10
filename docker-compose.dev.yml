@@ -8,8 +8,8 @@ services:
     container_name: genyxo-backend-dev
     restart: unless-stopped
     ports:
-      - "3000:3000"
-      - "9229:9229"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:9229:9229"
     volumes:
       - ./apps/backend:/app
       - /app/node_modules
@@ -50,7 +50,7 @@ services:
     container_name: genyxo-frontend-dev
     restart: unless-stopped
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     volumes:
       - ./apps/web:/app
       - /app/node_modules
@@ -71,7 +71,7 @@ services:
     container_name: genyxo-mysql-dev
     restart: unless-stopped
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: root_password
       MYSQL_DATABASE: genyxo
@@ -98,7 +98,7 @@ services:
     container_name: genyxo-redis-dev
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --requirepass redis_password
     volumes:
       - redis_dev_data:/data
@@ -118,7 +118,7 @@ services:
     container_name: genyxo-redis-commander
     restart: unless-stopped
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       - REDIS_HOSTS=local:redis:6379:0:redis_password
     depends_on:

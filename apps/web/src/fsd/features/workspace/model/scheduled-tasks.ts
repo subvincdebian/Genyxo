@@ -54,7 +54,7 @@ export function describeTask(task: ScheduledTask) {
 }
 
 /** Every open card and panel shows the same task: edits anywhere are announced. */
-export function announceTask(task: ScheduledTask | { id: number; deleted: true }) {
+function announceTask(task: ScheduledTask | { id: number; deleted: true }) {
   document.dispatchEvent(new CustomEvent("genyxo:task-updated", { detail: task }));
 }
 export function openTask(id: number) {

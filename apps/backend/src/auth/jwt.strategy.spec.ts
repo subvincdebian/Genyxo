@@ -40,10 +40,10 @@ describe("persistent account session revocation", () => {
     await expect(strategy.validate(payload)).rejects.toThrow("Session expired");
   });
   it("checks individual token revocation before authorizing a request", async () => {
-    const trackSession = jest.fn().mockResolvedValue("session-hash");
+    const verifySession = jest.fn().mockResolvedValue("session-hash");
     const guarded = new JwtStrategy(
       new ConfigService({ JWT_SECRET: "test-only-secret" }),
-      { ...users, trackSession } as unknown as UsersService,
+      { ...users, verifySession } as unknown as UsersService,
     );
     const payload = {
       sub: 1,
@@ -61,15 +61,8 @@ describe("persistent account session revocation", () => {
       id: 1,
       sessionId: "session-hash",
     });
-    expect(trackSession).toHaveBeenCalledWith(
-      1,
-      "test-token",
-      payload,
-      "Firefox",
-      "127.0.0.1",
-      undefined,
-    );
-    trackSession.mockResolvedValueOnce(null);
+    expect(verifySession).toHaveBeenCalledWith(1, "test-token", undefined);
+    verifySession.mockResolvedValueOnce(null);
     await expect(guarded.validate(request, payload)).rejects.toThrow(
       "Session revoked",
     );

@@ -1,10 +1,10 @@
 # Genyxo agent browser: Chromium driven by the chat agent, one session per chat.
-FROM mcr.microsoft.com/playwright:v1.49.1-noble
+FROM mcr.microsoft.com/playwright:v1.55.1-noble
 
 WORKDIR /srv
 COPY package.json /srv/
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
-COPY server.mjs /srv/
+COPY *.mjs /srv/
 USER pwuser
 ENV NODE_ENV=production PORT=8090
 EXPOSE 8090

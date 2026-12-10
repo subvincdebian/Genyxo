@@ -31,9 +31,9 @@ function createFastifyAdapter(): FastifyAdapter {
   return new FastifyAdapter({
     logger: process.env.NODE_ENV === "production" ? pinoConfig : true,
     requestIdHeader: "x-request-id",
-    // Five shared 4 MB files expand to roughly 27 MB in JSON/base64.
-    bodyLimit: 32 * 1024 * 1024,
-    trustProxy: true,
+    bodyLimit: 2 * 1024 * 1024,
+    trustProxy: (_address: string, hop: number) =>
+      hop <= (Number(process.env.TRUST_PROXY_HOPS) || 1),
     keepAliveTimeout: 65000,
     forceCloseConnections: true,
     routerOptions: {
@@ -116,25 +116,48 @@ async function configureApp(app: NestFastifyApplication) {
     }),
   );
 
-  const allowedOrigins = process.env.ALLOWED_ORIGINS
-    ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-    : ["https://genyxo.com", "http://localhost:3000", "http://localhost:3001"];
+  const isProd = process.env.NODE_ENV === "production";
+  const rawOrigins = process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",")
+        .map((o) => o.trim())
+        .filter((o) => o && o !== "*")
+    : isProd
+      ? ["https://genyxo.com", "https://www.genyxo.com"]
+      : [
+          "https://genyxo.com",
+          "http://localhost:3000",
+          "http://localhost:3001",
+        ];
+
+  const allowedOrigins = isProd
+    ? rawOrigins.filter(
+        (o) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o),
+      )
+    : rawOrigins;
 
   app.enableCors({
-    origin: allowedOrigins.includes("*") ? true : allowedOrigins,
+    origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
-    allowedHeaders: ["Content-Type", "Accept", "Authorization"],
+    allowedHeaders: [
+      "Content-Type",
+      "Accept",
+      "Authorization",
+      "Idempotency-Key",
+      "X-Request-Id",
+    ],
     maxAge: 86400,
   });
 }
 
 // A stray rejected promise (a provider SDK failing in the background) must
 // cost one request, not the whole server for every user.
+const bootstrapLogger = new Logger("Bootstrap");
+
 process.on("unhandledRejection", (reason) => {
-  console.error(
-    "Unhandled promise rejection:",
-    reason instanceof Error ? reason.stack || reason.message : reason,
+  bootstrapLogger.error(
+    "Unhandled promise rejection",
+    reason instanceof Error ? reason.stack || reason.message : String(reason),
   );
 });
 

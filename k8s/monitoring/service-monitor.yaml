@@ -17,7 +17,7 @@ spec:
       path: /metrics
       interval: 15s
       scrapeTimeout: 10s
-      honorLabels: true
+      honorLabels: false
       metricRelabelings:
         - sourceLabels: [__name__]
           regex: "(genyxo_.*|process_.*|nodejs_.*)"

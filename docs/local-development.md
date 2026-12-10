@@ -31,7 +31,7 @@ npm run local:up -- --force-recreate app
 
 1. Sign in at https://openrouter.ai and open **Keys** → **Create key**. Setting a credit limit on the key is a good guard for development.
 2. Put it in `OPENROUTER_API_KEY=`.
-3. Models ending in `:free` (the default "ChatGPT OSS") work without OpenRouter credit but are rate-limited. Paid models and chat title generation (`CHAT_TITLE_MODEL`, default `openai/gpt-4o-mini`) need a small balance on the OpenRouter account.
+3. Models ending in `:free` (default `google/gemini-3.5-flash-lite`) work without OpenRouter credit but are rate-limited. Paid models and chat title generation (`CHAT_TITLE_MODEL`, default `openai/gpt-4o-mini`) need a small balance on the OpenRouter account.
 
 Genyxo credits are separate from OpenRouter credit: give a local account Genyxo credits with
 `docker exec genyxo-mysql-dev mysql -uroot -proot_password genyxo -e "update users set credits=2500 where email='you@example.com';"`.

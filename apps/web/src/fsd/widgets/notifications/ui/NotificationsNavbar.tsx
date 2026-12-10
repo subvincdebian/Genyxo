@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import type { SyntheticEvent } from "react";
 import { AvatarNavbar } from "@/entities/session";
 
@@ -28,7 +29,7 @@ export function NotificationsNavbar({
             }}
           >
             {"\n                    "}
-            <img
+            <SafeImage
               src="/images/logo.svg"
               width="40"
               height="40"

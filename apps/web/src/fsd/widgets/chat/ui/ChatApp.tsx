@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useSyncExternalStore, type ReactNode, type SyntheticEvent } from "react";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
 import { AvatarNavbar } from "@/entities/session";
@@ -51,7 +52,7 @@ export function ChatApp({
                   }}
                 >
                   {"\n                                "}
-                  <img
+                  <SafeImage
                     src="/images/logo.svg"
                     width="24"
                     height="24"
@@ -372,7 +373,7 @@ export function ChatApp({
             {"\n                    "}
             <div className="logo-circle">
               {"\n                        "}
-              <img
+              <SafeImage
                 src="/images/logo.svg"
                 width="24"
                 height="24"
@@ -786,7 +787,7 @@ export function ChatApp({
             <div className="logo-wrapper">
               <div className="glow-effect"></div>
               <div className="logo-inner">
-                <img className="welcome-logo-genyxo" src="/images/logo.svg" width="46" height="46" fetchPriority="high" alt="Logo" />
+                <SafeImage className="welcome-logo-genyxo" src="/images/logo.svg" width="46" height="46" fetchPriority="high" alt="Logo" />
               </div>
             </div>
             {workspace && <div className="gx-welcome-orb"><GenyxoOrb size={112} /></div>}

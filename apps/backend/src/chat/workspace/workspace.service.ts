@@ -13,7 +13,7 @@ import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { createCipheriv, createHash, randomBytes, randomUUID } from "crypto";
 import { isIP } from "net";
-import { IsNull, LessThan, Like, Repository } from "typeorm";
+import { In, IsNull, LessThan, Like, Repository } from "typeorm";
 import OpenAI from "openai";
 import { Conversation } from "../conversation.entity";
 import { ChatProject } from "../project.entity";
@@ -321,34 +321,44 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     const hasMore = items.length > limit;
     items.splice(limit);
     await this.ensurePublicIds(items);
-    const output = await Promise.all(
-      items.map(async (item) => {
-        if (!search) return item;
-        const match = await this.messages.findOne({
-          where: {
-            userId,
-            conversationId: item.id,
-            content: Like(`%${search.replace(/[\\%_]/g, "\\$&")}%`),
-          },
-          order: { id: "DESC" },
-          select: ["content", "id"],
-        });
-        const plain =
-          match?.content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") ||
-          item.title;
-        const found = plain
-          .toLocaleLowerCase()
-          .indexOf(search.toLocaleLowerCase());
-        const start = Math.max(0, found - 60);
-        return {
-          ...item,
-          snippet: plain.slice(start, start + 200),
-          sourceMessageId: match?.id,
-          matchRanges:
-            found >= 0 ? [[found - start, found - start + search.length]] : [],
-        };
-      }),
-    );
+    const matchByConversation = new Map<
+      number,
+      Pick<Message, "id" | "content">
+    >();
+    if (search && items.length) {
+      const escaped = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+      const matchedMessages = await this.messages.find({
+        where: {
+          userId,
+          conversationId: In(items.map((item) => item.id)),
+          content: Like(escaped),
+        },
+        order: { id: "DESC" },
+        select: ["id", "conversationId", "content"],
+      });
+      for (const msg of matchedMessages) {
+        if (!matchByConversation.has(msg.conversationId))
+          matchByConversation.set(msg.conversationId, msg);
+      }
+    }
+    const output = items.map((item) => {
+      if (!search) return item;
+      const match = matchByConversation.get(item.id);
+      const plain =
+        match?.content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") ||
+        item.title;
+      const found = plain
+        .toLocaleLowerCase()
+        .indexOf(search.toLocaleLowerCase());
+      const start = Math.max(0, found - 60);
+      return {
+        ...item,
+        snippet: plain.slice(start, start + 200),
+        sourceMessageId: match?.id,
+        matchRanges:
+          found >= 0 ? [[found - start, found - start + search.length]] : [],
+      };
+    });
     return { items: output, hasMore };
   }
   /** Gives chats created before public keys existed a key on first read. */
@@ -429,7 +439,21 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
   }
   async deleteConversation(userId: number, id: number) {
     await this.conversation(userId, id);
-    await this.conversations.delete({ id, userId });
+    await this.conversations.manager.transaction(async (manager) => {
+      await manager
+        .getRepository(GeneratedMedia)
+        .delete({ userId, conversationId: id });
+      await manager
+        .getRepository(WorkspaceRecord)
+        .createQueryBuilder()
+        .delete()
+        .where(
+          "userId = :userId AND ((kind = 'preset-selection' AND recordKey = :presetKey) OR (kind IN ('task', 'share') AND JSON_EXTRACT(data, '$.conversationId') = :id))",
+          { userId, presetKey: `conversation-${id}`, id },
+        )
+        .execute();
+      await manager.getRepository(Conversation).delete({ id, userId });
+    });
     return { success: true };
   }
   async listProjects(userId: number) {
@@ -1053,26 +1077,32 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     }))
       if (row.data.mediaId)
         known.add(`${MEDIA_URL}${String(row.data.mediaId)}`);
+    const toCreate: ChatLibraryItem[] = [];
     for (const media of ready.reverse()) {
       const url = `${MEDIA_URL}${media.id}`;
       if (known.has(url)) continue;
       const prompt = media.prompt.replace(/\s+/g, " ").trim();
-      await this.library.save(
+      const type =
+        media.kind === "image"
+          ? "image"
+          : media.kind === "video"
+            ? "video"
+            : media.kind === "file"
+              ? "document"
+              : "audio";
+      toCreate.push(
         this.library.create({
           userId,
           name:
             prompt.slice(0, 120) ||
-            (media.kind === "image"
+            (type === "image"
               ? "Generated image"
-              : media.kind === "video"
+              : type === "video"
                 ? "Generated video"
-                : "Generated audio"),
-          type:
-            media.kind === "image"
-              ? "image"
-              : media.kind === "video"
-                ? "video"
-                : "audio",
+                : type === "document"
+                  ? "Generated file"
+                  : "Generated audio"),
+          type,
           url,
           content: prompt.slice(0, 100000) || null,
           conversationId: media.conversationId,
@@ -1084,6 +1114,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       );
       known.add(url);
     }
+    if (toCreate.length) await this.library.save(toCreate);
   }
   async saveFolder(userId: number, input: Input, id?: number) {
     return this.serialize(

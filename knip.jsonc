@@ -1,8 +1,19 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    ".agents/**",
+    "apps/browser/**"
+  ],
+  "ignoreDependencies": [
+    "lint-staged"
+  ],
   "workspaces": {
     "apps/backend": {
-      "entry": ["src/main.ts!"],
+      "entry": [
+        "src/main.ts!",
+        "src/database/data-source.ts!",
+        "src/database/migrations/*.ts!"
+      ],
       "project": ["src/**/*.ts!"],
       "ignoreDependencies": [
         "source-map-support",
@@ -10,7 +21,6 @@
         "@anthropic-ai/sdk",
         "@nestjs/axios",
         "@openrouter/sdk",
-        "stripe",
         "uuid",
         "@types/uuid",
         "cookie-parser",
@@ -18,21 +28,22 @@
         "@eslint/eslintrc",
         "@types/express",
         "@types/supertest",
-        "supertest",
-        "socket.io",
-      ],
+        "supertest"
+      ]
     },
     "apps/web": {
-      "entry": ["app/**/{page,layout,loading,error,not-found}.tsx!"],
+      "entry": [
+        "app/**/{page,layout,loading,error,not-found,route,sitemap,robots,manifest}.ts{,x}!",
+        "tests/**/*.spec.ts"
+      ],
       "project": ["src/**/*.{ts,tsx}!", "app/**/*.{ts,tsx}!"],
+      "playwright": false,
       "ignoreDependencies": [
         "canvas-confetti",
         "@types/canvas-confetti",
         "chart.js",
-        "marked",
-        "socket.io-client",
-        "tailwindcss",
-      ],
-    },
-  },
+        "tailwindcss"
+      ]
+    }
+  }
 }

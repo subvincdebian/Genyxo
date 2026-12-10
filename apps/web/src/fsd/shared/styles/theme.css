@@ -42,6 +42,16 @@
   --ws-accent: var(--gx-accent);
   --ws-glass: var(--gx-glass);
   --gi-fill: var(--gx-bg);
+
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-dropdown: 200;
+  --z-overlay: 300;
+  --z-modal: 400;
+  --z-popover: 500;
+  --z-toast: 600;
+  --z-tooltip: 700;
+  --z-max: 900;
 }
 [data-theme="light"] {
   --gx-bg: #fbfcfb;
@@ -69,4 +79,35 @@
 
 body {
   margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary, var(--gx-accent, #6366f1));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* Canonical z-index scale (replaces ad-hoc magic z-index values) */
+:root {
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-header: 200;
+  --z-sidebar: 300;
+  --z-popover: 400;
+  --z-dropdown: 500;
+  --z-modal-backdrop: 600;
+  --z-modal: 700;
+  --z-toast: 800;
+  --z-tooltip: 900;
 }

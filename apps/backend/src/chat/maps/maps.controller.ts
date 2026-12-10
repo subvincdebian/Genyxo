@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
 import {
   IsIn,
@@ -40,6 +41,7 @@ class RouteQuery {
 /** What the map cards ask for directly: another travel mode, and where the user is. */
 @ApiTags("Chat maps")
 @UseGuards(AuthGuard("jwt"))
+@Throttle({ default: { limit: 20, ttl: 60_000 } })
 @Controller("chat/maps")
 export class MapsController {
   constructor(private readonly maps: MapsService) {}

@@ -91,6 +91,39 @@ function fakeRepos() {
       else rows.push(value);
       return value;
     },
+    createQueryBuilder: () => ({
+      update: () => ({
+        set: () => ({
+          where: () => ({
+            andWhere: () => ({
+              execute: async () => ({ affected: 1 }),
+            }),
+            execute: async () => ({ affected: 1 }),
+          }),
+        }),
+      }),
+      delete: () => ({
+        where: (
+          _sql: string,
+          params?: { userId?: number; ids?: number[] },
+        ) => ({
+          execute: async () => {
+            if (params?.ids?.length) {
+              for (let i = rows.length - 1; i >= 0; i--) {
+                if (
+                  params.ids.includes(rows[i].id) &&
+                  (params.userId === undefined ||
+                    rows[i].userId === params.userId)
+                ) {
+                  rows.splice(i, 1);
+                }
+              }
+            }
+            return { affected: params?.ids?.length ?? 0 };
+          },
+        }),
+      }),
+    }),
     count: async ({ where }: any) =>
       rows.filter((row) => row.userId === where.userId).length,
     find: async ({ where }: any) =>
@@ -279,15 +312,13 @@ describe("shared chats", () => {
         id: 1,
         role: "user",
         content: "Hi",
-        attachments: ["a.pdf"],
-        model: undefined,
+        attachments: [],
       },
       {
         id: 2,
         role: "assistant",
         content: "Hello\n\n![Cat](/api/chat/media/abc)",
         attachments: [],
-        model: "m",
       },
     ]);
     await expect(service.share(2, 3)).rejects.toThrow("Chat not found");

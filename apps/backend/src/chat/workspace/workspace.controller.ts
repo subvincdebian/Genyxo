@@ -16,6 +16,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
 import { IsInt, IsOptional, IsString, Matches } from "class-validator";
 import { WorkspaceService } from "./workspace.service";
@@ -77,13 +78,14 @@ export class WorkspaceController {
   stop(@Request() req: AuthRequest, @Body() body: StopGenerationDto) {
     return this.chat.stopGeneration(req.user.id, body);
   }
-  @Get() snapshot(@Request() req: AuthRequest) {
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get()
+  snapshot(@Request() req: AuthRequest) {
     return this.workspace.snapshot(req.user.id);
   }
-  @Get("conversations") conversations(
-    @Request() req: AuthRequest,
-    @Query() query: Input,
-  ) {
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get("conversations")
+  conversations(@Request() req: AuthRequest, @Query() query: Input) {
     return this.workspace.listConversations(req.user.id, query);
   }
   @Get("conversations/key/:key") resolveConversationKey(
@@ -111,10 +113,9 @@ export class WorkspaceController {
   ) {
     return this.workspace.deleteConversation(req.user.id, id);
   }
-  @Post("conversations/:id/title-generation") title(
-    @Request() req: AuthRequest,
-    @Param("id", ParseIntPipe) id: number,
-  ) {
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("conversations/:id/title-generation")
+  title(@Request() req: AuthRequest, @Param("id", ParseIntPipe) id: number) {
     return this.workspace.queueTitle(req.user.id, id);
   }
   @Post("conversations/:id/preset") applyPreset(
@@ -135,7 +136,9 @@ export class WorkspaceController {
       await this.workspace.requireProject(req.user.id, id),
     );
   }
-  @Post("projects") createProject(
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("projects")
+  createProject(
     @Request() req: AuthRequest,
     @Body(ObjectBodyPipe) body: Input,
   ) {
@@ -204,10 +207,9 @@ export class WorkspaceController {
   ) {
     return this.workspace.savePreferences(req.user.id, body);
   }
-  @Get("library") async library(
-    @Request() req: AuthRequest,
-    @Query() query: Input,
-  ) {
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get("library")
+  async library(@Request() req: AuthRequest, @Query() query: Input) {
     // Retain indexing of generated images/videos when entering the new route.
     await this.chat.listLibrary(req.user.id);
     await this.workspace.indexGeneratedMedia(req.user.id);
@@ -329,7 +331,9 @@ export class WorkspaceController {
   ) {
     return this.scheduledTasks.update(req.user.id, id, body);
   }
-  @Post("scheduled/:id/run") runScheduled(
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("scheduled/:id/run")
+  runScheduled(
     @Request() req: AuthRequest,
     @Param("id", ParseIntPipe) id: number,
   ) {

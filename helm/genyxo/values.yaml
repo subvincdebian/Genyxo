@@ -12,7 +12,8 @@ backend:
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-backend
     pullPolicy: IfNotPresent
-    tag: "latest"
+    tag: "sha-0000000"
+    digest: ""
   service:
     type: ClusterIP
     port: 3000
@@ -21,7 +22,7 @@ backend:
       cpu: 1000m
       memory: 768Mi
     requests:
-      cpu: 150m
+      cpu: 350m
       memory: 256Mi
   autoscaling:
     enabled: true
@@ -46,7 +47,8 @@ frontend:
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-frontend
     pullPolicy: IfNotPresent
-    tag: "latest"
+    tag: "sha-0000000"
+    digest: ""
   service:
     type: ClusterIP
     port: 3001
@@ -55,7 +57,7 @@ frontend:
       cpu: 500m
       memory: 512Mi
     requests:
-      cpu: 100m
+      cpu: 200m
       memory: 128Mi
   autoscaling:
     enabled: true
@@ -74,27 +76,30 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "86400"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "86400"
-    nginx.ingress.kubernetes.io/websocket-services: "genyxo-backend-svc"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/hsts: "true"
+    nginx.ingress.kubernetes.io/hsts-max-age: "31536000"
+    nginx.ingress.kubernetes.io/hsts-include-subdomains: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "32m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
     nginx.ingress.kubernetes.io/affinity: "cookie"
     nginx.ingress.kubernetes.io/affinity-mode: "persistent"
     nginx.ingress.kubernetes.io/session-cookie-name: "GENYXO_SID"
     nginx.ingress.kubernetes.io/session-cookie-path: "/socket.io"
     nginx.ingress.kubernetes.io/session-cookie-max-age: "86400"
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
     nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
   hosts:
     - host: genyxo.com
       paths:
         - path: /chat/webhook/video
           pathType: Exact
           service: backend
-        - path: /docs-json
-          pathType: Exact
-          service: backend
-        - path: /docs-yaml
-          pathType: Exact
+        - path: /v1
+          pathType: Prefix
           service: backend
         - path: /socket.io
           pathType: Prefix
@@ -113,11 +118,8 @@ ingress:
         - path: /chat/webhook/video
           pathType: Exact
           service: backend
-        - path: /docs-json
-          pathType: Exact
-          service: backend
-        - path: /docs-yaml
-          pathType: Exact
+        - path: /v1
+          pathType: Prefix
           service: backend
         - path: /socket.io
           pathType: Prefix
@@ -142,12 +144,65 @@ ingress:
 config:
   SITE_URL: "https://genyxo.com"
   FRONTEND_URL: "https://genyxo.com"
-  ALLOWED_ORIGINS: "https://genyxo.com,http://localhost:3000,http://localhost:3001"
+  ALLOWED_ORIGINS: "https://genyxo.com,https://www.genyxo.com"
   MYSQLHOST: "genyxo-mysql-svc"
   MYSQLPORT: "3306"
   MYSQLDATABASE: "genyxo"
   REDISHOST: "genyxo-redis-svc"
   REDISPORT: "6379"
+
+# Optional Sandbox & Browser sidecar microservices
+sandbox:
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/subvincdebian/genyxo/genyxo-sandbox
+    pullPolicy: IfNotPresent
+    tag: "sha-0000000"
+    digest: ""
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 600m
+      memory: 512Mi
+
+browser:
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/subvincdebian/genyxo/genyxo-browser
+    pullPolicy: IfNotPresent
+    tag: "sha-0000000"
+    digest: ""
+  service:
+    type: ClusterIP
+    port: 8090
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 750m
+      memory: 1Gi
+
+# NetworkPolicy & Monitoring
+networkPolicy:
+  enabled: true
+  ingressNamespace: "ingress-nginx"
+  monitoringNamespace: "monitoring"
+
+monitoring:
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    scrapeTimeout: 10s
+    labels:
+      release: prometheus
 
 # Set existingSecret to a provisioned Secret name, or supply secrets in a private values file.
 secrets:
@@ -156,7 +211,6 @@ secrets:
   WEBHOOK_SECRET: ""
   MYSQLUSER: "genyxo_user"
   MYSQLPASSWORD: ""
-  MYSQL_ROOT_PASSWORD: ""
   REDISPASSWORD: ""
   OPENAI_API_KEY: ""
   FAL_KEY: ""

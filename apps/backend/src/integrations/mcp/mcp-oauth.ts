@@ -43,7 +43,7 @@ function wellKnown(base: string, kind: string): string[] {
   return [...new Set(candidates)];
 }
 
-export function parseChallenge(header: string | null) {
+function parseChallenge(header: string | null) {
   return {
     resourceMetadata: header?.match(/resource_metadata="([^"]+)"/)?.[1],
     scope: header?.match(/scope="([^"]+)"/)?.[1],

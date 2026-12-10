@@ -40,6 +40,11 @@ function currentKey() {
   try {
     return { id: "k1", key: keyFor("k1") };
   } catch {
+    if (process.env.NODE_ENV === "production") {
+      throw new ServiceUnavailableException(
+        "BILLING_ENCRYPTION_KEY must be configured in production",
+      );
+    }
     return { id: "j1", key: keyFor("j1") };
   }
 }
@@ -64,16 +69,20 @@ export function seal(value: unknown, context: string) {
 }
 
 export function open<T>(sealed: string, context: string): T {
-  const [version, id, iv, tag, body] = sealed.split(".");
+  const parts = sealed.split(".");
+  if (parts.length !== 5) throw new Error("Unknown billing data format");
+  const [version, id, iv, tag, body] = parts;
   if (version !== "v1" || !iv || !tag || !body)
     throw new Error("Unknown billing data format");
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    keyFor(id),
-    Buffer.from(iv, "base64url"),
-  );
+  const ivBuf = Buffer.from(iv, "base64url");
+  const tagBuf = Buffer.from(tag, "base64url");
+  if (ivBuf.length !== 12 || tagBuf.length !== 16)
+    throw new Error("Invalid billing data envelope");
+  const decipher = createDecipheriv("aes-256-gcm", keyFor(id), ivBuf, {
+    authTagLength: 16,
+  });
   decipher.setAAD(Buffer.from(context));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  decipher.setAuthTag(tagBuf);
   return JSON.parse(
     Buffer.concat([
       decipher.update(Buffer.from(body, "base64url")),

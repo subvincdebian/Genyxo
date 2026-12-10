@@ -29,6 +29,7 @@ import { runMapsTool } from "../maps/maps-tools";
 @ApiTags("Chat voice")
 @ApiBearerAuth()
 @UseGuards(AuthGuard("jwt"))
+@Throttle({ default: { limit: 60, ttl: 60000 } })
 @Controller("chat/voice")
 export class VoiceController {
   constructor(

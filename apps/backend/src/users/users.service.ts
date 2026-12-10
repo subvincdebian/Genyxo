@@ -41,7 +41,7 @@ export class UsersService {
     private redisCache: RedisCacheService,
   ) {}
 
-  async trackSession(
+  async registerSession(
     userId: number,
     token: string,
     payload: { iat?: number; exp?: number; sessionVersion?: number },
@@ -77,14 +77,31 @@ export class UsersService {
         })
         .orIgnore()
         .execute();
+      return id;
+    } finally {
+      await runner.release();
+    }
+  }
+
+  async verifySession(
+    userId: number,
+    token: string,
+    deviceId?: string,
+  ): Promise<string | null> {
+    const id = createHash("sha256").update(token).digest("hex");
+    const runner =
+      this.usersRepository.manager.connection.createQueryRunner("master");
+    try {
+      await runner.connect();
+      const now = new Date();
       const session = await runner.manager.findOneBy(AuthSession, {
         id,
         userId,
       });
-      if (!session || session.revokedAt || session.expiresAt <= now)
+      if (!session || session.revokedAt || session.expiresAt <= now) {
         return null;
-      // Older signed tokens acquire an installation identity once. Never reassign a known device.
-      if (!session.deviceId && deviceId)
+      }
+      if (!session.deviceId && deviceId) {
         await runner.manager
           .createQueryBuilder()
           .update(AuthSession)
@@ -94,16 +111,65 @@ export class UsersService {
             userId,
           })
           .execute();
-      if (now.getTime() - session.lastUsedAt.getTime() > 60000)
+      }
+      if (now.getTime() - session.lastUsedAt.getTime() > 60000) {
         await runner.manager.update(
           AuthSession,
           { id, userId },
           { lastUsedAt: now },
         );
+      }
       return id;
     } finally {
       await runner.release();
     }
+  }
+
+  async revokeSessionByToken(
+    userId: number,
+    token: string,
+  ): Promise<string | null> {
+    const id = createHash("sha256").update(token).digest("hex");
+    const result = await this.usersRepository.manager
+      .getRepository(AuthSession)
+      .update({ id, userId }, { revokedAt: new Date() });
+    return result.affected ? id : null;
+  }
+
+  async verifyEmailWithToken(tokenHash: string): Promise<User | null> {
+    return this.usersRepository.manager.transaction(async (manager) => {
+      const user = await manager.findOne(User, {
+        where: { verificationToken: tokenHash },
+        select: [
+          "id",
+          "email",
+          "name",
+          "role",
+          "credits",
+          "avatar",
+          "isEmailVerified",
+          "verificationToken",
+          "verificationExpires",
+        ],
+        lock: { mode: "pessimistic_write" },
+      });
+      if (
+        !user ||
+        !user.verificationExpires ||
+        user.verificationExpires.getTime() < Date.now()
+      ) {
+        return null;
+      }
+      user.isEmailVerified = true;
+      user.verificationToken = null;
+      user.verificationExpires = null;
+      await manager.save(User, user);
+      await this.redisCache.del(
+        `user_profile:${user.id}`,
+        `user_auth:${user.id}`,
+      );
+      return user;
+    });
   }
   async listSessions(userId: number, currentId?: string) {
     const version = await this.getSessionVersion(userId);
@@ -208,6 +274,35 @@ export class UsersService {
     if (!result.affected) throw new NotFoundException("Session not found");
     return { status: "success" };
   }
+  async resetPasswordWithToken(
+    tokenHash: string,
+    passwordHash: string,
+  ): Promise<User | null> {
+    return this.usersRepository.manager.transaction(async (manager) => {
+      const user = await manager.findOne(User, {
+        where: { resetPasswordToken: tokenHash },
+      });
+      if (
+        !user ||
+        !user.resetPasswordExpires ||
+        user.resetPasswordExpires.getTime() < Date.now()
+      ) {
+        return null;
+      }
+      user.password = passwordHash;
+      user.resetPasswordToken = null;
+      user.resetPasswordExpires = null;
+      user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+      await manager.save(User, user);
+      await manager
+        .createQueryBuilder()
+        .update(AuthSession)
+        .set({ revokedAt: new Date() })
+        .where("userId = :userId AND revokedAt IS NULL", { userId: user.id })
+        .execute();
+      return user;
+    });
+  }
   /** A sign-in from an installation (or, without one, a browser) never seen before. */
   async isNewDevice(userId: number, deviceId?: string, agent = "") {
     const sessions = this.usersRepository.manager.getRepository(AuthSession);
@@ -231,8 +326,27 @@ export class UsersService {
     userId: number,
     patch: Record<string, unknown>,
   ) {
-    const shortcuts = patch.shortcuts;
-    if (shortcuts) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      throw new BadRequestException("Invalid interaction settings payload");
+    }
+    const allowedTopLevel = new Set(["shortcuts", "notifications"]);
+    const sanitized: Record<string, unknown> = {};
+    for (const key of Object.keys(patch)) {
+      if (!allowedTopLevel.has(key)) {
+        throw new BadRequestException(`Unknown setting key: ${key}`);
+      }
+      sanitized[key] = patch[key];
+    }
+
+    const shortcuts = sanitized.shortcuts;
+    if (shortcuts !== undefined) {
+      if (
+        !shortcuts ||
+        typeof shortcuts !== "object" ||
+        Array.isArray(shortcuts)
+      ) {
+        throw new BadRequestException("Invalid keyboard shortcuts");
+      }
       const ids = [
         "focus",
         "send",
@@ -261,11 +375,21 @@ export class UsersService {
           throw new BadRequestException("Invalid keyboard shortcut");
       }
     }
-    if (patch.notifications !== undefined)
-      assertNotificationPatch(patch.notifications);
+    if (sanitized.notifications !== undefined) {
+      if (sanitized.notifications === null) {
+        throw new BadRequestException("Invalid notification settings");
+      }
+      assertNotificationPatch(sanitized.notifications);
+    }
+
+    const serialized = JSON.stringify(sanitized);
+    if (Buffer.byteLength(serialized, "utf8") > 16 * 1024) {
+      throw new BadRequestException("Interaction settings payload too large");
+    }
+
     await this.usersRepository.manager.query(
       "INSERT INTO user_interaction_settings (userId, settings) VALUES (?, ?) ON DUPLICATE KEY UPDATE settings = JSON_MERGE_PATCH(settings, VALUES(settings))",
-      [userId, JSON.stringify(patch)],
+      [userId, serialized],
     );
     return this.interactionSettings(userId);
   }
@@ -501,12 +625,16 @@ export class UsersService {
 
   async deductCredits(userId: number, amount: number): Promise<boolean> {
     const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) return true;
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      throw new BadRequestException(
+        "Deduction amount must be a positive finite number",
+      );
+    }
 
     const result = await this.usersRepository
       .createQueryBuilder()
       .update(User)
-      .set({ credits: () => `credits - ${numericAmount}` })
+      .set({ credits: () => "credits - :amount" })
       .where("id = :id AND credits >= :amount", {
         id: userId,
         amount: numericAmount,
@@ -593,37 +721,31 @@ export class UsersService {
       return;
     }
 
-    let referrerToInvalidate: number | null = null;
+    const referrerToInvalidate = await this.usersRepository.manager.transaction<
+      number | null
+    >(async (transactionalEntityManager) => {
+      const lockedBuyer = await transactionalEntityManager.findOne(User, {
+        where: { id: buyerId },
+        select: ["id", "isReferralPaid", "referrerId"],
+        lock: { mode: "pessimistic_write" },
+      });
 
-    await this.usersRepository.manager.transaction(
-      async (transactionalEntityManager) => {
-        const lockedBuyer = await transactionalEntityManager.findOne(User, {
-          where: { id: buyerId },
-          select: ["id", "isReferralPaid", "referrerId"],
-          lock: { mode: "pessimistic_write" },
-        });
+      if (!lockedBuyer || lockedBuyer.isReferralPaid || !lockedBuyer.referrerId)
+        return null;
 
-        if (
-          !lockedBuyer ||
-          lockedBuyer.isReferralPaid ||
-          !lockedBuyer.referrerId
-        )
-          return;
+      await transactionalEntityManager.increment(
+        User,
+        { id: lockedBuyer.referrerId },
+        "referralBalance",
+        rewardAmount,
+      );
 
-        await transactionalEntityManager.increment(
-          User,
-          { id: lockedBuyer.referrerId },
-          "referralBalance",
-          rewardAmount,
-        );
+      await transactionalEntityManager.update(User, buyerId, {
+        isReferralPaid: true,
+      });
 
-        await transactionalEntityManager.update(User, buyerId, {
-          isReferralPaid: true,
-        });
-
-        referrerToInvalidate = lockedBuyer.referrerId;
-      },
-    );
+      return lockedBuyer.referrerId;
+    });
 
     if (referrerToInvalidate) {
       await this.redisCache.del(

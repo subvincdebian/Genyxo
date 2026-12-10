@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { HomeArrow } from "./HomeArrow";
@@ -45,7 +46,7 @@ function Card({ model, index, answer, tag, best, price, thought, elapsed, live }
     onPointerMove={tilt} onPointerLeave={reset}>
     <span className="gx-cmp-shine" aria-hidden="true" />
     <header className="gx-cmp-head">
-      <span className="gx-cmp-logo"><img src={model.logo} width="22" height="22" style={{ width: 22, height: 22 }} className={model.mono ? "is-mono" : ""} alt="" /></span>
+      <span className="gx-cmp-logo"><SafeImage src={model.logo} width="22" height="22" style={{ width: 22, height: 22 }} className={model.mono ? "is-mono" : ""} alt="" /></span>
       <span className="gx-cmp-name"><strong>{model.name}</strong><small>{model.provider}</small></span>
       <span className="gx-cmp-free">{price}</span>
     </header>

@@ -1,4 +1,5 @@
 "use client";
+import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { createOrbRenderer, type OrbInput, type OrbState } from "./orb-renderer";
 
@@ -86,6 +87,6 @@ export function GenyxoOrb({ size = 76, state = "idle", level = 0, logo = true, c
       <span className="gx-orb-sheen" />
     </span>
     <canvas key={size} ref={canvas} className="gx-orb-canvas" width={size} height={size} />
-    {logo && <img className="gx-orb-logo" src="/images/logo.svg" alt="" width={Math.round(size * 0.34)} height={Math.round(size * 0.34)} />}
+    {logo && <SafeImage className="gx-orb-logo" src="/images/logo.svg" alt="" width={Math.round(size * 0.34)} height={Math.round(size * 0.34)} />}
   </span>;
 }

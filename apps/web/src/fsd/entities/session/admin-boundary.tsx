@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { Spinner } from "@/shared/ui/Spinner";
 
 /** The server checks the token and role; cached localStorage role is never authority. */
 export function AdminBoundary({ children }: { children: ReactNode }) {
@@ -42,7 +43,10 @@ export function AdminBoundary({ children }: { children: ReactNode }) {
   return (
     <main className="gx:flex gx:min-h-screen gx:items-center gx:justify-center gx:bg-black gx:text-white">
       {status === "loading" ? (
-        <p role="status">Loading…</p>
+        <p role="status" className="gx:inline-flex gx:items-center gx:gap-2.5">
+          <Spinner size="md" />
+          Loading…
+        </p>
       ) : (
         <div role="alert">
           <p>

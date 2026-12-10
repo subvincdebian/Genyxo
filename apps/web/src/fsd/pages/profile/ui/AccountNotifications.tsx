@@ -1,4 +1,5 @@
 "use client";
+import { Spinner } from "@/shared/ui/Spinner";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   deliverNotification,
@@ -294,14 +295,19 @@ export function AccountNotifications() {
       </Section>
 
       <div className={styles.footer}>
-        <span role="status">
-          {saving
-            ? text("saving", "Saving…")
-            : error ||
-              text(
-                "notifications_footer",
-                "Changes save to your account. Every notification also appears in your notification center.",
-              )}
+        <span role="status" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {saving ? (
+            <>
+              <Spinner size="xs" />
+              {text("saving", "Saving…")}
+            </>
+          ) : (
+            error ||
+            text(
+              "notifications_footer",
+              "Changes save to your account. Every notification also appears in your notification center.",
+            )
+          )}
         </span>
         <div className={styles.footerActions}>
           {error && (

@@ -36,7 +36,11 @@ export class BrowserService implements OnModuleInit {
       "Browser",
       async (userId, tool, args) => {
         if (tool !== "browser_click") throw new Error("Unknown browser action");
-        return this.call(String(args.session), "click", {
+        const session = String(args.session || "");
+        if (!new RegExp(`^u${userId}-c\\d+$`).test(session)) {
+          throw new Error("Invalid browser session for this user");
+        }
+        return this.call(session, "click", {
           ref: args.ref,
           confirmed: true,
         });

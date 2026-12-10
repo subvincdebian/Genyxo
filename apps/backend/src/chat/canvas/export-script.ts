@@ -6,8 +6,12 @@
 export const EXPORT_SCRIPT = String.raw`
 import json, re
 meta = json.load(open("input/meta.json", encoding="utf-8"))
-fmt, title, kind = meta["format"], meta["title"].strip() or "Document", meta["kind"]
-source = open("input/doc.txt", encoding="utf-8").read()
+CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+MAX_TABLE_COLS = 20
+fmt = meta["format"]
+title = CTRL.sub("", meta["title"]).strip() or "Document"
+kind = meta["kind"]
+source = CTRL.sub("", open("input/doc.txt", encoding="utf-8").read())
 safe = re.sub(r"[^\w\-. ]+", "_", title).strip(" ._") or "document"
 
 BULLET = re.compile(r"^\s*[-*+]\s+(.*)")
@@ -40,7 +44,7 @@ def blocks(md):
             if line.strip().startswith("|") and i + 1 < len(lines) and re.match(r"^\s*\|?\s*:?-{2,}", lines[i + 1]):
                 rows = []
                 while i < len(lines) and lines[i].strip().startswith("|"):
-                    rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")]); i += 1
+                    rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")][:MAX_TABLE_COLS]); i += 1
                 out.append(("table", [rows[0]] + rows[2:])); continue
             if line.strip().startswith(">"):
                 quote = []
@@ -104,7 +108,7 @@ def to_docx(path):
                 run = p.add_run(line or " "); run.font.name = "Consolas"; run.font.size = Pt(9.5)
                 run.font.color.rgb = RGBColor(0x26, 0x2b, 0x2f)
         elif kind_ == "table":
-            rows = block[1]; width = max(len(r) for r in rows)
+            rows = block[1]; width = min(max(len(r) for r in rows), MAX_TABLE_COLS)
             table = d.add_table(rows=len(rows), cols=width); table.style = "Table Grid"
             for r, row in enumerate(rows):
                 for c in range(width):
@@ -166,7 +170,7 @@ def to_pdf(path):
         elif kind_ == "code": story.append(Preformatted(wrap(block[1]), code))
         elif kind_ == "hr": story.append(HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#d9dcde"), spaceBefore=6, spaceAfter=10))
         elif kind_ == "table":
-            rows = block[1]; width = max(len(r) for r in rows)
+            rows = block[1]; width = min(max(len(r) for r in rows), MAX_TABLE_COLS)
             data = [[Paragraph(("<b>%s</b>" if index == 0 else "%s") % markup(r[c] if c < len(r) else ""), body) for c in range(width)] for index, r in enumerate(rows)]
             table = Table(data, repeatRows=1, hAlign="LEFT")
             table.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.8, ink), ("LINEBELOW", (0, 1), (-1, -1), 0.3, colors.HexColor("#e1e3e5")), ("FONTNAME", (0, 0), (-1, 0), "Sans-Bold"), ("VALIGN", (0, 0), (-1, -1), "TOP")]))

@@ -1,3 +1,4 @@
+import { SafeImage } from "@/shared/ui/SafeImage";
 import styles from "./ModelLogo.module.css";
 export function ModelLogo({ model }: { model: string }) {
   const name = model.toLowerCase();
@@ -21,7 +22,7 @@ export function ModelLogo({ model }: { model: string }) {
                     ? "nvidia-nemotron"
                     : null;
   return provider ? (
-    <img
+    <SafeImage
       className={`${styles.logo} ${["openai", "grok", "qwen"].includes(provider) ? styles.mono : ""}`}
       src={`/images/models/${provider}.svg`}
       alt=""

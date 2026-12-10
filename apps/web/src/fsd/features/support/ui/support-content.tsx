@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
+import { Spinner } from "@/shared/ui/Spinner";
 import type { TicketPriority, TicketStatus } from "../model/support-api";
 import { useSupport } from "../model/use-support";
 import styles from "./support-content.module.css";
@@ -177,8 +178,16 @@ export function SupportContent() {
               data-i18n="support.submit_btn"
               disabled={submitting}
               aria-busy={submitting}
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
             >
-              {t("support.submit_btn", "Submit Ticket")}
+              {submitting ? (
+                <>
+                  <Spinner size="sm" />
+                  {t("support.submitting", "Sending…")}
+                </>
+              ) : (
+                t("support.submit_btn", "Submit Ticket")
+              )}
             </button>
           </div>
           {formError && (
@@ -204,7 +213,13 @@ export function SupportContent() {
         </h2>
         <div id="ticketList" className={styles.list} aria-live="polite">
           {status === "loading" && (
-            <p className={styles.empty} data-i18n="support.loading">
+            <p
+              className={styles.empty}
+              role="status"
+              data-i18n="support.loading"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+            >
+              <Spinner size="sm" />
               {t("support.loading", "Loading tickets...")}
             </p>
           )}

@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow Mutable :latest and :staging Tags
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-immutable-image-tag
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - genyxo
+                - genyxo-staging
+      validate:
+        message: "Mutable image tags (:latest, :staging) are disallowed. Use an immutable commit SHA tag or @sha256 digest."
+        pattern:
+          spec:
+            =(ephemeralContainers):
+              - image: "!*:latest & !*:staging"
+            =(initContainers):
+              - image: "!*:latest & !*:staging"
+            containers:
+              - image: "!*:latest & !*:staging"

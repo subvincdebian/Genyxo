@@ -2,8 +2,8 @@
    conversation and sketching. Builds on workspace-premium.css tokens. */
 
 /* Selected model mark in the header: readable at a glance. */
-.workspace-chat-app .current-model-name { display: inline-flex !important; align-items: center; gap: 10px; }
-.workspace-chat-app .current-model-name .model-option-icon { width: 30px !important; height: 30px !important; padding: 0; border-radius: 0 !important; background: none !important; box-shadow: none !important; object-fit: contain; }
+.workspace-chat-app .current-model-name { display: inline-flex; align-items: center; gap: 10px; }
+.workspace-chat-app .current-model-name .model-option-icon { width: 30px; height: 30px; padding: 0; border-radius: 0; background: none; box-shadow: none; object-fit: contain; }
 /* Monochrome brand marks follow the theme; colourful marks keep their colours. */
 .workspace-shell img[src*="meta-icon"], .workspace-shell img[src*="qwen-icon"] { filter: invert(1); }
 [data-theme="light"] .workspace-shell img[src*="meta-icon"], [data-theme="light"] .workspace-shell img[src*="qwen-icon"] { filter: none; }
@@ -14,7 +14,7 @@
 
 /* Composer palette: "+", "@" and "/" share one ChatGPT-style list.
    One line per row: icon, name, muted hint; the highlighted row follows keys and pointer. */
-.gx-cp { position: fixed; z-index: 1200; display: flex; flex-direction: column; padding: 6px; overflow: hidden; border: 1px solid var(--gx-border-strong); border-radius: 22px; color: var(--gx-text); background: color-mix(in srgb, var(--gx-surface-2, #212121) 92%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font-family: var(--gx-font); transform-origin: top center; animation: gx-cp-in-down 200ms cubic-bezier(.2, .8, .2, 1) both; }
+.gx-cp { position: fixed; z-index: var(--z-dropdown); display: flex; flex-direction: column; padding: 6px; overflow: hidden; border: 1px solid var(--gx-border-strong); border-radius: 22px; color: var(--gx-text); background: color-mix(in srgb, var(--gx-surface-2, #212121) 92%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font-family: var(--gx-font); transform-origin: top center; animation: gx-cp-in-down 200ms cubic-bezier(.2, .8, .2, 1) both; }
 .gx-cp[data-side="top"] { transform-origin: bottom center; animation-name: gx-cp-in-up; }
 .gx-cp[data-state="closing"] { pointer-events: none; animation: gx-cp-out 120ms ease-in both; }
 .gx-cp.is-compact { border-radius: 20px; }
@@ -33,7 +33,7 @@
 .gx-cp-row[aria-current="true"] .gx-cp-end { color: var(--gx-accent); }
 .gx-cp-search { display: flex; flex: none; align-items: center; gap: 9px; height: 38px; margin: 0 0 4px; padding: 0 12px; border-radius: 14px; color: var(--gx-muted); background: var(--gx-hover); }
 .gx-cp-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; color: var(--gx-text); background: transparent; font: 400 14px/1 var(--gx-font); }
-.gx-cp-search input:focus-visible { outline: none !important; }
+.gx-cp-search input:focus-visible { outline: none; }
 .gx-cp-back { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 2px; padding: 0 10px; border: 0; border-radius: 12px; color: var(--gx-muted); background: transparent; font: 500 13px/1 var(--gx-font); cursor: pointer; transition: background-color 120ms, color 120ms; }
 .gx-cp-back:hover { color: var(--gx-text); background: var(--gx-hover); }
 .gx-cp-empty { margin: 10px 12px; color: var(--gx-muted); font-size: 13px; line-height: 1.5; }
@@ -50,7 +50,7 @@
 /* Thinking orb: a dotted sphere in a soft pill with a shimmering step label. */
 #chatBox .chat-loader.gx-think-loader { display: inline-flex; align-items: center; gap: 10px; width: auto; aspect-ratio: auto; height: 40px; padding: 0 16px 0 6px; border: 1px solid var(--gx-border); border-radius: 999px; background: color-mix(in srgb, var(--gx-surface-2, #1c1d1f) 80%, transparent); animation: gx-think-in 420ms var(--gx-spring) both; }
 .gx-think-canvas { width: 30px; height: 30px; flex: none; }
-#chatBox .chat-loader.gx-think-loader::before, #chatBox .chat-loader.gx-think-loader::after { content: none !important; display: none !important; }
+#chatBox .chat-loader.gx-think-loader::before, #chatBox .chat-loader.gx-think-loader::after { content: none; display: none; }
 .gx-think-label { color: transparent; font: 500 14.5px/1 var(--gx-font); letter-spacing: -.005em; white-space: nowrap; background: linear-gradient(100deg, var(--gx-muted) 0%, var(--gx-muted) 38%, var(--gx-text) 50%, var(--gx-muted) 62%, var(--gx-muted) 100%); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; animation: gx-think-shimmer 2.2s linear infinite; }
 #chatBox .chat-loader.gx-think-loader[data-mood="searching"] .gx-think-label, #chatBox .chat-loader.gx-think-loader[data-mood="routing"] .gx-think-label { animation-duration: 1.5s; }
 @keyframes gx-think-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
@@ -58,9 +58,9 @@
 @media (prefers-reduced-motion: reduce) { #chatBox .chat-loader.gx-think-loader, .gx-think-label { animation: none; } .gx-think-label { color: var(--gx-muted); background: none; } }
 .workspace-shell .input-form .gx-stop-btn svg { width: 14px; height: 14px; }
 /* While a reply generates the composer shows only the mic and Stop, never "Start a call". */
-.workspace-shell .input-form.is-generating .ws-tooltip-owner:has(> .gx-call-btn), .workspace-shell .input-form.is-generating .gx-call-btn { display: none !important; }
+.workspace-shell .input-form.is-generating .ws-tooltip-owner:has(> .gx-call-btn), .workspace-shell .input-form.is-generating .gx-call-btn { display: none; }
 /* A chat still answering (maybe started on another page) shimmers in the sidebar. */
-.ws-row-title.is-generating { color: transparent !important; background: linear-gradient(100deg, var(--gx-muted) 0%, var(--gx-muted) 35%, var(--gx-text) 50%, var(--gx-muted) 65%, var(--gx-muted) 100%); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; animation: gx-think-shimmer 1.8s linear infinite; }
+.ws-row-title.is-generating { color: transparent; background: linear-gradient(100deg, var(--gx-muted) 0%, var(--gx-muted) 35%, var(--gx-text) 50%, var(--gx-muted) 65%, var(--gx-muted) 100%); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; animation: gx-think-shimmer 1.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ws-row-title.is-generating { animation: none; color: var(--gx-muted) !important; background: none; } }
 
 /* Plugin logos, shared by the plugin pages and the composer: the light-glyph file
@@ -72,7 +72,7 @@
 
 /* "@" mentions stay plain text in the textarea. A mirror layer on top draws the same
    glyphs and shows each mention as a linked name with its logo over the "@". */
-.workspace-shell .input-form .textarea-wrapper.has-mentions #userInput { color: transparent !important; -webkit-text-fill-color: transparent; }
+.workspace-shell .input-form .textarea-wrapper.has-mentions #userInput { color: transparent; -webkit-text-fill-color: transparent; }
 .workspace-shell .input-form .textarea-wrapper.has-mentions #userInput::selection { color: transparent; background: rgba(94, 224, 196, .28); }
 .gx-compose-layer { position: absolute; top: 0; left: 0; bottom: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .gx-compose-mirror { box-sizing: border-box; margin: 0; color: var(--gx-text); white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
@@ -83,7 +83,7 @@
 .gx-tok-icon > img, .gx-tok-icon > svg { width: 15px; height: 15px; }
 
 /* Long prompts: the text takes its own row and the buttons glide to the row below. */
-.workspace-shell .input-form.is-multiline { flex-wrap: wrap; row-gap: 6px; padding-top: 14px !important; }
+.workspace-shell .input-form.is-multiline { flex-wrap: wrap; row-gap: 6px; padding-top: 14px; }
 .workspace-shell .input-form.is-multiline > .input-content { order: -1; flex: 1 0 100%; padding: 0 8px; }
 .workspace-shell .input-form.is-multiline > #plusBtn { margin-right: auto; }
 .workspace-shell .input-form:has(> .gx-expand-btn) > .input-content { padding-right: 40px; }
@@ -98,9 +98,9 @@
 .workspace-shell #chatContainer > .welcome-container .welcome-subtext { max-height: 220px; transition: max-height 560ms cubic-bezier(.22, 1, .36, 1), margin 560ms cubic-bezier(.22, 1, .36, 1), filter 380ms ease, translate 560ms cubic-bezier(.22, 1, .36, 1), scale 560ms cubic-bezier(.22, 1, .36, 1); }
 .workspace-shell #chatContainer.is-composer-expanded > .welcome-container .gx-welcome-orb,
 .workspace-shell #chatContainer.is-composer-expanded > .welcome-container .welcome-text,
-.workspace-shell #chatContainer.is-composer-expanded > .welcome-container .welcome-subtext { max-height: 0; margin-top: 0 !important; margin-bottom: 0 !important; overflow: hidden; filter: opacity(0) blur(8px); translate: 0 -18px; scale: .94; pointer-events: none; }
+.workspace-shell #chatContainer.is-composer-expanded > .welcome-container .welcome-subtext { max-height: 0; margin-top: 0; margin-bottom: 0; overflow: hidden; filter: opacity(0) blur(8px); translate: 0 -18px; scale: .94; pointer-events: none; }
 .workspace-shell #chatContainer > #chatBox { transition: filter 360ms ease; }
-.workspace-shell #chatContainer.is-composer-expanded > #chatBox { min-height: 0 !important; filter: opacity(0) blur(6px); pointer-events: none; }
+.workspace-shell #chatContainer.is-composer-expanded > #chatBox { min-height: 0; filter: opacity(0) blur(6px); pointer-events: none; }
 
 /* Expand: appears in the top-right corner once the prompt reaches full height. */
 .gx-expand-btn { position: absolute; top: 9px; right: 10px; z-index: 3; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; color: var(--gx-muted); background: transparent; cursor: pointer; animation: gx-expand-in 240ms var(--gx-spring) both; transition: color 140ms, background-color 140ms, transform 200ms var(--gx-spring); }
@@ -134,7 +134,7 @@
 :root[data-voice-mode] .workspace-shell .typing-indicator,
 :root[data-voice-mode] .workspace-shell .gx-scroll-bottom,
 :root[data-voice-mode] .workspace-shell .footer-text,
-:root[data-voice-mode] .workspace-shell #voiceBtn { display: none !important; }
+:root[data-voice-mode] .workspace-shell #voiceBtn { display: none; }
 :root[data-voice-mode] .workspace-chat-app > .main-container::before { opacity: 1; background: radial-gradient(46% 50% at 50% 42%, rgba(94, 224, 196, .1), transparent 70%); }
 :root[data-voice-mode] .workspace-shell #chatContainer > .chat-input-container { margin-top: auto; margin-bottom: max(18px, env(safe-area-inset-bottom)); }
 .gx-voice-stage { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 26px; width: 100%; min-height: 0; padding: 24px 16px 8px; animation: gx-voice-in 620ms var(--gx-ease) both; }
@@ -174,7 +174,7 @@
 
 @media (max-width: 767px) {
   .workspace-chat-app .current-model-name .model-option-label { max-width: 34vw; }
-  .workspace-chat-app .current-model-name .model-option-icon { width: 26px !important; height: 26px !important; }
+  .workspace-chat-app .current-model-name .model-option-icon { width: 26px; height: 26px; }
   .gx-voice-stage { gap: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -182,7 +182,7 @@
 }
 
 /* Failed turn: the question stays, the answer slot explains and offers Retry. */
-.workspace-shell #chatBox .gx-turn-failed .message-content { padding: 0 !important; border: 0 !important; background: transparent !important; }
+.workspace-shell #chatBox .gx-turn-failed .message-content { padding: 0; border: 0; background: transparent; }
 .gx-turn-error { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 640px; padding: 12px 12px 12px 14px; border: 1px solid rgba(255, 159, 143, .28); border-radius: 16px; background: linear-gradient(150deg, rgba(255, 120, 100, .08), transparent 70%), var(--gx-surface); animation: gx-fade-up 360ms var(--gx-ease) both; }
 .gx-turn-error-icon { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; color: #ff9f8f; background: rgba(255, 120, 100, .12); font-size: 14px; }
 .gx-turn-error-copy { display: flex; flex: 1 1 220px; flex-direction: column; gap: 3px; min-width: 0; }
@@ -194,37 +194,37 @@
 .gx-turn-error-actions button:active { transform: scale(.95); }
 .gx-turn-error-actions .gx-retry-btn { border-color: transparent; color: #04120e; background: var(--gx-mint); }
 .gx-turn-error-actions .gx-retry-btn:hover { background: #e2f9e8; }
-.gx-turn-error-actions .gx-retry-btn i { position: static !important; transition: transform 420ms var(--gx-spring); }
+.gx-turn-error-actions .gx-retry-btn i { position: static; transition: transform 420ms var(--gx-spring); }
 .gx-turn-error-actions .gx-retry-btn:hover i { transform: rotate(-200deg); }
 [data-theme="light"] .gx-turn-error-actions .gx-retry-btn { color: #fff; background: var(--gx-text); }
 
 /* Hover submenus (WorkspaceSubmenu): a glass flyout beside its item. */
-.ws-menu .ws-submenu-trigger { display: flex !important; align-items: center; gap: 10px; }
+.ws-menu .ws-submenu-trigger { display: flex; align-items: center; gap: 10px; }
 .ws-submenu-label { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .ws-submenu-label small { color: var(--gx-muted); font-size: 11.5px; }
 .ws-submenu-chevron { display: inline-grid; margin-left: auto; color: var(--gx-muted); transition: transform 220ms var(--gx-spring), color 160ms; }
-.ws-menu .ws-submenu-trigger[aria-expanded="true"] { background: var(--gx-hover) !important; color: var(--gx-text); }
+.ws-menu .ws-submenu-trigger[aria-expanded="true"] { background: var(--gx-hover); color: var(--gx-text); }
 .ws-menu .ws-submenu-trigger[aria-expanded="true"] .ws-submenu-chevron { color: var(--gx-text); transform: translateX(2px); }
 .ws-menu.ws-submenu {
   min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: min(420px, calc(100dvh - 16px));
-  background: color-mix(in srgb, var(--gx-surface-2) 78%, transparent) !important;
-  backdrop-filter: blur(24px) saturate(1.5) !important; -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
-  animation: gx-submenu-in 220ms var(--gx-ease) both !important;
+  background: color-mix(in srgb, var(--gx-surface-2) 78%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06);
+  animation: gx-submenu-in 220ms var(--gx-ease) both;
 }
-.ws-menu.ws-submenu[data-side="left"] { animation-name: gx-submenu-in-left !important; }
+.ws-menu.ws-submenu[data-side="left"] { animation-name: gx-submenu-in-left; }
 .ws-menu.ws-submenu > button, .ws-menu.ws-submenu > a { display: flex; align-items: center; gap: 10px; }
 .ws-menu.ws-submenu > button > :last-child:is(svg) { margin-left: auto; color: var(--gx-accent); }
 @keyframes gx-submenu-in { from { opacity: 0; transform: translateX(-6px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes gx-submenu-in-left { from { opacity: 0; transform: translateX(6px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 /* Lighter glass for the main menus too. */
-.ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 86%, transparent) !important; backdrop-filter: blur(22px) saturate(1.4) !important; -webkit-backdrop-filter: blur(22px) saturate(1.4) !important; }
-@media (prefers-reduced-transparency: reduce) { .ws-menu.ws-submenu, .ws-menu:not(.ws-submenu) { background: var(--gx-surface-2) !important; backdrop-filter: none !important; } }
+.ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 86%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+@media (prefers-reduced-transparency: reduce) { .ws-menu.ws-submenu, .ws-menu:not(.ws-submenu) { background: var(--gx-surface-2); backdrop-filter: none; } }
 
 
 /* Model picker: animated close and accordion groups. */
-.workspace-chat-app .model-picker-menu.show.is-closing { animation: gx-pop-out 170ms var(--gx-ease) both !important; pointer-events: none; }
-.workspace-chat-app .model-picker-menu.show.is-closing .custom-options { animation: none !important; }
+.workspace-chat-app .model-picker-menu.show.is-closing { animation: gx-pop-out 170ms var(--gx-ease) both; pointer-events: none; }
+.workspace-chat-app .model-picker-menu.show.is-closing .custom-options { animation: none; }
 .workspace-chat-app .model-provider-options { overflow: hidden; }
 .workspace-chat-app .model-provider-options.is-entering > li { animation: gx-model-item-in 340ms var(--gx-ease) both; }
 .workspace-chat-app .model-provider-options.is-entering > li:nth-child(2) { animation-delay: 30ms; }
@@ -232,18 +232,18 @@
 .workspace-chat-app .model-provider-options.is-entering > li:nth-child(4) { animation-delay: 90ms; }
 .workspace-chat-app .model-provider-options.is-entering > li:nth-child(5) { animation-delay: 120ms; }
 .workspace-chat-app .model-provider-options.is-entering > li:nth-child(n+6) { animation-delay: 150ms; }
-.workspace-chat-app .model-provider-heading i { transition: transform 300ms var(--gx-spring) !important; }
+.workspace-chat-app .model-provider-heading i { transition: transform 300ms var(--gx-spring); }
 @keyframes gx-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(2px); } }
 @keyframes gx-model-item-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-.ws-menu .ws-submenu-trigger > .ws-submenu-chevron, .ws-menu .ws-submenu-trigger > svg { flex: 0 0 auto !important; }
-.ws-menu .ws-submenu-trigger > .ws-submenu-label { flex: 1 1 auto !important; overflow: hidden; }
+.ws-menu .ws-submenu-trigger > .ws-submenu-chevron, .ws-menu .ws-submenu-trigger > svg { flex: 0 0 auto; }
+.ws-menu .ws-submenu-trigger > .ws-submenu-label { flex: 1 1 auto; overflow: hidden; }
 .ws-menu .ws-submenu-trigger .ws-submenu-label small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-menu.ws-submenu > .ws-menu-divider:first-child { display: none; }
 
 /* Dictation: a breathing ring while recording, a spinner while Gemini transcribes. */
 .workspace-shell .input-form .voice-btn { position: relative; }
 .workspace-shell .input-form .voice-btn.is-listening::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--gx-accent); border-radius: 50%; animation: gx-dictation-ring 1.4s ease-out infinite; pointer-events: none; }
-.workspace-shell .input-form .voice-btn.is-transcribing { color: var(--gx-accent) !important; }
+.workspace-shell .input-form .voice-btn.is-transcribing { color: var(--gx-accent); }
 .workspace-shell .input-form .voice-btn.is-transcribing svg { opacity: .35; }
 .workspace-shell .input-form .voice-btn.is-transcribing::after { content: ""; position: absolute; inset: 7px; border: 2px solid transparent; border-top-color: var(--gx-accent); border-radius: 50%; animation: gx-spin 700ms linear infinite; pointer-events: none; }
 @keyframes gx-dictation-ring { from { opacity: .8; transform: scale(.9); } to { opacity: 0; transform: scale(1.35); } }
@@ -263,7 +263,7 @@
 .gx-voice-picker-btn.is-open svg { transform: rotate(-90deg); }
 .gx-voice-picker-mark, .gx-voice-avatar { background: radial-gradient(circle at 30% 28%, hsl(calc(var(--voice-hue) * 1deg) 90% 82%), hsl(calc(var(--voice-hue) * 1deg) 62% 48%) 62%, hsl(calc((var(--voice-hue) + 40) * 1deg) 70% 30%)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 4px 14px -6px hsl(calc(var(--voice-hue) * 1deg) 70% 50%); }
 .gx-voice-picker-mark { width: 24px; height: 24px; border-radius: 50%; }
-.ws-menu.gx-voice-menu { width: 300px; max-width: calc(100vw - 16px); padding: 8px !important; border-radius: 20px !important; }
+.ws-menu.gx-voice-menu { width: 300px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 20px; }
 .gx-voice-menu-head { display: grid; gap: 2px; padding: 6px 8px 10px; }
 .gx-voice-menu-head strong { color: var(--gx-text); font: 650 14px/1.2 var(--gx-font-display, inherit); letter-spacing: -.01em; }
 .gx-voice-menu-head small { color: var(--gx-muted); font-size: 12px; }
@@ -273,7 +273,7 @@
 .gx-voice-option { position: relative; display: flex; align-items: center; border-radius: 12px; transition: background-color 140ms; }
 .gx-voice-option:hover { background: var(--gx-hover); }
 .gx-voice-option.is-selected { background: var(--gx-accent-soft); }
-.ws-menu .gx-voice-option > .gx-voice-option-pick { flex: 1; min-width: 0; min-height: 48px; gap: 11px; padding: 7px 8px; background: transparent !important; }
+.ws-menu .gx-voice-option > .gx-voice-option-pick { flex: 1; min-width: 0; min-height: 48px; gap: 11px; padding: 7px 8px; background: transparent; }
 .gx-voice-avatar { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: rgba(255, 255, 255, .92); font: 700 13px/1 var(--gx-font-display, inherit); text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .gx-voice-avatar-bars { display: flex; align-items: center; gap: 2px; height: 14px; }
 .gx-voice-avatar-bars span { width: 3px; height: 100%; border-radius: 2px; background: #fff; animation: gx-voice-bar 900ms ease-in-out infinite; }
@@ -286,7 +286,7 @@
 .gx-voice-check { margin-left: auto; color: var(--gx-accent); animation: gx-pop-in 220ms var(--gx-spring) both; }
 .ws-menu .gx-voice-preview { display: grid; flex: none; place-items: center; width: 30px; height: 30px; min-height: 0; margin-right: 6px; padding: 0; border: 1px solid var(--gx-border); border-radius: 50%; color: var(--gx-text-2); background: transparent; opacity: 0; transition: opacity 160ms, background-color 160ms, transform 200ms var(--gx-spring); }
 .gx-voice-option:hover .gx-voice-preview, .gx-voice-preview:focus-visible, .gx-voice-preview.is-playing { opacity: 1; }
-.ws-menu .gx-voice-preview:hover { background: var(--gx-active) !important; transform: scale(1.08); }
+.ws-menu .gx-voice-preview:hover { background: var(--gx-active); transform: scale(1.08); }
 .gx-voice-preview.is-playing { color: var(--gx-accent); border-color: var(--gx-accent); animation: gx-voice-ping 1s ease-out infinite; }
 @keyframes gx-voice-ping { from { box-shadow: 0 0 0 0 rgba(94, 224, 196, .45); } to { box-shadow: 0 0 0 8px rgba(94, 224, 196, 0); } }
 .gx-voice-menu-notice { margin: 6px 8px 2px; color: var(--gx-muted); font-size: 11.5px; line-height: 1.4; }
@@ -298,7 +298,7 @@
 .gx-notify-offer { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto 10px; padding: 6px 6px 6px 14px; border-radius: 999px; font: 550 13px/1.2 var(--gx-font); animation: gx-map-sheet 420ms var(--gx-spring) both; }
 .gx-notify-offer button { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; color: var(--glass-muted); background: transparent; cursor: pointer; }
 .gx-notify-offer button.is-primary { color: #1d1d1f; background: #f5f5f7; font: 650 12.5px/1 var(--gx-font); }
-.ws-row-open:has(> .ws-unread-dot) { position: relative; padding-right: 26px !important; }
+.ws-row-open:has(> .ws-unread-dot) { position: relative; padding-right: 26px; }
 .ws-unread-dot { position: absolute; top: 50%; right: 10px; display: block; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #0a84ff; box-shadow: 0 0 0 3px rgba(10, 132, 255, .18); animation: gx-pop-in 320ms var(--gx-spring) both; }
 
 /* ---------- "+" modes: the chip beside "+" (Web search, Deep research) ---------- */
@@ -348,8 +348,8 @@
 .gx-src-copy strong { overflow: hidden; font: 600 14px/1.3 var(--gx-font); text-overflow: ellipsis; white-space: nowrap; }
 .gx-src-copy small { overflow: hidden; color: var(--gx-muted); font: 500 12px/1.2 var(--gx-font); text-overflow: ellipsis; white-space: nowrap; }
 @keyframes gx-src-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
-#chatBox a.gx-cite { display: inline-flex; align-items: center; height: 20px; margin: 0 2px; padding: 0 8px; border-radius: 999px; color: var(--gx-text-2) !important; background: var(--gx-hover); font: 500 12px/20px var(--gx-font); letter-spacing: 0; text-decoration: none !important; vertical-align: .08em; white-space: nowrap; transition: background-color 140ms, color 140ms; }
-#chatBox a.gx-cite:hover { color: var(--gx-text) !important; background: var(--gx-active); }
+#chatBox a.gx-cite { display: inline-flex; align-items: center; height: 20px; margin: 0 2px; padding: 0 8px; border-radius: 999px; color: var(--gx-text-2); background: var(--gx-hover); font: 500 12px/20px var(--gx-font); letter-spacing: 0; text-decoration: none; vertical-align: .08em; white-space: nowrap; transition: background-color 140ms, color 140ms; }
+#chatBox a.gx-cite:hover { color: var(--gx-text); background: var(--gx-active); }
 
 /* ---------- Memory ---------- */
 .gx-memory-pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 9px; border: 0; border-radius: 999px; color: var(--gx-muted); background: transparent; font: 500 13px/1 var(--gx-font); cursor: pointer; animation: gx-src-in 360ms var(--gx-spring) both; transition: background-color 140ms, color 140ms; }
@@ -379,7 +379,7 @@
 .gx-memory-list .gx-group-row:hover > button, .gx-memory-list .gx-group-row > button:focus-visible { opacity: 1; }
 @media (hover: none) { .gx-memory-list .gx-group-row > button { opacity: .8; } }
 .gx-memory-list .gx-group-row > button:hover { color: #ff453a; background: rgba(255, 69, 58, .1); }
-.gx-memory-empty { color: var(--gx-muted) !important; font-size: 13.5px !important; }
+.gx-memory-empty { color: var(--gx-muted); font-size: 13.5px; }
 .gx-memory-loading span { display: block; flex: 1; height: 16px; border-radius: 8px; background: linear-gradient(90deg, var(--gx-hover), var(--gx-active), var(--gx-hover)); background-size: 200% 100%; animation: gx-shimmer 1.4s linear infinite; }
 .gx-memory-add form { display: flex; flex: 1; align-items: center; gap: 8px; }
 .gx-memory-add input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; outline: 0; color: var(--gx-text); background: transparent; font: 500 14.5px/1 var(--gx-font); }

@@ -50,7 +50,17 @@ export class SupportController {
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @Post("admin/resolve")
-  async resolveTicket(@Body() dto: ResolveTicketDto) {
-    return this.supportService.resolveTicket(dto.ticketId, dto.response);
+  async resolveTicket(@Request() req, @Body() dto: ResolveTicketDto) {
+    return this.supportService.resolveTicket(
+      dto.ticketId,
+      dto.response,
+      req.user?.id,
+      {
+        ipAddress: req.ip || null,
+        userAgent: req.headers?.["user-agent"]
+          ? String(req.headers["user-agent"]).slice(0, 512)
+          : null,
+      },
+    );
   }
 }

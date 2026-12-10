@@ -50,6 +50,9 @@ function release(stream: MediaStream | null) {
 const surfaceName: Record<string, string> = { monitor: "Entire screen", window: "Window", browser: "Tab" };
 
 let changeListener: (() => void) | null = null;
+let visionGeneration = 0;
+let cameraGeneration = 0;
+let screenGeneration = 0;
 /** Called whenever what the model sees changes, so it gets a fresh frame at once. */
 export const onVisionChange = (listener: (() => void) | null) => { changeListener = listener; };
 const changed = () => changeListener?.();
@@ -62,15 +65,26 @@ async function listCameras() {
 /** Turns the camera on, or switches to another one. Returns an error message on failure. */
 export async function startCamera(deviceId?: string): Promise<string> {
   if (!canUseCamera()) return "This browser cannot use a camera.";
+  const gen = visionGeneration;
+  const camGen = ++cameraGeneration;
   try {
     const camera = await navigator.mediaDevices.getUserMedia({
       video: { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
       audio: false,
     });
+    if (gen !== visionGeneration || camGen !== cameraGeneration) {
+      camera.getTracks().forEach((track) => track.stop());
+      return "";
+    }
     release(snapshot.camera);
     const track = camera.getVideoTracks()[0];
     track.addEventListener("ended", () => { if (snapshot.camera === camera) stopCamera(); });
-    set({ camera, cameraId: track.getSettings().deviceId || deviceId || "", cameras: await listCameras() });
+    const cameras = await listCameras();
+    if (gen !== visionGeneration || camGen !== cameraGeneration) {
+      camera.getTracks().forEach((t) => t.stop());
+      return "";
+    }
+    set({ camera, cameraId: track.getSettings().deviceId || deviceId || "", cameras });
     changed();
     return "";
   } catch (error) {
@@ -83,6 +97,7 @@ export async function startCamera(deviceId?: string): Promise<string> {
 }
 
 export function stopCamera() {
+  cameraGeneration += 1;
   release(snapshot.camera);
   set({ camera: null });
   changed();
@@ -103,6 +118,8 @@ export function nextCamera() {
  */
 export async function shareScreen(): Promise<string> {
   if (!canShareScreen()) return "This browser cannot share the screen.";
+  const gen = visionGeneration;
+  const scrGen = ++screenGeneration;
   try {
     const screen = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 8, max: 15 }, width: { max: 2560 }, height: { max: 1600 } },
@@ -112,6 +129,10 @@ export async function shareScreen(): Promise<string> {
       surfaceSwitching: "include",
       monitorTypeSurfaces: "include",
     } as DisplayMediaStreamOptions);
+    if (gen !== visionGeneration || scrGen !== screenGeneration) {
+      screen.getTracks().forEach((track) => track.stop());
+      return "";
+    }
     const track = screen.getVideoTracks()[0];
     // Text on a screen matters more than smooth motion.
     if ("contentHint" in track) track.contentHint = "detail";
@@ -130,12 +151,16 @@ export async function shareScreen(): Promise<string> {
 }
 
 export function stopScreen() {
+  screenGeneration += 1;
   release(snapshot.screen);
   set({ screen: null, screenKind: "" });
   changed();
 }
 
 export function stopVision() {
+  visionGeneration += 1;
+  cameraGeneration += 1;
+  screenGeneration += 1;
   release(snapshot.camera);
   release(snapshot.screen);
   snapshot = { ...empty };
@@ -189,12 +214,4 @@ export async function captureBase64(maxSide?: number, quality?: number) {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
-}
-
-/** A short note for the model about what the frames show. */
-export function visionNote() {
-  if (snapshot.screen && snapshot.camera) return `The user is sharing their ${snapshot.screenKind.toLowerCase()} with their camera in the corner.`;
-  if (snapshot.screen) return `The user is sharing their ${snapshot.screenKind.toLowerCase()}.`;
-  if (snapshot.camera) return "The user is showing you their camera.";
-  return "";
 }

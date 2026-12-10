@@ -84,7 +84,7 @@ export class User {
   @Column({ nullable: true })
   requestId?: string;
 
-  @Column({ default: "text" })
+  @Column({ type: "varchar", default: "text" })
   type?: "text" | "video";
 
   @OneToMany(() => Notification, (notification) => notification.user)
