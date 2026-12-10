@@ -29,7 +29,7 @@ export class HealthController {
   ) {}
 
   @ApiOperation({ summary: "Kubernetes liveness probe" })
-  @Get(["", "liveness"])
+  @Get(["", "liveness", "live"])
   checkLiveness() {
     return {
       status: "ok",
