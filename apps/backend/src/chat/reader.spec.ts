@@ -1,4 +1,8 @@
-import { ChatService, locateExcerpt } from "./chat.service";
+import {
+  ChatService,
+  locateExcerpt,
+  takeNextSuggestions,
+} from "./chat.service";
 
 /** A ChatService with only what simplifyMessage and runSnippet use. */
 function service(overrides: Record<string, unknown> = {}) {
@@ -207,5 +211,63 @@ describe("finding an excerpt", () => {
       end: 14,
     });
     expect(locateExcerpt("one two", "three")).toBeNull();
+  });
+});
+
+describe("suggested next messages", () => {
+  it("are taken out of the answer, cleaned and capped at three", () => {
+    const answer = [
+      "Photosynthesis makes sugar from light.",
+      "",
+      "```genyxo-next",
+      '["Show the  equation", "Compare it with respiration", "Show the  equation", "", "Quiz me", "One more"]',
+      "```",
+      "",
+      "```genyxo-sources",
+      '{"sources":[]}',
+      "```",
+    ].join("\n");
+    expect(takeNextSuggestions(answer)).toEqual({
+      text: 'Photosynthesis makes sugar from light.\n\n```genyxo-sources\n{"sources":[]}\n```',
+      next: ["Show the equation", "Compare it with respiration", "Quiz me"],
+    });
+  });
+
+  it("drops a block the model did not finish", () => {
+    expect(takeNextSuggestions('Done.\n\n```genyxo-next\n["Show')).toEqual({
+      text: "Done.",
+      next: [],
+    });
+  });
+
+  it("are saved in the message's meta, never in its text", async () => {
+    const create = jest.fn((value: object) => value);
+    const chat = service({
+      messageRepository: {
+        create,
+        save: jest.fn(async (value: object) => ({ ...value, id: 5 })),
+      },
+      conversationRepository: { update: jest.fn() },
+      pricingService: { getModelConfig: jest.fn() },
+    });
+    await chat.saveMessage(
+      { id: 1 } as never,
+      'Answer.\n\n```genyxo-next\n["Go deeper"]\n```',
+      "bot",
+      "m",
+      3,
+      undefined,
+      null,
+      null,
+      null,
+      null,
+      { plan: [] },
+    );
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Answer.",
+        meta: { plan: [], next: ["Go deeper"] },
+      }),
+    );
   });
 });

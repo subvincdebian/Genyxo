@@ -242,7 +242,37 @@ const FORMAT_PROMPT = [
   "Never put formulas in code blocks or backticks, and write a money amount as $5 or 5 USD, never wrapped in dollars on both sides.",
   "When a diagram explains better than text (a process, flow, sequence, architecture, state machine, timeline, hierarchy), draw it in one ```mermaid block with short node labels.",
   "Put comparable data in a Markdown table: one row per item, one value per cell, numbers without words in their own columns and units in the header (Revenue, $M), so the user can sort it and see it as a chart.",
+  'After the answer, as the very last thing, add one ```genyxo-next block holding a JSON array of 1 to 3 messages the user is likely to send next, written as they would type them: in their language, in their voice ("Show an example in Python", not "Would you like an example?"), specific to this answer, under 60 characters each. Leave the block out when nothing natural follows, such as after a greeting, thanks or a finished task. Never mention the block.',
 ].join(" ");
+
+const NEXT_FENCE = /\n*```genyxo-next[^\n]*\n([\s\S]*?)(?:\n```|$)\s*/g;
+
+/**
+ * The follow-ups a model suggested (```genyxo-next) and the answer without
+ * them: they are shown in the composer, never as part of the answer.
+ */
+export function takeNextSuggestions(content: string) {
+  const next: string[] = [];
+  const text = content.replace(NEXT_FENCE, (_match, body: string) => {
+    try {
+      const list: unknown = JSON.parse(body.trim());
+      if (Array.isArray(list))
+        for (const item of list)
+          if (typeof item === "string") {
+            const value = item.replace(/\s+/g, " ").trim().slice(0, 120);
+            if (value && !next.includes(value)) next.push(value);
+          }
+    } catch {
+      /* A half-written block is dropped. */
+    }
+    // What follows (a sources card) still starts on its own line.
+    return "\n\n";
+  });
+  return {
+    text: text.replace(/\n{3,}/g, "\n\n").trimEnd(),
+    next: next.slice(0, 3),
+  };
+}
 
 export type ChatTurnOptions = {
   /** The turn was spoken in voice mode. */
@@ -484,6 +514,12 @@ export class ChatService {
     alternativeToMessageId: number | null = null,
     meta: MessageMeta | null = null,
   ) {
+    // Suggested follow-ups live in meta, never in the answer's text.
+    if (sender === "bot" && content.includes("```genyxo-next")) {
+      const taken = takeNextSuggestions(content);
+      content = taken.text;
+      if (taken.next.length) meta = { ...(meta || {}), next: taken.next };
+    }
     const msg = this.messageRepository.create({
       meta,
       content,
@@ -2875,6 +2911,10 @@ export class ChatService {
       res.write(
         `data: ${JSON.stringify({ status: "reasoning", reasoning })}\n\n`,
       );
+      if (savedMsg.meta?.next?.length)
+        res.write(
+          `data: ${JSON.stringify({ status: "next", suggestions: savedMsg.meta.next })}\n\n`,
+        );
       res.write(
         `data: ${stringifyDoneEvent({
           status: "done",

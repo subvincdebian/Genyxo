@@ -29,6 +29,8 @@ export interface MessageMeta {
   reasoning?: MessageReasoning;
   /** The answer rewritten in plain language (Reading mode), made once on request. */
   simplified?: { markdown: string; model: string; at: string };
+  /** What the user will likely send next, offered in the composer (1–3). */
+  next?: string[];
   /** Earlier versions of the answer, newest last, from in-place rewrites (for Undo). */
   revisions?: { content: string; instruction: string; at: string }[];
 }

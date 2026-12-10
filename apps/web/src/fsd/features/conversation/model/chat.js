@@ -12,6 +12,7 @@ import { diffLines, findPreviousVersion, parseLineRanges, splitHighlightedLines 
 import { runJavaScript, runLanguageOf, runPython } from "./code-runner";
 import { reasoningFromHistory, splitThinking } from "./thinking";
 import { quoteMessage } from "./quote";
+import { cleanSuggestions, withoutNext } from "./next";
 import { Speaker, collectSentences, detectLanguage } from "./read-aloud";
 export default function initialize(scope, context) {
   let currentChatId = null;
@@ -571,6 +572,7 @@ export default function initialize(scope, context) {
     if (scope.window.attachedFiles) scope.window.attachedFiles.length = 0;
     context.renderAllPreviews?.();
     publishWorkspaceState();
+    setNextSuggestions([]);
     const clear = () => {
       resetHistoryView();
       clearRows();
@@ -1888,6 +1890,8 @@ export default function initialize(scope, context) {
         }
       }
     }
+    // Suggested follow-ups (```genyxo-next) belong to the composer, not the answer.
+    if ((markdown || "").includes("`")) markdown = withoutNext(markdown || "", options.streaming);
     const sourceMarkdown = options.streaming
       ? closeOpenMarkdownCodeFence(markdown || "")
       : markdown || "";
@@ -2043,6 +2047,11 @@ export default function initialize(scope, context) {
   }
   function recordResponseActivity(botBubble, data) {
     recordReasoning(botBubble, data);
+    if (data.status === "next") {
+      botBubble._botText = withoutNext(botBubble._botText || "");
+      if (botBubble === latestAnswer()) setNextSuggestions(data.suggestions);
+      return;
+    }
     if (data.status === "activity" && typeof data.step === "string") {
       botBubble._activity ||= [];
       if (botBubble._activity.at(-1) !== data.step) botBubble._activity.push(data.step);
@@ -2644,6 +2653,8 @@ export default function initialize(scope, context) {
     setHistoryLoading(false);
     recent.forEach((msg) => renderStoredMessage(msg, { restored: true }));
     if (scope.window.genyxoGenerating?.has(Number(id)) && !activeSendController) showPendingReply();
+    const lastMessage = list[list.length - 1];
+    setNextSuggestions(lastMessage?.sender === "bot" ? lastMessage.meta?.next : []);
     historyView.pinned = true;
     keepPinnedToBottom();
     scrollToBottom(true);
@@ -3356,6 +3367,7 @@ export default function initialize(scope, context) {
     if ((!text && files.length === 0) || !context.token || sendBtn.disabled)
       return;
     if (composer.presetId !== undefined) activePresetId = composer.presetId;
+    setNextSuggestions([]);
     scope.document.dispatchEvent(new CustomEvent("genyxo:composer-sent"));
     stopDictation();
     sendBtn.disabled = true;
@@ -3788,6 +3800,101 @@ export default function initialize(scope, context) {
       event.preventDefault();
     });
   }
+  /* ---------- What to send next, offered in the composer ---------- */
+  // Like Claude Code: while the composer is empty, the message the user will
+  // most likely send next shows in place of the placeholder. Tab takes it,
+  // ↓ shows the next one, typing anything hides it.
+  // Kept on the function itself: a new chat can clear it before this line runs.
+  function nextState() {
+    nextState.state ||= { list: [], index: 0, ghost: null };
+    return nextState.state;
+  }
+  function latestAnswer() {
+    const answers = DOM.chatBox?.querySelectorAll(".bot-message");
+    return answers?.length ? answers[answers.length - 1] : null;
+  }
+  function nextGhost() {
+    if (nextState().ghost?.isConnected) return nextState().ghost;
+    const wrapper = userInput?.closest(".textarea-wrapper");
+    if (!wrapper) return null;
+    const ghost = scope.document.createElement("div");
+    ghost.className = "gx-next-ghost";
+    ghost.hidden = true;
+    ghost.innerHTML = scope.sanitizeHtml('<span class="gx-next-text" id="gxNextSuggestion"></span><span class="gx-next-count" aria-hidden="true"></span><button type="button" class="gx-next-key" tabindex="-1"><kbd>Tab</kbd></button>');
+    scope.listen(ghost.querySelector(".gx-next-key"), "pointerdown", (event) => event.preventDefault());
+    scope.listen(ghost.querySelector(".gx-next-key"), "click", () => acceptNextSuggestion());
+    wrapper.append(ghost);
+    nextState().ghost = ghost;
+    return ghost;
+  }
+  function renderNextSuggestion() {
+    const ghost = nextGhost();
+    if (!ghost || !userInput) return;
+    const { list, index } = nextState();
+    const paletteOpen = Boolean(scope.document.querySelector(".gx-cp"));
+    const show = list.length > 0 && !userInput.value && !userInput.disabled && !paletteOpen;
+    userInput.classList.toggle("has-next", show);
+    if (!show) {
+      ghost.hidden = true;
+      userInput.removeAttribute("aria-describedby");
+      return;
+    }
+    // Text where the placeholder would be: the same padding and line.
+    const style = scope.window.getComputedStyle(userInput);
+    ghost.style.padding = `${style.paddingTop} ${style.paddingRight} ${style.paddingBottom} ${style.paddingLeft}`;
+    ghost.style.font = style.font;
+    const text = ghost.querySelector(".gx-next-text");
+    if (text.textContent !== list[index]) {
+      text.textContent = list[index];
+      text.classList.remove("is-new");
+      void text.offsetWidth;
+      text.classList.add("is-new");
+    }
+    ghost.querySelector(".gx-next-count").textContent = list.length > 1 ? `${index + 1}/${list.length}` : "";
+    const key = ghost.querySelector(".gx-next-key");
+    key.setAttribute("aria-label", `Use suggestion: ${list[index]}`);
+    key.title = list.length > 1 ? "Tab to use · ↓ for another" : "Tab to use";
+    ghost.hidden = false;
+    userInput.setAttribute("aria-describedby", "gxNextSuggestion");
+  }
+  function setNextSuggestions(list) {
+    nextState().list = cleanSuggestions(list);
+    nextState().index = 0;
+    renderNextSuggestion();
+  }
+  function acceptNextSuggestion() {
+    const value = nextState().list[nextState().index];
+    if (!value || !userInput || userInput.value) return;
+    userInput.value = value;
+    userInput.dispatchEvent(new Event("input", { bubbles: true }));
+    userInput.focus();
+    userInput.setSelectionRange(value.length, value.length);
+    renderNextSuggestion();
+  }
+  /** Tab takes the suggestion and ↓ shows another, only while the composer is empty. */
+  function handleNextSuggestionKey(event) {
+    if (!nextState().list.length || userInput.value || event.isComposing || scope.document.querySelector(".gx-cp")) return false;
+    if (event.altKey || event.ctrlKey || event.metaKey) return false;
+    if (event.key === "Tab" && !event.shiftKey) {
+      event.preventDefault();
+      acceptNextSuggestion();
+      return true;
+    }
+    if (event.key === "ArrowDown" && nextState().list.length > 1) {
+      event.preventDefault();
+      nextState().index = (nextState().index + 1) % nextState().list.length;
+      renderNextSuggestion();
+      return true;
+    }
+    return false;
+  }
+  if (userInput) {
+    scope.listen(userInput, "input", renderNextSuggestion);
+    // The composer is disabled while an answer streams; the ghost follows.
+    const observer = new MutationObserver(renderNextSuggestion);
+    observer.observe(userInput, { attributes: true, attributeFilter: ["disabled"] });
+    scope.cleanup?.(() => observer.disconnect());
+  }
   /* ---------- Asking about, and rewriting, part of an answer ---------- */
   // From the selection menu (widgets/chat/ui/SelectionMenu): a question goes
   // out with the selected text quoted above it; the user's own draft stays.
@@ -3975,6 +4082,7 @@ export default function initialize(scope, context) {
     scope.listen(userInput, "input", adjustHeight);
     scope.listen(userInput, "scroll", updateComposerScrollbar);
     scope.listen(userInput, "keydown", (e) => {
+      if (handleNextSuggestionKey(e)) return;
       if (matchesShortcut(e, "send") || matchesShortcut(e, "backgroundSend")) {
         e.preventDefault();
         sendMessage(matchesShortcut(e, "backgroundSend"));

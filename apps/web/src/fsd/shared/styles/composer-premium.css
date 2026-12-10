@@ -601,3 +601,61 @@
 }
 @media (prefers-reduced-motion: reduce) { .gx-vision, .gx-vision-pip, .gx-vision-live, .gx-voice-bar { animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .gx-vision-meta, .gx-vision-actions { background: rgba(14, 15, 15, .92); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* What to send next: shown where the placeholder is while the composer is empty (Tab takes it). */
+.workspace-shell .input-form .textarea-wrapper { position: relative; }
+/* The theme sets the placeholder colour with !important; the suggestion takes its place. */
+.workspace-shell .input-form textarea#userInput.has-next::placeholder { color: transparent !important; opacity: 0 !important; }
+.workspace-shell .gx-next-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--gx-muted);
+  pointer-events: none;
+}
+.workspace-shell .gx-next-ghost[hidden] { display: none; }
+.workspace-shell .gx-next-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-shell .gx-next-text.is-new { animation: gx-next-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes gx-next-in {
+  from { opacity: 0; filter: blur(2px); transform: translateY(3px); }
+}
+.workspace-shell .gx-next-count {
+  flex: none;
+  align-self: center;
+  color: var(--gx-muted);
+  font: 500 11px/1 var(--gx-font);
+  font-variant-numeric: tabular-nums;
+}
+.workspace-shell .gx-next-key {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.workspace-shell .gx-next-key kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--gx-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gx-text) 4%, transparent);
+  color: var(--gx-text-2);
+  font: 600 10.5px/1.5 var(--gx-font);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.workspace-shell .gx-next-key:hover kbd { border-color: var(--gx-accent); color: var(--gx-text); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell .gx-next-text.is-new { animation: none; }
+}
