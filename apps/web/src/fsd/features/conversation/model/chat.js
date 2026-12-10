@@ -11,6 +11,7 @@ import { extractMath, loadMath, restoreMath, upgradeMath } from "./math";
 import { diffLines, findPreviousVersion, parseLineRanges, splitHighlightedLines } from "./code-lines";
 import { runJavaScript, runLanguageOf, runPython } from "./code-runner";
 import { reasoningFromHistory, splitThinking } from "./thinking";
+import { quoteMessage } from "./quote";
 import { Speaker, collectSentences, detectLanguage } from "./read-aloud";
 export default function initialize(scope, context) {
   let currentChatId = null;
@@ -125,6 +126,14 @@ export default function initialize(scope, context) {
     },
     edit(rowKey) {
       failedTurns.get(rowKey)?.onEdit();
+    },
+    undoRevision(rowKey) {
+      const element = messageList.element(rowKey);
+      if (element) void undoAnswerRevision(element);
+    },
+    dismissRevision(rowKey) {
+      const element = messageList.element(rowKey);
+      if (element) dismissAnswerRevision(element);
     },
   };
   messageList.assistantHandlers = assistantMessageHandlers;
@@ -2396,6 +2405,7 @@ export default function initialize(scope, context) {
         slots: { route: false, plan: false, factCheck: false },
         error: null,
         reasoning: reasoningFromHistory(meta, activity),
+        revision: null,
       },
       placement,
       !options.older,
@@ -3776,6 +3786,113 @@ export default function initialize(scope, context) {
       event.clipboardData.setData("text/plain", fragment.textContent || "");
       event.preventDefault();
     });
+  }
+  /* ---------- Asking about, and rewriting, part of an answer ---------- */
+  // From the selection menu (widgets/chat/ui/SelectionMenu): a question goes
+  // out with the selected text quoted above it; the user's own draft stays.
+  scope.listen(scope.document, "genyxo:ask-about", (event) => {
+    const { quote, question } = event.detail || {};
+    if (!quote || !question) return;
+    if (sendBtn.disabled) {
+      context.showToast?.("Wait for the current answer to finish.", "info");
+      return;
+    }
+    const draft = userInput.value;
+    const message = quoteMessage(quote, question);
+    userInput.value = message;
+    void sendMessage();
+    // sendMessage takes the composer's text before it awaits anything.
+    if (userInput.value === message) userInput.value = draft;
+    else if (draft) userInput.value = draft;
+    userInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  scope.listen(scope.document, "genyxo:revise-answer", (event) => {
+    const { element, selection, instruction, label, range } = event.detail || {};
+    if (element && selection && instruction) void reviseAnswer(element, selection, instruction, label || instruction, range);
+  });
+  /** The answer's top-level blocks a selection touches. */
+  function answerBlocksIn(bubble, range) {
+    const root = bubble.querySelector(".bot-message-text");
+    if (!root || !range) return [];
+    return [...root.children].filter((child) => {
+      try {
+        return range.intersectsNode(child);
+      } catch {
+        return false;
+      }
+    });
+  }
+  function clearRevised(bubble) {
+    bubble.querySelectorAll(".gx-revised, .gx-revising").forEach((block) => block.classList.remove("gx-revised", "gx-revising"));
+  }
+  /** Shows the answer's new text and marks the blocks that changed. */
+  function showRevisedContent(bubble, content) {
+    const root = bubble.querySelector(".bot-message-text");
+    if (!root) return;
+    const blockTexts = () => [...root.children].map((child) => (child.textContent || "").replace(/\s+/g, " ").trim());
+    const before = blockTexts();
+    bubble._botText = content;
+    renderMarkdownInto(root, content);
+    const changes = diffLines(before.join("\n"), blockTexts().join("\n")) || [];
+    const changed = new Set(changes.filter((line) => line.kind === "added").map((line) => line.newLine - 1));
+    [...root.children].forEach((child, index) => child.classList.toggle("gx-revised", changed.has(index)));
+    // The cached history shows the new text when the chat is opened again.
+    const cached = historyStore().cache.get(String(currentChatId));
+    const saved = cached?.find((item) => String(item.id) === bubble.dataset.messageId);
+    if (saved) saved.content = content;
+  }
+  async function reviseAnswer(bubble, selection, instruction, label, range) {
+    const messageId = bubble.dataset.messageId;
+    if (!messageId || bubble._revising || !context.token) return;
+    bubble._revising = true;
+    clearRevised(bubble);
+    const blocks = answerBlocksIn(bubble, range);
+    blocks.forEach((block) => block.classList.add("gx-revising"));
+    setAnswer(bubble, { revision: { status: "working", label } });
+    try {
+      const response = await scope.fetch(`${context.API_BASE_URL}/chat/messages/${messageId}/revise`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${context.token}` },
+        body: JSON.stringify({ selection, instruction }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.content !== "string") {
+        const message = Array.isArray(body.message) ? body.message.join(" ") : body.message;
+        throw new Error(response.status === 429 ? "Too many rewrites in a minute. Try again shortly." : message || "This part could not be rewritten right now.");
+      }
+      showRevisedContent(bubble, body.content);
+      setAnswer(bubble, { revision: { status: "done", label, before: body.before, after: body.after, canUndo: body.canUndo !== false } });
+    } catch (error) {
+      blocks.forEach((block) => block.classList.remove("gx-revising"));
+      setAnswer(bubble, { revision: { status: "failed", label, error: error?.message || "This part could not be rewritten right now." } });
+    } finally {
+      bubble._revising = false;
+    }
+  }
+  async function undoAnswerRevision(bubble) {
+    const messageId = bubble.dataset.messageId;
+    if (!messageId || bubble._revising) return;
+    bubble._revising = true;
+    try {
+      const response = await scope.fetch(`${context.API_BASE_URL}/chat/messages/${messageId}/revise/undo`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${context.token}` },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.content !== "string") throw new Error(body.message || "Undo failed");
+      showRevisedContent(bubble, body.content);
+      setAnswer(bubble, { revision: null });
+      context.showToast?.("The previous version is back.", "success");
+      setTimeout(() => clearRevised(bubble), 2600);
+    } catch {
+      context.showToast?.("The previous version could not be restored. Try again.", "error");
+    } finally {
+      bubble._revising = false;
+    }
+  }
+  function dismissAnswerRevision(bubble) {
+    clearRevised(bubble);
+    setAnswer(bubble, { revision: null });
   }
   const stopBtn = scope.document.getElementById("stopBtn");
   if (stopBtn) scope.listen(stopBtn, "click", stopGeneration);

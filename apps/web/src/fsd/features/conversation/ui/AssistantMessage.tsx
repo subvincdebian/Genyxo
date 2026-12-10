@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/i18n";
 import { messageList, type AnswerMenuAction, type AssistantRow } from "../model/message-list";
 import { AnswerOutline } from "./AnswerOutline";
 import { ReasoningBlock } from "./ReasoningBlock";
+import { RevisionBar } from "./RevisionBar";
 import { ROUTINE_STEPS } from "../model/thinking";
 
 const MENU: { action: AnswerMenuAction; icon: string; key: string; label: string }[] = [
@@ -175,6 +176,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           </div>
         </div>
       )}
+      {row.revision && !failed && !pending && <RevisionBar rowKey={row.key} revision={row.revision} />}
       {row.slots.factCheck && <div className="gx-factcheck-slot" />}
       {!failed && !pending && (
         <div className="bot-message-actions">

@@ -2,6 +2,7 @@
 import { memo, useState, type KeyboardEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { messageList, type UserRow } from "../model/message-list";
+import { splitQuote } from "../model/quote";
 
 /** Long prompts start folded so a chat stays scannable. */
 function isLong(text: string) {
@@ -15,7 +16,10 @@ function isLong(text: string) {
  */
 export const UserMessage = memo(function UserMessage({ row }: { row: UserRow }) {
   const { t } = useLanguage();
-  const collapsible = Boolean(row.text) && isLong(row.text);
+  // A question about part of an answer shows that part as a quote above it.
+  const quoted = splitQuote(row.text);
+  const text = quoted ? quoted.rest : row.text;
+  const collapsible = Boolean(text) && isLong(text);
   const [collapsed, setCollapsed] = useState(collapsible);
   const handlers = () => messageList.handlers;
   const open = (index: number, imageSrc: string) => handlers()?.openAttachment(row.key, index, imageSrc);
@@ -62,8 +66,16 @@ export const UserMessage = memo(function UserMessage({ row }: { row: UserRow }) 
             )}
           </div>
         )}
-        {row.text && (
-          <div className={`message-text user-message-text${collapsed ? " is-collapsed" : ""}`}>{row.text}</div>
+        {quoted && (
+          <blockquote className="user-message-quote" aria-label={t("chat.selection.quoted", "Quoted from the answer")}>
+            <svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M8 5H4.5v5H8c0 2-1 3.5-3.5 4M16 5h-3.5v5H16c0 2-1 3.5-3.5 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>{quoted.quote}</span>
+          </blockquote>
+        )}
+        {text && (
+          <div className={`message-text user-message-text${collapsed ? " is-collapsed" : ""}`}>{text}</div>
         )}
         <div className="user-message-actions">
           {collapsible && (

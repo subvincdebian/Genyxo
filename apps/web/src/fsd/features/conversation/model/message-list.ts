@@ -59,6 +59,18 @@ export type AssistantRow = {
   error: { title: string; detail: string } | null;
   /** How the model reached the answer: timed steps and its reasoning summary. */
   reasoning: Reasoning | null;
+  /** A part of the answer being rewritten in place, or just rewritten. */
+  revision: Revision | null;
+};
+
+export type Revision = {
+  status: "working" | "done" | "failed";
+  /** What was asked ("Shorter"), as the user saw it. */
+  label: string;
+  before?: string;
+  after?: string;
+  canUndo?: boolean;
+  error?: string;
 };
 
 export type LegacyRow = { kind: "legacy"; key: string };
@@ -79,6 +91,8 @@ export type UserMessageHandlers = {
 
 /** What assistant answers ask the controller to do. */
 export type AssistantMessageHandlers = {
+  undoRevision(rowKey: string): void;
+  dismissRevision(rowKey: string): void;
   rate(rowKey: string, value: "like" | "dislike"): void;
   alternative(rowKey: string): void;
   factCheck(rowKey: string): void;

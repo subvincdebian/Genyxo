@@ -1,13 +1,17 @@
-import { ChatService } from "./chat.service";
+import { ChatService, locateExcerpt } from "./chat.service";
 
 /** A ChatService with only what simplifyMessage and runSnippet use. */
 function service(overrides: Record<string, unknown> = {}) {
-  const chat = Object.create(ChatService.prototype) as ChatService &
-    Record<string, any>;
-  chat.logger = { warn: jest.fn(), log: jest.fn() };
-  chat.configService = { get: jest.fn(() => undefined) };
-  Object.assign(chat, overrides);
-  return chat;
+  const chat = Object.create(ChatService.prototype) as Record<string, unknown>;
+  Object.assign(
+    chat,
+    {
+      logger: { warn: jest.fn(), log: jest.fn() },
+      configService: { get: jest.fn(() => undefined) },
+    },
+    overrides,
+  );
+  return chat as unknown as ChatService;
 }
 
 describe("Reading mode's simple version", () => {
@@ -111,5 +115,97 @@ describe("running a code block", () => {
     await expect(chat.runSnippet("print(1)")).rejects.toThrow(
       "Running code is not available right now",
     );
+  });
+});
+
+describe("rewriting part of an answer", () => {
+  const content = [
+    "## Setup",
+    "",
+    "Install the package with npm. It takes about a minute on a fast connection and needs Node 22.",
+    "",
+    "Then run the build.",
+  ].join("\n");
+  const message = { id: 9, userId: 3, sender: "bot", content, meta: null };
+
+  it("replaces only the excerpt the model found, and keeps the old version for Undo", async () => {
+    const update = jest.fn();
+    const completeText = jest.fn(async () =>
+      JSON.stringify({
+        // Whitespace may differ from the saved answer.
+        find: "Install the package with npm.  It takes about a minute on a fast connection and needs Node 22.",
+        replace: "Install it with `npm i` (Node 22, about a minute).",
+      }),
+    );
+    const chat = service({
+      messageRepository: { findOne: jest.fn(async () => message), update },
+      completeText,
+    });
+    const result = await chat.reviseMessage(
+      3,
+      9,
+      "Install the package with npm. It takes about a minute",
+      "Make it shorter",
+    );
+    expect(result.content).toBe(
+      "## Setup\n\nInstall it with `npm i` (Node 22, about a minute).\n\nThen run the build.",
+    );
+    expect(result.before).toBe(
+      "Install the package with npm. It takes about a minute on a fast connection and needs Node 22.",
+    );
+    const saved = update.mock.calls[0][1];
+    expect(saved.content).toBe(result.content);
+    expect(saved.meta.revisions).toEqual([
+      expect.objectContaining({ content, instruction: "Make it shorter" }),
+    ]);
+  });
+
+  it("never edits text the answer does not contain", async () => {
+    const update = jest.fn();
+    const completeText = jest.fn(async () =>
+      JSON.stringify({ find: "A sentence that is not there.", replace: "x" }),
+    );
+    const chat = service({
+      messageRepository: { findOne: jest.fn(async () => message), update },
+      completeText,
+    });
+    await expect(
+      chat.reviseMessage(3, 9, "Then run the build.", "Shorter"),
+    ).rejects.toThrow("could not be rewritten");
+    expect(update).not.toHaveBeenCalled();
+    expect(completeText).toHaveBeenCalledTimes(3);
+  });
+
+  it("undoes the last rewrite", async () => {
+    const update = jest.fn();
+    const chat = service({
+      messageRepository: {
+        findOne: jest.fn(async () => ({
+          ...message,
+          content: "new",
+          meta: { revisions: [{ content: "old", instruction: "x", at: "t" }] },
+        })),
+        update,
+      },
+    });
+    expect(await chat.undoRevision(3, 9)).toEqual({
+      content: "old",
+      canUndo: false,
+    });
+    expect(update).toHaveBeenCalledWith(
+      { id: 9 },
+      { content: "old", meta: { revisions: [] } },
+    );
+  });
+});
+
+describe("finding an excerpt", () => {
+  it("matches exactly or across different whitespace", () => {
+    expect(locateExcerpt("a b\n\nc d", "b\n\nc")).toEqual({ start: 2, end: 6 });
+    expect(locateExcerpt("one  two\nthree", "two three")).toEqual({
+      start: 5,
+      end: 14,
+    });
+    expect(locateExcerpt("one two", "three")).toBeNull();
   });
 });

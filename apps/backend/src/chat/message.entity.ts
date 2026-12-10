@@ -29,6 +29,8 @@ export interface MessageMeta {
   reasoning?: MessageReasoning;
   /** The answer rewritten in plain language (Reading mode), made once on request. */
   simplified?: { markdown: string; model: string; at: string };
+  /** Earlier versions of the answer, newest last, from in-place rewrites (for Undo). */
+  revisions?: { content: string; instruction: string; at: string }[];
 }
 
 export interface MessageReasoning {

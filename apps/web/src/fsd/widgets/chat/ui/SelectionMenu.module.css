@@ -1,0 +1,355 @@
+/*
+ * The selection toolbar: a liquid-glass control floating over the answer
+ * (functional layer). Text on it is the primary ink, never a faded grey;
+ * only the main action (Ask) is tinted. When the system asks for less
+ * transparency or more contrast, or blur is not available, it turns solid.
+ */
+.menu {
+  --glass-fill: color-mix(in srgb, #1c1d1f 62%, transparent);
+  --glass-edge: rgb(255 255 255 / 0.16);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(0 0 0 / 0.22);
+  --glass-shadow: 0 14px 34px rgb(0 0 0 / 0.38), 0 2px 8px rgb(0 0 0 / 0.24);
+  --item-hover: rgb(255 255 255 / 0.1);
+  --item-press: rgb(255 255 255 / 0.16);
+  --ink: #f4f5f6;
+  --ink-2: #d9dcdf;
+  --divider: rgb(255 255 255 / 0.12);
+  --field: rgb(0 0 0 / 0.28);
+  position: fixed;
+  z-index: 70;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+  color: var(--ink);
+  font-family: var(--gx-font);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  animation: appear 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  transform-origin: 50% 100%;
+}
+.menu[data-below] {
+  transform-origin: 50% 0;
+}
+:global([data-theme="light"]) .menu {
+  --glass-fill: color-mix(in srgb, #ffffff 66%, transparent);
+  --glass-edge: rgb(0 0 0 / 0.1);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.04);
+  --glass-shadow: 0 14px 34px rgb(15 23 42 / 0.16), 0 2px 8px rgb(15 23 42 / 0.1);
+  --item-hover: rgb(0 0 0 / 0.06);
+  --item-press: rgb(0 0 0 / 0.1);
+  --ink: #111315;
+  --ink-2: #33373b;
+  --divider: rgb(0 0 0 / 0.1);
+  --field: rgb(255 255 255 / 0.7);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+.menu[data-below] {
+  animation-name: appear-below;
+}
+@keyframes appear-below {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  font: 560 13px/1 var(--gx-font);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    transform 0.12s ease;
+}
+.item:hover {
+  background: var(--item-hover);
+}
+.item:active {
+  background: var(--item-press);
+  transform: scale(0.97);
+}
+.item svg {
+  flex: none;
+}
+.chevron {
+  margin-left: -2px;
+  opacity: 0.8;
+}
+/* The one tinted action. Dark ink on the mint accent: over 9:1. */
+.primary {
+  background: var(--gx-accent);
+  color: #062019;
+}
+.primary:hover {
+  background: color-mix(in srgb, var(--gx-accent) 88%, white);
+}
+.item:focus-visible,
+.option:focus-visible,
+.back:focus-visible,
+.backIcon:focus-visible,
+.send:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 1px;
+}
+.primary:focus-visible {
+  outline-color: var(--ink);
+}
+.primary {
+  position: relative;
+  margin-left: 9px;
+}
+.primary::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -6px;
+  width: 1px;
+  background: var(--divider);
+}
+
+/* Submenus: translate, rewrite */
+.panel {
+  display: flex;
+  min-width: 220px;
+  flex-direction: column;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: var(--ink);
+  font: 620 12.5px/1 var(--gx-font);
+  text-align: left;
+  cursor: pointer;
+}
+.back:hover {
+  background: var(--item-hover);
+}
+.list {
+  display: grid;
+  gap: 1px;
+  max-height: min(320px, 60vh);
+  padding-top: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.list[data-columns] {
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+}
+.option {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px/1 var(--gx-font);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.option:hover,
+.option:focus-visible {
+  background: var(--item-hover);
+}
+
+/* Ask, or a custom rewrite */
+.ask {
+  display: flex;
+  width: min(440px, calc(100vw - 32px));
+  flex-direction: column;
+  gap: 6px;
+}
+.quote {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+.backIcon {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.backIcon:hover {
+  background: var(--item-hover);
+}
+.quoteText {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  background: var(--field);
+}
+.field:focus-within {
+  border-color: color-mix(in srgb, var(--gx-accent) 70%, transparent);
+}
+.field textarea,
+.field textarea:focus,
+.field textarea:focus-visible {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+.field textarea {
+  flex: 1;
+  min-height: 30px;
+  max-height: 120px;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/1.45 var(--gx-font);
+  resize: none;
+}
+.field textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 0.85;
+}
+.send {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: var(--gx-accent);
+  color: #062019;
+  cursor: pointer;
+}
+.send:disabled {
+  background: var(--item-press);
+  color: var(--ink-2);
+  cursor: default;
+}
+.hint {
+  margin: 0 4px 2px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.live {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow screens: the toolbar keeps its icons, labels stay as accessible names. */
+@media (max-width: 640px) {
+  .toolbar .item:not(.primary) .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .item {
+    min-width: 40px;
+    height: 40px;
+    justify-content: center;
+    padding: 0 9px;
+  }
+}
+
+/* Solid when blur is unavailable or the user asks for less transparency or more contrast. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .menu {
+    background: var(--gx-elevated);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .menu {
+    background: var(--gx-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .menu {
+    border-color: var(--ink);
+    background: var(--gx-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .quoteText,
+  .hint {
+    color: var(--ink);
+  }
+}
+@media (forced-colors: active) {
+  .menu {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .primary,
+  .send {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+  .item,
+  .item:active {
+    transition: none;
+    transform: none;
+  }
+}

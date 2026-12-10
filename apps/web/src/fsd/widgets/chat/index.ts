@@ -3,6 +3,7 @@ export { ThinkingOrbs } from "./ui/ThinkingOrbs";
 export { ReplyNotifier } from "./ui/ReplyNotifier";
 export { RichCardsHost } from "./ui/RichCards";
 export { ReaderView } from "./ui/ReaderView";
+export { SelectionMenu } from "./ui/SelectionMenu";
 export { IntelligenceHost } from "./ui/intelligence/IntelligenceHost";
 export { MemoryManager } from "./ui/MemoryManager";
 export { TaskPanel } from "./ui/TaskPanel";

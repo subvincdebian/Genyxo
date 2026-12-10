@@ -135,3 +135,34 @@ export function findPreviousVersion(code: string, language: string, file: string
   }
   return null;
 }
+
+export type WordChange = { kind: "same" | "added" | "removed"; text: string };
+
+/** What changed between two versions of a passage, word by word (spaces kept with their words). */
+export function diffWords(before: string, after: string): WordChange[] {
+  const split = (text: string) => text.match(/\s*\S+|\s+$/g) || [];
+  const a = split(before);
+  const b = split(after);
+  if (a.length * b.length > 2_000_000) return [{ kind: "removed", text: before }, { kind: "added", text: after }];
+  const same = (x: string, y: string) => x.trim() === y.trim();
+  const table = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--) table[i][j] = same(a[i], b[j]) ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+  const result: WordChange[] = [];
+  const push = (kind: WordChange["kind"], text: string) => {
+    const last = result[result.length - 1];
+    if (last && last.kind === kind) last.text += text;
+    else result.push({ kind, text });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && same(a[i], b[j])) {
+      push("same", b[j]);
+      i++;
+      j++;
+    } else if (i < a.length && (j >= b.length || table[i + 1][j] >= table[i][j + 1])) push("removed", a[i++]);
+    else push("added", b[j++]);
+  }
+  return result;
+}

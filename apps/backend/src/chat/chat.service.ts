@@ -190,6 +190,41 @@ import {
 
 /** Model ↔ plugin round trips allowed in one reply. */
 const MAX_TOOL_STEPS = 10;
+// Rewriting one part of an answer in place.
+const REVISE_PROMPT = [
+  "You edit one part of an assistant answer written in Markdown.",
+  "The user selected some text as it appears on screen (formatting removed) and gave an instruction.",
+  'Return JSON: {"find": "...", "replace": "..."}.',
+  "find: the smallest exact, character-for-character excerpt of the Markdown answer that contains the selected text, extended to whole sentences or list items; copy it exactly, Markdown included.",
+  "replace: that excerpt rewritten as instructed, in the same language and Markdown style, fitting the text around it. Change nothing outside find.",
+  "Keep facts, numbers, links, code and formulas correct; never invent facts.",
+].join(" ");
+
+/** The answer's text with every run of whitespace as one space, and where each character came from. */
+function looseText(text: string) {
+  let loose = "";
+  const origin: number[] = [];
+  for (let index = 0; index < text.length; index++) {
+    const space = /\s/.test(text[index]);
+    if (space && loose.endsWith(" ")) continue;
+    loose += space ? " " : text[index];
+    origin.push(index);
+  }
+  return { loose, origin };
+}
+
+/** Where an excerpt sits in the text: exactly, or ignoring differences in whitespace. */
+export function locateExcerpt(text: string, excerpt: string) {
+  const exact = text.indexOf(excerpt);
+  if (exact >= 0) return { start: exact, end: exact + excerpt.length };
+  const target = looseText(excerpt.trim()).loose;
+  if (!target) return null;
+  const { loose, origin } = looseText(text);
+  const at = loose.indexOf(target);
+  if (at < 0) return null;
+  return { start: origin[at], end: origin[at + target.length - 1] + 1 };
+}
+
 // Reading mode's "Simple" version of an answer.
 const SIMPLIFY_PROMPT = [
   "Rewrite the assistant answer below in plain language for someone new to the topic.",
@@ -530,7 +565,11 @@ export class ChatService {
         ?.preferredLanguages(userId, options)
         .catch(() => [])) || [];
     const spoken = options.language || "";
-    const written = detectTextLanguage(text);
+    // A quoted excerpt (a question about part of an answer) may be in another
+    // language: the user's own words decide the reply's language.
+    const written = detectTextLanguage(
+      text.replace(/^(?:>[^\n]*\n)+\s*/, "") || text,
+    );
     const current = spoken || written;
     const fallback = preferred[0];
     const lines = [
@@ -2960,6 +2999,106 @@ export class ChatService {
     throw new ServiceUnavailableException(
       "The simple version could not be made right now. Try again in a moment.",
     );
+  }
+
+  /**
+   * Rewrites only the part of an answer the user selected: a fast model
+   * returns that excerpt and its new wording, the excerpt is found in the
+   * saved answer, and only it is replaced. The previous version is kept for
+   * Undo.
+   */
+  async reviseMessage(
+    userId: number,
+    messageId: number,
+    selection: string,
+    instruction: string,
+  ) {
+    const message = await this.messageRepository.findOne({
+      where: { id: messageId, userId, sender: "bot" },
+    });
+    if (!message) throw new NotFoundException("Answer not found");
+    const content = String(message.content || "");
+    if (!selection.trim() || !instruction.trim())
+      throw new BadRequestException(
+        "Select some text and say how to change it",
+      );
+    const models = [
+      this.configService.get<string>("CHAT_REVISE_MODEL"),
+      "google/gemini-2.5-flash",
+      "google/gemini-3.5-flash-lite",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ].filter(
+      (model, index, all): model is string =>
+        Boolean(model) && all.indexOf(model) === index,
+    );
+    const prompt = `<answer>\n${content.slice(0, 60_000)}\n</answer>\n<selection>\n${selection.trim()}\n</selection>\n<instruction>${instruction.trim()}</instruction>`;
+    for (const model of models) {
+      try {
+        const raw = await this.completeText(
+          model,
+          REVISE_PROMPT,
+          prompt,
+          AbortSignal.timeout(60_000),
+          { maxTokens: 4000, json: true },
+        );
+        const json = /\{[\s\S]*\}/.exec(raw)?.[0];
+        const edit = json
+          ? (JSON.parse(json) as { find?: unknown; replace?: unknown })
+          : null;
+        if (typeof edit?.find !== "string" || typeof edit.replace !== "string")
+          continue;
+        const place = edit.find.trim()
+          ? locateExcerpt(content, edit.find)
+          : null;
+        // The model must point at real text of the answer, around what was selected.
+        if (
+          !place ||
+          place.end - place.start > Math.max(4000, selection.length * 6)
+        )
+          continue;
+        const before = content.slice(place.start, place.end);
+        const after = edit.replace.trim();
+        if (!after || after === before.trim()) continue;
+        const revised =
+          content.slice(0, place.start) + after + content.slice(place.end);
+        const revisions = [
+          ...(message.meta?.revisions || []),
+          {
+            content,
+            instruction: instruction.trim(),
+            at: new Date().toISOString(),
+          },
+        ].slice(-10);
+        await this.messageRepository.update(
+          { id: message.id },
+          { content: revised, meta: { ...(message.meta || {}), revisions } },
+        );
+        return { content: revised, before, after, canUndo: true };
+      } catch (error) {
+        this.logger.warn(
+          `Revising with ${model} failed: ${(error as Error).message}`,
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      "This part could not be rewritten right now. Try again or select a little more text.",
+    );
+  }
+
+  /** Puts back the answer as it was before its last in-place rewrite. */
+  async undoRevision(userId: number, messageId: number) {
+    const message = await this.messageRepository.findOne({
+      where: { id: messageId, userId, sender: "bot" },
+    });
+    if (!message) throw new NotFoundException("Answer not found");
+    const revisions = [...(message.meta?.revisions || [])];
+    const last = revisions.pop();
+    if (!last) throw new BadRequestException("There is nothing to undo");
+    await this.messageRepository.update(
+      { id: message.id },
+      { content: last.content, meta: { ...(message.meta || {}), revisions } },
+    );
+    return { content: last.content, canUndo: revisions.length > 0 };
   }
 
   /** One plain answer from the chosen model (Deep research planning). */

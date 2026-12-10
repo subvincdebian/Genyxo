@@ -32,6 +32,7 @@ import {
   RecallDto,
   FactCheckDto,
   RunSnippetDto,
+  ReviseAnswerDto,
   RoutePreviewDto,
   StreamMessageDto,
 } from "./dto/stream-message.dto";
@@ -123,6 +124,30 @@ export class ChatController {
   @Post("messages/:id/simplify")
   simplify(@Param("id") id: number, @Request() req) {
     return this.chatService.simplifyMessage(req.user.id, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Rewrite the selected part of an answer in place" })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("messages/:id/revise")
+  revise(
+    @Param("id") id: number,
+    @Body() dto: ReviseAnswerDto,
+    @Request() req,
+  ) {
+    return this.chatService.reviseMessage(
+      req.user.id,
+      Number(id),
+      dto.selection,
+      dto.instruction,
+    );
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Undo the last in-place rewrite of an answer" })
+  @Post("messages/:id/revise/undo")
+  undoRevision(@Param("id") id: number, @Request() req) {
+    return this.chatService.undoRevision(req.user.id, Number(id));
   }
 
   @UseGuards(AuthGuard("jwt"))
