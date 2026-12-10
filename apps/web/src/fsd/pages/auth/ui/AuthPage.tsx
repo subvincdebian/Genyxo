@@ -2,7 +2,7 @@
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { Spinner, TopProgressBar } from "@/shared/ui/Spinner";
 
-import { FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 const subscribeNever = () => () => {};
 import { useSearchParams } from "next/navigation";
@@ -71,17 +71,17 @@ export function AuthPage() {
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const next = useMemo(() => safeNext(search.get("next")), [search]);
   const resetToken = search.get("token") || "";
+  const exchangedCodeRef = useRef<string>("");
 
   useEffect(() => {
-    if (!exchangeCode) return;
-    let active = true;
+    if (!exchangeCode || exchangedCodeRef.current === exchangeCode) return;
+    exchangedCodeRef.current = exchangeCode;
     let redirecting = false;
     const cleaned = new URL(window.location.href);
     cleaned.searchParams.delete("code");
     window.history.replaceState({}, "", cleaned.pathname + cleaned.search);
     void postAuth("exchange", { code: exchangeCode })
       .then((data) => {
-        if (!active) return;
         if (!data.access_token || !data.user) {
           throw new Error("Invalid exchange response");
         }
@@ -95,15 +95,11 @@ export function AuthPage() {
         window.location.replace(returnTo ? safeNext(returnTo) : next);
       })
       .catch(() => {
-        if (!active) return;
         setError("Could not complete sign-in. Please try again.");
       })
       .finally(() => {
-        if (active && !redirecting) setOauthBusy(false);
+        if (!redirecting) setOauthBusy(false);
       });
-    return () => {
-      active = false;
-    };
   }, [exchangeCode, next]);
 
   useEffect(() => {
