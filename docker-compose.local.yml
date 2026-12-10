@@ -37,7 +37,7 @@ services:
 
   # Catches outgoing mail (verification, password reset). UI: http://localhost:8025
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.34
     container_name: genyxo-mailpit
     restart: unless-stopped
     ports:
