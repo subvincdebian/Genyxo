@@ -12,7 +12,10 @@ const DATA_URL =
 export function avatarReference(avatar?: string | null): string | null {
   if (!avatar) return null;
   if (!avatar.startsWith("data:")) return avatar;
-  const version = createHash("sha1").update(avatar).digest("hex").slice(0, 16);
+  const version = createHash("sha256")
+    .update(avatar)
+    .digest("hex")
+    .slice(0, 16);
   return `/api/profile/avatar?v=${version}`;
 }
 

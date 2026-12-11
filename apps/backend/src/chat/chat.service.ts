@@ -245,29 +245,51 @@ const FORMAT_PROMPT = [
   'After the answer, as the very last thing, add one ```genyxo-next block holding a JSON array of 1 to 3 messages the user is likely to send next, written as they would type them: in their language, in their voice ("Show an example in Python", not "Would you like an example?"), specific to this answer, under 60 characters each. Leave the block out when nothing natural follows, such as after a greeting, thanks or a finished task. Never mention the block.',
 ].join(" ");
 
-const NEXT_FENCE = /\n*```genyxo-next[^\n]*\n([\s\S]*?)(?:\n```|$)\s*/g;
+const NEXT_OPEN = "```genyxo-next";
+
+/** The suggestions of one block body; a half-written block gives none. */
+function parseSuggestions(body: string, into: string[]) {
+  try {
+    const list: unknown = JSON.parse(body.trim());
+    if (Array.isArray(list))
+      for (const item of list)
+        if (typeof item === "string") {
+          const value = item.replace(/\s+/g, " ").trim().slice(0, 120);
+          if (value && !into.includes(value)) into.push(value);
+        }
+  } catch {
+    /* A half-written block is dropped. */
+  }
+}
 
 /**
  * The follow-ups a model suggested (```genyxo-next) and the answer without
- * them: they are shown in the composer, never as part of the answer.
+ * them: they are shown in the composer, never as part of the answer. Scanned
+ * with indexOf, not a regular expression, so any model output stays linear.
  */
 export function takeNextSuggestions(content: string) {
   const next: string[] = [];
-  const text = content.replace(NEXT_FENCE, (_match, body: string) => {
-    try {
-      const list: unknown = JSON.parse(body.trim());
-      if (Array.isArray(list))
-        for (const item of list)
-          if (typeof item === "string") {
-            const value = item.replace(/\s+/g, " ").trim().slice(0, 120);
-            if (value && !next.includes(value)) next.push(value);
-          }
-    } catch {
-      /* A half-written block is dropped. */
-    }
+  let text = "";
+  let from = 0;
+  for (;;) {
+    const open = content.indexOf(NEXT_OPEN, from);
+    if (open < 0) break;
+    // The rest of the opening line is not part of the JSON.
+    const lineEnd = content.indexOf("\n", open);
+    const bodyStart = lineEnd < 0 ? content.length : lineEnd + 1;
+    const close = content.indexOf("\n```", bodyStart);
+    parseSuggestions(
+      content.slice(bodyStart, close < 0 ? content.length : close),
+      next,
+    );
     // What follows (a sources card) still starts on its own line.
-    return "\n\n";
-  });
+    let before = open;
+    while (before > from && content[before - 1] === "\n") before--;
+    text += content.slice(from, before) + "\n\n";
+    from = close < 0 ? content.length : close + 4;
+    while (from < content.length && /\s/.test(content[from])) from++;
+  }
+  text += content.slice(from);
   return {
     text: text.replace(/\n{3,}/g, "\n\n").trimEnd(),
     next: next.slice(0, 3),

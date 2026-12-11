@@ -134,8 +134,10 @@ export class AdminController {
 
   /** Gap check of invoice numbering: every number up to the counter is issued. */
   @Get("invoices/audit")
-  invoiceAudit(@Query("series") series?: string) {
-    return this.invoices.audit(series?.slice(0, 20) || undefined);
+  invoiceAudit(@Query("series") series?: unknown) {
+    // A repeated ?series= arrives as an array: only one plain string counts.
+    const name = typeof series === "string" ? series.slice(0, 20) : "";
+    return this.invoices.audit(name || undefined);
   }
 
   /** The issued invoice of any order, as a PDF. */
