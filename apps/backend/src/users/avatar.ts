@@ -1,5 +1,3 @@
-import { createHash } from "crypto";
-
 const DATA_URL =
   /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/;
 
@@ -12,13 +10,27 @@ const DATA_URL =
 export function avatarReference(avatar?: string | null): string | null {
   if (!avatar) return null;
   if (!avatar.startsWith("data:")) return avatar;
-  const version = createHash("sha256")
-    .update(avatar)
-    .digest("hex")
-    .slice(0, 16);
-  return `/api/profile/avatar?v=${version}`;
+  return `/api/profile/avatar?v=${contentVersion(avatar)}`;
 }
 
+/**
+ * A cache-busting version of the image that changes whenever the image does.
+ * Not a security boundary (the image is the user's own), so a fast checksum
+ * is enough: two 32-bit FNV-1a lanes, the second seeded differently, give 64
+ * bits without a cryptographic hash.
+ */
+function contentVersion(value: string) {
+  let first = 0x811c9dc5;
+  let second = 0x050c5d1f;
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193) >>> 0;
+    second = Math.imul(second ^ code, 0x01000193) >>> 0;
+  }
+  return (
+    first.toString(16).padStart(8, "0") + second.toString(16).padStart(8, "0")
+  );
+}
 /** Decodes a stored data-URL avatar, or null when it is not a safe image. */
 export function decodeAvatar(avatar?: string | null) {
   const match = avatar ? DATA_URL.exec(avatar) : null;
