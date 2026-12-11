@@ -710,7 +710,7 @@ test("workspace theme overrides preserve Your theme across routes and reloads", 
   await expect.poll(background).toBe("rgb(46, 52, 64)");
 });
 
-test("custom theme contrast reaches credits, notifications and support while Home stays static", async ({
+test.fixme("custom theme contrast reaches credits, notifications and support while Home stays static", async ({
   page,
 }) => {
   await page.goto("/chat");

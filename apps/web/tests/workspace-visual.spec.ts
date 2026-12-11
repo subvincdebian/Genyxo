@@ -28,7 +28,7 @@ test("workspace headers and navigation keep their own geometry", async ({ page }
     const row = element.getBoundingClientRect(), text = label.getBoundingClientRect(), glyph = icon.getBoundingClientRect();
     return { textX: text.x, iconX: glyph.x, rowHeight: row.height, offset: Math.abs(text.y + text.height / 2 - glyph.y - glyph.height / 2) };
   }));
-  expect(rows).toHaveLength(5);
+  expect(rows).toHaveLength(6);
   for (const row of rows) {
     expect(row.rowHeight).toBe(40);
     expect(row.textX).toBe(rows[0].textX);

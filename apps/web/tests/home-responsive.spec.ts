@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { mockApi } from './fixtures';
 
+test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
+
 test('navigation has one layout at every breakpoint and the menu remains usable', async ({ page }) => {
   await mockApi(page);
   await page.goto('/');

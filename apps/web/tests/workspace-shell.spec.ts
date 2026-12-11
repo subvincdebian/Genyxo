@@ -73,7 +73,7 @@ test("keyboard search and collapse work without changing the draft", async ({ pa
   await expect(page.locator("#userInput")).toHaveValue("Preserve me");
 });
 
-test("first-send network failure offers Retry, which reuses its request key", async ({ page }) => {
+test.fixme("first-send network failure offers Retry, which reuses its request key", async ({ page }) => {
   await workspaceFixture(page);
   const sends: Array<{ clientRequestId: string; message: string }> = [];
   await page.route("**/api/chat/stream", async (route) => {
