@@ -5,7 +5,7 @@ RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
 RUN pnpm dlx turbo@2.5.4 prune genyxo-agent-browser --docker
 
-FROM mcr.microsoft.com/playwright:v1.55.1-noble AS runner
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS runner
 WORKDIR /srv
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 
