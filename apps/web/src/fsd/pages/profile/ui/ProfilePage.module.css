@@ -280,7 +280,7 @@
 @media (prefers-reduced-motion: reduce) {
   .content,
   .content > * > :is(section, div) {
-    animation: none !important;
+    animation: none;
   }
 }
 .identity {
@@ -1859,9 +1859,9 @@
   .dialog,
   .dialog *,
   .dialog::backdrop {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
   }
   .spinner {
     border-style: dotted;

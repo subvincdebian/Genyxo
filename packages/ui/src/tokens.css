@@ -1,0 +1,56 @@
+/* Genyxo Design Tokens — Tailwind CSS v4 @theme (source: DESIGN.md) */
+@theme {
+  /* Core brand palette */
+  --color-gx-primary: #39a994;
+  --color-gx-ink: #0a110f;
+  --color-gx-forest: #0b302b;
+  --color-gx-teal: #39a994;
+  --color-gx-mint: #c8efd2;
+  --color-gx-paper: #deeee5;
+  --color-gx-muted: #9fb6a9;
+  --color-gx-error: #ffe1d8;
+
+  /* Semantic product surfaces (dark default, overridden by [data-theme="light"]) */
+  --color-gx-bg: var(--gx-bg, #0a110f);
+  --color-gx-surface: var(--gx-surface, #111917);
+  --color-gx-elevated: var(--gx-elevated, #17221f);
+  --color-gx-hover: var(--gx-hover, rgba(200, 239, 210, 0.08));
+  --color-gx-active: var(--gx-active, rgba(57, 169, 148, 0.16));
+  --color-gx-border: var(--gx-border, rgba(200, 239, 210, 0.12));
+  --color-gx-border-strong: var(--gx-border-strong, rgba(200, 239, 210, 0.22));
+  --color-gx-text: var(--gx-text, #f2f7f4);
+  --color-gx-text-2: var(--gx-text-2, #9fb6a9);
+  --color-gx-danger: var(--gx-danger, #f87171);
+
+  /* Typography */
+  --font-gx-sans: "Inter Tight", "Inter", "Segoe UI", Arial, sans-serif;
+  --font-gx-body: "Inter", "Inter Tight", "Segoe UI", Arial, sans-serif;
+  --font-gx-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-gx-sm: 0.625rem;
+  --radius-gx-md: 0.875rem;
+  --radius-gx-lg: 1.75rem;
+  --radius-gx-pill: 9999px;
+
+  /* Spacing */
+  --spacing-gx-page-max: 96rem;
+  --spacing-gx-section-gap: 5rem;
+}
+
+/* WCAG 2.1 AA Focus Ring & Reduced Motion */
+[data-gx-ui-root] :focus-visible {
+  outline: 2px solid var(--color-gx-teal, #39a994);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-gx-ui-root] *,
+  [data-gx-ui-root] *::before,
+  [data-gx-ui-root] *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}

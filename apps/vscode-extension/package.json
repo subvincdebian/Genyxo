@@ -1,0 +1,68 @@
+{
+  "name": "genyxo-vscode",
+  "displayName": "Genyxo AI",
+  "description": "Streaming AI assistant and inline code actions powered by Genyxo /v1/messages",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "genyxo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/subvincdebian/Genyxo.git"
+  },
+  "homepage": "https://github.com/subvincdebian/Genyxo/tree/main/apps/vscode-extension#readme",
+  "bugs": {
+    "url": "https://github.com/subvincdebian/Genyxo/issues"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "genyxo",
+    "ai",
+    "assistant",
+    "streaming"
+  ],
+  "engines": {
+    "vscode": "^1.96.0",
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onCommand:genyxo.askSelection",
+    "onCommand:genyxo.setApiKey"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "genyxo.setApiKey",
+        "title": "Genyxo: Set API Key"
+      },
+      {
+        "command": "genyxo.askSelection",
+        "title": "Genyxo: Ask About Selection"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && pnpm run bundle",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --outfile=dist/extension.cjs --external:vscode --sourcemap --minify",
+    "package:vsix": "pnpm run bundle && vsce package --no-dependencies -o genyxo-vscode.vsix",
+    "publish:vsce": "pnpm run bundle && vsce publish --no-dependencies",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/security.test.js",
+    "check": "pnpm run typecheck && pnpm run test"
+  },
+  "dependencies": {
+    "@genyxo/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.3"
+  }
+}

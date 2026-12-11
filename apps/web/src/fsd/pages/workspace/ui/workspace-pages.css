@@ -700,9 +700,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wp-page * {
-    animation: none !important;
-    scroll-behavior: auto !important;
-    transition: none !important;
+    animation: none;
+    scroll-behavior: auto;
+    transition: none;
   }
 }
 @media (forced-colors: active) {

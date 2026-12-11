@@ -6,6 +6,19 @@ global:
   environment: production
   domain: genyxo.com
 
+# Progressive Delivery (Argo Rollouts Canary 5% -> 25% -> 100%)
+rollouts:
+  enabled: true
+  prometheusAddress: "http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090"
+
+aiGateway:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/subvincdebian/genyxo/ai-gateway
+    tag: "sha-0000000"
+  service:
+    port: 8081
+
 # Backend (NestJS Fastify) Configuration
 backend:
   replicaCount: 3
@@ -98,6 +111,15 @@ ingress:
         - path: /chat/webhook/video
           pathType: Exact
           service: backend
+        - path: /v1/messages
+          pathType: Prefix
+          service: aiGateway
+        - path: /v1/chat/completions
+          pathType: Prefix
+          service: aiGateway
+        - path: /v1/streams
+          pathType: Prefix
+          service: aiGateway
         - path: /v1
           pathType: Prefix
           service: backend
@@ -118,6 +140,15 @@ ingress:
         - path: /chat/webhook/video
           pathType: Exact
           service: backend
+        - path: /v1/messages
+          pathType: Prefix
+          service: aiGateway
+        - path: /v1/chat/completions
+          pathType: Prefix
+          service: aiGateway
+        - path: /v1/streams
+          pathType: Prefix
+          service: aiGateway
         - path: /v1
           pathType: Prefix
           service: backend
@@ -150,11 +181,70 @@ config:
   MYSQLDATABASE: "genyxo"
   REDISHOST: "genyxo-redis-svc"
   REDISPORT: "6379"
+  AI_GATEWAY_URL: "http://genyxo-ai-gateway-svc:8081"
+  TEMPORAL_ADDRESS: "genyxo-temporal-svc:7233"
+  TEMPORAL_NAMESPACE: "default"
+  TEMPORAL_TASK_QUEUE: "genyxo-main"
+
+# Temporal Server & Durable Execution Workers
+temporal:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: temporalio/temporal
+    pullPolicy: IfNotPresent
+    tag: "1.25.2"
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  service:
+    type: ClusterIP
+    port: 7233
+    uiPort: 8233
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+workers:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ghcr.io/subvincdebian/genyxo/genyxo-workers
+    pullPolicy: IfNotPresent
+    tag: "sha-0000000"
+    digest: ""
+  healthPort: 9091
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1536Mi
+
+# Kubernetes RuntimeClasses for kernel-level isolation (gVisor / Kata Firecracker)
+runtimeClasses:
+  create: false
+  gvisor:
+    name: gvisor
+    handler: runsc
+  kataFc:
+    name: kata-fc
+    handler: kata-fc
 
 # Optional Sandbox & Browser sidecar microservices
 sandbox:
   enabled: false
   replicaCount: 1
+  runtimeClassName: gvisor
+  driver: gvisor
+  snapshotPoolSize: 4
+  volumeQuotaBytes: 52428800
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-sandbox
     pullPolicy: IfNotPresent
@@ -174,6 +264,13 @@ sandbox:
 browser:
   enabled: false
   replicaCount: 1
+  runtimeClassName: gvisor
+  sessionTtlMs: 600000
+  idleMs: 300000
+  egressProxy:
+    replicaCount: 1
+    port: 3128
+    healthPort: 3129
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-browser
     pullPolicy: IfNotPresent

@@ -7,52 +7,64 @@ const repoRoot = path.resolve(import.meta.dirname, "../..");
 const readRepoFile = (relPath) =>
   fs.readFileSync(path.join(repoRoot, relPath), "utf8");
 
-test("1. ControllerScope.sanitizeHtml strips data-gx-* attributes via DOMPurify hook", () => {
-  const source = readRepoFile("apps/web/src/fsd/shared/lib/controller-scope.ts");
-  assert.match(
-    source,
-    /DOMPurify\.addHook\(\s*["']uponSanitizeAttribute["']/,
-    "Expected uponSanitizeAttribute DOMPurify hook",
-  );
-  assert.match(
-    source,
-    /data\.attrName\.toLowerCase\(\)\.startsWith\(\s*["']data-gx-["']\s*\)/,
-    "Expected case-insensitive data-gx-* check",
-  );
-  assert.match(source, /data\.keepAttr\s*=\s*false/, "Expected keepAttr = false");
-  assert.match(
-    source,
-    /data\.forceKeepAttr\s*=\s*false/,
-    "Expected forceKeepAttr = false",
-  );
-});
+const fileExists = (relPath) => fs.existsSync(path.join(repoRoot, relPath));
 
-test("2. chat.js populates ?q= into userInput without auto-sending", () => {
-  const source = readRepoFile(
+function walkFiles(dir, result = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkFiles(fullPath, result);
+    } else if (/\.(?:[cm]?[jt]sx?)$/.test(entry.name)) {
+      result.push(fullPath);
+    }
+  }
+  return result;
+}
+
+test("1. Legacy imperative DOM controllers are removed and apps/web/src has 0 .innerHTML usages", () => {
+  const removedLegacyFiles = [
+    "apps/web/src/fsd/shared/lib/controller-scope.ts",
     "apps/web/src/fsd/features/conversation/model/chat.js",
-  );
-  const loadBlockMatch = source.match(
-    /scope\.window\.addEventListener\(\s*["']load["']\s*,\s*\(\)\s*=>\s*\{[\s\S]*?\n\s*\}\);/,
-  );
-  assert.ok(loadBlockMatch, "Expected window load listener in chat.js");
-  const loadBlock = loadBlockMatch[0];
-  assert.match(loadBlock, /urlParams\.get\(\s*["']q["']\s*\)/);
-  assert.match(loadBlock, /userInput\.value\s*=\s*searchQuery/);
-  assert.doesNotMatch(
-    loadBlock,
-    /sendMessage\s*\(/,
-    "Must not auto-send ?q= query parameter",
+    "apps/web/src/fsd/features/platform/model/script.js",
+    "apps/web/src/fsd/features/dashboard/model/dashboard.js",
+  ];
+
+  for (const relPath of removedLegacyFiles) {
+    assert.equal(
+      fileExists(relPath),
+      false,
+      `Legacy file must remain deleted: ${relPath}`,
+    );
+  }
+
+  const webSrcFiles = walkFiles(path.join(repoRoot, "apps/web/src"));
+  assert.ok(webSrcFiles.length > 0, "Expected source files under apps/web/src");
+
+  const innerHtmlHits = [];
+  for (const filePath of webSrcFiles) {
+    const content = fs.readFileSync(filePath, "utf8");
+    if (/\.innerHTML\b/.test(content)) {
+      innerHtmlHits.push(path.relative(repoRoot, filePath));
+    }
+  }
+
+  assert.deepEqual(
+    innerHtmlHits,
+    [],
+    `Found forbidden .innerHTML usage in: ${innerHtmlHits.join(", ")}`,
   );
 });
 
-test("3. script.js removes ?token= and localStorage/window.token storage and exchanges ?code= for HttpOnly cookie", () => {
+test("2. conversation-store.ts is pure Zustand state without DOM injection or token persistence", () => {
   const source = readRepoFile(
-    "apps/web/src/fsd/features/platform/model/script.js",
+    "apps/web/src/fsd/features/conversation/model/conversation-store.ts",
   );
+  assert.match(source, /useConversationStore\s*=\s*create</);
+  assert.doesNotMatch(source, /\.innerHTML\b/, "Must not use .innerHTML");
   assert.doesNotMatch(
     source,
-    /urlParams\.get\(\s*["']token["']\s*\)/,
-    "Must not read ?token= from URL",
+    /dangerouslySetInnerHTML/,
+    "Must not use dangerouslySetInnerHTML",
   );
   assert.doesNotMatch(
     source,
@@ -61,43 +73,48 @@ test("3. script.js removes ?token= and localStorage/window.token storage and exc
   );
   assert.doesNotMatch(
     source,
-    /scope\.window\.token\s*=\s*(?:tokenFromUrl|activeToken|token)\b/,
+    /window\.token\b/,
     "Must not expose token on window.token",
   );
-  assert.match(
-    source,
-    /urlParams\.get\(\s*["']code["']\s*\)/,
-    "Expected one-time ?code= parameter handling",
+});
+
+test("3. use-platform-session.ts uses HttpOnly cookie credentials without URL/localStorage tokens", () => {
+  const source = readRepoFile(
+    "apps/web/src/fsd/features/platform/model/use-platform-session.ts",
   );
   assert.match(
     source,
-    /\/auth\/exchange/,
-    "Expected /auth/exchange endpoint call",
+    /fetch\(\s*["']\/api\/users\/profile["']/,
+    "Expected /api/users/profile session fetch",
   );
   assert.match(
     source,
     /credentials:\s*["']include["']/,
-    "Expected credentials: include for HttpOnly cookie exchange",
+    "Expected credentials: include for HttpOnly cookie auth",
+  );
+  assert.match(
+    source,
+    /cache:\s*["']no-store["']/,
+    "Expected cache: no-store for session fetch",
+  );
+  assert.doesNotMatch(
+    source,
+    /urlParams\.get\(\s*["']token["']\s*\)/,
+    "Must not read ?token= from URL",
+  );
+  assert.doesNotMatch(
+    source,
+    /localStorage\b/,
+    "Must not read or write localStorage for session state",
+  );
+  assert.doesNotMatch(
+    source,
+    /window\.token\b/,
+    "Must not expose token on window.token",
   );
 });
 
-test("4. dashboard.js logout clears authToken/user, calls /api/auth/logout, and redirects to /", () => {
-  const source = readRepoFile(
-    "apps/web/src/fsd/features/dashboard/model/dashboard.js",
-  );
-  const logoutBlockMatch = source.match(
-    /dropdownLogoutBtn[\s\S]*?scope\.window\.location\.href\s*=\s*["'][^"']+["'];[\s\S]*?\}\);/,
-  );
-  assert.ok(logoutBlockMatch, "Expected dropdownLogoutBtn handler");
-  const logoutBlock = logoutBlockMatch[0];
-  assert.match(logoutBlock, /\/api\/auth\/logout/);
-  assert.match(logoutBlock, /["']authToken["']/);
-  assert.match(logoutBlock, /["']user["']/);
-  assert.match(logoutBlock, /scope\.window\.location\.href\s*=\s*["']\/["']/);
-  assert.doesNotMatch(logoutBlock, /index\.html/);
-});
-
-test("5. /admin enforces server-side role verification in proxy and Server Component", async () => {
+test("4. /admin enforces server-side role verification in proxy and Server Component", async () => {
   const middlewareSource = readRepoFile("apps/web/proxy.ts");
   assert.match(middlewareSource, /verifyAdminSession/);
   assert.match(middlewareSource, /matcher:\s*\[\s*["']\/admin\/:path\*["']\s*\]/);

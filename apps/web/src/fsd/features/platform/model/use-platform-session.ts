@@ -1,9 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { createLogger } from "@/shared/lib/logger";
-
-const logger = createLogger("platform-session");
+import { useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 export interface PlatformUserState {
   id: number;
@@ -14,61 +12,41 @@ export interface PlatformUserState {
   unreadNotifications: number;
 }
 
+const PLATFORM_SESSION_KEY = ["platform", "session"] as const;
+
+async function fetchPlatformSession(): Promise<PlatformUserState | null> {
+  const res = await fetch("/api/users/profile", {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as Partial<PlatformUserState>;
+  if (typeof data.id !== "number" || typeof data.email !== "string") {
+    return null;
+  }
+  return {
+    id: data.id,
+    email: data.email,
+    username: data.username,
+    role: data.role,
+    balance: typeof data.balance === "number" ? data.balance : 0,
+    unreadNotifications:
+      typeof data.unreadNotifications === "number" ? data.unreadNotifications : 0,
+  };
+}
+
 export function usePlatformSession(pollIntervalMs = 60_000) {
-  const [user, setUser] = useState<PlatformUserState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: user = null, isLoading: loading } = useQuery({
+    queryKey: PLATFORM_SESSION_KEY,
+    queryFn: fetchPlatformSession,
+    refetchInterval: pollIntervalMs > 0 ? pollIntervalMs : false,
+    refetchIntervalInBackground: false,
+  });
 
   const refresh = useCallback(async () => {
-    try {
-      const res = await fetch("/api/users/profile", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        setUser(null);
-        return;
-      }
-      const data = (await res.json()) as Partial<PlatformUserState>;
-      if (typeof data.id === "number" && typeof data.email === "string") {
-        setUser({
-          id: data.id,
-          email: data.email,
-          username: data.username,
-          role: data.role,
-          balance: typeof data.balance === "number" ? data.balance : 0,
-          unreadNotifications:
-            typeof data.unreadNotifications === "number" ? data.unreadNotifications : 0,
-        });
-      }
-    } catch (error) {
-      logger.warn("Failed to refresh platform session", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) void refresh();
-    });
-    if (pollIntervalMs <= 0) {
-      return () => {
-        cancelled = true;
-      };
-    }
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void refresh();
-      }
-    }, pollIntervalMs);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [refresh, pollIntervalMs]);
+    await queryClient.invalidateQueries({ queryKey: PLATFORM_SESSION_KEY });
+  }, [queryClient]);
 
   return { user, loading, refresh };
 }

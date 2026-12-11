@@ -15,8 +15,7 @@ export class AuthSession {
   @PrimaryColumn({ type: "varchar", length: 64 }) id!: string;
   @Column() userId!: number;
   @Column({ type: "varchar", length: 64, nullable: true }) deviceId!:
-    | string
-    | null;
+    string | null;
   @ManyToOne(() => User, { onDelete: "CASCADE" })
   @JoinColumn({ name: "userId" })
   user!: User;

@@ -1,8 +1,43 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { createHash } from "crypto";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, FindOptionsWhere } from "typeorm";
 import { AuditLog } from "./entities/audit-log.entity";
 import { AuditLogQueryDto } from "./dto/audit-log-query.dto";
+import {
+  SiemExportService,
+  SiemExportTarget,
+  SiemExportResult,
+} from "./siem-export.service";
+
+export const AUDIT_GENESIS_HASH = "0".repeat(64);
+
+export function computeAuditEntryHash(entry: {
+  prevHash: string;
+  orgId?: string | null;
+  sequenceNumber: number;
+  actorId?: number | null;
+  userId?: number | null;
+  action: string;
+  resource: string;
+  resourceId?: string | null;
+  status: string;
+  newValues?: Record<string, any> | null;
+}): string {
+  const canonical = JSON.stringify({
+    prevHash: entry.prevHash,
+    orgId: entry.orgId ?? null,
+    sequenceNumber: entry.sequenceNumber,
+    actorId: entry.actorId ?? null,
+    userId: entry.userId ?? null,
+    action: entry.action,
+    resource: entry.resource,
+    resourceId: entry.resourceId ?? null,
+    status: entry.status,
+    newValues: entry.newValues ?? null,
+  });
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
+}
 
 @Injectable()
 export class AuditService {
@@ -11,17 +46,52 @@ export class AuditService {
   constructor(
     @InjectRepository(AuditLog)
     private readonly auditRepository: Repository<AuditLog>,
+    @Optional()
+    private readonly siemExportService?: SiemExportService,
   ) {}
 
   /**
-   * Safely records an audit log entry.
+   * Append-only, hash-chained audit log recording.
    * Catches errors internally to prevent failing the primary user operation.
    */
   async record(entry: Partial<AuditLog>): Promise<AuditLog | null> {
     try {
+      const orgId = entry.orgId ?? null;
+      let prevHash = AUDIT_GENESIS_HASH;
+      let sequenceNumber = 1;
+
+      if (orgId && typeof this.auditRepository.findOne === "function") {
+        const latest = await this.auditRepository.findOne({
+          where: { orgId },
+          order: { sequenceNumber: "DESC" },
+        });
+        if (latest) {
+          prevHash = latest.entryHash || AUDIT_GENESIS_HASH;
+          sequenceNumber = Number(latest.sequenceNumber || 0) + 1;
+        }
+      }
+
+      const status = entry.status ?? "SUCCESS";
+      const entryHash = computeAuditEntryHash({
+        prevHash,
+        orgId,
+        sequenceNumber,
+        actorId: entry.actorId ?? null,
+        userId: entry.userId ?? null,
+        action: entry.action ?? "UNKNOWN",
+        resource: entry.resource ?? "unknown",
+        resourceId: entry.resourceId ?? null,
+        status,
+        newValues: entry.newValues ?? null,
+      });
+
       const log = this.auditRepository.create({
-        status: "SUCCESS",
+        status,
         ...entry,
+        orgId,
+        sequenceNumber,
+        prevHash,
+        entryHash,
       });
       return await this.auditRepository.save(log);
     } catch (err: any) {
@@ -31,6 +101,77 @@ export class AuditService {
       );
       return null;
     }
+  }
+
+  /**
+   * Verifies the cryptographic hash chain for an organization's audit logs.
+   * Detects any tampering, modification, or deletion of historical entries.
+   */
+  async verifyChain(orgId: string): Promise<{
+    valid: boolean;
+    checkedCount: number;
+    brokenAtSequence?: number;
+  }> {
+    const entries = await this.auditRepository.find({
+      where: { orgId },
+      order: { sequenceNumber: "ASC" },
+    });
+
+    let expectedPrevHash = AUDIT_GENESIS_HASH;
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      const expectedSeq = i + 1;
+      if (Number(entry.sequenceNumber) !== expectedSeq) {
+        return {
+          valid: false,
+          checkedCount: i + 1,
+          brokenAtSequence: expectedSeq,
+        };
+      }
+      if (entry.prevHash !== expectedPrevHash) {
+        return {
+          valid: false,
+          checkedCount: i + 1,
+          brokenAtSequence: expectedSeq,
+        };
+      }
+      const recomputed = computeAuditEntryHash({
+        prevHash: entry.prevHash,
+        orgId: entry.orgId,
+        sequenceNumber: expectedSeq,
+        actorId: entry.actorId,
+        userId: entry.userId,
+        action: entry.action,
+        resource: entry.resource,
+        resourceId: entry.resourceId,
+        status: entry.status,
+        newValues: entry.newValues,
+      });
+      if (entry.entryHash !== recomputed) {
+        return {
+          valid: false,
+          checkedCount: i + 1,
+          brokenAtSequence: expectedSeq,
+        };
+      }
+      expectedPrevHash = entry.entryHash;
+    }
+
+    return { valid: true, checkedCount: entries.length };
+  }
+
+  async exportToSiem(
+    orgId: string,
+    target: SiemExportTarget,
+  ): Promise<SiemExportResult> {
+    if (!this.siemExportService) {
+      throw new Error("SiemExportService is not configured");
+    }
+    const entries = await this.auditRepository.find({
+      where: { orgId },
+      order: { sequenceNumber: "ASC" },
+    });
+    return this.siemExportService.exportBatch(entries, target);
   }
 
   /**

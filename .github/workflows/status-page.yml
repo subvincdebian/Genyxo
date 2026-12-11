@@ -1,0 +1,73 @@
+name: Public Status Page (status.genyxo.com)
+
+on:
+  schedule:
+    # Runs every 15 minutes (100% free on public repos, 0 Vercel usage)
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "status-page"
+  cancel-in-progress: false
+
+jobs:
+  probe-and-publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: apps/synthetics/go.mod
+
+      - name: Run synthetics unit tests
+        working-directory: apps/synthetics
+        run: go test ./...
+
+      - name: Restore previous 90-day status history
+        run: |
+          mkdir -p apps/status-page/data
+          if curl -fsSL --max-time 10 "https://status.genyxo.com/data/status.json" -o /tmp/prev-status.json; then
+            if python3 -c "import json; json.load(open('/tmp/prev-status.json'))" 2>/dev/null; then
+              mv /tmp/prev-status.json apps/status-page/data/status.json
+              echo "Restored existing 90-day history from status.genyxo.com"
+            fi
+          fi
+
+      - name: Execute synthetic probes and update 90-day snapshot
+        working-directory: apps/synthetics
+        env:
+          SYNTHETIC_REGION: ${{ vars.SYNTHETIC_REGION || 'eu-central-1' }}
+          GATEWAY_BASE_URL: ${{ secrets.SYNTHETIC_GATEWAY_BASE_URL }}
+          BACKEND_BASE_URL: ${{ secrets.SYNTHETIC_BACKEND_BASE_URL }}
+          SYNTHETIC_API_KEY: ${{ secrets.SYNTHETIC_API_KEY }}
+          SYNTHETIC_MODELS: ${{ vars.SYNTHETIC_MODELS || 'gpt-4o-mini,claude-3-5-sonnet,gemini-2.0-flash' }}
+        run: |
+          if [ -z "$GATEWAY_BASE_URL" ] || [ -z "$BACKEND_BASE_URL" ]; then
+            echo "SYNTHETIC_GATEWAY_BASE_URL / SYNTHETIC_BACKEND_BASE_URL not configured yet; publishing seed snapshot."
+            exit 0
+          fi
+          go run ./cmd/synthetics -once -status-file ../status-page/data/status.json
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static status page artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/status-page
+
+      - name: Deploy to GitHub Pages (status.genyxo.com)
+        id: deployment
+        uses: actions/deploy-pages@v4

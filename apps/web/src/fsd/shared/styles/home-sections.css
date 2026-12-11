@@ -125,8 +125,8 @@ html.gx-lite .gx-cmp-card { box-shadow: 0 16px 40px #0000004d, inset 0 1px 0 #ff
 html.gx-lite .gx-free-chip { box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .gx-cmp-card, .gx-free-plane { transition: none !important; }
-  .gx-cmp-card { opacity: 1; transform: none !important; }
+  .gx-cmp-card, .gx-free-plane { transition: none; }
+  .gx-cmp-card { opacity: 1; transform: none; }
   .gx-free-plane { opacity: 1; }
-  .gx-free-track, .gx-cmp-beam i, .gx-cmp-caret, .gx-cmp-dots i, .gx-cmp-thought.is-live { animation: none !important; }
+  .gx-free-track, .gx-cmp-beam i, .gx-cmp-caret, .gx-cmp-dots i, .gx-cmp-thought.is-live { animation: none; }
 }

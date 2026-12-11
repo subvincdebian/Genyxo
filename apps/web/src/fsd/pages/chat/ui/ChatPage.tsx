@@ -1,8 +1,10 @@
 "use client";
+
 import type { ReactNode } from "react";
-import { useController } from "@/shared/lib/use-controller";
+import { useChatActions } from "@/features/conversation/model/use-chat-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import {
+  ArtifactSandbox,
   ChatApp,
   ChatLangModal,
   ChatSeoContent,
@@ -12,14 +14,24 @@ import {
   ChatCustomModal,
   ChatImageEditorModal,
 } from "@/widgets/chat";
-const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
-export function ChatPage({ workspace = false, isChatRoute = true, children }: { workspace?: boolean; isChatRoute?: boolean; children?: ReactNode }) {
+
+export function ChatPage({
+  workspace = false,
+  isChatRoute = true,
+  children,
+}: {
+  workspace?: boolean;
+  isChatRoute?: boolean;
+  children?: ReactNode;
+}) {
   useLocalizedMetadata("chat.meta_title", "chat.meta_description");
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = useChatActions();
   return (
     <>
-      <ChatApp dispatch={dispatch} ready={ready} workspace={workspace} isChatRoute={isChatRoute}>{children}</ChatApp>
+      <ChatApp dispatch={dispatch} ready={ready} workspace={workspace} isChatRoute={isChatRoute}>
+        {children}
+      </ChatApp>
+      <ArtifactSandbox />
       <ChatLangModal dispatch={dispatch} ready={ready} />
       {!workspace && <ChatSeoContent dispatch={dispatch} ready={ready} />}
       {!workspace && <ChatSearchChatsModal dispatch={dispatch} ready={ready} />}

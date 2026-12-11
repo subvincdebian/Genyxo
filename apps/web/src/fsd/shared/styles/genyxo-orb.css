@@ -27,7 +27,7 @@
 @keyframes gx-orb-logo { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3%; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gx-orb *, .gx-orb { animation: none !important; transition: none !important; }
+  .gx-orb *, .gx-orb { animation: none; transition: none; }
 }
 
 /* WebGL sphere: when it runs, it replaces the CSS layers below it. */

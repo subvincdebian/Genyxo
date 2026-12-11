@@ -7,12 +7,7 @@
  * so only the earlier, free Gemini models use the Gemini API key.
  */
 export type ChatProvider =
-  | "gemini"
-  | "openrouter"
-  | "groq"
-  | "cloudflare"
-  | "nvidia"
-  | "mistral";
+  "gemini" | "openrouter" | "groq" | "cloudflare" | "nvidia" | "mistral";
 
 export function providerOf(model: string): ChatProvider {
   if (model.startsWith("google/gemini-4")) return "openrouter";

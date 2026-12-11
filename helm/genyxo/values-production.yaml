@@ -184,3 +184,21 @@ config:
   OTEL_ENABLED: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.monitoring.svc.cluster.local:4318/v1/traces"
   OTEL_SERVICE_NAME: "genyxo-backend-prod"
+
+runtimeClasses:
+  create: true
+
+sandbox:
+  runtimeClassName: kata-fc
+  driver: firecracker
+  snapshotPoolSize: 4
+  volumeQuotaBytes: 52428800
+
+browser:
+  runtimeClassName: gvisor
+  sessionTtlMs: 600000
+  idleMs: 300000
+  egressProxy:
+    replicaCount: 2
+    port: 3128
+    healthPort: 3129

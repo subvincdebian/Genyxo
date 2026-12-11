@@ -1,0 +1,55 @@
+{
+  "name": "@genyxo/sdk",
+  "version": "0.1.0",
+  "description": "Official zero-dependency TypeScript SDK for the Genyxo /v1/messages AI Gateway API",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/subvincdebian/Genyxo.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/subvincdebian/Genyxo/tree/main/packages/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/subvincdebian/Genyxo/issues"
+  },
+  "keywords": [
+    "genyxo",
+    "ai",
+    "sdk",
+    "gateway",
+    "streaming",
+    "typescript"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/client.test.js",
+    "check": "pnpm run typecheck && pnpm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "typescript": "^5.7.3"
+  }
+}

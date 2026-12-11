@@ -8,14 +8,12 @@ import {
 import { ModuleRef } from "@nestjs/core";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Brackets, In, Repository } from "typeorm";
-import pdfParse from "pdf-parse";
 import { ChatProject } from "../project.entity";
 import { ChatService } from "../chat.service";
 import { WebSearchService } from "../web/web-search.service";
-import { extractDocxText } from "../workspace/project-files";
-import { htmlToText } from "../../common/html-text";
 import { IntegrationsService } from "../../integrations/integrations.service";
 import { IntegrationToolsService } from "../../integrations/integration-tools.service";
+import { TemporalService } from "../../temporal/temporal.service";
 import { terms } from "../fact-check/documents";
 import { chunkPages, fullTextQuery } from "./chunking";
 import {
@@ -91,36 +89,10 @@ function isPrivateHost(hostname: string): boolean {
 const labelFor = (title: string, page: number | null) =>
   page ? `${title}, p. ${page}` : title;
 
-/** Pages of a PDF, in order, using pdf-parse's per-page callback. */
-async function pdfPages(buffer: Buffer) {
-  const pages: string[] = [];
-  await pdfParse(buffer, {
-    pagerender: async (page: any) => {
-      const content = await page.getTextContent({
-        normalizeWhitespace: false,
-        disableCombineTextItems: false,
-      });
-      let lastY: number | undefined;
-      let text = "";
-      for (const item of content.items as {
-        str: string;
-        transform: number[];
-      }[]) {
-        const y = item.transform?.[5];
-        text += lastY === undefined || y === lastY ? item.str : `\n${item.str}`;
-        lastY = y;
-      }
-      pages.push(text);
-      return text;
-    },
-  });
-  return pages;
-}
-
 /**
  * A project's knowledge base: files, web pages, Google Drive files and Notion
  * pages, cut into page-aware passages and searched with MySQL full-text
- * search. Every model gets the best passages with links to cite.
+ * search. Binary file parsing (PDF/DOCX/OCR) is offloaded to Temporal workers.
  */
 @Injectable()
 export class KnowledgeService {
@@ -138,6 +110,7 @@ export class KnowledgeService {
     // Query expansion uses the chat's models, looked up when first needed
     // because ChatService also depends on this service.
     @Optional() private moduleRef?: ModuleRef,
+    @Optional() private temporal?: TemporalService,
   ) {}
 
   private async requireProject(userId: number, projectId: number) {
@@ -212,12 +185,36 @@ export class KnowledgeService {
     const buffer = Buffer.from(file.data, "base64");
     if (buffer.length > MAX_FILE_BYTES)
       throw new BadRequestException("Files up to 20 MB can be added");
-    return this.ingest(userId, projectId, "file", async () => ({
-      ...(await this.extractFile(name, file.mime_type, buffer)),
+    await this.requireProject(userId, projectId);
+    if (
+      (await this.sources.count({ where: { userId, projectId } })) >=
+      MAX_SOURCES
+    )
+      throw new BadRequestException(
+        `A project holds up to ${MAX_SOURCES} sources`,
+      );
+    const source = await this.sources.save(
+      this.sources.create({
+        userId,
+        projectId,
+        kind: "file",
+        title: name,
+        mimeType: file.mime_type,
+        size: buffer.length,
+        status: "processing",
+      }),
+    );
+    await this.temporal?.startDocumentIngestion({
+      sourceId: source.id,
+      userId,
+      projectId,
+      kind: "file",
       title: name,
       mimeType: file.mime_type,
-      size: buffer.length,
-    }));
+      fileBase64: file.data,
+      maxCharacters: MAX_CHARACTERS,
+    });
+    return this.serialize(source);
   }
 
   async addUrl(userId: number, projectId: number, rawUrl: string) {
@@ -422,34 +419,60 @@ export class KnowledgeService {
     return this.serialize(await this.requireSource(userId, source.id));
   }
 
-  private async extractFile(
-    name: string,
-    mimeType: string,
-    buffer: Buffer,
-  ): Promise<Extracted> {
-    const lower = name.toLowerCase();
-    if (mimeType === "application/pdf" || lower.endsWith(".pdf"))
-      return { title: name, pages: await pdfPages(buffer), paged: true };
-    if (lower.endsWith(".docx") || mimeType.includes("wordprocessingml"))
-      return {
-        title: name,
-        pages: [extractDocxText(buffer, MAX_CHARACTERS)],
-        paged: false,
-      };
-    if (/\.(html?|xhtml)$/.test(lower) || mimeType === "text/html")
-      return {
-        title: name,
-        pages: [htmlToText(buffer.toString("utf8"))],
-        paged: false,
-      };
-    if (
-      mimeType.startsWith("text/") ||
-      /\.(md|markdown|txt|csv|tsv|json|xml|ya?ml|log|rtf)$/.test(lower) ||
-      /json|xml|csv/.test(mimeType)
-    )
-      return { title: name, pages: [buffer.toString("utf8")], paged: false };
-    throw new BadRequestException(
-      "Add PDF, Word (.docx), text, Markdown, CSV, JSON or HTML files",
+  async persistIngestedChunks(input: {
+    sourceId: number;
+    userId: number;
+    projectId: number;
+    title: string;
+    mimeType: string | null;
+    size: number;
+    pages: number;
+    characters: number;
+    chunks: {
+      ordinal: number;
+      page: number | null;
+      heading: string | null;
+      text: string;
+    }[];
+  }) {
+    await this.chunks.manager.transaction(async (manager) => {
+      await manager.delete(KnowledgeChunk, { sourceId: input.sourceId });
+      for (let start = 0; start < input.chunks.length; start += 200) {
+        await manager.insert(
+          KnowledgeChunk,
+          input.chunks.slice(start, start + 200).map((passage) => ({
+            sourceId: input.sourceId,
+            userId: input.userId,
+            projectId: input.projectId,
+            ordinal: passage.ordinal,
+            page: passage.page,
+            heading: passage.heading,
+            text: passage.text,
+          })),
+        );
+      }
+      await manager.update(
+        KnowledgeSource,
+        { id: input.sourceId },
+        {
+          title: input.title.slice(0, 255) || "Untitled",
+          mimeType: input.mimeType,
+          size: input.size,
+          status: "ready",
+          error: null,
+          pages: input.pages,
+          chunks: input.chunks.length,
+          characters: input.characters,
+          syncedAt: new Date(),
+        },
+      );
+    });
+  }
+
+  async markSourceFailed(sourceId: number, error: string) {
+    await this.sources.update(
+      { id: sourceId },
+      { status: "failed", error: error.slice(0, 500) },
     );
   }
 
@@ -497,16 +520,9 @@ export class KnowledgeService {
     }
     if (Number(meta.size) > MAX_FILE_BYTES)
       throw new BadRequestException("Drive files up to 20 MB can be added");
-    // Binary files (PDF, Word) are downloaded with the same sign-in.
-    const response = await fetch(`${DRIVE}/files/${id}?alt=media`, {
-      headers: { Authorization: `Bearer ${ctx.token}` },
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok)
-      throw new BadRequestException(`Google Drive answered ${response.status}`);
-    const buffer = Buffer.from(await response.arrayBuffer());
-    const extracted = await this.extractFile(meta.name, meta.mimeType, buffer);
-    return { ...extracted, ...base, size: buffer.length };
+    throw new BadRequestException(
+      "Binary Drive files (PDF/DOCX) must be ingested via DocumentIngestionWorkflow",
+    );
   }
 
   private async extractNotion(

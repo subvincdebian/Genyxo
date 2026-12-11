@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-11T19:00:00Z",
+  "region": "eu-central-1",
+  "overallStatus": "operational",
+  "sla": {
+    "targetPercent": 99.95,
+    "uptime24hPercent": 100,
+    "uptime30dPercent": 100,
+    "uptime90dPercent": 100,
+    "totalChecks90d": 0
+  },
+  "components": [
+    {
+      "id": "messages_sync",
+      "name": "AI Gateway — Sync API (/v1/messages)",
+      "group": "Core AI Inference",
+      "status": "operational",
+      "uptime90d": 100,
+      "lastLatencyMs": 0,
+      "history": []
+    },
+    {
+      "id": "messages_sse",
+      "name": "AI Gateway — SSE Streaming",
+      "group": "Core AI Inference",
+      "status": "operational",
+      "uptime90d": 100,
+      "lastLatencyMs": 0,
+      "history": []
+    },
+    {
+      "id": "oauth_login",
+      "name": "Authentication & OAuth/OIDC",
+      "group": "Platform Services",
+      "status": "operational",
+      "uptime90d": 100,
+      "lastLatencyMs": 0,
+      "history": []
+    },
+    {
+      "id": "billing_health",
+      "name": "Billing & Entitlements API",
+      "group": "Platform Services",
+      "status": "operational",
+      "uptime90d": 100,
+      "lastLatencyMs": 0,
+      "history": []
+    }
+  ],
+  "models": [],
+  "incidents": []
+}

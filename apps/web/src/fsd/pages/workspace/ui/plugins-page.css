@@ -109,5 +109,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pl-section { animation: none; }
-  .pl-row-action, .pl-tile-lg, .pl-section-title button .gi { transition: none !important; }
+  .pl-row-action, .pl-tile-lg, .pl-section-title button .gi { transition: none; }
 }

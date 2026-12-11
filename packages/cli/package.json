@@ -1,0 +1,50 @@
+{
+  "name": "@genyxo/cli",
+  "version": "0.1.0",
+  "description": "Official CLI for Genyxo AI Gateway (/v1/messages)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/subvincdebian/Genyxo.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/subvincdebian/Genyxo/tree/main/packages/cli#readme",
+  "bugs": {
+    "url": "https://github.com/subvincdebian/Genyxo/issues"
+  },
+  "keywords": [
+    "genyxo",
+    "ai",
+    "cli",
+    "gateway",
+    "terminal"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "genyxo": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/cli.test.js",
+    "check": "pnpm run typecheck && pnpm run test"
+  },
+  "dependencies": {
+    "@genyxo/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "typescript": "^5.7.3"
+  }
+}

@@ -575,11 +575,11 @@ li[data-verdict="pending"] .gx-fc-row-claim { color: var(--gx-ai-muted); }
   .gx-fc-list li,
   .gx-fc-row-icon svg,
   .gx-fc-dot,
-  mark.gx-claim.is-flash { animation: none !important; }
+  mark.gx-claim.is-flash { animation: none; }
   .gx-ai-preview,
   .gx-fc-body,
   .model-auto-prefs::before,
-  .gx-fc-ring-value { transition: none !important; }
+  .gx-fc-ring-value { transition: none; }
 }
 
 /* ——— "Ask your chats" in chat search ——— */
@@ -669,7 +669,7 @@ li[data-verdict="pending"] .gx-fc-row-claim { color: var(--gx-ai-muted); }
 .gx-ask-shimmer i:nth-child(2) { width: 85%; }
 .gx-ask-shimmer i:nth-child(3) { width: 60%; }
 @media (prefers-reduced-motion: reduce) {
-  .gx-ask, .gx-ask-shimmer i { animation: none !important; }
+  .gx-ask, .gx-ask-shimmer i { animation: none; }
 }
 
 /* ——— Knowledge citations in answers ——— */
@@ -794,7 +794,7 @@ li[data-verdict="pending"] .gx-fc-row-claim { color: var(--gx-ai-muted); }
 .gx-kb-hits strong { font-size: 12.5px; }
 .gx-kb-hits p { margin: 3px 0 0; font-size: 12.5px; color: var(--gx-ai-muted); line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
-  .gx-kb-row, .gx-kb-row[data-status="processing"] .gx-kb-copy small, .gx-kb-spinner { animation: none !important; }
+  .gx-kb-row, .gx-kb-row[data-status="processing"] .gx-kb-copy small, .gx-kb-spinner { animation: none; }
 }
 
 /* ——— Python runs ——— */
@@ -916,7 +916,7 @@ li[data-verdict="pending"] .gx-fc-row-claim { color: var(--gx-ai-muted); }
 }
 .gx-run-lightbox img { max-width: min(1100px, 100%); max-height: 82vh; border-radius: 12px; background: #fff; }
 .gx-run-lightbox a { color: #fff; font-size: 13px; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .gx-run, .gx-run-lightbox { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-run, .gx-run-lightbox { animation: none; } }
 /* The answer's image styles (frame, shadow, rounding) must not wrap a chart. */
 #chatBox .gx-run .gx-run-chart img {
   width: 100%;
@@ -1022,8 +1022,8 @@ li[data-verdict="pending"] .gx-fc-row-claim { color: var(--gx-ai-muted); }
 .gx-plan-copy small { font-size: 12px; color: var(--gx-ai-muted); }
 .gx-plan li[data-status="blocked"] .gx-plan-copy small { color: var(--gx-ai-warn); }
 @media (prefers-reduced-motion: reduce) {
-  .gx-plan, .gx-plan li, .gx-plan-spin { animation: none !important; }
-  .gx-plan-body, .gx-plan-bar i, .gx-plan-chevron { transition: none !important; }
+  .gx-plan, .gx-plan li, .gx-plan-spin { animation: none; }
+  .gx-plan-body, .gx-plan-bar i, .gx-plan-chevron { transition: none; }
 }
 
 /* Neutral marks everywhere: no coloured tiles or badges. */

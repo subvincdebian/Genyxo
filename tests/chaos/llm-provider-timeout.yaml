@@ -1,0 +1,23 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: llm-provider-timeout
+  namespace: genyxo
+  labels:
+    chaos.genyxo.io/scenario: llm-provider-timeout
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+      - genyxo
+    labelSelectors:
+      app.kubernetes.io/component: backend
+  delay:
+    latency: "35000ms"
+    jitter: "2000ms"
+  direction: to
+  externalTargets:
+    - "api.openai.com"
+    - "api.anthropic.com"
+  duration: "3m"

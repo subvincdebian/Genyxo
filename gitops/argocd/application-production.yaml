@@ -46,3 +46,7 @@ spec:
       kind: Deployment
       jsonPointers:
         - /spec/replicas
+    - group: argoproj.io
+      kind: Rollout
+      jsonPointers:
+        - /spec/replicas

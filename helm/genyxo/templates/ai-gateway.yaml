@@ -1,0 +1,71 @@
+{{- if and .Values.aiGateway (.Values.aiGateway.enabled | default false) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "genyxo.fullname" . }}-ai-gateway
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-gateway
+spec:
+  replicas: {{ default 2 .Values.aiGateway.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-ai-gateway
+      app.kubernetes.io/component: ai-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "genyxo.name" . }}-ai-gateway
+        app.kubernetes.io/component: ai-gateway
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: ai-gateway
+          image: "{{ default "ghcr.io/genyxo/ai-gateway" .Values.aiGateway.image.repository }}:{{ default "latest" .Values.aiGateway.image.tag }}"
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            - name: PORT
+              value: "8081"
+            - name: GOMEMLIMIT
+              value: "450MiB"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "128Mi"
+            limits:
+              cpu: "2000m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "genyxo.fullname" . }}-ai-gateway-svc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-gateway
+spec:
+  selector:
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-ai-gateway
+    app.kubernetes.io/component: ai-gateway
+  ports:
+    - name: http
+      port: {{ default 8081 .Values.aiGateway.service.port }}
+      targetPort: 8081
+{{- end }}

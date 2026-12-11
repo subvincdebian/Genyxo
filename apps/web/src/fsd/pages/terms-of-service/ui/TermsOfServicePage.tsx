@@ -1,5 +1,5 @@
 "use client";
-import { useController } from "@/shared/lib/use-controller";
+import { usePlatformActions } from "@/shared/lib/use-platform-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import {
   TermsOfServiceToastContainer,
@@ -9,11 +9,9 @@ import {
   TermsOfServicePrivacyLayout,
   TermsOfServiceFooter,
 } from "@/widgets/terms-of-service";
-const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
 export function TermsOfServicePage() {
   useLocalizedMetadata(undefined, undefined);
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = usePlatformActions();
   return (
     <>
       <TermsOfServiceToastContainer dispatch={dispatch} ready={ready} />

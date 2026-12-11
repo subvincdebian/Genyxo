@@ -81,8 +81,12 @@ for (const environment of [
         false,
       );
       assert.match(
-        resource(result.stdout, "Deployment", "genyxo-backend"),
+        resource(result.stdout, "Rollout", "genyxo-backend"),
         /secretRef:\n\s+name: provisioned-secret/,
+      );
+      assert.match(
+        resource(result.stdout, "AnalysisTemplate", "genyxo-slo-burn-rate"),
+        /result\[0\] <= 0\.01/,
       );
       const job = resource(result.stdout, "Job", "genyxo-db-migration");
       const config = resource(
@@ -220,5 +224,56 @@ helmTest(
       resource(result.stdout, "Job", "genyxo-db-migration"),
       /secretRef:\n\s+name: genyxo-migration-secrets/,
     );
+  },
+);
+
+helmTest(
+  "production sandbox and browser enforce RuntimeClass, egress proxy, and zero direct egress NetworkPolicies",
+  () => {
+    const result = render([
+      "-f",
+      "helm/genyxo/values-production.yaml",
+      "--set",
+      "secrets.existingSecret=provisioned-secret",
+      "--set",
+      "sandbox.enabled=true",
+      "--set",
+      "browser.enabled=true",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+
+    // RuntimeClasses for gVisor and Kata Firecracker
+    const gvisorRc = resource(result.stdout, "RuntimeClass", "gvisor");
+    const kataRc = resource(result.stdout, "RuntimeClass", "kata-fc");
+    assert.ok(gvisorRc, "gvisor RuntimeClass missing");
+    assert.ok(kataRc, "kata-fc RuntimeClass missing");
+    assert.match(gvisorRc, /handler: runsc/);
+    assert.match(kataRc, /handler: kata-fc/);
+
+    // Sandbox uses kata-fc + Firecracker driver + zero egress NetworkPolicy
+    const sandboxDeploy = resource(result.stdout, "Deployment", "genyxo-sandbox");
+    assert.ok(sandboxDeploy);
+    assert.match(sandboxDeploy, /runtimeClassName: kata-fc/);
+    assert.match(sandboxDeploy, /name: SANDBOX_DRIVER\n\s+value: "firecracker"/);
+
+    const sandboxNetPol = resource(result.stdout, "NetworkPolicy", "genyxo-allow-sandbox");
+    assert.ok(sandboxNetPol);
+    assert.match(sandboxNetPol, /egress: \[\]/);
+
+    // Browser uses gvisor + mandatory external egress proxy + no direct 0.0.0.0/0 egress
+    const browserDeploy = resource(result.stdout, "Deployment", "genyxo-browser");
+    assert.ok(browserDeploy);
+    assert.match(browserDeploy, /runtimeClassName: gvisor/);
+    assert.match(browserDeploy, /name: EGRESS_PROXY_REQUIRED\n\s+value: "true"/);
+    assert.match(browserDeploy, /genyxo-browser-egress-svc:3128/);
+
+    const egressDeploy = resource(result.stdout, "Deployment", "genyxo-browser-egress");
+    assert.ok(egressDeploy);
+    assert.match(egressDeploy, /egress-proxy-server\.mjs/);
+
+    const browserNetPol = resource(result.stdout, "NetworkPolicy", "genyxo-allow-browser");
+    assert.ok(browserNetPol);
+    assert.doesNotMatch(browserNetPol, /0\.0\.0\.0\/0/);
+    assert.match(browserNetPol, /genyxo-browser-egress/);
   },
 );

@@ -1,5 +1,5 @@
 "use client";
-import { useController } from "@/shared/lib/use-controller";
+import { usePlatformActions } from "@/shared/lib/use-platform-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import { HomeScrollExperience } from "../model/home-scroll-experience";
 import {
@@ -19,18 +19,9 @@ import {
   HomeAiModelModal,
   HomeCategoryModal,
 } from "@/widgets/home";
-// The legacy page controller (modals, account, credit packs, live updates)
-// starts once the browser is idle so it never competes with the first paint
-// and the first scroll.
-const whenIdle = () => new Promise<void>((resolve) => {
-  if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout: 1500 });
-  else setTimeout(resolve, 600);
-});
-const loadController = () =>
-  whenIdle().then(() => import("../model/initialize")).then((module) => module.default);
 export function HomePage() {
   useLocalizedMetadata("landing.meta_title", "landing.meta_description");
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = usePlatformActions();
   return (
     <div className="gx-home">
       <HomeScrollExperience />

@@ -5,7 +5,7 @@ import Redis from "ioredis";
 import { Server, ServerOptions } from "socket.io";
 
 export class RedisIoAdapter extends IoAdapter {
-  private readonly logger = new Logger(RedisIoAdapter.name);
+  protected readonly logger = new Logger(RedisIoAdapter.name);
   private readonly pubClient: Redis;
   private readonly subClient: Redis;
   private adapterConstructor?: ReturnType<typeof createAdapter>;

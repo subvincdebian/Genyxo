@@ -1,0 +1,22 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: redis-cluster-loss
+  namespace: genyxo
+  labels:
+    chaos.genyxo.io/scenario: redis-loss
+spec:
+  action: loss
+  mode: all
+  selector:
+    namespaces:
+      - genyxo
+    labelSelectors:
+      app.kubernetes.io/component: backend
+  loss:
+    loss: "100"
+    correlation: "100"
+  direction: to
+  externalTargets:
+    - "genyxo-prod-redis.internal"
+  duration: "2m"

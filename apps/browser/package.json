@@ -7,6 +7,7 @@
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
+    "start:egress-proxy": "node egress-proxy-server.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {

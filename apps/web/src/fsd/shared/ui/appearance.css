@@ -307,12 +307,12 @@ html[data-gx-motion="on"]::view-transition-new(*) {
 /* Settings: printing a receipt prints only the receipt. */
 @media print {
   body:has(#genyxo-receipt) * {
-    visibility: hidden !important;
+    visibility: hidden;
   }
   #genyxo-receipt,
   #genyxo-receipt * {
-    visibility: visible !important;
-    color: #000 !important;
+    visibility: visible;
+    color: #000;
   }
   #genyxo-receipt {
     position: fixed;

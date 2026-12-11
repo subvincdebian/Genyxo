@@ -53,6 +53,6 @@ html:has(.gx-auth-page), body:has(.gx-auth-page) { margin: 0; background: #0c100
 .gx-auth-page :focus-visible { outline: 2px solid #c6ecd0; outline-offset: 3px; }
 @media (max-width: 520px) { .gx-auth-top { height: 58px; padding: 11px 20px; } .gx-auth-layout { align-items: start; padding: 24px 22px 30px; } .gx-auth-card h1 { font-size: 34px; } .gx-auth-intro { margin-bottom: 19px; } }
 @media (max-height: 800px) and (min-width: 521px) { .gx-auth-layout { align-items: start; padding-top: 5px; padding-bottom: 10px; } .gx-auth-card h1 { font-size: 33px; } .gx-auth-intro { margin-bottom: 14px; } .gx-auth-divider { margin: 11px 0; } .gx-auth-card form { gap: 9px; } .gx-auth-field input { height: 42px; } .gx-auth-password button { top: 1px; } .gx-auth-submit { height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .gx-auth-page * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-auth-page * { animation: none; transition: none; } }
 .gx-auth-dev-inbox { margin-top: 6px; padding: 10px 12px; border: 1px dashed rgba(183, 232, 198, .35); border-radius: 10px; color: #b7e8c6; font-size: 12.5px; text-decoration: none; }
 .gx-auth-dev-inbox:hover { background: rgba(183, 232, 198, .06); }

@@ -34,8 +34,22 @@ function pinElement(place: MapPlace, onClick: () => void) {
   element.className = "gx-map-pin";
   element.style.setProperty("--pin", color);
   element.setAttribute("aria-label", place.name);
-  element.innerHTML = `<span class="gx-map-pin-head"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="${icon}"/></svg></span><span class="gx-map-pin-label"></span>`;
-  element.querySelector(".gx-map-pin-label")!.textContent = place.name;
+  const head = document.createElement("span");
+  head.className = "gx-map-pin-head";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute("d", icon);
+  svg.appendChild(path);
+  head.appendChild(svg);
+  const label = document.createElement("span");
+  label.className = "gx-map-pin-label";
+  label.textContent = place.name;
+  element.append(head, label);
   element.addEventListener("click", (event) => { event.stopPropagation(); onClick(); });
   return element;
 }
@@ -168,7 +182,11 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
     if (!userMarker.current) {
       const element = document.createElement("div");
       element.className = "gx-map-me";
-      element.innerHTML = '<span class="gx-map-me-halo"></span><span class="gx-map-me-dot"></span>';
+      const halo = document.createElement("span");
+      halo.className = "gx-map-me-halo";
+      const dot = document.createElement("span");
+      dot.className = "gx-map-me-dot";
+      element.append(halo, dot);
       userMarker.current = new gl.Marker({ element }).setLngLat([user.lng, user.lat]).addTo(map);
     } else userMarker.current.setLngLat([user.lng, user.lat]);
   }, [ready, user]);
@@ -202,8 +220,22 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
       element.className = "gx-map-fav";
       element.style.setProperty("--fav", savedColor(icon));
       element.setAttribute("aria-label", place.label);
-      element.innerHTML = `<span class="gx-map-fav-head"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="${SAVED_ICONS[icon]}"/></svg></span><span class="gx-map-pin-label"></span>`;
-      element.querySelector(".gx-map-pin-label")!.textContent = place.label;
+      const head = document.createElement("span");
+      head.className = "gx-map-fav-head";
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 20 20");
+      svg.setAttribute("width", "13");
+      svg.setAttribute("height", "13");
+      svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("fill", "currentColor");
+      path.setAttribute("d", SAVED_ICONS[icon]);
+      svg.appendChild(path);
+      head.appendChild(svg);
+      const label = document.createElement("span");
+      label.className = "gx-map-pin-label";
+      label.textContent = place.label;
+      element.append(head, label);
       element.addEventListener("click", (event) => { event.stopPropagation(); setOwnRoute(null); setPicked({ name: place.label, kind: icon === "star" ? place.kind || "saved" : icon, lat: place.lat, lng: place.lng, address: place.address }); });
       savedMarkers.current.set(place.id, new gl.Marker({ element, anchor: "bottom" }).setLngLat([place.lng, place.lat]).addTo(map));
     }
@@ -275,7 +307,11 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
     if (!map || !gl || !picked) return;
     const element = document.createElement("div");
     element.className = "gx-map-drop";
-    element.innerHTML = '<span class="gx-map-drop-head"></span><span class="gx-map-drop-stem"></span>';
+    const head = document.createElement("span");
+    head.className = "gx-map-drop-head";
+    const stem = document.createElement("span");
+    stem.className = "gx-map-drop-stem";
+    element.append(head, stem);
     pickMarker.current = new gl.Marker({ element, anchor: "bottom" }).setLngLat([picked.lng, picked.lat]).addTo(map);
   }, [picked]);
 

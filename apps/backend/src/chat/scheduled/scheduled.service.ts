@@ -3,8 +3,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  OnModuleDestroy,
-  OnModuleInit,
   Optional,
 } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
@@ -19,6 +17,7 @@ import { UsersService } from "../../users/users.service";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { PricingService } from "../pricing.service";
 import { ChatService } from "../chat.service";
+import { TemporalService } from "../../temporal/temporal.service";
 import {
   describeSchedule,
   isTimeZone,
@@ -52,7 +51,6 @@ type TaskData = {
 type Input = Record<string, any>;
 
 const DEFAULT_MODEL = "google/gemini-3.5-flash-lite";
-const TICK_MS = 15_000;
 /** A run that never finished (a restart mid-run) is retried after this. */
 const STALE_RUN_MS = 15 * 60_000;
 const MAX_TASKS = 50;
@@ -86,16 +84,12 @@ export function streamedTokens(chunk: string) {
 
 /**
  * Scheduled tasks ("every morning — weather, the drive to work and local
- * news"): kept as workspace records, run by a timer in the API process
- * through the normal chat pipeline, so each run is an answer in the task's
- * chat with the same tools (web, maps, memory) a typed message gets.
+ * news"): kept as workspace records and triggered durably by native Temporal
+ * Schedules (timezone-aware, deduplicated across replicas).
  */
 @Injectable()
-export class ScheduledService implements OnModuleInit, OnModuleDestroy {
+export class ScheduledService {
   private readonly logger = new Logger(ScheduledService.name);
-  private timer?: ReturnType<typeof setInterval>;
-  private readonly running = new Set<number>();
-  private ticking = false;
 
   constructor(
     @InjectRepository(WorkspaceRecord)
@@ -106,16 +100,8 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
     private readonly pricing: PricingService,
     private readonly moduleRef: ModuleRef,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly temporal?: TemporalService,
   ) {}
-
-  onModuleInit() {
-    if (process.env.NODE_ENV === "test") return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
-    this.timer.unref();
-  }
-  onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
-  }
 
   serialize(row: WorkspaceRecord) {
     const data = row.data as TaskData;
@@ -134,7 +120,7 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
       lastRunAt: data.lastRunAt || null,
       lastError: data.lastError || null,
       runs: data.runs || 0,
-      running: this.running.has(row.id),
+      running: Boolean(data.runningSince),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -311,6 +297,19 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
         data,
       }),
     );
+    await this.temporal
+      ?.upsertTaskSchedule(
+        row.id,
+        userId,
+        data.schedule,
+        data.timezone,
+        data.status,
+      )
+      .catch((err: Error) =>
+        this.logger.warn(
+          `Temporal schedule create failed for task ${row.id}: ${err.message}`,
+        ),
+      );
     return this.serialize(row);
   }
 
@@ -346,53 +345,41 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
         throw new BadRequestException("That time has already passed");
     }
     row.data = data;
-    return this.serialize(await this.records.save(row));
+    const saved = await this.records.save(row);
+    await this.temporal
+      ?.upsertTaskSchedule(
+        saved.id,
+        userId,
+        data.schedule,
+        data.timezone,
+        data.status,
+      )
+      .catch((err: Error) =>
+        this.logger.warn(
+          `Temporal schedule update failed for task ${saved.id}: ${err.message}`,
+        ),
+      );
+    return this.serialize(saved);
   }
 
   async remove(userId: number, id: number) {
-    await this.records.delete({ id: (await this.row(userId, id)).id, userId });
+    const existing = await this.row(userId, id);
+    await this.records.delete({ id: existing.id, userId });
+    await this.temporal?.deleteTaskSchedule(existing.id).catch(() => undefined);
     return { success: true };
   }
 
   async runNow(userId: number, id: number) {
     const row = await this.row(userId, id);
-    if (this.running.has(row.id))
+    const data = row.data as TaskData;
+    if (data.runningSince)
       throw new BadRequestException("This task is already running");
-    void this.run(row, false);
-    return { ...this.serialize(row), running: true };
-  }
-
-  /** Runs every task that is due. One process owns the timer; runs never overlap. */
-  async tick(now = new Date()) {
-    if (this.ticking) return;
-    this.ticking = true;
-    try {
-      const stale = new Date(now.getTime() - STALE_RUN_MS).toISOString();
-      const due = await this.records
-        .createQueryBuilder("record")
-        .where("record.kind = :kind", { kind: "task" })
-        .andWhere(
-          "JSON_UNQUOTE(JSON_EXTRACT(record.data, '$.status')) = 'active'",
-        )
-        .andWhere(
-          "JSON_UNQUOTE(JSON_EXTRACT(record.data, '$.nextRunAt')) <= :now",
-          {
-            now: now.toISOString(),
-          },
-        )
-        .orderBy("record.id", "ASC")
-        .take(10)
-        .getMany();
-      for (const row of due) {
-        const since = (row.data as TaskData).runningSince;
-        if (this.running.has(row.id) || (since && since > stale)) continue;
-        await this.run(row, true);
-      }
-    } catch (error) {
-      this.logger.warn(`Scheduled tick failed: ${(error as Error).message}`);
-    } finally {
-      this.ticking = false;
+    if (this.temporal) {
+      await this.temporal.triggerTaskNow(row.id, userId);
+    } else {
+      void this.run(row, false);
     }
+    return { ...this.serialize(row), running: true };
   }
 
   /** One run: the task's prompt goes through the chat pipeline into its chat. */
@@ -400,7 +387,6 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
     const data = row.data as TaskData;
     const started = new Date();
     const stale = new Date(started.getTime() - STALE_RUN_MS).toISOString();
-    this.running.add(row.id);
     let claimed = false;
     let error: string | null = null;
     // The answer's opening words, so a reminder can show what it says.
@@ -481,7 +467,6 @@ export class ScheduledService implements OnModuleInit, OnModuleDestroy {
       error = (caught as Error).message || "The task failed";
       this.logger.warn(`Task ${row.id} failed: ${error}`);
     } finally {
-      this.running.delete(row.id);
       if (claimed) {
         // Re-read: the user may have edited or paused it while it ran.
         const fresh = await this.records.findOne({ where: { id: row.id } });

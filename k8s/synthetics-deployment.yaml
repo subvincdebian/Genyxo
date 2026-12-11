@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: genyxo-synthetics
+  namespace: genyxo
+  labels:
+    app.kubernetes.io/name: genyxo-synthetics
+    app.kubernetes.io/part-of: genyxo-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: genyxo-synthetics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: genyxo-synthetics
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9095"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: synthetics
+          image: ghcr.io/genyxo/synthetics:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: metrics
+              containerPort: 9095
+          env:
+            - name: SYNTHETIC_REGION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: GATEWAY_BASE_URL
+              value: "http://ai-gateway:8080"
+            - name: BACKEND_BASE_URL
+              value: "http://backend:3000"
+            - name: SYNTHETIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: genyxo-synthetics-secret
+                  key: api-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 3
+            periodSeconds: 10

@@ -1,6 +1,15 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import { useSyncExternalStore, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useRef, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
+import { usePlatformStore } from "@/shared/model/platform-store";
+import {
+  conversationKey,
+  useConversationStore,
+  type ChatMessageItem,
+} from "@/features/conversation/model/conversation-store";
+
+const EMPTY_MESSAGES: ChatMessageItem[] = [];
+import { VirtualizedMessageList } from "./VirtualizedMessageList";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
 import { AvatarNavbar } from "@/entities/session";
 import { WelcomeGreeting } from "./WelcomeGreeting";
@@ -29,6 +38,144 @@ export function ChatApp({
   children?: ReactNode;
 }) {
   const { settings: interactionSettings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
+  const activeConversationId = useConversationStore((s) => s.activeConversationId);
+  const convKey = conversationKey(activeConversationId);
+  const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
+  const selectedModel = useConversationStore((s) => s.selectedModel);
+  const isStreaming = useConversationStore((s) => s.isStreaming);
+  const appendMessage = useConversationStore((s) => s.appendMessage);
+  const startStream = useConversationStore((s) => s.startStream);
+  const appendStreamDelta = useConversationStore((s) => s.appendStreamDelta);
+  const appendThinkingDelta = useConversationStore((s) => s.appendThinkingDelta);
+  const finishStream = useConversationStore((s) => s.finishStream);
+
+  const draft = usePlatformStore((s) => s.draftsByConversation[convKey] ?? "");
+  const setDraft = usePlatformStore((s) => s.setDraft);
+  const clearDraft = usePlatformStore((s) => s.clearDraft);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  const handleSend = useCallback(async () => {
+    const text = draft.trim();
+    if (!text || isStreaming) return;
+    clearDraft(convKey);
+    const userMsgId = `user-${Date.now()}`;
+    const assistantMsgId = `assistant-${Date.now() + 1}`;
+    appendMessage(convKey, {
+      id: userMsgId,
+      role: "user",
+      content: text,
+      createdAt: new Date().toISOString(),
+    });
+    startStream(convKey, assistantMsgId, selectedModel);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const response = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        signal: controller.signal,
+        body: JSON.stringify({
+          message: text,
+          model: selectedModel,
+          conversationId: activeConversationId ?? undefined,
+        }),
+      });
+      if (!response.ok || !response.body) {
+        finishStream(convKey, assistantMsgId, `Request failed (${response.status})`);
+        return;
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(payload) as {
+              delta?: string;
+              content?: string;
+              thinking?: string;
+              error?: string;
+            };
+            if (parsed.thinking) {
+              appendThinkingDelta(convKey, assistantMsgId, parsed.thinking);
+            }
+            if (parsed.delta || parsed.content) {
+              appendStreamDelta(
+                convKey,
+                assistantMsgId,
+                parsed.delta ?? parsed.content ?? "",
+              );
+            }
+            if (parsed.error) {
+              finishStream(convKey, assistantMsgId, parsed.error);
+              return;
+            }
+          } catch {
+            appendStreamDelta(convKey, assistantMsgId, payload);
+          }
+        }
+      }
+      finishStream(convKey, assistantMsgId);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        finishStream(convKey, assistantMsgId);
+      } else {
+        finishStream(
+          convKey,
+          assistantMsgId,
+          error instanceof Error ? error.message : "Network error",
+        );
+      }
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
+  }, [
+    draft,
+    isStreaming,
+    clearDraft,
+    convKey,
+    appendMessage,
+    startStream,
+    selectedModel,
+    activeConversationId,
+    finishStream,
+    appendThinkingDelta,
+    appendStreamDelta,
+  ]);
+
+  const handleFormSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void handleSend();
+    },
+    [handleSend],
+  );
+
+  const handleInputKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        void handleSend();
+      }
+    },
+    [handleSend],
+  );
   return (
     <div className={`app-container${workspace ? " workspace-chat-app" : ""}${!isChatRoute ? " workspace-other-route" : ""}`} id="app">
       {"\n        "}
@@ -786,7 +933,7 @@ export function ChatApp({
         {"\n            "}
         <div id="chatContainer" aria-hidden={!isChatRoute ? true : undefined}>
           {"\n                "}
-          <div className="welcome-container" id="welcomeScreen">
+          <div className="welcome-container" id="welcomeScreen" hidden={messages.length > 0}>
             <div className="logo-wrapper">
               <div className="glow-effect"></div>
               <div className="logo-inner">
@@ -812,7 +959,8 @@ export function ChatApp({
             </div>}
           </div>
           <div className="messages-container" id="chatBox">
-            <MessageList />
+            {messages.length > 0 ? <VirtualizedMessageList messages={messages} /> : null}
+            {"\n                "}
           </div>
           {"\n\n                "}
           <div className="typing-indicator" id="typingIndicator">
@@ -855,7 +1003,7 @@ export function ChatApp({
               {"\n\n                        "}
               <div className="input-form-wrapper">
                 {"\n                            "}
-                <form className="input-form" id="chatForm">
+                <form className="input-form" id="chatForm" onSubmit={handleFormSubmit}>
                   {"\n                                "}
                   {workspace ? <>
                     <input disabled={!ready} type="file" accept="image/*" multiple hidden id="photoInput" />
@@ -924,7 +1072,9 @@ export function ChatApp({
                         id="userInput"
                         placeholder="Message Genyxo..."
                         rows={1}
-                        defaultValue=""
+                        value={draft}
+                        onChange={(e) => setDraft(convKey, e.target.value)}
+                        onKeyDown={handleInputKeyDown}
                       />
                       <span className="composer-scrollbar" aria-hidden="true"><span className="composer-scrollbar-thumb" /></span>
                       {"\n                                    "}
@@ -937,7 +1087,7 @@ export function ChatApp({
                     {workspace ? <WorkspaceIcon name="mic" /> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-4 0h8"/></svg>}
                   </button>
                   {workspace && <VoiceControls />}
-                  {workspace && <button type="button" className="gx-stop-btn" id="stopBtn" aria-label="Stop generating (Esc)" title="Stop generating (Esc)"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3.2" fill="currentColor" /></svg></button>}
+                  {workspace && <button type="button" className="gx-stop-btn" id="stopBtn" aria-label="Stop generating (Esc)" title="Stop generating (Esc)" onClick={handleStop}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3.2" fill="currentColor" /></svg></button>}
                   <button
                     disabled={!ready}
                     type="submit"

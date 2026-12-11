@@ -28,22 +28,10 @@
     "db:migrate:prod": "node dist/database/runner.js",
     "db:migrate:vercel": "node scripts/migrate-on-vercel.mjs",
     "openapi:generate": "ts-node --transpile-only -r tsconfig-paths/register scripts/generate-openapi.ts",
-    "lint:fix": "npm run lint -- --fix",
+    "lint:fix": "pnpm run lint --fix",
     "lint:staged": "eslint --fix",
     "format:staged": "prettier --write",
     "typecheck": "tsc --noEmit"
-  },
-  "overrides": {
-    "fast-xml-parser": "5.3.4",
-    "lodash": "4.18.1",
-    "@liaoliaots/nestjs-redis": {
-      "@nestjs/common": "$@nestjs/common",
-      "@nestjs/core": "$@nestjs/core"
-    },
-    "brace-expansion@^1.0.0": "1.1.21",
-    "glob": "14.0.6",
-    "minimatch": "11.0.11",
-    "css-what": ">=8.0.1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -52,6 +40,8 @@
     "@fastify/compress": "^9.2.0",
     "@fastify/helmet": "^13.1.1",
     "@fastify/static": "^10.1.5",
+    "@genyxo/contracts": "workspace:*",
+    "@genyxo/db": "workspace:*",
     "@google/generative-ai": "^0.24.1",
     "@liaoliaots/nestjs-redis": "^10.0.0",
     "@nestjs-modules/mailer": "^2.0.2",
@@ -75,6 +65,7 @@
     "@opentelemetry/sdk-node": "^0.223.0",
     "@sentry/node": "^11.6.0",
     "@socket.io/redis-adapter": "8.3.0",
+    "@temporalio/client": "^1.11.7",
     "@types/nodemailer": "^7.0.4",
     "@types/opossum": "^8.1.9",
     "@types/sanitize-html": "^2.16.0",
@@ -115,6 +106,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^9.18.0",
+    "@genyxo/config": "workspace:*",
     "@jest/globals": "^30.5.2",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
@@ -172,7 +164,7 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "transformIgnorePatterns": [
-      "node_modules/(?!(?:sanitize-html|htmlparser2|domelementtype|domhandler|domutils|dom-serializer|entities)/)"
+      "node_modules/(?!\\.pnpm/(?:(?:sanitize-html|htmlparser2|domelementtype|domhandler|domutils|dom-serializer|entities|path-to-regexp)@)|(?:sanitize-html|htmlparser2|domelementtype|domhandler|domutils|dom-serializer|entities|path-to-regexp)/)"
     ]
   },
   "engines": {

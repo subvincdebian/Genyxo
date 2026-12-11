@@ -87,3 +87,39 @@ spec:
           annotations:
             summary: "Pod is crash looping in genyxo namespace"
             description: "Pod {{ $labels.pod }} is crash looping in namespace genyxo."
+
+    - name: genyxo.synthetics.rules
+      rules:
+        # Multi-region quorum failure (P1 -> PagerDuty + Slack)
+        - alert: GenyxoSyntheticMultiRegionDown
+          expr: count by (check) (genyxo_synthetic_probe_success == 0) >= 2
+          for: 2m
+          labels:
+            severity: critical
+            pagerduty: "true"
+            tier: synthetics
+          annotations:
+            summary: "Genyxo synthetic check {{ $labels.check }} failing in >=2 regions"
+            description: "Multi-region quorum failure for {{ $labels.check }} over 2 minutes. Immediate PagerDuty escalation."
+
+        # Single-region failure (P2 -> Slack warning)
+        - alert: GenyxoSyntheticSingleRegionDown
+          expr: genyxo_synthetic_probe_success == 0
+          for: 3m
+          labels:
+            severity: warning
+            tier: synthetics
+          annotations:
+            summary: "Genyxo synthetic check {{ $labels.check }} failing in {{ $labels.region }}"
+            description: "Regional degradation detected for {{ $labels.check }} in {{ $labels.region }}."
+
+        # High SSE Time-To-First-Token (>2000ms)
+        - alert: GenyxoSyntheticHighTTFT
+          expr: genyxo_synthetic_ttft_ms > 2000
+          for: 5m
+          labels:
+            severity: warning
+            tier: performance
+          annotations:
+            summary: "Genyxo SSE TTFT exceeds 2000ms in {{ $labels.region }}"
+            description: 'Synthetic SSE TTFT is {{ $value | printf "%.0f" }}ms in {{ $labels.region }}.'

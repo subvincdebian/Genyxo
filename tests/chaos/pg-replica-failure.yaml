@@ -1,0 +1,19 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: pg-read-replica-partition
+  namespace: genyxo
+  labels:
+    chaos.genyxo.io/scenario: pg-replica-failure
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces:
+      - genyxo
+    labelSelectors:
+      app.kubernetes.io/component: backend
+  direction: to
+  externalTargets:
+    - "genyxo-prod-postgres-replica-1.internal"
+  duration: "3m"

@@ -32,9 +32,9 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ if eq .service "backend" }}{{ include "genyxo.fullname" $ }}-backend-svc{{ else }}{{ include "genyxo.fullname" $ }}-frontend-svc{{ end }}
+                name: {{ if eq .service "backend" }}{{ include "genyxo.fullname" $ }}-backend-svc{{ else if eq .service "aiGateway" }}{{ include "genyxo.fullname" $ }}-ai-gateway-svc{{ else }}{{ include "genyxo.fullname" $ }}-frontend-svc{{ end }}
                 port:
-                  number: {{ if eq .service "backend" }}{{ $.Values.backend.service.port }}{{ else }}{{ $.Values.frontend.service.port }}{{ end }}
+                  number: {{ if eq .service "backend" }}{{ $.Values.backend.service.port }}{{ else if eq .service "aiGateway" }}{{ $.Values.aiGateway.service.port }}{{ else }}{{ $.Values.frontend.service.port }}{{ end }}
           {{- end }}
           {{- end }}
     {{- end }}

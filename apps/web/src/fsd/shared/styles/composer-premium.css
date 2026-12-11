@@ -61,7 +61,7 @@
 .workspace-shell .input-form.is-generating .ws-tooltip-owner:has(> .gx-call-btn), .workspace-shell .input-form.is-generating .gx-call-btn { display: none; }
 /* A chat still answering (maybe started on another page) shimmers in the sidebar. */
 .ws-row-title.is-generating { color: transparent; background: linear-gradient(100deg, var(--gx-muted) 0%, var(--gx-muted) 35%, var(--gx-text) 50%, var(--gx-muted) 65%, var(--gx-muted) 100%); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; animation: gx-think-shimmer 1.8s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .ws-row-title.is-generating { animation: none; color: var(--gx-muted) !important; background: none; } }
+@media (prefers-reduced-motion: reduce) { .ws-row-title.is-generating { animation: none; color: var(--gx-muted); background: none; } }
 
 /* Plugin logos, shared by the plugin pages and the composer: the light-glyph file
    on dark surfaces, the "-light" file on light ones. */
@@ -111,7 +111,7 @@
 @keyframes gx-expand-in { from { opacity: 0; transform: scale(.6) rotate(-45deg); } }
 .gx-expand-btn svg { animation: gx-expand-icon 420ms var(--gx-spring) both; }
 @keyframes gx-expand-icon { from { opacity: 0; transform: rotate(-90deg) scale(.6); } }
-@media (prefers-reduced-motion: reduce) { .workspace-shell .input-form #userInput, .workspace-shell #chatContainer > .welcome-container > *, .workspace-shell #chatContainer > #chatBox { transition: none !important; } .gx-expand-btn, .gx-expand-btn svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .workspace-shell .input-form #userInput, .workspace-shell #chatContainer > .welcome-container > *, .workspace-shell #chatContainer > #chatBox { transition: none; } .gx-expand-btn, .gx-expand-btn svg { animation: none; } }
 .workspace-shell .input-form #plusBtn[aria-expanded="true"] .gi { transform: rotate(45deg); }
 
 /* Call (voice conversation): right of the mic while the composer is empty. */
@@ -180,7 +180,7 @@
   .gx-voice-stage { gap: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gx-cp, .gx-cp-list, .gx-voice-stage, .gx-call-btn, .gx-call-bars span { animation: none !important; }
+  .gx-cp, .gx-cp-list, .gx-voice-stage, .gx-call-btn, .gx-call-bars span { animation: none; }
 }
 
 /* Failed turn: the question stays, the answer slot explains and offers Retry. */
@@ -249,7 +249,7 @@
 .workspace-shell .input-form .voice-btn.is-transcribing svg { opacity: .35; }
 .workspace-shell .input-form .voice-btn.is-transcribing::after { content: ""; position: absolute; inset: 7px; border: 2px solid transparent; border-top-color: var(--gx-accent); border-radius: 50%; animation: gx-spin 700ms linear infinite; pointer-events: none; }
 @keyframes gx-dictation-ring { from { opacity: .8; transform: scale(.9); } to { opacity: 0; transform: scale(1.35); } }
-@media (prefers-reduced-motion: reduce) { .workspace-shell .input-form .voice-btn::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .workspace-shell .input-form .voice-btn::after { animation: none; } }
 
 /* Voice stage: a quiet status line and one caption that crossfades as it changes. */
 .gx-voice-caption p { animation: gx-voice-fade 420ms var(--gx-ease) both; text-wrap: balance; }
@@ -551,8 +551,8 @@
 .gx-sched-rows > li.is-loading .gx-sched-copy span { display: block; width: 50%; height: 12px; border-radius: 6px; }
 .gx-sched-rows > li.is-loading .gx-sched-copy span + span { width: 70%; }
 @media (max-width: 560px) { .gx-sched { padding-top: 20px; } .gx-sched-head h1 { font-size: 26px; } }
-@media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none !important; } }
-@media (prefers-reduced-motion: reduce) { .gx-mode-chip, .gx-think-steps li, .gx-src-list, .gx-memory-pill, .gx-memory-list li { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-wx, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gx-mode-chip, .gx-think-steps li, .gx-src-list, .gx-memory-pill, .gx-memory-list li { animation: none; } }
 /* The streaming dot belongs to text, not to the progress list or the orb. */
 .workspace-shell #chatBox .bot-message.streaming .message-text > .gx-think-steps::after, .workspace-shell #chatBox .bot-message.streaming .message-text > .gx-think-loader::after { content: none; display: none; }
 
@@ -601,7 +601,7 @@
   .gx-voice-controls { gap: 4px; }
   .gx-voice-tool, .gx-voice-mute, .gx-voice-end { width: 36px; height: 36px; }
 }
-@media (prefers-reduced-motion: reduce) { .gx-vision, .gx-vision-pip, .gx-vision-live, .gx-voice-bar { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-vision, .gx-vision-pip, .gx-vision-live, .gx-voice-bar { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .gx-vision-meta, .gx-vision-actions { background: rgba(14, 15, 15, .92); backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
 /* What to send next: shown where the placeholder is while the composer is empty (Tab takes it). */

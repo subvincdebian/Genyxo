@@ -1,3 +1,4 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(gx);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(gx);
+@import "@genyxo/ui/tokens.css";

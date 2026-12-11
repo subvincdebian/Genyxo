@@ -248,6 +248,6 @@
   .permission,
   .permission .permissionIcon svg,
   .sent {
-    animation: none !important;
+    animation: none;
   }
 }

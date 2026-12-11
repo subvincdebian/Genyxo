@@ -83,12 +83,48 @@ export function checkDeploymentReferences(
   }
 }
 
+export function checkPnpmLock(manifest, importer, label) {
+  if (!importer)
+    throw new Error(`Workspace missing from pnpm-lock.yaml importers: ${label}`);
+  for (const field of [
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+  ]) {
+    const actual = manifest[field] ?? {};
+    const expected = importer[field] ?? {};
+    if (
+      Object.keys(actual).length !== Object.keys(expected).length ||
+      Object.entries(actual).some(
+        ([key, value]) => expected[key]?.specifier !== value,
+      )
+    )
+      throw new Error(`Package ${field} differ from pnpm-lock.yaml: ${label}`);
+  }
+}
+
 export function checkRepository(base = root) {
-  for (const owner of [".", "apps/backend", "apps/web"]) {
+  checkLocalPath(base, "pnpm-workspace.yaml");
+  checkLocalPath(base, "turbo.json");
+  const pnpmLock = parse(
+    readFileSync(checkLocalPath(base, "pnpm-lock.yaml"), "utf8"),
+  );
+  for (const owner of [
+    ".",
+    "apps/backend",
+    "apps/web",
+    "apps/browser",
+    "packages/config",
+    "packages/contracts",
+  ]) {
     const directory = checkLocalPath(base, owner);
-    checkPackageLock(
+    if (existsSync(path.join(directory, "package-lock.json")))
+      throw new Error(
+        `Legacy npm package-lock.json remains in workspace: ${owner}`,
+      );
+    checkPnpmLock(
       readJson(checkLocalPath(directory, "package.json")),
-      readJson(checkLocalPath(directory, "package-lock.json")),
+      pnpmLock.importers?.[owner],
       owner,
     );
   }
@@ -200,21 +236,6 @@ export function checkRepository(base = root) {
         kind: "image",
         value: values[component].image.repository,
         label: `${file}:${component}`,
-      });
-  }
-  for (const file of [
-    "03-backend-deployment.yaml",
-    "03-frontend-deployment.yaml",
-    "database/migration-job.yaml",
-  ]) {
-    const workload = parse(
-      readFileSync(checkLocalPath(base, `k8s/${file}`), "utf8"),
-    );
-    for (const container of workload.spec.template.spec.containers)
-      deploymentReferences.push({
-        kind: "image",
-        value: container.image,
-        label: file,
       });
   }
   checkDeploymentReferences(

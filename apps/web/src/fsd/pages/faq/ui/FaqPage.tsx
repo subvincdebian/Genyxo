@@ -1,5 +1,5 @@
 "use client";
-import { useController } from "@/shared/lib/use-controller";
+import { usePlatformActions } from "@/shared/lib/use-platform-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import {
   FaqToastContainer,
@@ -9,11 +9,9 @@ import {
   FaqPrivacyLayout,
   FaqFooter,
 } from "@/widgets/faq";
-const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
 export function FaqPage() {
   useLocalizedMetadata(undefined, undefined);
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = usePlatformActions();
   return (
     <>
       <FaqToastContainer dispatch={dispatch} ready={ready} />

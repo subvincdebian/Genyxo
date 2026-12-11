@@ -133,7 +133,7 @@
   .ws-toast-region { right: 12px; bottom: max(12px,env(safe-area-inset-bottom)); }
 }
 @media (max-height: 600px) { .workspace-chat-app > .main-container > header { min-height: 54px; height: 54px; flex-basis: 54px; } .workspace-chat-app #chatContainer .welcome-subtext { display: none; } .workspace-chat-app #chatContainer .features-grid { margin-top: 14px; } .ws-dialog { max-height: calc(100dvh - 20px); } }
-@media (prefers-reduced-motion: reduce) { .workspace-shell,.workspace-shell *,.ws-menu,.ws-dialog,.ws-tooltip { animation: none !important; transition-duration: 0ms !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { .workspace-shell,.workspace-shell *,.ws-menu,.ws-dialog,.ws-tooltip { animation: none; transition-duration: 0ms; scroll-behavior: auto; } }
 @media (forced-colors: active) { .workspace-shell *, .ws-menu,.ws-dialog { scrollbar-color: auto; } .workspace-sidebar,.ws-menu,.ws-dialog { border: 1px solid CanvasText; } }
 
 .resize-none { resize: none; }

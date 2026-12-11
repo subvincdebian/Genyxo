@@ -19,7 +19,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/fsd/*"]
+      "@/*": ["./src/fsd/*"],
+      "@genyxo/ui": ["../../packages/ui/src/index.ts"],
+      "@genyxo/ui/*": ["../../packages/ui/src/*"]
     }
   },
   "include": [

@@ -181,7 +181,7 @@
   .gx-maps-banner { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gx-map *, .gx-maps-head, .gx-maps-stage, .gx-maps-stage *, .gx-mapcard, .gx-mapcard * { animation: none !important; transition: none !important; }
+  .gx-map *, .gx-maps-head, .gx-maps-stage, .gx-maps-stage *, .gx-mapcard, .gx-mapcard * { animation: none; transition: none; }
 }
 
 /* ---------- Go (Apple's green start button) ---------- */
@@ -271,4 +271,4 @@
 .gx-places-empty p { max-width: 460px; margin: 0; color: var(--gx-muted); line-height: 1.55; }
 .gx-places-empty a { margin-top: 6px; padding: 12px 22px; border-radius: 999px; color: #1d1d1f; background: #f5f5f7; font: 650 14px/1 var(--gx-font); text-decoration: none; }
 @media (max-width: 760px) { .gx-places-body { grid-template-columns: 1fr; } .gx-places-map { min-height: 300px; order: -1; } .gx-places-shortcut { flex: 1; min-width: 0; } }
-@media (prefers-reduced-motion: reduce) { .gx-nav, .gx-nav *, .gx-places, .gx-places *, .gx-map-fav, .gx-voice-map { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gx-nav, .gx-nav *, .gx-places, .gx-places *, .gx-map-fav, .gx-voice-map { animation: none; transition: none; } }

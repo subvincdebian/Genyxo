@@ -26,6 +26,20 @@ export enum AuditAction {
 
   // Support
   TICKET_RESOLVED = "TICKET_RESOLVED",
+
+  // Enterprise B2B (Phase 7)
+  ORG_CREATED = "ORG_CREATED",
+  ORG_DOMAIN_VERIFIED = "ORG_DOMAIN_VERIFIED",
+  ORG_ZDR_UPDATED = "ORG_ZDR_UPDATED",
+  ORG_MEMBER_UPDATED = "ORG_MEMBER_UPDATED",
+  WORKSPACE_CREATED = "WORKSPACE_CREATED",
+  API_KEY_CREATED = "API_KEY_CREATED",
+  API_KEY_REVOKED = "API_KEY_REVOKED",
+  SSO_CONFIGURED = "SSO_CONFIGURED",
+  SSO_LOGIN = "SSO_LOGIN",
+  SCIM_USER_PROVISIONED = "SCIM_USER_PROVISIONED",
+  SCIM_USER_DEACTIVATED = "SCIM_USER_DEACTIVATED",
+  AUDIT_SIEM_EXPORTED = "AUDIT_SIEM_EXPORTED",
 }
 
 @Entity("audit_logs")
@@ -35,6 +49,19 @@ export enum AuditAction {
 export class AuditLog {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
+
+  @Index()
+  @Column({ name: "org_id", type: "varchar", length: 36, nullable: true })
+  orgId?: string | null;
+
+  @Column({ name: "sequence_number", type: "bigint", nullable: true })
+  sequenceNumber?: number | null;
+
+  @Column({ name: "prev_hash", type: "varchar", length: 64, nullable: true })
+  prevHash?: string | null;
+
+  @Column({ name: "entry_hash", type: "varchar", length: 64, nullable: true })
+  entryHash?: string | null;
 
   @Index()
   @Column({ type: "int", nullable: true })

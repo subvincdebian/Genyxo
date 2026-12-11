@@ -18,11 +18,14 @@ spec:
         app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
         app.kubernetes.io/component: sandbox
     spec:
+      {{- if .Values.sandbox.runtimeClassName }}
+      runtimeClassName: {{ .Values.sandbox.runtimeClassName }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
+        runAsUser: 10001
+        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -38,6 +41,14 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secrets.existingSecret | default (printf "%s-secrets" (include "genyxo.fullname" .)) }}
                   key: SANDBOX_TOKEN
+            - name: SANDBOX_ENV
+              value: {{ .Values.global.environment | default "production" | quote }}
+            - name: SANDBOX_DRIVER
+              value: {{ .Values.sandbox.driver | default "gvisor" | quote }}
+            - name: SANDBOX_SNAPSHOT_POOL_SIZE
+              value: {{ .Values.sandbox.snapshotPoolSize | default 4 | quote }}
+            - name: SANDBOX_VOLUME_QUOTA_BYTES
+              value: {{ .Values.sandbox.volumeQuotaBytes | default 52428800 | quote }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -90,6 +101,9 @@ spec:
         app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
         app.kubernetes.io/component: browser
     spec:
+      {{- if .Values.browser.runtimeClassName }}
+      runtimeClassName: {{ .Values.browser.runtimeClassName }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -110,6 +124,14 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secrets.existingSecret | default (printf "%s-secrets" (include "genyxo.fullname" .)) }}
                   key: BROWSER_TOKEN
+            - name: EGRESS_PROXY_URL
+              value: "http://{{ include "genyxo.fullname" . }}-browser-egress-svc:{{ .Values.browser.egressProxy.port | default 3128 }}"
+            - name: EGRESS_PROXY_REQUIRED
+              value: "true"
+            - name: BROWSER_SESSION_TTL_MS
+              value: {{ .Values.browser.sessionTtlMs | default 600000 | quote }}
+            - name: BROWSER_IDLE_MS
+              value: {{ .Values.browser.idleMs | default 300000 | quote }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -140,4 +162,88 @@ spec:
       targetPort: http
   selector:
     app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "genyxo.fullname" . }}-browser-egress
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
+    app.kubernetes.io/component: browser-egress
+spec:
+  replicas: {{ .Values.browser.egressProxy.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
+        app.kubernetes.io/component: browser-egress
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: egress-proxy
+          image: "{{ .Values.browser.image.repository }}:{{ .Values.browser.image.tag }}"
+          imagePullPolicy: {{ .Values.browser.image.pullPolicy | default "IfNotPresent" }}
+          command: ["node", "/srv/egress-proxy-server.mjs"]
+          ports:
+            - name: proxy
+              containerPort: {{ .Values.browser.egressProxy.port | default 3128 }}
+            - name: health
+              containerPort: {{ .Values.browser.egressProxy.healthPort | default 3129 }}
+          env:
+            - name: EGRESS_PROXY_HOST
+              value: "0.0.0.0"
+            - name: EGRESS_PROXY_PORT
+              value: {{ .Values.browser.egressProxy.port | default 3128 | quote }}
+            - name: EGRESS_PROXY_HEALTH_PORT
+              value: {{ .Values.browser.egressProxy.healthPort | default 3129 | quote }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "genyxo.fullname" . }}-browser-egress-svc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
+spec:
+  type: ClusterIP
+  ports:
+    - name: proxy
+      port: {{ .Values.browser.egressProxy.port | default 3128 }}
+      targetPort: proxy
+  selector:
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
 {{- end }}

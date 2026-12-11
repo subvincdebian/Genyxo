@@ -1,0 +1,13 @@
+.vscode/**
+.vscode-test/**
+.turbo/**
+src/**
+node_modules/**
+dist/**/*.js
+dist/**/*.js.map
+dist/**/*.d.ts
+!dist/extension.cjs
+!dist/extension.cjs.map
+tsconfig.json
+*.vsix
+*.tsbuildinfo

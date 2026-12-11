@@ -117,5 +117,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pl-banner-glow, .pl-page .pl-prompt { animation: none; }
-  .pl-page .pl-prompt, .pl-prompt-go { transition: none !important; }
+  .pl-page .pl-prompt, .pl-prompt-go { transition: none; }
 }

@@ -297,7 +297,7 @@ html.lb-viewer-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lb-tile, .lb-folder, .lb-media, .lb-viewer[open] { animation: none; }
-  .lb-wave i, .lb-tile:hover .lb-wave i { animation: none !important; }
+  .lb-wave i, .lb-tile:hover .lb-wave i { animation: none; }
   .lb-thumb img, .lb-thumb video, .lb-tile-actions { transition: none; }
   .lb-tile:hover .lb-thumb img, .lb-tile:hover .lb-thumb video { transform: none; }
 }

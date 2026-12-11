@@ -2,6 +2,7 @@
 dist/
 node_modules/
 build/
+.turbo/
 
 # Logs
 logs
@@ -91,3 +92,6 @@ apps/web/pets-src/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# k6 load test artifacts
+tests/load/results/

@@ -11,6 +11,7 @@ import {
   SITE_URL,
 } from "@/shared/config/site";
 import { LanguageProvider } from "@/shared/i18n";
+import { AppQueryProvider } from "@/shared/lib/query-provider";
 import { AppearanceSync } from "@/shared/ui/AppearanceSync";
 import { InteractionSync } from "@/shared/ui/InteractionSync";
 import { DeviceIdentity } from "@/shared/ui/DeviceIdentity";
@@ -113,17 +114,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <style dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_CSS }} />
         <script dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
       </head>
-      <body>
-        <LanguageProvider>
-          <DeviceIdentity />
-          <SessionCookieSync />
-          <InteractionSync />
-          <AppearanceSync />
-          <NotificationSync />
-          <NavigationProgress />
-          {children}
-          <PetHost />
-        </LanguageProvider>
+      <body data-gx-ui-root="">
+        <AppQueryProvider>
+          <LanguageProvider>
+            <DeviceIdentity />
+            <SessionCookieSync />
+            <InteractionSync />
+            <AppearanceSync />
+            <NotificationSync />
+            <NavigationProgress />
+            {children}
+            <PetHost />
+          </LanguageProvider>
+        </AppQueryProvider>
       </body>
     </html>
   );

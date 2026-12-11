@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir \
  && MPLCONFIGDIR=/opt/mpl python -c "import matplotlib.pyplot, pandas, scipy, seaborn"  && chmod -R a+rX /opt/mpl
 
 WORKDIR /srv
-COPY server.py runner.py /srv/
+COPY server.py runner.py drivers.py /srv/
 USER runner
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg PORT=8080
 EXPOSE 8080

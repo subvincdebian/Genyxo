@@ -379,7 +379,7 @@
   .scope,
   .loading i,
   .shimmer i {
-    animation: none !important;
+    animation: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {

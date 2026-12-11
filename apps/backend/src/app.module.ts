@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { MailerModule } from "@nestjs-modules/mailer";
@@ -28,10 +28,16 @@ import { AuditModule } from "./audit/audit.module";
 import { ResilienceModule } from "./common/resilience/resilience.module";
 import { QueuesModule } from "./queues/queues.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
+import { OrganizationsModule } from "./organizations/organizations.module";
+import { TenantContextInterceptor } from "./organizations/tenant-context.interceptor";
+import { EnterpriseAuthModule } from "./enterprise-auth/enterprise-auth.module";
+import { ComplianceModule } from "./compliance/compliance.module";
+import { TemporalModule } from "./temporal/temporal.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    TemporalModule,
     RedisModule.forRoot({
       config: process.env.REDIS_URL
         ? {
@@ -106,10 +112,40 @@ import { AnalyticsModule } from "./analytics/analytics.module";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const tidbHost = configService.get<string>("MYSQL_TIDB_HOST");
         const isProduction =
           configService.get<string>("NODE_ENV") === "production" ||
           !!configService.get("VERCEL");
+
+        const databaseUrl = configService.get<string>("DATABASE_URL");
+        if (
+          configService.get<string>("DB_TYPE") === "postgres" ||
+          databaseUrl?.startsWith("postgres")
+        ) {
+          return {
+            type: "postgres",
+            url: databaseUrl,
+            host: configService.get<string>("PGHOST") || "localhost",
+            port: parseInt(configService.get<string>("PGPORT") || "5432", 10),
+            username: configService.get<string>("PGUSER") || "postgres",
+            password: configService.get<string>("PGPASSWORD") ?? "",
+            database: configService.get<string>("PGDATABASE") || "genyxo",
+            ssl:
+              configService.get<string>("PGSSLMODE") === "require"
+                ? { rejectUnauthorized: false }
+                : undefined,
+            entities: [__dirname + "/**/*.entity{.ts,.js}"],
+            migrations: [__dirname + "/database/migrations/*{.ts,.js}"],
+            migrationsTableName: "typeorm_migrations",
+            synchronize: !isProduction,
+            logging:
+              !isProduction && configService.get("DB_LOGGING") === "true",
+            retryAttempts: 10,
+            retryDelay: 3000,
+            autoLoadEntities: true,
+          };
+        }
+
+        const tidbHost = configService.get<string>("MYSQL_TIDB_HOST");
 
         const replicaHost = configService.get<string>("MYSQL_REPLICA_HOST");
         const sslEnabled = configService.get<string>("MYSQL_SSL") === "true";
@@ -253,6 +289,9 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     IdempotencyModule,
     AuditModule,
     ResilienceModule,
+    OrganizationsModule,
+    EnterpriseAuthModule,
+    ComplianceModule,
     // A Vercel invocation cannot keep a BullMQ consumer running after response.
     // Optional queue injection in EmailService falls back to awaited SMTP.
     ...(process.env.VERCEL ? [] : [QueuesModule]),
@@ -262,6 +301,10 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TenantContextInterceptor,
     },
   ],
 })

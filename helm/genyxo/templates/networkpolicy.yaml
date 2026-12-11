@@ -148,4 +148,125 @@ spec:
           port: 587
         - protocol: TCP
           port: 4000
+{{- if .Values.sandbox.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "genyxo.fullname" . }}-allow-sandbox
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-sandbox
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "genyxo.name" . }}-backend
+      ports:
+        - protocol: TCP
+          port: {{ .Values.sandbox.service.port | default 8080 }}
+  # Zero egress for sandbox pods: all code execution is completely air-gapped.
+  egress: []
+{{- end }}
+{{- if .Values.browser.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "genyxo.fullname" . }}-allow-browser
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "genyxo.name" . }}-backend
+      ports:
+        - protocol: TCP
+          port: {{ .Values.browser.service.port | default 8090 }}
+  # Chromium pods have ZERO direct internet egress; all traffic must go through browser-egress proxy.
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
+      ports:
+        - protocol: TCP
+          port: {{ .Values.browser.egressProxy.port | default 3128 }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "genyxo.fullname" . }}-allow-browser-egress
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser-egress
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "genyxo.name" . }}-browser
+      ports:
+        - protocol: TCP
+          port: {{ .Values.browser.egressProxy.port | default 3128 }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443
+{{- end }}
 {{- end }}

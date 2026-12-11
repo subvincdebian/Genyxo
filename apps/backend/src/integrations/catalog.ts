@@ -14,12 +14,7 @@ export type PluginCategory =
   | "entertainment";
 
 export type AuthFamily =
-  | "github"
-  | "google"
-  | "microsoft"
-  | "zoom"
-  | "spotify"
-  | "linkedin";
+  "github" | "google" | "microsoft" | "zoom" | "spotify" | "linkedin";
 
 export interface OAuthFamily {
   id: AuthFamily;

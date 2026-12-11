@@ -1,37 +1,41 @@
 # ==========================================
 # Multi-Stage Production Dockerfile for Genyxo Frontend
-# Framework: Next.js (Standalone Mode) + React 19 + Tailwind v4
+# Framework: Next.js (Standalone Mode) + React 19 + Tailwind v4 + pnpm + Turborepo
 # Runtime: Node.js 22 Alpine (Secured & Hardened)
 # ==========================================
 
+FROM node:22.14-alpine AS pruner
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
+COPY . .
+RUN pnpm dlx turbo@2.5.4 prune genyxo-frontend --docker
+
 # ------------------------------------------
-# Stage 1: Dependencies and Application Builder
-# One stage, so node_modules is stored once instead of being copied
-# into a second layer. The npm cache mount keeps downloaded packages
-# between builds without adding them to any image layer.
+# Stage 2: Dependencies and Application Builder
 # ------------------------------------------
-# Pin minor tag; update digest via Dependabot docker ecosystem
 FROM node:22.14-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
+RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 
-COPY package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
+COPY --from=pruner /app/out/json/ .
+COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
-COPY . .
+COPY --from=pruner /app/out/full/ .
 
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
-# Define build arguments that might be baked into client bundles
 ARG NEXT_PUBLIC_SOCKET_URL=/
 ENV NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL}
 
-RUN npm run build
+RUN pnpm turbo run build --filter=genyxo-frontend...
 
 # ------------------------------------------
-# Stage 2: Minimal Production Runner
+# Stage 3: Minimal Production Runner
 # ------------------------------------------
 FROM node:22.14-alpine AS runner
 WORKDIR /app
@@ -48,21 +52,17 @@ ENV HOSTNAME="0.0.0.0"
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S nextjs -u 1001 -G nodejs
 
-# Copy standalone output
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
+COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder /app/apps/web/public ./apps/web/public
 
-RUN mkdir -p /app/.next/cache && chown -R nextjs:nodejs /app/.next/cache
+RUN mkdir -p /app/apps/web/.next/cache && chown -R nextjs:nodejs /app/apps/web/.next/cache
 
-# Switch to unprivileged user
 USER nextjs
-
 EXPOSE 3001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "server.js"]
-
+CMD ["node", "apps/web/server.js"]

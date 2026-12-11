@@ -1,0 +1,107 @@
+name: Release Packages & VS Code Extension
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  release:
+    name: Version & Publish (npm + VS Code Marketplace)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run pre-release quality gates
+        run: |
+          pnpm --filter @genyxo/sdk check
+          pnpm --filter @genyxo/cli check
+          pnpm --filter genyxo-vscode check
+
+      - name: Create Release Pull Request or Publish to npm
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          version: pnpm run version-packages
+          publish: pnpm run release:npm
+          commit: "chore(release): version packages"
+          title: "chore(release): version packages"
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
+
+      - name: Detect genyxo-vscode release
+        id: vscode-release
+        shell: bash
+        run: |
+          VSCODE_TAG=$(git tag --points-at HEAD 'genyxo-vscode@*' | head -n 1 || true)
+          if [ -n "$VSCODE_TAG" ]; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$VSCODE_TAG" >> "$GITHUB_OUTPUT"
+            echo "Detected VS Code extension release tag: $VSCODE_TAG"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package genyxo-vscode (.vsix)
+        if: steps.vscode-release.outputs.released == 'true'
+        run: pnpm --filter genyxo-vscode package:vsix
+
+      - name: Upload .vsix workflow artifact
+        if: steps.vscode-release.outputs.released == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: genyxo-vscode-${{ steps.vscode-release.outputs.tag }}
+          path: apps/vscode-extension/genyxo-vscode.vsix
+          retention-days: 30
+
+      - name: Publish genyxo-vscode to VS Code Marketplace
+        if: steps.vscode-release.outputs.released == 'true'
+        working-directory: apps/vscode-extension
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::error::VSCE_PAT secret is not configured. Cannot publish genyxo-vscode to VS Code Marketplace."
+            exit 1
+          fi
+          pnpm exec vsce publish --no-dependencies --packagePath genyxo-vscode.vsix
+
+      - name: Attach .vsix to GitHub Release
+        if: steps.vscode-release.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VSCODE_TAG: ${{ steps.vscode-release.outputs.tag }}
+        run: |
+          gh release upload "$VSCODE_TAG" apps/vscode-extension/genyxo-vscode.vsix --clobber

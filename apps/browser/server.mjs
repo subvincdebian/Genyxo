@@ -7,7 +7,7 @@
 import http from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chromium } from "playwright";
-import { createEgressProxy } from "./egress-proxy.mjs";
+import { EphemeralBrowserPool, NAV_TIMEOUT } from "./ephemeral-pool.mjs";
 import {
   createConfirmToken,
   evaluateRisk,
@@ -21,11 +21,8 @@ const TOKEN = process.env.BROWSER_TOKEN || "";
 const CONFIRM_SECRET = process.env.BROWSER_CONFIRM_SECRET || TOKEN || randomBytes(32).toString("hex");
 const PORT = Number(process.env.PORT || 8090);
 const MAX_SESSIONS = Number(process.env.BROWSER_SESSIONS || 6);
-const IDLE_MS = 15 * 60 * 1000;
-const NAV_TIMEOUT = 25_000;
-const sessions = new Map();
-let browser;
-let egressProxy;
+const IDLE_MS = Number(process.env.BROWSER_IDLE_MS || 5 * 60 * 1000);
+const HARD_TTL_MS = Number(process.env.BROWSER_SESSION_TTL_MS || 10 * 60 * 1000);
 
 async function allowed(rawUrl) {
   let url;
@@ -44,61 +41,25 @@ async function allowed(rawUrl) {
   }
 }
 
-async function getEgressProxy() {
-  if (!egressProxy) {
-    egressProxy = await createEgressProxy();
-  }
-  return egressProxy;
-}
+const pool = new EphemeralBrowserPool({
+  launcher: chromium,
+  allowedFn: allowed,
+  maxSessions: MAX_SESSIONS,
+  idleMs: IDLE_MS,
+  hardTtlMs: HARD_TTL_MS,
+});
 
-async function getBrowser() {
-  if (!browser || !browser.isConnected()) {
-    const proxy = await getEgressProxy();
-    browser = await chromium.launch({
-      args: ["--disable-dev-shm-usage"],
-      proxy: { server: proxy.url },
-    });
-  }
-  return browser;
-}
-
-async function session(key) {
-  let entry = sessions.get(key);
-  if (!entry) {
-    if (sessions.size >= MAX_SESSIONS) {
-      const oldest = [...sessions.entries()].sort((a, b) => a[1].used - b[1].used)[0];
-      await close(oldest[0]);
-    }
-    const context = await (await getBrowser()).newContext({
-      viewport: { width: 1280, height: 860 },
-      locale: "en-US",
-      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 GenyxoAgent/1.0",
-      acceptDownloads: false,
-      serviceWorkers: "block",
-    });
-    // Defense-in-depth route guard (egress proxy enforces IP-pinning at socket level).
-    await context.route("**/*", async (route) => {
-      if (await allowed(route.request().url())) return route.continue();
-      return route.abort("blockedbyclient");
-    });
-    const page = await context.newPage();
-    page.setDefaultTimeout(NAV_TIMEOUT);
-    entry = { key, context, page, used: Date.now() };
-    sessions.set(key, entry);
-  }
-  entry.used = Date.now();
-  return entry;
+async function session(key, tenantId = "") {
+  return pool.acquire(key, { tenantId });
 }
 
 async function close(key) {
-  const entry = sessions.get(key);
-  sessions.delete(key);
-  await entry?.context.close().catch(() => {});
+  return pool.close(key);
 }
 
 setInterval(() => {
-  for (const [key, entry] of sessions) if (Date.now() - entry.used > IDLE_MS) void close(key);
-}, 60_000).unref();
+  void pool.reapExpired();
+}, 30_000).unref();
 
 /** Readable text and numbered interactive elements of the current page. */
 async function snapshot(page) {
@@ -247,7 +208,7 @@ function reply(response, status, body) {
 
 http
   .createServer(async (request, response) => {
-    if (request.method === "GET" && request.url === "/health") return reply(response, 200, { ok: true, sessions: sessions.size });
+    if (request.method === "GET" && request.url === "/health") return reply(response, 200, { ok: true, ...pool.stats() });
     if (!authorized(request)) return reply(response, 401, { error: "Unauthorized" });
     const match = /^\/session\/([\w:-]{1,80})\/(\w+)$/.exec(request.url || "");
     if (!match) return reply(response, 404, { error: "Not found" });
@@ -267,7 +228,8 @@ http
       }
       body = raw ? JSON.parse(raw) : {};
       const userId = String(request.headers["x-user-id"] || "").trim();
-      return reply(response, 200, await handler(await session(key), body, { userId }));
+      const tenantId = String(request.headers["x-tenant-id"] || userId).trim();
+      return reply(response, 200, await handler(await session(key, tenantId), body, { userId, tenantId }));
     } catch (error) {
       const message = String(error?.message || "Browser error").split("\n")[0].slice(0, 300);
       return reply(response, error?.status || 500, { error: /Timeout/i.test(message) ? "The page did not respond in time" : message });

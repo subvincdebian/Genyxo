@@ -97,6 +97,7 @@ import {
 import { deepResearch } from "./web/deep-research";
 import { RecallService } from "./recall/recall.service";
 import { BrowserService } from "./agent/browser.service";
+import { AiGatewayClient } from "./gateway/ai-gateway.client";
 import {
   agentGeminiDeclarations,
   agentOpenAiTools,
@@ -429,6 +430,7 @@ export class ChatService {
     private knowledge?: KnowledgeService,
     @Optional() private sandbox?: SandboxService,
     @Optional() private browser?: BrowserService,
+    @Optional() private aiGateway?: AiGatewayClient,
   ) {
     const groqKey = this.configService.get<string>("GROQ_API_KEY");
     if (groqKey)
@@ -3171,6 +3173,20 @@ export class ChatService {
     signal: AbortSignal,
     options: { maxTokens?: number; json?: boolean } = {},
   ): Promise<string> {
+    if (this.aiGateway?.isEnabled()) {
+      const res = await this.aiGateway.complete(
+        {
+          model,
+          system_prompt: system,
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: options.maxTokens ?? 800,
+          json_mode: Boolean(options.json),
+          enable_prompt_cache: true,
+        },
+        signal,
+      );
+      return res.content;
+    }
     if (providerOf(model) === "gemini") {
       const generative = this.googleAI.getGenerativeModel(
         {
@@ -3212,6 +3228,26 @@ export class ChatService {
     emit: (token: string) => Promise<boolean>,
     signal: AbortSignal,
   ) {
+    if (this.aiGateway?.isEnabled()) {
+      for await (const ev of this.aiGateway.streamChat(
+        {
+          model,
+          system_prompt: system,
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: maxOutputFor(model, this.getMaxOutputTokens()),
+          enable_prompt_cache: true,
+        },
+        signal,
+      )) {
+        if (ev.type === "delta" && ev.delta) {
+          if (!(await emit(ev.delta))) break;
+        }
+        if (ev.type === "error") {
+          throw new Error(ev.error_message || "ai-gateway stream error");
+        }
+      }
+      return;
+    }
     if (providerOf(model) === "gemini") {
       const generative = this.googleAI.getGenerativeModel(
         { model: model.replace("google/", ""), systemInstruction: system },

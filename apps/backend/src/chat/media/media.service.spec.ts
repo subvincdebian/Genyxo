@@ -218,36 +218,48 @@ describe("MediaService", () => {
     ]);
   });
 
-  it("starts video in the background and refunds a failed job", async () => {
-    jest.useFakeTimers();
-    try {
-      const { service, users, repo } = setup();
-      mockFetch((url) => {
-        if (url === "https://queue.fal.run/fal-ai/veo3.1/fast")
-          return json({
-            request_id: "job-1",
-            status_url: "https://queue.fal.run/s",
-            response_url: "https://queue.fal.run/r",
-          });
-        return json({ status: "FAILED", error: "blocked" });
-      });
-      const record = await service.video({ userId: 1, prompt: "waves" });
-      expect(record).toMatchObject({
-        status: "pending",
-        jobId: "job-1",
+  it("starts video via Temporal MediaGenerationWorkflow without in-memory polling", async () => {
+    const temporal = {
+      startMediaGeneration: jest.fn(async () => undefined),
+    };
+    const { repo, users, voice } = setup();
+    const config = {
+      get: (name: string) => ({ GOOGLE_API_KEY: "g", FAL_KEY: "f" })[name],
+    } as unknown as ConfigService;
+    const service = new MediaService(
+      config,
+      repo as any,
+      users as any,
+      voice as any,
+      temporal as any,
+    );
+    mockFetch((url) => {
+      if (url === "https://queue.fal.run/fal-ai/veo3.1/fast")
+        return json({
+          request_id: "job-1",
+          status_url: "https://queue.fal.run/s",
+          response_url: "https://queue.fal.run/r",
+        });
+      return json({});
+    });
+    const record = await service.video({ userId: 1, prompt: "waves" });
+    expect(record).toMatchObject({
+      status: "pending",
+      jobId: "job-1",
+      cost: MEDIA_COSTS.video,
+    });
+    expect(users.deductCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.video);
+    expect(temporal.startMediaGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaId: record.id,
+        userId: 1,
+        kind: "video",
         cost: MEDIA_COSTS.video,
-      });
-      expect(users.deductCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.video);
-      await jest.advanceTimersByTimeAsync(9_000);
-      expect(repo.rows[0]).toMatchObject({
-        status: "failed",
-        error: "blocked",
-      });
-      expect(users.addCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.video);
-      service.onModuleDestroy();
-    } finally {
-      jest.useRealTimers();
-    }
+        jobId: "job-1",
+        statusUrl: "https://queue.fal.run/s",
+        responseUrl: "https://queue.fal.run/r",
+      }),
+    );
   });
 });
 

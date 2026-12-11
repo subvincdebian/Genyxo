@@ -119,5 +119,5 @@
 @keyframes gi-shackle { 0%, 100% { transform: none; } 45% { transform: translateY(-2px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gi * { animation: none !important; }
+  .gi * { animation: none; }
 }

@@ -149,8 +149,8 @@
   .gx-canvas-stage { padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gx-canvas, .gx-canvas-inner, .gx-canvas-tabs::before { transition-duration: 1ms !important; }
-  .gx-canvas-frame, .gx-canvas-doc, .gx-canvas-log { animation: none !important; }
+  .gx-canvas, .gx-canvas-inner, .gx-canvas-tabs::before { transition-duration: 1ms; }
+  .gx-canvas-frame, .gx-canvas-doc, .gx-canvas-log { animation: none; }
 }
 .gx-canvas-doc :is(p, ul, ol, pre, table, blockquote) { margin: 0 0 16px; }
 .gx-canvas-doc :is(ul, ol) { padding-left: 22px; }
@@ -297,7 +297,7 @@
 .gx-cv-diff del { color: var(--gx-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--gx-text, #fff) 45%, transparent); opacity: .7; }
 @media (prefers-reduced-motion: reduce) {
   .gx-cv-bar, .gx-cv-status, .gx-cv-compare, .gx-cv-shimmer, .gx-cv-pulse,
-  .gx-canvas-body[data-running] .gx-canvas-doc, .gx-canvas-body[data-running] .gx-canvas-editor textarea { animation: none !important; }
+  .gx-canvas-body[data-running] .gx-canvas-doc, .gx-canvas-body[data-running] .gx-canvas-editor textarea { animation: none; }
 }
 
 .gx-cv-diff ins, .gx-cv-diff del { color: inherit; }

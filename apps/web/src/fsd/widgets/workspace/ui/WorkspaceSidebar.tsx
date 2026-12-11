@@ -908,6 +908,7 @@ export function WorkspaceSidebar({
     { href: "/library", key: "library" as const, icon: "library" },
     { href: "/plugins", key: "plugins" as const, icon: "plugins" },
     { href: "/scheduled", key: "scheduled" as const, icon: "clock" },
+    { href: "/agents", key: "agents" as const, icon: "plugins" },
   ];
   if (!collapsed) navItems.unshift(...navItems.splice(2, 1));
 

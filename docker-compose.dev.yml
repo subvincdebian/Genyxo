@@ -1,4 +1,4 @@
-name: genyxo-dev-stack
+﻿name: genyxo-dev-stack
 
 services:
   app:
@@ -33,15 +33,88 @@ services:
       - BROWSER_URL=http://browser:8090
       - BROWSER_TOKEN=${BROWSER_TOKEN:-local-dev-browser-token}
       - SANDBOX_TOKEN=${SANDBOX_TOKEN:-local-dev-sandbox-token}
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_NAMESPACE=default
+      - TEMPORAL_TASK_QUEUE=genyxo-main
     depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+      # Temporal Server (durable execution engine + Web UI on :8233)
+  temporal:
+    image: temporalio/temporal:1.25.2
+    container_name: genyxo-temporal-dev
+    restart: unless-stopped
+    command:
+      - server
+      - start-dev
+      - --ip
+      - 0.0.0.0
+      - --port
+      - "7233"
+      - --ui-port
+      - "8233"
+      - --db-filename
+      - /data/temporal.db
+    ports:
+      - "127.0.0.1:7233:7233"
+      - "127.0.0.1:8233:8233"
+    volumes:
+      - temporal_dev_data:/data
+    networks:
+      - dev_net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "temporal operator cluster health --address 127.0.0.1:7233 || exit 1",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Temporal Workers (AgentRun, ScheduledTask, MediaGeneration, DocumentIngestion)
+  workers:
+    build:
+      context: ./apps/workers
+      dockerfile: Dockerfile
+    container_name: genyxo-workers-dev
+    restart: unless-stopped
+    env_file:
+      - ./apps/backend/.env
+    environment:
+      - NODE_ENV=development
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_NAMESPACE=default
+      - TEMPORAL_TASK_QUEUE=genyxo-main
+      - BACKEND_INTERNAL_URL=http://app:3000
+      - MYSQLHOST=mysql
+      - MYSQLPORT=3306
+      - MYSQLDATABASE=genyxo
+      - MYSQLUSER=root
+      - MYSQLPASSWORD=root_password
+      - REDISHOST=redis
+      - REDISPORT=6379
+      - REDISPASSWORD=redis_password
+      - WORKER_HEALTH_PORT=9091
+    depends_on:
+      temporal:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
     networks:
       - dev_net
-      - sandbox_net
-      - browser_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1536M
 
   frontend:
     build:
@@ -191,3 +264,4 @@ networks:
 volumes:
   mysql_dev_data:
   redis_dev_data:
+  temporal_dev_data:

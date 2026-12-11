@@ -279,12 +279,12 @@
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
-    animation: none !important;
+    animation: none;
   }
   .workspace-shell #chatBox,
   .workspace-shell :where(button, [role="button"], a.ws-btn),
   .ws-menu :where(button, [role="menuitem"]) {
-    transition: none !important;
+    transition: none;
   }
   .ws-dialog,
   .ws-dialog::backdrop,
@@ -293,7 +293,7 @@
   .workspace-shell :where(.wp-page, .wp-library),
   .workspace-shell .current-model-name .model-option-label,
   .workspace-shell .ws-row-open[aria-current="page"] {
-    animation: none !important;
+    animation: none;
   }
 }
 :root[data-gx-motion="on"] .ws-dialog,

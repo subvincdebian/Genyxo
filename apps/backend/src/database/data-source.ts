@@ -7,6 +7,32 @@ dotenv.config();
 function buildDataSourceOptions(): DataSourceOptions {
   const isProduction =
     process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+
+  // 0. Native PostgreSQL mode (enables full PostgreSQL FORCE ROW LEVEL SECURITY)
+  if (
+    process.env.DB_TYPE === "postgres" ||
+    process.env.DATABASE_URL?.startsWith("postgres")
+  ) {
+    return {
+      type: "postgres",
+      url: process.env.DATABASE_URL,
+      host: process.env.PGHOST || "localhost",
+      port: parseInt(process.env.PGPORT || "5432", 10),
+      username: process.env.PGUSER || "postgres",
+      password: process.env.PGPASSWORD || "",
+      database: process.env.PGDATABASE || "genyxo",
+      ssl:
+        process.env.PGSSLMODE === "require"
+          ? { rejectUnauthorized: false }
+          : undefined,
+      entities: [path.join(__dirname, "../**/*.entity{.ts,.js}")],
+      migrations: [path.join(__dirname, "./migrations/*{.ts,.js}")],
+      migrationsTableName: "typeorm_migrations",
+      synchronize: false,
+      logging: !isProduction && process.env.DB_LOGGING === "true",
+    };
+  }
+
   const tidbHost = process.env.MYSQL_TIDB_HOST;
   const replicaHost = process.env.MYSQL_REPLICA_HOST;
   const sslEnabled = process.env.MYSQL_SSL === "true";

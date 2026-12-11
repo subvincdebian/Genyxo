@@ -48,8 +48,8 @@ services:
   # ==============================================================
   frontend:
     build:
-      context: ./apps/web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_SOCKET_URL: /
     image: genyxo-frontend:latest
@@ -85,12 +85,52 @@ services:
         max-file: "5"
 
   # ==============================================================
+  # High-Concurrency AI Streaming Gateway (Go 1.24+ / ConnectRPC / Resumable SSE)
+  # ==============================================================
+  ai-gateway:
+    build:
+      context: ./apps/ai-gateway
+      dockerfile: Dockerfile
+    image: genyxo-ai-gateway:latest
+    restart: unless-stopped
+    env_file:
+      - ./apps/backend/.env
+    environment:
+      - PORT=8081
+      - REDISHOST=redis
+      - REDISPORT=6379
+      - REDISPASSWORD=${REDISPASSWORD:?Set REDISPASSWORD in apps/backend/.env}
+      - AI_GATEWAY_INTERNAL_TOKEN=${AI_GATEWAY_INTERNAL_TOKEN:-}
+      - GOMEMLIMIT=450MiB
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - frontend_net
+      - backend_net
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512M
+          pids: 2048
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  # ==============================================================
   # Backend API Service (NestJS 11 Fastify + WebSockets + TypeORM)
   # ==============================================================
   app:
     build:
-      context: ./apps/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/backend/Dockerfile
     image: genyxo-backend:latest
     restart: unless-stopped
     env_file:
@@ -109,6 +149,8 @@ services:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://genyxo.com,https://www.genyxo.com}
       - SANDBOX_URL=http://sandbox:8080
       - BROWSER_URL=http://browser:8090
+      - AI_GATEWAY_URL=http://ai-gateway:8081
+      - AI_GATEWAY_INTERNAL_TOKEN=${AI_GATEWAY_INTERNAL_TOKEN:-}
       - BROWSER_TOKEN=${BROWSER_TOKEN:?Set BROWSER_TOKEN in apps/backend/.env}
       - SANDBOX_TOKEN=${SANDBOX_TOKEN:?Set SANDBOX_TOKEN in apps/backend/.env}
     depends_on:
@@ -116,6 +158,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ai-gateway:
+        condition: service_started
     networks:
       - frontend_net
       - backend_net
@@ -175,7 +219,8 @@ services:
   # its own network; it refuses private and internal addresses itself.
   browser:
     build:
-      context: ./apps/browser
+      context: .
+      dockerfile: apps/browser/Dockerfile
     image: genyxo-browser:latest
     restart: unless-stopped
     environment:
@@ -323,6 +368,60 @@ services:
         max-size: "20m"
         max-file: "5"
 
+  # ==============================================================
+  # NATS JetStream (Event Pipeline: Usage & Funnel Telemetry)
+  # ==============================================================
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats_data:/data
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8222/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  # ==============================================================
+  # ClickHouse OLAP (Sub-100ms Billing & Funnel Analytics)
+  # ==============================================================
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    restart: unless-stopped
+    environment:
+      - CLICKHOUSE_DB=genyxo_analytics
+      - CLICKHOUSE_USER=${CLICKHOUSE_USER:-genyxo}
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-genyxo_ch_dev}
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./packages/db/sql/clickhouse/001_analytics_schema.sql:/docker-entrypoint-initdb.d/001_analytics_schema.sql:ro
+    networks:
+      - backend_net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:8123/ping | grep Ok || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
 # ==============================================================
 # Isolated Networks (Zero-Trust Architectural Boundary)
 # ==============================================================
@@ -345,6 +444,10 @@ volumes:
   mysql_data:
     driver: local
   redis_data:
+    driver: local
+  nats_data:
+    driver: local
+  clickhouse_data:
     driver: local
   nginx_ssl:
     driver: local

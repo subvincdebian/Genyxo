@@ -11,6 +11,7 @@ paths = [
   '''^apps/web/\.env\.example$''',
   '''^k8s/02-secret\.example\.yaml$''',
   '''(^|/)test/''',
+  '''(^|/)[^/]+_test\.go$''',
   '''(^|/)package-lock\.json$'''
 ]
 regexes = [

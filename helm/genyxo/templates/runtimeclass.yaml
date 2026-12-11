@@ -1,0 +1,17 @@
+{{- if and .Values.runtimeClasses .Values.runtimeClasses.create }}
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: {{ .Values.runtimeClasses.gvisor.name | default "gvisor" }}
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+handler: {{ .Values.runtimeClasses.gvisor.handler | default "runsc" }}
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: {{ .Values.runtimeClasses.kataFc.name | default "kata-fc" }}
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+handler: {{ .Values.runtimeClasses.kataFc.handler | default "kata-fc" }}
+{{- end }}

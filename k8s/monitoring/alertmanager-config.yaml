@@ -1,0 +1,51 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: genyxo-synthetics-routing
+  namespace: genyxo
+  labels:
+    app.kubernetes.io/name: genyxo
+    app.kubernetes.io/part-of: genyxo-platform
+spec:
+  route:
+    receiver: slack-warnings
+    groupBy: ["alertname", "check"]
+    groupWait: 15s
+    groupInterval: 2m
+    repeatInterval: 1h
+    routes:
+      - matchers:
+          - name: pagerduty
+            value: "true"
+        receiver: pagerduty-critical
+        continue: true
+      - matchers:
+          - name: severity
+            value: critical
+        receiver: slack-critical
+  receivers:
+    - name: pagerduty-critical
+      pagerdutyConfigs:
+        - routingKey:
+            name: genyxo-alertmanager-secrets
+            key: pagerduty-routing-key
+          severity: critical
+          description: "{{ .CommonAnnotations.summary }} — {{ .CommonAnnotations.description }}"
+    - name: slack-critical
+      slackConfigs:
+        - apiURL:
+            name: genyxo-alertmanager-secrets
+            key: slack-critical-webhook
+          channel: "#alerts-critical"
+          sendResolved: true
+          title: "[P1] {{ .CommonAnnotations.summary }}"
+          text: "{{ .CommonAnnotations.description }}"
+    - name: slack-warnings
+      slackConfigs:
+        - apiURL:
+            name: genyxo-alertmanager-secrets
+            key: slack-warnings-webhook
+          channel: "#alerts-warnings"
+          sendResolved: true
+          title: "[P2] {{ .CommonAnnotations.summary }}"
+          text: "{{ .CommonAnnotations.description }}"

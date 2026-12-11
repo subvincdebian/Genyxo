@@ -1,5 +1,5 @@
 "use client";
-import { useController } from "@/shared/lib/use-controller";
+import { usePlatformActions } from "@/shared/lib/use-platform-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import {
   SupportNavbar,
@@ -8,11 +8,9 @@ import {
   SupportLangModal,
 } from "@/widgets/support";
 import styles from "./SupportPage.module.css";
-const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
 export function SupportPage() {
   useLocalizedMetadata("support.page_title", undefined);
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = usePlatformActions();
   return (
     <div className={styles.page}>
       <SupportNavbar dispatch={dispatch} ready={ready} />

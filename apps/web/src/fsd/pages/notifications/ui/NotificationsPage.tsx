@@ -1,5 +1,5 @@
 "use client";
-import { useController } from "@/shared/lib/use-controller";
+import { usePlatformActions } from "@/shared/lib/use-platform-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import {
   NotificationsToastContainer,
@@ -8,14 +8,12 @@ import {
   NotificationsFaqWindow,
   NotificationsLangModal,
 } from "@/widgets/notifications";
-const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
 export function NotificationsPage() {
   useLocalizedMetadata(
     "notifications.meta_title",
     "notifications.meta_description",
   );
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = usePlatformActions();
   return (
     <>
       <NotificationsToastContainer dispatch={dispatch} ready={ready} />

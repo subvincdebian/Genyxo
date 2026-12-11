@@ -2,7 +2,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  OnModuleDestroy,
   Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -15,6 +14,7 @@ import { TransactionType } from "../../transactions/transaction.entity";
 import { UsersService } from "../../users/users.service";
 import { VoiceService } from "../voice/voice.service";
 import { isPrivateAddress } from "../web/public-fetch";
+import { TemporalService } from "../../temporal/temporal.service";
 import { GeneratedMedia, MediaKind } from "./generated-media.entity";
 
 /** Genyxo credits charged per successful generation. */
@@ -24,8 +24,6 @@ export const MEDIA_COSTS: Record<MediaKind, number> = {
   music: 60,
   speech: 0,
 };
-const VIDEO_POLL_MS = 8_000;
-const VIDEO_DEADLINE_MS = 12 * 60_000;
 const MAX_STORED_BYTES = 60 * 1024 * 1024;
 
 export interface MediaRequest {
@@ -102,9 +100,8 @@ function pcmToWav(pcm: Buffer, rate: number) {
  * speech only).
  */
 @Injectable()
-export class MediaService implements OnModuleDestroy {
+export class MediaService {
   private readonly logger = new Logger(MediaService.name);
-  private readonly timers = new Set<NodeJS.Timeout>();
 
   constructor(
     private readonly config: ConfigService,
@@ -112,11 +109,8 @@ export class MediaService implements OnModuleDestroy {
     private readonly media: Repository<GeneratedMedia>,
     private readonly users: UsersService,
     @Optional() private readonly voice?: VoiceService,
+    @Optional() private readonly temporal?: TemporalService,
   ) {}
-
-  onModuleDestroy() {
-    for (const timer of this.timers) clearTimeout(timer);
-  }
 
   private env(name: string) {
     const value = this.config.get<string>(name)?.trim();
@@ -741,77 +735,35 @@ export class MediaService implements OnModuleDestroy {
     });
     const statusUrl = this.assertFalQueueUrl(String(job.status_url || ""));
     const responseUrl = this.assertFalQueueUrl(String(job.response_url || ""));
-    this.watchVideo(
-      record.id,
+    await this.temporal?.startMediaGeneration({
+      mediaId: record.id,
+      userId: request.userId,
+      conversationId: request.conversationId ?? null,
+      kind: "video",
+      prompt: request.prompt,
       model,
+      aspectRatio: request.aspectRatio,
+      cost,
+      jobId: String(job.request_id),
       statusUrl,
       responseUrl,
-      Date.now() + VIDEO_DEADLINE_MS,
-    );
+    });
     return record;
   }
 
-  private watchVideo(
-    id: string,
-    model: string,
-    statusUrl: string,
-    responseUrl: string,
-    deadline: number,
-  ) {
-    const timer = setTimeout(() => {
-      this.timers.delete(timer);
-      void this.pollVideo(id, model, statusUrl, responseUrl, deadline);
-    }, VIDEO_POLL_MS);
-    this.timers.add(timer);
+  async finalizeVideo(id: string, resultUrl: string) {
+    const file = await this.download(resultUrl);
+    await this.media.update(
+      { id, status: "pending" },
+      {
+        status: "ready",
+        data: file.bytes,
+        mimeType: file.mimeType || "video/mp4",
+      },
+    );
   }
 
-  private async pollVideo(
-    id: string,
-    model: string,
-    statusUrl: string,
-    responseUrl: string,
-    deadline: number,
-  ) {
-    try {
-      const headers = { Authorization: `Key ${this.falKey}` };
-      const safeStatusUrl = this.assertFalQueueUrl(statusUrl);
-      const safeResponseUrl = this.assertFalQueueUrl(responseUrl);
-      const status = await (
-        await fetch(safeStatusUrl, {
-          headers,
-          redirect: "error",
-          signal: AbortSignal.timeout(20_000),
-        })
-      ).json();
-      if (status.status === "COMPLETED") {
-        const result = await (
-          await fetch(safeResponseUrl, {
-            headers,
-            redirect: "error",
-            signal: AbortSignal.timeout(30_000),
-          })
-        ).json();
-        const file = await this.download(result.video?.url);
-        const updated = await this.media.update(
-          { id, status: "pending" },
-          {
-            status: "ready",
-            data: file.bytes,
-            mimeType: file.mimeType || "video/mp4",
-          },
-        );
-        if (updated.affected !== 1) return;
-        return;
-      }
-      if (Date.now() > deadline || ["FAILED", "ERROR"].includes(status.status))
-        throw new Error(status.error || "The video job did not finish");
-      this.watchVideo(id, model, statusUrl, responseUrl, deadline);
-    } catch (error: any) {
-      await this.fail(id, error?.message || "Video generation failed");
-    }
-  }
-
-  private async fail(id: string, message: string) {
+  async fail(id: string, message: string) {
     const updated = await this.media.update(
       { id, status: "pending" },
       { status: "failed", error: message.slice(0, 300) },

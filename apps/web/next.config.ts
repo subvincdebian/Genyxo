@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 
@@ -21,9 +22,13 @@ const policyPages = [
 ];
 const config: NextConfig = {
   distDir: process.env.GENYXO_NEXT_DIST_DIR || ".next",
+  transpilePackages: ["@genyxo/ui"],
   devIndicators: false,
   output: "standalone",
-  outputFileTracingRoot: import.meta.dirname,
+  outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
+  turbopack: {
+    root: path.resolve(import.meta.dirname, "../.."),
+  },
   poweredByHeader: false,
   // nginx compresses in production; Lighthouse CI builds with NEXT_COMPRESS=1
   // so it measures what visitors download.

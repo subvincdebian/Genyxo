@@ -1,0 +1,188 @@
+{{- if .Values.temporal.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "genyxo.fullname" . }}-temporal
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-temporal
+    app.kubernetes.io/component: temporal
+spec:
+  replicas: {{ .Values.temporal.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-temporal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "genyxo.name" . }}-temporal
+        app.kubernetes.io/component: temporal
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: temporal
+          image: "{{ .Values.temporal.image.repository }}:{{ .Values.temporal.image.tag }}"
+          imagePullPolicy: {{ .Values.temporal.image.pullPolicy | default "IfNotPresent" }}
+          args:
+            - server
+            - start-dev
+            - --ip
+            - "0.0.0.0"
+            - --port
+            - "{{ .Values.temporal.service.port | default 7233 }}"
+            - --ui-port
+            - "{{ .Values.temporal.service.uiPort | default 8233 }}"
+            - --db-filename
+            - /data/temporal.db
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.temporal.service.port | default 7233 }}
+            - name: ui
+              containerPort: {{ .Values.temporal.service.uiPort | default 8233 }}
+          livenessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.temporal.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.temporal.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "genyxo.fullname" . }}-temporal-pvc
+          {{- else }}
+          emptyDir:
+            sizeLimit: 2Gi
+          {{- end }}
+{{- if .Values.temporal.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "genyxo.fullname" . }}-temporal-pvc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-temporal
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.temporal.persistence.storageClass }}
+  storageClassName: {{ .Values.temporal.persistence.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.temporal.persistence.size | default "10Gi" }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "genyxo.fullname" . }}-temporal-svc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-temporal
+spec:
+  type: ClusterIP
+  ports:
+    - name: grpc
+      port: {{ .Values.temporal.service.port | default 7233 }}
+      targetPort: grpc
+    - name: ui
+      port: {{ .Values.temporal.service.uiPort | default 8233 }}
+      targetPort: ui
+  selector:
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-temporal
+{{- end }}
+{{- if .Values.workers.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "genyxo.fullname" . }}-workers
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-workers
+    app.kubernetes.io/component: workers
+spec:
+  replicas: {{ .Values.workers.replicaCount | default 2 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "genyxo.name" . }}-workers
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "genyxo.name" . }}-workers
+        app.kubernetes.io/component: workers
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: workers
+          image: "{{ .Values.workers.image.repository }}:{{ .Values.workers.image.tag }}"
+          imagePullPolicy: {{ .Values.workers.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - name: health
+              containerPort: {{ .Values.workers.healthPort | default 9091 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "genyxo.fullname" . }}-config
+            - secretRef:
+                name: {{ .Values.secrets.existingSecret | default (printf "%s-secrets" (include "genyxo.fullname" .)) }}
+          env:
+            - name: WORKER_HEALTH_PORT
+              value: "{{ .Values.workers.healthPort | default 9091 }}"
+            - name: BACKEND_INTERNAL_URL
+              value: "http://{{ include "genyxo.fullname" . }}-backend-svc:{{ .Values.backend.service.port | default 3000 }}"
+          livenessProbe:
+            httpGet:
+              path: /health/liveness
+              port: health
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.workers.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+{{- end }}

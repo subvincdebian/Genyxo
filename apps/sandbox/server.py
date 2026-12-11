@@ -26,6 +26,15 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from drivers import (
+    DEFAULT_VOLUME_QUOTA_BYTES,
+    ExecutionRequest,
+    FirecrackerDriver,
+    GVisorDriver,
+    SandboxDriver,
+    select_driver,
+)
+
 TOKEN = os.environ.get("SANDBOX_TOKEN", "")
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 60 * 1024 * 1024
@@ -36,9 +45,20 @@ MAX_STREAM = 20_000
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runner.py")
 SLOTS = max(1, int(os.environ.get("SANDBOX_CONCURRENCY", "4")))
 ISOLATOR_PREF = os.environ.get("SANDBOX_ISOLATOR", "").strip().lower() or None
+VOLUME_QUOTA_BYTES = int(os.environ.get("SANDBOX_VOLUME_QUOTA_BYTES", str(DEFAULT_VOLUME_QUOTA_BYTES)))
+_active_driver: SandboxDriver | None = None
 _slots = threading.BoundedSemaphore(SLOTS)
 _busy_lock = threading.Lock()
 _busy = 0
+
+
+def get_active_driver() -> SandboxDriver | None:
+    global _active_driver
+    if _active_driver is None:
+        _active_driver = select_driver()
+        if isinstance(_active_driver, FirecrackerDriver):
+            _active_driver.snapshot_pool.warm()
+    return _active_driver
 
 
 def strip_sensitive_env(env_map: dict | None = None) -> None:
@@ -260,7 +280,7 @@ def kill_process_tree(process, cgroup_path: str | None = None) -> None:
         pass
 
 
-def run(payload: dict) -> dict:
+def run(payload: dict, driver: SandboxDriver | None = None) -> dict:
     strip_sensitive_env(os.environ)
     code = str(payload.get("code") or "")
     if not code.strip():
@@ -268,6 +288,7 @@ def run(payload: dict) -> dict:
     if len(code) > 200_000:
         return {"ok": False, "error": "The code is too long"}
     timeout = max(5, min(int(payload.get("timeout") or 60), 120))
+    tenant_id = str(payload.get("tenantId") or "anonymous")[:64]
     work = tempfile.mkdtemp(prefix="run-")
     try:
         os.chmod(work, 0o700)
@@ -290,34 +311,58 @@ def run(payload: dict) -> dict:
             handle.write(code)
 
         child_env = build_child_env("/work", timeout=timeout)
-        cmd = build_sandbox_command(work, timeout, child_env)
-
         started = time.monotonic()
-        timed_out = False
-        stdout = b""
-        stderr = b""
-        process = subprocess.Popen(
-            cmd,
-            cwd=work,
-            env=child_env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-        )
-        try:
+        active_driver = driver if driver is not None else get_active_driver()
+
+        if active_driver is not None:
+            req = ExecutionRequest(
+                code=code,
+                work_dir=work,
+                child_env=child_env,
+                timeout=timeout,
+                tenant_id=tenant_id,
+                input_files=names,
+                quota_bytes=VOLUME_QUOTA_BYTES,
+            )
+            exec_result = active_driver.execute(req)
+            timed_out = exec_result.timed_out
+            stdout = exec_result.stdout
+            stderr = exec_result.stderr
+            returncode = exec_result.returncode
+            driver_name = exec_result.driver
+            boot_ms = exec_result.boot_ms
+            vm_id = exec_result.vm_id
+        else:
+            cmd = build_sandbox_command(work, timeout, child_env)
+            timed_out = False
+            stdout = b""
+            stderr = b""
+            driver_name = os.path.basename(cmd[0]) if cmd else "bwrap"
+            boot_ms = 0.0
+            vm_id = ""
+            process = subprocess.Popen(
+                cmd,
+                cwd=work,
+                env=child_env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+            )
             try:
-                stdout, stderr = process.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                kill_process_tree(process)
                 try:
-                    stdout, stderr = process.communicate(timeout=2)
-                except Exception:  # noqa: BLE001
-                    stdout, stderr = b"", b""
-        finally:
-            if not timed_out:
-                kill_process_tree(process)
+                    stdout, stderr = process.communicate(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    kill_process_tree(process)
+                    try:
+                        stdout, stderr = process.communicate(timeout=2)
+                    except Exception:  # noqa: BLE001
+                        stdout, stderr = b"", b""
+            finally:
+                if not timed_out:
+                    kill_process_tree(process)
+            returncode = process.returncode
 
         elapsed = round(time.monotonic() - started, 2)
         outputs = read_outputs(os.path.join(work, "output"))
@@ -325,10 +370,10 @@ def run(payload: dict) -> dict:
         error = None
         if timed_out:
             error = f"The code ran longer than {timeout} seconds and was stopped."
-        elif process.returncode != 0:
+        elif returncode != 0:
             tail = clip(stderr).strip().splitlines()
-            error = tail[-1] if tail else f"The code exited with status {process.returncode}."
-            if process.returncode in (-9, 137) and not tail:
+            error = tail[-1] if tail else f"The code exited with status {returncode}."
+            if returncode in (-9, 137) and not tail:
                 error = "The code used too much memory or CPU time and was stopped."
         return {
             "ok": error is None,
@@ -338,6 +383,9 @@ def run(payload: dict) -> dict:
             "seconds": elapsed,
             "inputs": names,
             "files": outputs,
+            "driver": driver_name,
+            "bootMs": boot_ms,
+            "vmId": vm_id,
         }
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -362,7 +410,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             with _busy_lock:
                 busy = _busy
-            return self.reply(200, {"ok": True, "busy": busy, "slots": SLOTS})
+            driver = get_active_driver()
+            driver_health = driver.health() if driver else {"driver": ISOLATOR_PREF or "bwrap"}
+            return self.reply(200, {"ok": True, "busy": busy, "slots": SLOTS, "isolation": driver_health})
         return self.reply(404, {"error": "Not found"})
 
     def do_POST(self):

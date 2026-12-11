@@ -382,7 +382,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workspace-shell *, .workspace-shell *::before, .workspace-shell *::after, .ws-menu, .ws-dialog, .ws-dialog::backdrop, .ws-tooltip, .ws-toast { animation: none !important; transition-duration: 1ms !important; }
+  .workspace-shell *, .workspace-shell *::before, .workspace-shell *::after, .ws-menu, .ws-dialog, .ws-dialog::backdrop, .ws-tooltip, .ws-toast { animation: none; transition-duration: 1ms; }
 }
 
 /* Sidebar account card (footer menu trigger when signed in). */

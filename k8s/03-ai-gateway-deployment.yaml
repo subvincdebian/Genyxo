@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: genyxo-ai-gateway
+  namespace: genyxo
+  labels:
+    app.kubernetes.io/name: genyxo-ai-gateway
+    app.kubernetes.io/component: ai-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: genyxo-ai-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: genyxo-ai-gateway
+        app.kubernetes.io/component: ai-gateway
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: ai-gateway
+          image: ghcr.io/genyxo/ai-gateway:latest
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            - name: PORT
+              value: "8081"
+            - name: GOMEMLIMIT
+              value: "450MiB"
+            - name: REDISHOST
+              value: "genyxo-redis"
+            - name: REDISPORT
+              value: "6379"
+          envFrom:
+            - secretRef:
+                name: genyxo-secrets
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "128Mi"
+            limits:
+              cpu: "2000m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: genyxo-ai-gateway-svc
+  namespace: genyxo
+  labels:
+    app.kubernetes.io/name: genyxo-ai-gateway
+spec:
+  selector:
+    app.kubernetes.io/name: genyxo-ai-gateway
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081

@@ -19,6 +19,26 @@ import { ApiTags, ApiOperation } from "@nestjs/swagger";
 @Controller("health")
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
+  private static readonly READINESS_CACHE_TTL_MS = 1500;
+
+  private cachedReadiness: {
+    isHealthy: boolean;
+    payload: {
+      status: string;
+      checks: Record<string, string>;
+      timestamp: string;
+    };
+    expiresAt: number;
+  } | null = null;
+
+  private inFlightReadiness: Promise<{
+    isHealthy: boolean;
+    payload: {
+      status: string;
+      checks: Record<string, string>;
+      timestamp: string;
+    };
+  }> | null = null;
 
   constructor(
     @Optional() private readonly dataSource?: DataSource,
@@ -41,73 +61,107 @@ export class HealthController {
   @ApiOperation({ summary: "Kubernetes readiness probe" })
   @Get("readiness")
   async checkReadiness() {
+    const now = Date.now();
+    if (this.cachedReadiness && now < this.cachedReadiness.expiresAt) {
+      if (!this.cachedReadiness.isHealthy) {
+        throw new HttpException(
+          this.cachedReadiness.payload,
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      return this.cachedReadiness.payload;
+    }
+
+    if (!this.inFlightReadiness) {
+      this.inFlightReadiness = this.runReadinessChecks()
+        .then((result) => {
+          this.cachedReadiness = {
+            ...result,
+            expiresAt: Date.now() + HealthController.READINESS_CACHE_TTL_MS,
+          };
+          return result;
+        })
+        .finally(() => {
+          this.inFlightReadiness = null;
+        });
+    }
+
+    const result = await this.inFlightReadiness;
+
+    if (!result.isHealthy) {
+      throw new HttpException(result.payload, HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    return result.payload;
+  }
+
+  private async runReadinessChecks() {
+    const [database, redis, emailQueue] = await Promise.all([
+      this.checkDatabase(),
+      this.checkRedis(),
+      this.checkEmailQueue(),
+    ]);
+
     const checks: Record<string, string> = {
-      database: "unknown",
-      redis: "unknown",
+      database: database.status,
+      redis: redis.status,
+      emailQueue: emailQueue.status,
     };
 
-    let isHealthy = true;
+    const isHealthy = database.healthy && redis.healthy;
 
-    // Database check
+    return {
+      isHealthy,
+      payload: {
+        status: isHealthy ? "ok" : "error",
+        checks,
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  private async checkDatabase(): Promise<{ status: string; healthy: boolean }> {
     if (this.dataSource && this.dataSource.isInitialized) {
       try {
         await this.dataSource.query("SELECT 1");
-        checks.database = "up";
+        return { status: "up", healthy: true };
       } catch (err: any) {
-        checks.database = "down";
-        isHealthy = false;
         this.logger.error(`Database health check failed: ${err.message}`);
+        return { status: "down", healthy: false };
       }
-    } else if (this.dataSource && !this.dataSource.isInitialized) {
-      checks.database = "down";
-      isHealthy = false;
-    } else {
-      checks.database = "skipped";
     }
+    if (this.dataSource && !this.dataSource.isInitialized) {
+      return { status: "down", healthy: false };
+    }
+    return { status: "skipped", healthy: true };
+  }
 
-    // Redis check
+  private async checkRedis(): Promise<{ status: string; healthy: boolean }> {
     if (this.redisService) {
       try {
         const client = this.redisService.getOrThrow();
         const pong = await client.ping();
-        if (pong === "PONG") {
-          checks.redis = "up";
-        } else {
-          checks.redis = "down";
-          isHealthy = false;
-        }
+        return pong === "PONG"
+          ? { status: "up", healthy: true }
+          : { status: "down", healthy: false };
       } catch (err: any) {
-        checks.redis = "down";
-        isHealthy = false;
         this.logger.error(`Redis health check failed: ${err.message}`);
+        return { status: "down", healthy: false };
       }
-    } else {
-      checks.redis = "skipped";
     }
+    return { status: "skipped", healthy: true };
+  }
 
-    // BullMQ Queue check
+  private async checkEmailQueue(): Promise<{ status: string }> {
     if (this.emailQueue) {
       try {
         const isPaused = await this.emailQueue.isPaused();
-        checks.emailQueue = isPaused ? "paused" : "up";
+        return { status: isPaused ? "paused" : "up" };
       } catch (err: any) {
-        checks.emailQueue = "down";
         this.logger.error(`BullMQ queue check failed: ${err.message}`);
+        return { status: "down" };
       }
-    } else {
-      checks.emailQueue = "skipped";
     }
-
-    const payload = {
-      status: isHealthy ? "ok" : "error",
-      checks,
-      timestamp: new Date().toISOString(),
-    };
-
-    if (!isHealthy) {
-      throw new HttpException(payload, HttpStatus.SERVICE_UNAVAILABLE);
-    }
-
-    return payload;
+    return { status: "skipped" };
   }
 }

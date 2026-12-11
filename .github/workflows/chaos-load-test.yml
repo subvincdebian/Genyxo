@@ -1,0 +1,98 @@
+name: Chaos & Load Resilience Suite
+
+on:
+  schedule:
+    - cron: "0 3 * * 0" # Weekly Sunday 03:00 UTC in staging
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "Target apps/backend URL for k6 load test"
+        required: true
+        default: "https://staging.genyxo.com"
+      ai_gateway_url:
+        description: "Target apps/ai-gateway URL for k6 load test"
+        required: true
+        default: "https://ai-staging.genyxo.com"
+      load_profile:
+        description: "Load profile (smoke | baseline | stress)"
+        type: choice
+        options:
+          - smoke
+          - baseline
+          - stress
+        default: "baseline"
+      run_chaos:
+        description: "Execute Chaos Mesh scenarios against staging cluster"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  k6-load-test:
+    name: k6 Staging Load & Resource Profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update && sudo apt-get install -y k6
+
+      - name: Run Staging Load Suite + Memory/CPU Profile Capture
+        shell: bash
+        env:
+          BACKEND_URL: ${{ github.event.inputs.target_url || 'https://staging.genyxo.com' }}
+          AI_GATEWAY_URL: ${{ github.event.inputs.ai_gateway_url || 'https://ai-staging.genyxo.com' }}
+          LOAD_PROFILE: ${{ github.event.inputs.load_profile || 'baseline' }}
+          BACKEND_JWT: ${{ secrets.STAGING_LOADTEST_TOKEN }}
+          GATEWAY_API_KEY: ${{ secrets.STAGING_GATEWAY_API_KEY }}
+          METRICS_SCRAPE_TOKEN: ${{ secrets.STAGING_METRICS_SCRAPE_TOKEN }}
+        run: bash scripts/run-staging-load.sh
+
+      - name: Upload Load & Resource Profile Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-k6-profile-${{ github.run_id }}
+          path: tests/load/results/
+          retention-days: 30
+
+  chaos-mesh-scenarios:
+    name: Chaos Mesh Resilience Tests
+    if: github.event.inputs.run_chaos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Apply Chaos Scenarios (PG Replica, Redis Loss, LLM Timeout)
+        shell: bash
+        env:
+          KUBECONFIG_DATA: ${{ secrets.STAGING_KUBECONFIG }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KUBECONFIG="$(mktemp)"
+          export KUBECONFIG
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$KUBECONFIG_DATA" | base64 -d > "$KUBECONFIG"
+
+          for scenario in tests/chaos/pg-replica-failure.yaml tests/chaos/redis-loss.yaml tests/chaos/llm-provider-timeout.yaml; do
+            echo "=== Running $scenario ==="
+            kubectl apply -f "$scenario"
+            sleep 30
+            kubectl delete -f "$scenario" --ignore-not-found=true
+          done

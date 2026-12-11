@@ -35,15 +35,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: "npm"
-          cache-dependency-path: package-lock.json
+          cache: "pnpm"
 
-      - name: Install Repository Tooling
-        run: npm ci
+      - name: Install Workspace Dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Setup Helm for Infrastructure Tests
         uses: azure/setup-helm@b9e51907a09c216f16ebe8536097933489208112 # v4.3.0
@@ -52,9 +54,9 @@ jobs:
 
       - name: Verify Repository and Deployment Contracts
         run: |
-          npm run check:repository
-          npm run check:compose
-          npm run test:tooling
+          pnpm run check:repository
+          pnpm run check:compose
+          pnpm run test:tooling
 
       - name: Secret Scan with Gitleaks
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
@@ -74,34 +76,24 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: "npm"
-          cache-dependency-path: |
-            package-lock.json
-            apps/backend/package-lock.json
+          cache: "pnpm"
 
       - name: Install Dependencies
-        run: |
-          npm ci
-          npm --prefix apps/backend ci
+        run: pnpm install --frozen-lockfile
 
-      - name: Check Types and Lint
-        run: |
-          npm run backend:typecheck
-          npm run backend:lint
-
-      - name: Run Backend Unit Tests
-        run: npm run backend:test
-
-      - name: Verify Backend Build
-        run: npm run backend:build
+      - name: Run Turbo Pipeline (Backend & Contracts)
+        run: pnpm turbo run typecheck lint test build --filter=subscription-api-backend...
 
       - name: Verify Generated API Contract
         run: |
-          npm run contracts:sync
+          pnpm run contracts:sync
           git diff --exit-code -- apps/web/types
 
   frontend:
@@ -116,32 +108,27 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: "npm"
-          cache-dependency-path: apps/web/package-lock.json
+          cache: "pnpm"
 
-      - name: Install Frontend Dependencies
-        working-directory: ./apps/web
-        run: npm ci
-
-      - name: Check Types and Lint
-        run: |
-          npm run web:typecheck
-          npm run web:lint
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Restore Next.js Build Cache
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: apps/web/.next/cache
-          key: next-${{ hashFiles('apps/web/package-lock.json') }}-${{ hashFiles('apps/web/src/**', 'apps/web/app/**') }}
-          restore-keys: next-${{ hashFiles('apps/web/package-lock.json') }}-
+          key: next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/app/**') }}
+          restore-keys: next-${{ hashFiles('pnpm-lock.yaml') }}-
 
-      - name: Verify Frontend Build
-        working-directory: ./apps/web
-        run: npm run build
+      - name: Run Turbo Pipeline (Frontend & Contracts)
+        run: pnpm turbo run typecheck lint build --filter=genyxo-frontend...
 
   browser:
     name: Browser Tests (${{ matrix.shard }}/2)
@@ -159,34 +146,34 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: "npm"
-          cache-dependency-path: apps/web/package-lock.json
+          cache: "pnpm"
 
-      - name: Install Frontend Dependencies
-        working-directory: ./apps/web
-        run: npm ci
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Restore Next.js Build Cache
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: apps/web/.next/cache
-          key: next-${{ hashFiles('apps/web/package-lock.json') }}-${{ hashFiles('apps/web/src/**', 'apps/web/app/**') }}
-          restore-keys: next-${{ hashFiles('apps/web/package-lock.json') }}-
+          key: next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/app/**') }}
+          restore-keys: next-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Build Frontend
-        working-directory: ./apps/web
-        run: npm run build
+        run: pnpm turbo run build --filter=genyxo-frontend...
 
       - name: Restore Playwright Browsers
         id: playwright-cache
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ hashFiles('apps/web/package-lock.json') }}
+          key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install Playwright Chromium
         working-directory: ./apps/web
@@ -194,16 +181,16 @@ jobs:
           PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
           if [ "$PLAYWRIGHT_CACHE_HIT" = "true" ]; then
-            npx playwright install-deps chromium
+            pnpm exec playwright install-deps chromium
           else
-            npx playwright install --with-deps chromium
+            pnpm exec playwright install --with-deps chromium
           fi
 
       - name: Browser Regression Tests
         working-directory: ./apps/web
         env:
           TEST_SHARD: ${{ matrix.shard }}
-        run: npm test -- --shard="${TEST_SHARD}/2"
+        run: pnpm run test:browser -- --shard="${TEST_SHARD}/2"
 
       - name: Upload Playwright Traces
         if: failure()
@@ -226,33 +213,33 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: "npm"
-          cache-dependency-path: apps/web/package-lock.json
+          cache: "pnpm"
 
-      - name: Install Frontend Dependencies
-        working-directory: ./apps/web
-        run: npm ci
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Restore Next.js Build Cache
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: apps/web/.next/cache
-          key: next-${{ hashFiles('apps/web/package-lock.json') }}-${{ hashFiles('apps/web/src/**', 'apps/web/app/**') }}
-          restore-keys: next-${{ hashFiles('apps/web/package-lock.json') }}-
+          key: next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/app/**') }}
+          restore-keys: next-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Build Frontend (compressed, like production behind nginx)
-        working-directory: ./apps/web
         env:
           NEXT_COMPRESS: "1"
-        run: npm run build
+        run: pnpm turbo run build --filter=genyxo-frontend...
 
       - name: Lighthouse Budgets
         working-directory: ./apps/web
-        run: npx --yes @lhci/cli@0.14.0 autorun
+        run: pnpm dlx @lhci/cli@0.14.0 autorun
 
       - name: Upload Lighthouse Reports
         if: always()
@@ -263,9 +250,64 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  ai-gateway:
+    name: AI Gateway (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/ai-gateway/go.mod
+          cache: false
+
+      - name: Run Go Race Tests
+        working-directory: ./apps/ai-gateway
+        run: go test -race ./...
+
+  synthetics:
+    name: Synthetics Runner (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/synthetics/go.mod
+          cache: false
+
+      - name: Test and Build Synthetics Runner
+        working-directory: ./apps/synthetics
+        run: |
+          go test -race ./...
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /tmp/synthetics ./cmd/synthetics
+
   quality-gate:
     name: Lint & Unit Tests
-    needs: [contracts, backend, frontend, browser, lighthouse]
+    needs:
+      [
+        contracts,
+        backend,
+        frontend,
+        browser,
+        lighthouse,
+        ai-gateway,
+        synthetics,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -328,7 +370,7 @@ jobs:
       - name: Build & Push Backend Image
         uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
         with:
-          context: ./apps/backend
+          context: .
           file: ./apps/backend/Dockerfile
           push: true
           tags: ${{ steps.images.outputs.backend }}:${{ github.sha }}
@@ -339,7 +381,7 @@ jobs:
       - name: Build & Push Frontend Image
         uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
         with:
-          context: ./apps/web
+          context: .
           file: ./apps/web/Dockerfile
           push: true
           tags: ${{ steps.images.outputs.frontend }}:${{ github.sha }}
@@ -372,7 +414,7 @@ jobs:
       - name: Build & Push Browser Image
         uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
         with:
-          context: ./apps/browser
+          context: .
           file: ./apps/browser/Dockerfile
           push: true
           tags: ${{ steps.images.outputs.browser }}:${{ github.sha }}
@@ -380,16 +422,18 @@ jobs:
           cache-to: type=gha,mode=max,scope=browser
 
   # ==============================================================
-  # Job 3: Security & Vulnerability Scanning (Before :latest promotion)
+  # Job 3: Security, SBOM (Syft), Cosign & SLSA Provenance
   # ==============================================================
   security-scan:
-    name: Container Vulnerability Scan
+    name: Container Vulnerability Scan, SBOM & Signing
     needs: build-and-push
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
-      packages: read
+      packages: write
+      id-token: write
+      attestations: write
       security-events: write
     env:
       TRIVY_USERNAME: ${{ github.actor }}
@@ -399,7 +443,14 @@ jobs:
       matrix:
         component: [backend, frontend, nginx, sandbox, browser]
     steps:
-      - name: Scan Container Image
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Scan Container Image (Trivy CRITICAL/HIGH Gate)
         uses: aquasecurity/trivy-action@c03d123cb480c08c69b054af418ea5e69fe6e57e
         with:
           image-ref: "${{ needs.build-and-push.outputs[matrix.component] }}:${{ github.sha }}"
@@ -415,6 +466,35 @@ jobs:
         with:
           sarif_file: "trivy-results.sarif"
           category: "trivy-${{ matrix.component }}"
+
+      - name: Generate CycloneDX SBOM with Syft
+        uses: anchore/sbom-action@v0.17.9
+        with:
+          image: "${{ needs.build-and-push.outputs[matrix.component] }}:${{ github.sha }}"
+          format: cyclonedx-json
+          output-file: "sbom-${{ matrix.component }}.cdx.json"
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3.7.0
+
+      - name: Resolve Image Digest & Sign with Cosign (Keyless OIDC)
+        id: sign
+        shell: bash
+        env:
+          IMAGE_REF: "${{ needs.build-and-push.outputs[matrix.component] }}:${{ github.sha }}"
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          cosign sign --yes "${{ needs.build-and-push.outputs[matrix.component] }}@${digest}"
+          cosign attest --yes --predicate "sbom-${{ matrix.component }}.cdx.json" --type cyclonedx "${{ needs.build-and-push.outputs[matrix.component] }}@${digest}"
+
+      - name: Generate SLSA Build Provenance Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: "${{ needs.build-and-push.outputs[matrix.component] }}"
+          subject-digest: "${{ steps.sign.outputs.digest }}"
+          push-to-registry: true
 
   # ==============================================================
   # Job 4: Promote Verified Images to :latest

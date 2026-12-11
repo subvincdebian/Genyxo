@@ -1,0 +1,40 @@
+{{- if .Values.rollouts.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "genyxo.fullname" . }}-slo-burn-rate
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: service-name
+  metrics:
+    - name: http-5xx-error-rate
+      interval: 30s
+      count: 6
+      # Auto-rollback if 5xx error ratio exceeds 1% (0.01)
+      successCondition: "len(result) == 0 || result[0] <= 0.01"
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: {{ .Values.rollouts.prometheusAddress | quote }}
+          query: |
+            sum(rate(http_requests_total{service="{{`{{args.service-name}}`}}",status=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(http_requests_total{service="{{`{{args.service-name}}`}}"}[2m])), 1)
+    - name: slo-burn-rate-fast
+      interval: 1m
+      count: 5
+      # 14.4x burn rate on 99.99% SLA (error budget 0.0001) triggers immediate abort
+      successCondition: "len(result) == 0 || result[0] <= 14.4"
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: {{ .Values.rollouts.prometheusAddress | quote }}
+          query: |
+            (
+              sum(rate(http_requests_total{service="{{`{{args.service-name}}`}}",status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total{service="{{`{{args.service-name}}`}}"}[5m])), 1)
+            ) / 0.0001
+{{- end }}

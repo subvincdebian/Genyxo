@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package ai_gateway.v1;
+
+option go_package = "github.com/genyxo/ai-gateway/gen/ai_gateway/v1;aigatewayv1";
+
+// AIGatewayService is the internal ConnectRPC contract between the NestJS
+// Control Plane (apps/backend) and the Go High-Concurrency AI Streaming Gateway
+// (apps/ai-gateway).
+service AIGatewayService {
+  // Complete executes a non-streaming LLM completion with failover and usage accounting.
+  rpc Complete(CompleteRequest) returns (CompleteResponse);
+
+  // StreamChat executes a streaming LLM completion, persisting chunks to the
+  // resumable event log (Redis Streams / NATS JetStream) for Last-Event-ID replay.
+  rpc StreamChat(StreamChatRequest) returns (stream StreamChatEvent);
+
+  // ResumeStream replays missed chunks after last_event_id and tails live events
+  // until the stream completes.
+  rpc ResumeStream(ResumeStreamRequest) returns (stream StreamChatEvent);
+
+  // CancelStream aborts an in-flight generation by stream_id.
+  rpc CancelStream(CancelStreamRequest) returns (CancelStreamResponse);
+
+  // GetProviderHealth returns circuit-breaker and latency telemetry per provider.
+  rpc GetProviderHealth(GetProviderHealthRequest) returns (GetProviderHealthResponse);
+}
+
+message ChatMessage {
+  string role = 1; // "system" | "user" | "assistant" | "tool"
+  string content = 2;
+  bool cache_control = 3; // enables ephemeral prompt caching on Anthropic/OpenAI/Gemini
+}
+
+message TokenUsage {
+  int64 input_tokens = 1;
+  int64 output_tokens = 2;
+  int64 cached_input_tokens = 3;
+  int64 cache_creation_tokens = 4;
+  int64 total_tokens = 5;
+}
+
+message CompleteRequest {
+  string org_id = 1;
+  string user_id = 2;
+  string model = 3;
+  string system_prompt = 4;
+  repeated ChatMessage messages = 5;
+  int32 max_tokens = 6;
+  double temperature = 7;
+  bool json_mode = 8;
+  bool enable_prompt_cache = 9;
+  repeated string fallback_models = 10;
+}
+
+message CompleteResponse {
+  string content = 1;
+  string provider = 2;
+  string model = 3;
+  string finish_reason = 4;
+  TokenUsage usage = 5;
+  int64 latency_ms = 6;
+}
+
+message StreamChatRequest {
+  string stream_id = 1;
+  string org_id = 2;
+  string user_id = 3;
+  string model = 4;
+  string system_prompt = 5;
+  repeated ChatMessage messages = 6;
+  int32 max_tokens = 7;
+  double temperature = 8;
+  bool enable_prompt_cache = 9;
+  repeated string fallback_models = 10;
+  string idempotency_key = 11;
+  string last_event_id = 12;
+}
+
+enum StreamEventType {
+  STREAM_EVENT_TYPE_UNSPECIFIED = 0;
+  STREAM_EVENT_TYPE_STARTED = 1;
+  STREAM_EVENT_TYPE_DELTA = 2;
+  STREAM_EVENT_TYPE_USAGE = 3;
+  STREAM_EVENT_TYPE_DONE = 4;
+  STREAM_EVENT_TYPE_ERROR = 5;
+}
+
+message StreamChatEvent {
+  string event_id = 1;
+  string stream_id = 2;
+  int64 seq = 3;
+  StreamEventType type = 4;
+  string delta = 5;
+  string finish_reason = 6;
+  TokenUsage usage = 7;
+  string provider = 8;
+  string model = 9;
+  string error_code = 10;
+  string error_message = 11;
+  int64 timestamp_unix_ms = 12;
+}
+
+message ResumeStreamRequest {
+  string stream_id = 1;
+  string last_event_id = 2;
+  string org_id = 3;
+  string user_id = 4;
+}
+
+message CancelStreamRequest {
+  string stream_id = 1;
+  string org_id = 2;
+  string user_id = 3;
+}
+
+message CancelStreamResponse {
+  bool cancelled = 1;
+}
+
+message GetProviderHealthRequest {}
+
+message ProviderHealthStatus {
+  string provider = 1;
+  string circuit_state = 2; // "closed" | "open" | "half_open"
+  int64 consecutive_failures = 3;
+  int64 total_requests = 4;
+  int64 total_failures = 5;
+  int64 p50_latency_ms = 6;
+}
+
+message GetProviderHealthResponse {
+  repeated ProviderHealthStatus providers = 1;
+}

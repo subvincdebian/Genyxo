@@ -11,6 +11,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "crypto";
 import { In, Repository } from "typeorm";
 import { Message } from "../chat/message.entity";
+import { McpPolicyEngine } from "../organizations/mcp-policy.engine";
 import { actionFence, ActionCard, updateActionFence } from "./action-fence";
 import { findPlugin, PluginDefinition } from "./catalog";
 import { IntegrationAction } from "./integration-action.entity";
@@ -183,6 +184,8 @@ export class IntegrationToolsService {
     @Optional()
     @InjectRepository(Message)
     private readonly messages?: Repository<Message>,
+    @Optional()
+    private readonly policyEngine?: McpPolicyEngine,
   ) {}
 
   private async mcpToolsFor(userId: number, plugin: PluginDefinition) {
@@ -404,7 +407,10 @@ export class IntegrationToolsService {
   }
 
   /** Tools for the plugins this user turned on; null when there are none. */
-  async toolset(userId: number): Promise<ChatToolset | null> {
+  async toolset(
+    userId: number,
+    principal?: { orgId?: string; department?: string; role?: string },
+  ): Promise<ChatToolset | null> {
     const connected = await this.integrations.connectedPlugins(userId);
     if (!connected.length) return null;
     const plugins = connected.map((item) => item.plugin);
@@ -422,13 +428,36 @@ export class IntegrationToolsService {
       })),
     );
     const total = groups.reduce((sum, group) => sum + group.tools.length, 0);
-    const tools = groups.flatMap(({ plugin, tools: list }) =>
+    let tools = groups.flatMap(({ plugin, tools: list }) =>
       total > DIRECT_TOOL_LIMIT &&
       plugin.auth.type === "mcp" &&
       list.length > 12
         ? this.metaTools(plugin, list)
         : list,
     );
+    if (this.policyEngine && principal?.orgId) {
+      const checks = await Promise.all(
+        tools.map(async (tool) => {
+          const decision = await this.policyEngine!.evaluate({
+            principal: {
+              orgId: principal.orgId,
+              userId,
+              department: principal.department,
+              role: principal.role,
+            },
+            action: "mcp:list",
+            resource: {
+              mcpServer: tool.pluginId,
+              toolName: tool.name,
+              mutating: tool.writes({}),
+              riskLevel: tool.risk,
+            },
+          });
+          return decision.allowed ? tool : null;
+        }),
+      );
+      tools = checks.filter((t): t is ChatTool => t !== null);
+    }
     return {
       tools,
       plugins,
@@ -486,7 +515,12 @@ export class IntegrationToolsService {
     set: ChatToolset,
     name: string,
     rawArgs: unknown,
-    scope: { conversationId?: number },
+    scope: {
+      conversationId?: number;
+      orgId?: string;
+      department?: string;
+      role?: string;
+    },
   ): Promise<ToolCallOutcome> {
     const tool = set.tools.find((item) => item.name === name);
     if (!tool)
@@ -501,9 +535,44 @@ export class IntegrationToolsService {
         : {};
     const { __key: _ignoredKey, ...args } = rawObj;
     try {
+      const mutating = tool.writes(args);
+      let policyRequiresConfirm = false;
+      if (this.policyEngine && scope.orgId) {
+        const decision = await this.policyEngine.evaluate({
+          principal: {
+            orgId: scope.orgId,
+            userId,
+            department: scope.department,
+            role: scope.role,
+          },
+          action: mutating ? "tool:mutate" : "tool:read",
+          resource: {
+            mcpServer: tool.pluginId,
+            toolName: tool.name,
+            mutating,
+            riskLevel: tool.risk,
+          },
+        });
+        if (!decision.allowed) {
+          this.logger.warn(
+            `Policy denied ${tool.pluginId}/${tool.name} for user=${userId} dept=${scope.department || "unknown"}: ${decision.reason}`,
+          );
+          return {
+            output: {
+              error: `Policy denied: ${decision.reason}`,
+              policyDenied: true,
+              policyId: decision.matchedPolicyId,
+            },
+          };
+        }
+        policyRequiresConfirm = Boolean(decision.requireConfirmation);
+      }
+
       const allowed =
-        set.policies[tool.pluginId] === "low-risk" && tool.risk === "low";
-      if (tool.writes(args) && !allowed)
+        !policyRequiresConfirm &&
+        set.policies[tool.pluginId] === "low-risk" &&
+        tool.risk === "low";
+      if (mutating && !allowed)
         return await this.propose(userId, tool, args, scope);
       return {
         output: { result: compact(await this.execute(userId, tool, args)) },

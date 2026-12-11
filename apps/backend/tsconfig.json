@@ -1,4 +1,5 @@
 {
+  "extends": "@genyxo/config/tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",

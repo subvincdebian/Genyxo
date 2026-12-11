@@ -1,0 +1,19 @@
+{{- if .Values.rollouts.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "genyxo.fullname" . }}-backend-canary-svc
+  labels:
+    {{- include "genyxo.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-backend
+    app.kubernetes.io/component: backend-canary
+spec:
+  type: {{ .Values.backend.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.backend.service.port }}
+      targetPort: {{ .Values.backend.service.port }}
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: {{ include "genyxo.name" . }}-backend
+{{- end }}

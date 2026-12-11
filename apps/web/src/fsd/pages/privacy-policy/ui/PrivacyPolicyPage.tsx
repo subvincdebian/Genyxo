@@ -1,5 +1,5 @@
 "use client";
-import { useController } from "@/shared/lib/use-controller";
+import { usePlatformActions } from "@/shared/lib/use-platform-actions";
 import { useLocalizedMetadata } from "@/shared/i18n";
 import {
   PrivacyPolicyToastContainer,
@@ -9,11 +9,9 @@ import {
   PrivacyPolicyPrivacyLayout,
   PrivacyPolicyFooter,
 } from "@/widgets/privacy-policy";
-const loadController = () =>
-  import("../model/initialize").then((module) => module.default);
 export function PrivacyPolicyPage() {
   useLocalizedMetadata(undefined, undefined);
-  const { dispatch, ready } = useController(loadController);
+  const { dispatch, ready } = usePlatformActions();
   return (
     <>
       <PrivacyPolicyToastContainer dispatch={dispatch} ready={ready} />

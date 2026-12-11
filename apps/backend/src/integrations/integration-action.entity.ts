@@ -8,11 +8,7 @@ import {
 } from "typeorm";
 
 export type IntegrationActionStatus =
-  | "pending"
-  | "running"
-  | "done"
-  | "failed"
-  | "cancelled";
+  "pending" | "running" | "done" | "failed" | "cancelled";
 
 /**
  * A write action a model proposed. It runs only when its owner confirms it,

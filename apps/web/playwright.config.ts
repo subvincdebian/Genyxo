@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        command: "npm run start",
+        command: "pnpm run start",
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 60000,

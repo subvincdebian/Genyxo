@@ -14,3 +14,6 @@ export { ChatFaqWindow } from "./ui/ChatFaqWindow";
 export { ChatToastContainer } from "./ui/ChatToastContainer";
 export { ChatCustomModal } from "./ui/ChatCustomModal";
 export { ChatImageEditorModal } from "./ui/ChatImageEditorModal";
+export { StreamingMessageRenderer } from "./ui/StreamingMessageRenderer";
+export { VirtualizedMessageList } from "./ui/VirtualizedMessageList";
+export { ArtifactSandbox } from "./ui/ArtifactSandbox";

@@ -38,6 +38,9 @@ import { CanvasController } from "./canvas/canvas.controller";
 import { KnowledgeService } from "./knowledge/knowledge.service";
 import { KnowledgeController } from "./knowledge/knowledge.controller";
 import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
+import { InternalWorkersController } from "../temporal/internal-workers.controller";
+import { WorkerTokenGuard } from "../temporal/worker-token.guard";
+import { AiGatewayClient } from "./gateway/ai-gateway.client";
 @Module({
   imports: [
     ConfigModule,
@@ -74,6 +77,8 @@ import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
     BrowserService,
     CanvasService,
     KnowledgeService,
+    AiGatewayClient,
+    WorkerTokenGuard,
   ],
   controllers: [
     WorkspaceController,
@@ -84,7 +89,8 @@ import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
     ShareController,
     KnowledgeController,
     CanvasController,
+    InternalWorkersController,
   ],
-  exports: [ChatService],
+  exports: [ChatService, AiGatewayClient],
 })
 export class ChatModule {}
