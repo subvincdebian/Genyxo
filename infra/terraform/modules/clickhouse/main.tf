@@ -19,11 +19,10 @@ resource "clickhouse_service" "analytics" {
   min_total_memory_gb = var.min_total_memory_gb
   max_total_memory_gb = var.max_total_memory_gb
 
-  dynamic "ip_access" {
-    for_each = var.allowed_cidrs
-    content {
-      source      = ip_access.value.cidr
-      description = ip_access.value.description
+  ip_access = [
+    for entry in var.allowed_cidrs : {
+      source      = entry.cidr
+      description = entry.description
     }
-  }
+  ]
 }

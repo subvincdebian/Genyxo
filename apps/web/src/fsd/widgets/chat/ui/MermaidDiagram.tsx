@@ -127,9 +127,8 @@ export function MermaidDiagram({ source }: { source: string }) {
   const downloadSvg = () => svg && save(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${svg}`], { type: "image/svg+xml" }), "svg");
   const downloadPng = async () => {
     if (!svg) return;
-    const holder = document.createElement("div");
-    holder.innerHTML = svg;
-    const element = holder.querySelector("svg");
+    const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const element = parsed.querySelector("svg");
     if (!element) return;
     const box = element.viewBox.baseVal;
     const width = Math.ceil(box?.width || 800);
