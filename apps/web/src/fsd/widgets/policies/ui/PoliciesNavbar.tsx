@@ -99,7 +99,6 @@ export function PoliciesNavbar({
             {"\n                    "}
             <a
               href="/"
-              aria-label="Home Page"
               style={{
                 textDecoration: "none",
                 color: "inherit",
@@ -147,7 +146,6 @@ export function PoliciesNavbar({
               href="/chat"
               className="nav-link"
               data-i18n="nav.chat"
-              aria-label="Chat Page"
             >
               {"Chat"}
             </Localized>

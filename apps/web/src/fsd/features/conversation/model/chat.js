@@ -3689,6 +3689,7 @@ export default function initialize(scope, context) {
 
   async function initChat() {
     try {
+      await context.sessionReady;
       if (!context.token) {
         if (typeof context.updateUIState === "function")
           context.updateUIState(false);

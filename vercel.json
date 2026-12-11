@@ -47,7 +47,7 @@
       ]
     }
   ],
-  "crons": [{ "path": "/payment/reconcile", "schedule": "*/5 * * * *" }],
+  "crons": [{ "path": "/payment/reconcile", "schedule": "0 4 * * *" }],
   "rewrites": [
     { "source": "/socket.io/:path*", "destination": { "service": "backend" } },
     { "source": "/health/:path*", "destination": { "service": "backend" } },

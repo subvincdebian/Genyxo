@@ -13,6 +13,8 @@ function shouldUnoptimize(
   if (typeof src !== "string") return false;
   const trimmed = src.trim();
   if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return true;
+  // Private, per-user files: the optimizer would fetch them without the session.
+  if (trimmed.startsWith("/api/")) return true;
   const pathPart = trimmed.split(/[?#]/)[0]?.toLowerCase() ?? "";
   if (pathPart.endsWith(".svg")) return true;
   if (/^https?:\/\//i.test(trimmed) && !hasExplicitDimensions) return true;

@@ -85,7 +85,8 @@ printf '%s\\n' 'fixture SQL dump'
     output,
     old,
     unrelated,
-    files: () => readdirSync(output).sort(),
+    // The flock lock file stays by design; it is not backup output.
+    files: () => readdirSync(output).filter((name) => name !== ".backup.lock").sort(),
     commands: () => readFileSync(log, "utf8"),
     run: () =>
       spawnSync(

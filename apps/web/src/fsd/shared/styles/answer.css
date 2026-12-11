@@ -497,6 +497,10 @@
 .ai-code-block code .ai-code-line.is-removed > * {
   opacity: 0.78;
 }
+/* Appearance → diffs as markers only: the +/− signs, no tinted rows. */
+html[data-gx-diff="markers"] .ai-code-block code .ai-code-line:is(.is-added, .is-removed) {
+  background: transparent;
+}
 .ai-code-block.has-gutter code .ai-code-line:is(.is-added, .is-removed)::before {
   color: var(--gx-code-added-ink);
 }

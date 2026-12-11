@@ -99,6 +99,8 @@
 .workspace-shell #chatContainer.is-composer-expanded > .welcome-container .gx-welcome-orb,
 .workspace-shell #chatContainer.is-composer-expanded > .welcome-container .welcome-text,
 .workspace-shell #chatContainer.is-composer-expanded > .welcome-container .welcome-subtext { max-height: 0; margin-top: 0; margin-bottom: 0; overflow: hidden; filter: opacity(0) blur(8px); translate: 0 -18px; scale: .94; pointer-events: none; }
+/* Outranks the greeting's own spacing, so the collapsed greeting leaves no gap. */
+.workspace-shell #chatContainer.is-composer-expanded:has(> #welcomeScreen:not(.hidden)) > .welcome-container :is(.gx-welcome-orb, .welcome-text, .welcome-subtext) { margin-top: 0; margin-bottom: 0; }
 .workspace-shell #chatContainer > #chatBox { transition: filter 360ms ease; }
 .workspace-shell #chatContainer.is-composer-expanded > #chatBox { min-height: 0; filter: opacity(0) blur(6px); pointer-events: none; }
 

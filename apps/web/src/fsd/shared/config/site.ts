@@ -21,4 +21,4 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "d
 ];
 
 /** Paths search engines should not crawl: accounts, admin, APIs, private chats. */
-export const PRIVATE_PATHS = ["/api/", "/auth/", "/admin", "/dashboard", "/profile", "/notifications", "/support", "/library", "/scheduled", "/maps", "/plugins", "/c/", "/sign-in"];
+export const PRIVATE_PATHS = ["/api/", "/auth/", "/admin", "/dashboard", "/profile", "/notifications", "/support", "/library", "/scheduled", "/maps", "/plugins", "/c/", "/share/", "/sign-in"];

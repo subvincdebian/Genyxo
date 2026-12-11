@@ -1,4 +1,5 @@
 import { type Page, type Route } from "@playwright/test";
+import { ADMIN_SESSION } from "./fake-backend";
 export const user = {
   id: 7,
   name: "Visual User",
@@ -31,6 +32,14 @@ export async function authenticate(page: Page, role = "user") {
   );
 }
 /** The URL key the fixture API gives chat `id`, as the backend's /c/<uuid>. */
+/**
+ * The session cookie the run's fake backend confirms as an administrator, so
+ * the server-side admin check lets /admin render. The page still checks the
+ * role through the (mocked) API.
+ */
+export async function adminSession(page: Page, baseURL: string | undefined) {
+  await page.context().addCookies([{ ...ADMIN_SESSION, url: baseURL || "http://127.0.0.1:3001" }]);
+}
 export const chatKey = (id: number) =>
   `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`;
 

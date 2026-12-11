@@ -19,7 +19,6 @@ export function AdminNavbar({
           {"\n                "}
           <a
             href="/"
-            aria-label="Home Page"
             style={{
               textDecoration: "none",
               color: "white",
@@ -65,7 +64,6 @@ export function AdminNavbar({
               href="/chat"
               className="nav-link"
               data-i18n="nav.chat"
-              aria-label="Chat Page"
             >
               {"Chat"}
             </Localized>

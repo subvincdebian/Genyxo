@@ -19,7 +19,6 @@ export function NotificationsNavbar({
           {"\n                "}
           <a
             href="/"
-            aria-label="Home Page"
             style={{
               textDecoration: "none",
               color: "inherit",
@@ -65,7 +64,6 @@ export function NotificationsNavbar({
               href="/chat"
               className="nav-link"
               data-i18n="nav.chat"
-              aria-label="Chat Page"
             >
               {"Chat"}
             </Localized>

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { authenticate, mockApi } from "./fixtures";
+import { adminSession, authenticate, mockApi } from "./fixtures";
 const pages = [
   "/",
   "/index.html",
@@ -29,6 +29,15 @@ for (const url of pages)
     expect(errors).toEqual([]);
   });
 test("admin access ignores forged cached role", async ({ page }) => {
+  // An admin role cached in the browser, without a session the server accepts.
+  await authenticate(page, "admin");
+  await mockApi(page);
+  await page.goto("/gate.html");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("#usersTable")).toHaveCount(0);
+});
+test("admin page refuses a session the API rejects", async ({ page, baseURL }) => {
+  await adminSession(page, baseURL);
   await authenticate(page, "admin");
   await page.route("**/api/**", (route) =>
     route.fulfill({ status: 403, json: { message: "Forbidden" } }),
@@ -41,7 +50,9 @@ test("admin access ignores forged cached role", async ({ page }) => {
 });
 test("authorized admin loads data after server authorization", async ({
   page,
+  baseURL,
 }) => {
+  await adminSession(page, baseURL);
   await authenticate(page, "admin");
   await mockApi(page);
   await page.goto("/gate.html");

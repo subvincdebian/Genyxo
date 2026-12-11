@@ -2438,8 +2438,9 @@ body {
   display: none;
 }
 
+/* A state class: it must beat every component's own display rule. */
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 .flex-display {

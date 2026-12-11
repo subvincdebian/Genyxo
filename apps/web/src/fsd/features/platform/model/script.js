@@ -29,7 +29,10 @@ export default function initialize(scope, context) {
       scope.window.location.origin + scope.window.location.pathname;
     scope.window.history.replaceState({}, scope.document.title, cleanUrl);
   }
-  let token = null;
+  // The httpOnly cookie holds the session. Scripts keep only the marker the
+  // API returns for it (not a secret; the API swaps it for the cookie), in
+  // memory: SessionCookieSync may have stored it, else it is restored below.
+  let token = localStorage.getItem("authToken");
   const pendingCodeExchange = authCode
     ? scope
         .fetch(`${API_BASE_URL}/auth/exchange`, {
@@ -58,6 +61,20 @@ export default function initialize(scope, context) {
         })
         .catch(() => null)
     : Promise.resolve(null);
+  // Someone signed in before (their profile is cached) without a stored marker,
+  // e.g. after Google sign-in: ask the API whether the cookie session still holds.
+  const sessionReady = pendingCodeExchange
+    .then(async () => {
+      if (token || !localStorage.getItem("userId")) return;
+      const res = await scope.fetch(`${API_BASE_URL}/auth/session`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!token && typeof data?.access_token === "string") token = data.access_token;
+    })
+    .catch(() => {});
   let currentUserName = localStorage.getItem("userName") || "Username";
   let currentUserEmail = localStorage.getItem("userEmail");
   let currentUserAvatar = localStorage.getItem("userAvatar");
@@ -1446,7 +1463,7 @@ export default function initialize(scope, context) {
 
   // --- INITIALIZATION ---
   async function init() {
-    await pendingCodeExchange;
+    await sessionReady;
     currentUserName = localStorage.getItem("userName") || "User";
     currentUserAvatar = localStorage.getItem("userAvatar");
     currentUserEmail = localStorage.getItem("userEmail");
@@ -2153,6 +2170,11 @@ export default function initialize(scope, context) {
   Object.defineProperty(context, "refCode", {
     configurable: true,
     get: () => refCode,
+  });
+  // Settles once the session is known: the controllers wait for it before reading the token.
+  Object.defineProperty(context, "sessionReady", {
+    configurable: true,
+    get: () => sessionReady,
   });
   Object.defineProperty(context, "token", {
     configurable: true,

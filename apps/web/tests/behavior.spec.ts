@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
-import { authenticate, chatKey, mockApi, user, token } from "./fixtures";
+import { adminSession, authenticate, chatKey, mockApi, user, token } from "./fixtures";
 
 test("admin preserves populated table cells, pagination and sanitized user content", async ({
   page,
+  baseURL,
 }) => {
   const ticketSubject = "Customer's \\ folder & request";
+  await adminSession(page, baseURL);
   await authenticate(page, "admin");
   await mockApi(page, async (route, path) => {
     if (path === "/profile") {
@@ -185,7 +187,8 @@ test("chat preserves SSE contract, Markdown sanitization, history and balance", 
   await expect(page.locator("#sidebar")).toContainText("Test conversation");
   // Answers read two points larger than the chosen interface size (17px).
   await expect(page.locator("#chatBox .message-text").last()).toHaveCSS("font-size", "19px");
-  const added = page.locator("#chatBox .gx-diff-add").first();
+  // The finished answer numbers the diff's lines and tints the added ones.
+  const added = page.locator("#chatBox .ai-code-line.is-added").first();
   await expect(added).toHaveCSS("font-size", "15px");
   await expect(added).toContainText("Added <script>alert(1)</script>");
   await page.evaluate(() => {

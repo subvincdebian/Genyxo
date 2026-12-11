@@ -15,7 +15,7 @@ export function SupportNavbar({
   return (
     <nav className={styles.bar} aria-label="Main">
       <div className={styles.inner}>
-        <a href="/" className={styles.brand} aria-label="Home Page">
+        <a href="/" className={styles.brand}>
           <SafeImage
             src="/images/logo.svg"
             width="28"

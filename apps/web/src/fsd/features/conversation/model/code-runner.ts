@@ -41,10 +41,12 @@ const format = (args) => args.map((arg) => show(arg)).join(" ");
 for (const [method, stream] of [["log", "out"], ["info", "out"], ["debug", "out"], ["table", "out"], ["dir", "out"], ["warn", "err"], ["error", "err"]])
   console[method] = (...args) => send({ type: "line", stream, text: format(args) });
 self.addEventListener("unhandledrejection", (event) => send({ type: "line", stream: "err", text: "Uncaught (in promise) " + show(event.reason) }));
-const AsyncFunction = (async () => {}).constructor;
-let run;
-try { run = new AsyncFunction(__CODE__); } catch (error) { send({ type: "line", stream: "err", text: show(error) }); send({ type: "settled", ok: false }); }
-if (run) run().then(
+// The code is part of this script, not evaluated from a string, so the
+// page's Content Security Policy needs no 'unsafe-eval'. A syntax error
+// reaches the frame as the worker's error event.
+(async () => {
+__CODE__
+})().then(
   () => send({ type: "settled", ok: true }),
   (error) => { send({ type: "line", stream: "err", text: "Uncaught " + show(error) }); send({ type: "settled", ok: false }); },
 );
@@ -80,7 +82,7 @@ export function runJavaScript(code: string, signal?: AbortSignal): Promise<RunRe
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
     frame.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none";
-    frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>${FRAME_SCRIPT.replace("__ID__", String(id)).replace("__WORKER__", () => scriptLiteral(WORKER_SCRIPT.replace("__CODE__", () => JSON.stringify(code))))}</script>`;
+    frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>${FRAME_SCRIPT.replace("__ID__", String(id)).replace("__WORKER__", () => scriptLiteral(WORKER_SCRIPT.replace("__CODE__", () => code)))}</script>`;
     const finish = (note?: string) => {
       window.removeEventListener("message", onMessage);
       clearTimeout(timeout);

@@ -58,7 +58,6 @@ export function HomeNavbar({
               href="#home"
               className="nav-link active"
               data-i18n="nav.home"
-              aria-label="Home Page"
             >
               {"Home"}
             </Localized>
@@ -69,7 +68,6 @@ export function HomeNavbar({
               href="#products"
               className="nav-link"
               data-i18n="nav.products"
-              aria-label="Product Section"
             >
               {"Credits"}
             </Localized>
@@ -80,7 +78,6 @@ export function HomeNavbar({
               href="/chat"
               className="nav-link"
               data-i18n="nav.chat"
-              aria-label="Chat Page"
             >
               {"Chat"}
             </Localized>

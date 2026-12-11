@@ -37,6 +37,13 @@ function applyExpanded(form: HTMLFormElement, next: boolean) {
   const input = composerInput();
   const container = document.getElementById("chatContainer");
   const dock = form.closest<HTMLElement>(".chat-input-container");
+  // A longer, softer height transition only while expanding or collapsing.
+  form.classList.add("is-resizing");
+  window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => form.classList.remove("is-resizing"), 650);
+  form.classList.toggle("is-expanded", next);
+  container?.classList.toggle("is-composer-expanded", next);
+  // Measured in the expanded layout (its paddings and rows), so it fits exactly.
   if (next && input && container && dock) {
     const style = getComputedStyle(container);
     const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
@@ -44,12 +51,6 @@ function applyExpanded(form: HTMLFormElement, next: boolean) {
     const chrome = dock.getBoundingClientRect().height - input.getBoundingClientRect().height;
     form.style.setProperty("--gx-expanded-h", `${Math.max(160, Math.floor(container.clientHeight - padding - chrome - 12))}px`);
   }
-  // A longer, softer height transition only while expanding or collapsing.
-  form.classList.add("is-resizing");
-  window.clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(() => form.classList.remove("is-resizing"), 650);
-  form.classList.toggle("is-expanded", next);
-  container?.classList.toggle("is-composer-expanded", next);
   input?.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
