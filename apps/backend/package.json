@@ -91,7 +91,7 @@
     "passport-facebook": "^3.0.0",
     "passport-google-oauth20": "^2.0.0",
     "passport-jwt": "^4.0.1",
-    "pdf-parse": "^1.1.1",
+    "pdf-parse": "^2.4.5",
     "pdfkit": "^0.17.2",
     "pino": "^10.4.0",
     "prom-client": "^15.1.3",
