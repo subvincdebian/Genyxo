@@ -6,107 +6,111 @@ export class EnterpriseMultitenancyAndRls1791936000019 implements MigrationInter
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const isPostgres = queryRunner.connection.options.type === "postgres";
+    const q = isPostgres ? '"' : "`";
     const jsonType = isPostgres ? "jsonb" : "json";
     const tsType = isPostgres ? "timestamptz" : "datetime(6)";
+    const defaultNow = isPostgres
+      ? "CURRENT_TIMESTAMP"
+      : "CURRENT_TIMESTAMP(6)";
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "organizations" (
-        "id" varchar(36) PRIMARY KEY,
-        "name" varchar(160) NOT NULL,
-        "slug" varchar(100) NOT NULL UNIQUE,
-        "domain" varchar(255) NULL,
-        "domainVerified" boolean NOT NULL DEFAULT false,
-        "domainVerificationToken" varchar(128) NULL,
-        "plan" varchar(32) NOT NULL DEFAULT 'enterprise',
-        "zdrEnabled" boolean NOT NULL DEFAULT false,
-        "byokKmsKeyArn" varchar(512) NULL,
-        "ssoEnforced" boolean NOT NULL DEFAULT false,
-        "siemConfig" ${jsonType} NULL,
-        "createdAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP
+      CREATE TABLE IF NOT EXISTS ${q}organizations${q} (
+        ${q}id${q} varchar(36) PRIMARY KEY,
+        ${q}name${q} varchar(160) NOT NULL,
+        ${q}slug${q} varchar(100) NOT NULL UNIQUE,
+        ${q}domain${q} varchar(255) NULL,
+        ${q}domainVerified${q} boolean NOT NULL DEFAULT false,
+        ${q}domainVerificationToken${q} varchar(128) NULL,
+        ${q}plan${q} varchar(32) NOT NULL DEFAULT 'enterprise',
+        ${q}zdrEnabled${q} boolean NOT NULL DEFAULT false,
+        ${q}byokKmsKeyArn${q} varchar(512) NULL,
+        ${q}ssoEnforced${q} boolean NOT NULL DEFAULT false,
+        ${q}siemConfig${q} ${jsonType} NULL,
+        ${q}createdAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        ${q}updatedAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow}
       )
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "org_memberships" (
-        "id" varchar(36) PRIMARY KEY,
-        "org_id" varchar(36) NOT NULL,
-        "user_id" int NOT NULL,
-        "role" varchar(32) NOT NULL DEFAULT 'member',
-        "active" boolean NOT NULL DEFAULT true,
-        "scim_external_id" varchar(255) NULL,
-        "attributes" ${jsonType} NULL,
-        "createdAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE ("org_id", "user_id")
+      CREATE TABLE IF NOT EXISTS ${q}org_memberships${q} (
+        ${q}id${q} varchar(36) PRIMARY KEY,
+        ${q}org_id${q} varchar(36) NOT NULL,
+        ${q}user_id${q} int NOT NULL,
+        ${q}role${q} varchar(32) NOT NULL DEFAULT 'member',
+        ${q}active${q} boolean NOT NULL DEFAULT true,
+        ${q}scim_external_id${q} varchar(255) NULL,
+        ${q}attributes${q} ${jsonType} NULL,
+        ${q}createdAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        ${q}updatedAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        UNIQUE (${q}org_id${q}, ${q}user_id${q})
       )
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "workspaces" (
-        "id" varchar(36) PRIMARY KEY,
-        "org_id" varchar(36) NOT NULL,
-        "name" varchar(160) NOT NULL,
-        "slug" varchar(100) NOT NULL,
-        "description" text NULL,
-        "settings" ${jsonType} NULL,
-        "createdAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE ("org_id", "slug")
+      CREATE TABLE IF NOT EXISTS ${q}workspaces${q} (
+        ${q}id${q} varchar(36) PRIMARY KEY,
+        ${q}org_id${q} varchar(36) NOT NULL,
+        ${q}name${q} varchar(160) NOT NULL,
+        ${q}slug${q} varchar(100) NOT NULL,
+        ${q}description${q} text NULL,
+        ${q}settings${q} ${jsonType} NULL,
+        ${q}createdAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        ${q}updatedAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        UNIQUE (${q}org_id${q}, ${q}slug${q})
       )
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "api_keys" (
-        "id" varchar(36) PRIMARY KEY,
-        "org_id" varchar(36) NOT NULL,
-        "workspace_id" varchar(36) NULL,
-        "created_by_user_id" int NOT NULL,
-        "name" varchar(160) NOT NULL,
-        "key_prefix" varchar(32) NOT NULL,
-        "key_hash" varchar(64) NOT NULL UNIQUE,
-        "scopes" ${jsonType} NOT NULL,
-        "spend_limit_cents" int NULL,
-        "spent_cents" int NOT NULL DEFAULT 0,
-        "rate_limit_rpm" int NULL,
-        "expires_at" ${tsType} NULL,
-        "revoked_at" ${tsType} NULL,
-        "last_used_at" ${tsType} NULL,
-        "createdAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP
+      CREATE TABLE IF NOT EXISTS ${q}api_keys${q} (
+        ${q}id${q} varchar(36) PRIMARY KEY,
+        ${q}org_id${q} varchar(36) NOT NULL,
+        ${q}workspace_id${q} varchar(36) NULL,
+        ${q}created_by_user_id${q} int NOT NULL,
+        ${q}name${q} varchar(160) NOT NULL,
+        ${q}key_prefix${q} varchar(32) NOT NULL,
+        ${q}key_hash${q} varchar(64) NOT NULL UNIQUE,
+        ${q}scopes${q} ${jsonType} NOT NULL,
+        ${q}spend_limit_cents${q} int NULL,
+        ${q}spent_cents${q} int NOT NULL DEFAULT 0,
+        ${q}rate_limit_rpm${q} int NULL,
+        ${q}expires_at${q} ${tsType} NULL,
+        ${q}revoked_at${q} ${tsType} NULL,
+        ${q}last_used_at${q} ${tsType} NULL,
+        ${q}createdAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        ${q}updatedAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow}
       )
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "sso_connections" (
-        "id" varchar(36) PRIMARY KEY,
-        "org_id" varchar(36) NOT NULL,
-        "provider" varchar(32) NOT NULL,
-        "enabled" boolean NOT NULL DEFAULT true,
-        "domain" varchar(255) NOT NULL,
-        "idp_entity_id" varchar(512) NULL,
-        "idp_sso_url" varchar(1024) NULL,
-        "idp_certificate" text NULL,
-        "oidc_issuer" varchar(512) NULL,
-        "oidc_client_id" varchar(255) NULL,
-        "oidc_client_secret_encrypted" text NULL,
-        "oidc_authorization_url" varchar(1024) NULL,
-        "oidc_token_url" varchar(1024) NULL,
-        "workos_connection_id" varchar(255) NULL,
-        "createdAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP
+      CREATE TABLE IF NOT EXISTS ${q}sso_connections${q} (
+        ${q}id${q} varchar(36) PRIMARY KEY,
+        ${q}org_id${q} varchar(36) NOT NULL,
+        ${q}provider${q} varchar(32) NOT NULL,
+        ${q}enabled${q} boolean NOT NULL DEFAULT true,
+        ${q}domain${q} varchar(255) NOT NULL,
+        ${q}idp_entity_id${q} varchar(512) NULL,
+        ${q}idp_sso_url${q} varchar(1024) NULL,
+        ${q}idp_certificate${q} text NULL,
+        ${q}oidc_issuer${q} varchar(512) NULL,
+        ${q}oidc_client_id${q} varchar(255) NULL,
+        ${q}oidc_client_secret_encrypted${q} text NULL,
+        ${q}oidc_authorization_url${q} varchar(1024) NULL,
+        ${q}oidc_token_url${q} varchar(1024) NULL,
+        ${q}workos_connection_id${q} varchar(255) NULL,
+        ${q}createdAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow},
+        ${q}updatedAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow}
       )
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "scim_tokens" (
-        "id" varchar(36) PRIMARY KEY,
-        "org_id" varchar(36) NOT NULL,
-        "name" varchar(160) NOT NULL,
-        "token_hash" varchar(64) NOT NULL UNIQUE,
-        "active" boolean NOT NULL DEFAULT true,
-        "last_used_at" ${tsType} NULL,
-        "createdAt" ${tsType} NOT NULL DEFAULT CURRENT_TIMESTAMP
+      CREATE TABLE IF NOT EXISTS ${q}scim_tokens${q} (
+        ${q}id${q} varchar(36) PRIMARY KEY,
+        ${q}org_id${q} varchar(36) NOT NULL,
+        ${q}name${q} varchar(160) NOT NULL,
+        ${q}token_hash${q} varchar(64) NOT NULL UNIQUE,
+        ${q}active${q} boolean NOT NULL DEFAULT true,
+        ${q}last_used_at${q} ${tsType} NULL,
+        ${q}createdAt${q} ${tsType} NOT NULL DEFAULT ${defaultNow}
       )
     `);
 
@@ -132,11 +136,12 @@ export class EnterpriseMultitenancyAndRls1791936000019 implements MigrationInter
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "scim_tokens"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "sso_connections"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "api_keys"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "workspaces"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "org_memberships"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "organizations"`);
+    const q = queryRunner.connection.options.type === "postgres" ? '"' : "`";
+    await queryRunner.query(`DROP TABLE IF EXISTS ${q}scim_tokens${q}`);
+    await queryRunner.query(`DROP TABLE IF EXISTS ${q}sso_connections${q}`);
+    await queryRunner.query(`DROP TABLE IF EXISTS ${q}api_keys${q}`);
+    await queryRunner.query(`DROP TABLE IF EXISTS ${q}workspaces${q}`);
+    await queryRunner.query(`DROP TABLE IF EXISTS ${q}org_memberships${q}`);
+    await queryRunner.query(`DROP TABLE IF EXISTS ${q}organizations${q}`);
   }
 }

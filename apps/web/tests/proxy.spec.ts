@@ -45,8 +45,13 @@ test("standalone uses BACKEND_URL supplied at runtime with the same build", asyn
   const frontendAddress = reservation.address();
   if (!frontendAddress || typeof frontendAddress === "string") throw Error("No frontend port");
   await new Promise<void>(resolve => reservation.close(() => resolve()));
-  const child = spawn(process.execPath, [".next/standalone/server.js"], {
-    cwd: path.resolve(test.info().config.rootDir, ".."),
+  const appDir = path.resolve(test.info().config.rootDir, "..");
+  const { existsSync } = await import("node:fs");
+  const serverPath = existsSync(path.join(appDir, ".next/standalone/apps/web/server.js"))
+    ? ".next/standalone/apps/web/server.js"
+    : ".next/standalone/server.js";
+  const child = spawn(process.execPath, [serverPath], {
+    cwd: appDir,
     env: { ...process.env, HOSTNAME: "127.0.0.1", PORT: String(frontendAddress.port), BACKEND_URL: `http://127.0.0.1:${backendAddress.port}/runtime` },
     stdio: ["ignore", "pipe", "pipe"],
   });

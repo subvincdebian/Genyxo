@@ -39,3 +39,10 @@ variable "allowed_cidrs" {
   }))
   description = "PrivateLink / NAT egress CIDR allowlist for ClickHouse."
 }
+
+variable "password_hash" {
+  type        = string
+  description = "SHA-256 hex password hash for the default ClickHouse user."
+  sensitive   = true
+  default     = ""
+}

@@ -18,6 +18,7 @@ resource "clickhouse_service" "analytics" {
 
   min_total_memory_gb = var.min_total_memory_gb
   max_total_memory_gb = var.max_total_memory_gb
+  password_hash       = var.password_hash
 
   ip_access = [
     for entry in var.allowed_cidrs : {
