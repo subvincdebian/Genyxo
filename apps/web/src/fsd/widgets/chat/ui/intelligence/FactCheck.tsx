@@ -24,7 +24,6 @@ export type FactCheckDetail = {
   messageId: number;
   answerModel: string;
   result: FactCheckResult | null;
-  run: boolean;
   api: string;
   token: () => string;
   onBalance?: (balance: number) => void;
@@ -147,7 +146,7 @@ function ClaimDetails({ claim }: { claim: CheckedClaim }) {
  * A second model checks an answer: claims stream in as they are found, each
  * one is underlined in the answer and settles into a verdict with sources.
  */
-export function FactCheckCard({ detail, signal }: { detail: FactCheckDetail; signal: number }) {
+export function FactCheckCard({ detail }: { detail: FactCheckDetail }) {
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(detail.result ? "done" : "idle");
   const [result, setResult] = useState<FactCheckResult | null>(detail.result);
@@ -167,7 +166,6 @@ export function FactCheckCard({ detail, signal }: { detail: FactCheckDetail; sig
   const card = useRef<HTMLElement>(null);
   const abort = useRef<AbortController | null>(null);
   const hoverTimer = useRef(0);
-  const lastSignal = useRef(-1);
   const content = useMemo(() => detail.bubble.querySelector<HTMLElement>(".message-content"), [detail.bubble]);
 
   const run = useCallback(
@@ -239,21 +237,6 @@ export function FactCheckCard({ detail, signal }: { detail: FactCheckDetail; sig
     },
     [detail],
   );
-
-  // The "Check facts" action: starts a check, or brings the finished one into view.
-  useEffect(() => {
-    if (signal === lastSignal.current) return;
-    lastSignal.current = signal;
-    if (!detail.run) return;
-    queueMicrotask(() => {
-      if (phase === "idle" || phase === "error") void run();
-      else {
-        setExpanded(true);
-        card.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
-        card.current?.animate?.([{ boxShadow: "0 0 0 0 var(--gx-fc-flash)" }, { boxShadow: "0 0 0 6px transparent" }], { duration: 700 });
-      }
-    });
-  }, [signal, detail.run, phase, run, reduced]);
 
   useEffect(() => () => abort.current?.abort(), []);
 

@@ -14,19 +14,19 @@ export function HomeMobileMenu({}: {
       <ul>
         {"\n            "}
         <li>
-          <a href="#home" aria-label="Home Page">
+          <a href="#home">
             {t("nav.home")}
           </a>
         </li>
         {"\n            "}
         <li>
-          <a href="#products" aria-label="Product Section">
+          <a href="#products">
             {t("nav.products")}
           </a>
         </li>
         {"\n            "}
         <li>
-          <a href="/chat" aria-label="Chat Page">
+          <a href="/chat">
             {t("nav.chat")}
           </a>
         </li>

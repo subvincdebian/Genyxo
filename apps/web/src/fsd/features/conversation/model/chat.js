@@ -4,6 +4,16 @@ import { getInteractions, matchesShortcut, subscribeInteractions } from "@/share
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { chatKeyFromPath, chatPath, isChatPath, rememberChatKeys, resolveChatKey } from "@/shared/lib/chat-url";
+import { flushSync } from "react-dom";
+import { FIRST_PAINT, FRAME_BUDGET_MS, HISTORY_PAGE, SLICE, displayOrder, keepingView, yieldToMain } from "./message-window";
+import { messageList } from "./message-list";
+import { extractMath, loadMath, restoreMath, upgradeMath } from "./math";
+import { diffLines, findPreviousVersion, parseLineRanges, splitHighlightedLines } from "./code-lines";
+import { runJavaScript, runLanguageOf, runPython } from "./code-runner";
+import { reasoningFromHistory, splitThinking } from "./thinking";
+import { quoteMessage } from "./quote";
+import { cleanSuggestions, withoutNext } from "./next";
+import { Speaker, collectSentences, detectLanguage } from "./read-aloud";
 export default function initialize(scope, context) {
   let currentChatId = null;
   let conversations = [];
@@ -38,6 +48,120 @@ export default function initialize(scope, context) {
     chatForm: scope.document.getElementById("chatForm"),
   };
   const chatBox = DOM.chatBox;
+  /* ---------- Message rows: React owns the list, see message-list.ts ---------- */
+  /** Adds a row and returns its element once React has mounted it; `latest` marks a newest answer. */
+  function commitRow(row, placement, latest = false) {
+    flushSync(() => messageList.add(row, placement, latest));
+    const element = messageList.element(row.key);
+    if (!element) throw new Error("A message row did not mount");
+    return element;
+  }
+  function removeRow(element) {
+    const key = messageList.keyOf(element);
+    if (key) flushSync(() => messageList.remove(key));
+  }
+  function clearRows() {
+    flushSync(() => messageList.clear());
+  }
+  /** Where a new message goes: at the end, above the history, or after the answers it is an alternative to. */
+  function placementFor(alternativeToMessageId, options) {
+    if (options.at === "top") return { at: "top" };
+    if (!alternativeToMessageId) return { at: "end" };
+    const original = Array.from(chatBox.querySelectorAll(".bot-message")).find((item) => item.dataset.messageId === String(alternativeToMessageId));
+    if (!original) return { at: "end" };
+    let lastVariant = original;
+    while (lastVariant.nextElementSibling?.dataset.alternativeTo === String(alternativeToMessageId)) lastVariant = lastVariant.nextElementSibling;
+    const after = messageList.keyOf(lastVariant);
+    return after ? { after } : { at: "end" };
+  }
+  /** Changes an answer's state (status, id, activity, rating, slots) and applies it at once. */
+  function setAnswer(element, patch) {
+    const key = messageList.keyOf(element);
+    if (key && messageList.assistant(key)) flushSync(() => messageList.updateAssistant(key, patch));
+  }
+  /** The element for one of an answer's slots (route, plan, factCheck), created on first use. */
+  function answerSlot(element, name) {
+    const key = messageList.keyOf(element);
+    const row = key && messageList.assistant(key);
+    if (!row) return null;
+    if (!row.slots[name]) flushSync(() => messageList.updateAssistant(key, { slots: { ...row.slots, [name]: true } }));
+    const className = { route: "gx-route-slot", plan: "gx-plan-slot", factCheck: "gx-factcheck-slot" }[name];
+    return element.querySelector(`:scope > .${className}`);
+  }
+  /** Retry and Edit for answers that failed, by row. */
+  const failedTurns = new Map();
+  const answerElement = (rowKey) => messageList.element(rowKey);
+  const assistantMessageHandlers = {
+    rate(rowKey, value) {
+      const row = messageList.assistant(rowKey);
+      if (!row || row.rated) return;
+      flushSync(() => messageList.updateAssistant(rowKey, { rated: value }));
+      showReviewToast();
+    },
+    alternative(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) openAlternativePicker(element);
+    },
+    compare(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) showComparison(element);
+    },
+    save(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) saveAnswerToLibrary(element);
+    },
+    copy(rowKey) {
+      const element = answerElement(rowKey);
+      if (element) copyTextToClipboard(element._botText || element.querySelector(".message-content")?.textContent || "");
+    },
+    menu(rowKey, action, item) {
+      const element = answerElement(rowKey);
+      if (element) runAnswerAction(element, action, item);
+    },
+    retry(rowKey) {
+      failedTurns.get(rowKey)?.onRetry();
+    },
+    edit(rowKey) {
+      failedTurns.get(rowKey)?.onEdit();
+    },
+    undoRevision(rowKey) {
+      const element = messageList.element(rowKey);
+      if (element) void undoAnswerRevision(element);
+    },
+    dismissRevision(rowKey) {
+      const element = messageList.element(rowKey);
+      if (element) dismissAnswerRevision(element);
+    },
+  };
+  messageList.assistantHandlers = assistantMessageHandlers;
+  scope.cleanup(() => {
+    if (messageList.assistantHandlers === assistantMessageHandlers) messageList.assistantHandlers = null;
+  });
+  const userMessageHandlers = {
+    openAttachment(rowKey, index, imageSrc) {
+      const file = messageList.element(rowKey)?._messageFiles?.[index];
+      if (file) openFileInspector(file, imageSrc);
+    },
+    editInComposer(text) {
+      if (!userInput || userInput.disabled) return;
+      userInput.value = text;
+      userInput.dispatchEvent(new Event("input", { bubbles: true }));
+      userInput.focus();
+      userInput.setSelectionRange(text.length, text.length);
+    },
+    copy(rowKey) {
+      const element = messageList.element(rowKey);
+      copyTextToClipboard(buildCopyableUserMessage(element?._messageText || "", element?._messageFiles || []));
+    },
+    resized() {
+      scrollToBottom();
+    },
+  };
+  messageList.handlers = userMessageHandlers;
+  scope.cleanup(() => {
+    if (messageList.handlers === userMessageHandlers) messageList.handlers = null;
+    messageList.clear();
+  });
   const welcomeScreen = DOM.welcomeScreen;
   const userInput = DOM.userInput;
   const sendBtn = DOM.sendBtn;
@@ -189,7 +313,8 @@ export default function initialize(scope, context) {
       if (force || isNearBottom) {
         box.scrollTo({
           top: scrollHeight,
-          behavior: force ? "auto" : "smooth",
+          // The box scrolls smoothly by CSS; a forced jump must not animate.
+          behavior: force ? "instant" : "smooth",
         });
       }
     });
@@ -325,7 +450,8 @@ export default function initialize(scope, context) {
       if (String(currentChatId) === String(id)) {
         currentChatId = null;
         if (DOM.chatBox) {
-          DOM.chatBox.innerHTML = scope.sanitizeHtml("");
+          resetHistoryView();
+          clearRows();
         }
         toggleChatView(false);
         updateUrl(null);
@@ -442,8 +568,10 @@ export default function initialize(scope, context) {
     if (scope.window.attachedFiles) scope.window.attachedFiles.length = 0;
     context.renderAllPreviews?.();
     publishWorkspaceState();
+    setNextSuggestions([]);
     const clear = () => {
-      if (DOM.chatBox) DOM.chatBox.innerHTML = scope.sanitizeHtml("");
+      resetHistoryView();
+      clearRows();
       DOM.chatBox?.classList.remove("gx-chat-pending");
       toggleChatView(false);
     };
@@ -906,15 +1034,7 @@ export default function initialize(scope, context) {
         </div>
     `);
   }
-  function openImageViewer(src, fileName = "Image") {
-    openFileInspector(
-      {
-        name: fileName,
-        mime_type: "image/*",
-      },
-      src,
-    );
-  }
+
   function buildCopyableUserMessage(text, files) {
     const parts = [];
     if (text) parts.push(text);
@@ -1105,10 +1225,15 @@ export default function initialize(scope, context) {
   }
   // Fences labelled ```lang file=name.ext are files the model made for the user.
   function markFileFences(markdown = "") {
-    return markdown.replace(/```([\w#+.-]*)[ \t]+file=(["']?)([^\s"'`]+)\2[^\n]*/g, "```$1:file=$3");
+    return markdown.replace(/```([\w#+.-]*)[ \t]+([^\n`]*)/g, (match, language, info) => {
+      const file = /file=(["']?)([^\s"'`]+)\1/.exec(info)?.[2];
+      const marks = /\{([\d,\s-]+)\}/.exec(info)?.[1]?.replace(/\s/g, "");
+      if (!file && !marks) return match;
+      return "```" + language + (file ? `:file=${file}` : "") + (marks ? `:hl=${marks}` : "");
+    });
   }
   function getCodeFileName(codeEl) {
-    const match = (codeEl?.className || "").match(/:file=([^\s]+)/);
+    const match = (codeEl?.className || "").match(/:file=([^\s:]+)/);
     return match ? match[1].split(/[\/]/).pop().slice(0, 120) : "";
   }
   const FILE_KINDS = {
@@ -1384,12 +1509,47 @@ export default function initialize(scope, context) {
     pre.replaceWith(element);
     scope.document.dispatchEvent(new CustomEvent("genyxo:rich-card", { detail: { kind, element, data } }));
   }
+  // Interactive cards that are not JSON fences (tables, diagrams), kept by content like the others.
+  function createRichSlot(node, kind, key, data) {
+    let element = richCards.get(key);
+    if (element) { node.replaceWith(element); return; }
+    element = scope.document.createElement("div");
+    element.className = `gx-rich-slot gx-rich-${kind}`;
+    richCards.set(key, element);
+    node.replaceWith(element);
+    scope.document.dispatchEvent(new CustomEvent("genyxo:rich-card", { detail: { kind, element, data } }));
+  }
+  // While an answer streams, diagrams show as code and tables as plain tables;
+  // the finished answer turns them into interactive cards.
+  let finalMarkdownRender = false;
+  function cellText(cell) {
+    const clone = cell.cloneNode(true);
+    clone.querySelectorAll("[data-tex]").forEach((node) => node.replaceWith(`$${node.getAttribute("data-tex")}$`));
+    return (clone.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function enhanceTables(root) {
+    root.querySelectorAll("table").forEach((table) => {
+      if (table.closest(".gx-rich-slot, .ai-code-block, .gx-file-card")) return;
+      const headRow = table.querySelector("thead tr") || table.querySelector("tr");
+      if (!headRow) return;
+      const read = (cell) => ({ html: cell.innerHTML, text: cellText(cell) });
+      const head = [...headRow.children].map(read);
+      const rows = [...table.querySelectorAll("tbody tr")].filter((row) => row !== headRow).map((row) => head.map((_, column) => (row.children[column] ? read(row.children[column]) : { html: "", text: "" })));
+      if (!head.length || !rows.length) return;
+      const align = [...headRow.children].map((cell) => cell.getAttribute("align") || cell.style.textAlign || null);
+      createRichSlot(table, "table", `table:${table.outerHTML}`, { head, rows, align });
+    });
+  }
   function createHighlightedCodeBlock(pre, codeEl, rawCode, language, index) {
+    if (finalMarkdownRender && /(?:^|\s)language-mermaid(?:\s|$)/.test(codeEl?.className || "") && rawCode.trim()) {
+      createRichSlot(pre, "mermaid", `mermaid:${rawCode.trim()}`, { source: rawCode.trim() });
+      return;
+    }
     if (/(?:^|\s)language-genyxo-map(?:\s|$)/.test(codeEl?.className || "")) {
       createMapCard(pre, rawCode);
       return;
     }
-    const rich = /(?:^|\s)language-genyxo-(sources|memory|task|weather|code)(?:\s|$)/.exec(codeEl?.className || "");
+    const rich = /(?:^|\s)language-genyxo-(sources|memory|task|weather|code|market|time)(?:\s|$)/.exec(codeEl?.className || "");
     if (rich) {
       createRichCard(pre, rawCode, rich[1]);
       return;
@@ -1408,15 +1568,49 @@ export default function initialize(scope, context) {
       return;
     }
     const normalizedLanguage = normalizeCodeLanguage(language);
+    const code = rawCode.replace(/\n+$/, "");
     const wrapper = scope.document.createElement("div");
     wrapper.className = "ai-code-block";
+    if (codeWrapPreferred()) wrapper.classList.add("is-wrapped");
     const header = scope.document.createElement("div");
     header.className = "ai-code-header";
     const label = scope.document.createElement("span");
     label.className = "ai-code-language";
-    label.textContent = normalizedLanguage.toUpperCase();
+    label.textContent = normalizedLanguage;
     const actions = scope.document.createElement("div");
     actions.className = "ai-code-actions";
+    // Lines the answer points at (```js {2,4-6}), and lines changed since the
+    // same code appeared in an earlier answer.
+    const marked = parseLineRanges(/:hl=([\d,-]+)/.exec(codeEl?.className || "")?.[1] || "");
+    const previous = finalMarkdownRender ? previousCodeVersion(pre, code, normalizedLanguage, getCodeFileName(codeEl)) : null;
+    const changes = previous === null ? null : diffLines(previous, code);
+    const changed = new Set((changes || []).filter((line) => line.kind === "added").map((line) => line.newLine));
+    let showingChanges = false;
+    let badge = null;
+    const paint = () => renderCodeLines(codeEl, wrapper, code, normalizedLanguage, showingChanges ? { diff: changes } : { marked, changed });
+    const runAs = finalMarkdownRender ? runLanguageOf(normalizedLanguage) : null;
+    if (runAs) actions.append(createRunButton(wrapper, code, runAs));
+    if (changes && changed.size + changes.filter((line) => line.kind === "removed").length) {
+      const added = changes.filter((line) => line.kind === "added").length;
+      const removed = changes.filter((line) => line.kind === "removed").length;
+      badge = scope.document.createElement("span");
+      badge.className = "ai-code-changes";
+      badge.innerHTML = scope.sanitizeHtml(`<span class="is-added">+${added}</span> <span class="is-removed">−${removed}</span>`);
+      badge.title = "Changed since the previous version";
+      const toggle = createCodeActionButton("fas fa-code-compare", "Show changes", () => {
+        showingChanges = !showingChanges;
+        toggle.setAttribute("aria-pressed", String(showingChanges));
+        toggle.setAttribute("aria-label", showingChanges ? "Hide changes" : "Show changes");
+        toggle.title = showingChanges ? "Hide changes" : "Show changes";
+        paint();
+      });
+      toggle.setAttribute("aria-pressed", "false");
+      actions.append(toggle);
+    }
+    const wrapToggle = createCodeActionButton("fas fa-arrow-turn-down", "Wrap long lines", () => setCodeWrap(!wrapper.classList.contains("is-wrapped")));
+    wrapToggle.classList.add("ai-code-wrap-toggle");
+    wrapToggle.setAttribute("aria-pressed", String(wrapper.classList.contains("is-wrapped")));
+    actions.append(wrapToggle);
     if (context.workspaceManaged) {
       actions.append(
         createCodeActionButton("fas fa-up-right-from-square", "Open in canvas", () =>
@@ -1435,12 +1629,164 @@ export default function initialize(scope, context) {
         copyTextToClipboard(rawCode),
       ),
     );
-    header.append(label, actions);
-    codeEl.innerHTML = scope.sanitizeHtml(
-      highlightCode(rawCode, normalizedLanguage),
-    );
+    header.append(label, ...(badge ? [badge] : []), actions);
+    paint();
     pre.replaceWith(wrapper);
     wrapper.append(header, pre);
+  }
+  /* ---------- Code blocks: lines, wrapping, changes, running ---------- */
+  const CODE_WRAP_KEY = "gx-code-wrap";
+  function codeWrapPreferred() {
+    try { return scope.window.localStorage.getItem(CODE_WRAP_KEY) === "1"; } catch { return false; }
+  }
+  /** Wrapping is one preference for every code block. */
+  function setCodeWrap(wrap) {
+    try { scope.window.localStorage.setItem(CODE_WRAP_KEY, wrap ? "1" : "0"); } catch { /* private mode */ }
+    scope.document.querySelectorAll(".ai-code-block").forEach((block) => {
+      block.classList.toggle("is-wrapped", wrap);
+      block.querySelector(".ai-code-wrap-toggle")?.setAttribute("aria-pressed", String(wrap));
+    });
+  }
+  /** The same code as it stood in an earlier answer of this chat, if any. */
+  function previousCodeVersion(pre, code, language, file) {
+    const bubble = pre.closest(".bot-message");
+    if (!bubble || !DOM.chatBox || code.split("\n").length < 2) return null;
+    const answers = [...DOM.chatBox.querySelectorAll(".bot-message")];
+    const index = answers.indexOf(bubble);
+    if (index <= 0) return null;
+    const earlier = answers.slice(Math.max(0, index - 6), index).filter((item) => !item.dataset.alternativeTo).map((item) => item._botText || "");
+    return findPreviousVersion(code, language, file, earlier);
+  }
+  /**
+   * The code as numbered lines: highlighted, with marked and changed lines, or
+   * as a diff against the previous version (removed lines in place).
+   */
+  function renderCodeLines(codeEl, wrapper, code, language, view) {
+    const line = (html, n, className = "") => `<span class="ai-code-line${className}"${n ? ` data-n="${n}"` : ""}>${html}</span>`;
+    let html;
+    let count;
+    if (view.diff) {
+      count = view.diff.length;
+      html = view.diff
+        .map((item) => {
+          const highlighted = highlightCode(item.text, language);
+          return line(highlighted || "", item.kind === "removed" ? "" : item.newLine, item.kind === "added" ? " is-added" : item.kind === "removed" ? " is-removed" : "");
+        })
+        .join("");
+    } else if (language === "diff" || language === "patch") {
+      const lines = escapeHtml(code).split("\n");
+      count = lines.length;
+      html = lines
+        .map((text, index) => line(text, index + 1, /^\+(?!\+\+ )/.test(text) ? " is-added" : /^-(?!-- )/.test(text) ? " is-removed" : /^@@/.test(text) ? " is-hunk" : ""))
+        .join("");
+    } else {
+      const lines = splitHighlightedLines(highlightCode(code, language));
+      count = lines.length;
+      html = lines.map((text, index) => line(text, index + 1, `${view.marked?.has(index + 1) ? " is-marked" : ""}${view.changed?.has(index + 1) ? " is-changed" : ""}`)).join("");
+    }
+    codeEl.innerHTML = scope.sanitizeHtml(html);
+    wrapper.classList.toggle("has-gutter", count >= 3);
+    wrapper.classList.toggle("is-diff", Boolean(view.diff));
+    wrapper.style.setProperty("--gx-gutter", `${String(count).length + 1.5}ch`);
+  }
+  function createRunButton(wrapper, code, language) {
+    const button = createCodeActionButton("fas fa-play", language === "html" ? "Preview" : "Run code", () => {
+      if (wrapper._run) {
+        wrapper._run.abort();
+        return;
+      }
+      void runCodeBlock(wrapper, code, language, button);
+    });
+    button.classList.add("ai-code-run");
+    return button;
+  }
+  /** Runs the block and shows its output under it. */
+  async function runCodeBlock(wrapper, code, language, button) {
+    let panel = wrapper.querySelector(".ai-code-output");
+    if (!panel) {
+      panel = scope.document.createElement("div");
+      panel.className = "ai-code-output";
+      panel.setAttribute("role", "region");
+      panel.setAttribute("aria-label", "Output");
+      panel.innerHTML = scope.sanitizeHtml(`<div class="ai-code-output-head"><span class="ai-code-output-status" role="status"></span><span class="ai-code-output-time"></span><span class="ai-code-output-spacer"></span><button type="button" class="ai-code-output-again"><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Run again</span></button><button type="button" class="ai-code-output-close" aria-label="Close output" title="Close output"><i class="fas fa-xmark" aria-hidden="true"></i></button></div><div class="ai-code-output-body"></div>`);
+      scope.listen(panel.querySelector(".ai-code-output-again"), "click", () => !wrapper._run && runCodeBlock(wrapper, code, language, button));
+      scope.listen(panel.querySelector(".ai-code-output-close"), "click", () => {
+        wrapper._run?.abort();
+        panel.remove();
+      });
+      wrapper.append(panel);
+    }
+    const status = panel.querySelector(".ai-code-output-status");
+    const time = panel.querySelector(".ai-code-output-time");
+    const body = panel.querySelector(".ai-code-output-body");
+    panel.dataset.state = "running";
+    if (language === "html") {
+      // The page itself, live, in a frame that cannot reach the app.
+      const frame = scope.document.createElement("iframe");
+      frame.className = "ai-code-preview";
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.setAttribute("title", "Preview");
+      frame.srcdoc = code;
+      body.replaceChildren(frame);
+      status.textContent = "Preview";
+      time.textContent = "";
+      panel.dataset.state = "done";
+      return;
+    }
+    if (language === "python" && !context.token) {
+      status.textContent = "Sign in to run Python";
+      body.replaceChildren();
+      panel.dataset.state = "error";
+      return;
+    }
+    const controller = new AbortController();
+    wrapper._run = controller;
+    button.classList.add("is-running");
+    button.setAttribute("aria-label", "Stop");
+    button.title = "Stop";
+    button.querySelector("i").className = "fas fa-stop";
+    status.textContent = language === "python" ? "Running in the sandbox…" : "Running…";
+    time.textContent = "";
+    body.replaceChildren();
+    let result;
+    try {
+      result = language === "python"
+        ? await runPython(code, { apiBase: context.API_BASE_URL, token: context.token, signal: controller.signal })
+        : await runJavaScript(code, controller.signal);
+    } catch (error) {
+      result = { ok: false, seconds: 0, images: [], lines: [{ stream: controller.signal.aborted ? "info" : "err", text: controller.signal.aborted ? "Stopped." : "The run could not start. Check your connection and try again." }] };
+    }
+    wrapper._run = null;
+    button.classList.remove("is-running");
+    button.setAttribute("aria-label", "Run code");
+    button.title = "Run code";
+    button.querySelector("i").className = "fas fa-play";
+    if (!panel.isConnected) return;
+    panel.dataset.state = result.ok ? "done" : "error";
+    status.textContent = result.ok ? "Finished" : "Finished with errors";
+    time.textContent = result.seconds ? `${result.seconds < 1 ? Math.round(result.seconds * 1000) + " ms" : result.seconds.toFixed(2) + " s"}` : "";
+    const out = scope.document.createElement("pre");
+    out.className = "ai-code-output-text";
+    for (const item of result.lines) {
+      const row = scope.document.createElement("span");
+      row.className = `ai-code-output-line is-${item.stream}`;
+      row.textContent = item.text;
+      out.append(row);
+    }
+    if (!result.lines.length) {
+      const empty = scope.document.createElement("span");
+      empty.className = "ai-code-output-line is-info";
+      empty.textContent = "No output.";
+      out.append(empty);
+    }
+    body.replaceChildren(out);
+    for (const image of result.images) {
+      const picture = scope.document.createElement("img");
+      picture.className = "ai-code-output-image";
+      picture.src = image.src;
+      picture.alt = image.name;
+      body.append(picture);
+    }
   }
   function enhanceCodeBlocks(root, defaultLanguage = "") {
     if (!root) return;
@@ -1526,15 +1872,57 @@ export default function initialize(scope, context) {
     return `${intro ? `${intro}\n\n` : ""}\`\`\`${language}\n${code}\n\`\`\``;
   }
   function renderMarkdownInto(element, markdown, options = {}) {
+    // A model's <think> block is not part of the answer: it joins the answer's reasoning.
+    const thinking = splitThinking(markdown || "");
+    if (thinking.thinking || thinking.open) {
+      markdown = thinking.answer;
+      const bubble = element.closest?.(".bot-message");
+      if (bubble && messageList.keyOf(bubble)) {
+        const reasoning = bubble._reasoning || (bubble._reasoning = { steps: [], thoughts: "", firstTokenMs: null, totalMs: null, live: Boolean(options.streaming), startedAt: performance.now() });
+        if (reasoning.thoughts !== thinking.thinking && (!reasoning.thoughts || reasoning._inline)) {
+          reasoning.thoughts = thinking.thinking;
+          reasoning._inline = true;
+          publishReasoning(bubble);
+        }
+      }
+    }
+    // Suggested follow-ups (```genyxo-next) belong to the composer, not the answer.
+    if ((markdown || "").includes("`")) markdown = withoutNext(markdown || "", options.streaming);
     const sourceMarkdown = options.streaming
       ? closeOpenMarkdownCodeFence(markdown || "")
       : markdown || "";
     const normalizedMarkdown = markFileFences(normalizeBotMarkdown(sourceMarkdown));
-    const parsed = DOMPurify.sanitize(marked.parse(normalizedMarkdown));
+    const math = extractMath(normalizedMarkdown, { streaming: options.streaming });
+    const parsed = restoreMath(DOMPurify.sanitize(marked.parse(math.text)), math.segments);
     element.innerHTML = scope.sanitizeHtml(
       parsed || `<pre><code>${escapeHtml(markdown || "")}</code></pre>`,
     );
+    finalMarkdownRender = !options.streaming;
     enhanceCodeBlocks(element, inferCodeLanguageFromText(markdown || ""));
+    finalMarkdownRender = false;
+    const final = !options.streaming;
+    if (element.querySelector("[data-math-loading]"))
+      void loadMath().then(() => {
+        upgradeMath(element, scope.sanitizeHtml);
+        if (final) enhanceTables(element);
+      }, () => final && enhanceTables(element));
+    else if (final) enhanceTables(element);
+  }
+  /**
+   * The answer's text container. A streamed answer writes into the same
+   * .bot-message-text a saved one has, so both read (and are styled) alike;
+   * the waiting loader it replaces goes.
+   */
+  function answerTextOf(element) {
+    if (!element?.classList?.contains("message-content")) return element;
+    let text = element.querySelector(":scope > .bot-message-text");
+    if (!text) {
+      text = scope.document.createElement("div");
+      text.className = "message-text bot-message-text";
+      element.querySelector(":scope > .chat-loader")?.remove();
+      element.prepend(text);
+    }
+    return text;
   }
   function createStreamingMarkdownRenderer(element, onRender) {
     let animationFrame = 0;
@@ -1557,7 +1945,7 @@ export default function initialize(scope, context) {
     const render = (streaming = true) => {
       lastRenderAt = performance.now();
       if (streaming) element.classList.add("is-streaming-render");
-      renderMarkdownInto(element, latestMarkdown, { streaming });
+      renderMarkdownInto(answerTextOf(element), latestMarkdown, { streaming });
       if (typeof onRender === "function") onRender();
     };
     return {
@@ -1590,29 +1978,6 @@ export default function initialize(scope, context) {
     }
     return null;
   }
-  function createBotActionButton(iconClass, label, onClick) {
-    const button = scope.document.createElement("button");
-    button.type = "button";
-    button.className = "bot-action-btn";
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    button.innerHTML = scope.sanitizeHtml(`<i class="${iconClass}"></i>`);
-    scope.listen(button, "click", onClick);
-    return button;
-  }
-  function rateBotMessage(botBubble, selectedButton, otherButton) {
-    if (!botBubble || botBubble.dataset.rated === "true") return;
-    botBubble.dataset.rated = "true";
-    selectedButton.classList.add("selected");
-    selectedButton.setAttribute("aria-pressed", "true");
-    otherButton.setAttribute("aria-disabled", "true");
-    showReviewToast();
-  }
-  function closeBotMoreMenus(except = null) {
-    scope.document.querySelectorAll(".bot-more-menu.show").forEach((menu) => {
-      if (menu !== except) menu.classList.remove("show");
-    });
-  }
   function getResponseActivity(botBubble, sourcesOnly = false) {
     const steps = sourcesOnly ? [] : (botBubble?._activity || []).map((step) => ({
       title: step,
@@ -1632,17 +1997,67 @@ export default function initialize(scope, context) {
     }
     return steps;
   }
+  // How the model reached the answer, as it happens: steps with their time,
+  // its reasoning summary, then the record the server saved. Thought chunks
+  // arrive fast, so the panel is updated at most once a frame.
+  function liveReasoning(botBubble) {
+    if (!botBubble._reasoning)
+      botBubble._reasoning = { steps: [], thoughts: "", firstTokenMs: null, totalMs: null, live: true, startedAt: performance.now() };
+    return botBubble._reasoning;
+  }
+  function publishReasoning(botBubble, now = false) {
+    const push = () => {
+      botBubble._reasoningFrame = 0;
+      const reasoning = botBubble._reasoning;
+      if (reasoning) setAnswer(botBubble, { reasoning: { ...reasoning, steps: [...reasoning.steps] } });
+    };
+    if (now) {
+      if (botBubble._reasoningFrame) scope.cancelAnimationFrame(botBubble._reasoningFrame);
+      push();
+    } else if (!botBubble._reasoningFrame) botBubble._reasoningFrame = scope.requestAnimationFrame(push);
+  }
+  function recordReasoning(botBubble, data) {
+    if (data.status === "activity" && typeof data.step === "string") {
+      const reasoning = liveReasoning(botBubble);
+      reasoning.steps.push({ title: data.step, ms: Number.isFinite(data.at) ? data.at : Math.round(performance.now() - reasoning.startedAt) });
+      publishReasoning(botBubble);
+    } else if (data.status === "thought" && typeof data.text === "string") {
+      liveReasoning(botBubble).thoughts += data.text;
+      publishReasoning(botBubble);
+    } else if (data.token && botBubble._reasoning && botBubble._reasoning.firstTokenMs === null && String(data.token).trim()) {
+      botBubble._reasoning.firstTokenMs = Math.round(performance.now() - botBubble._reasoning.startedAt);
+      publishReasoning(botBubble);
+    } else if (data.status === "reasoning" && data.reasoning) {
+      const saved = reasoningFromHistory({ reasoning: data.reasoning }, null);
+      if (saved) {
+        const startedAt = botBubble._reasoning?.startedAt ?? null;
+        botBubble._reasoning = { ...saved, thoughts: saved.thoughts || botBubble._reasoning?.thoughts || "", startedAt };
+        publishReasoning(botBubble, true);
+      }
+    } else if (data.status === "done" && botBubble._reasoning) {
+      const reasoning = botBubble._reasoning;
+      reasoning.live = false;
+      reasoning.totalMs ??= Math.round(performance.now() - (reasoning.startedAt || performance.now()));
+      publishReasoning(botBubble, true);
+    }
+  }
   function recordResponseActivity(botBubble, data) {
+    recordReasoning(botBubble, data);
+    if (data.status === "next") {
+      botBubble._botText = withoutNext(botBubble._botText || "");
+      if (botBubble === latestAnswer()) setNextSuggestions(data.suggestions);
+      return;
+    }
     if (data.status === "activity" && typeof data.step === "string") {
       botBubble._activity ||= [];
       if (botBubble._activity.at(-1) !== data.step) botBubble._activity.push(data.step);
-      botBubble.dataset.activity = data.step;
+      setAnswer(botBubble, { activity: data.step });
       if (Array.isArray(data.sources)) botBubble._sources = data.sources;
     }
     if (data.status === "done") {
       botBubble._activity ||= [];
       botBubble._activity.push("Response saved");
-      delete botBubble.dataset.activity;
+      setAnswer(botBubble, { activity: null });
     }
   }
   function ensureReasoningPanel() {
@@ -1720,23 +2135,43 @@ export default function initialize(scope, context) {
     content?.appendChild(card);
     if (autoOpen && isChatPath(scope.window.location.pathname)) openInCanvas(artifact.content, artifact.language);
   }
-  function toggleReadAloud(text, item) {
-    const synth = scope.window.speechSynthesis;
-    if (!synth) {
+  // Read aloud in the chat: sentence by sentence, the one being read highlighted.
+  let chatReading = null;
+  function toggleReadAloud(botBubble, item) {
+    if (!Speaker.supported()) {
       context.showToast?.("Read aloud is not supported in this browser.", "error");
       return;
     }
-    if (synth.speaking) {
-      synth.cancel();
-      return;
-    }
-    // Speak the visible prose, not Markdown syntax.
-    const plain = text.replace(/```[\s\S]*?```/g, " code block ").replace(/[#*_`>|~-]+/g, " ");
-    const utterance = new SpeechSynthesisUtterance(plain);
-    utterance.lang = scope.document.documentElement.lang || "en";
+    const same = chatReading?.bubble === botBubble;
+    if (chatReading) chatReading.speaker.stop();
+    if (same) return;
+    const root = botBubble.querySelector(".bot-message-text");
+    if (!root) return;
+    const language = detectLanguage(root.textContent || "");
+    const reading = { bubble: botBubble, speaker: null };
+    reading.speaker = new Speaker(collectSentences(root, language), language, (state) => {
+      botBubble.classList.toggle("is-reading-aloud", state.playing);
+      if (!state.playing && chatReading === reading) chatReading = null;
+    }, DOM.chatBox);
+    chatReading = reading;
     item?.classList.add("is-speaking");
-    utterance.onend = utterance.onerror = () => item?.classList.remove("is-speaking");
-    synth.speak(utterance);
+    reading.speaker.play(0);
+  }
+  /** Reading mode: the answer full screen, large, read aloud and simplified (widgets/chat/ui/ReaderView). */
+  function openReader(botBubble) {
+    chatReading?.speaker.stop();
+    const text = botBubble.querySelector(".bot-message-text");
+    if (!text) return;
+    scope.document.dispatchEvent(new CustomEvent("genyxo:reader-open", {
+      detail: {
+        messageId: botBubble.dataset.messageId || null,
+        html: text.innerHTML,
+        markdown: botBubble._botText || text.textContent || "",
+        model: botBubble._messageModel || "",
+        apiBase: context.API_BASE_URL,
+        token: context.token || "",
+      },
+    }));
   }
   function describeTurnError(message = "") {
     if (/safety filter|flagged|declined/i.test(message)) return "The image models declined this request.";
@@ -1747,26 +2182,12 @@ export default function initialize(scope, context) {
     if (/timeout|network|failed to fetch|connection/i.test(message)) return "The connection dropped before the answer arrived.";
     return "The model couldn't answer this message.";
   }
+  /** The answer failed: React shows why, with Retry and Edit. */
   function showTurnError(botBubble, message, onRetry, onEdit) {
-    botBubble.classList.remove("streaming");
-    botBubble.classList.add("gx-turn-failed");
-    botBubble.querySelector(".bot-message-actions")?.remove();
-    botBubble.querySelector(".message-meta")?.remove();
-    const content = botBubble.querySelector(".message-content") || botBubble;
-    content.style.color = "";
-    content.innerHTML = scope.sanitizeHtml(`
-      <div class="gx-turn-error" role="alert">
-        <span class="gx-turn-error-icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></span>
-        <div class="gx-turn-error-copy"><strong></strong><small></small></div>
-        <div class="gx-turn-error-actions">
-          <button type="button" class="gx-retry-btn"><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Retry</span></button>
-          <button type="button" class="gx-edit-btn"><span>Edit</span></button>
-        </div>
-      </div>`);
-    content.querySelector("strong").textContent = describeTurnError(message);
-    content.querySelector("small").textContent = message;
-    scope.listen(content.querySelector(".gx-retry-btn"), "click", onRetry);
-    scope.listen(content.querySelector(".gx-edit-btn"), "click", onEdit);
+    const key = messageList.keyOf(botBubble);
+    if (!key) return;
+    failedTurns.set(key, { onRetry, onEdit });
+    setAnswer(botBubble, { status: "failed", activity: null, error: { title: describeTurnError(message), detail: String(message || "") } });
   }
   function stopGeneration() {
     if (!activeSendController) return false;
@@ -1790,91 +2211,28 @@ export default function initialize(scope, context) {
   // still coming, and loads it once the server has saved it.
   function showPendingReply() {
     const bubble = appendMessage("bot", "");
-    const content = bubble?.querySelector(".message-content");
-    if (!bubble || !content) return;
-    bubble.classList.add("gx-pending-reply");
-    bubble.dataset.activity = "Still answering";
-    content.innerHTML = scope.sanitizeHtml('<div class="chat-loader" aria-label="AI is still answering"></div>');
+    setAnswer(bubble, { status: "pending", activity: "Still answering" });
     scrollToBottom(true);
   }
-  function createBotActions(botBubble) {
-    const actions = scope.document.createElement("div");
-    actions.className = "bot-message-actions";
-    const moreWrap = scope.document.createElement("div");
-    moreWrap.className = "bot-more-wrap";
-    const moreMenu = scope.document.createElement("div");
-    moreMenu.className = "bot-more-menu";
-    moreMenu.innerHTML = scope.sanitizeHtml(`
-        <button type="button" data-action="canvas"><i class="fas fa-up-right-from-square"></i><span>Open in canvas</span></button>
-        <button type="button" data-action="listen"><i class="fas fa-volume-high"></i><span>Read aloud</span></button>
-        <button type="button" data-action="download"><i class="fas fa-download"></i><span>Download as Markdown</span></button>
-        <button type="button" data-action="report"><i class="far fa-flag"></i><span>Report a problem</span></button>
-        <button type="button" data-action="sources"><i class="fas fa-link"></i><span>View sources</span></button>
-        <button type="button" data-action="reasoning"><i class="fas fa-timeline"></i><span>Response activity</span></button>
-    `);
-    scope.listen(moreMenu, "click", (event) => {
-      const item = event.target.closest("button");
-      if (!item) return;
-      if (item.dataset.action === "reasoning") {
-        openReasoningPanel(botBubble);
-        moreMenu.classList.remove("show");
-        return;
-      }
-      if (item.dataset.action === "sources") {
-        openReasoningPanel(botBubble, true);
-        moreMenu.classList.remove("show");
-        return;
-      }
-      const answer = botBubble._botText || botBubble.textContent || "";
-      if (item.dataset.action === "canvas") openInCanvas(answer, "markdown");
-      if (item.dataset.action === "listen") toggleReadAloud(answer, item);
-      if (item.dataset.action === "download") {
-        const url = URL.createObjectURL(new Blob([answer], { type: "text/markdown" }));
-        const link = scope.document.createElement("a");
-        link.href = url;
-        link.download = "genyxo-answer.md";
-        link.click();
-        URL.revokeObjectURL(url);
-      }
-      if (item.dataset.action === "report") {
-        scope.window.location.href = `mailto:info@genyxo.com?subject=${encodeURIComponent("Genyxo answer report")}&body=${encodeURIComponent(`Conversation: ${currentChatId || "new"}\nMessage: ${botBubble.dataset.messageId || "unsaved"}\n\nWhat went wrong:\n`)}`;
-      }
-      moreMenu.classList.remove("show");
-    });
-    const moreBtn = createBotActionButton(
-      "fas fa-ellipsis",
-      "More",
-      (event) => {
-        event.stopPropagation();
-        const willShow = !moreMenu.classList.contains("show");
-        closeBotMoreMenus(moreMenu);
-        moreMenu.classList.toggle("show", willShow);
-      },
-    );
-    moreWrap.append(moreBtn, moreMenu);
-    const likeBtn = createBotActionButton("far fa-thumbs-up", "Like", () =>
-      rateBotMessage(botBubble, likeBtn, dislikeBtn),
-    );
-    const dislikeBtn = createBotActionButton(
-      "far fa-thumbs-down",
-      "Dislike",
-      () => rateBotMessage(botBubble, dislikeBtn, likeBtn),
-    );
-    const compareBtn = createBotActionButton("fas fa-columns", "Compare answers", () => showComparison(botBubble));
-    compareBtn.hidden = true;
-    actions.append(
-      likeBtn,
-      dislikeBtn,
-      createBotActionButton("fas fa-wand-magic-sparkles", "Answer with another model", () => openAlternativePicker(botBubble)),
-      createBotActionButton("fas fa-shield-halved", "Check facts", () => startFactCheck(botBubble)),
-      compareBtn,
-      createBotActionButton("far fa-bookmark", "Save as document", () => saveAnswerToLibrary(botBubble)),
-      createBotActionButton("far fa-copy", "Copy response", () =>
-        copyTextToClipboard(botBubble._botText || botBubble.textContent || ""),
-      ),
-      moreWrap,
-    );
-    return actions;
+  /** The actions in an answer's "More" menu (also used by keyboard shortcuts). */
+  function runAnswerAction(botBubble, action, item = null) {
+    if (action === "reader") return openReader(botBubble);
+    if (action === "reasoning") return openReasoningPanel(botBubble);
+    if (action === "sources") return openReasoningPanel(botBubble, true);
+    const answer = botBubble._botText || botBubble.querySelector(".message-content")?.textContent || "";
+    if (action === "canvas") openInCanvas(answer, "markdown");
+    if (action === "listen") toggleReadAloud(botBubble, item);
+    if (action === "download") {
+      const url = URL.createObjectURL(new Blob([answer], { type: "text/markdown" }));
+      const link = scope.document.createElement("a");
+      link.href = url;
+      link.download = "genyxo-answer.md";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+    if (action === "report") {
+      scope.window.location.href = `mailto:info@genyxo.com?subject=${encodeURIComponent("Genyxo answer report")}&body=${encodeURIComponent(`Conversation: ${currentChatId || "new"}\nMessage: ${botBubble.dataset.messageId || "unsaved"}\n\nWhat went wrong:\n`)}`;
+    }
   }
   function getModelIconSrc(value = "") {
     if (value === "auto") return "/images/auto-route.svg";
@@ -1921,12 +2279,8 @@ export default function initialize(scope, context) {
     if (!route?.model) return;
     botBubble._route = route;
     botBubble._messageModel = route.model;
-    let slot = botBubble.querySelector(":scope > .gx-route-slot");
-    if (!slot) {
-      slot = scope.document.createElement("div");
-      slot.className = "gx-route-slot";
-      botBubble.prepend(slot);
-    }
+    const slot = answerSlot(botBubble, "route");
+    if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:route-badge", {
       detail: { element: slot, route, answerWith: (model) => answerWithModel(botBubble, model) },
     }));
@@ -1934,26 +2288,14 @@ export default function initialize(scope, context) {
   // Agent mode's plan sits above the answer and updates as the agent works.
   function setMessagePlan(botBubble, plan, live = false) {
     if (!Array.isArray(plan) || !plan.length) return;
-    let slot = botBubble.querySelector(":scope > .gx-plan-slot");
-    if (!slot) {
-      slot = scope.document.createElement("div");
-      slot.className = "gx-plan-slot";
-      const route = botBubble.querySelector(":scope > .gx-route-slot");
-      if (route) route.after(slot);
-      else botBubble.prepend(slot);
-    }
+    const slot = answerSlot(botBubble, "plan");
+    if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:agent-plan", { detail: { element: slot, plan, live } }));
   }
   // A second model checks the answer's facts; the card sits above the actions.
-  function showFactCheck(botBubble, { result = null, run = false } = {}) {
-    let slot = botBubble.querySelector(":scope > .gx-factcheck-slot");
-    if (!slot) {
-      slot = scope.document.createElement("div");
-      slot.className = "gx-factcheck-slot";
-      const actions = botBubble.querySelector(":scope > .bot-message-actions");
-      if (actions) actions.before(slot);
-      else botBubble.appendChild(slot);
-    }
+  function showFactCheck(botBubble, { result = null } = {}) {
+    const slot = answerSlot(botBubble, "factCheck");
+    if (!slot) return;
     scope.document.dispatchEvent(new CustomEvent("genyxo:fact-check", {
       detail: {
         element: slot,
@@ -1961,25 +2303,19 @@ export default function initialize(scope, context) {
         messageId: Number(botBubble.dataset.messageId),
         answerModel: botBubble._messageModel || "",
         result,
-        run,
         api: context.API_BASE_URL,
         token: () => context.token,
         onBalance: (balance) => context.updateBalanceUI?.(balance),
       },
     }));
   }
-  function startFactCheck(botBubble) {
-    if (!botBubble.dataset.messageId) return context.showToast("This answer is still being saved", "info");
-    if (botBubble.classList.contains("streaming")) return;
-    showFactCheck(botBubble, { run: true });
-  }
   // A scheduled task's run shows as a quiet header with the task's name (as in
   // ChatGPT) instead of a user bubble; it opens to the instruction it ran.
-  function appendTaskRun(text, messageId) {
+  function appendTaskRun(text, messageId, key, placement) {
     let task;
     try { task = JSON.parse(text.replace(/^```genyxo-task-run\n/, "").replace(/\n```\s*$/, "")); } catch { task = null; }
     if (!task) return null;
-    const row = scope.document.createElement("div");
+    const row = commitRow({ kind: "legacy", key }, placement);
     row.className = "message task-run-message";
     if (messageId) row.dataset.messageId = String(messageId);
     const toggle = scope.document.createElement("button");
@@ -2001,180 +2337,95 @@ export default function initialize(scope, context) {
       toggle.setAttribute("aria-expanded", String(!prompt.hidden));
     });
     row.append(toggle, prompt);
-    chatBox.appendChild(row);
     return row;
   }
-  function appendMessage(sender, text, model = "", files = [], activity = [], sources = [], messageId = null, alternativeToMessageId = null, meta = null) {
+  /**
+   * Adds one message to the list and returns its element. `options.at: "top"`
+   * puts it above everything loaded (older history) without scrolling;
+   * `options.older` keeps the latest-answer marker where it is and
+   * `options.restored` marks it as coming from history.
+   */
+  function appendMessage(sender, text, model = "", files = [], activity = [], sources = [], messageId = null, alternativeToMessageId = null, meta = null, options = {}) {
+    const key = messageId ? `m-${messageId}` : messageList.newKey();
+    const placement = placementFor(alternativeToMessageId, options);
+    const modelClass = model ? `model-${model.replace("/", "-")}` : "";
     if (sender === "user" && typeof text === "string" && text.startsWith("```genyxo-task-run\n")) {
-      const row = appendTaskRun(text, messageId);
-      if (row) return row;
+      const row = appendTaskRun(text, messageId, key, placement);
+      if (row) {
+        if (options.restored) row.classList.add("is-restored");
+        return row;
+      }
     }
-    const msgDiv = scope.document.createElement("div");
-    msgDiv.className = `message ${sender}-message ${model ? "model-" + model.replace("/", "-") : ""}`;
+    if (sender === "user") {
+      // Rendered by React (ui/UserMessage.tsx); the controller keeps the
+      // original files and text on the element for copy, edit and retry.
+      const element = commitRow(
+        {
+          kind: "user",
+          key,
+          messageId: messageId ? String(messageId) : null,
+          text: text || "",
+          attachments: (files || []).map((file) => ({
+            name: getAttachmentName(file),
+            imageSrc: getAttachmentMime(file).startsWith("image/") ? getAttachmentImageSrc(file) : "",
+            icon: getAttachmentIcon(file),
+            kind: getAttachmentKind(file),
+            size: getAttachmentSize(file) || "",
+          })),
+          modelClass,
+          restored: Boolean(options.restored),
+        },
+        placement,
+      );
+      element._messageText = text || "";
+      element._messageFiles = files || [];
+      element._messageModel = model || "";
+      element._activity = Array.isArray(activity) ? activity : [];
+      element._sources = Array.isArray(sources) ? sources : [];
+      if (options.at !== "top") scrollToBottom();
+      return element;
+    }
+    // An answer: React draws its frame (ui/AssistantMessage.tsx); the
+    // controller renders the markdown into its .message-content.
+    const msgDiv = commitRow(
+      {
+        kind: "assistant",
+        key,
+        messageId: messageId ? String(messageId) : null,
+        alternativeTo: alternativeToMessageId ? String(alternativeToMessageId) : null,
+        model: model ? readableModelName(model) : "",
+        modelIcon: model ? getModelIconSrc(model) : "",
+        modelClass,
+        restored: Boolean(options.restored),
+        status: "idle",
+        voice: false,
+        rated: null,
+        activity: null,
+        slots: { route: false, plan: false, factCheck: false },
+        error: null,
+        reasoning: reasoningFromHistory(meta, activity),
+        revision: null,
+      },
+      placement,
+      !options.older,
+    );
     msgDiv._messageText = text || "";
     msgDiv._messageFiles = files || [];
     msgDiv._messageModel = model || "";
     msgDiv._activity = Array.isArray(activity) ? activity : [];
     msgDiv._sources = Array.isArray(sources) ? sources : [];
-    if (messageId) msgDiv.dataset.messageId = String(messageId);
-    if (alternativeToMessageId) msgDiv.dataset.alternativeTo = String(alternativeToMessageId);
-    const contentDiv = scope.document.createElement("div");
-    contentDiv.className = "message-content";
-
-    // 1. Отрисовка прикрепленных файлов (если они есть и это сообщение пользователя)
-    if (files && files.length > 0 && sender === "user") {
-      const filesContainer = scope.document.createElement("div");
-      filesContainer.className = "message-attachments";
-      files.forEach((file) => {
-        const mimeType = getAttachmentMime(file);
-        const fileName = getAttachmentName(file);
-        const imageSrc = mimeType.startsWith("image/")
-          ? getAttachmentImageSrc(file)
-          : "";
-        if (imageSrc) {
-          const img = scope.document.createElement("img");
-          img.src = imageSrc;
-          img.alt = fileName;
-          img.title = fileName;
-          img.className = "chat-image-preview";
-          img.tabIndex = 0;
-          scope.listen(img, "click", () => openFileInspector(file, img.src));
-          scope.listen(img, "keydown", (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              openFileInspector(file, img.src);
-            }
-          });
-          filesContainer.appendChild(img);
-        } else {
-          const fileLink = scope.document.createElement("button");
-          fileLink.type = "button";
-          fileLink.className = "chat-file-preview";
-          fileLink.title = `Open ${fileName}`;
-          const icon = scope.document.createElement("i");
-          icon.className = getAttachmentIcon(file);
-          const info = scope.document.createElement("span");
-          info.className = "chat-file-info";
-          const name = scope.document.createElement("span");
-          name.className = "chat-file-name";
-          name.textContent = fileName;
-          const kind = scope.document.createElement("span");
-          kind.className = "chat-file-kind";
-          kind.textContent = getAttachmentKind(file);
-          info.append(name, kind);
-          fileLink.append(icon, info);
-          const size = getAttachmentSize(file);
-          if (size) {
-            const sizeEl = scope.document.createElement("span");
-            sizeEl.className = "chat-file-size";
-            sizeEl.textContent = size;
-            fileLink.appendChild(sizeEl);
-          }
-          scope.listen(fileLink, "click", () => openFileInspector(file));
-          filesContainer.appendChild(fileLink);
-        }
-      });
-      contentDiv.appendChild(filesContainer);
-    }
-
-    // 2. Отрисовка текста (чтобы он не затирал картинки)
+    msgDiv._botText = text || "";
+    const contentDiv = msgDiv.querySelector(":scope > .message-content");
     const textContainer = scope.document.createElement("div");
-    textContainer.className = `message-text ${sender === "user" ? "user-message-text" : "bot-message-text"}`;
-    if (sender === "bot") {
-      msgDiv._botText = text || "";
-      renderMarkdownInto(textContainer, text || "");
-    } else {
-      if (text) {
-        textContainer.textContent = text;
-      }
-    }
-    if (text || sender === "bot") {
-      contentDiv.appendChild(textContainer);
-    }
-    if (sender === "user") {
-      const actions = scope.document.createElement("div");
-      actions.className = "user-message-actions";
-      const shouldCollapse =
-        text && (text.length > 420 || text.split("\n").length > 8);
-      if (shouldCollapse) {
-        textContainer.classList.add("is-collapsed");
-        const expandBtn = scope.document.createElement("button");
-        expandBtn.type = "button";
-        expandBtn.className = "message-action-btn expand-message-btn";
-        expandBtn.innerHTML = scope.sanitizeHtml(
-          '<i class="fas fa-chevron-down"></i><span>Expand text</span>',
-        );
-        scope.listen(expandBtn, "click", () => {
-          const collapsed = textContainer.classList.toggle("is-collapsed");
-          expandBtn.innerHTML = scope.sanitizeHtml(
-            collapsed
-              ? '<i class="fas fa-chevron-down"></i><span>Expand text</span>'
-              : '<i class="fas fa-chevron-up"></i><span>Collapse text</span>',
-          );
-          scrollToBottom();
-        });
-        actions.appendChild(expandBtn);
-      }
-      if (text) {
-        const editBtn = scope.document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "message-action-btn edit-message-btn";
-        editBtn.setAttribute("aria-label", "Edit in composer");
-        editBtn.title = "Edit in composer";
-        editBtn.innerHTML = scope.sanitizeHtml('<i class="fas fa-pen"></i>');
-        scope.listen(editBtn, "click", () => {
-          if (!userInput || userInput.disabled) return;
-          userInput.value = text;
-          userInput.dispatchEvent(new Event("input", { bubbles: true }));
-          userInput.focus();
-          userInput.setSelectionRange(text.length, text.length);
-        });
-        actions.appendChild(editBtn);
-      }
-      const copyBtn = scope.document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "message-action-btn copy-message-btn";
-      copyBtn.setAttribute("aria-label", "Copy message");
-      copyBtn.title = "Copy message";
-      copyBtn.innerHTML = scope.sanitizeHtml('<i class="far fa-copy"></i>');
-      scope.listen(copyBtn, "click", () =>
-        copyTextToClipboard(buildCopyableUserMessage(text, files)),
-      );
-      actions.appendChild(copyBtn);
-      contentDiv.appendChild(actions);
-    }
-    msgDiv.appendChild(contentDiv);
-    if (sender === "bot" && text) attachCanvasCard(msgDiv, text, false);
-    if (sender === "bot" && meta?.route) setMessageRoute(msgDiv, meta.route);
-    if (sender === "bot" && meta?.plan) setMessagePlan(msgDiv, meta.plan);
-    if (sender === "bot") {
-      scope.document
-        .querySelectorAll(".latest-bot-message")
-        .forEach((message) => {
-          message.classList.remove("latest-bot-message");
-        });
-      msgDiv.classList.add("latest-bot-message");
-      msgDiv.appendChild(createBotActions(msgDiv));
-      if (meta?.factCheck) showFactCheck(msgDiv, { result: meta.factCheck });
-    }
-    if (model) {
-      const meta = scope.document.createElement("div");
-      meta.className = "message-meta";
-      meta.textContent = model;
-      msgDiv.appendChild(meta);
-    }
-    const original = alternativeToMessageId
-      ? Array.from(chatBox.querySelectorAll(".bot-message")).find((item) => item.dataset.messageId === String(alternativeToMessageId))
-      : null;
-    if (original) {
-      let lastVariant = original;
-      while (lastVariant.nextElementSibling?.dataset.alternativeTo === String(alternativeToMessageId))
-        lastVariant = lastVariant.nextElementSibling;
-      lastVariant.insertAdjacentElement("afterend", msgDiv);
-    } else {
-      chatBox.appendChild(msgDiv);
-    }
-    scrollToBottom();
+    textContainer.className = "message-text bot-message-text";
+    // Attached first: rendering looks at the answer around it (earlier code versions, reasoning).
+    contentDiv.appendChild(textContainer);
+    renderMarkdownInto(textContainer, text || "");
+    if (text) attachCanvasCard(msgDiv, text, false);
+    if (meta?.route) setMessageRoute(msgDiv, meta.route);
+    if (meta?.plan) setMessagePlan(msgDiv, meta.plan);
+    if (meta?.factCheck) showFactCheck(msgDiv, { result: meta.factCheck });
+    if (options.at !== "top") scrollToBottom();
     return msgDiv;
   }
   /* ---------- Chat history: cached, prefetched, revalidated ---------- */
@@ -2182,7 +2433,7 @@ export default function initialize(scope, context) {
   // shows them at once; every open still checks the server for newer messages.
   // Kept on the function itself so code that runs before this line can use them.
   function historyStore() {
-    historyStore.state ||= { cache: new Map(), requests: new Map() };
+    historyStore.state ||= { cache: new Map(), requests: new Map(), more: new Map() };
     return historyStore.state;
   }
   function fetchHistory(id) {
@@ -2191,8 +2442,12 @@ export default function initialize(scope, context) {
     const key = String(id);
     if (historyRequests.has(key)) return historyRequests.get(key);
     const request = scope
-      .fetch(`${context.API_BASE_URL}/chat/history/${id}`, { headers: { Authorization: `Bearer ${context.token}` } })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`History ${res.status}`))))
+      .fetch(`${context.API_BASE_URL}/chat/history/${id}?limit=${HISTORY_PAGE}`, { headers: { Authorization: `Bearer ${context.token}` } })
+      .then((res) => {
+        if (!res.ok) return Promise.reject(new Error(`History ${res.status}`));
+        historyStore().more.set(key, hasOlderPage(res));
+        return res.json();
+      })
       .then((messages) => {
         const list = Array.isArray(messages) ? messages : [];
         historyCache.delete(key);
@@ -2203,6 +2458,12 @@ export default function initialize(scope, context) {
       .finally(() => historyRequests.delete(key));
     historyRequests.set(key, request);
     return request;
+  }
+  /** Whether the server has messages above this page (X-Has-More). */
+  function hasOlderPage(response, list) {
+    const header = response.headers.get("X-Has-More");
+    if (header === "1" || header === "0") return header === "1";
+    return Array.isArray(list) ? list.length >= HISTORY_PAGE : null;
   }
   const historySignature = (messages) => messages.map((msg) => `${msg.id}:${String(msg.content || "").length}`).join(",");
   /** Chats in the sidebar's order, latest activity first. */
@@ -2240,7 +2501,8 @@ export default function initialize(scope, context) {
    * "new" settles back to the welcome screen. View Transitions morph the two
    * states; elsewhere the new content plays the same entrance on its own.
    */
-  function transitionChat(kind, update) {
+  async function transitionChat(kind, update) {
+    await messageList.committable();
     const root = scope.document.documentElement;
     if (reducedMotion() || scope.document.hidden) {
       update();
@@ -2274,18 +2536,118 @@ export default function initialize(scope, context) {
     return kind;
   }
 
-  function renderHistory(id, messages) {
-    if (DOM.chatBox) DOM.chatBox.innerHTML = scope.sanitizeHtml("");
-    toggleChatView(true);
-    if (messages && messages.length > 0) {
-      messages.forEach((msg) =>
-        appendMessage(msg.sender, msg.content, msg.model, msg.files || [], msg.activity, msg.sources, msg.id, msg.alternativeToMessageId, msg.meta),
+  /* ---------- Long chats: first paint at once, the rest in slices ---------- */
+  const historyView = { revision: 0, chatId: null, queue: [], oldestId: null, hasMore: false, loading: false, sentinel: null, observer: null, pinned: false };
+  /** Older messages are wanted once the top of the history is within this distance. */
+  const OLDER_MARGIN_PX = 1600;
+  function nearHistoryTop() {
+    const sentinel = historyView.sentinel;
+    if (!sentinel?.isConnected) return false;
+    return sentinel.getBoundingClientRect().bottom > chatBox.getBoundingClientRect().top - OLDER_MARGIN_PX;
+  }
+  // A freshly opened chat stays on its latest message while the rest of the
+  // history is built above it, until the reader scrolls on their own.
+  const unpinHistory = () => { historyView.pinned = false; };
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((type) => scope.listen(chatBox, type, unpinHistory, { passive: true }));
+  function keepPinnedToBottom() {
+    if (historyView.pinned) chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: "instant" });
+  }
+  function resetHistoryView() {
+    historyView.revision++;
+    historyView.queue = [];
+    historyView.hasMore = false;
+    historyView.loading = false;
+  }
+  function renderStoredMessage(msg, options) {
+    return appendMessage(msg.sender, msg.content, msg.model, msg.files || [], msg.activity, msg.sources, msg.id, msg.alternativeToMessageId, msg.meta, options);
+  }
+  /** The top of the loaded history (rendered by MessageList); seeing it asks for older messages. */
+  function historySentinel() {
+    if (!historyView.sentinel) {
+      const sentinel = chatBox.querySelector(":scope > .gx-history-more");
+      if (!sentinel) return null;
+      historyView.sentinel = sentinel;
+      historyView.observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) void loadOlderHistory(historyView.revision);
+        },
+        // Start well before the reader reaches the top, so scrolling never waits.
+        { root: chatBox, rootMargin: `${OLDER_MARGIN_PX}px 0px 0px 0px` },
       );
-      refreshVariantActions();
-      DOM.chatBox?.querySelectorAll(".message").forEach((node) => node.classList.add("is-restored"));
+      historyView.observer.observe(sentinel);
     }
+    return historyView.sentinel;
+  }
+  function setHistoryLoading(loading) {
+    historyView.loading = loading;
+    messageList.setHistory(loading ? "loading" : historyView.hasMore || historyView.queue.length ? "more" : "start");
+  }
+  /** Builds the queued older messages above the chat, a slice at a time. */
+  async function drainOlderHistory(revision) {
+    while (historyView.queue.length) {
+      await yieldToMain();
+      await messageList.committable();
+      if (revision !== historyView.revision) return;
+      // Build from the newest queued message upwards, each one above the
+      // last, until the frame budget is spent; then hand the frame back.
+      const started = performance.now();
+      keepingView(chatBox, () => {
+        for (let built = 0; historyView.queue.length && built < SLICE && performance.now() - started < FRAME_BUDGET_MS; built++)
+          renderStoredMessage(historyView.queue.pop(), { at: "top", older: true, restored: true });
+      });
+      keepPinnedToBottom();
+    }
+    if (revision !== historyView.revision) return;
+    setHistoryLoading(false);
+    // Messages near the end settle their real height on the next frame.
+    scope.requestAnimationFrame(keepPinnedToBottom);
+    if (nearHistoryTop()) void loadOlderHistory(revision);
+  }
+  /** Fetches the page above the oldest loaded message. */
+  async function loadOlderHistory(revision) {
+    if (revision !== historyView.revision || historyView.loading || historyView.queue.length || !historyView.hasMore || !historyView.oldestId) return;
+    // Only the reader scrolling up asks for older pages; a chat sitting on its
+    // latest message never pulls the whole history in.
+    if (historyView.pinned || !nearHistoryTop()) return;
+    const chatId = historyView.chatId;
+    setHistoryLoading(true);
+    try {
+      const response = await scope.fetch(`${context.API_BASE_URL}/chat/history/${chatId}?before=${historyView.oldestId}&limit=${HISTORY_PAGE}`, { headers: { Authorization: `Bearer ${context.token}` } });
+      if (!response.ok) throw new Error(`History ${response.status}`);
+      const page = await response.json();
+      if (revision !== historyView.revision) return;
+      const list = Array.isArray(page) ? page : [];
+      historyView.hasMore = hasOlderPage(response, list);
+      if (list.length) historyView.oldestId = list[0].id;
+      historyView.queue = displayOrder(list);
+      await drainOlderHistory(revision);
+    } catch (error) {
+      console.error("Failed to load earlier messages:", error);
+      if (revision === historyView.revision) setHistoryLoading(false);
+    }
+  }
+  function renderHistory(id, messages) {
+    resetHistoryView();
+    const revision = historyView.revision;
+    const list = Array.isArray(messages) ? messages : [];
+    clearRows();
+    historyView.chatId = id;
+    historyView.hasMore = historyStore().more.get(String(id)) ?? list.length >= HISTORY_PAGE;
+    historyView.oldestId = list[0]?.id ?? null;
+    toggleChatView(true);
+    const ordered = displayOrder(list);
+    const recent = ordered.slice(-FIRST_PAINT);
+    historyView.queue = ordered.slice(0, ordered.length - recent.length);
+    historySentinel();
+    setHistoryLoading(false);
+    recent.forEach((msg) => renderStoredMessage(msg, { restored: true }));
     if (scope.window.genyxoGenerating?.has(Number(id)) && !activeSendController) showPendingReply();
+    const lastMessage = list[list.length - 1];
+    setNextSuggestions(lastMessage?.sender === "bot" ? lastMessage.meta?.next : []);
+    historyView.pinned = true;
+    keepPinnedToBottom();
     scrollToBottom(true);
+    if (historyView.queue.length) void drainOlderHistory(revision);
   }
 
   async function selectChat(id) {
@@ -2313,7 +2675,10 @@ export default function initialize(scope, context) {
         // Instant: show what we have, then quietly bring in anything newer.
         await transitionChat(kind, () => renderHistory(id, cached));
         const fresh = await fetchHistory(id);
-        if (revision === chatViewRevision && historySignature(fresh) !== historySignature(cached) && !activeSendController) renderHistory(id, fresh);
+        if (revision === chatViewRevision && historySignature(fresh) !== historySignature(cached) && !activeSendController) {
+          await messageList.committable();
+          if (revision === chatViewRevision && !activeSendController) renderHistory(id, fresh);
+        }
       } else {
         // While it loads, the current chat recedes a little instead of freezing.
         if (DOM.chatBox && !DOM.chatBox.classList.contains("hidden") && !reducedMotion()) DOM.chatBox.classList.add("gx-chat-pending");
@@ -2395,18 +2760,6 @@ export default function initialize(scope, context) {
       item.dataset.messageId === originalId || item.dataset.alternativeTo === originalId,
     );
   }
-  function refreshVariantActions() {
-    chatBox.querySelectorAll(".bot-message").forEach((item) => {
-      const compare = item.querySelector('[aria-label="Compare answers"]');
-      if (compare) compare.hidden = variantGroup(item).length < 2;
-      if (item.dataset.alternativeTo && !item.querySelector(".variant-label")) {
-        const label = scope.document.createElement("span");
-        label.className = "variant-label";
-        label.textContent = "Alternative answer";
-        item.prepend(label);
-      }
-    });
-  }
   function showComparison(botBubble) {
     const group = variantGroup(botBubble);
     if (group.length < 2) return;
@@ -2479,7 +2832,6 @@ export default function initialize(scope, context) {
     if (!originalId) throw new Error("This answer is still being saved");
     const result = await workspaceRequest("alternative", { method: "POST", body: JSON.stringify({ messageId: Number(originalId), model }) });
     appendMessage("bot", result.content, result.model, [], result.activity, result.sources, result.id, result.alternativeToMessageId);
-    refreshVariantActions();
     return result;
   }
   async function saveAnswerToLibrary(botBubble) {
@@ -2858,8 +3210,10 @@ export default function initialize(scope, context) {
     if (!contentDiv) return;
     sendBtn.disabled = true;
     userInput.disabled = true;
-    botBubble.classList.add("streaming", "latest-bot-message");
+    setAnswer(botBubble, { status: "streaming", error: null });
+    messageList.setLatest(messageList.keyOf(botBubble));
     botBubble._activity = [];
+    botBubble._reasoning = null;
     botBubble._sources = [];
     contentDiv.innerHTML = scope.sanitizeHtml(
       '<div class="chat-loader" aria-label="AI is thinking"></div>',
@@ -2957,7 +3311,7 @@ export default function initialize(scope, context) {
       else if (controller.signal.aborted && botBubble.isConnected) {
         contentDiv.innerHTML = scope.sanitizeHtml('<div class="message-text bot-message-text gx-stopped">Response stopped.</div>');
       }
-      botBubble.classList.remove("streaming");
+      if (messageList.assistant(messageList.keyOf(botBubble))?.status === "streaming") setAnswer(botBubble, { status: "idle" });
       if (activeSendController === controller) activeSendController = null;
       if (!activeSendController) DOM.chatForm?.classList.remove("is-generating");
       sendBtn.disabled = false;
@@ -2969,6 +3323,18 @@ export default function initialize(scope, context) {
   function modelLabel(value) {
     const option = modelSelect && Array.from(modelSelect.options || []).find((item) => item.value === value);
     return (option && option.textContent && option.textContent.trim()) || "";
+  }
+  /** A model id as people say it: "google/gemini-2.5-flash" → "Gemini 2.5 Flash". */
+  function readableModelName(value = "") {
+    const listed = modelLabel(value);
+    if (listed) return listed;
+    const name = String(value).split("/").pop().replace(/:free$/, "");
+    const words = { gpt: "GPT", oss: "OSS", ai: "AI", glm: "GLM", lfm: "LFM", dall: "DALL", it: "IT", vl: "VL" };
+    return name
+      .split(/[-_]+/)
+      .filter(Boolean)
+      .map((word) => words[word.toLowerCase()] || (/^\d/.test(word) ? word : word[0].toUpperCase() + word.slice(1)))
+      .join(" ");
   }
   async function sendMessage(background = false) {
     let navigateInBackground = background === true;
@@ -2990,6 +3356,7 @@ export default function initialize(scope, context) {
     if ((!text && files.length === 0) || !context.token || sendBtn.disabled)
       return;
     if (composer.presetId !== undefined) activePresetId = composer.presetId;
+    setNextSuggestions([]);
     scope.document.dispatchEvent(new CustomEvent("genyxo:composer-sent"));
     stopDictation();
     sendBtn.disabled = true;
@@ -3013,8 +3380,9 @@ export default function initialize(scope, context) {
       '<div class="chat-loader" aria-label="AI is thinking"></div>',
     );
     botBubble._messageModel = selectedModel;
-    botBubble.classList.add("streaming");
+    setAnswer(botBubble, { status: "streaming" });
     botBubble._activity = [];
+    botBubble._reasoning = null;
     botBubble._sources = [];
     const contentDiv = botBubble.querySelector(".message-content") || botBubble;
     let fullContent = "";
@@ -3136,7 +3504,7 @@ export default function initialize(scope, context) {
                 continue;
               }
               recordResponseActivity(botBubble, data);
-              if (data.messageId) botBubble.dataset.messageId = String(data.messageId);
+              if (data.messageId) setAnswer(botBubble, { messageId: String(data.messageId) });
               if (data.token) {
                 if (fullContent === "")
                   contentDiv.innerHTML = scope.sanitizeHtml("");
@@ -3180,7 +3548,7 @@ export default function initialize(scope, context) {
                   botBubble._messageModel.includes("luma"))
               ) {
                 if (fullContent.trim()) streamingRenderer.flush(fullContent);
-                botBubble.classList.remove("streaming");
+                setAnswer(botBubble, { status: "idle" });
                 startVideoPolling(data.messageId, contentDiv);
                 reader.cancel();
                 break;
@@ -3214,8 +3582,8 @@ export default function initialize(scope, context) {
         if (receivedResponse) pendingFirstSend = null;
         // Keep the question in place and offer Retry, like a failed send in any chat app.
         const restoreDraft = () => {
-          userBubble.remove();
-          botBubble.remove();
+          removeRow(userBubble);
+          removeRow(botBubble);
           userInput.value = text;
           scope.window.attachedFiles = files;
           context.renderAllPreviews?.();
@@ -3232,7 +3600,7 @@ export default function initialize(scope, context) {
       else if (controller.signal.aborted && botBubble.isConnected) {
         contentDiv.innerHTML = scope.sanitizeHtml('<div class="message-text bot-message-text gx-stopped">Response stopped.</div>');
       }
-      botBubble.classList.remove("streaming");
+      if (messageList.assistant(messageList.keyOf(botBubble))?.status === "streaming") setAnswer(botBubble, { status: "idle" });
       if (activeSendController === controller || !activeSendController) DOM.chatForm?.classList.remove("is-generating");
       if (requestViewRevision === chatViewRevision) {
         sendBtn.disabled = false;
@@ -3318,23 +3686,10 @@ export default function initialize(scope, context) {
       }
     }, 5000);
   }
-  function appendError(msg) {
-    const msgDiv = scope.document.createElement("div");
-    msgDiv.className = "message bot-message error-message";
-    const content = scope.document.createElement("div");
-    content.className = "message-content";
-    const icon = scope.document.createElement("i");
-    icon.className = "fas fa-exclamation-circle";
-    content.appendChild(icon);
-    content.appendChild(
-      scope.document.createTextNode(" " + String(msg || "An error occurred")),
-    );
-    msgDiv.appendChild(content);
-    chatBox.appendChild(msgDiv);
-    scrollToBottom();
-  }
+
   async function initChat() {
     try {
+      await context.sessionReady;
       if (!context.token) {
         if (typeof context.updateUIState === "function")
           context.updateUIState(false);
@@ -3408,6 +3763,235 @@ export default function initialize(scope, context) {
       startNewChat();
     };
   }
+  // Formulas copy as the LaTeX they were written in: from their button, and
+  // when a selection of an answer includes them.
+  if (DOM.chatBox) {
+    scope.listen(DOM.chatBox, "click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest(".gx-math-copy") : null;
+      const tex = button?.closest(".gx-math-block")?.getAttribute("data-tex");
+      if (!button || !tex) return;
+      void navigator.clipboard?.writeText(tex).then(() => {
+        button.classList.add("is-copied");
+        button.setAttribute("aria-label", "Copied");
+        setTimeout(() => { button.classList.remove("is-copied"); button.setAttribute("aria-label", "Copy LaTeX"); }, 1400);
+      }, () => copyTextToClipboard(tex));
+    });
+    scope.listen(DOM.chatBox, "copy", (event) => {
+      const selection = scope.document.getSelection();
+      if (!selection || selection.isCollapsed || !event.clipboardData) return;
+      const fragment = selection.getRangeAt(0).cloneContents();
+      if (!fragment.querySelector("[data-tex]")) return;
+      fragment.querySelectorAll(".gx-math-inline[data-tex], .gx-math-block[data-tex]").forEach((node) => {
+        const tex = node.getAttribute("data-tex") || "";
+        const display = node.classList.contains("gx-math-block");
+        node.replaceWith(scope.document.createTextNode(display ? `\n$$\n${tex}\n$$\n` : `$${tex}$`));
+      });
+      event.clipboardData.setData("text/plain", fragment.textContent || "");
+      event.preventDefault();
+    });
+  }
+  /* ---------- What to send next, offered in the composer ---------- */
+  // Like Claude Code: while the composer is empty, the message the user will
+  // most likely send next shows in place of the placeholder. Tab takes it,
+  // ↓ shows the next one, typing anything hides it.
+  // Kept on the function itself: a new chat can clear it before this line runs.
+  function nextState() {
+    nextState.state ||= { list: [], index: 0, ghost: null };
+    return nextState.state;
+  }
+  function latestAnswer() {
+    const answers = DOM.chatBox?.querySelectorAll(".bot-message");
+    return answers?.length ? answers[answers.length - 1] : null;
+  }
+  function nextGhost() {
+    if (nextState().ghost?.isConnected) return nextState().ghost;
+    const wrapper = userInput?.closest(".textarea-wrapper");
+    if (!wrapper) return null;
+    const ghost = scope.document.createElement("div");
+    ghost.className = "gx-next-ghost";
+    ghost.hidden = true;
+    ghost.innerHTML = scope.sanitizeHtml('<span class="gx-next-text" id="gxNextSuggestion"></span><span class="gx-next-count" aria-hidden="true"></span><button type="button" class="gx-next-key" tabindex="-1"><kbd>Tab</kbd></button>');
+    scope.listen(ghost.querySelector(".gx-next-key"), "pointerdown", (event) => event.preventDefault());
+    scope.listen(ghost.querySelector(".gx-next-key"), "click", () => acceptNextSuggestion());
+    wrapper.append(ghost);
+    nextState().ghost = ghost;
+    return ghost;
+  }
+  function renderNextSuggestion() {
+    const ghost = nextGhost();
+    if (!ghost || !userInput) return;
+    const { list, index } = nextState();
+    const paletteOpen = Boolean(scope.document.querySelector(".gx-cp"));
+    const show = list.length > 0 && !userInput.value && !userInput.disabled && !paletteOpen;
+    userInput.classList.toggle("has-next", show);
+    if (!show) {
+      ghost.hidden = true;
+      userInput.removeAttribute("aria-describedby");
+      return;
+    }
+    // Text where the placeholder would be: the same padding and line.
+    const style = scope.window.getComputedStyle(userInput);
+    ghost.style.padding = `${style.paddingTop} ${style.paddingRight} ${style.paddingBottom} ${style.paddingLeft}`;
+    ghost.style.font = style.font;
+    const text = ghost.querySelector(".gx-next-text");
+    if (text.textContent !== list[index]) {
+      text.textContent = list[index];
+      text.classList.remove("is-new");
+      void text.offsetWidth;
+      text.classList.add("is-new");
+    }
+    ghost.querySelector(".gx-next-count").textContent = list.length > 1 ? `${index + 1}/${list.length}` : "";
+    const key = ghost.querySelector(".gx-next-key");
+    key.setAttribute("aria-label", `Use suggestion: ${list[index]}`);
+    key.title = list.length > 1 ? "Tab to use · ↓ for another" : "Tab to use";
+    ghost.hidden = false;
+    userInput.setAttribute("aria-describedby", "gxNextSuggestion");
+  }
+  function setNextSuggestions(list) {
+    nextState().list = cleanSuggestions(list);
+    nextState().index = 0;
+    renderNextSuggestion();
+  }
+  function acceptNextSuggestion() {
+    const value = nextState().list[nextState().index];
+    if (!value || !userInput || userInput.value) return;
+    userInput.value = value;
+    userInput.dispatchEvent(new Event("input", { bubbles: true }));
+    userInput.focus();
+    userInput.setSelectionRange(value.length, value.length);
+    renderNextSuggestion();
+  }
+  /** Tab takes the suggestion and ↓ shows another, only while the composer is empty. */
+  function handleNextSuggestionKey(event) {
+    if (!nextState().list.length || userInput.value || event.isComposing || scope.document.querySelector(".gx-cp")) return false;
+    if (event.altKey || event.ctrlKey || event.metaKey) return false;
+    if (event.key === "Tab" && !event.shiftKey) {
+      event.preventDefault();
+      acceptNextSuggestion();
+      return true;
+    }
+    if (event.key === "ArrowDown" && nextState().list.length > 1) {
+      event.preventDefault();
+      nextState().index = (nextState().index + 1) % nextState().list.length;
+      renderNextSuggestion();
+      return true;
+    }
+    return false;
+  }
+  if (userInput) {
+    scope.listen(userInput, "input", renderNextSuggestion);
+    // The composer is disabled while an answer streams; the ghost follows.
+    const observer = new MutationObserver(renderNextSuggestion);
+    observer.observe(userInput, { attributes: true, attributeFilter: ["disabled"] });
+    scope.cleanup?.(() => observer.disconnect());
+  }
+  /* ---------- Asking about, and rewriting, part of an answer ---------- */
+  // From the selection menu (widgets/chat/ui/SelectionMenu): a question goes
+  // out with the selected text quoted above it; the user's own draft stays.
+  scope.listen(scope.document, "genyxo:ask-about", (event) => {
+    const { quote, question } = event.detail || {};
+    if (!quote || !question) return;
+    if (sendBtn.disabled) {
+      context.showToast?.("Wait for the current answer to finish.", "info");
+      return;
+    }
+    const draft = userInput.value;
+    const message = quoteMessage(quote, question);
+    userInput.value = message;
+    void sendMessage();
+    // sendMessage takes the composer's text before it awaits anything.
+    if (userInput.value === message) userInput.value = draft;
+    else if (draft) userInput.value = draft;
+    userInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  scope.listen(scope.document, "genyxo:revise-answer", (event) => {
+    const { element, selection, instruction, label, range } = event.detail || {};
+    if (element && selection && instruction) void reviseAnswer(element, selection, instruction, label || instruction, range);
+  });
+  /** The answer's top-level blocks a selection touches. */
+  function answerBlocksIn(bubble, range) {
+    const root = bubble.querySelector(".bot-message-text");
+    if (!root || !range) return [];
+    return [...root.children].filter((child) => {
+      try {
+        return range.intersectsNode(child);
+      } catch {
+        return false;
+      }
+    });
+  }
+  function clearRevised(bubble) {
+    bubble.querySelectorAll(".gx-revised, .gx-revising").forEach((block) => block.classList.remove("gx-revised", "gx-revising"));
+  }
+  /** Shows the answer's new text and marks the blocks that changed. */
+  function showRevisedContent(bubble, content) {
+    const root = bubble.querySelector(".bot-message-text");
+    if (!root) return;
+    const blockTexts = () => [...root.children].map((child) => (child.textContent || "").replace(/\s+/g, " ").trim());
+    const before = blockTexts();
+    bubble._botText = content;
+    renderMarkdownInto(root, content);
+    const changes = diffLines(before.join("\n"), blockTexts().join("\n")) || [];
+    const changed = new Set(changes.filter((line) => line.kind === "added").map((line) => line.newLine - 1));
+    [...root.children].forEach((child, index) => child.classList.toggle("gx-revised", changed.has(index)));
+    // The cached history shows the new text when the chat is opened again.
+    const cached = historyStore().cache.get(String(currentChatId));
+    const saved = cached?.find((item) => String(item.id) === bubble.dataset.messageId);
+    if (saved) saved.content = content;
+  }
+  async function reviseAnswer(bubble, selection, instruction, label, range) {
+    const messageId = bubble.dataset.messageId;
+    if (!messageId || bubble._revising || !context.token) return;
+    bubble._revising = true;
+    clearRevised(bubble);
+    const blocks = answerBlocksIn(bubble, range);
+    blocks.forEach((block) => block.classList.add("gx-revising"));
+    setAnswer(bubble, { revision: { status: "working", label } });
+    try {
+      const response = await scope.fetch(`${context.API_BASE_URL}/chat/messages/${messageId}/revise`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${context.token}` },
+        body: JSON.stringify({ selection, instruction }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.content !== "string") {
+        const message = Array.isArray(body.message) ? body.message.join(" ") : body.message;
+        throw new Error(response.status === 429 ? "Too many rewrites in a minute. Try again shortly." : message || "This part could not be rewritten right now.");
+      }
+      showRevisedContent(bubble, body.content);
+      setAnswer(bubble, { revision: { status: "done", label, before: body.before, after: body.after, canUndo: body.canUndo !== false } });
+    } catch (error) {
+      blocks.forEach((block) => block.classList.remove("gx-revising"));
+      setAnswer(bubble, { revision: { status: "failed", label, error: error?.message || "This part could not be rewritten right now." } });
+    } finally {
+      bubble._revising = false;
+    }
+  }
+  async function undoAnswerRevision(bubble) {
+    const messageId = bubble.dataset.messageId;
+    if (!messageId || bubble._revising) return;
+    bubble._revising = true;
+    try {
+      const response = await scope.fetch(`${context.API_BASE_URL}/chat/messages/${messageId}/revise/undo`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${context.token}` },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.content !== "string") throw new Error(body.message || "Undo failed");
+      showRevisedContent(bubble, body.content);
+      setAnswer(bubble, { revision: null });
+      context.showToast?.("The previous version is back.", "success");
+      setTimeout(() => clearRevised(bubble), 2600);
+    } catch {
+      context.showToast?.("The previous version could not be restored. Try again.", "error");
+    } finally {
+      bubble._revising = false;
+    }
+  }
+  function dismissAnswerRevision(bubble) {
+    clearRevised(bubble);
+    setAnswer(bubble, { revision: null });
+  }
   const stopBtn = scope.document.getElementById("stopBtn");
   if (stopBtn) scope.listen(stopBtn, "click", stopGeneration);
   scope.listen(scope.document, "keydown", (event) => {
@@ -3449,8 +4033,7 @@ export default function initialize(scope, context) {
       return;
     }
     if (action === "read-aloud") {
-      const item = bot?.querySelector('.bot-more-menu [data-action="listen"]');
-      if (item) item.click();
+      if (bot) runAnswerAction(bot, "listen");
       else say("There is no answer to read yet.");
     }
   });
@@ -3489,6 +4072,7 @@ export default function initialize(scope, context) {
     scope.listen(userInput, "input", adjustHeight);
     scope.listen(userInput, "scroll", updateComposerScrollbar);
     scope.listen(userInput, "keydown", (e) => {
+      if (handleNextSuggestionKey(e)) return;
       if (matchesShortcut(e, "send") || matchesShortcut(e, "backgroundSend")) {
         e.preventDefault();
         sendMessage(matchesShortcut(e, "backgroundSend"));
@@ -3668,7 +4252,6 @@ export default function initialize(scope, context) {
     scope.document
       .querySelectorAll(".options-dropdown")
       .forEach((d) => d.classList.remove("show"));
-    closeBotMoreMenus();
   });
   (function () {
     const docEl = scope.document.documentElement;
@@ -4571,10 +5154,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => openFileInspector,
   });
-  Object.defineProperty(context, "openImageViewer", {
-    configurable: true,
-    get: () => openImageViewer,
-  });
+
   Object.defineProperty(context, "buildCopyableUserMessage", {
     configurable: true,
     get: () => buildCopyableUserMessage,
@@ -4647,18 +5227,6 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => getPreviousUserMessage,
   });
-  Object.defineProperty(context, "createBotActionButton", {
-    configurable: true,
-    get: () => createBotActionButton,
-  });
-  Object.defineProperty(context, "rateBotMessage", {
-    configurable: true,
-    get: () => rateBotMessage,
-  });
-  Object.defineProperty(context, "closeBotMoreMenus", {
-    configurable: true,
-    get: () => closeBotMoreMenus,
-  });
   Object.defineProperty(context, "ensureReasoningPanel", {
     configurable: true,
     get: () => ensureReasoningPanel,
@@ -4666,10 +5234,6 @@ export default function initialize(scope, context) {
   Object.defineProperty(context, "openReasoningPanel", {
     configurable: true,
     get: () => openReasoningPanel,
-  });
-  Object.defineProperty(context, "createBotActions", {
-    configurable: true,
-    get: () => createBotActions,
   });
   Object.defineProperty(context, "getModelIconSrc", {
     configurable: true,
@@ -4711,10 +5275,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => startVideoPolling,
   });
-  Object.defineProperty(context, "appendError", {
-    configurable: true,
-    get: () => appendError,
-  });
+
   Object.defineProperty(context, "initChat", {
     configurable: true,
     get: () => initChat,
@@ -4762,7 +5323,7 @@ export default function initialize(scope, context) {
   scope.expose("ensureFileInspector", ensureFileInspector);
   scope.expose("getAttachmentPreviewText", getAttachmentPreviewText);
   scope.expose("openFileInspector", openFileInspector);
-  scope.expose("openImageViewer", openImageViewer);
+
   scope.expose("buildCopyableUserMessage", buildCopyableUserMessage);
   scope.expose("copyTextToClipboard", copyTextToClipboard);
   scope.expose("showReviewToast", showReviewToast);
@@ -4781,12 +5342,8 @@ export default function initialize(scope, context) {
   scope.expose("normalizeBotMarkdown", normalizeBotMarkdown);
   scope.expose("renderMarkdownInto", renderMarkdownInto);
   scope.expose("getPreviousUserMessage", getPreviousUserMessage);
-  scope.expose("createBotActionButton", createBotActionButton);
-  scope.expose("rateBotMessage", rateBotMessage);
-  scope.expose("closeBotMoreMenus", closeBotMoreMenus);
   scope.expose("ensureReasoningPanel", ensureReasoningPanel);
   scope.expose("openReasoningPanel", openReasoningPanel);
-  scope.expose("createBotActions", createBotActions);
   scope.expose("getModelIconSrc", getModelIconSrc);
   scope.expose("getModelProviderName", getModelProviderName);
   scope.expose("appendMessage", appendMessage);
@@ -4797,7 +5354,7 @@ export default function initialize(scope, context) {
   scope.expose("regenerateBotMessage", regenerateBotMessage);
   scope.expose("sendMessage", sendMessage);
   scope.expose("startVideoPolling", startVideoPolling);
-  scope.expose("appendError", appendError);
+
   scope.expose("initChat", initChat);
   scope.expose("fileToBase64", fileToBase64);
   // Gemini Live calls: the reply streams into a bubble while it is spoken, and each
@@ -4809,7 +5366,7 @@ export default function initialize(scope, context) {
     if (!currentChatId) toggleChatView(true);
     const userBubble = user ? appendMessage("user", user) : null;
     const botBubble = appendMessage("bot", "");
-    botBubble.classList.add("streaming", "gx-voice-reply");
+    setAnswer(botBubble, { status: "streaming", voice: true });
     const content = botBubble.querySelector(".message-content") || botBubble;
     liveTurn = { userBubble, botBubble, renderer: createStreamingMarkdownRenderer(content, scrollToBottom), markdown: "" };
     return liveTurn;
@@ -4832,7 +5389,7 @@ export default function initialize(scope, context) {
     turn.botBubble._botText = markdown;
     turn.botBubble._messageText = markdown;
     turn.renderer.flush(markdown);
-    turn.botBubble.classList.remove("streaming");
+    setAnswer(turn.botBubble, { status: "idle" });
     attachCanvasCard(turn.botBubble, markdown, false);
     // Saved one after another so the first turn's new chat id reaches the next.
     liveSaving = liveSaving.then(async () => {
@@ -4844,8 +5401,9 @@ export default function initialize(scope, context) {
         });
         const saved = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(saved.message || `Saving failed (${response.status})`);
-        if (saved.messageId) turn.botBubble.dataset.messageId = String(saved.messageId);
-        if (saved.userMessageId && turn.userBubble) turn.userBubble.dataset.messageId = String(saved.userMessageId);
+        if (saved.messageId) setAnswer(turn.botBubble, { messageId: String(saved.messageId) });
+        const userKey = turn.userBubble && messageList.keyOf(turn.userBubble);
+        if (saved.userMessageId && userKey) messageList.updateUser(userKey, { messageId: String(saved.userMessageId) });
         if (saved.conversationId && !currentChatId) {
           currentChatId = saved.conversationId;
           updateUrl(saved.conversationId);
@@ -4870,18 +5428,23 @@ export default function initialize(scope, context) {
       projects = event.detail.projects || [];
       setActiveProject(activeProjectId);
     });
+    // React can send these from inside an effect, where the message list
+    // cannot commit synchronously; each one starts on the next microtask.
     scope.listen(scope.document, "genyxo:workspace-select", async (event) => {
+      await null;
       await selectChat(event.detail.id);
       setActiveProject(event.detail.projectId);
       publishWorkspaceState();
     });
-    scope.listen(scope.document, "genyxo:generation-finished", (event) => {
+    scope.listen(scope.document, "genyxo:generation-finished", async (event) => {
+      await null;
       const id = event.detail?.id;
       if (!id || String(currentChatId) !== String(id) || activeSendController) return;
       currentChatId = null;
       selectChat(id);
     });
-    scope.listen(scope.document, "genyxo:workspace-new", (event) => {
+    scope.listen(scope.document, "genyxo:workspace-new", async (event) => {
+      await null;
       startNewChat();
       setActiveProject(event.detail.projectId);
       publishWorkspaceState();

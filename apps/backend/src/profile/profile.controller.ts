@@ -13,6 +13,7 @@ import {
   DefaultValuePipe,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
+import type { FastifyReply } from "fastify";
 import { UsersService } from "../users/users.service";
 import { InteractionSettingsDto } from "./dto/interaction-settings.dto";
 import { TransactionsQueryDto } from "./dto/transactions-query.dto";
@@ -58,6 +59,25 @@ export class ProfileController {
       avatar: user.avatar,
       referralBalance: user.referralBalance || 0,
     };
+  }
+
+  /**
+   * The signed-in account's uploaded avatar. Its URL carries a content
+   * version, so the browser may keep it for a year and a new upload gets a
+   * new URL.
+   */
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Current user's uploaded avatar image" })
+  @Get("avatar")
+  async avatar(@Request() req, @Res() reply: FastifyReply) {
+    const image = await this.usersService.avatarImage(req.user.id);
+    if (!image) return reply.status(404).send();
+    return reply
+      .header("Content-Type", image.type)
+      .header("Cache-Control", "private, max-age=31536000, immutable")
+      .header("X-Content-Type-Options", "nosniff")
+      .header("Content-Security-Policy", "default-src 'none'")
+      .send(image.body);
   }
 
   @UseGuards(AuthGuard("jwt"))

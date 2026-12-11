@@ -47,10 +47,12 @@
       ]
     }
   ],
+  "crons": [{ "path": "/payment/reconcile", "schedule": "0 4 * * *" }],
   "rewrites": [
     { "source": "/socket.io/:path*", "destination": { "service": "backend" } },
     { "source": "/health/:path*", "destination": { "service": "backend" } },
     { "source": "/payment/webhook", "destination": { "service": "backend" } },
+    { "source": "/payment/reconcile", "destination": { "service": "backend" } },
     {
       "source": "/chat/webhook/video",
       "destination": { "service": "backend" }

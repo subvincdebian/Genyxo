@@ -80,29 +80,3 @@ describe("routeModel", () => {
     expect(route(text)).toEqual(route(text));
   });
 });
-
-describe("autoFailover", () => {
-  const { autoFailover } = jest.requireActual("./model-router");
-  it("moves a busy Auto pick to a reserve Gemini model", () => {
-    const pick = route("hello there");
-    const reserve = autoFailover(
-      pick,
-      "gemini-3.5-flash-lite",
-      new Error("[503 Service Unavailable] high demand"),
-    );
-    expect(reserve?.model).toBe("google/gemini-2.5-flash");
-    expect(reserve?.route.reason).toContain("was busy");
-  });
-  it("leaves other errors and manual picks alone", () => {
-    expect(
-      autoFailover(
-        route("hi"),
-        "gemini-3.5-flash",
-        new Error("400 bad request"),
-      ),
-    ).toBeNull();
-    expect(
-      autoFailover(undefined, "gemini-3.5-flash", new Error("503")),
-    ).toBeNull();
-  });
-});

@@ -27,14 +27,20 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
     if (!frame) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     frame.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+    // A smooth scroll can be cut short (a layout shift, a busy phone): if the
+    // preview is still off screen once it should have arrived, jump there.
+    if (!still) window.setTimeout(() => {
+      const box = frame.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > window.innerHeight) frame.scrollIntoView({ behavior: "auto", block: "center" });
+    }, 900);
     setPlaying(chapter);
     track("cta_click", "chapter_play");
     // The preview mounts lazily; on a phone it may only start as it scrolls in.
-    const send = (tries = 0) => {
-      if (frame.dataset.gxdReady || tries > 60) frame.dispatchEvent(new CustomEvent("gxdemo:step", { detail: chapter }));
-      else window.setTimeout(() => send(tries + 1), 100);
-    };
-    window.setTimeout(send, still ? 0 : 450);
+    // Until it listens, the chapter waits on the frame and plays once it does.
+    window.setTimeout(() => {
+      if (frame.dataset.gxdReady) frame.dispatchEvent(new CustomEvent("gxdemo:step", { detail: chapter }));
+      else frame.dataset.gxdPending = chapter;
+    }, still ? 0 : 450);
   };
   useHomeMotion(root, canvas);
   return <section ref={root} className="gx-hero" id="home">

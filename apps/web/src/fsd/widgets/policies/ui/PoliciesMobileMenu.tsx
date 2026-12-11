@@ -17,7 +17,6 @@ export function PoliciesMobileMenu({}: {
             translationKey="nav.home"
             href="/"
             data-i18n="nav.home"
-            aria-label="Home Page"
           >
             {"Home"}
           </Localized>
@@ -29,7 +28,6 @@ export function PoliciesMobileMenu({}: {
             translationKey="nav.chat"
             href="/chat"
             data-i18n="nav.chat"
-            aria-label="Chat Page"
           >
             {"Chat"}
           </Localized>

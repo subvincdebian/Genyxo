@@ -169,7 +169,26 @@ describe("ChatService plugin tools", () => {
     expect(events).toContainEqual({
       status: "activity",
       step: "GitHub · Listing pull requests",
+      at: expect.any(Number),
     });
+    // The timeline of the turn arrives before "done" and is saved with the reply.
+    const reasoning = events.find((event) => event.status === "reasoning")
+      ?.reasoning as {
+      steps: { title: string; ms: number }[];
+      totalMs: number;
+    };
+    expect(reasoning.steps.map((step) => step.title)).toEqual(
+      expect.arrayContaining([
+        "GitHub · Listing pull requests",
+        "Writing the answer",
+      ]),
+    );
+    expect(reasoning.totalMs).toBeGreaterThanOrEqual(
+      reasoning.steps.at(-1)!.ms,
+    );
+    expect(events.findIndex((event) => event.status === "reasoning")).toBe(
+      events.findIndex((event) => event.status === "done") - 1,
+    );
     expect(saved.at(-1)).toMatchObject({
       sender: "bot",
       content: "You have one open PR: #12 Add plugins.",

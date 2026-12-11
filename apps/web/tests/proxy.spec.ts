@@ -1,61 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { createServer, type Server } from "node:http";
-import { gzipSync } from "node:zlib";
+import { createServer } from "node:http";
+import { fakeBackendRunning } from "./fake-backend";
 import { spawn } from "node:child_process";
 import path from "node:path";
 test.describe.configure({ mode: "serial" });
-let upstream: Server | undefined;
 let unavailable = false;
+// The upstream fixtures live in the run's fake backend (see global-setup.ts).
 test.beforeAll(async () => {
-  upstream = createServer(async (req, res) => {
-    if (req.url === "/__migration_request") {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(Buffer.from(chunk));
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          method: req.method,
-          authorization: req.headers.authorization,
-          body: Buffer.concat(chunks).toString(),
-        }),
-      );
-    } else if (req.url === "/auth/__migration_redirect?state=fixture") {
-      res.writeHead(302, {
-        Location: "https://accounts.google.com/o/oauth2/auth?state=fixture",
-        "Set-Cookie": ["first=fixture; HttpOnly; Path=/", "second=fixture; HttpOnly; Path=/"],
-      });
-      res.end();
-    } else if (req.url === "/__migration_compressed") {
-      const body = gzipSync(JSON.stringify({ message: "compressed fixture" }));
-      res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip", "Content-Length": body.length });
-      res.end(body);
-    } else if (req.url === "/__migration_empty") {
-      res.writeHead(204, { "X-Fixture": "empty" });
-      res.end();
-    } else if (req.url === "/__migration_stream") {
-      res.writeHead(200, {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "X-Accel-Buffering": "no",
-      });
-      res.write('data: {"token":"first"}\n\n');
-      const timer = setTimeout(
-        () => res.end('data: {"token":"second"}\n\n'),
-        32_000,
-      );
-      res.on("close", () => clearTimeout(timer));
-    } else {
-      res.statusCode = 404;
-      res.end();
-    }
-  });
-  await new Promise<void>((resolve) => {
-    upstream?.once("error", () => {
-      unavailable = true;
-      resolve();
-    });
-    upstream?.listen(3000, "127.0.0.1", resolve);
-  });
+  unavailable = !(await fakeBackendRunning());
 });
 
 test("Next preserves OAuth redirects and separate cookies without following the provider", async ({ request }) => {
@@ -114,10 +66,6 @@ test("standalone uses BACKEND_URL supplied at runtime with the same build", asyn
     await new Promise<void>(resolve => alternative.close(() => resolve()));
   }
 });
-test.afterAll(async () => {
-  if (upstream?.listening)
-    await new Promise<void>((resolve) => upstream?.close(() => resolve()));
-});
 test("Next proxy preserves method, Bearer header and JSON body", async ({
   request,
 }) => {
@@ -136,11 +84,11 @@ test("Next proxy preserves method, Bearer header and JSON body", async ({
     body: JSON.stringify({ message: "Hello", model: "fixture", files: [] }),
   });
 });
-test("Next streams across an upstream pause longer than its old 30 second timeout", async () => {
+test("Next streams across an upstream pause longer than its old 30 second timeout", async ({ baseURL }) => {
   test.setTimeout(45_000);
   test.skip(unavailable, "Port 3000 is occupied.");
   const started = Date.now();
-  const response = await fetch("http://127.0.0.1:3001/api/__migration_stream");
+  const response = await fetch(`${baseURL}/api/__migration_stream`);
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toContain("text/event-stream");
   const reader = response.body?.getReader();

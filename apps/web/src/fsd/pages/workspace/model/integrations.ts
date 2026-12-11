@@ -52,6 +52,7 @@ export async function integrationsRequest<T = unknown>(path = "", init: RequestI
 export const isInstalled = (plugin: CatalogPlugin) => plugin.status === "connected" || plugin.status === "expired";
 /** Connects without leaving Genyxo: no account, or an open MCP server. */
 export const connectsInstantly = (plugin: CatalogPlugin) => plugin.auth.type === "none" || (plugin.auth.type === "mcp" && plugin.auth.open);
+/** Connects by redirecting to the provider's sign-in. */
 export const pluginPath = (id: string, settings = false) => `/plugins/${encodeURIComponent(id)}${settings ? "/settings" : ""}`;
 
 /** Short messages for the codes the OAuth callback adds to /plugins. */

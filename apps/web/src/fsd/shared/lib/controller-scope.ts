@@ -36,6 +36,8 @@ export class ControllerScope {
   private disposed = false;
   private nextAction = 0;
   private isReady = false;
+  // Clicks that arrive before the page script registered their handler.
+  private early: Array<[string, Event, Element]> = [];
   private ownedNodes = new Set<Element>();
   private pruneScheduled = false;
   private abort = new AbortController();
@@ -176,6 +178,9 @@ export class ControllerScope {
     await Promise.all(
       this.callbacks.splice(0).map((callback) => Promise.resolve(callback())),
     );
+    // A tap during loading (a slow phone) still does what it asked for.
+    for (const [name, event, element] of this.early.splice(0))
+      if (element.isConnected) this.invoke(name, event, element);
   }
   listen(
     target: EventTarget,
@@ -199,6 +204,10 @@ export class ControllerScope {
   }
   invoke(name: string, event: Event, element: Element) {
     if (this.disposed) return;
+    if (!this.actions.has(name) && !this.isReady) {
+      this.early.push([name, event, element]);
+      return;
+    }
     const result = this.actions.get(name)?.call(element, event);
     if (result === false) event.preventDefault();
     return result;
@@ -274,6 +283,7 @@ export class ControllerScope {
     }
     this.cleanups = [];
     this.callbacks = [];
+    this.early = [];
     this.actions.clear();
   }
 }

@@ -21,7 +21,7 @@
   "commands": {
     "typecheck": "npm run typecheck",
     "lint": "npm run lint",
-    "browser": "cd apps/web && npx playwright test -c playwright.workspace.config.ts tests/workspace-*.spec.ts --workers=1"
+    "browser": "cd apps/web && npx playwright test tests/workspace-*.spec.ts --workers=1"
   },
   "evidence": {
     "crudFullFlow": "apps/web/tests/workspace-pages.spec.ts",

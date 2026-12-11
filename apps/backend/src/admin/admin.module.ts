@@ -1,3 +1,4 @@
+import { InvoicesModule } from "../invoices/invoices.module";
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { User } from "../users/user.entity";
@@ -13,6 +14,7 @@ import { RolesGuard } from "../auth/guards/roles.guard";
   imports: [
     TypeOrmModule.forFeature([User, Transaction, SupportTicket]),
     PaymentModule,
+    InvoicesModule,
     NotificationsModule,
   ],
   providers: [AdminService, RolesGuard],

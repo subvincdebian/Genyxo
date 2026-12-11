@@ -76,20 +76,12 @@
 .pl-menu .ws-danger, .pl-menu .ws-danger svg { color: #ff7a6a; }
 
 /* Detail dialog */
-.pl-dialog { width: min(560px, calc(100vw - 24px)); }
-.pl-dialog .ws-dialog-body { display: grid; gap: 18px; }
-.pl-dialog-hero { display: flex; align-items: center; gap: 16px; }
-.pl-dialog-hero p { margin: 0 0 6px; color: var(--gx-text); font-size: 15px; }
 .pl-status { display: inline-flex; align-items: center; gap: 6px; color: var(--gx-muted); font-size: 13px; }
 .pl-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pl-status[data-status="connected"] { color: var(--gx-accent); }
 .pl-status[data-status="expired"] { color: #ffb05c; }
-.pl-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.pl-dialog-actions .pl-muted { flex-basis: 100%; font-size: 13px; }
-.pl-dialog-actions .wp-primary, .pl-token .wp-primary { min-height: 40px; padding-inline: 18px; border-radius: 999px; }
+.pl-token .wp-primary { min-height: 40px; padding-inline: 18px; border-radius: 999px; }
 .pl-token { display: grid; gap: 10px; }
-.pl-token .pl-dialog-actions { justify-content: flex-end; }
-.pl-dialog-section h3 { margin: 0 0 8px; color: var(--gx-text); font-size: 13px; font-weight: 600; letter-spacing: .01em; text-transform: uppercase; }
 .pl-checks { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .pl-checks li { display: flex; align-items: flex-start; gap: 9px; color: var(--gx-text-2); font-size: 14px; line-height: 1.45; }
 .pl-checks li > :first-child { flex: none; margin-top: 2px; color: var(--gx-accent); }

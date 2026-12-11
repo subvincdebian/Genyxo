@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
-import { authenticate, chatKey, mockApi, user, token } from "./fixtures";
+import { adminSession, authenticate, chatKey, mockApi, user, token } from "./fixtures";
 
 test("admin preserves populated table cells, pagination and sanitized user content", async ({
   page,
+  baseURL,
 }) => {
   const ticketSubject = "Customer's \\ folder & request";
+  await adminSession(page, baseURL);
   await authenticate(page, "admin");
   await mockApi(page, async (route, path) => {
     if (path === "/profile") {
@@ -92,10 +94,11 @@ test("catalogue, checkout, guest authentication forms and pack disclosure", asyn
   await expect(page.locator(".product-card")).toHaveCount(6);
   await expect(page.locator(".product-card:visible")).toHaveCount(3);
   await page.locator(".buy-btn").first().click();
-  await expect(page.locator("#checkoutModal")).toBeVisible();
-  await expect(page.locator("#checkoutName")).toHaveText("Start AI");
-  await expect(page.locator("#checkoutCredits")).toHaveText("750");
-  await page.locator("#closeCheckout").click();
+  await expect(page).toHaveURL(/\/checkout\?pack=1$/);
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Start AI");
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("750");
+  await page.getByRole("button", { name: "Close checkout" }).click();
+  await expect(page).toHaveURL(/\/#products$/);
   await page.locator("#loginBtn").click();
   // The submit button is enabled once the page has hydrated; typing earlier is lost.
   await expect(page.locator(".gx-auth-submit")).toBeEnabled();
@@ -122,8 +125,9 @@ test("checkout uses the language dictionary and supports older translated credit
   await expect(page.locator("#productsGrid")).not.toContainText("undefined");
   await page.locator(".gx-view-packs").click();
   await page.locator('.buy-btn[data-id="6"]').click();
-  await expect(page.locator("#checkoutName")).toHaveText("Titan Credits");
-  await expect(page.locator("#checkoutCredits")).toHaveText(/^\d+$/);
+  await expect(page).toHaveURL(/\/checkout\?pack=6$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Оберіть кредити");
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("45");
 });
 
 test("chat preserves SSE contract, Markdown sanitization, history and balance", async ({
@@ -181,8 +185,10 @@ test("chat preserves SSE contract, Markdown sanitization, history and balance", 
   await page.locator("#sendBtn").click();
   await expect(page.locator("#chatBox")).toContainText("Hello React");
   await expect(page.locator("#sidebar")).toContainText("Test conversation");
-  await expect(page.locator("#chatBox .message-text").last()).toHaveCSS("font-size", "17px");
-  const added = page.locator("#chatBox .gx-diff-add").first();
+  // Answers read two points larger than the chosen interface size (17px).
+  await expect(page.locator("#chatBox .message-text").last()).toHaveCSS("font-size", "19px");
+  // The finished answer numbers the diff's lines and tints the added ones.
+  const added = page.locator("#chatBox .ai-code-line.is-added").first();
   await expect(added).toHaveCSS("font-size", "15px");
   await expect(added).toContainText("Added <script>alert(1)</script>");
   await page.evaluate(() => {
@@ -258,10 +264,13 @@ test("login establishes one session and checkout uses its current Bearer token",
   await page.evaluate(() => window.AppI18n?.changeLanguage("uk"));
   await expect(page.locator("#navUsername")).toHaveText(user.name);
   await page.locator(".buy-btn").first().click();
-  await page.locator("#payBtn").click();
-  await expect(page.locator("#payBtn")).toBeEnabled();
+  await expect(page).toHaveURL(/\/checkout\?pack=1$/);
+  const pay = page.getByRole("button", { name: "Перейти до оплати" });
+  await pay.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Не вдалося відкрити сторінку оплати" })).toBeVisible();
+  await expect(pay).toBeEnabled();
   expect(paymentHeader).toBe("Bearer " + token);
-  // Crypto is the default checkout method; card is chosen in the modal.
+  // Crypto is the default checkout method; card is chosen on the checkout page.
   expect(paymentBody).toEqual({ packId: 1, method: "crypto" });
 });
 
@@ -485,4 +494,144 @@ test("policy mobile menu opens and closes without missing DOM references", async
     .locator("#sidebar-overlay")
     .click({ position: { x: 380, y: 400 } });
   await expect(page.locator("#mobileSidebar")).not.toHaveClass(/active/);
+});
+
+test("checkout offers an unpaid invoice back and follows an order until credits arrive", async ({
+  page,
+}) => {
+  await authenticate(page);
+  let polls = 0;
+  const order = {
+    id: 77,
+    packId: 3,
+    amount: 24.99,
+    credits: 5000,
+    createdAt: new Date().toISOString(),
+    invoiceUrl: "https://nowpayments.io/payment?iid=fixture",
+  };
+  await mockApi(page, async (route, path) => {
+    if (path === "/payment/orders/open") {
+      await route.fulfill({ json: { order: { ...order, status: "WAITING", balance: null } } });
+      return true;
+    }
+    if (path === "/payment/orders/77") {
+      polls++;
+      await route.fulfill({
+        json:
+          polls < 2
+            ? { ...order, status: "CONFIRMING", balance: null }
+            : { ...order, status: "APPROVED", invoiceUrl: null, balance: 5150 },
+      });
+      return true;
+    }
+    return false;
+  });
+  await page.goto("/checkout?pack=1");
+  await expect(page.getByRole("heading", { name: "Your invoice is still waiting" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Return to payment" })).toHaveAttribute("href", order.invoiceUrl);
+  await page.getByRole("button", { name: "Choose a different pack" }).click();
+  await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
+  const consent = page.locator("aside").getByText(/By continuing, you agree to the/);
+  await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
+  await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/refund-policy");
+  await expect(consent.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy-policy");
+
+  await page.goto("/checkout?status=success&pack=3&order=77");
+  await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Your balance")).toBeVisible();
+  await expect(page.locator('[aria-label="5,150"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: "View receipt" })).toHaveAttribute("href", "/profile?receipt=77#billing");
+});
+
+test("checkout rolls prices between packs and chimes only for confirmed payments with sound on", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("gx-sound", "on");
+    const counter = window as unknown as { __sounds: number };
+    counter.__sounds = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      counter.__sounds++;
+      return start.apply(this, args);
+    };
+  });
+  let polls = 0;
+  await mockApi(page, async (route, path) => {
+    if (path === "/payment/orders/88") {
+      polls++;
+      await route.fulfill({
+        json: {
+          id: 88,
+          packId: 2,
+          amount: 9.99,
+          credits: 2000,
+          createdAt: new Date().toISOString(),
+          invoiceUrl: null,
+          status: polls < 2 ? "CONFIRMING" : "APPROVED",
+          balance: polls < 2 ? null : 2150,
+        },
+      });
+      return true;
+    }
+    return false;
+  });
+  const sounds = () => page.evaluate(() => (window as unknown as { __sounds: number }).__sounds);
+
+  await page.goto("/checkout?pack=2");
+  await expect(page.getByRole("heading", { name: "Choose your credits" })).toBeVisible();
+  const samples = await page.evaluate(async () => {
+    const total = () => document.querySelector("aside dl > div:last-child dd [aria-label]") as HTMLElement;
+    const seen: number[] = [];
+    const stop = performance.now() + 900;
+    await new Promise<void>((resolve) => {
+      const frame = () => {
+        seen.push(Number(total().innerText.replace(/[^\d.]/g, "")));
+        if (performance.now() < stop) requestAnimationFrame(frame);
+        else resolve();
+      };
+      requestAnimationFrame(frame);
+      [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((item) => item.innerText.includes("Titan Credits"))!.click();
+    });
+    return seen;
+  });
+  // Rolls through intermediate prices, never outside the two packs' prices.
+  expect(new Set(samples).size).toBeGreaterThan(3);
+  expect(Math.min(...samples)).toBeGreaterThanOrEqual(9.99);
+  expect(Math.max(...samples)).toBeLessThanOrEqual(219.99);
+  expect(samples.at(-1)).toBe(219.99);
+  await expect(page.locator("aside dl > div:last-child dd")).toHaveText("$219.99");
+  expect(await sounds()).toBeGreaterThan(0);
+
+  await page.goto("/checkout?status=success&pack=2&order=88");
+  await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
+  const beforeApproval = await sounds();
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible({ timeout: 10_000 });
+  await expect.poll(sounds, { timeout: 4000 }).toBeGreaterThanOrEqual(beforeApproval + 5);
+});
+
+test("the payment chime stays silent while interface sounds are off", async ({ page }) => {
+  await authenticate(page);
+  await page.addInitScript(() => {
+    const counter = window as unknown as { __sounds: number };
+    counter.__sounds = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      counter.__sounds++;
+      return start.apply(this, args);
+    };
+  });
+  await mockApi(page, async (route, path) => {
+    if (path !== "/payment/orders/89") return false;
+    await route.fulfill({
+      json: { id: 89, packId: 1, amount: 3.99, credits: 750, createdAt: new Date().toISOString(), invoiceUrl: null, status: "APPROVED", balance: 900 },
+    });
+    return true;
+  });
+  await page.goto("/checkout?status=success&pack=1&order=89");
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible();
+  await page.waitForTimeout(1800);
+  expect(await page.evaluate(() => (window as unknown as { __sounds: number }).__sounds)).toBe(0);
 });

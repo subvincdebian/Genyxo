@@ -43,15 +43,6 @@
   --ws-glass: var(--gx-glass);
   --gi-fill: var(--gx-bg);
 
-  --z-base: 0;
-  --z-sticky: 100;
-  --z-dropdown: 200;
-  --z-overlay: 300;
-  --z-modal: 400;
-  --z-popover: 500;
-  --z-toast: 600;
-  --z-tooltip: 700;
-  --z-max: 900;
 }
 [data-theme="light"] {
   --gx-bg: #fbfcfb;
@@ -106,8 +97,11 @@ body {
   --z-sidebar: 300;
   --z-popover: 400;
   --z-dropdown: 500;
+  /* Full-screen layers (mobile menus and their backdrops) above dropdowns. */
+  --z-overlay: 550;
   --z-modal-backdrop: 600;
   --z-modal: 700;
   --z-toast: 800;
   --z-tooltip: 900;
+  --z-max: 1000;
 }

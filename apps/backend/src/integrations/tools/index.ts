@@ -49,9 +49,6 @@ export const ALL_TOOLS: IntegrationTool[] = [
   ...rawApiTools,
 ];
 
-export const findTool = (name: string) =>
-  ALL_TOOLS.find((tool) => tool.name === name);
-
 type Account = { label: string; metadata: Record<string, unknown> };
 const ACCOUNTS: Record<string, (ctx: ToolContext) => Promise<Account>> = {
   github: githubAccount,

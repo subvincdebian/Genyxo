@@ -11,6 +11,9 @@ import {
   Query,
   Res,
   UseInterceptors,
+  Param,
+  ParseIntPipe,
+  Header,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { Throttle } from "@nestjs/throttler";
@@ -20,7 +23,10 @@ import { Role } from "../users/role.enum";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { TransactionStatus } from "../transactions/transaction.entity";
 import { AdminService } from "./admin.service";
+import { AlertsService } from "../alerts/alerts.service";
 import { PaymentService } from "../payment/payment.service";
+import { InvoicesService } from "../invoices/invoices.service";
+import { invoiceFile } from "../invoices/invoices.controller";
 import { PaginationQueryDto } from "../common/dto/pagination-query.dto";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
@@ -40,6 +46,8 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly paymentService: PaymentService,
+    private readonly alerts: AlertsService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   private checkAdmin(user: any) {
@@ -101,6 +109,43 @@ export class AdminController {
       TransactionStatus.APPROVED,
       req.user.id,
     );
+  }
+
+  /** Sends a test alert to every configured channel and reports each one. */
+  @Post("alerts/test")
+  @HttpCode(HttpStatus.OK)
+  async testAlert(@Request() req) {
+    return {
+      configured: this.alerts.channels(),
+      result: await this.alerts.alert({
+        key: `test:${Date.now()}`,
+        severity: "warning",
+        title: "Test alert from the Genyxo admin panel",
+        details: { "requested by admin": req.user.id },
+      }),
+    };
+  }
+
+  /** Audit trail of one order: every IPN and reconciliation answer. */
+  @Get("transactions/:id/payment-events")
+  paymentEvents(@Param("id", ParseIntPipe) id: number) {
+    return this.paymentService.paymentEvents(id);
+  }
+
+  /** Gap check of invoice numbering: every number up to the counter is issued. */
+  @Get("invoices/audit")
+  invoiceAudit(@Query("series") series?: unknown) {
+    // A repeated ?series= arrives as an array: only one plain string counts.
+    const name = typeof series === "string" ? series.slice(0, 20) : "";
+    return this.invoices.audit(name || undefined);
+  }
+
+  /** The issued invoice of any order, as a PDF. */
+  @Get("transactions/:id/invoice")
+  @Header("Cache-Control", "private, no-store")
+  async invoice(@Param("id", ParseIntPipe) id: number) {
+    const { invoice, pdf } = await this.invoices.pdfByTransaction(id);
+    return invoiceFile(invoice.number, pdf);
   }
 
   @Post("decline-transaction")

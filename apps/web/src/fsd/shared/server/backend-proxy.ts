@@ -116,9 +116,14 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
       headers.set("x-forwarded-host", candidateHost);
     }
 
-    const signal = isStreamingRequest(request, path)
-      ? request.signal
-      : AbortSignal.any([request.signal, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)]);
+    // A dead upstream must not hold the request: the timeout covers waiting for
+    // the response to start. Once it answers, the body (a download, a slow
+    // stream) flows for as long as the browser keeps reading.
+    const waiting = new AbortController();
+    const timer = isStreamingRequest(request, path)
+      ? undefined
+      : setTimeout(() => waiting.abort(new Error("Upstream timeout")), UPSTREAM_TIMEOUT_MS);
+    const signal = AbortSignal.any([request.signal, waiting.signal]);
 
     const options: RequestInit & { duplex: "half" } = {
       method: request.method,
@@ -129,7 +134,7 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
       redirect: "manual",
       cache: "no-store",
     };
-    const upstream = await fetch(target, options);
+    const upstream = await fetch(target, options).finally(() => clearTimeout(timer));
     const responseHeaders = forwardedHeaders(upstream.headers);
     // fetch decodes compressed upstream responses, including streamed ones.
     responseHeaders.delete("content-encoding");

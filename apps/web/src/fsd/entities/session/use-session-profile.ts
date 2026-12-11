@@ -1,5 +1,6 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { API_BASE_URL } from "@/shared/config";
 
 type SessionProfile = {
   name: string;
@@ -46,7 +47,59 @@ function subscribe(callback: () => void) {
     window.removeEventListener("storage", callback);
   };
 }
-/** Display-only session details cached by the legacy chat controller. */
+let inflight: Promise<void> | null = null;
+let fetchedAt = 0;
+
+/**
+ * Loads the signed-in profile once and caches it for instant paint on the
+ * next page. Concurrent callers share one request; repeats within 15 seconds
+ * reuse the last answer unless forced.
+ */
+function refreshSessionProfile(force = false): Promise<void> {
+  const token = localStorage.getItem("authToken");
+  if (!token) return Promise.resolve();
+  if (inflight) return inflight;
+  if (!force && Date.now() - fetchedAt < 15_000) return Promise.resolve();
+  inflight = fetch(`${API_BASE_URL}/profile`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then(async (response) => {
+      if (!response.ok) return;
+      const user = await response.json();
+      if (!user || typeof user !== "object" || user.error) return;
+      const values: Record<string, string> = {
+        userName: user.name || "",
+        userEmail: user.email || "",
+        userAvatar: user.avatar || "",
+        userCredits: String(Number(user.credits) || 0),
+        userRole: user.role || "",
+      };
+      for (const [key, value] of Object.entries(values))
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+      document.dispatchEvent(new Event("genyxo:session"));
+    })
+    .catch(() => {})
+    .finally(() => {
+      inflight = null;
+      fetchedAt = Date.now();
+    });
+  return inflight;
+}
+
+/**
+ * Session details for display (name, avatar, credits). The cached copy paints
+ * at once; the server copy replaces it on mount and when the tab returns.
+ */
 export function useSessionProfile() {
+  useEffect(() => {
+    void refreshSessionProfile();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshSessionProfile();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   return useSyncExternalStore(subscribe, read, () => null);
 }

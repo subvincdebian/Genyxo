@@ -16,8 +16,9 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "d
   { path: "/policies/faq", priority: .6, changeFrequency: "monthly", lastModified: "2026-03-15T00:00:00.000Z" },
   { path: "/policies/privacy-policy", priority: .3, changeFrequency: "yearly", lastModified: "2026-03-01T00:00:00.000Z" },
   { path: "/policies/terms-of-service", priority: .3, changeFrequency: "yearly", lastModified: "2026-03-01T00:00:00.000Z" },
+  { path: "/policies/refund-policy", priority: .3, changeFrequency: "yearly", lastModified: "2026-12-06T00:00:00.000Z" },
   { path: "/policies/policies", priority: .3, changeFrequency: "yearly", lastModified: "2026-03-01T00:00:00.000Z" },
 ];
 
 /** Paths search engines should not crawl: accounts, admin, APIs, private chats. */
-export const PRIVATE_PATHS = ["/api/", "/auth/", "/admin", "/dashboard", "/profile", "/notifications", "/support", "/library", "/scheduled", "/maps", "/plugins", "/c/", "/sign-in"];
+export const PRIVATE_PATHS = ["/api/", "/auth/", "/admin", "/dashboard", "/profile", "/notifications", "/support", "/library", "/scheduled", "/maps", "/plugins", "/c/", "/share/", "/sign-in"];

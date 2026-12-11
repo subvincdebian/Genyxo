@@ -436,8 +436,10 @@ export function TermsOfServicePrivacyLayout({
             <li>
               <strong>{"Refunds:"}</strong>
               {
-                " Since credits are consumed instantly upon a successful AI response, they are non-refundable once used."
+                " Since credits are consumed instantly upon a successful AI response, they are non-refundable once used. Unused credits, payment problems and how refunds are paid are covered in our "
               }
+              <a href="/policies/refund-policy">{"Refund Policy"}</a>
+              {"."}
             </li>
             {"\n                "}
           </ul>

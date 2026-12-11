@@ -1,0 +1,514 @@
+/*
+ * The selection toolbar: a liquid-glass control floating over the answer
+ * (functional layer). Text on it is the primary ink, never a faded grey;
+ * only the main action (Ask) is tinted. When the system asks for less
+ * transparency or more contrast, or blur is not available, it turns solid.
+ * Motion: a soft spring in, buttons arriving one after another, a pill that
+ * glides under the pointer, and the panel morphing between views (in JS).
+ */
+.menu {
+  --glass-fill: color-mix(in srgb, #1c1d1f 62%, transparent);
+  --glass-edge: rgb(255 255 255 / 0.16);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(0 0 0 / 0.22);
+  --glass-shadow: 0 14px 34px rgb(0 0 0 / 0.38), 0 2px 8px rgb(0 0 0 / 0.24);
+  --item-hover: rgb(255 255 255 / 0.11);
+  --item-press: rgb(255 255 255 / 0.17);
+  --ink: #f4f5f6;
+  --ink-2: #d9dcdf;
+  --divider: rgb(255 255 255 / 0.12);
+  --field: rgb(0 0 0 / 0.28);
+  --spring: cubic-bezier(0.2, 1.3, 0.35, 1);
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  position: fixed;
+  z-index: 70;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  padding: 5px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+  color: var(--ink);
+  font-family: var(--gx-font);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  transform-origin: 50% 100%;
+  animation: menu-in 0.42s var(--spring) both;
+}
+.menu[data-below] {
+  transform-origin: 50% 0;
+  animation-name: menu-in-below;
+}
+.menu[data-leaving] {
+  pointer-events: none;
+  animation: menu-out 0.15s ease-in both;
+}
+:global([data-theme="light"]) .menu {
+  --glass-fill: color-mix(in srgb, #ffffff 66%, transparent);
+  --glass-edge: rgb(0 0 0 / 0.1);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.04);
+  --glass-shadow: 0 14px 34px rgb(15 23 42 / 0.16), 0 2px 8px rgb(15 23 42 / 0.1);
+  --item-hover: rgb(0 0 0 / 0.065);
+  --item-press: rgb(0 0 0 / 0.11);
+  --ink: #111315;
+  --ink-2: #33373b;
+  --divider: rgb(0 0 0 / 0.1);
+  --field: rgb(255 255 255 / 0.7);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(6px) scale(0.92);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes menu-in-below {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-6px) scale(0.92);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(3px) scale(0.96);
+  }
+}
+
+/* Toolbar */
+.toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+/* One highlight that glides between items instead of each lighting up on its own. */
+.glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 11px;
+  background: var(--item-hover);
+  opacity: 0;
+  transition:
+    transform 0.32s var(--glide),
+    width 0.32s var(--glide),
+    opacity 0.18s ease;
+  pointer-events: none;
+}
+.glide[data-shown] {
+  opacity: 1;
+}
+.item {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  font: 560 13px/1 var(--gx-font);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: item-in 0.36s var(--spring) both;
+  animation-delay: calc(var(--i, 0) * 28ms + 50ms);
+  transition: transform 0.14s ease;
+}
+.item:active {
+  transform: scale(0.96);
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.94);
+  }
+}
+.item svg {
+  flex: none;
+}
+.chevron {
+  margin-left: -2px;
+  opacity: 0.8;
+}
+/* The one tinted action. Dark ink on the mint accent: over 9:1. */
+.primary {
+  margin-left: 9px;
+  background: var(--gx-accent);
+  color: #062019;
+  transition:
+    transform 0.14s ease,
+    background-color 0.15s ease,
+    box-shadow 0.2s ease;
+}
+.primary:hover {
+  background: color-mix(in srgb, var(--gx-accent) 86%, white);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--gx-accent) 40%, transparent);
+}
+.primary::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -6px;
+  width: 1px;
+  background: var(--divider);
+}
+/* A toolbar with only Ask needs no divider. */
+.primary:first-of-type {
+  margin-left: 0;
+}
+.primary:first-of-type::before {
+  display: none;
+}
+.item:focus-visible,
+.option:focus-visible,
+.back:focus-visible,
+.backIcon:focus-visible,
+.send:focus-visible,
+.preset:focus-visible,
+.modes button:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 1px;
+}
+.primary:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* A view arriving after a switch: its content fades up while the panel morphs. */
+.view {
+  animation: view-in 0.3s var(--glide) 0.06s both;
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(4px);
+  }
+}
+
+/* Translate */
+.panel {
+  display: flex;
+  min-width: 240px;
+  flex-direction: column;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: var(--ink);
+  font: 620 12.5px/1 var(--gx-font);
+  text-align: left;
+  cursor: pointer;
+}
+.back:hover {
+  background: var(--item-hover);
+}
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 1px;
+  max-height: min(320px, 60vh);
+  padding-top: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.option {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px/1 var(--gx-font);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: item-in 0.3s var(--spring) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 14ms + 60ms);
+  transition: background-color 0.12s ease;
+}
+.option:hover,
+.option:focus-visible {
+  background: var(--item-hover);
+}
+
+/* Ask, or rewrite this part */
+.ask {
+  display: flex;
+  width: min(440px, calc(100vw - 32px));
+  flex-direction: column;
+  gap: 7px;
+}
+.askHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.askTitle {
+  color: var(--ink);
+  font: 620 13px/1 var(--gx-font);
+}
+.backIcon {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.backIcon:hover {
+  background: var(--item-hover);
+}
+/* Ask | Rewrite, with a thumb that slides between them. */
+.modes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--item-hover);
+}
+.modeThumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 7px;
+  background: var(--glass-fill);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  transition: transform 0.34s var(--glide);
+}
+:global([data-theme="light"]) .modeThumb {
+  background: #ffffff;
+}
+.modes[data-mode="rewrite"] .modeThumb {
+  transform: translateX(100%);
+}
+.modes button {
+  position: relative;
+  height: 26px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 12.5px/1 var(--gx-font);
+  cursor: pointer;
+}
+.quoteText {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  background: var(--field);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.field:focus-within {
+  border-color: color-mix(in srgb, var(--gx-accent) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gx-accent) 16%, transparent);
+}
+.field textarea,
+.field textarea:focus,
+.field textarea:focus-visible {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+.field textarea {
+  flex: 1;
+  min-height: 30px;
+  max-height: 120px;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/1.45 var(--gx-font);
+  resize: none;
+}
+.field textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 0.85;
+}
+.send {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: var(--gx-accent);
+  color: #062019;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--spring),
+    background-color 0.15s ease;
+}
+.send:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+.send:disabled {
+  background: var(--item-press);
+  color: var(--ink-2);
+  cursor: default;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preset {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 560 12.5px/1 var(--gx-font);
+  cursor: pointer;
+  animation: item-in 0.32s var(--spring) both;
+  animation-delay: calc(var(--i, 0) * 40ms + 40ms);
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+.preset:hover {
+  border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent);
+  background: var(--item-hover);
+}
+.hint {
+  margin: 0 4px 2px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.live {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow screens: the toolbar keeps its icons, labels stay as accessible names. */
+@media (max-width: 640px) {
+  .toolbar .item:not(.primary) .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .item {
+    min-width: 40px;
+    height: 40px;
+    justify-content: center;
+    padding: 0 9px;
+  }
+}
+
+/* Solid when blur is unavailable or the user asks for less transparency or more contrast. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .menu {
+    background: var(--gx-elevated);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .menu {
+    background: var(--gx-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .menu {
+    border-color: var(--ink);
+    background: var(--gx-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .quoteText,
+  .hint {
+    color: var(--ink);
+  }
+}
+@media (forced-colors: active) {
+  .menu {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .primary,
+  .send {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .glide,
+  .modeThumb {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu[data-leaving],
+  .item,
+  .option,
+  .preset,
+  .view {
+    animation: none;
+  }
+  .glide,
+  .modeThumb,
+  .item,
+  .send {
+    transition: none;
+  }
+  .item:active {
+    transform: none;
+  }
+}

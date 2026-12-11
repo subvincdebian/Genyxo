@@ -23,6 +23,7 @@ import { GeneratedMedia } from "./media/generated-media.entity";
 import { MediaService } from "./media/media.service";
 import { MediaController } from "./media/media.controller";
 import { MapsService } from "./maps/maps.service";
+import { LiveDataService } from "./live-data/live-data.service";
 import { WebSearchService } from "./web/web-search.service";
 import { MapsController } from "./maps/maps.controller";
 import { ScheduledService } from "./scheduled/scheduled.service";
@@ -57,6 +58,7 @@ import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
     ChatService,
     MediaService,
     MapsService,
+    LiveDataService,
     WebSearchService,
     FalService,
     PricingService,

@@ -14,7 +14,6 @@ import {
   HomeFreeModels,
   HomeAbout,
   HomeFooter,
-  HomeCheckoutModal,
   HomeLangModal,
   HomeFaqWindow,
   HomeAiModelModal,
@@ -46,7 +45,6 @@ export function HomePage() {
       <HomeProducts dispatch={dispatch} ready={ready} />
       <HomeAbout dispatch={dispatch} ready={ready} />
       <HomeFooter dispatch={dispatch} ready={ready} />
-      <HomeCheckoutModal dispatch={dispatch} ready={ready} />
       <HomeLangModal dispatch={dispatch} ready={ready} />
       <HomeFaqWindow dispatch={dispatch} ready={ready} />
       <HomeAiModelModal dispatch={dispatch} ready={ready} />

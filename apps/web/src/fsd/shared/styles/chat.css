@@ -109,7 +109,6 @@ body {
 }
 
 #profilePanel .dropdown-header,
-#profilePanel .credits-card,
 #profilePanel .dropdown-menu,
 #profilePanel .dropdown-footer {
   position: static;
@@ -215,15 +214,6 @@ body {
 .new-chat-btn:hover {
   background: #e0e0e0;
   transform: translateY(-1px);
-}
-
-.history-label {
-  color: var(--text-gray);
-  font-size: 0.8rem;
-  @apply gx:uppercase;
-  letter-spacing: 1px;
-  margin-bottom: 10px;
-  font-weight: 600;
 }
 
 .history-list {
@@ -408,17 +398,6 @@ body {
   border-radius: 6px;
 }
 
-.welcome-screen {
-  flex: 1;
-  @apply gx:flex;
-  @apply gx:flex-col;
-  @apply gx:items-center;
-  @apply gx:justify-center;
-  @apply gx:text-center;
-  padding: 2rem;
-  animation: fadeIn 0.5s ease;
-}
-
 .welcome-logo {
   font-size: 4rem;
   margin-bottom: 1rem;
@@ -505,17 +484,6 @@ body {
   line-height: 1.6;
   font-size: 1rem;
   word-wrap: break-word;
-}
-
-.message.error-message .message-content {
-  background-color: rgba(231, 76, 60, 0.1);
-  border: 1px solid #e74c3c;
-  color: #ff6b6b;
-}
-
-.message.error-message i {
-  margin-right: 8px;
-  color: #e74c3c;
 }
 
 .user .message-content {
@@ -803,16 +771,6 @@ body {
   border-bottom-left-radius: 4px;
   border: 1px solid #333;
   animation-duration: 0.4s;
-}
-
-.error-message {
-  align-self: center;
-  background: rgba(255, 82, 82, 0.1);
-  color: #ff5252;
-  border: 1px solid #ff5252;
-  font-size: 13px;
-  @apply gx:text-center;
-  max-width: 60%;
 }
 
 @keyframes fadeIn {
@@ -1491,10 +1449,44 @@ body {
 /* Refined Gemini-style chat surface */
 .messages-container,
 #chatBox {
+  --gx-chat-gap: 26px;
   max-width: 980px;
   padding: 24px clamp(14px, 4vw, 44px) 16px;
-  gap: 26px;
+  gap: var(--gx-chat-gap);
   overflow-x: hidden;
+}
+
+/*
+ * Long chats. The browser skips layout and paint for messages far outside
+ * the view and keeps their last measured height, so a chat with hundreds of
+ * answers scrolls and resizes like a short one. Every message stays in the
+ * DOM (find-in-page, selection and screen readers see all of it). The latest
+ * messages, and any message being hovered, focused or showing a menu, are
+ * always fully rendered so nothing attached to them is clipped.
+ */
+#chatBox > .message:not(:nth-last-child(-n + 4)):not(.streaming):not(:hover):not(:focus-within):not(:has(.show, .is-open, [aria-expanded="true"], details[open])) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 260px;
+}
+
+/* An answer's own content area steps aside while it waits or shows an error. */
+#chatBox .message-content[hidden] {
+  display: none !important;
+}
+
+/* Top of the loaded history: watched to fetch older messages. */
+#chatBox > .gx-history-more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 1px;
+  margin-bottom: calc(-1 * var(--gx-chat-gap));
+  color: var(--gx-muted, #8a9590);
+  font-size: 12.5px;
+}
+#chatBox > .gx-history-more[data-state="loading"] {
+  min-height: 28px;
+  margin-bottom: 0;
 }
 
 .message {
@@ -1538,17 +1530,6 @@ body {
   gap: 8px;
 }
 
-.bot-message .message-content {
-  max-width: 760px;
-  color: #e8eaed;
-  font-size: 1.02rem;
-  line-height: 1.72;
-}
-
-.bot-message .message-content p {
-  margin: 0 0 0.9rem;
-}
-
 #chatBox .message.bot-message .message-content p {
   animation: none;
 }
@@ -1576,12 +1557,6 @@ body {
     opacity: 1;
     transform: scaleY(1);
   }
-}
-
-.bot-message .message-content pre,
-.bot-message .message-content code {
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 .message-attachments {
@@ -1733,13 +1708,6 @@ body {
 .message-action-btn:hover {
   color: #f1f3f4;
   background: rgba(255, 255, 255, 0.08);
-}
-
-.message-meta {
-  align-self: flex-start;
-  margin-top: 4px;
-  color: #80868b;
-  font-size: 0.72rem;
 }
 
 .file-inspect-overlay {
@@ -1943,18 +1911,14 @@ body {
 @media (max-width: 760px) {
   .messages-container,
   #chatBox {
+    --gx-chat-gap: 22px;
     padding: 16px 12px 10px;
-    gap: 22px;
+    gap: var(--gx-chat-gap);
   }
 
   .user-message-text {
     max-width: min(92%, 620px);
     font-size: 0.96rem;
-  }
-
-  .bot-message .message-content {
-    max-width: 100%;
-    font-size: 0.98rem;
   }
 
   .chat-image-preview {
@@ -2088,75 +2052,6 @@ body {
   letter-spacing: 0;
 }
 
-#chatBox .message.bot-message .bot-message-text > :first-child {
-  margin-top: 0;
-}
-
-#chatBox .message.bot-message p {
-  margin: 0 0 1.05rem;
-}
-
-#chatBox .message.bot-message h1,
-#chatBox .message.bot-message h2,
-#chatBox .message.bot-message h3 {
-  margin: 1.6rem 0 0.65rem;
-  color: #f1f3f4;
-  font-weight: 650;
-  line-height: 1.28;
-}
-
-#chatBox .message.bot-message h1 {
-  font-size: 1.55rem;
-}
-
-#chatBox .message.bot-message h2 {
-  font-size: 1.36rem;
-}
-
-#chatBox .message.bot-message h3 {
-  font-size: 1.18rem;
-}
-
-#chatBox .message.bot-message ul,
-#chatBox .message.bot-message ol {
-  margin: 0.2rem 0 1.15rem 1.35rem;
-  padding: 0;
-}
-
-#chatBox .message.bot-message li {
-  margin: 0.35rem 0;
-  padding-left: 0.15rem;
-}
-
-#chatBox .message.bot-message strong {
-  color: #f1f3f4;
-  font-weight: 700;
-}
-
-#chatBox .message.bot-message code {
-  padding: 0.12rem 0.38rem;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e8eaed;
-  font-size: 0.92em;
-}
-
-#chatBox .message.bot-message pre {
-  margin: 1rem 0 1.2rem;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: #171717;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  overflow-x: auto;
-  overflow-y: visible;
-  max-height: none;
-}
-
-#chatBox .message.bot-message pre code {
-  padding: 0;
-  background: transparent;
-}
-
 #chatBox .message-action-btn.copy-message-btn {
   position: relative;
   width: 38px;
@@ -2214,14 +2109,6 @@ body {
   color: #1f1f1f;
 }
 
-[data-theme="light"] #chatBox .message.bot-message .message-content,
-[data-theme="light"] #chatBox .message.bot-message strong,
-[data-theme="light"] #chatBox .message.bot-message h1,
-[data-theme="light"] #chatBox .message.bot-message h2,
-[data-theme="light"] #chatBox .message.bot-message h3 {
-  color: #1f1f1f;
-}
-
 .current-model-name,
 .custom-options li {
   display: flex;
@@ -2247,36 +2134,6 @@ body {
   @apply gx:whitespace-nowrap;
 }
 
-.ai-code-block {
-  margin: 1.2rem 0 1.45rem;
-  @apply gx:overflow-hidden;
-  border-radius: 24px;
-  background: #171717;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  max-width: 100%;
-}
-
-.ai-code-header {
-  min-height: 58px;
-  @apply gx:flex;
-  @apply gx:items-center;
-  @apply gx:justify-between;
-  gap: 12px;
-  padding: 12px 18px 8px 22px;
-}
-
-.ai-code-language {
-  color: #f1f3f4;
-  font-weight: 700;
-  font-size: 0.95rem;
-}
-
-.ai-code-actions {
-  @apply gx:flex;
-  @apply gx:items-center;
-  gap: 8px;
-}
-
 .code-action-btn {
   width: 34px;
   height: 34px;
@@ -2297,33 +2154,6 @@ body {
 .code-action-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   transform: translateY(-1px);
-}
-
-#chatBox .message.bot-message .ai-code-block pre,
-.file-code-preview .ai-code-block pre {
-  margin: 0;
-  padding: 12px 22px 28px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow-x: auto;
-  overflow-y: visible;
-  max-height: none;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-}
-
-#chatBox .message.bot-message .ai-code-block code,
-.file-code-preview .ai-code-block code {
-  @apply gx:block;
-  padding: 0;
-  background: transparent;
-  color: #f1f3f4;
-  font:
-    0.95rem/1.58 "SFMono-Regular",
-    Consolas,
-    "Liberation Mono",
-    monospace;
-  white-space: pre;
 }
 
 #chatBox .message.bot-message .ai-code-block pre::-webkit-scrollbar,
@@ -2353,41 +2183,6 @@ body {
 .file-code-preview .ai-code-block {
   width: 100%;
   margin: 0;
-}
-
-#chatBox .message.bot-message .ai-code-block .tok-comment,
-.file-code-preview .ai-code-block .tok-comment {
-  color: #7f858e;
-}
-#chatBox .message.bot-message .ai-code-block .tok-keyword,
-.file-code-preview .ai-code-block .tok-keyword {
-  color: #9da8ff;
-}
-#chatBox .message.bot-message .ai-code-block .tok-string,
-.file-code-preview .ai-code-block .tok-string {
-  color: #71e083;
-}
-#chatBox .message.bot-message .ai-code-block .tok-number,
-.file-code-preview .ai-code-block .tok-number {
-  color: #ff8bd1;
-}
-#chatBox .message.bot-message .ai-code-block .tok-builtin,
-.file-code-preview .ai-code-block .tok-builtin {
-  color: #ff6464;
-}
-#chatBox .message.bot-message .ai-code-block .tok-tag,
-.file-code-preview .ai-code-block .tok-tag {
-  color: #62a8ff;
-}
-#chatBox .message.bot-message .ai-code-block .tok-attr,
-.file-code-preview .ai-code-block .tok-attr {
-  color: #ff8bd1;
-}
-#chatBox .message.bot-message .ai-code-block .tok-selector,
-#chatBox .message.bot-message .ai-code-block .tok-property,
-.file-code-preview .ai-code-block .tok-selector,
-.file-code-preview .ai-code-block .tok-property {
-  color: #62a8ff;
 }
 
 .bot-message-actions {
@@ -2471,6 +2266,11 @@ body {
 
 .bot-more-menu.show {
   @apply gx:flex;
+}
+
+.bot-more-menu[data-side="below"] {
+  top: calc(100% + 8px);
+  bottom: auto;
 }
 
 .bot-more-menu button {
@@ -2638,8 +2438,9 @@ body {
   display: none;
 }
 
+/* A state class: it must beat every component's own display rule. */
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 .flex-display {

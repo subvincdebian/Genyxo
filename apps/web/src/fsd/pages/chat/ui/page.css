@@ -533,13 +533,6 @@ textarea {
   letter-spacing: -0.5px;
 }
 
-.text-gradient {
-  background: linear-gradient(to right, #00f2ff, #21fcd0);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
 .welcome-subtext {
   font-size: 1.1rem;
   color: #888;
@@ -1000,27 +993,7 @@ textarea {
   flex-direction: column;
 }
 
-.image-preview-shelf {
-  display: none;
-}
-
-.attachment-preview-area {
-  display: none;
-}
-
-.preview-group {
-  display: none;
-}
-
 .preview-item {
-  display: none;
-}
-
-.preview-item-img {
-  display: none;
-}
-
-.preview-item-file {
   display: none;
 }
 
@@ -1109,12 +1082,6 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.file-preview.has-file {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .file-info {
   display: flex;
   align-items: center;
@@ -1123,61 +1090,9 @@ textarea {
   font-size: 0.9rem;
 }
 
-.remove-file-btn {
-  background: none;
-  border: none;
-  color: #ff5f5f;
-  cursor: pointer;
-  font-size: 1.1rem;
-  padding: 4px;
-}
-.remove-file-btn:hover {
-  color: #ff3b3b;
-}
-
-.attachment-preview-area {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 15px;
-  margin-bottom: 8px;
-}
-.preview-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 /* Стиль для картинок */
-.preview-item-img {
-  position: relative;
-  width: 60px;
-  height: 60px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #2a2a2a;
-}
-
-.preview-item-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-}
 
 /* Стиль для файлов */
-.preview-item-file {
-  display: flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 13px;
-  color: #fff;
-  gap: 8px;
-}
 
 .remove-btn {
   cursor: pointer;
@@ -1299,15 +1214,6 @@ textarea {
   background: #f4f4f4;
 }
 
-.chat-auth-btn .nav-avatar-small {
-  display: none;
-  width: 40px;
-  height: 40px;
-  margin: 0;
-  border-radius: 50%;
-  box-shadow: none;
-}
-
 html.auth-active .chat-auth-btn,
 .chat-auth-btn.profile-toggle-btn {
   width: 40px;
@@ -1412,9 +1318,7 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
 }
 /* 1. ЛОГОТИП (черный) */
 [data-theme="light"] .logo svg path,
-[data-theme="light"] .logo-mini svg path,
 [data-theme="light"] .logo svg circle,
-[data-theme="light"] .logo-mini svg circle,
 [data-theme="light"] .logo-circle svg path,
 [data-theme="light"] .logo-circle svg circle {
   fill: #1f1f1f;
@@ -1458,9 +1362,6 @@ html[data-theme="light"] .custom-select-trigger {
   color: var(--text-dark);
 }
 /* Стрелочка селекта */
-html[data-theme="light"] .custom-select-trigger::after {
-  border-top-color: #5f6368;
-}
 
 html[data-theme="light"] .custom-options {
   background-color: #ffffff;
@@ -1949,15 +1850,6 @@ html[data-theme="light"] .current-model-name {
   opacity: 0.9;
 }
 
-.nav-avatar-small {
-  width: 40px;
-  height: 40px;
-  background-color: none;
-  border: none;
-  background: none;
-  box-shadow: none;
-}
-
 @media (max-width: 768px) {
   /* Sidebar - Mobile positioning */
   #sidebar {
@@ -2265,25 +2157,6 @@ html[data-theme="light"] .current-model-name {
   }
 
   /* Центральный контент */
-  .main-content {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-  }
-
-  .welcome-screen {
-    padding: 15px 0;
-    margin-top: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-  }
 
   .welcome-container {
     padding: 20px 8px;

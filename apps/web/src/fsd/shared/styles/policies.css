@@ -197,24 +197,6 @@
 }
 
 /* --- МОБИЛЬНАЯ ВЕРСИЯ --- */
-.mobile-menu-bar {
-  @apply gx:hidden;
-  @apply gx:sticky;
-  top: 60px;
-  background: #0a0a0a;
-  padding: 10px 20px;
-  border-bottom: 1px solid #333;
-  z-index: 100;
-}
-
-#menu-toggle {
-  background: none;
-  border: 1px solid #444;
-  color: #fff;
-  padding: 8px 15px;
-  border-radius: 8px;
-  @apply gx:cursor-pointer;
-}
 
 html {
   scroll-behavior: smooth;
@@ -246,8 +228,14 @@ p {
 }
 
 a {
-  color: #1a73e8;
+  color: #8ab4f8;
   text-decoration: none;
+}
+
+/* Links in running text are told apart by more than colour (WCAG 1.4.1). */
+:is(p, li) a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 a:hover {
@@ -265,26 +253,10 @@ a:hover {
   padding-left: 8px;
 }
 
-.address-block {
-  margin-left: 0;
-  margin-bottom: 24px;
-}
-
-.address-block p {
-  margin-bottom: 4px;
-}
-
 /* Контейнер секции */
 .legal-section {
   max-width: 800px;
   margin: 0 auto;
-}
-
-.intro-text {
-  font-size: 18px;
-  line-height: 1.6;
-  color: #e8eaed;
-  margin-bottom: 40px;
 }
 
 /* Сетка для блоков "Что ждем / Что даем" */
@@ -432,9 +404,6 @@ a:hover {
 }
 
 @media (max-width: 768px) {
-  .mobile-menu-bar {
-    @apply gx:block;
-  }
 
   .privacy-layout {
     @apply gx:flex-col;
@@ -468,7 +437,9 @@ a:hover {
 
 /* ПРИНУДИТЕЛЬНО ИСПРАВЛЯЕМ БЕЛЫЙ ФОН */
 html,
-body {
+body,
+/* Outranks the workspace theme's light body background. */
+html:root[data-gx-appearance] body {
   background-color: #0a0a0a;
   color: #ffffff;
   margin: 0;
@@ -488,16 +459,6 @@ body {
   }
 
   /* Хедер для кнопки меню */
-  .mobile-legal-header {
-    @apply gx:flex;
-    @apply gx:items-center;
-    padding: 10px 20px;
-    background: #111;
-    border-bottom: 1px solid #333;
-    @apply gx:sticky;
-    top: 60px;
-    z-index: 100;
-  }
 
   .menu-btn {
     background: none;
@@ -587,35 +548,7 @@ body {
     gap: 4px;
   }
 
-  .brand-logo {
-    color: #ffffff;
-    font-size: 20px;
-    font-weight: 700;
-    font-family: "Plus Jakarta Sans", sans-serif;
-  }
-
-  .brand-sub {
-    color: #8ab4f8;
-    font-size: 12px;
-    @apply gx:uppercase;
-    letter-spacing: 0.5px;
-  }
-
   /* Группировка ссылок */
-  .nav-group {
-    @apply gx:flex;
-    @apply gx:flex-col;
-    padding: 8px 0;
-  }
-
-  .group-title {
-    padding: 12px 24px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #70757a;
-    @apply gx:uppercase;
-    letter-spacing: 0.8px;
-  }
 
   .nav-item {
     @apply gx:flex;
@@ -644,19 +577,6 @@ body {
   }
 
   /* Ссылки внутри документа */
-  .anchor-item {
-    @apply gx:block;
-    padding: 10px 24px 10px 58px;
-    color: #9aa0a6;
-    text-decoration: none;
-    font-size: 13.5px;
-    transition: 0.2s;
-  }
-
-  .anchor-item:active {
-    background: #1a1a1a;
-    color: #fff;
-  }
 
   .sidebar-divider {
     height: 1px;
@@ -771,12 +691,6 @@ body {
     font-weight: 600;
   }
 
-  .nav-divider {
-    height: 1px;
-    background: #222;
-    margin: 10px 0;
-  }
-
   /* Ссылки на страницы */
   .nav-page-link {
     font-weight: 600;
@@ -820,8 +734,3 @@ body {
 }
 
 /* Для ПК скрываем мобильный хедер */
-@media (min-width: 769px) {
-  .mobile-legal-header {
-    @apply gx:hidden;
-  }
-}

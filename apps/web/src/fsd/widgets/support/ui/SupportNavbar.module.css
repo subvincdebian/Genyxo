@@ -69,54 +69,9 @@
   position: relative;
 }
 
-.accountButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  max-width: 220px;
-  padding: 0 14px 0 6px;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 999px;
-  background: var(--gx-surface-2);
-  color: var(--gx-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 560;
-  cursor: pointer;
-  transition: background 160ms var(--gx-ease);
-}
-
-.accountButton:hover {
-  background: var(--gx-elevated);
-}
-
-.accountButton:focus-visible,
-.item:focus-visible,
-.panelClose:focus-visible {
+.item:focus-visible {
   outline: 2px solid var(--gx-accent);
   outline-offset: 2px;
-}
-
-.accountButton:disabled {
-  cursor: default;
-}
-
-.accountButton > i {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--gx-hover);
-  color: var(--gx-muted);
-  font-size: 12px;
-}
-
-.accountButton > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .avatar {
@@ -144,26 +99,6 @@
 
 .panel:global(.show) {
   display: block;
-}
-
-.panelClose {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--gx-muted);
-  cursor: pointer;
-}
-
-.panelClose:hover {
-  background: var(--gx-hover);
-  color: var(--gx-text);
 }
 
 .user {
@@ -223,16 +158,6 @@
   font-size: 16px;
   font-weight: 640;
   font-variant-numeric: tabular-nums;
-}
-
-.creditsButton {
-  padding: 7px 12px;
-  border-radius: 10px;
-  background: var(--gx-gradient);
-  color: var(--gx-on-accent);
-  font-size: 13px;
-  font-weight: 620;
-  text-decoration: none;
 }
 
 .menu {
@@ -308,10 +233,6 @@
 
   .link:first-child {
     display: none;
-  }
-
-  .accountButton {
-    max-width: 180px;
   }
 
   .panel {

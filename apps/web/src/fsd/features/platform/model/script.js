@@ -1,8 +1,8 @@
 // Behavior migrated from script.js; resources are owned by the React mount.
 import { io } from "socket.io-client";
 import { receiveRemoteInteractions } from "@/shared/lib/interaction-settings";
-import confetti from "canvas-confetti";
 import { track } from "@/shared/lib/funnel";
+import { openCheckoutPage } from "@/shared/lib/checkout-transition";
 import {
   API_BASE_URL as API_ORIGIN,
   SOCKET_URL as SOCKET_ORIGIN,
@@ -29,7 +29,10 @@ export default function initialize(scope, context) {
       scope.window.location.origin + scope.window.location.pathname;
     scope.window.history.replaceState({}, scope.document.title, cleanUrl);
   }
-  let token = null;
+  // The httpOnly cookie holds the session. Scripts keep only the marker the
+  // API returns for it (not a secret; the API swaps it for the cookie), in
+  // memory: SessionCookieSync may have stored it, else it is restored below.
+  let token = localStorage.getItem("authToken");
   const pendingCodeExchange = authCode
     ? scope
         .fetch(`${API_BASE_URL}/auth/exchange`, {
@@ -58,6 +61,20 @@ export default function initialize(scope, context) {
         })
         .catch(() => null)
     : Promise.resolve(null);
+  // Someone signed in before (their profile is cached) without a stored marker,
+  // e.g. after Google sign-in: ask the API whether the cookie session still holds.
+  const sessionReady = pendingCodeExchange
+    .then(async () => {
+      if (token || !localStorage.getItem("userId")) return;
+      const res = await scope.fetch(`${API_BASE_URL}/auth/session`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!token && typeof data?.access_token === "string") token = data.access_token;
+    })
+    .catch(() => {});
   let currentUserName = localStorage.getItem("userName") || "Username";
   let currentUserEmail = localStorage.getItem("userEmail");
   let currentUserAvatar = localStorage.getItem("userAvatar");
@@ -91,11 +108,6 @@ export default function initialize(scope, context) {
   const closeProfilePanelBtn =
     scope.document.getElementById("closeProfilePanel");
   const creditBalance = scope.document.getElementById("creditBalance");
-
-  // Checkout Elements (НОВІ)
-  const checkoutModal = scope.document.getElementById("checkoutModal");
-  const closeCheckoutBtn = scope.document.getElementById("closeCheckout");
-  const payBtn = scope.document.getElementById("payBtn");
 
   // Search & Nav
   const searchInput = scope.document.querySelector(".search-input");
@@ -139,12 +151,6 @@ export default function initialize(scope, context) {
       alt: "Titan Credits Pack",
     },
   ];
-  if (token && checkoutModal) {
-    const pendingPack = Number(sessionStorage.getItem("pendingAuthPack"));
-    sessionStorage.removeItem("pendingAuthPack");
-    const product = products.find((item) => item.id === pendingPack);
-    if (product) queueMicrotask(() => openCheckout(product));
-  }
   const SVG_ICONS = {
     check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
     bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
@@ -174,8 +180,11 @@ export default function initialize(scope, context) {
         `Your balance in menu: ${formattedAmount} credits.`,
       );
     }
-    localStorage.setItem("userCredits", numericAmount);
-    scope.document.dispatchEvent(new Event("genyxo:credits"));
+    // A guest screen shows 0 but must never overwrite a signed-in balance.
+    if (localStorage.getItem("authToken")) {
+      localStorage.setItem("userCredits", numericAmount);
+      scope.document.dispatchEvent(new Event("genyxo:credits"));
+    }
   }
   function updateUIState(isLoggedIn, userData = null) {
     const userName = userData?.name || userData?.email || "User";
@@ -202,12 +211,7 @@ export default function initialize(scope, context) {
           img.alt = `User Avatar ${userName}`;
         });
       }
-      if (userData.credits !== undefined && menuCredits) {
-        const formattedCredits = parseFloat(userData.credits).toLocaleString();
-        if (menuCredits.textContent !== formattedCredits) {
-          menuCredits.textContent = formattedCredits;
-        }
-      }
+      if (userData.credits !== undefined) updateBalanceUI(userData.credits);
       if (loginBtn) {
         loginBtn.classList.remove("login-btn");
         loginBtn.classList.add("profile-toggle-btn");
@@ -611,88 +615,33 @@ export default function initialize(scope, context) {
       console.error("Error loading profile:", e);
     }
   }
+  // NOWPayments now returns to /checkout; invoices created before that still
+  // come back to /#success or /#cancel, so hand them to the checkout page.
   function checkPaymentStatus() {
-    if (scope.window.location.hash === "#success") {
-      history.pushState(
-        "",
-        scope.document.title,
-        scope.window.location.pathname + scope.window.location.search,
+    const hash = scope.window.location.hash;
+    if (hash === "#success" || hash === "#cancel") {
+      scope.window.location.replace(
+        `/checkout?status=${hash === "#success" ? "success" : "cancel"}`,
       );
-      const msg =
-        scope.window.i18n?.translations?.toasts?.payment_success ||
-        "Payment successful!";
-      showToast(msg, "Payment successful! Credits added.", "success");
-      var duration = 3 * 1000;
-      var animationEnd = Date.now() + duration;
-      var defaults = {
-        startVelocity: 30,
-        spread: 360,
-        ticks: 60,
-        zIndex: 0,
-      };
-      function randomInOut(min, max) {
-        return Math.random() * (max - min) + min;
-      }
-      var interval = scope.setInterval(function () {
-        var timeLeft = animationEnd - Date.now();
-        if (timeLeft <= 0) {
-          return clearInterval(interval);
-        }
-        var particleCount = 50 * (timeLeft / duration);
-        confetti(
-          Object.assign({}, defaults, {
-            particleCount,
-            origin: {
-              x: randomInOut(0.1, 0.3),
-              y: Math.random() - 0.2,
-            },
-          }),
-        );
-        confetti(
-          Object.assign({}, defaults, {
-            particleCount,
-            origin: {
-              x: randomInOut(0.7, 0.9),
-              y: Math.random() - 0.2,
-            },
-          }),
-        );
-      }, 250);
-    } else if (scope.window.location.hash === "#cancel") {
-      history.pushState(
-        "",
-        scope.document.title,
-        scope.window.location.pathname + scope.window.location.search,
-      );
-      const msg =
-        scope.window.i18n?.translations?.toasts?.payment_cancel ||
-        "Payment cancelled.";
-      showToast(msg, "Payment cancelled.", "error");
     }
   }
-  function openCheckout(product) {
+  let checkoutOpening = false;
+  function openCheckout(product, from) {
+    if (!product || checkoutOpening) return;
+    const pack =
+      product.id ?? products.find((item) => item.image === product.image)?.id;
+    if (!pack) return;
     currentProduct = product;
-    const productTrans = scope.window.AppI18n?.translations?.products_data?.[
-      product.id
-    ]
-      ? scope.window.AppI18n.translations.products_data[product.id]
-      : {
-          name: "AI Pack",
-          credits_label: "Credits",
-        };
-    scope.document.getElementById("checkoutImg").src = product.image;
-    scope.document.getElementById("checkoutImg").alt = productTrans.name;
-    scope.document.getElementById("checkoutName").textContent =
-      productTrans.name;
-    scope.document.getElementById("checkoutCredits").textContent = (
-      productTrans.credits_label ||
-      productTrans.credits ||
-      ""
-    ).replace(/\D/g, "");
-    scope.document.getElementById("checkoutPrice").textContent = product.price;
-    scope.document.getElementById("checkoutTotal").textContent = product.price;
-    checkoutModal.style.display = "flex";
-    scope.document.body.style.overflow = "hidden";
+    checkoutOpening = true;
+    scope.setTimeout(() => {
+      checkoutOpening = false;
+    }, 1500);
+    const origin =
+      from ||
+      (scope.document.activeElement !== scope.document.body
+        ? scope.document.activeElement
+        : null);
+    openCheckoutPage(pack, origin);
   }
   function showLoginForm() {
     signupForm.style.display = "none";
@@ -712,61 +661,7 @@ export default function initialize(scope, context) {
     loginForm.style.display = "none";
     signupForm.style.display = "block";
   }
-  function isSafePaymentRedirectUrl(rawUrl) {
-    try {
-      const parsed = new URL(String(rawUrl));
-      if (parsed.protocol === "https:") return true;
-      if (
-        parsed.protocol === "http:" &&
-        (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
-      ) {
-        return true;
-      }
-      return false;
-    } catch {
-      return false;
-    }
-  }
-  async function processPayment() {
-    if (!token) {
-      if (currentProduct) sessionStorage.setItem("pendingAuthPack", String(currentProduct.id));
-      checkoutModal.style.display = "none";
-      openLoginModal();
-      return;
-    }
-    if (!currentProduct) return;
-    payBtn.classList.add("loading");
-    payBtn.disabled = true;
-    try {
-      const response = await scope.fetch(`${API_BASE_URL}/payment/buy`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          packId: currentProduct.id,
-          method: payBtn.dataset.method === "card" ? "card" : "crypto",
-        }),
-      });
-      const data = await response.json();
-      if (response.ok && data.url && isSafePaymentRedirectUrl(data.url)) {
-        scope.window.location.href = data.url;
-      } else {
-        showToast(
-          `Error: ${data.message || "Failed to create payment"}`,
-          "error",
-        );
-        payBtn.classList.remove("loading");
-        payBtn.disabled = false;
-      }
-    } catch (error) {
-      console.error(error);
-      showToast("Connection error. Please try again.", "error");
-      payBtn.classList.remove("loading");
-      payBtn.disabled = false;
-    }
-  }
+
   function getSvgIllustration(id) {
     const illustrations = {
       1: `
@@ -948,7 +843,7 @@ export default function initialize(scope, context) {
       if (isNaN(productId)) return;
       const product = products.find((p) => p.id === productId);
       if (product && typeof openCheckout === "function") {
-        openCheckout(product);
+        openCheckout(product, btnElement);
       }
     });
   }
@@ -999,33 +894,7 @@ export default function initialize(scope, context) {
     productsGrid.innerHTML = scope.sanitizeHtml("");
     productsGrid.appendChild(fragment);
   }
-  function updateUserUI(user) {
-    if (navUsername) navUsername.textContent = user.name || user.email;
-    if (user.avatar) {
-      if (navIcon) navIcon.style.display = "none";
-      if (navAvatar) {
-        navAvatar.style.display = "block";
-        navAvatar.src = user.avatar;
-        navAvatar.alt = "User Avatar";
-      }
-      dropdownAvatars.forEach((img) => {
-        img.src = user.avatar;
-        img.alt = "User Avatar";
-      });
-    } else {
-      dropdownAvatars.forEach((img) => {
-        img.src =
-          "https://api.dicebear.com/7.x/avataaars/svg?seed=" +
-          (user.name || "User");
-        img.alt = "Default User Avatar";
-      });
-    }
-    if (menuName) menuName.textContent = user.name || "User";
-    if (menuEmail) menuEmail.textContent = user.email;
-    if (menuCredits)
-      menuCredits.textContent = (user.credits || 0).toLocaleString();
-    scope.document.dispatchEvent(new Event("genyxo:session"));
-  }
+
   async function handleLoginSubmit(e) {
     e.preventDefault();
     stopPolling();
@@ -1112,14 +981,7 @@ export default function initialize(scope, context) {
       button.disabled = false;
     }
   }
-  function handleLoginButtonClick(e) {
-    e.stopPropagation();
-    if (token) {
-      profilePanel?.classList.toggle("show");
-    } else {
-      openLoginModal();
-    }
-  }
+
   function updateLoginButton(name, token) {
     const navUsername = scope.document.getElementById("navUsername");
     const navIcon = scope.document.getElementById("navIcon");
@@ -1186,7 +1048,7 @@ export default function initialize(scope, context) {
           e.target.closest(".buy-btn").getAttribute("data-id"),
         );
         const product = products.find((p) => p.id === productId);
-        openCheckout(product);
+        openCheckout(product, e.target.closest(".buy-btn"));
       });
     });
   }
@@ -1266,14 +1128,6 @@ export default function initialize(scope, context) {
     if (dropdownLogoutBtn) {
       scope.listen(dropdownLogoutBtn, "click", handleLogout);
     }
-    if (closeCheckoutBtn) {
-      scope.listen(closeCheckoutBtn, "click", () => {
-        checkoutModal.style.display = "none";
-        scope.document.body.style.overflow = "auto";
-        payBtn.classList.remove("loading");
-        payBtn.disabled = false;
-      });
-    }
     const loginForm = scope.document.getElementById("loginForm");
     if (loginForm) {
       scope.listen(loginForm, "submit", handleLoginSubmit);
@@ -1312,10 +1166,6 @@ export default function initialize(scope, context) {
         profilePanel?.classList.contains("show")
       ) {
         profilePanel.classList.remove("show");
-      }
-      if (e.target === checkoutModal) {
-        checkoutModal.style.display = "none";
-        scope.document.body.style.overflow = "auto";
       }
     });
   }
@@ -1392,23 +1242,7 @@ export default function initialize(scope, context) {
       }
     });
   }
-  function requestPayout() {
-    const affBalance = parseFloat(
-      scope.document.getElementById("affiliateBalance").innerText,
-    );
-    if (!affBalance) return;
-    if (affBalance < 10) {
-      showToast("Minimum withdrawal amount is $10.00", "error");
-      return;
-    }
-    if (
-      confirm(
-        `Request payout of $${affBalance}? Support will contact you via email.`,
-      )
-    ) {
-      showToast("Request sent! Support will contact you shortly.", "success");
-    }
-  }
+
 
   /* async function loadTransactionHistory(page = 1) {
     const tbody = document.getElementById('transactions-body');
@@ -1512,35 +1346,7 @@ export default function initialize(scope, context) {
     }
     container.innerHTML = scope.sanitizeHtml(html);
   }
-  async function purchasePack(packId) {
-    const btn = event.target;
-    btn.disabled = true;
-    btn.innerHTML = scope.sanitizeHtml(
-      '<i class="fas fa-spinner fa-spin"></i> Processing...',
-    );
-    try {
-      const res = await scope.fetch(`${API_BASE_URL}/payment/buy`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          packId,
-        }),
-      });
-      const result = await res.json();
-      if (result.url && isSafePaymentRedirectUrl(result.url)) {
-        scope.window.location.href = result.url;
-      } else {
-        showToast("Something went wrong", "error");
-      }
-    } catch (err) {
-      btn.disabled = false;
-      btn.innerText = "Get Credits";
-      showToast("Payment initialization failed", "error");
-    }
-  }
+
   const CONFIG = {
     POLLING_INTERVAL: 60000,
     ANIMATION_THRESHOLD: 0.1,
@@ -1657,7 +1463,7 @@ export default function initialize(scope, context) {
 
   // --- INITIALIZATION ---
   async function init() {
-    await pendingCodeExchange;
+    await sessionReady;
     currentUserName = localStorage.getItem("userName") || "User";
     currentUserAvatar = localStorage.getItem("userAvatar");
     currentUserEmail = localStorage.getItem("userEmail");
@@ -2365,6 +2171,11 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => refCode,
   });
+  // Settles once the session is known: the controllers wait for it before reading the token.
+  Object.defineProperty(context, "sessionReady", {
+    configurable: true,
+    get: () => sessionReady,
+  });
   Object.defineProperty(context, "token", {
     configurable: true,
     get: () => token,
@@ -2488,18 +2299,6 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => creditBalance,
   });
-  Object.defineProperty(context, "checkoutModal", {
-    configurable: true,
-    get: () => checkoutModal,
-  });
-  Object.defineProperty(context, "closeCheckoutBtn", {
-    configurable: true,
-    get: () => closeCheckoutBtn,
-  });
-  Object.defineProperty(context, "payBtn", {
-    configurable: true,
-    get: () => payBtn,
-  });
   Object.defineProperty(context, "searchInput", {
     configurable: true,
     get: () => searchInput,
@@ -2592,10 +2391,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => showSignupForm,
   });
-  Object.defineProperty(context, "processPayment", {
-    configurable: true,
-    get: () => processPayment,
-  });
+
   Object.defineProperty(context, "getSvgIllustration", {
     configurable: true,
     get: () => getSvgIllustration,
@@ -2608,10 +2404,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => loadProducts,
   });
-  Object.defineProperty(context, "updateUserUI", {
-    configurable: true,
-    get: () => updateUserUI,
-  });
+
   Object.defineProperty(context, "handleLoginSubmit", {
     configurable: true,
     get: () => handleLoginSubmit,
@@ -2620,10 +2413,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => handleSignupSubmit,
   });
-  Object.defineProperty(context, "handleLoginButtonClick", {
-    configurable: true,
-    get: () => handleLoginButtonClick,
-  });
+
   Object.defineProperty(context, "updateLoginButton", {
     configurable: true,
     get: () => updateLoginButton,
@@ -2664,10 +2454,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => copyAffBtn,
   });
-  Object.defineProperty(context, "requestPayout", {
-    configurable: true,
-    get: () => requestPayout,
-  });
+
   Object.defineProperty(context, "loadTransactionHistory", {
     configurable: true,
     get: () => loadTransactionHistory,
@@ -2676,10 +2463,7 @@ export default function initialize(scope, context) {
     configurable: true,
     get: () => renderPagination,
   });
-  Object.defineProperty(context, "purchasePack", {
-    configurable: true,
-    get: () => purchasePack,
-  });
+
   Object.defineProperty(context, "CONFIG", {
     configurable: true,
     get: () => CONFIG,
@@ -2761,14 +2545,14 @@ export default function initialize(scope, context) {
   scope.expose("openLoginModal", openLoginModal);
   scope.expose("closeLoginModal", closeLoginModal);
   scope.expose("showSignupForm", showSignupForm);
-  scope.expose("processPayment", processPayment);
+
   scope.expose("getSvgIllustration", getSvgIllustration);
   scope.expose("initProductsEventListeners", initProductsEventListeners);
   scope.expose("loadProducts", loadProducts);
-  scope.expose("updateUserUI", updateUserUI);
+
   scope.expose("handleLoginSubmit", handleLoginSubmit);
   scope.expose("handleSignupSubmit", handleSignupSubmit);
-  scope.expose("handleLoginButtonClick", handleLoginButtonClick);
+
   scope.expose("updateLoginButton", updateLoginButton);
   scope.expose("handleSearch", handleSearch);
   scope.expose("toggleProfilePanel", toggleProfilePanel);
@@ -2777,10 +2561,10 @@ export default function initialize(scope, context) {
   scope.expose("setupEventListeners", setupEventListeners);
   scope.expose("setupNavigation", setupNavigation);
   scope.expose("setupBurgerMenu", setupBurgerMenu);
-  scope.expose("requestPayout", requestPayout);
+
   scope.expose("loadTransactionHistory", loadTransactionHistory);
   scope.expose("renderPagination", renderPagination);
-  scope.expose("purchasePack", purchasePack);
+
   scope.expose("initScrollAnimations", initScrollAnimations);
   scope.expose("handleBillingUpdate", handleBillingUpdate);
   scope.expose("setupTabs", setupTabs);

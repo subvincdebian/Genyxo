@@ -8,7 +8,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import Stripe from "stripe";
 import { BillingProfile } from "./billing-profile.entity";
 import { BillingProfileDto } from "./billing.dto";
@@ -26,12 +26,15 @@ import {
   TransactionType,
 } from "../transactions/transaction.entity";
 import { User } from "../users/user.entity";
-import { PACKS } from "../payment/payment.service";
+import { PACKS } from "../payment/packs";
 import { AuditService } from "../audit/audit.service";
+import { Invoice } from "../invoices/invoice.entity";
 
 export type BillingDetails = {
   invoiceEmail: string;
   fullName: string;
+  /** Legal name when buying for a company; printed as the invoice buyer. */
+  companyName?: string;
   country: string;
   line1: string;
   line2: string;
@@ -58,6 +61,8 @@ export class BillingService {
     private readonly transactions: Repository<Transaction>,
     @InjectRepository(User)
     private readonly users: Repository<User>,
+    @InjectRepository(Invoice)
+    private readonly invoices: Repository<Invoice>,
     @Optional() private readonly audit?: AuditService,
   ) {
     const secret = process.env.STRIPE_SECRET_KEY?.trim();
@@ -88,6 +93,7 @@ export class BillingService {
     const value: BillingDetails = {
       invoiceEmail: clean(input.invoiceEmail).toLowerCase(),
       fullName: clean(input.fullName),
+      companyName: clean(input.companyName),
       country: clean(input.country).toUpperCase(),
       line1: clean(input.line1),
       line2: clean(input.line2),
@@ -106,6 +112,11 @@ export class BillingService {
       fail("invoiceEmail", "Enter a valid email address.");
     if (value.fullName.length < 2 || !/\p{L}/u.test(value.fullName))
       fail("fullName", "Enter your full name.");
+    if (
+      value.companyName &&
+      (value.companyName.length < 2 || !/[\p{L}\p{N}]/u.test(value.companyName))
+    )
+      fail("companyName", "Enter the company's legal name.");
     if (!COUNTRY_CODES.includes(value.country))
       fail("country", "Choose a country or region.");
     if (value.line1.length < 3) fail("line1", "Enter a street address.");
@@ -169,6 +180,15 @@ export class BillingService {
       order: { createdAt: "DESC", id: "DESC" },
       take: 50,
     });
+    const issued = rows.length
+      ? await this.invoices.find({
+          where: { transactionId: In(rows.map((row) => row.id)) },
+          select: ["transactionId", "number"],
+        })
+      : [];
+    const invoiceOf = new Map(
+      issued.map((invoice) => [invoice.transactionId, invoice.number]),
+    );
     const items = rows
       .filter((row) => row.packId && PACKS[row.packId])
       .map((row) => ({
@@ -192,6 +212,8 @@ export class BillingService {
             ? "card"
             : "crypto",
         reference: `GX-${String(row.id).padStart(6, "0")}`,
+        /** Paid purchases always have an invoice; older ones get it on first download. */
+        invoiceNumber: invoiceOf.get(row.id) ?? null,
         createdAt: row.createdAt,
       }));
     return { items, hasPaid: items.some((item) => item.status === "paid") };

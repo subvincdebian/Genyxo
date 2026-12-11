@@ -25,6 +25,11 @@ import {
 import { ChatService } from "../chat.service";
 import { MapsService } from "../maps/maps.service";
 import { runMapsTool } from "../maps/maps-tools";
+import {
+  isWeatherTool,
+  runWeatherTool,
+  usualUnits,
+} from "../weather/weather-tools";
 
 @ApiTags("Chat voice")
 @ApiBearerAuth()
@@ -86,7 +91,13 @@ export class VoiceController {
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   @HttpCode(200)
   @Post("maps-tool")
-  mapsTool(@Body() body: LiveMapsToolDto) {
+  mapsTool(@Body() body: LiveMapsToolDto, @Request() req) {
+    if (isWeatherTool(body.name))
+      return runWeatherTool(this.maps, body.args || {}, {
+        origin: body.location,
+        language: body.language,
+        units: usualUnits(countryFromHeaders(req.headers || {})),
+      });
     return runMapsTool(this.maps, body.name, body.args, {
       origin: body.location,
       language: body.language,

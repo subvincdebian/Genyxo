@@ -41,6 +41,12 @@ export function PoliciesLegalNavWrapper({
           </button>
         </a>
         {"\n            "}
+        <a href="/policies/refund-policy">
+          <button disabled={!ready} className="tab-link">
+            {"Refund Policy"}
+          </button>
+        </a>
+        {"\n            "}
         <a href="/policies/faq.html">
           <button
             disabled={!ready}

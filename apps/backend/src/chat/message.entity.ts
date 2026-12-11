@@ -25,6 +25,24 @@ export interface MessageMeta {
   factCheck?: import("./fact-check/fact-check.types").FactCheckResult;
   /** Agent mode's plan as it stood when the reply finished. */
   plan?: import("./agent/agent-tools").PlanStep[];
+  /** How the model reached the answer: timed steps and its own reasoning summary. */
+  reasoning?: MessageReasoning;
+  /** The answer rewritten in plain language (Reading mode), made once on request. */
+  simplified?: { markdown: string; model: string; at: string };
+  /** What the user will likely send next, offered in the composer (1–3). */
+  next?: string[];
+  /** Earlier versions of the answer, newest last, from in-place rewrites (for Undo). */
+  revisions?: { content: string; instruction: string; at: string }[];
+}
+
+export interface MessageReasoning {
+  /** Steps in order, each with milliseconds since the turn started. */
+  steps: { title: string; ms: number }[];
+  /** The model's own summary of its thinking, when the provider shares one. */
+  thoughts?: string;
+  /** Milliseconds until the first word of the answer. */
+  firstTokenMs?: number;
+  totalMs: number;
 }
 
 @Entity("messages")

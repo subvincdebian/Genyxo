@@ -154,6 +154,17 @@ export function PoliciesFooter({}: {
             <li>
               <Localized
                 as="a"
+                translationKey="footer.refunds"
+                href="/policies/refund-policy"
+                data-i18n="footer.refunds"
+              >
+                {"Refund Policy"}
+              </Localized>
+            </li>
+            {"\n                    "}
+            <li>
+              <Localized
+                as="a"
                 translationKey="footer.faq"
                 href="#"
                 id="openFaqBtn"
@@ -180,25 +191,25 @@ export function PoliciesFooter({}: {
           <ul className="footer-links">
             {"\n                    "}
             <li>
-              <a href="/" aria-label="Home Page">
+              <a href="/">
                 {"Home"}
               </a>
             </li>
             {"\n                    "}
             <li>
-              <a href="/#products" aria-label="Product Section">
+              <a href="/#products">
                 {"All Products"}
               </a>
             </li>
             {"\n                    "}
             <li>
-              <a href="/chat" aria-label="Chat Page">
+              <a href="/chat">
                 {"Chat With AI"}
               </a>
             </li>
             {"\n                    "}
             <li>
-              <a href="mailto:info@genyxo.com" aria-label="Contact Us">
+              <a href="mailto:info@genyxo.com">
                 {"Contacts"}
               </a>
             </li>

@@ -477,6 +477,12 @@ export function HomeWorkspaceDemo() {
     element.addEventListener("gxdemo:step", onStep);
     // Lets chapter buttons wait until the lazily mounted preview listens.
     element.dataset.gxdReady = "1";
+    // A chapter tapped before the preview mounted plays now.
+    const pending = element.dataset.gxdPending;
+    if (pending) {
+      delete element.dataset.gxdPending;
+      element.dispatchEvent(new CustomEvent("gxdemo:step", { detail: pending }));
+    }
     return () => { element.removeEventListener("gxdemo:step", onStep); delete element.dataset.gxdReady; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

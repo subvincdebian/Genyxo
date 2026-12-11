@@ -14,13 +14,14 @@ import {
   InternalServerErrorException,
   Headers,
   Query,
+  ParseIntPipe,
   Res,
   Optional,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { ConfigService } from "@nestjs/config";
 import { AuthGuard } from "@nestjs/passport";
-import { SkipThrottle } from "@nestjs/throttler";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { TransactionType } from "../transactions/transaction.entity";
 import { UsersService } from "../users/users.service";
 import { ChatService } from "./chat.service";
@@ -30,6 +31,8 @@ import { SendMessageDto } from "./dto/send-message.dto";
 import {
   RecallDto,
   FactCheckDto,
+  RunSnippetDto,
+  ReviseAnswerDto,
   RoutePreviewDto,
   StreamMessageDto,
 } from "./dto/stream-message.dto";
@@ -106,6 +109,48 @@ export class ChatController {
   }
 
   @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Run a code block from an answer in the sandbox" })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("run")
+  runSnippet(@Body() dto: RunSnippetDto) {
+    return this.chatService.runSnippet(dto.code);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({
+    summary: "Rewrite an answer in plain language (Reading mode)",
+  })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("messages/:id/simplify")
+  simplify(@Param("id") id: number, @Request() req) {
+    return this.chatService.simplifyMessage(req.user.id, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Rewrite the selected part of an answer in place" })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("messages/:id/revise")
+  revise(
+    @Param("id") id: number,
+    @Body() dto: ReviseAnswerDto,
+    @Request() req,
+  ) {
+    return this.chatService.reviseMessage(
+      req.user.id,
+      Number(id),
+      dto.selection,
+      dto.instruction,
+    );
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Undo the last in-place rewrite of an answer" })
+  @Post("messages/:id/revise/undo")
+  undoRevision(@Param("id") id: number, @Request() req) {
+    return this.chatService.undoRevision(req.user.id, Number(id));
+  }
+
+  @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Fact-check an answer with a second model" })
   @Post("messages/:id/fact-check")
   async factCheck(
@@ -133,10 +178,32 @@ export class ChatController {
     return this.chatService.getUserConversations(req.user.id);
   }
 
+  /**
+   * Messages of a chat, oldest first. Without `before` it returns the latest
+   * page; `before=<message id>` returns the page just above it, so a client
+   * can load a long chat backwards as the reader scrolls up. The X-Has-More
+   * header says whether anything older is left.
+   */
   @UseGuards(AuthGuard("jwt"))
   @Get("history/:id")
-  async getChatHistory(@Param("id") id: number, @Request() req) {
-    return this.chatService.getConversationMessages(req.user.id, id);
+  async getChatHistory(
+    @Param("id", ParseIntPipe) id: number,
+    @Request() req,
+    @Query("before") before?: string,
+    @Query("limit") limit?: string,
+    @Res({ passthrough: true }) reply?: FastifyReply,
+  ) {
+    const page = await this.chatService.getConversationMessages(
+      req.user.id,
+      id,
+      {
+        before: Number(before) || undefined,
+        limit: Number(limit) || undefined,
+      },
+    );
+    // Whether older messages exist above this page.
+    reply?.header("X-Has-More", page.hasMore ? "1" : "0");
+    return page.messages;
   }
 
   @UseGuards(AuthGuard("jwt"))
