@@ -6,7 +6,7 @@
   "description": "Genyxo monorepo orchestration and shared development tooling",
   "packageManager": "pnpm@10.5.2",
   "engines": {
-    "node": ">=22.22.1",
+    "node": "24.x",
     "pnpm": ">=10.0.0"
   },
   "scripts": {
