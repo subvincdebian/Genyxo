@@ -1,5 +1,5 @@
 # Genyxo code sandbox: Python for data analysis, charts and files.
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 # DejaVu covers Cyrillic and other scripts in exported PDFs; bubblewrap isolates user code in PID/net/mount/user namespaces.
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core bubblewrap tini && rm -rf /var/lib/apt/lists/*
