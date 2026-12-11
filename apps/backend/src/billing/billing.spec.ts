@@ -86,7 +86,13 @@ describe("billing", () => {
       city: "Kyiv",
     });
     expect(() => open(saved.payload, "billing-profile:8")).toThrow();
-    const tampered = saved.payload.slice(0, -2) + "AA";
+    // Flip a real byte of the ciphertext (editing the last base64 characters
+    // can touch only padding bits and leave the bytes as they were).
+    const parts = saved.payload.split(".");
+    const body = Buffer.from(parts[parts.length - 1], "base64url");
+    body[0] ^= 0xff;
+    parts[parts.length - 1] = body.toString("base64url");
+    const tampered = parts.join(".");
     expect(() => open(tampered, "billing-profile:7")).toThrow();
   });
 
