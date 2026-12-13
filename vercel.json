@@ -9,10 +9,7 @@
       "entrypoint": "src/main.ts",
       "outputDirectory": ".",
       "functions": {
-        "src/main.ts": {
-          "maxDuration": 300,
-          "includeFiles": "{node_modules,../../node_modules}/{@nestjs/typeorm,typeorm,mysql2}/**"
-        }
+        "src/main.ts": { "maxDuration": 300 }
       }
     },
     "web": {
