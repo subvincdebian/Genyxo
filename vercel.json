@@ -6,10 +6,13 @@
       "root": "apps/backend",
       "framework": "nestjs",
       "buildCommand": "npm run build && npm run db:migrate:vercel",
-      "entrypoint": "dist/main.js",
+      "entrypoint": "src/main.ts",
       "outputDirectory": ".",
       "functions": {
-        "dist/main.js": { "maxDuration": 300 }
+        "src/main.ts": {
+          "maxDuration": 300,
+          "includeFiles": "{node_modules,../../node_modules}/{@nestjs/typeorm,typeorm,mysql2}/**"
+        }
       }
     },
     "web": {

@@ -1,5 +1,8 @@
 import "./tracer";
 import "ioredis";
+import "@nestjs/typeorm";
+import "typeorm";
+import "mysql2";
 process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "64";
 
 import * as dns from "dns";
