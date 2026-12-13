@@ -445,3 +445,9 @@
 .workspace-shell .input-form .textarea-wrapper:has(textarea:placeholder-shown) .composer-scrollbar { display: none; }
 /* Model families that are not offered yet: shown, quiet, not selectable. */
 .workspace-chat-app .model-option-price { flex: none; margin-left: auto; padding: 3px 7px; border: 1px solid var(--gx-border-strong); border-radius: 999px; color: var(--gx-muted); font: 600 10.5px/1 var(--gx-font); font-variant-numeric: tabular-nums; }
+
+/* Universal accessible keyboard focus ring across workspace, menus, and dialogs. */
+:is(.workspace-shell, .ws-menu, .ws-dialog) :is(a, button, input, textarea, select, [role="menuitem"], [role="option"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--gx-accent, #2dd4bf) !important;
+  outline-offset: 2px;
+}

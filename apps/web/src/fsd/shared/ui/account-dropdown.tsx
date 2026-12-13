@@ -31,19 +31,23 @@ export function AccountDropdown({
 }: Props) {
   const { t, lang } = useLanguage();
   const first = useRef<HTMLAnchorElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
       first.current?.focus({ preventScroll: true }),
     );
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", escape);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("keydown", escape);
     };
-  }, [onClose]);
+  }, []);
   const navigate = (
     event: React.MouseEvent<HTMLAnchorElement>,
     url: string,

@@ -168,7 +168,19 @@ export function WorkspaceMenu({ children, onClose, anchor, trigger, positionTarg
       const index = items.indexOf(document.activeElement as HTMLElement);
       items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
     }
-    if (event.key === "Tab") onClose();
+    if (event.key === "Tab") {
+      const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],[role="menuitem"],input:not(:disabled)') || []).filter((item) => !item.hidden);
+      if (items.length > 0) {
+        event.preventDefault();
+        const index = items.indexOf(document.activeElement as HTMLElement);
+        const next = event.shiftKey
+          ? (index <= 0 ? items.length - 1 : index - 1)
+          : (index === -1 || index >= items.length - 1 ? 0 : index + 1);
+        items[next]?.focus();
+      } else {
+        onClose();
+      }
+    }
   }}>{children}</div>, document.querySelector("dialog[open]") || document.body);
 }
 

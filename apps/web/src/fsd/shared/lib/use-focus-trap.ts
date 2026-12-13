@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -31,6 +31,11 @@ export function useFocusTrap(
   isOpen: boolean,
   onClose?: () => void
 ): void {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -40,20 +45,23 @@ export function useFocusTrap(
     const container = ref.current;
     if (container) {
       const focusables = getFocusableElements(container);
-      const target = focusables[0] ?? container;
-      if (target === container && !container.hasAttribute('tabindex')) {
+      const preferred =
+        container.querySelector<HTMLElement>(
+          '[autofocus], input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])'
+        ) ?? focusables[0] ?? container;
+      if (preferred === container && !container.hasAttribute('tabindex')) {
         container.setAttribute('tabindex', '-1');
       }
       if (!container.contains(document.activeElement)) {
-        target.focus({ preventScroll: true });
+        preferred.focus({ preventScroll: true });
       }
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (onClose) {
+        if (onCloseRef.current) {
           event.stopPropagation();
-          onClose();
+          onCloseRef.current();
         }
         return;
       }
@@ -94,5 +102,5 @@ export function useFocusTrap(
         previouslyFocused.focus({ preventScroll: true });
       }
     };
-  }, [ref, isOpen, onClose]);
+  }, [ref, isOpen]);
 }
