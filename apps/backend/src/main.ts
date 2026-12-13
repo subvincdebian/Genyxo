@@ -1,4 +1,5 @@
 import "./tracer";
+import "ioredis";
 process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "64";
 
 import * as dns from "dns";
