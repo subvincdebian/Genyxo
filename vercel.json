@@ -6,10 +6,10 @@
       "root": "apps/backend",
       "framework": "nestjs",
       "buildCommand": "npm run build && npm run db:migrate:vercel",
-      "entrypoint": "src/main.ts",
+      "entrypoint": "dist/main.js",
       "outputDirectory": ".",
       "functions": {
-        "src/main.ts": { "maxDuration": 300 }
+        "dist/main.js": { "maxDuration": 300 }
       }
     },
     "web": {
