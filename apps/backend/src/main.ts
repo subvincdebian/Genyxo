@@ -3,6 +3,7 @@ import "./tracer";
 // runtime dependencies in the serverless bundle.
 import "reflect-metadata";
 import "rxjs";
+import "@fastify/middie";
 import "ioredis";
 import "@nestjs/typeorm";
 import "typeorm";

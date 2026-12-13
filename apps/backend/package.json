@@ -40,6 +40,7 @@
     "@fal-ai/client": "^1.8.4",
     "@fastify/compress": "^9.2.0",
     "@fastify/helmet": "^13.1.1",
+    "@fastify/middie": "9.0.3",
     "@fastify/static": "^10.1.5",
     "@genyxo/contracts": "workspace:*",
     "@genyxo/db": "workspace:*",
