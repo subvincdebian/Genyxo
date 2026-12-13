@@ -1312,7 +1312,10 @@ export class ChatService {
       order: { id: "DESC" },
     });
     if (!previousUser) throw new NotFoundException("Question not found");
-    const deducted = await this.usersService.deductCredits(userId, config.cost);
+    const deducted =
+      config.cost > 0
+        ? await this.usersService.deductCredits(userId, config.cost)
+        : true;
     if (!deducted) throw new BadRequestException("Not enough credits");
     try {
       const conversation = await this.getOrCreateConversation(

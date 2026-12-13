@@ -410,7 +410,7 @@ export class ScheduledService {
       claimed = true;
 
       const cost = this.pricing.getModelConfig(data.model)?.cost ?? 0;
-      if (!(await this.users.deductCredits(row.userId, cost)))
+      if (cost > 0 && !(await this.users.deductCredits(row.userId, cost)))
         throw new Error("Not enough credits");
       let conversationId = data.conversationId;
       const exists =

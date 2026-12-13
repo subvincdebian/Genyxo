@@ -344,7 +344,8 @@ export class ChatController {
     }
 
     const cost = modelConfig.cost;
-    const isDeducted = await this.usersService.deductCredits(userId, cost);
+    const isDeducted =
+      cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
     if (!isDeducted) {
       await this.workspaceService?.failRequest(userId, clientRequestId);
       throw new ForbiddenException("Not enough credits");
@@ -416,7 +417,8 @@ export class ChatController {
       : null;
     if (claimed?.replay) return claimed.replay;
 
-    const isDeducted = await this.usersService.deductCredits(userId, cost);
+    const isDeducted =
+      cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
     if (!isDeducted) {
       await this.workspaceService?.failRequest(userId, clientRequestId);
       throw new ForbiddenException(`Not enough credits.`);

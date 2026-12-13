@@ -37,6 +37,7 @@ import { ProjectGlyph, ProjectIconPicker } from "@/shared/ui/project-icons";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { isChatPath } from "@/shared/lib/chat-url";
 import { useVirtualList } from "@/shared/lib/use-virtual-list";
+import { conversationKey, useConversationStore } from "@/features/conversation/model/conversation-store";
 import { groupSidebarConversations } from "../model/sidebar-groups";
 import { sidebarCopy } from "../model/sidebar-copy";
 import "./WorkspaceSidebar.css";
@@ -601,6 +602,9 @@ export function WorkspaceSidebar({
   }
   function newChat(projectId?: number) {
     closeMenu();
+    const convStore = useConversationStore.getState();
+    convStore.setActiveConversationId(null);
+    convStore.setMessages(conversationKey(null), []);
     workspace.startNewChat(projectId);
     if (!isChatPath(pathname)) router.push("/chat");
     onCloseMobile();
