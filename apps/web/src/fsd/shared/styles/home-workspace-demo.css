@@ -75,7 +75,7 @@
 .gxd-row:hover { background: var(--d-hover); color: var(--d-text); }
 .gxd-row.is-active { background: var(--d-active); color: var(--d-text); }
 .gxd-row-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gxd-row.is-busy .gxd-row-title { background: linear-gradient(90deg, var(--d-text-2) 0 35%, #fff 50%, var(--d-text-2) 65% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gxd-shimmer 1.6s linear infinite; }
+.gxd-row.is-busy .gxd-row-title { background: linear-gradient(90deg, var(--d-text-2) 0 35%, #fff 50%, var(--d-text-2) 65% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: var(--d-text-2); -webkit-text-fill-color: transparent; animation: gxd-shimmer 1.6s linear infinite; }
 .gxd-row-more { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--d-muted); opacity: 0; transform: translateX(4px); transition: opacity 140ms, transform 180ms var(--d-ease); }
 .gxd-row:hover .gxd-row-more { opacity: 1; transform: none; }
 .gxd-spinner { width: 14px; height: 14px; margin-right: 5px; flex: none; border-radius: 50%; border: 1.6px solid rgba(94, 224, 196, .22); border-top-color: var(--d-accent); animation: gxd-spin 800ms linear infinite; }
@@ -191,7 +191,7 @@
 .gxd-step b { color: var(--d-text-2); font-weight: 500; }
 .gxd-step .gi { color: var(--d-muted); }
 .gxd-step.is-running .gi { color: var(--d-accent); }
-.gxd-shimmer { background: linear-gradient(90deg, var(--d-muted) 0 35%, #f3fffa 50%, var(--d-muted) 65% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gxd-shimmer 1.4s linear infinite; }
+.gxd-shimmer { background: linear-gradient(90deg, var(--d-muted) 0 35%, #f3fffa 50%, var(--d-muted) 65% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: var(--d-text-2); -webkit-text-fill-color: transparent; animation: gxd-shimmer 1.4s linear infinite; }
 .gxd-block { animation: gxd-fade-in 280ms both; }
 .gxd-p { margin: 0; color: var(--d-text); font-size: 15px; line-height: 1.68; }
 .gxd-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0 0 0 20px; color: var(--d-text); font-size: 15px; line-height: 1.6; }
