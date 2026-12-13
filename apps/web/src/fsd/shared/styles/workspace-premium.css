@@ -386,15 +386,15 @@
 }
 
 /* Sidebar account card (footer menu trigger when signed in). */
-.ws-sidebar-inner .ws-footer-menu:has(.gx-account-avatar) { height: auto; min-height: 52px; padding: 8px 8px 8px 8px; gap: 10px; }
+.ws-sidebar-inner .ws-footer-menu:has(.gx-account-avatar) { height: auto; min-height: 52px; width: 100%; max-width: 100%; padding: 8px 8px 8px 8px; gap: 10px; overflow: hidden; box-sizing: border-box; }
 .gx-account-avatar { position: relative; display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; color: #04120e; background: var(--gx-gradient); font: 650 13px/1 var(--gx-font); box-shadow: 0 0 0 1.5px var(--gx-sidebar), 0 0 0 2.5px var(--gx-border-strong); transition: box-shadow 220ms, transform 300ms var(--gx-spring); }
 .gx-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .ws-footer-menu:hover .gx-account-avatar { box-shadow: 0 0 0 1.5px var(--gx-sidebar), 0 0 0 2.5px var(--gx-accent); transform: scale(1.05); }
-.gx-account-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
+.gx-account-copy { display: flex; flex-direction: column; flex: 1 1 0; gap: 3px; min-width: 0; overflow: hidden; text-align: left; }
 .gx-account-name { overflow: hidden; color: var(--gx-text); font-size: 13.5px; font-weight: 560; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
-.gx-account-credits { display: inline-flex; align-items: center; gap: 4px; color: var(--gx-muted); font-size: 11.5px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.gx-account-credits .gi { color: var(--gx-accent); }
-.gx-account-more { margin-left: auto; color: var(--gx-muted); opacity: 0; transition: opacity 160ms; }
+.gx-account-credits { display: inline-flex; align-items: center; gap: 4px; color: var(--gx-muted); font-size: 11.5px; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-account-credits .gi { color: var(--gx-accent); flex-shrink: 0; }
+.gx-account-more { flex: 0 0 auto; margin-left: auto; color: var(--gx-muted); opacity: 0; transition: opacity 160ms; }
 .ws-footer-menu:hover .gx-account-more, .ws-footer-menu[aria-expanded="true"] .gx-account-more { opacity: 1; }
 .ws-sidebar-inner.is-compact .ws-footer-menu:has(.gx-account-avatar) { justify-content: center; padding: 8px 0; }
 

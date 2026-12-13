@@ -81,7 +81,7 @@
 .lb-create:active { transform: scale(.97); }
 
 /* Tabs */
-.lb-tabs { display: flex; gap: 6px; margin: 0 0 26px; overflow-x: auto; scrollbar-width: none; }
+.lb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 26px; }
 .lb-tabs::-webkit-scrollbar { display: none; }
 .lb-tabs button {
   flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px;

@@ -1,6 +1,6 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import { useCallback, useRef, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import { usePlatformStore } from "@/shared/model/platform-store";
 import {
   conversationKey,
@@ -9,6 +9,56 @@ import {
 } from "@/features/conversation/model/conversation-store";
 
 const EMPTY_MESSAGES: ChatMessageItem[] = [];
+
+interface ChatModelOption {
+  id: string;
+  label: string;
+  icon: string;
+  mode: "chat" | "image" | "video";
+  credits?: number;
+}
+
+const CHAT_MODELS: readonly ChatModelOption[] = [
+  { id: "auto", label: "Auto", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "anthropic/claude-opus-5.5", label: "Claude Opus 5.5", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 75 },
+  { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 40 },
+  { id: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 5 },
+  { id: "openai/gpt-6.2-sol", label: "GPT-6.2 Sol", icon: "/images/models/openai.svg", mode: "chat", credits: 40 },
+  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", icon: "/images/models/openai.svg", mode: "chat", credits: 5 },
+  { id: "deepseek/deepseek-r1", label: "DeepSeek R1", icon: "/images/models/deepseek.svg", mode: "chat", credits: 10 },
+  { id: "x-ai/grok-3", label: "Grok 3", icon: "/images/models/grok.svg", mode: "chat", credits: 20 },
+  { id: "meta-llama/llama-4-maverick", label: "Llama 4 Maverick", icon: "/images/models/meta.svg", mode: "chat" },
+  { id: "mistralai/mistral-large", label: "Mistral Large", icon: "/images/models/mistral.svg", mode: "chat", credits: 15 },
+  { id: "qwen/qwen-3-235b", label: "Qwen 3 235B", icon: "/images/models/qwen.svg", mode: "chat" },
+];
+
+function getModelMeta(modelId: string): ChatModelOption {
+  const found = CHAT_MODELS.find((m) => m.id === modelId);
+  if (found) return found;
+  const lower = modelId.toLowerCase();
+  const icon = lower.includes("claude") || lower.includes("anthropic")
+    ? "/images/models/claude-ai.svg"
+    : lower.includes("gpt") || lower.includes("openai")
+      ? "/images/models/openai.svg"
+      : lower.includes("deepseek")
+        ? "/images/models/deepseek.svg"
+        : lower.includes("grok")
+          ? "/images/models/grok.svg"
+          : lower.includes("llama") || lower.includes("meta")
+            ? "/images/models/meta.svg"
+            : lower.includes("mistral")
+              ? "/images/models/mistral.svg"
+              : lower.includes("qwen")
+                ? "/images/models/qwen.svg"
+                : lower.includes("nvidia") || lower.includes("nemotron")
+                  ? "/images/models/nvidia-nemotron.svg"
+                  : "/images/models/gemini.svg";
+  const label = modelId.includes("/") ? modelId.split("/")[1] : modelId;
+  return { id: modelId, label, icon, mode: "chat" };
+}
 import { VirtualizedMessageList } from "./VirtualizedMessageList";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
 import { AvatarNavbar } from "@/entities/session";
@@ -42,12 +92,53 @@ export function ChatApp({
   const convKey = conversationKey(activeConversationId);
   const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
   const selectedModel = useConversationStore((s) => s.selectedModel);
+  const setSelectedModel = useConversationStore((s) => s.setSelectedModel);
+  const setActiveConversationId = useConversationStore((s) => s.setActiveConversationId);
   const isStreaming = useConversationStore((s) => s.isStreaming);
   const appendMessage = useConversationStore((s) => s.appendMessage);
   const startStream = useConversationStore((s) => s.startStream);
   const appendStreamDelta = useConversationStore((s) => s.appendStreamDelta);
   const appendThinkingDelta = useConversationStore((s) => s.appendThinkingDelta);
   const finishStream = useConversationStore((s) => s.finishStream);
+
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelMode, setModelMode] = useState<"chat" | "image" | "video">("chat");
+  const [modelSearch, setModelSearch] = useState("");
+  const modelSelectorRef = useRef<HTMLDivElement | null>(null);
+  const activeModelMeta = useMemo(() => getModelMeta(selectedModel), [selectedModel]);
+  const filteredModels = useMemo(() => {
+    const q = modelSearch.trim().toLowerCase();
+    return CHAT_MODELS.filter((m) => m.mode === modelMode && (!q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)));
+  }, [modelMode, modelSearch]);
+
+  useEffect(() => {
+    if (!modelMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (modelSelectorRef.current && !modelSelectorRef.current.contains(e.target as Node)) {
+        setModelMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setModelMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [modelMenuOpen]);
+
+  const handleSelectModel = useCallback((modelId: string) => {
+    setSelectedModel(modelId);
+    setModelMenuOpen(false);
+    setModelSearch("");
+    const select = document.getElementById("modelSelect") as HTMLSelectElement | null;
+    if (select) {
+      select.value = modelId;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }, [setSelectedModel]);
 
   const draft = usePlatformStore((s) => s.draftsByConversation[convKey] ?? "");
   const setDraft = usePlatformStore((s) => s.setDraft);
@@ -88,7 +179,11 @@ export function ChatApp({
         }),
       });
       if (!response.ok || !response.body) {
-        finishStream(convKey, assistantMsgId, `Request failed (${response.status})`);
+        const errorMsg =
+          response.status === 401
+            ? "Please sign in to send messages."
+            : `Request failed (${response.status})`;
+        finishStream(convKey, assistantMsgId, errorMsg);
         return;
       }
       const reader = response.body.getReader();
@@ -111,7 +206,14 @@ export function ChatApp({
               content?: string;
               thinking?: string;
               error?: string;
+              conversationId?: number | string;
+              chatId?: number | string;
             };
+            const nextConvId = parsed.conversationId ?? parsed.chatId;
+            if (nextConvId && !activeConversationId) {
+              setActiveConversationId(String(nextConvId));
+              window.dispatchEvent(new CustomEvent("genyxo:conversations-changed"));
+            }
             if (parsed.thinking) {
               appendThinkingDelta(convKey, assistantMsgId, parsed.thinking);
             }
@@ -154,6 +256,7 @@ export function ChatApp({
     startStream,
     selectedModel,
     activeConversationId,
+    setActiveConversationId,
     finishStream,
     appendThinkingDelta,
     appendStreamDelta,
@@ -806,32 +909,99 @@ export function ChatApp({
           </div>
           {"\n\n                "}
           <div
+            ref={modelSelectorRef}
             className="model-select-wrapper model-selector"
             id="model-selector"
           >
-            {"\n                        "}
             <div
-              className="custom-select"
+              className={`custom-select${modelMenuOpen ? " open active" : ""}`}
               id="customModelSelect"
+              role="button"
               tabIndex={0}
               aria-haspopup="listbox"
-              aria-expanded="false"
+              aria-expanded={modelMenuOpen}
+              onClick={() => setModelMenuOpen((open) => !open)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setModelMenuOpen((open) => !open);
+                }
+              }}
             >
-              {"\n                            "}
-              <span className="current-model-name">{"Gemini 3.5 Flash-Lite"}</span>
-              {"\n                            "}
+              <span className="current-model-name">
+                <img
+                  className="model-option-icon"
+                  src={activeModelMeta.icon}
+                  alt=""
+                  width={22}
+                  height={22}
+                  aria-hidden="true"
+                />
+                <span className="model-option-label">{activeModelMeta.label}</span>
+              </span>
               {workspace ? <span className="caret gx-caret"><WorkspaceIcon name="chevron-down" size={16} /></span> : <i className="fas fa-chevron-down caret"></i>}
-              {"\n                            "}
-              <div className="model-picker-menu">
+              <div
+                className={`model-picker-menu${modelMenuOpen ? " show" : ""}`}
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="model-picker-tabs" role="tablist" aria-label="Creation mode">
-                  <button type="button" data-mode="chat" role="tab" aria-selected="true">Chat</button>
-                  <button type="button" data-mode="image" role="tab" aria-selected="false">Image</button>
-                  <button type="button" data-mode="video" role="tab" aria-selected="false">Video</button>
+                  {(["chat", "image", "video"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      data-mode={mode}
+                      role="tab"
+                      aria-selected={modelMode === mode}
+                      onClick={() => setModelMode(mode)}
+                    >
+                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                    </button>
+                  ))}
                 </div>
-                <input className="model-picker-search" type="search" placeholder="Search models" aria-label="Search models" />
-                <ul className="custom-options" role="listbox" aria-label="Compatible models"></ul>
+                <input
+                  className="model-picker-search"
+                  type="search"
+                  value={modelSearch}
+                  onChange={(e) => setModelSearch(e.target.value)}
+                  placeholder="Search models"
+                  aria-label="Search models"
+                />
+                <ul className="custom-options" role="listbox" aria-label="Compatible models">
+                  {filteredModels.length === 0 ? (
+                    <li className="model-picker-empty">No models found</li>
+                  ) : (
+                    filteredModels.map((model) => (
+                      <li
+                        key={model.id}
+                        role="option"
+                        tabIndex={0}
+                        aria-selected={selectedModel === model.id}
+                        className={selectedModel === model.id ? "active" : undefined}
+                        onClick={() => handleSelectModel(model.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleSelectModel(model.id);
+                          }
+                        }}
+                      >
+                        <img
+                          className="model-option-icon"
+                          src={model.icon}
+                          alt=""
+                          width={20}
+                          height={20}
+                          aria-hidden="true"
+                        />
+                        <span className="model-option-label">{model.label}</span>
+                        {model.credits ? (
+                          <span className="model-option-credits">{model.credits} cr</span>
+                        ) : null}
+                      </li>
+                    ))
+                  )}
+                </ul>
               </div>
-              {"\n                        "}
             </div>
             {"\n\n                        "}
             <select
@@ -933,7 +1103,11 @@ export function ChatApp({
         {"\n            "}
         <div id="chatContainer" aria-hidden={!isChatRoute ? true : undefined}>
           {"\n                "}
-          <div className="welcome-container" id="welcomeScreen" hidden={messages.length > 0}>
+          <div
+            className={`welcome-container${messages.length > 0 ? " hidden" : ""}`}
+            id="welcomeScreen"
+            hidden={messages.length > 0}
+          >
             <div className="logo-wrapper">
               <div className="glow-effect"></div>
               <div className="logo-inner">
@@ -1003,7 +1177,11 @@ export function ChatApp({
               {"\n\n                        "}
               <div className="input-form-wrapper">
                 {"\n                            "}
-                <form className="input-form" id="chatForm" onSubmit={handleFormSubmit}>
+                <form
+                  className={`input-form${draft.trim() ? " has-text" : ""}${isStreaming ? " is-generating" : ""}`}
+                  id="chatForm"
+                  onSubmit={handleFormSubmit}
+                >
                   {"\n                                "}
                   {workspace ? <>
                     <input disabled={!ready} type="file" accept="image/*" multiple hidden id="photoInput" />

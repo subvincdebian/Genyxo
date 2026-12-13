@@ -149,20 +149,21 @@
 
 .ag-composer-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
 .ag-input {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 240px;
+  min-width: 200px;
   background: transparent;
   border: none;
   outline: none;
   color: var(--ag-text);
   font-size: 14.5px;
   line-height: 1.45;
-  padding: 4px 2px;
+  padding: 6px 4px;
 }
 
 .ag-input::placeholder {

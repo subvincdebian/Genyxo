@@ -30,9 +30,66 @@ export function VirtualizedMessageList({
     if (!el) return;
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 220;
     if (nearBottom) {
-      virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
+      if (messages.length > 50) {
+        virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
+      } else {
+        el.scrollTop = el.scrollHeight;
+      }
     }
   }, [messages, virtualizer]);
+
+  const renderMessageCard = (message: ChatMessageItem) => {
+    const isUser = message.role === "user";
+    return (
+      <article
+        className={
+          isUser
+            ? "gx:ml-auto gx:max-w-[85%] gx:rounded-2xl gx:border gx:border-gx-border gx:bg-gx-elevated gx:px-4 gx:py-3 gx:text-gx-text"
+            : "gx:w-full gx:px-1 gx:py-1 gx:text-gx-text"
+        }
+      >
+        {isUser ? (
+          <p className="gx:whitespace-pre-wrap gx:text-[15px] gx:leading-7">
+            {message.content}
+          </p>
+        ) : (
+          <StreamingMessageRenderer
+            content={message.content}
+            thinking={message.thinking}
+            isStreaming={message.isStreaming}
+          />
+        )}
+        {message.error ? (
+          <p role="alert" className="gx:mt-2 gx:text-xs gx:text-gx-danger">
+            {message.error}
+          </p>
+        ) : null}
+      </article>
+    );
+  };
+
+  if (messages.length <= 50) {
+    return (
+      <div
+        ref={parentRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Conversation messages"
+        className={
+          className ??
+          "gx:flex-1 gx:overflow-y-auto gx:px-4 gx:py-6 gx:scroll-smooth"
+        }
+      >
+        <div className="gx:mx-auto gx:flex gx:w-full gx:max-w-3xl gx:flex-col gx:gap-5">
+          {messages.map((message) => (
+            <div key={message.id} className="gx:w-full">
+              {renderMessageCard(message)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -52,7 +109,6 @@ export function VirtualizedMessageList({
         {virtualizer.getVirtualItems().map((virtualItem) => {
           const message = messages[virtualItem.index];
           if (!message) return null;
-          const isUser = message.role === "user";
           return (
             <div
               key={message.id}
@@ -61,30 +117,7 @@ export function VirtualizedMessageList({
               className="gx:absolute gx:left-0 gx:top-0 gx:w-full gx:pb-5"
               style={{ transform: `translateY(${virtualItem.start}px)` }}
             >
-              <article
-                className={
-                  isUser
-                    ? "gx:ml-auto gx:max-w-[85%] gx:rounded-2xl gx:border gx:border-gx-border gx:bg-gx-elevated gx:px-4 gx:py-3 gx:text-gx-text"
-                    : "gx:w-full gx:px-1 gx:py-1 gx:text-gx-text"
-                }
-              >
-                {isUser ? (
-                  <p className="gx:whitespace-pre-wrap gx:text-[15px] gx:leading-7">
-                    {message.content}
-                  </p>
-                ) : (
-                  <StreamingMessageRenderer
-                    content={message.content}
-                    thinking={message.thinking}
-                    isStreaming={message.isStreaming}
-                  />
-                )}
-                {message.error ? (
-                  <p role="alert" className="gx:mt-2 gx:text-xs gx:text-gx-danger">
-                    {message.error}
-                  </p>
-                ) : null}
-              </article>
+              {renderMessageCard(message)}
             </div>
           );
         })}

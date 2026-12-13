@@ -1,18 +1,19 @@
 "use client";
+import Link from "next/link";
 import { useState, type SyntheticEvent } from "react";
 
+import { CREDIT_PACKS } from "@/pages/checkout/model/packs";
 import { Localized, useLanguage } from "@/shared/i18n";
+
 export function HomeProducts({}: {
   dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
   ready: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   return (
     <section className="products" id="products">
-      {"\n        "}
       <div className="container">
-        {"\n            "}
         <Localized
           as="h2"
           translationKey="products_title"
@@ -21,18 +22,45 @@ export function HomeProducts({}: {
         >
           {"Credits packages"}
         </Localized>
-        {"\n            "}
         <div
           className={`products-grid${expanded ? " gx-packs-expanded" : ""}`}
           id="productsGrid"
-        ></div>
-        <button className="gx-view-packs" type="button" aria-expanded={expanded} aria-controls="productsGrid" onClick={() => setExpanded(value => !value)}>
+        >
+          {CREDIT_PACKS.map((pack) => (
+            <article
+              key={pack.id}
+              className={`product-card${pack.popular ? " product-card-popular" : ""}`}
+            >
+              <div className="product-info">
+                <h3 className="product-name">{pack.name}</h3>
+                <p className="product-price">
+                  ${pack.price.toFixed(2)}
+                </p>
+                <p className="product-features">
+                  {pack.credits.toLocaleString(lang)}{" "}
+                  {t("workspace.credits", "credits")}
+                </p>
+                <Link
+                  href={`/checkout?pack=${pack.id}`}
+                  className="buy-btn"
+                >
+                  {t("buy_now", "Get credits")}
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+        <button
+          className="gx-view-packs"
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="productsGrid"
+          onClick={() => setExpanded((value) => !value)}
+        >
           {t(expanded ? "landing.fewer_packs" : "landing.all_packs")}
           <span aria-hidden="true">{expanded ? "−" : "+"}</span>
         </button>
-        {"\n        "}
       </div>
-      {"\n    "}
     </section>
   );
 }
