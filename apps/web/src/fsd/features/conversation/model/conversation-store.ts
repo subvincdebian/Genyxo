@@ -55,7 +55,7 @@ export function conversationKey(id: string | null): string {
 
 export const useConversationStore = create<ConversationStoreState>((set) => ({
   activeConversationId: null,
-  selectedModel: "gemini-2.5-flash",
+  selectedModel: "google/gemini-3.5-flash-lite",
   messagesByConversation: {},
   isStreaming: false,
   streamingMessageId: null,

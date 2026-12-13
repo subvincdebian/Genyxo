@@ -236,7 +236,7 @@
 
 /* ---------- Workspace pages ---------- */
 .workspace-route-content { background: transparent; }
-.workspace-route-content .wp-page { --wp-ink: var(--gx-text); --wp-muted: var(--gx-muted); --wp-border: var(--gx-border); font-family: var(--gx-font); letter-spacing: -.006em; }
+.workspace-route-content .wp-page { --wp-ink: var(--gx-text); --wp-muted: var(--gx-muted); --wp-border: var(--gx-border); font-family: var(--gx-font); letter-spacing: -.006em; padding-top: 28px; }
 .workspace-route-content .wp-page > * { animation: gx-fade-up 620ms var(--gx-ease) both; }
 .workspace-route-content .wp-page > *:nth-child(2) { animation-delay: 60ms; }
 .workspace-route-content .wp-page > *:nth-child(3) { animation-delay: 120ms; }
@@ -450,4 +450,15 @@
 :is(.workspace-shell, .ws-menu, .ws-dialog) :is(a, button, input, textarea, select, [role="menuitem"], [role="option"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--gx-accent, #2dd4bf) !important;
   outline-offset: 2px;
+}
+
+/* Required field asterisk indicator across all forms. */
+.gx-required,
+label:not(:has(.gx-required)):has(+ :is(input, textarea, select)[required])::after {
+  content: " *";
+  color: #ff6b6b;
+  font-weight: 600;
+}
+.gx-required::after {
+  content: none;
 }

@@ -42,14 +42,28 @@ export function VirtualizedMessageList({
     const isUser = message.role === "user";
     return (
       <article
-        className={
+        className={isUser ? "user-message" : "bot-message"}
+        style={
           isUser
-            ? "gx:ml-auto gx:max-w-[85%] gx:rounded-2xl gx:border gx:border-gx-border gx:bg-gx-elevated gx:px-4 gx:py-3 gx:text-gx-text"
-            : "gx:w-full gx:px-1 gx:py-1 gx:text-gx-text"
+            ? {
+                marginLeft: "auto",
+                width: "fit-content",
+                maxWidth: "82%",
+                padding: "10px 16px",
+                borderRadius: "20px 20px 6px 20px",
+                border: "1px solid var(--gx-border, rgba(255,255,255,0.1))",
+                background: "var(--gx-elevated, rgba(255,255,255,0.06))",
+                color: "var(--gx-text, #f3f7f5)",
+              }
+            : {
+                width: "100%",
+                padding: "4px 2px",
+                color: "var(--gx-text, #f3f7f5)",
+              }
         }
       >
         {isUser ? (
-          <p className="gx:whitespace-pre-wrap gx:text-[15px] gx:leading-7">
+          <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: "15px", lineHeight: 1.55 }}>
             {message.content}
           </p>
         ) : (
@@ -60,7 +74,19 @@ export function VirtualizedMessageList({
           />
         )}
         {message.error ? (
-          <p role="alert" className="gx:mt-2 gx:text-xs gx:text-gx-danger">
+          <p
+            role="alert"
+            style={{
+              margin: "8px 0 0",
+              padding: "8px 12px",
+              borderRadius: "10px",
+              border: "1px solid rgba(255, 107, 107, 0.35)",
+              background: "rgba(255, 107, 107, 0.1)",
+              color: "#ff8f8f",
+              fontSize: "13px",
+              lineHeight: 1.45,
+            }}
+          >
             {message.error}
           </p>
         ) : null}

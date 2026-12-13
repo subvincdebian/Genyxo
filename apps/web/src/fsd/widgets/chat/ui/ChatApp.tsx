@@ -13,26 +13,48 @@ const EMPTY_MESSAGES: ChatMessageItem[] = [];
 interface ChatModelOption {
   id: string;
   label: string;
+  provider: string;
   icon: string;
   mode: "chat" | "image" | "video";
   credits?: number;
 }
 
 const CHAT_MODELS: readonly ChatModelOption[] = [
-  { id: "auto", label: "Auto", icon: "/images/models/gemini.svg", mode: "chat" },
-  { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", icon: "/images/models/gemini.svg", mode: "chat" },
-  { id: "google/gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", icon: "/images/models/gemini.svg", mode: "chat" },
-  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", icon: "/images/models/gemini.svg", mode: "chat" },
-  { id: "anthropic/claude-opus-5.5", label: "Claude Opus 5.5", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 75 },
-  { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 40 },
-  { id: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 5 },
-  { id: "openai/gpt-6.2-sol", label: "GPT-6.2 Sol", icon: "/images/models/openai.svg", mode: "chat", credits: 40 },
-  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", icon: "/images/models/openai.svg", mode: "chat", credits: 5 },
-  { id: "deepseek/deepseek-r1", label: "DeepSeek R1", icon: "/images/models/deepseek.svg", mode: "chat", credits: 10 },
-  { id: "x-ai/grok-3", label: "Grok 3", icon: "/images/models/grok.svg", mode: "chat", credits: 20 },
-  { id: "meta-llama/llama-4-maverick", label: "Llama 4 Maverick", icon: "/images/models/meta.svg", mode: "chat" },
-  { id: "mistralai/mistral-large", label: "Mistral Large", icon: "/images/models/mistral.svg", mode: "chat", credits: 15 },
-  { id: "qwen/qwen-3-235b", label: "Qwen 3 235B", icon: "/images/models/qwen.svg", mode: "chat" },
+  { id: "auto", label: "Auto", provider: "Recommended", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "google/gemini-4-neon", label: "Gemini 4 Neon", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat", credits: 60 },
+  { id: "google/gemini-4-argon", label: "Gemini 4 Argon", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat", credits: 40 },
+  { id: "google/gemini-4-carbon", label: "Gemini 4 Carbon", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat", credits: 40 },
+  { id: "google/gemini-4-hydrogen", label: "Gemini 4 Hydrogen", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat", credits: 30 },
+  { id: "anthropic/claude-opus-5.5", label: "Claude Opus 5.5", provider: "Anthropic", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 75 },
+  { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5", provider: "Anthropic", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 40 },
+  { id: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5", provider: "Anthropic", icon: "/images/models/claude-ai.svg", mode: "chat", credits: 5 },
+  { id: "openai/gpt-6.2-astra", label: "GPT-6.2 Astra", provider: "OpenAI", icon: "/images/models/openai.svg", mode: "chat", credits: 150 },
+  { id: "openai/gpt-6.2-sol", label: "GPT-6.2 Sol", provider: "OpenAI", icon: "/images/models/openai.svg", mode: "chat", credits: 40 },
+  { id: "openai/gpt-6.1-terra", label: "GPT-6.1 Terra", provider: "OpenAI", icon: "/images/models/openai.svg", mode: "chat", credits: 20 },
+  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", provider: "OpenAI", icon: "/images/models/openai.svg", mode: "chat", credits: 5 },
+  { id: "cf/meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout", provider: "Meta", icon: "/images/models/meta.svg", mode: "chat" },
+  { id: "cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B", provider: "Meta", icon: "/images/models/meta.svg", mode: "chat" },
+  { id: "nim/mistralai/mistral-large-4-1t-a52b", label: "Mistral Large 4", provider: "Mistral", icon: "/images/models/mistral.svg", mode: "chat" },
+  { id: "cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1", provider: "Mistral", icon: "/images/models/mistral.svg", mode: "chat" },
+  { id: "groq/qwen/qwen3.8-27b", label: "Qwen 3.8", provider: "Qwen", icon: "/images/models/qwen.svg", mode: "chat" },
+  { id: "cf/qwen/qwen2.5-coder-32b-instruct", label: "Qwen 2.5 Coder", provider: "Qwen", icon: "/images/models/qwen.svg", mode: "chat" },
+  { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra", provider: "NVIDIA", icon: "/images/models/nvidia-nemotron.svg", mode: "chat" },
+  { id: "nvidia/nemotron-3.5-super-vl:free", label: "Nemotron 3.5 Super", provider: "NVIDIA", icon: "/images/models/nvidia-nemotron.svg", mode: "chat" },
+  // Image generation models
+  { id: "cf/black-forest-labs/flux-2-dev", label: "FLUX.2 Dev", provider: "Black Forest Labs", icon: "/images/models/gemini.svg", mode: "image" },
+  { id: "cf/black-forest-labs/flux-2-klein-9b", label: "FLUX.2 Klein 9B", provider: "Black Forest Labs", icon: "/images/models/gemini.svg", mode: "image" },
+  { id: "cf/black-forest-labs/flux-2-klein-4b", label: "FLUX.2 Klein 4B", provider: "Black Forest Labs", icon: "/images/models/gemini.svg", mode: "image" },
+  { id: "nim/black-forest-labs/flux.1-schnell", label: "FLUX.1 Schnell", provider: "Black Forest Labs", icon: "/images/models/gemini.svg", mode: "image" },
+  { id: "cf/leonardo/lucid-origin", label: "Lucid Origin", provider: "Leonardo", icon: "/images/models/gemini.svg", mode: "image" },
+  { id: "cf/leonardo/phoenix-1.0", label: "Phoenix 1.0", provider: "Leonardo", icon: "/images/models/gemini.svg", mode: "image" },
+  // Video generation models
+  { id: "fal-ai/kling-video/v2.1/master/text-to-video", label: "Kling 2.1 Master", provider: "Video", icon: "/images/models/gemini.svg", mode: "video", credits: 120 },
+  { id: "fal-ai/veo3", label: "Veo 3", provider: "Google", icon: "/images/models/gemini.svg", mode: "video", credits: 150 },
+  { id: "fal-ai/wan/v2.2/text-to-video", label: "Wan 2.2 Video", provider: "Video", icon: "/images/models/qwen.svg", mode: "video", credits: 60 },
 ];
 
 function getModelMeta(modelId: string): ChatModelOption {
@@ -57,7 +79,7 @@ function getModelMeta(modelId: string): ChatModelOption {
                   ? "/images/models/nvidia-nemotron.svg"
                   : "/images/models/gemini.svg";
   const label = modelId.includes("/") ? modelId.split("/")[1] : modelId;
-  return { id: modelId, label, icon, mode: "chat" };
+  return { id: modelId, label, provider: "Models", icon, mode: "chat" };
 }
 import { VirtualizedMessageList } from "./VirtualizedMessageList";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
@@ -108,8 +130,23 @@ export function ChatApp({
   const activeModelMeta = useMemo(() => getModelMeta(selectedModel), [selectedModel]);
   const filteredModels = useMemo(() => {
     const q = modelSearch.trim().toLowerCase();
-    return CHAT_MODELS.filter((m) => m.mode === modelMode && (!q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)));
+    return CHAT_MODELS.filter((m) => m.mode === modelMode && (!q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)));
   }, [modelMode, modelSearch]);
+
+  const groupedModels = useMemo(() => {
+    const map = new Map<string, ChatModelOption[]>();
+    for (const model of filteredModels) {
+      const list = map.get(model.provider) ?? [];
+      list.push(model);
+      map.set(model.provider, list);
+    }
+    return Array.from(map.entries());
+  }, [filteredModels]);
+
+  const [collapsedProviders, setCollapsedProviders] = useState<Record<string, boolean>>({});
+  const toggleProvider = useCallback((provider: string) => {
+    setCollapsedProviders((prev) => ({ ...prev, [provider]: !prev[provider] }));
+  }, []);
 
   useEffect(() => {
     if (!modelMenuOpen) return;
@@ -179,10 +216,19 @@ export function ChatApp({
         }),
       });
       if (!response.ok || !response.body) {
+        let detail = "";
+        try {
+          const data = (await response.json()) as { message?: string | string[]; error?: string };
+          if (Array.isArray(data.message)) detail = data.message.join(". ");
+          else if (typeof data.message === "string") detail = data.message;
+          else if (typeof data.error === "string") detail = data.error;
+        } catch {
+          // ignore non-JSON body
+        }
         const errorMsg =
           response.status === 401
             ? "Please sign in to send messages."
-            : `Request failed (${response.status})`;
+            : detail || `Request failed (${response.status})`;
         finishStream(convKey, assistantMsgId, errorMsg);
         return;
       }
@@ -944,7 +990,7 @@ export function ChatApp({
                 className={`model-picker-menu${modelMenuOpen ? " show" : ""}`}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="model-picker-tabs" role="tablist" aria-label="Creation mode">
+                <div className="model-picker-tabs" data-active-mode={modelMode} role="tablist" aria-label="Creation mode">
                   {(["chat", "image", "video"] as const).map((mode) => (
                     <button
                       key={mode}
@@ -967,38 +1013,58 @@ export function ChatApp({
                   aria-label="Search models"
                 />
                 <ul className="custom-options" role="listbox" aria-label="Compatible models">
-                  {filteredModels.length === 0 ? (
+                  {groupedModels.length === 0 ? (
                     <li className="model-picker-empty">No models found</li>
                   ) : (
-                    filteredModels.map((model) => (
-                      <li
-                        key={model.id}
-                        role="option"
-                        tabIndex={0}
-                        aria-selected={selectedModel === model.id}
-                        className={selectedModel === model.id ? "active" : undefined}
-                        onClick={() => handleSelectModel(model.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleSelectModel(model.id);
-                          }
-                        }}
-                      >
-                        <img
-                          className="model-option-icon"
-                          src={model.icon}
-                          alt=""
-                          width={20}
-                          height={20}
-                          aria-hidden="true"
-                        />
-                        <span className="model-option-label">{model.label}</span>
-                        {model.credits ? (
-                          <span className="model-option-credits">{model.credits} cr</span>
-                        ) : null}
-                      </li>
-                    ))
+                    groupedModels.map(([provider, items]) => {
+                      const isCollapsed = !modelSearch.trim() && Boolean(collapsedProviders[provider]);
+                      return (
+                        <li key={provider} className="model-provider" role="presentation">
+                          <button
+                            type="button"
+                            className="model-provider-heading"
+                            aria-expanded={!isCollapsed}
+                            onClick={() => toggleProvider(provider)}
+                          >
+                            <span>{provider}</span>
+                            <span style={{ marginLeft: "auto", opacity: 0.65, fontSize: "11px" }}>
+                              {isCollapsed ? "+" : "−"}
+                            </span>
+                          </button>
+                          <ul className="model-provider-options" hidden={isCollapsed}>
+                            {items.map((model) => (
+                              <li
+                                key={model.id}
+                                role="option"
+                                tabIndex={0}
+                                aria-selected={selectedModel === model.id}
+                                className={selectedModel === model.id ? "active" : undefined}
+                                onClick={() => handleSelectModel(model.id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    handleSelectModel(model.id);
+                                  }
+                                }}
+                              >
+                                <img
+                                  className="model-option-icon"
+                                  src={model.icon}
+                                  alt=""
+                                  width={20}
+                                  height={20}
+                                  aria-hidden="true"
+                                />
+                                <span className="model-option-label">{model.label}</span>
+                                {model.credits ? (
+                                  <span className="model-option-credits">{model.credits} cr</span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </li>
+                      );
+                    })
                   )}
                 </ul>
               </div>
