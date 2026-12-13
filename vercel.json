@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "rm -rf node_modules/.pnpm && pnpm install --frozen-lockfile",
   "regions": ["fra1"],
   "services": {
     "backend": {
