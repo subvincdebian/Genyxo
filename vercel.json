@@ -5,7 +5,7 @@
     "backend": {
       "root": "apps/backend",
       "framework": "nestjs",
-      "installCommand": "rm -rf node_modules/.pnpm ../../node_modules/.pnpm && pnpm install --frozen-lockfile --force",
+      "installCommand": "rm -rf node_modules ../../node_modules && pnpm install --frozen-lockfile",
       "buildCommand": "npm run build && npm run db:migrate:vercel",
       "entrypoint": "src/main.ts",
       "outputDirectory": ".",
