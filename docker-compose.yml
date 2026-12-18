@@ -372,7 +372,7 @@ services:
   # NATS JetStream (Event Pipeline: Usage & Funnel Telemetry)
   # ==============================================================
   nats:
-    image: nats:2.10-alpine
+    image: nats:2.12-alpine
     restart: unless-stopped
     command: ["-js", "-sd", "/data", "-m", "8222"]
     volumes:
