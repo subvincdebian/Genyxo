@@ -394,7 +394,7 @@ services:
   # ClickHouse OLAP (Sub-100ms Billing & Funnel Analytics)
   # ==============================================================
   clickhouse:
-    image: clickhouse/clickhouse-server:24.8-alpine
+    image: clickhouse/clickhouse-server:26.7-alpine
     restart: unless-stopped
     environment:
       - CLICKHOUSE_DB=genyxo_analytics
