@@ -1,5 +1,5 @@
 # Genyxo agent browser: Chromium driven by the chat agent, one session per chat.
-FROM node:22.14-alpine AS pruner
+FROM node:26.14-alpine AS pruner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
