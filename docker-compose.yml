@@ -321,7 +321,7 @@ services:
   # In-Memory Cache & Session Store (Redis 7 Alpine)
   # ==============================================================
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: genyxo-redis
     restart: unless-stopped
     environment:
