@@ -35,7 +35,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
+    "@anthropic-ai/sdk": "^1.21.0",
     "@expo-google-fonts/inter": "^0.4.2",
     "@fal-ai/client": "^1.8.4",
     "@fastify/compress": "^9.2.0",
