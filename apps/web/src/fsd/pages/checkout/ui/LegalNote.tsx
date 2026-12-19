@@ -18,7 +18,7 @@ function fill(template: string, links: Record<string, ReactNode>): ReactNode[] {
   });
 }
 
-export function LegalNote({ compact = false }: { compact?: boolean }) {
+export function LegalNote() {
   const { t } = useLanguage();
   const link = (href: string, label: string) => (
     <a href={href} target="_blank" rel="noopener">
@@ -31,7 +31,7 @@ export function LegalNote({ compact = false }: { compact?: boolean }) {
     t("checkout.legal_refunds", "Refund Policy"),
   );
   return (
-    <p className={compact ? styles.legalCompact : styles.legal}>
+    <p className={styles.legal}>
       {fill(
         t(
           "checkout.legal_short",

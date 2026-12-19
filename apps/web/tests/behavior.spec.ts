@@ -504,7 +504,7 @@ test("checkout lets guests compare packs before signing in", async ({ page }) =>
   await expect(page.getByRole("radio")).toHaveCount(6);
   await page.getByRole("radio", { name: /AI Explorer/ }).press("ArrowRight");
   await expect(page).toHaveURL(/pack=3$/);
-  await page.getByText("What can I do with 5,000 credits?").click();
+  await page.getByText("How credits work").click();
   await expect(page.getByText("≈ 125")).toBeVisible();
   const signIn = page.getByRole("button", { name: "Sign in to continue" });
   await signIn.hover();
@@ -522,14 +522,74 @@ test("mobile checkout reviews the account and selected pack before payment", asy
     return false;
   });
   await page.goto("/checkout?pack=2");
-  await expect(page.getByText(user.email)).toBeVisible();
+  const review = page.getByRole("button", { name: "Review order" });
+  await expect(review).toBeVisible();
   await page.getByRole("radio", { name: /Titan Credits/ }).click();
-  await page.getByRole("button", { name: "Review order" }).click();
+  await review.click();
   await expect(page.getByText(user.email)).toBeInViewport();
-  await expect(page.locator("aside")).toContainText("Balance 150 → 45,150");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("Balance 150 → 45,150");
   await expect(page.getByRole("button", { name: "Continue to payment" })).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Review order" })).toHaveCount(0);
+  await expect(sheet.getByRole("link", {name:"Terms of Service"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  await review.click();
+  await page.goBack();
+  await expect(sheet).not.toBeVisible();
+  await expect(page.getByRole("radio",{name:/Titan Credits/})).toBeChecked();
+  await review.click();
+  await sheet.getByRole("button", {name:"Close order summary"}).click();
+  await expect(review).toBeFocused();
   expect(purchases).toBe(0);
+});
+
+test("mobile checkout sheet follows a drag, snaps back and dismisses without losing scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 620 });
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto("/checkout?pack=2");
+  const review = page.getByRole("button", { name: "Review order" });
+  await expect(review).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 80));
+  const before = await page.evaluate(() => window.scrollY);
+  await review.click();
+  const dialog = page.locator("dialog");
+  await expect(dialog).toHaveAttribute("open", "");
+  await dialog.evaluate(async (element) => {
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  });
+  const start = (await dialog.boundingBox())!.y;
+  const pull = async (distance: number) => {
+    await page.mouse.move(160, start + 20);
+    await page.mouse.down();
+    await page.mouse.move(160, start + 20 + distance, { steps: 5 });
+    expect((await dialog.boundingBox())!.y).toBeCloseTo(start + distance, 0);
+    await page.mouse.up();
+  };
+  await pull(25);
+  await expect.poll(async () => (await dialog.boundingBox())!.y).toBeCloseTo(start, 0);
+  await pull(190);
+  await expect(dialog).toBeHidden();
+  await expect(review).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test("checkout sheet scrolls on short screens and closes from the backdrop", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await mockApi(page);
+  await page.goto("/checkout?pack=2");
+  const review = page.getByRole("button", { name: "Review order" });
+  await review.click();
+  const dialog = page.locator("dialog");
+  const signIn = dialog.getByRole("button", { name: "Sign in to continue" });
+  await signIn.scrollIntoViewIfNeeded();
+  await expect(signIn).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Close order summary" })).toBeInViewport();
+  expect(await dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.click(10, 10);
+  await expect(dialog).toBeHidden();
+  await expect(review).toBeFocused();
 });
 
 test("checkout preserves the selected payment method and recovers from a failed invoice", async ({ page }) => {
@@ -572,6 +632,7 @@ test("checkout disclosures keep the desktop order fixed and clear the mobile bar
   });
   await settle();
   const initial = await layout();
+  await expect(page.locator("header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   for (const question of await questions.all()) {
     await question.click();
     await settle();
@@ -588,7 +649,7 @@ test("checkout disclosures keep the desktop order fixed and clear the mobile bar
     await settle();
     await expect.poll(() => page.evaluate(() => {
       const answer = [...document.querySelectorAll("details[open]")].at(-1)!;
-      const bar = document.querySelector("[data-hidden=false]")!;
+      const bar = document.querySelector('[aria-haspopup="dialog"]')!.parentElement!;
       return bar.getBoundingClientRect().top - answer.getBoundingClientRect().bottom;
     })).toBeGreaterThan(10);
   }
@@ -621,10 +682,14 @@ test("checkout fits long mobile translations", async ({ page }) => {
     const dictionary = JSON.parse(readFileSync(join(process.cwd(), "public/locales", lang + ".json"), "utf8"));
     await page.goto("/checkout?pack=6");
     await expect(page.getByRole("heading", { name: dictionary.checkout.title })).toBeVisible();
-    const overflow = await page.locator('main, aside, button, [role="radio"]').evaluateAll(
+    await page.getByRole("button",{name:dictionary.checkout.review}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const overflow = await page.locator('main, dialog, button, [role="radio"]').evaluateAll(
       (elements) => elements.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
     );
     expect(overflow).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog")).not.toHaveAttribute("open", "");
   }
 });
 
@@ -666,7 +731,7 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   const consent = page.locator("aside").getByText(/By continuing, you accept the/);
   await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
   await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/refund-policy");
-  await expect(page.locator("aside").getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy-policy");
+  await expect(page.locator("aside").getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/policies/privacy-policy");
 
   await page.goto("/checkout?status=success&pack=3&order=77");
   await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();

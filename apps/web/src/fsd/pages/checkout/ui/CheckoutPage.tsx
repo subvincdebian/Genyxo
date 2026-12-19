@@ -35,6 +35,7 @@ import {
 } from "../model/orders";
 import { PaymentStatus } from "./PaymentStatus";
 import { PendingInvoice } from "./PendingInvoice";
+import { OrderReview, openReview } from "./OrderReview";
 import { LegalNote } from "./LegalNote";
 import { AnimatedNumber } from "@/shared/ui/AnimatedNumber";
 import { prefersReducedMotion } from "@/shared/lib/motion";
@@ -146,8 +147,8 @@ function CheckoutForm({
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const cardPayRef = useRef<HTMLButtonElement>(null);
-  const [cardPayVisible, setCardPayVisible] = useState(true);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const router = useRouter();
   const pack = findPack(packId) ?? CREDIT_PACKS[1];
   const credits = useMemo(() => new Intl.NumberFormat(lang), [lang]);
@@ -211,18 +212,15 @@ function CheckoutForm({
     setOpenOrder(null);
   };
 
-  // Phones and tablets: a pay bar stays at the bottom until the summary's own
-  // button scrolls into view, so there are never two pay buttons on screen.
   useEffect(() => {
-    const target = cardPayRef.current;
-    if (!target || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setCardPayVisible(entry.isIntersecting),
-      { threshold: 0.6 },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [openOrder]);
+    const header = headerRef.current;
+    if (!header) return;
+    const update = () =>
+      header.toggleAttribute("data-scrolled", window.scrollY > 1);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   // Browsers without cross-document transitions play the opening circle here.
   useEffect(() => {
@@ -259,7 +257,12 @@ function CheckoutForm({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) close();
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !dialogRef.current?.open
+      )
+        close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -334,23 +337,22 @@ function CheckoutForm({
     setBusy(false);
   };
 
-  // Measure the full answer even while the disclosure is still expanding.
-  const revealAnswer = ({
+  // Wait until the expanding answer has created enough scrollable space.
+  const revealAnswer = async ({
     currentTarget,
   }: React.SyntheticEvent<HTMLDetailsElement>) => {
-    if (!currentTarget.open) return;
     const bar = barRef.current;
-    if (!bar?.offsetHeight) return;
-    const answer = currentTarget.querySelector<HTMLElement>(
-      `.${styles.answer}`,
+    if (!currentTarget.open || !bar?.offsetHeight) return;
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(
+      currentTarget
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished),
     );
-    if (!answer) return;
-    const bottom = answer.getBoundingClientRect().top + answer.offsetHeight;
+    if (!currentTarget.open || !bar.offsetHeight) return;
+    const bounds = currentTarget.getBoundingClientRect();
     const available = window.innerHeight - bar.offsetHeight - 24;
-    const distance = Math.min(
-      bottom - available,
-      currentTarget.getBoundingClientRect().top - 72,
-    );
+    const distance = Math.min(bounds.bottom - available, bounds.top - 72);
     if (distance > 0)
       window.scrollBy({ top: distance, behavior: scrollBehavior() });
   };
@@ -411,20 +413,22 @@ function CheckoutForm({
         if (reveal) setReveal(null);
       }}
     >
-      <header className={styles.topbar}>
-        <a href="/" className={styles.brand} aria-label="Genyxo">
-          <img src="/images/logo.svg" width={24} height={24} alt="" />
-          <span>Genyxo</span>
-        </a>
-        <button
-          ref={closeRef}
-          type="button"
-          className={styles.close}
-          onClick={close}
-        >
-          <ArrowIcon />
-          {t("checkout.close", "Back")}
-        </button>
+      <header ref={headerRef} className={styles.topbar}>
+        <div className={styles.nav}>
+          <a href="/" className={styles.brand} aria-label="Genyxo">
+            <img src="/images/logo.svg" width={24} height={24} alt="" />
+            <span>Genyxo</span>
+          </a>
+          <button
+            ref={closeRef}
+            type="button"
+            className={styles.close}
+            onClick={close}
+          >
+            <ArrowIcon />
+            {t("checkout.close", "Back")}
+          </button>
+        </div>
       </header>
 
       {openOrder ? (
@@ -439,10 +443,18 @@ function CheckoutForm({
               {t("checkout.title", "Buy credits")}
             </h1>
             <p className={styles.subtitle}>
-              {t(
-                "checkout.subtitle",
-                "One purchase for all AI models. Your credits never expire.",
-              )}
+              <span>
+                {t(
+                  "checkout.subtitle",
+                  "One purchase for all AI models. Your credits never expire.",
+                )}
+              </span>
+              <span>
+                {t(
+                  "checkout.short_description",
+                  "One-time purchase. No expiration.",
+                )}
+              </span>
             </p>
 
             {cancelled && (
@@ -471,6 +483,7 @@ function CheckoutForm({
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    aria-label={`${quantity(item)}, ${packName(item)}, ${usd.format(item.price)}`}
                     className={styles.pack}
                     disabled={busy}
                     tabIndex={selected ? 0 : -1}
@@ -498,18 +511,13 @@ function CheckoutForm({
             </div>
 
             <details className={styles.details} onToggle={revealAnswer}>
-              <summary>
-                {t("checkout.usage", "What can I do with {credits}?").replace(
-                  "{credits}",
-                  quantity(pack),
-                )}
-              </summary>
+              <summary>{t("checkout.usage", "How credits work")}</summary>
               <div className={styles.answer}>
                 <p>
                   {t(
                     "checkout.examples",
-                    "Estimated messages using one model at standard rates",
-                  )}
+                    "Estimated messages with {credits} at standard rates",
+                  ).replace("{credits}", quantity(pack))}
                 </p>
                 {examples.map(({ name, cost }) => (
                   <div key={name}>
@@ -522,7 +530,7 @@ function CheckoutForm({
               </div>
             </details>
             <details className={styles.details} onToggle={revealAnswer}>
-              <summary>{t("checkout.rules", "Payment and refunds")}</summary>
+              <summary>{t("checkout.rules", "Payment & refunds")}</summary>
               <div className={styles.answer}>
                 <p>
                   {t(
@@ -540,130 +548,133 @@ function CheckoutForm({
             </details>
           </section>
 
-          <aside className={styles.summary} aria-labelledby="order-title">
-            <div className={styles.summaryCard}>
-              <h2 id="order-title">{t("checkout.summary", "Order summary")}</h2>
-              <div className={styles.row} aria-live="polite">
-                <div key={pack.id} className={styles.selection}>
-                  {quantity(pack)}
-                  <small>{packName(pack)}</small>
-                </div>
-                <Price value={pack.price} />
-              </div>
-              {buyer && (
-                <div className={styles.account}>
-                  <span>{buyer.email}</span>
-                  <span>
-                    {t("checkout.balance_preview", "Balance")}{" "}
-                    {credits.format(buyer.credits)} →{" "}
-                    <AnimatedNumber
-                      value={buyer.credits + pack.credits}
-                      locale={lang}
-                      countIn={false}
-                      animateChanges
-                      maximumFractionDigits={0}
-                    />
-                  </span>
-                </div>
-              )}
-              <div className={styles.payment}>
-                <h3 id="method-label">
-                  {t("checkout.method_label", "Payment method")}
-                </h3>
-                {cardEnabled ? (
-                  <div
-                    className={styles.methods}
-                    role="radiogroup"
-                    aria-labelledby="method-label"
-                    onKeyDown={navigateOptions}
-                  >
-                    <MethodOption
-                      selected={method === "crypto"}
-                      disabled={busy}
-                      onSelect={() => setMethod("crypto")}
-                    >
-                      {crypto}
-                    </MethodOption>
-                    <MethodOption
-                      selected={method === "card"}
-                      disabled={busy}
-                      onSelect={() => setMethod("card")}
-                    >
-                      <CardIcon />
-                      <span className={styles.methodText}>
-                        <span className={styles.methodTitle}>
-                          {t("checkout.method_card", "Card")}
-                        </span>
-                        <span className={styles.methodHint}>
-                          {t(
-                            "checkout.method_card_hint",
-                            "Visa, Mastercard, Apple Pay or Google Pay",
-                          )}
-                        </span>
-                      </span>
-                    </MethodOption>
-                  </div>
-                ) : (
-                  <div className={styles.crypto}>{crypto}</div>
-                )}
-              </div>
-              <dl className={styles.lines}>
-                <div className={styles.row}>
-                  <dt>
-                    {t("checkout.total", "Total")}
-                    <small>
-                      {t("checkout.trust_once", "One-time payment")}
-                    </small>
-                  </dt>
-                  <dd>
-                    <Price value={pack.price} /> <span>USD</span>
-                  </dd>
-                </div>
-              </dl>
-              <button
-                ref={cardPayRef}
-                type="button"
-                className={styles.pay}
-                onClick={pay}
-                disabled={busy}
-                aria-busy={busy}
-              >
-                <span
-                  key={busy ? "loading" : "ready"}
-                  className={styles.action}
+          <OrderReview
+            dialogRef={dialogRef}
+            footer={
+              <div className={styles.links}>
+                <a
+                  href="/policies/privacy-policy"
+                  target="_blank"
+                  rel="noopener"
                 >
-                  {action}
+                  {t("checkout.legal_privacy", "Privacy")}
+                </a>
+                <span aria-hidden="true">·</span>
+                <a
+                  href="/policies/refund-policy"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {t("checkout.refunds", "Refunds")}
+                </a>
+                <span aria-hidden="true">·</span>
+                <a href="mailto:info@genyxo.com">
+                  {t("checkout.help", "Help")}
+                </a>
+              </div>
+            }
+          >
+            <div className={styles.row} aria-live="polite">
+              <div key={pack.id} className={styles.selection}>
+                {quantity(pack)}
+                <small>{packName(pack)}</small>
+              </div>
+              <Price value={pack.price} />
+            </div>
+            {buyer && (
+              <div className={styles.account}>
+                <span>{t("checkout.account", "Account")}</span>
+                <span>{buyer.email}</span>
+                <span>{t("checkout.balance_preview", "Balance")}</span>{" "}
+                <span>
+                  {credits.format(buyer.credits)} →{" "}
+                  <AnimatedNumber
+                    value={buyer.credits + pack.credits}
+                    locale={lang}
+                    countIn={false}
+                    animateChanges
+                    maximumFractionDigits={0}
+                  />
                 </span>
-              </button>
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
-              <p className={styles.redirect}>
-                <LockIcon />
-                {t("checkout.redirect", "Secure checkout by NOWPayments")}
-              </p>
-              <LegalNote />
+              </div>
+            )}
+            <div className={styles.payment}>
+              <h3 id="method-label">
+                {t("checkout.method_label", "Payment method")}
+              </h3>
+              {cardEnabled ? (
+                <div
+                  className={styles.methods}
+                  role="radiogroup"
+                  aria-labelledby="method-label"
+                  onKeyDown={navigateOptions}
+                >
+                  <MethodOption
+                    selected={method === "crypto"}
+                    disabled={busy}
+                    onSelect={() => setMethod("crypto")}
+                  >
+                    {crypto}
+                  </MethodOption>
+                  <MethodOption
+                    selected={method === "card"}
+                    disabled={busy}
+                    onSelect={() => setMethod("card")}
+                  >
+                    <CardIcon />
+                    <span className={styles.methodText}>
+                      <span className={styles.methodTitle}>
+                        {t("checkout.method_card", "Card")}
+                      </span>
+                      <span className={styles.methodHint}>
+                        {t(
+                          "checkout.method_card_hint",
+                          "Visa, Mastercard, Apple Pay or Google Pay",
+                        )}
+                      </span>
+                    </span>
+                  </MethodOption>
+                </div>
+              ) : (
+                <div className={styles.crypto}>{crypto}</div>
+              )}
             </div>
-            <div className={styles.links}>
-              <a href="/policies/privacy-policy" target="_blank" rel="noopener">
-                {t("checkout.legal_privacy", "Privacy Policy")}
-              </a>
-              <a href="mailto:info@genyxo.com">
-                {t("checkout.help", "Contact support")}
-              </a>
-            </div>
-          </aside>
+            <dl className={styles.lines}>
+              <div className={styles.row}>
+                <dt>
+                  {t("checkout.total", "Total")}
+                  <small>{t("checkout.trust_once", "One-time payment")}</small>
+                </dt>
+                <dd>
+                  <Price value={pack.price} /> <span>USD</span>
+                </dd>
+              </div>
+            </dl>
+            <button
+              type="button"
+              className={styles.pay}
+              onClick={pay}
+              disabled={busy}
+              aria-busy={busy}
+            >
+              <span key={busy ? "loading" : "ready"} className={styles.action}>
+                {action}
+              </span>
+            </button>
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+            <p className={styles.redirect}>
+              <LockIcon />
+              {t("checkout.redirect", "Secure checkout by NOWPayments")}
+            </p>
+            <LegalNote />
+          </OrderReview>
         </main>
       )}
 
       {!openOrder && (
-        <div
-          ref={barRef}
-          className={styles.mobileBar}
-          data-hidden={cardPayVisible}
-          aria-hidden={cardPayVisible}
-          inert={cardPayVisible}
-        >
+        <div ref={barRef} className={styles.mobileBar}>
           <div className={styles.mobileTotal}>
             <span className={styles.mobileName}>{quantity(pack)}</span>
             <span className={styles.mobilePrice}>
@@ -673,45 +684,12 @@ function CheckoutForm({
           <button
             type="button"
             className={`${styles.pay} ${styles.mobilePay}`}
-            onClick={() => {
-              if (!session) return void pay();
-              const button = cardPayRef.current;
-              if (!button) return;
-              const summary = button.closest("aside");
-              const fits =
-                summary &&
-                button.getBoundingClientRect().bottom -
-                  summary.getBoundingClientRect().top <
-                  window.innerHeight - 88;
-              (fits ? summary : button).scrollIntoView({
-                block: fits ? "start" : "center",
-                behavior: scrollBehavior(),
-              });
-              button.focus({ preventScroll: true });
-            }}
-            disabled={busy}
-            aria-busy={busy}
-            tabIndex={cardPayVisible ? -1 : undefined}
+            onClick={() => openReview(dialogRef.current)}
+            aria-haspopup="dialog"
           >
-            {busy ? (
-              action
-            ) : (
-              <>
-                {session
-                  ? t("checkout.review", "Review order")
-                  : t("checkout.sign_short", "Sign in")}
-                <ArrowIcon />
-              </>
-            )}
+            {t("checkout.review", "Review order")}
+            <ArrowIcon />
           </button>
-          <span className={styles.provider}>
-            {method === "card"
-              ? t("checkout.method_card", "Card")
-              : t("checkout.method_crypto", "Cryptocurrency")}{" "}
-            · NOWPayments
-          </span>
-          {error && <p className={styles.error}>{error}</p>}
-          <LegalNote compact />
         </div>
       )}
     </div>
