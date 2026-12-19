@@ -197,7 +197,7 @@
   },
   "checkout": {
     "title": "Acheter des crédits",
-    "subtitle": "Pour tous les modèles d’IA. Sans abonnement ni date d’expiration.",
+    "subtitle": "Un seul achat pour tous les modèles d’IA. Vos crédits n’expirent jamais.",
     "cancelled": "Paiement annulé. Vous n'avez pas été débité - choisissez un pack pour réessayer.",
     "pack_label": "Pack de crédits",
     "popular": "Notre choix",

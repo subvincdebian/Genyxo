@@ -37,6 +37,7 @@ import { PaymentStatus } from "./PaymentStatus";
 import { PendingInvoice } from "./PendingInvoice";
 import { LegalNote } from "./LegalNote";
 import { AnimatedNumber } from "@/shared/ui/AnimatedNumber";
+import { prefersReducedMotion } from "@/shared/lib/motion";
 import { playSound } from "@/shared/lib/ui-sound";
 import styles from "./checkout.module.css";
 
@@ -144,6 +145,7 @@ function CheckoutForm({
   const [closing, setClosing] = useState<Point | null>(null);
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const cardPayRef = useRef<HTMLButtonElement>(null);
   const [cardPayVisible, setCardPayVisible] = useState(true);
   const router = useRouter();
@@ -226,8 +228,7 @@ function CheckoutForm({
   useEffect(() => {
     if (supportsCircleTransition()) return;
     const point = takeCircleFlag("gx-open");
-    if (!point || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
+    if (!point || prefersReducedMotion()) return;
     const frame = requestAnimationFrame(() => setReveal(point));
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -249,10 +250,7 @@ function CheckoutForm({
       x: window.innerWidth - 40,
       y: 40,
     };
-    if (
-      supportsCircleTransition() ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (supportsCircleTransition() || prefersReducedMotion()) {
       navigateWithCircle(CLOSE_HREF, "gx-close", point);
       return;
     }
@@ -334,6 +332,27 @@ function CheckoutForm({
       );
     }
     setBusy(false);
+  };
+
+  // Measure the full answer even while the disclosure is still expanding.
+  const revealAnswer = ({
+    currentTarget,
+  }: React.SyntheticEvent<HTMLDetailsElement>) => {
+    if (!currentTarget.open) return;
+    const bar = barRef.current;
+    if (!bar?.offsetHeight) return;
+    const answer = currentTarget.querySelector<HTMLElement>(
+      `.${styles.answer}`,
+    );
+    if (!answer) return;
+    const bottom = answer.getBoundingClientRect().top + answer.offsetHeight;
+    const available = window.innerHeight - bar.offsetHeight - 24;
+    const distance = Math.min(
+      bottom - available,
+      currentTarget.getBoundingClientRect().top - 72,
+    );
+    if (distance > 0)
+      window.scrollBy({ top: distance, behavior: scrollBehavior() });
   };
 
   const quantity = (item: CreditPack) =>
@@ -422,7 +441,7 @@ function CheckoutForm({
             <p className={styles.subtitle}>
               {t(
                 "checkout.subtitle",
-                "Use credits across all AI models. No subscription. No expiration.",
+                "One purchase for all AI models. Your credits never expire.",
               )}
             </p>
 
@@ -478,42 +497,46 @@ function CheckoutForm({
               })}
             </div>
 
-            <details className={styles.details}>
+            <details className={styles.details} onToggle={revealAnswer}>
               <summary>
                 {t("checkout.usage", "What can I do with {credits}?").replace(
                   "{credits}",
                   quantity(pack),
                 )}
               </summary>
-              <p>
-                {t(
-                  "checkout.examples",
-                  "Estimated messages using one model at standard rates",
-                )}
-              </p>
-              {examples.map(({ name, cost }) => (
-                <div key={name}>
-                  <span>{name}</span>
-                  <strong>
-                    ≈ {credits.format(Math.floor(pack.credits / cost))}
-                  </strong>
-                </div>
-              ))}
+              <div className={styles.answer}>
+                <p>
+                  {t(
+                    "checkout.examples",
+                    "Estimated messages using one model at standard rates",
+                  )}
+                </p>
+                {examples.map(({ name, cost }) => (
+                  <div key={name}>
+                    <span>{name}</span>
+                    <strong>
+                      ≈ {credits.format(Math.floor(pack.credits / cost))}
+                    </strong>
+                  </div>
+                ))}
+              </div>
             </details>
-            <details className={styles.details}>
+            <details className={styles.details} onToggle={revealAnswer}>
               <summary>{t("checkout.rules", "Payment and refunds")}</summary>
-              <p>
-                {t(
-                  "checkout.delivery",
-                  "Credits arrive after payment confirmation. Used credits are non-refundable.",
-                )}
-              </p>
-              <p>
-                {t(
-                  "checkout.network",
-                  "Your wallet may charge a network fee for crypto payments.",
-                )}
-              </p>
+              <div className={styles.answer}>
+                <p>
+                  {t(
+                    "checkout.delivery",
+                    "Credits arrive after payment confirmation. Used credits are non-refundable.",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    "checkout.network",
+                    "Your wallet may charge a network fee for crypto payments.",
+                  )}
+                </p>
+              </div>
             </details>
           </section>
 
@@ -521,11 +544,11 @@ function CheckoutForm({
             <div className={styles.summaryCard}>
               <h2 id="order-title">{t("checkout.summary", "Order summary")}</h2>
               <div className={styles.row} aria-live="polite">
-                <div>
+                <div key={pack.id} className={styles.selection}>
                   {quantity(pack)}
                   <small>{packName(pack)}</small>
                 </div>
-                <span>{usd.format(pack.price)}</span>
+                <Price value={pack.price} />
               </div>
               {buyer && (
                 <div className={styles.account}>
@@ -533,7 +556,13 @@ function CheckoutForm({
                   <span>
                     {t("checkout.balance_preview", "Balance")}{" "}
                     {credits.format(buyer.credits)} →{" "}
-                    {credits.format(buyer.credits + pack.credits)}
+                    <AnimatedNumber
+                      value={buyer.credits + pack.credits}
+                      locale={lang}
+                      countIn={false}
+                      animateChanges
+                      maximumFractionDigits={0}
+                    />
                   </span>
                 </div>
               )}
@@ -586,7 +615,7 @@ function CheckoutForm({
                       {t("checkout.trust_once", "One-time payment")}
                     </small>
                   </dt>
-                  <dd className={styles.price}>
+                  <dd>
                     <Price value={pack.price} /> <span>USD</span>
                   </dd>
                 </div>
@@ -599,7 +628,12 @@ function CheckoutForm({
                 disabled={busy}
                 aria-busy={busy}
               >
-                {action}
+                <span
+                  key={busy ? "loading" : "ready"}
+                  className={styles.action}
+                >
+                  {action}
+                </span>
               </button>
               <p className={styles.error} role="alert">
                 {error}
@@ -624,6 +658,7 @@ function CheckoutForm({
 
       {!openOrder && (
         <div
+          ref={barRef}
           className={styles.mobileBar}
           data-hidden={cardPayVisible}
           aria-hidden={cardPayVisible}
@@ -631,7 +666,7 @@ function CheckoutForm({
         >
           <div className={styles.mobileTotal}>
             <span className={styles.mobileName}>{quantity(pack)}</span>
-            <span className={`${styles.mobilePrice} ${styles.price}`}>
+            <span className={styles.mobilePrice}>
               <Price value={pack.price} />
             </span>
           </div>
@@ -641,14 +676,18 @@ function CheckoutForm({
             onClick={() => {
               if (!session) return void pay();
               const button = cardPayRef.current;
-              button?.closest("aside")?.scrollIntoView({ block: "start" });
-              if (
-                button &&
-                button.getBoundingClientRect().bottom > window.innerHeight
-              ) {
-                button.scrollIntoView({ block: "center" });
-              }
-              cardPayRef.current?.focus({ preventScroll: true });
+              if (!button) return;
+              const summary = button.closest("aside");
+              const fits =
+                summary &&
+                button.getBoundingClientRect().bottom -
+                  summary.getBoundingClientRect().top <
+                  window.innerHeight - 88;
+              (fits ? summary : button).scrollIntoView({
+                block: fits ? "start" : "center",
+                behavior: scrollBehavior(),
+              });
+              button.focus({ preventScroll: true });
             }}
             disabled={busy}
             aria-busy={busy}
@@ -671,7 +710,7 @@ function CheckoutForm({
               : t("checkout.method_crypto", "Cryptocurrency")}{" "}
             · NOWPayments
           </span>
-          {error && <p className={styles.mobileError}>{error}</p>}
+          {error && <p className={styles.error}>{error}</p>}
           <LegalNote compact />
         </div>
       )}
@@ -679,16 +718,16 @@ function CheckoutForm({
   );
 }
 
-/** Dollar amounts roll digit by digit from the old pack's price to the new one. */
+function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? "instant" : "smooth";
+}
+
+// Always display the exact pack price, including during rapid changes.
 function Price({ value }: { value: number }) {
   return (
-    <AnimatedNumber
-      value={value}
-      locale="en-US"
-      currency="USD"
-      countIn={false}
-      animateChanges
-    />
+    <span key={value} className={styles.amount}>
+      {usd.format(value)}
+    </span>
   );
 }
 

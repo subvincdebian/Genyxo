@@ -179,7 +179,7 @@
   },
   "checkout": {
     "title": "Buy credits",
-    "subtitle": "Use credits across all AI models. No subscription. No expiration.",
+    "subtitle": "One purchase for all AI models. Your credits never expire.",
     "cancelled": "Payment cancelled. You were not charged - choose a pack to try again.",
     "pack_label": "Credit pack",
     "popular": "Our pick",

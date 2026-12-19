@@ -526,7 +526,7 @@ test("mobile checkout reviews the account and selected pack before payment", asy
   await page.getByRole("radio", { name: /Titan Credits/ }).click();
   await page.getByRole("button", { name: "Review order" }).click();
   await expect(page.getByText(user.email)).toBeInViewport();
-  await expect(page.getByText("Balance 150 → 45,150")).toBeVisible();
+  await expect(page.locator("aside")).toContainText("Balance 150 → 45,150");
   await expect(page.getByRole("button", { name: "Continue to payment" })).toBeInViewport();
   await expect(page.getByRole("button", { name: "Review order" })).toHaveCount(0);
   expect(purchases).toBe(0);
@@ -554,6 +554,62 @@ test("checkout preserves the selected payment method and recovers from a failed 
   await expect(page.locator("aside [role=alert]")).toContainText("Too many attempts");
   await expect(pay).toBeEnabled();
   expect(purchase).toEqual({ method: "card", packId: 2 });
+});
+
+test("checkout disclosures keep the desktop order fixed and clear the mobile bar", async ({ page }) => {
+  await authenticate(page);
+  await mockApi(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/checkout?pack=2");
+  await expect(page.getByText(user.email)).toBeVisible();
+  const layout = () => page.locator("h1, aside button").evaluateAll((nodes) =>
+    nodes.map((node) => [node.getBoundingClientRect().x, node.getBoundingClientRect().y]),
+  );
+  const questions = page.locator("summary");
+  const settle = () => page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(document.querySelector("main")!.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  await settle();
+  const initial = await layout();
+  for (const question of await questions.all()) {
+    await question.click();
+    await settle();
+    expect(await layout()).toEqual(initial);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const review = page.getByRole("button", { name: "Review order" });
+  await expect(review).toBeInViewport();
+  await settle();
+  for (const question of await questions.all()) {
+    await question.click();
+    await settle();
+    await expect.poll(() => page.evaluate(() => {
+      const answer = [...document.querySelectorAll("details[open]")].at(-1)!;
+      const bar = document.querySelector("[data-hidden=false]")!;
+      return bar.getBoundingClientRect().top - answer.getBoundingClientRect().bottom;
+    })).toBeGreaterThan(10);
+  }
+});
+
+test("checkout respects reduced motion when switching packs and opening answers", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto("/checkout?pack=2");
+  await expect(page.getByText(user.email)).toBeVisible();
+  await page.getByRole("radio", { name: /Titan Credits/ }).click();
+  await page.getByRole("radio", { name: /Start AI/ }).click();
+  await expect(page.locator("aside dd")).toHaveText("$3.99 USD");
+  await expect(page.locator("aside")).toContainText("Balance 150 → 900");
+  await page.locator("summary").first().click();
+  await expect(page.getByText("Claude Haiku 5.5")).toBeVisible();
+  const durations = await page.locator("main").evaluate((main) =>
+    main.getAnimations({ subtree: true }).map((a) => Number(a.effect?.getComputedTiming().duration)),
+  );
+  expect(durations.every((ms) => ms <= 1)).toBe(true);
 });
 
 test("checkout fits long mobile translations", async ({ page }) => {
@@ -620,7 +676,7 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.getByRole("link", { name: "View receipt" })).toHaveAttribute("href", "/profile?receipt=77#billing");
 });
 
-test("checkout rolls prices between packs and chimes only for confirmed payments with sound on", async ({
+test("checkout switches prices atomically and chimes only for confirmed payments with sound on", async ({
   page,
 }) => {
   await authenticate(page);
@@ -659,27 +715,17 @@ test("checkout rolls prices between packs and chimes only for confirmed payments
   await page.goto("/checkout?pack=2");
   await expect(page.getByText(user.email)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Buy credits" })).toBeVisible();
-  const samples = await page.evaluate(async () => {
-    const total = () => document.querySelector("aside dl > div:last-child dd [aria-label]") as HTMLElement;
-    const seen: number[] = [];
-    const stop = performance.now() + 900;
-    await new Promise<void>((resolve) => {
-      const frame = () => {
-        seen.push(Number(total().innerText.replace(/[^\d.]/g, "")));
-        if (performance.now() < stop) requestAnimationFrame(frame);
-        else resolve();
-      };
-      requestAnimationFrame(frame);
-      [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((item) => item.innerText.includes("Titan Credits"))!.click();
-    });
-    return seen;
+  const samples = await page.getByRole("radio", {name:/Titan Credits/}).evaluate(async (tile) => {
+    (tile as HTMLButtonElement).click();
+    const seen = new Set<string>();
+    const stop = performance.now() + 600;
+    do {
+      await new Promise(requestAnimationFrame);
+      seen.add(document.querySelector("aside dd")!.textContent!.trim());
+    } while (performance.now() < stop);
+    return [...seen];
   });
-  // Rolls through intermediate prices, never outside the two packs' prices.
-  expect(new Set(samples).size).toBeGreaterThan(3);
-  expect(Math.min(...samples)).toBeGreaterThanOrEqual(9.99);
-  expect(Math.max(...samples)).toBeLessThanOrEqual(219.99);
-  expect(samples.at(-1)).toBe(219.99);
-  await expect(page.locator("aside dl > div:last-child dd")).toHaveText("$219.99 USD");
+  expect(samples).toEqual(["$219.99 USD"]);
   expect(await sounds()).toBeGreaterThan(0);
 
   await page.goto("/checkout?status=success&pack=2&order=88");
