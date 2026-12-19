@@ -560,16 +560,16 @@ test("mobile checkout sheet follows a drag, snaps back and dismisses without los
     await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
   });
   const start = (await dialog.boundingBox())!.y;
-  const pull = async (distance: number) => {
-    await page.mouse.move(160, start + 20);
+  const pull = async (distance: number, offset = 20) => {
+    await page.mouse.move(160, start + offset);
     await page.mouse.down();
-    await page.mouse.move(160, start + 20 + distance, { steps: 5 });
+    await page.mouse.move(160, start + offset + distance, { steps: 5 });
     expect((await dialog.boundingBox())!.y).toBeCloseTo(start + distance, 0);
     await page.mouse.up();
   };
   await pull(25);
   await expect.poll(async () => (await dialog.boundingBox())!.y).toBeCloseTo(start, 0);
-  await pull(190);
+  await pull(190, 92);
   await expect(dialog).toBeHidden();
   await expect(review).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
@@ -586,7 +586,10 @@ test("checkout sheet scrolls on short screens and closes from the backdrop", asy
   await signIn.scrollIntoViewIfNeeded();
   await expect(signIn).toBeInViewport();
   await expect(dialog.getByRole("button", { name: "Close order summary" })).toBeInViewport();
-  expect(await dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const details = dialog.locator("section");
+  await details.evaluate((el) => {el.scrollTop = el.scrollHeight;});
+  expect(await details.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(signIn).toBeInViewport();
   await page.mouse.click(10, 10);
   await expect(dialog).toBeHidden();
   await expect(review).toBeFocused();
@@ -612,8 +615,45 @@ test("checkout preserves the selected payment method and recovers from a failed 
   const pay = page.getByRole("button", { name: "Continue to payment" });
   await pay.click();
   await expect(page.locator("aside [role=alert]")).toContainText("Too many attempts");
-  await expect(pay).toBeEnabled();
+  await expect(page.getByRole("button", {name:"Try again"})).toBeEnabled();
   expect(purchase).toEqual({ method: "card", packId: 2 });
+});
+
+test("mobile checkout keeps the payment button still through loading, errors and retry", async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  await authenticate(page);
+  let calls = 0;
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {finish = resolve;});
+  await mockApi(page, async (route,path) => {
+    if (path !== "/payment/buy") return false;
+    calls++;
+    await pending;
+    await route.fulfill({status:calls === 1 ? 429 : 409, json:{}});
+    return true;
+  });
+  await page.goto("/checkout?pack=2");
+  await page.getByRole("button",{name:"Review order"}).click();
+  const dialog = page.locator("dialog");
+  await expect(dialog.getByText(user.email)).toBeVisible();
+  await dialog.evaluate(async el => {
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(el.getAnimations({subtree:true}).map(a=>a.finished));
+  });
+  const pay = dialog.locator("button[aria-busy]");
+  const before = await pay.boundingBox();
+  await pay.click();
+  await expect(pay).toBeDisabled();
+  await expect(pay).toHaveText("Preparing checkout…");
+  expect(await pay.boundingBox()).toEqual(before);
+  finish();
+  await expect(pay).toHaveText("Try again");
+  await expect(dialog.getByRole("alert")).toContainText("Too many attempts");
+  expect(await pay.boundingBox()).toEqual(before);
+  await pay.click();
+  await expect(dialog.getByRole("alert")).toContainText("being prepared");
+  expect(await pay.boundingBox()).toEqual(before);
+  expect(calls).toBe(2);
 });
 
 test("checkout disclosures keep the desktop order fixed and clear the mobile bar", async ({ page }) => {
@@ -697,7 +737,7 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   page,
 }) => {
   await authenticate(page);
-  let polls = 0;
+  let approved = false;
   const order = {
     id: 77,
     packId: 3,
@@ -712,10 +752,9 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
       return true;
     }
     if (path === "/payment/orders/77") {
-      polls++;
       await route.fulfill({
         json:
-          polls < 2
+          !approved
             ? { ...order, status: "CONFIRMING", balance: null }
             : { ...order, status: "APPROVED", invoiceUrl: null, balance: 5150 },
       });
@@ -728,13 +767,14 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.getByRole("link", { name: "Return to payment" })).toHaveAttribute("href", order.invoiceUrl);
   await page.getByRole("button", { name: "Choose a different pack" }).click();
   await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
-  const consent = page.locator("aside").getByText(/By continuing, you accept the/);
+  const consent = page.locator("aside").getByText(/By continuing, you agree to our/);
   await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
   await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/refund-policy");
   await expect(page.locator("aside").getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/policies/privacy-policy");
 
   await page.goto("/checkout?status=success&pack=3&order=77");
   await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
+  approved = true;
   await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Your balance")).toBeVisible();
   await expect(page.locator('[aria-label="5,150"]')).toBeVisible();

@@ -215,10 +215,10 @@
     "redirect": "Paiement sécurisé via NOWPayments",
     "trust_once": "Paiement unique",
     "close": "Retour",
-    "error_gateway": "Impossible d'ouvrir la page de paiement. Réessayez dans un instant.",
-    "error_network": "Connexion perdue. Vérifiez votre connexion et réessayez.",
-    "error_rate": "Trop de tentatives en peu de temps. Patientez une minute, puis réessayez.",
-    "error_busy": "Votre paiement est déjà en préparation. Réessayez dans quelques secondes.",
+    "error_gateway": "Page indisponible. Réessayez dans un instant.",
+    "error_network": "Vérifiez votre connexion et réessayez.",
+    "error_rate": "Trop de tentatives. Réessayez dans une minute.",
+    "error_busy": "Paiement en préparation. Patientez un instant.",
     "success_title": "Paiement réussi",
     "success_text": "Merci ! Vos crédits sont ajoutés à votre solde dès que le réseau confirme le paiement, généralement en quelques minutes.",
     "success_cta": "Commencer à discuter",
@@ -261,10 +261,10 @@
     "rules": "Paiement et remboursement",
     "delivery": "Les crédits sont ajoutés après confirmation du paiement. Les crédits utilisés ne sont pas remboursables.",
     "network": "Votre portefeuille peut facturer des frais de réseau pour les paiements en cryptomonnaie.",
-    "short_description": "Achat unique. Sans expiration.",
+    "short_description": "Paiement unique. Crédits sans expiration.",
     "account": "Compte",
-    "refunds": "Remboursements",
-    "dismiss": "Fermer le récapitulatif"
+    "dismiss": "Fermer le récapitulatif",
+    "retry": "Réessayer"
   },
   "order": {
     "title": "Paiement sécurisé",

@@ -35,7 +35,7 @@ export function LegalNote() {
       {fill(
         t(
           "checkout.legal_short",
-          "By continuing, you accept the {terms} and {refunds}.",
+          "By continuing, you agree to our {terms} and {refunds}.",
         ),
         { terms, refunds },
       )}

@@ -23,6 +23,20 @@
   isolation: isolate;
 }
 
+.main,
+.mobileBar {
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+.title,
+.packCredits,
+.main h2,
+.brand {
+  font-family: "Inter Tight", Inter, sans-serif;
+}
+.packPrice,
+.amount {
+  font-variant-numeric: tabular-nums;
+}
 .page *,
 .page *::before,
 .page *::after {
@@ -325,6 +339,7 @@
   margin: 5px 0 18px;
 }
 .packPrice {
+  container-type: inline-size;
   display: flex;
   width: 100%;
   align-items: center;
@@ -373,6 +388,17 @@
   border-radius: 7px;
   font-weight: 500;
 }
+@container (width < 148px) {
+  .popular {
+    display: none;
+  }
+}
+.popular {
+  white-space: nowrap;
+  max-width: calc(100% - 66px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .details {
   border-bottom: 1px solid var(--line);
   font-size: 14px;
@@ -397,8 +423,8 @@
 }
 .details summary::after {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-right: 1.5px solid var(--text-2);
   border-bottom: 1.5px solid var(--text-2);
   transform: translateY(-2px) rotate(45deg);
@@ -441,6 +467,7 @@
     transform: none;
   }
 }
+.details[open] summary,
 .details summary:hover,
 .links a:hover {
   color: var(--mint);
@@ -474,7 +501,18 @@
   top: 50%;
   translate: 0 -50%;
 }
+.method > svg {
+  flex: none;
+  width: 38px;
+  height: 24px;
+}
+.method .coin {
+  width: 19px;
+  height: 19px;
+}
 .methodText {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 2px;
 }
@@ -551,6 +589,26 @@
   font-size: 14px;
   line-height: 1.45;
   color: #b4c0b9;
+  overflow-wrap: anywhere;
+}
+.orderDetails > .row > .amount {
+  color: #c2ccc6;
+  font-weight: 500;
+}
+.placeholder {
+  align-self: center;
+  justify-self: end;
+  width: min(100%, 128px);
+  height: 10px;
+  border-radius: 6px;
+  background: var(--line-strong);
+}
+.placeholder:last-child {
+  width: min(100%, 88px);
+}
+.email {
+  min-width: 0;
+  word-break: normal;
   overflow-wrap: anywhere;
 }
 .account > span:nth-child(even) {
@@ -687,25 +745,33 @@
   }
 }
 
-.error {
-  margin: 0;
-  color: #ffb4a2;
-  font-size: 13.5px;
-  line-height: 1.45;
+.feedback {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  line-height: 19px;
   text-align: center;
+  text-wrap: balance;
+  margin-top: 6px;
+  min-height: 38px;
 }
-.error:not(:empty) {
-  margin-top: 12px;
+.error,
+.redirect {
+  grid-area: 1/1;
+  margin: 0;
+}
+.error {
+  color: #ffb4a2;
 }
 .redirect {
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   color: #b4c0b9;
-  font-size: 13px;
-  text-align: center;
-  margin: 14px 0 0;
+}
+.redirect svg {
+  flex: none;
 }
 /* Payment status */
 .successPage {
@@ -1348,8 +1414,11 @@
 }
 
 /* ---------- Legal consent ---------- */
+.legal a {
+  padding-block: 5px;
+}
 .legal {
-  margin: 16px 0 0;
+  margin: 4px 0 0;
   color: var(--text-3);
   font-size: 13px;
   line-height: 1.5;
@@ -1400,13 +1469,16 @@
   max-width: 100%;
   max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
   margin: 0 auto;
-  padding: 0 20px max(16px, env(safe-area-inset-bottom));
+  --inset: 24px;
+  padding: 0 var(--inset) max(12px, env(safe-area-inset-bottom));
+  flex-direction: column;
   border: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: 28px 28px 0 0;
   color: var(--text);
   background: #151916;
   box-shadow:
     inset 0 1px rgba(255, 255, 255, 0.08),
+    0 12px #151916,
     0 -12px 60px rgba(0, 0, 0, 0.22);
   overscroll-behavior: contain;
   overflow: auto;
@@ -1417,10 +1489,12 @@
     overlay 240ms allow-discrete;
 }
 .sheet[open] {
+  display: flex;
   transform: translateY(var(--pull, 0px));
   transition: transform 350ms var(--ease);
 }
-.sheet[data-dragging][open] {
+.sheet[data-dragging][open],
+.sheet[data-dragging][open]::backdrop {
   transition: none;
 }
 .sheet::backdrop {
@@ -1431,7 +1505,7 @@
     overlay 240ms allow-discrete;
 }
 .sheet[open]::backdrop {
-  background: rgba(0, 0, 0, 0.62);
+  background: rgba(0, 0, 0, var(--shade, 0.62));
 }
 @starting-style {
   .sheet[open] {
@@ -1448,8 +1522,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 -20px;
-  padding: 20px 12px 12px 20px;
+  flex: none;
+  margin: 0 calc(-1 * var(--inset));
+  padding: 24px calc(var(--inset) - 6px) 12px var(--inset);
   background: #151916;
   touch-action: none;
   user-select: none;
@@ -1461,17 +1536,21 @@
 .sheetHeader::before {
   content: "";
   position: absolute;
-  top: 9px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   width: 36px;
-  height: 4px;
-  border-radius: 4px;
-  background: #515852;
+  height: 5px;
+  border-radius: 5px;
+  background: #69716c;
+  transition: width 150ms var(--ease);
+}
+.sheet[data-dragging] .sheetHeader::before {
+  width: 42px;
 }
 .sheetHeader h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: 22px;
 }
 .dismiss {
   display: grid;
@@ -1485,36 +1564,133 @@
   background: transparent;
   cursor: pointer;
 }
+.dismiss svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.065);
+  transition:
+    transform 160ms var(--ease),
+    background 160ms;
+}
 .dismiss:focus-visible {
   outline: 2px solid var(--teal);
 }
-.dismiss:hover {
-  color: var(--text);
-  background: var(--surface-hover);
+.dismiss:hover svg {
+  background: rgba(255, 255, 255, 0.12);
+}
+.dismiss:active svg {
+  transform: scale(0.92);
+}
+.sheet .orderDetails {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 110px;
+  padding: 4px var(--inset) 6px;
+  margin: 0 calc(-1 * var(--inset));
+}
+.sheet .checkoutActions,
+.sheet .links {
+  flex: none;
+}
+.sheet .checkoutActions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
 }
 .sheet .payment {
-  margin: 18px 0;
-  padding: 16px 0;
+  margin: 16px 0 0;
+  padding: 16px 0 10px;
+  border-bottom: none;
 }
 .sheet .lines {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
+}
+.sheet .lines dd {
+  font-size: 28px;
 }
 .sheet .links {
   gap: 0 8px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 .sheet .links a {
-  padding: 12px 0;
+  padding: 12px 4px;
   min-height: 44px;
-}
-.sheet .account {
-  font-size: 13px;
+  min-width: 44px;
+  text-align: center;
 }
 .sheet .pay {
-  min-height: 50px;
+  min-height: 52px;
 }
 .sheet .legal {
-  margin-top: 12px;
+  line-height: 1.75;
+  margin-top: 2px;
+}
+.sheet .account {
+  margin-top: 14px;
+}
+@media (max-width: 370px) {
+  .sheet {
+    --inset: 20px;
+  }
+  .sheet .method {
+    gap: 8px;
+    padding-inline: 10px 34px;
+  }
+  .sheet .methodTitle {
+    font-size: 14px;
+  }
+  .sheet .lines dd {
+    font-size: 24px;
+  }
+}
+@media (max-height: 720px) {
+  .sheet:has(.methods) {
+    & .sheetHeader {
+      padding-block: 18px 4px;
+    }
+    & .account {
+      margin-top: 8px;
+    }
+    & .payment {
+      margin-top: 10px;
+      padding-block: 10px 6px;
+    }
+    & .payment h3 {
+      margin-bottom: 8px;
+    }
+    & .method {
+      padding-block: 8px;
+    }
+    & .checkoutActions {
+      padding-top: 10px;
+    }
+    & .lines {
+      margin-bottom: 10px;
+    }
+    & .links {
+      margin-top: 0;
+    }
+  }
+}
+@media (max-height: 520px) {
+  .sheetHeader {
+    padding-block: 18px 4px;
+  }
+  .sheet .orderDetails {
+    min-height: 80px;
+  }
+  .sheet .checkoutActions {
+    padding-top: 8px;
+  }
+  .sheet .lines {
+    margin-bottom: 8px;
+  }
+  .sheet .links {
+    margin-top: 0;
+  }
+  .sheet .pay {
+    min-height: 44px;
+  }
 }
 @media (min-width: 921px) and (max-width: 1100px) {
   .pack {
@@ -1575,6 +1751,7 @@
     min-height: 48px;
     padding: 0 20px;
     font-size: 15px;
+    width: min(48vw, 215px);
     max-width: 55vw;
   }
   .popular,
@@ -1592,6 +1769,9 @@
   }
   .packCredits {
     font-size: 20px;
+  }
+  .pack[aria-checked="true"] .packCredits {
+    color: var(--mint);
   }
   .packCredits small {
     display: none;
@@ -1650,7 +1830,7 @@
   }
   .pay.mobilePay {
     font-size: 14px;
-    padding: 0 12px;
+    padding: 0 10px;
   }
   .lines dd {
     font-size: 24px;
@@ -1697,6 +1877,20 @@
     transition: none;
   }
 
+  .main,
+  .mobileBar {
+    font-family: Inter, "Segoe UI", sans-serif;
+  }
+  .title,
+  .packCredits,
+  .main h2,
+  .brand {
+    font-family: "Inter Tight", Inter, sans-serif;
+  }
+  .packPrice,
+  .amount {
+    font-variant-numeric: tabular-nums;
+  }
   .page *,
   .page *::before,
   .page *::after,

@@ -111,6 +111,7 @@ function CheckoutForm({
   const [method, setMethod] = useState<Method>("crypto");
   const [cardEnabled, setCardEnabled] = useState(false);
   const session = useSyncExternalStore(subscribeSession, readToken, () => null);
+  const [failedSession, setFailedSession] = useState<string | null>(null);
   const [account, setAccount] = useState<{
     session: string;
     email: string;
@@ -134,9 +135,11 @@ function CheckoutForm({
           Number.isFinite(data.credits)
         ) {
           setAccount({ session, email: data.email, credits: data.credits });
-        }
+        } else if (!request.signal.aborted) setFailedSession(session);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!request.signal.aborted) setFailedSession(session);
+      });
     return () => request.abort();
   }, [session]);
 
@@ -314,24 +317,21 @@ function CheckoutForm({
         response.status === 429
           ? t(
               "checkout.error_rate",
-              "Too many attempts in a short time. Wait a minute, then try again.",
+              "Too many attempts. Try again in a minute.",
             )
           : response.status === 409
             ? t(
                 "checkout.error_busy",
-                "Your payment is already being prepared. Try again in a few seconds.",
+                "Payment is being prepared. Try again shortly.",
               )
             : t(
                 "checkout.error_gateway",
-                "We couldn't open the payment page. Please try again in a moment.",
+                "Payment page unavailable. Try again shortly.",
               ),
       );
     } catch {
       setError(
-        t(
-          "checkout.error_network",
-          "Connection lost. Check your internet and try again.",
-        ),
+        t("checkout.error_network", "Check your connection and try again."),
       );
     }
     setBusy(false);
@@ -367,7 +367,9 @@ function CheckoutForm({
   ) : (
     <>
       {session
-        ? t("checkout.continue", "Continue to payment")
+        ? error
+          ? t("checkout.retry", "Try again")
+          : t("checkout.continue", "Continue to payment")
         : t("checkout.sign_in", "Sign in to continue")}
       <ArrowIcon />
     </>
@@ -452,7 +454,7 @@ function CheckoutForm({
               <span>
                 {t(
                   "checkout.short_description",
-                  "One-time purchase. No expiration.",
+                  "Pay once. Credits never expire.",
                 )}
               </span>
             </p>
@@ -560,115 +562,143 @@ function CheckoutForm({
                   {t("checkout.legal_privacy", "Privacy")}
                 </a>
                 <span aria-hidden="true">·</span>
-                <a
-                  href="/policies/refund-policy"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {t("checkout.refunds", "Refunds")}
-                </a>
-                <span aria-hidden="true">·</span>
                 <a href="mailto:info@genyxo.com">
                   {t("checkout.help", "Help")}
                 </a>
               </div>
             }
           >
-            <div className={styles.row} aria-live="polite">
-              <div key={pack.id} className={styles.selection}>
-                {quantity(pack)}
-                <small>{packName(pack)}</small>
-              </div>
-              <Price value={pack.price} />
-            </div>
-            {buyer && (
-              <div className={styles.account}>
-                <span>{t("checkout.account", "Account")}</span>
-                <span>{buyer.email}</span>
-                <span>{t("checkout.balance_preview", "Balance")}</span>{" "}
-                <span>
-                  {credits.format(buyer.credits)} →{" "}
-                  <AnimatedNumber
-                    value={buyer.credits + pack.credits}
-                    locale={lang}
-                    countIn={false}
-                    animateChanges
-                    maximumFractionDigits={0}
-                  />
-                </span>
-              </div>
-            )}
-            <div className={styles.payment}>
-              <h3 id="method-label">
-                {t("checkout.method_label", "Payment method")}
-              </h3>
-              {cardEnabled ? (
-                <div
-                  className={styles.methods}
-                  role="radiogroup"
-                  aria-labelledby="method-label"
-                  onKeyDown={navigateOptions}
-                >
-                  <MethodOption
-                    selected={method === "crypto"}
-                    disabled={busy}
-                    onSelect={() => setMethod("crypto")}
-                  >
-                    {crypto}
-                  </MethodOption>
-                  <MethodOption
-                    selected={method === "card"}
-                    disabled={busy}
-                    onSelect={() => setMethod("card")}
-                  >
-                    <CardIcon />
-                    <span className={styles.methodText}>
-                      <span className={styles.methodTitle}>
-                        {t("checkout.method_card", "Card")}
-                      </span>
-                      <span className={styles.methodHint}>
-                        {t(
-                          "checkout.method_card_hint",
-                          "Visa, Mastercard, Apple Pay or Google Pay",
-                        )}
-                      </span>
-                    </span>
-                  </MethodOption>
-                </div>
-              ) : (
-                <div className={styles.crypto}>{crypto}</div>
-              )}
-            </div>
-            <dl className={styles.lines}>
-              <div className={styles.row}>
-                <dt>
-                  {t("checkout.total", "Total")}
-                  <small>{t("checkout.trust_once", "One-time payment")}</small>
-                </dt>
-                <dd>
-                  <Price value={pack.price} /> <span>USD</span>
-                </dd>
-              </div>
-            </dl>
-            <button
-              type="button"
-              className={styles.pay}
-              onClick={pay}
-              disabled={busy}
-              aria-busy={busy}
+            <section
+              className={styles.orderDetails}
+              aria-label={t("checkout.summary", "Order summary")}
             >
-              <span key={busy ? "loading" : "ready"} className={styles.action}>
-                {action}
-              </span>
-            </button>
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-            <p className={styles.redirect}>
-              <LockIcon />
-              {t("checkout.redirect", "Secure checkout by NOWPayments")}
-            </p>
-            <LegalNote />
+              <div className={styles.row} aria-live="polite">
+                <div key={pack.id} className={styles.selection}>
+                  {quantity(pack)}
+                  <small>{packName(pack)}</small>
+                </div>
+                <Price value={pack.price} />
+              </div>
+              {buyer ? (
+                <div className={styles.account}>
+                  <span>{t("checkout.account", "Account")}</span>
+                  <span className={styles.email}>
+                    <bdi>
+                      {buyer.email.split("@")[0]}
+                      <wbr />@{buyer.email.split("@").slice(1).join("@")}
+                    </bdi>
+                  </span>
+                  <span>{t("checkout.balance_preview", "Balance")}</span>{" "}
+                  <span>
+                    {credits.format(buyer.credits)} →{" "}
+                    <AnimatedNumber
+                      value={buyer.credits + pack.credits}
+                      locale={lang}
+                      countIn={false}
+                      animateChanges
+                      maximumFractionDigits={0}
+                    />
+                  </span>
+                </div>
+              ) : session && failedSession !== session ? (
+                <div className={styles.account} aria-busy="true">
+                  <span>{t("checkout.account", "Account")}</span>
+                  <span className={styles.placeholder} />
+                  <span>{t("checkout.balance_preview", "Balance")}</span>
+                  <span className={styles.placeholder} />
+                </div>
+              ) : null}
+              <div className={styles.payment}>
+                <h3 id="method-label">
+                  {t("checkout.method_label", "Payment method")}
+                </h3>
+                {cardEnabled ? (
+                  <div
+                    className={styles.methods}
+                    role="radiogroup"
+                    aria-labelledby="method-label"
+                    onKeyDown={navigateOptions}
+                  >
+                    <MethodOption
+                      selected={method === "crypto"}
+                      disabled={busy}
+                      onSelect={() => {
+                        setMethod("crypto");
+                        setError("");
+                      }}
+                    >
+                      {crypto}
+                    </MethodOption>
+                    <MethodOption
+                      selected={method === "card"}
+                      disabled={busy}
+                      onSelect={() => {
+                        setMethod("card");
+                        setError("");
+                      }}
+                    >
+                      <CardIcon />
+                      <span className={styles.methodText}>
+                        <span className={styles.methodTitle}>
+                          {t("checkout.method_card", "Card")}
+                        </span>
+                        <span className={styles.methodHint}>
+                          {t(
+                            "checkout.method_card_hint",
+                            "Visa, Mastercard, Apple Pay or Google Pay",
+                          )
+                            .replaceAll("Apple Pay", "Apple Pay")
+                            .replaceAll("Google Pay", "Google Pay")}
+                        </span>
+                      </span>
+                    </MethodOption>
+                  </div>
+                ) : (
+                  <div className={styles.crypto}>{crypto}</div>
+                )}
+              </div>
+            </section>
+            <div className={styles.checkoutActions}>
+              <dl className={styles.lines}>
+                <div className={styles.row}>
+                  <dt>
+                    {t("checkout.total", "Total")}
+                    <small>
+                      {t("checkout.trust_once", "One-time payment")}
+                    </small>
+                  </dt>
+                  <dd>
+                    <Price value={pack.price} /> <span>USD</span>
+                  </dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                className={styles.pay}
+                onClick={pay}
+                disabled={busy}
+                aria-busy={busy}
+              >
+                <span
+                  key={busy ? "loading" : "ready"}
+                  className={styles.action}
+                >
+                  {action}
+                </span>
+              </button>
+              <div className={styles.feedback}>
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+                {!error && (
+                  <p className={styles.redirect}>
+                    <LockIcon />
+                    {t("checkout.redirect", "Secure checkout by NOWPayments")}
+                  </p>
+                )}
+              </div>
+              <LegalNote />
+            </div>
           </OrderReview>
         </main>
       )}

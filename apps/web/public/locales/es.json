@@ -215,10 +215,10 @@
     "redirect": "Pago seguro con NOWPayments",
     "trust_once": "Pago único",
     "close": "Volver",
-    "error_gateway": "No pudimos abrir la página de pago. Inténtalo de nuevo en un momento.",
-    "error_network": "Se perdió la conexión. Revisa tu internet e inténtalo de nuevo.",
-    "error_rate": "Demasiados intentos en poco tiempo. Espera un minuto y vuelve a intentarlo.",
-    "error_busy": "Tu pago ya se está preparando. Inténtalo de nuevo en unos segundos.",
+    "error_gateway": "Pago no disponible. Inténtalo de nuevo en breve.",
+    "error_network": "Comprueba la conexión e inténtalo de nuevo.",
+    "error_rate": "Demasiados intentos. Inténtalo en un minuto.",
+    "error_busy": "Preparando el pago. Espera unos segundos.",
     "success_title": "Pago completado",
     "success_text": "¡Gracias! Tus créditos se añadirán a tu saldo en cuanto la red confirme el pago, normalmente en unos minutos.",
     "success_cta": "Empezar a chatear",
@@ -261,10 +261,10 @@
     "rules": "Pagos y reembolsos",
     "delivery": "Recibirás los créditos al confirmarse el pago. Los créditos usados no son reembolsables.",
     "network": "Tu billetera puede cobrar una comisión de red en los pagos con criptomonedas.",
-    "short_description": "Pago único. Sin caducidad.",
+    "short_description": "Paga una vez. Tus créditos no caducan.",
     "account": "Cuenta",
-    "refunds": "Reembolsos",
-    "dismiss": "Cerrar resumen del pedido"
+    "dismiss": "Cerrar resumen del pedido",
+    "retry": "Reintentar"
   },
   "order": {
     "title": "Pago seguro",
