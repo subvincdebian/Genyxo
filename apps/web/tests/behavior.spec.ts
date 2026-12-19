@@ -496,6 +496,82 @@ test.fixme("policy mobile menu opens and closes without missing DOM references",
   await expect(page.locator("#mobileSidebar")).not.toHaveClass(/active/);
 });
 
+test("checkout lets guests compare packs before signing in", async ({ page }) => {
+  await mockApi(page);
+  const ready = page.waitForResponse("**/api/payment/methods");
+  await page.goto("/checkout?pack=2");
+  await ready;
+  await expect(page.getByRole("radio")).toHaveCount(6);
+  await page.getByRole("radio", { name: /AI Explorer/ }).press("ArrowRight");
+  await expect(page).toHaveURL(/pack=3$/);
+  await page.getByText("What can I do with 5,000 credits?").click();
+  await expect(page.getByText("≈ 125")).toBeVisible();
+  const signIn = page.getByRole("button", { name: "Sign in to continue" });
+  await signIn.hover();
+  await expect(signIn).toHaveCSS("box-shadow", "none");
+  await signIn.click();
+  await expect(page).toHaveURL(/sign-in.*pack%3D3/);
+});
+
+test("mobile checkout reviews the account and selected pack before payment", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await authenticate(page);
+  let purchases = 0;
+  await mockApi(page, async (route, path) => {
+    if (path === "/payment/buy") purchases++;
+    return false;
+  });
+  await page.goto("/checkout?pack=2");
+  await expect(page.getByText(user.email)).toBeVisible();
+  await page.getByRole("radio", { name: /Titan Credits/ }).click();
+  await page.getByRole("button", { name: "Review order" }).click();
+  await expect(page.getByText(user.email)).toBeInViewport();
+  await expect(page.getByText("Balance 150 → 45,150")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue to payment" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Review order" })).toHaveCount(0);
+  expect(purchases).toBe(0);
+});
+
+test("checkout preserves the selected payment method and recovers from a failed invoice", async ({ page }) => {
+  await authenticate(page);
+  let purchase;
+  await mockApi(page, async (route, path) => {
+    if (path === "/payment/methods") {
+      await route.fulfill({ json: { card: true } });
+      return true;
+    }
+    if (path === "/payment/buy") {
+      purchase = route.request().postDataJSON();
+      await route.fulfill({ status: 429, json: {} });
+      return true;
+    }
+    return false;
+  });
+  await page.goto("/checkout?pack=2");
+  await page.getByRole("radio", { name: /^Card/ }).click();
+  const pay = page.getByRole("button", { name: "Continue to payment" });
+  await pay.click();
+  await expect(page.locator("aside [role=alert]")).toContainText("Too many attempts");
+  await expect(pay).toBeEnabled();
+  expect(purchase).toEqual({ method: "card", packId: 2 });
+});
+
+test("checkout fits long mobile translations", async ({ page }) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/checkout?pack=6");
+  for (const lang of ["de", "fr", "es", "uk"]) {
+    await page.evaluate((code) => localStorage.setItem("appLang", code), lang);
+    const dictionary = JSON.parse(readFileSync(join(process.cwd(), "public/locales", lang + ".json"), "utf8"));
+    await page.goto("/checkout?pack=6");
+    await expect(page.getByRole("heading", { name: dictionary.checkout.title })).toBeVisible();
+    const overflow = await page.locator('main, aside, button, [role="radio"]').evaluateAll(
+      (elements) => elements.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+    );
+    expect(overflow).toEqual([]);
+  }
+});
+
 test("checkout offers an unpaid invoice back and follows an order until credits arrive", async ({
   page,
 }) => {
@@ -531,10 +607,10 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.getByRole("link", { name: "Return to payment" })).toHaveAttribute("href", order.invoiceUrl);
   await page.getByRole("button", { name: "Choose a different pack" }).click();
   await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
-  const consent = page.locator("aside").getByText(/By continuing, you agree to the/);
+  const consent = page.locator("aside").getByText(/By continuing, you accept the/);
   await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
   await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/refund-policy");
-  await expect(consent.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy-policy");
+  await expect(page.locator("aside").getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy-policy");
 
   await page.goto("/checkout?status=success&pack=3&order=77");
   await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
@@ -581,7 +657,8 @@ test("checkout rolls prices between packs and chimes only for confirmed payments
   const sounds = () => page.evaluate(() => (window as unknown as { __sounds: number }).__sounds);
 
   await page.goto("/checkout?pack=2");
-  await expect(page.getByRole("heading", { name: "Choose your credits" })).toBeVisible();
+  await expect(page.getByText(user.email)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Buy credits" })).toBeVisible();
   const samples = await page.evaluate(async () => {
     const total = () => document.querySelector("aside dl > div:last-child dd [aria-label]") as HTMLElement;
     const seen: number[] = [];
@@ -602,7 +679,7 @@ test("checkout rolls prices between packs and chimes only for confirmed payments
   expect(Math.min(...samples)).toBeGreaterThanOrEqual(9.99);
   expect(Math.max(...samples)).toBeLessThanOrEqual(219.99);
   expect(samples.at(-1)).toBe(219.99);
-  await expect(page.locator("aside dl > div:last-child dd")).toHaveText("$219.99");
+  await expect(page.locator("aside dl > div:last-child dd")).toHaveText("$219.99 USD");
   expect(await sounds()).toBeGreaterThan(0);
 
   await page.goto("/checkout?status=success&pack=2&order=88");
