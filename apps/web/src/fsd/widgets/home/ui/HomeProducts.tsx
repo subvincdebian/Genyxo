@@ -107,6 +107,7 @@ function Usage({ id, select }: { id: number; select: (id: number) => void }) {
   const pack = CREDIT_PACKS.find((item) => item.id === id)!;
   const priceCents = Math.round(pack.price * 100);
   const unitPrice = Math.round((priceCents * 1000) / pack.credits) / 100;
+  const plural = new Intl.PluralRules(lang);
   const [rates, setRates] = useState<Rate[] | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -149,10 +150,30 @@ function Usage({ id, select }: { id: number; select: (id: number) => void }) {
       </div>
       <div aria-live="polite" className="pack-results">
         {!rates ? (
-          t("landing.pack_loading", "Loading rates…")
+          <div
+            className="pack-skeleton"
+            role="status"
+            aria-label={t("landing.pack_loading", "Loading rates…")}
+          >
+            {[1, 2, 3, 4].map((row) => (
+              <div key={row} />
+            ))}
+          </div>
         ) : !rates.length ? (
-          <p>
-            {t("landing.pack_failed", "Rates are currently unavailable.")}{" "}
+          <div className="pack-unavailable">
+            <svg
+              aria-hidden="true"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              fill="none"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v6m0 2v2" />
+            </svg>
+            {t("landing.pack_failed", "Couldn't load estimates")}{" "}
             <button
               type="button"
               onClick={() => {
@@ -162,40 +183,67 @@ function Usage({ id, select }: { id: number; select: (id: number) => void }) {
             >
               {t("landing.pack_retry", "Try again")}
             </button>
-          </p>
+          </div>
         ) : (
           <>
-            {rates.map((rate) => (
-              <div className="pack-rate" key={rate.name}>
-                <i
-                  aria-hidden="true"
-                  className={
-                    rate.name.startsWith("Claude")
-                      ? "brand-claude"
-                      : rate.type === "video"
-                        ? "brand-kling"
-                        : "brand-openai"
-                  }
-                />
-                <span>
-                  {rate.name}
-                  <small>
-                    {rate.cost.toLocaleString(lang)}{" "}
-                    {t("checkout.credits", "credits")}
-                  </small>
-                </span>
-                <span>
-                  <strong key={id}>
-                    {Math.floor(pack.credits / rate.cost).toLocaleString(lang)}
-                  </strong>
-                  <small>{t("landing.pack_" + rate.type, rate.type)}</small>
-                </span>
-              </div>
-            ))}
+            {rates.map((rate) => {
+              const count = Math.floor(pack.credits / rate.cost);
+              const form = plural.select(count);
+              const single =
+                form === "one" || (lang === "uk" && form === "few");
+              return (
+                <div className="pack-rate" key={rate.name}>
+                  {rate.type === "image" ? (
+                    <svg
+                      aria-hidden="true"
+                      width="21"
+                      height="21"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <rect x="3" y="3" width="18" height="18" rx="4" />
+                      <circle cx="9" cy="9" r="1.7" />
+                      <path d="m4 18 4-4 3 3 5-6 5 5" />
+                    </svg>
+                  ) : (
+                    <i
+                      aria-hidden="true"
+                      className={
+                        rate.name.startsWith("Claude")
+                          ? "brand-claude"
+                          : rate.type === "video"
+                            ? "brand-kling"
+                            : "brand-openai"
+                      }
+                    />
+                  )}
+                  <span>
+                    {rate.name}
+                    <small>
+                      {t(
+                        "landing.pack_per_" + rate.type,
+                        "{n} credits",
+                      ).replace("{n}", rate.cost.toLocaleString(lang))}
+                    </small>
+                  </span>
+                  <span>
+                    <strong key={id}>{count.toLocaleString(lang)}</strong>
+                    <small>
+                      {t(
+                        "landing.pack_" + rate.type + (single ? "_one" : ""),
+                        rate.type,
+                      )}
+                    </small>
+                  </span>
+                </div>
+              );
+            })}
             <p>
               {t(
                 "landing.pack_note",
-                "Each estimate uses the full pack on one model at its standard rate.",
+                "Each estimate uses the whole pack on one model.",
               )}
             </p>
           </>
@@ -207,7 +255,7 @@ function Usage({ id, select }: { id: number; select: (id: number) => void }) {
         href={"/checkout?pack=" + id}
         onClick={checkout}
       >
-        <span>
+        <span key={id}>
           {t("landing.pack_get", "Get {n} credits").replace(
             "{n}",
             pack.credits.toLocaleString(lang),
@@ -223,11 +271,14 @@ function Usage({ id, select }: { id: number; select: (id: number) => void }) {
   );
 }
 
+let activeReveal: AbortController | undefined;
+
 function reveal(
   element: HTMLElement | null,
   height?: number,
   alignStart = false,
 ) {
+  activeReveal?.abort();
   if (!element) return;
   const rect = element.getBoundingClientRect();
   const inset =
@@ -239,22 +290,40 @@ function reveal(
     alignStart || rect.top < inset
       ? rect.top - inset
       : Math.min(rect.top - inset, bottom - innerHeight + 16);
-  if (!prefersReducedMotion()) {
-    const controller = new AbortController();
-    const stop = () => {
-      controller.abort();
-      window.scrollTo({ top: window.scrollY, behavior: "instant" });
-    };
-    for (const event of ["wheel", "touchstart", "pointerdown"]) {
-      window.addEventListener(event, stop, { signal: controller.signal, passive: true });
-    }
-    window.addEventListener("scrollend", () => controller.abort(), { signal: controller.signal, once: true });
-    window.setTimeout(() => controller.abort(), 850);
+  if (prefersReducedMotion()) {
+    window.scrollBy({ top: delta, behavior: "instant" });
+    return;
   }
-  window.scrollBy({
-    top: delta,
-    behavior: prefersReducedMotion() ? "instant" : "smooth",
-  });
+  // Keep the reveal in sync with the fold even if a layout refresh interrupts
+  // native smooth scrolling. Yield immediately to manual navigation.
+  const controller = new AbortController();
+  activeReveal = controller;
+  const stop = () => controller.abort();
+  for (const event of [
+    "wheel",
+    "touchstart",
+    "pointerdown",
+    "keydown",
+    "pagehide",
+  ]) {
+    window.addEventListener(event, stop, {
+      signal: controller.signal,
+      passive: true,
+    });
+  }
+  const from = window.scrollY;
+  const start = performance.now();
+  const step = (now: number) => {
+    if (controller.signal.aborted) return;
+    const progress = Math.min(1, Math.max(0, now - start) / 340);
+    window.scrollTo({
+      top: from + delta * (1 - (1 - progress) ** 3),
+      behavior: "instant",
+    });
+    if (progress < 1) requestAnimationFrame(step);
+    else stop();
+  };
+  requestAnimationFrame(step);
 }
 
 export function HomeProducts({}: {
@@ -359,9 +428,7 @@ export function HomeProducts({}: {
             <rect x="4" y="2" width="16" height="20" rx="4" />
             <path d="M8 7h8M8 12h1m2 0h2m2 0h1M8 16h1m2 0h2m2 0h1" />
           </svg>
-          <span>
-            {t("landing.pack_usage", "Explore what your credits can do")}
-          </span>{" "}
+          <span>{t("landing.pack_usage", "What can I create?")}</span>{" "}
           <Arrow down />
         </button>
         <div

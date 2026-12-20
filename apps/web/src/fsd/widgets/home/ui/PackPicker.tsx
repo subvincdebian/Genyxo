@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
+import { prefersReducedMotion } from "@/shared/lib/motion";
 import { bindGestures } from "@/shared/lib/sheet-gestures";
 import { CREDIT_PACKS, type CreditPack } from "@/shared/model/credit-packs";
 
@@ -15,7 +16,9 @@ export function PackPicker({
   const { t, lang } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const gestures = useRef<ReturnType<typeof bindGestures> | null>(null);
-  const title = t("checkout.pack_label", "Credit pack");
+  const title = t("landing.pack_choose", "Choose a package");
+  const [pending, setPending] = useState<number | null>(null);
+  const selected = pending ?? pack.id;
   const amount = (item: CreditPack) =>
     item.credits.toLocaleString(lang) + " " + t("checkout.credits", "credits");
   useEffect(() => {
@@ -36,7 +39,23 @@ export function PackPicker({
   }, []);
   function close() {
     if (gestures.current) gestures.current.dismiss();
-    else dialog.current?.close();
+    else {
+      const sheet = dialog.current!;
+      if (prefersReducedMotion()) return sheet.close();
+      if (sheet.dataset.leaving) return;
+      sheet.dataset.leaving = "true";
+      const exit = sheet.animate(
+        [
+          { opacity: 1, transform: "translateY(0)" },
+          { opacity: 0, transform: "translateY(5px)" },
+        ],
+        { duration: 150, easing: "ease-in", fill: "forwards" },
+      );
+      exit.onfinish = () => {
+        sheet.close();
+        exit.cancel();
+      };
+    }
   }
   return (
     <>
@@ -44,8 +63,9 @@ export function PackPicker({
         className="pack-current"
         type="button"
         aria-haspopup="dialog"
-        onClick={() => {
+        onClick={(event) => {
           const sheet = dialog.current!;
+          sheet.dataset.keyboard = String(event.detail === 0);
           sheet.showModal();
           sheet
             .querySelector<HTMLButtonElement>('[aria-pressed="true"]')
@@ -56,7 +76,7 @@ export function PackPicker({
           <b>{pack.name}</b>
           <small>{amount(pack)}</small>
         </span>
-        <strong>${pack.price.toFixed(2)}</strong>
+        <strong key={pack.id}>${pack.price.toFixed(2)}</strong>
         <svg
           width="18"
           height="18"
@@ -72,6 +92,18 @@ export function PackPicker({
         ref={dialog}
         aria-labelledby="picker-title"
         data-lenis-prevent=""
+        onKeyDown={(event) => {
+          if (event.key === "Tab")
+            event.currentTarget.dataset.keyboard = "true";
+        }}
+        onPointerDown={(event) => {
+          event.currentTarget.dataset.keyboard = "false";
+        }}
+        onClose={(event) => {
+          delete event.currentTarget.dataset.leaving;
+          if (pending !== null && pending !== pack.id) select(pending);
+          setPending(null);
+        }}
         onCancel={(event) => {
           event.preventDefault();
           close();
@@ -112,9 +144,9 @@ export function PackPicker({
             <button
               key={item.id}
               type="button"
-              aria-pressed={item.id === pack.id}
+              aria-pressed={item.id === selected}
               onClick={() => {
-                select(item.id);
+                setPending(item.id);
                 close();
               }}
             >
@@ -134,9 +166,9 @@ export function PackPicker({
                   cy="10"
                   r="9"
                   stroke="currentColor"
-                  fill={item.id === pack.id ? "currentColor" : "none"}
+                  fill={item.id === selected ? "currentColor" : "none"}
                 />
-                {item.id === pack.id && (
+                {item.id === selected && (
                   <path
                     d="m6 10 3 3 5-6"
                     fill="none"

@@ -125,3 +125,34 @@ test("estimate, unit price and checkout follow the selected pack", async ({
   await page.locator(".pack-purchase").click();
   await expect(page).toHaveURL(/checkout\?pack=6/);
 });
+
+test("mobile prices align and a single result appears after the picker closes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await mockApi(page, async (route, path) => {
+    if (path !== "/chat/credit-examples") return false;
+    await route.fulfill({
+      json: [{ name: "Kling Video", type: "video", cost: 500 }],
+    });
+    return true;
+  });
+  await page.goto("/#products");
+  await expect(page.locator("#loginBtn")).toBeEnabled();
+  const edges = await page
+    .locator(".pack-price:visible")
+    .evaluateAll((items) =>
+      items.map((el) => el.getBoundingClientRect().right),
+    );
+  expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(1);
+  await page.locator(".pack-guide > button").click();
+  const buy = page.locator(".pack-purchase");
+  await expect(buy).toBeInViewport({ ratio: 1 });
+  await page.locator(".pack-current").click();
+  const sheet = page.locator(".pack-picker");
+  await sheet.locator("section button").first().click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".pack-rate strong")).toHaveText("1");
+  await expect(page.locator(".pack-rate small").last()).toHaveText("video");
+  await expect(buy).toHaveAttribute("href", "/checkout?pack=1");
+});
