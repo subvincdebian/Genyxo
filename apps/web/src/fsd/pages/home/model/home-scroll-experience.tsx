@@ -92,8 +92,6 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
           y: 0, scale: 1, opacity: 1, duration: 1.3, ease: "power3.out",
           scrollTrigger: { trigger: ".gx-product-statement", start: "top 85%", toggleActions: REVEAL },
         });
-        fadeUp(".products .section-title", 40);
-        fadeUp(".products .search-container", 30);
         gsap.fromTo(".gx-about-intro .gx-eyebrow, .gx-about-intro h2, .gx-about-intro p, .gx-about-link", { x: desktop ? -55 : 0, y: desktop ? 0 : 35, opacity: 0 }, {
           x: 0, y: 0, opacity: 1, duration: 1.05, stagger: .11, ease: "power3.out",
           scrollTrigger: { trigger: ".gx-about-intro", start: "top 85%", toggleActions: REVEAL },
@@ -160,26 +158,12 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
           });
           for (const card of [".gx-story-one", ".gx-story-two", ".gx-story-three", ".gx-story-four"]) fadeUp(card, 32);
         }
-      }, root);
-
-      const grid = root.querySelector<HTMLElement>("#productsGrid");
-      let cardsTween: gsap.core.Tween | null = null;
-      const animateCards = () => {
-        if (!grid) return;
-        const cards = [...grid.querySelectorAll<HTMLElement>(".product-card")];
-        if (!cards.length || cards.every(card => card.dataset.gxRevealed === "true")) return;
-        cardsTween?.scrollTrigger?.kill();
-        cardsTween?.revert();
-        cards.forEach(card => { card.dataset.gxRevealed = "true"; });
-        cardsTween = gsap.fromTo(cards, { y: 65, rotationX: desktop ? 7 : 0, scale: .97, opacity: 0 }, {
-          y: 0, rotationX: 0, scale: 1, opacity: 1, duration: 1.05, stagger: .13, ease: "power3.out",
-          scrollTrigger: { trigger: grid, start: "top 85%", toggleActions: REVEAL },
+        const grid = document.getElementById("productsGrid");
+        if (grid && grid.getBoundingClientRect().top >= window.innerHeight) gsap.fromTo(grid, { opacity: 0, y: 12 }, {
+          opacity: 1, y: 0, duration: .42, ease: "power2.out", clearProps: "opacity,transform",
+          scrollTrigger: { trigger: "#productsGrid", start: "top 94%", once: true },
         });
-        ScrollTrigger.refresh();
-      };
-      const cardsObserver = grid ? new MutationObserver(animateCards) : null;
-      if (grid && cardsObserver) cardsObserver.observe(grid, { childList: true });
-      animateCards();
+      }, root);
 
       // Trigger positions go stale whenever anything changes the page height
       // (products, the signed-in state, lazy sections), so watch the whole page.
@@ -190,10 +174,13 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
       };
       window.addEventListener("load", refresh);
       let lastHeight = root.offsetHeight;
+      let resizeTimer = 0;
       const resizeObserver = new ResizeObserver(() => {
         if (root.offsetHeight === lastHeight) return;
         lastHeight = root.offsetHeight;
-        refresh();
+        // Refreshing on every frame of an accordion interrupts native smooth scrolling.
+        clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(refresh, 180);
       });
       resizeObserver.observe(root);
       root.classList.add("gx-scroll-ready");
@@ -201,13 +188,8 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
 
       cleanupExperience = () => {
         root.classList.remove("gx-scroll-ready");
-        cardsObserver?.disconnect();
-        cardsTween?.scrollTrigger?.kill();
-        cardsTween?.revert();
-        grid?.querySelectorAll<HTMLElement>(".product-card").forEach(card => {
-          delete card.dataset.gxRevealed;
-        });
         resizeObserver.disconnect();
+        clearTimeout(resizeTimer);
         cancelAnimationFrame(refreshFrame);
         window.removeEventListener("load", refresh);
         context.revert();
