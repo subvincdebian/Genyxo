@@ -95,7 +95,6 @@ import { WorkspaceIcon } from "@/shared/ui/workspace";
 import "./action-card.css";
 // Imported directly, not through the feature's index, so the chat controller
 // stays in its own lazily loaded chunk.
-import { MessageList } from "@/features/conversation/ui/MessageList";
 export function ChatApp({
   dispatch,
   ready,

@@ -772,9 +772,9 @@ test("checkout fits long mobile translations", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/checkout?pack=6");
   for (const lang of ["de", "fr", "es", "uk"]) {
-    await page.evaluate((code) => localStorage.setItem("appLang", code), lang);
+    await page.waitForFunction(() => !!window.AppI18n);
+    expect(await page.evaluate((code) => window.AppI18n!.changeLanguage(code), lang)).toBe(true);
     const dictionary = JSON.parse(readFileSync(join(process.cwd(), "public/locales", lang + ".json"), "utf8"));
-    await page.goto("/checkout?pack=6");
     await expect(page.getByRole("heading", { name: dictionary.checkout.title })).toBeVisible();
     await page.getByRole("button",{name:dictionary.checkout.review}).click();
     await expect(page.getByRole("dialog")).toBeVisible();
