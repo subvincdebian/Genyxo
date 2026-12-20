@@ -1,21 +1,28 @@
 "use client";
+import { useRef, useState } from "react";
+import { useFocusTrap } from "@/shared/lib/use-focus-trap";
 import type { SyntheticEvent } from "react";
 
 export function DashboardAdminLayout({
-  ready,
+  open, setOpen, ready,
 }: {
+  open: boolean;
+  setOpen: (open: boolean) => void;
   dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
   ready: boolean;
 }) {
+  const [tab, setTab] = useState("overview");
+  const panel = useRef<HTMLElement>(null);
+  useFocusTrap(panel, open, () => setOpen(false));
   return (
     <div className="admin-layout">
       {"\n        "}
-      <aside className="admin-sidebar">
+      <aside ref={panel} className={open ? "admin-sidebar active" : "admin-sidebar"}>
         {"\n\n            "}
         <button
           disabled={!ready}
           className="sidebar-close-btn"
-          id="sidebarClose"
+          id="sidebarClose" onClick={() => setOpen(false)}
           aria-label="Close Menu"
         >
           {"\n                "}
@@ -25,22 +32,22 @@ export function DashboardAdminLayout({
         {"\n            \n            "}
         <nav className="admin-menu">
           {"\n                "}
-          <a href="#" className="admin-menu-item active" data-tab="overview">
+          <a href="#tab-overview" className={tab === "overview" ? "admin-menu-item active" : "admin-menu-item"} data-tab="overview" onClick={(event) => { event.preventDefault(); setTab("overview"); setOpen(false); }}>
             <i className="fas fa-chart-pie"></i>
             {" Overview"}
           </a>
           {"\n                "}
-          <a href="#" className="admin-menu-item" data-tab="users">
+          <a href="#tab-users" className={tab === "users" ? "admin-menu-item active" : "admin-menu-item"} data-tab="users" onClick={(event) => { event.preventDefault(); setTab("users"); setOpen(false); }}>
             <i className="fas fa-users"></i>
             {" Users"}
           </a>
           {"\n                "}
-          <a href="#" className="admin-menu-item" data-tab="prompts">
+          <a href="#tab-prompts" className={tab === "prompts" ? "admin-menu-item active" : "admin-menu-item"} data-tab="prompts" onClick={(event) => { event.preventDefault(); setTab("prompts"); setOpen(false); }}>
             <i className="fas fa-robot"></i>
             {" Prompts & AI"}
           </a>
           {"\n                "}
-          <a href="#" className="admin-menu-item" data-tab="sales">
+          <a href="#tab-sales" className={tab === "sales" ? "admin-menu-item active" : "admin-menu-item"} data-tab="sales" onClick={(event) => { event.preventDefault(); setTab("sales"); setOpen(false); }}>
             <i className="fas fa-shopping-cart"></i>
             {" Sales"}
           </a>
@@ -57,7 +64,7 @@ export function DashboardAdminLayout({
       <main className="admin-main">
         {"\n\n            "}
         {"\n            "}
-        <section id="tab-overview" className="tab-content active">
+        <section id="tab-overview" className={tab === "overview" ? "tab-content active" : "tab-content"}>
           {"\n                "}
           <header className="admin-header animate-item delay-1">
             {"\n                    "}
@@ -291,7 +298,7 @@ export function DashboardAdminLayout({
         </section>
         {"\n\n            "}
         {"\n            "}
-        <section id="tab-users" className="tab-content">
+        <section id="tab-users" className={tab === "users" ? "tab-content active" : "tab-content"}>
           {"\n                "}
           <header className="admin-header animate-item delay-1">
             {"\n                    "}
@@ -514,7 +521,7 @@ export function DashboardAdminLayout({
         </section>
         {"\n\n            "}
         {"\n            "}
-        <section id="tab-prompts" className="tab-content">
+        <section id="tab-prompts" className={tab === "prompts" ? "tab-content active" : "tab-content"}>
           {"\n                "}
           <header className="admin-header animate-item delay-1">
             {"\n                    "}
@@ -705,7 +712,7 @@ export function DashboardAdminLayout({
         </section>
         {"\n\n            "}
         {"\n            "}
-        <section id="tab-sales" className="tab-content">
+        <section id="tab-sales" className={tab === "sales" ? "tab-content active" : "tab-content"}>
           {"\n                "}
           <header className="admin-header animate-item delay-1">
             {"\n                    "}

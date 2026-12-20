@@ -23,7 +23,7 @@ import {
   DEFAULT_PACK_ID,
   findPack,
   type CreditPack,
-} from "../model/packs";
+} from "@/shared/model/credit-packs";
 import {
   fetchOpenOrder,
   fetchOrder,

@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useHydrated } from "@/shared/lib/use-hydrated";
 import { useEffect, useState } from "react";
 import { AvatarNavbar as Navbar } from "@/shared/ui/AvatarNavbar";
 import type { AccountDropdownProfile } from "@/shared/ui/account-dropdown";
@@ -21,6 +23,8 @@ export function AvatarNavbar({
   onNavigate?: (url: string) => void;
   onSignOut?: () => void;
 }) {
+  const router = useRouter();
+  const hydrated = useHydrated();
   const cached = useSessionProfile();
   const profile = freshProfile || cached;
   const { t } = useLanguage();
@@ -69,9 +73,14 @@ export function AvatarNavbar({
         <button
           key="guest"
           type="button"
-          disabled={!ready}
+          disabled={!ready || !hydrated}
           className="login-btn chat-auth-btn"
           id="loginBtn"
+          onClick={() => {
+            const { pathname, search, hash } = window.location;
+            const next = pathname + search + hash;
+            router.push(`/sign-in?next=${encodeURIComponent(next)}`);
+          }}
           aria-label={t("nav.login", "Register / Login")}
         >
           <WorkspaceIcon name="user" size={18} />

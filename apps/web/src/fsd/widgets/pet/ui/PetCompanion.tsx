@@ -34,7 +34,7 @@ import {
   type PetAttachment,
   type PetMessage,
 } from "../model/pet-chat";
-import { createDictation, type DictationState, type PetDictation } from "../model/pet-dictation";
+import { createDictation, type DictationState, type Dictation } from "@/shared/lib/dictation";
 import {
   IMAGE_MODEL,
   VIDEO_MODEL,
@@ -243,7 +243,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
   const popoverMounted = usePresence(Boolean(popover));
   const [sketch, setSketch] = useState(false);
   const [dictation, setDictation] = useState<DictationState>("idle");
-  const dictator = useRef<PetDictation | null>(null);
+  const dictator = useRef<Dictation | null>(null);
   // Elements the popovers anchor to; state so they re-render once mounted.
   const [composer, setComposer] = useState<HTMLFormElement | null>(null);
   const [plusButton, setPlusButton] = useState<HTMLButtonElement | null>(null);

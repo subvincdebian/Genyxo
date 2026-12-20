@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockApi } from './fixtures';
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 test('navigation has one layout at every breakpoint and the menu remains usable', async ({ page }) => {
   await mockApi(page);
   await page.goto('/');
@@ -49,8 +47,8 @@ test('navigation has one layout at every breakpoint and the menu remains usable'
 test('legacy HTML URLs resolve to clean Next.js routes', async ({ page }) => {
   await mockApi(page);
   await page.goto('/index.html');
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page).toHaveURL(/(?:127\.0\.0\.1|localhost):\d+\/$/);
   await expect(page.locator('.gx-hero h1')).toBeVisible();
   await page.goto('/chat.html');
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/chat$/);
+  await expect(page).toHaveURL(/(?:127\.0\.0\.1|localhost):\d+\/chat$/);
 });

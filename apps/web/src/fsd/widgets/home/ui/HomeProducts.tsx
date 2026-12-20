@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, type SyntheticEvent } from "react";
 
-import { CREDIT_PACKS } from "@/pages/checkout/model/packs";
+import { CREDIT_PACKS } from "@/shared/model/credit-packs";
 import { Localized, useLanguage } from "@/shared/i18n";
 
 export function HomeProducts({}: {

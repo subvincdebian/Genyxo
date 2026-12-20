@@ -125,7 +125,7 @@ function Block({ block, local, copy, action }: { block: DemoBlock; local: number
   }
 }
 
-function TurnView({ live, now, copy, models, action }: { live: LiveTurn; now: number; copy: DemoCopy; models: Map<string, (typeof demoModels)[number]>; action?: ActionProps }) {
+function TurnView({ live, now, copy, models, action, retry }: { retry: (start: number) => void; live: LiveTurn; now: number; copy: DemoCopy; models: Map<string, (typeof demoModels)[number]>; action?: ActionProps }) {
   const [copied, setCopied] = useState(false);
   const { turn } = live;
   const end = live.stop ?? now;
@@ -164,7 +164,7 @@ function TurnView({ live, now, copy, models, action }: { live: LiveTurn; now: nu
         {blocks}
         {finished && <div className="gxd-actions">
           <button type="button" onClick={doCopy} data-tip={copied ? copy.copied : copy.copy}>{copied ? <Check /> : <GenyxoIcon name="copy" size={15} />}</button>
-          <button type="button" data-tip={copy.retry}><GenyxoIcon name="restore" size={15} /></button>
+          <button type="button" aria-label={copy.retry} onClick={() => retry(performance.now())} data-tip={copy.retry}><GenyxoIcon name="restore" size={15} /></button>
           <span className="gxd-model-tag"><Logo src={model.logo} mono={model.mono} size={12} />{model.name}</span>
         </div>}
       </div>
@@ -291,6 +291,13 @@ export function HomeWorkspaceDemo() {
     }
   };
 
+  const retry = (key: string, start: number) => {
+    if (reducedMotion()) { flash(copy.retry); return; }
+    setNow(start);
+    setThreads(current => current.map(thread => thread.id === activeId
+      ? { ...thread, turns: thread.turns.map(item => item.key === key ? { ...item, start, stop: undefined } : item) }
+      : thread));
+  };
   const stop = () => setThreads(current => current.map(thread => thread.id === activeId ? { ...thread, turns: thread.turns.map(live => live.stop === undefined && live.start !== null ? { ...live, stop: performance.now() } : live) } : thread));
 
   /* ---------- Scenes and the ghost cursor ---------- */
@@ -610,7 +617,7 @@ export function HomeWorkspaceDemo() {
 
         {active ? <>
           <div ref={messages} className="gxd-messages" data-lenis-prevent={scrollable ? "" : undefined} key={active.id}>
-            <div className="gxd-thread">{active.turns.map(live => <TurnView key={live.key} live={live} now={now} copy={copy} models={models} action={{ status: actions[active.id] ?? "pending", onAction: status => act(active.id, status) }} />)}</div>
+            <div className="gxd-thread">{active.turns.map(live => <TurnView retry={start => retry(live.key, start)} key={live.key} live={live} now={now} copy={copy} models={models} action={{ status: actions[active.id] ?? "pending", onAction: status => act(active.id, status) }} />)}</div>
           </div>
           <div className="gxd-dock">{composer}<p className="gxd-disclaimer">{t("chat.disclaimer", "AI is smart, but not perfect. Double-check important info!")}</p></div>
         </> : <div className="gxd-welcome" key="welcome">
@@ -621,7 +628,7 @@ export function HomeWorkspaceDemo() {
           <div className="gxd-chips">{copy.chips.map(chip => <button type="button" key={chip.label} onClick={() => { setDraft(chip.prompt); input.current?.focus({ preventScroll: true }); }}><GenyxoIcon name={chip.icon} size={15} />{chip.label}</button>)}</div>
         </div>}
 
-        {voice && <VoiceScene copy={copy} closing={voice.closing} origin={voice.origin} compact={layout.compact} onEnd={() => closeVoice()} />}
+        {voice && <VoiceScene onPreview={name => flash(fill(copy.full_only, { name }))} copy={copy} closing={voice.closing} origin={voice.origin} compact={layout.compact} onEnd={() => closeVoice()} />}
         {hint && <div className="gxd-hint" key={hint.id} role="status"><span>{hint.text}</span><a href="/chat">{copy.open_chat}<HomeArrow /></a></div>}
       </main>
       <div className={`gxd-ghost${ghost.on ? " is-on" : ""}`} style={{ transform: `translate3d(${ghost.x}px, ${ghost.y}px, 0)` }} aria-hidden="true">

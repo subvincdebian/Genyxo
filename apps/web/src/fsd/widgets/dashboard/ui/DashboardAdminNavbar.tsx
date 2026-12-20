@@ -4,8 +4,10 @@ import { AvatarNavbar } from "@/entities/session";
 import type { SyntheticEvent } from "react";
 
 export function DashboardAdminNavbar({
-  ready,
+  open, setOpen, ready,
 }: {
+  open: boolean;
+  setOpen: (open: boolean) => void;
   dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
   ready: boolean;
 }) {
@@ -17,7 +19,7 @@ export function DashboardAdminNavbar({
         <button
           disabled={!ready}
           className="sidebar-toggle-btn"
-          id="sidebarToggle"
+          id="sidebarToggle" aria-expanded={open} onClick={() => setOpen(!open)}
           aria-label="Open Menu"
         >
           {"\n                "}

@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { createDictation, type Dictation, type DictationState } from "@/shared/lib/dictation";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import { usePlatformStore } from "@/shared/model/platform-store";
@@ -110,6 +112,7 @@ export function ChatApp({
 }) {
   const { settings: interactionSettings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
+  const router = useRouter();
   const convKey = conversationKey(activeConversationId);
   const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
   const selectedModel = useConversationStore((s) => s.selectedModel);
@@ -178,6 +181,28 @@ export function ChatApp({
 
   const draft = usePlatformStore((s) => s.draftsByConversation[convKey] ?? "");
   const setDraft = usePlatformStore((s) => s.setDraft);
+  const [dictation, setDictation] = useState<DictationState>("idle");
+  const [voiceError, setVoiceError] = useState("");
+  const recorder = useRef<Dictation | null>(null);
+  useEffect(() => {
+    const instance = createDictation({
+      onState: setDictation,
+      onText: (text) => {
+        const current = usePlatformStore.getState().draftsByConversation[convKey];
+        setDraft(convKey, current ? current.trimEnd() + " " + text : text);
+      },
+      onError: setVoiceError,
+    });
+    recorder.current = instance;
+    return () => {
+      instance.dispose();
+      setDictation("idle");
+      setVoiceError("");
+      recorder.current = null;
+    };
+  }, [convKey, setDraft]);
+  const [showLatest, setShowLatest] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
   const clearDraft = usePlatformStore((s) => s.clearDraft);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -1143,7 +1168,7 @@ export function ChatApp({
                   id="creditsBtn"
                   className="creditsBtn primary"
                   aria-label="Get More Credits"
-                  onClick={(event) => dispatch("chat-15", event)}
+                  onClick={() => router.push("/checkout")}
                 >
                   {"\n                                "}
                   <span className="credits-gem" aria-hidden="true">{workspace ? <WorkspaceIcon name="gem" size={14} /> : "✦"}</span>
@@ -1197,7 +1222,12 @@ export function ChatApp({
               </button>
             </div>}
           </div>
-          <div className="messages-container" id="chatBox">
+          <div className="messages-container" id="chatBox" ref={log} onScrollCapture={(event) => {
+            const target = event.target as HTMLElement;
+            if (target === log.current || target.getAttribute("role") === "log") {
+              setShowLatest(target.scrollHeight - target.scrollTop - target.clientHeight > 180);
+            }
+          }}>
             {messages.length > 0 ? <VirtualizedMessageList messages={messages} /> : null}
             {"\n                "}
           </div>
@@ -1212,7 +1242,12 @@ export function ChatApp({
           {"\n\n                "}
           {workspace && <VoiceStage />}
           <div className="chat-input-container">
-            {workspace && <button type="button" id="scrollBottomBtn" className="gx-scroll-bottom" aria-label="Scroll to latest message" tabIndex={-1}><WorkspaceIcon name="arrow-down" size={18} /></button>}
+            {workspace && <button type="button" id="scrollBottomBtn" className={showLatest ? "gx-scroll-bottom is-visible" : "gx-scroll-bottom"} aria-label="Scroll to latest message"
+              onClick={() => {
+                const list = log.current?.querySelector<HTMLElement>('[role="log"]');
+                if (list) list.scrollTop = list.scrollHeight;
+                if (log.current) log.current.scrollTop = log.current.scrollHeight;
+              }}><WorkspaceIcon name="arrow-down" size={18} /></button>}
             {"\n                    "}
             <div className="input-wrapper" id="dropZone">
               {"\n                        "}
@@ -1325,8 +1360,11 @@ export function ChatApp({
                     {"\n                                "}
                   </div>
                   {"\n\n                                "}
-                  <span id="dictationStatus" className="dictation-status" role="status" aria-live="polite"></span>
-                  <button hidden={!interactionSettings.dictationEnabled} disabled={!ready} type="button" className="voice-btn" id="voiceBtn" aria-label="Dictate a message" title="Dictate a message">
+                  <span id="dictationStatus" className="dictation-status" role="status" aria-live="polite">{voiceError}</span>
+                  <button hidden={!interactionSettings.dictationEnabled} disabled={!ready || dictation === "transcribing"} type="button"
+                    className={"voice-btn is-" + dictation} id="voiceBtn" aria-pressed={dictation === "listening"}
+                    aria-label={dictation === "listening" ? "Stop dictation" : dictation === "transcribing" ? "Transcribing" : "Dictate a message"}
+                    onClick={() => { setVoiceError(""); recorder.current?.toggle(); }}>
                     {workspace ? <WorkspaceIcon name="mic" /> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-4 0h8"/></svg>}
                   </button>
                   {workspace && <VoiceControls />}

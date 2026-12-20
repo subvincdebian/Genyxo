@@ -383,6 +383,7 @@ jobs:
         with:
           context: .
           file: ./apps/web/Dockerfile
+          build-args: GENYXO_REVISION=${{ github.sha }}
           push: true
           tags: ${{ steps.images.outputs.frontend }}:${{ github.sha }}
           cache-from: type=gha,scope=frontend

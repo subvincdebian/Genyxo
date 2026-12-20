@@ -32,7 +32,7 @@ function useClock(active: boolean) {
 
 const Phone = () => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.2 11.6c3.9-3.5 9.7-3.5 13.6 0 .5.5.6 1.3.1 1.8l-1.3 1.4c-.4.4-1 .5-1.5.2l-1.8-1c-.4-.2-.6-.7-.5-1.1l.3-1.2a8.3 8.3 0 0 0-4.2 0l.3 1.2c.1.4-.1.9-.5 1.1l-1.8 1c-.5.3-1.1.2-1.5-.2l-1.3-1.4c-.5-.5-.4-1.3.1-1.8Z" /></svg>;
 
-export function VoiceScene({ copy, closing, origin, compact, onEnd }: { copy: DemoCopy; closing: boolean; origin: { x: number; y: number }; compact: boolean; onEnd: () => void }) {
+export function VoiceScene({ copy, closing, origin, compact, onEnd, onPreview }: { onPreview: (name: string) => void; copy: DemoCopy; closing: boolean; origin: { x: number; y: number }; compact: boolean; onEnd: () => void }) {
   const [reduced] = useState(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const raw = useClock(!reduced && !closing);
   const t = reduced ? 1e9 : raw;
@@ -76,8 +76,8 @@ export function VoiceScene({ copy, closing, origin, compact, onEnd }: { copy: De
     </div>
     <footer className="gxd-voice-dock">
       <button type="button" className={`gxd-voice-btn${muted ? " is-on" : ""}`} data-tip={copy.live.mute} aria-label={copy.live.mute} aria-pressed={muted} onClick={() => setMuted(value => !value)}><GenyxoIcon name={muted ? "mic-off" : "mic"} size={19} /></button>
-      <button type="button" className="gxd-voice-btn" data-tip={copy.live.camera} aria-label={copy.live.camera}><GenyxoIcon name="video-off" size={19} /></button>
-      <button type="button" className="gxd-voice-btn" data-tip={copy.live.screen} aria-label={copy.live.screen}><GenyxoIcon name="screen" size={19} /></button>
+      <button type="button" className="gxd-voice-btn" onClick={() => onPreview(copy.live.camera)} data-tip={copy.live.camera} aria-label={copy.live.camera}><GenyxoIcon name="video-off" size={19} /></button>
+      <button type="button" className="gxd-voice-btn" onClick={() => onPreview(copy.live.screen)} data-tip={copy.live.screen} aria-label={copy.live.screen}><GenyxoIcon name="screen" size={19} /></button>
       <button type="button" className="gxd-voice-end" onClick={onEnd}><Phone />{copy.live.end}</button>
     </footer>
   </section>;

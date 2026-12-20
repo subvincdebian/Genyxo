@@ -67,6 +67,10 @@ services:
       - '$backendEnv'
     environment:
       GENYXO_DB_SYNC: "false"
+      REDIS_URL: ""
+      REDIS_PUBLIC_URL: ""
+      REDIS_TLS: "false"
+      REDIS_SSL: "false"
       TSC_WATCHFILE: UseFsEvents
       TSC_WATCHDIRECTORY: UseFsEvents
     volumes: !reset []
@@ -79,6 +83,10 @@ services:
           ignore: $ignore
 "@
 
+$revision = ''
+if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $root '.git'))) {
+    $revision = git -C $root rev-parse --short=12 HEAD
+}
 $workspace = @"
 services:
   frontend:
@@ -96,6 +104,7 @@ services:
         exec corepack pnpm --filter genyxo-frontend exec next dev --turbo --hostname 0.0.0.0 --port 3001
     environment:
       WATCHPACK_POLLING: ""
+      GENYXO_REVISION: "$revision"
       NEXT_TELEMETRY_DISABLED: "1"
       HUSKY: "0"
     healthcheck:
@@ -129,6 +138,10 @@ services:
       - '$backendEnv'
     environment:
       GENYXO_DB_SYNC: "false"
+      REDIS_URL: ""
+      REDIS_PUBLIC_URL: ""
+      REDIS_TLS: "false"
+      REDIS_SSL: "false"
       HUSKY: "0"
       TSC_WATCHFILE: UseFsEvents
       TSC_WATCHDIRECTORY: UseFsEvents

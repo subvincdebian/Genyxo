@@ -1,8 +1,5 @@
 "use client";
-/**
- * Dictation for the pet's composer: records the microphone and lets the same
- * transcription endpoint as the main composer turn it into text.
- */
+/** Shared recording lifecycle for the chat and pet composers. */
 export type DictationState = "idle" | "listening" | "transcribing";
 
 const LIMIT_MS = 120_000;
@@ -55,11 +52,12 @@ export function createDictation(events: {
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { text?: string; message?: string };
+      if (disposed) return;
       if (!response.ok) throw new Error(data.message || "Dictation failed.");
       if (data.text) events.onText(data.text);
       else events.onError("No speech was recognized. Try again a little closer to the microphone.");
     } catch (error) {
-      events.onError(error instanceof Error ? error.message : "Dictation failed.");
+      if (!disposed) events.onError(error instanceof Error ? error.message : "Dictation failed.");
     } finally {
       set("idle");
     }
@@ -78,7 +76,7 @@ export function createDictation(events: {
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
       } catch {
-        events.onError("Allow microphone access to dictate.");
+        if (!disposed) events.onError("Allow microphone access to dictate.");
         return;
       }
       if (disposed) return release();
@@ -101,6 +99,9 @@ export function createDictation(events: {
       recorder.start(250);
       set("listening");
       limit = setTimeout(stop, LIMIT_MS);
+    } catch {
+      release();
+      if (!disposed) events.onError("Could not start recording.");
     } finally {
       starting = false;
     }
@@ -125,4 +126,4 @@ export function createDictation(events: {
     },
   };
 }
-export type PetDictation = ReturnType<typeof createDictation>;
+export type Dictation = ReturnType<typeof createDictation>;
