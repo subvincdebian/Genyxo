@@ -1,3 +1,6 @@
 @echo off
+setlocal
 powershell.exe -NoProfile -File "%~dp0scripts\docker-live.ps1" %*
-if errorlevel 1 pause
+set "result=%errorlevel%"
+if not "%result%"=="0" pause
+exit /b %result%

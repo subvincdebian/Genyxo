@@ -2,7 +2,7 @@
 param(
     [string]$Repository,
     [string]$BackendEnvFile,
-    [switch]$FrontendOnly, [switch]$ConfigOnly
+    [switch]$FrontendOnly, [switch]$ConfigOnly, [switch]$UseExistingImages
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,39 +32,70 @@ try {
 $override = Join-Path $cfgDir "live-$id.yml"
 $monorepo = Test-Path -LiteralPath (Join-Path $root 'pnpm-workspace.yaml')
 
+$ignore = '["node_modules/", "**/node_modules/", ".git/", ".next/", "**/.next/", "dist/", "**/dist/", ".env", "**/.env", "**/.env.*", "*.log", "**/*.tsbuildinfo"]'
 $legacy = @"
 services:
   frontend:
     image: genyxo-local-live-frontend:$id
+    user: "0:0"
+    command:
+      - sh
+      - -ec
+      - |
+        chown node:node /app
+        exec su -p -s /bin/sh node -c 'exec ./node_modules/.bin/next dev --turbo --hostname 0.0.0.0 --port 3001'
     environment:
-      WATCHPACK_POLLING: "250"
-    volumes:
-      - ./:/workspace:ro
+      WATCHPACK_POLLING: ""
+    volumes: !reset []
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/web
+          target: /app
+          initial_sync: true
+          ignore: $ignore
   app:
     image: genyxo-local-live-backend:$id
+    user: "0:0"
+    command:
+      - sh
+      - -ec
+      - |
+        chown node:node /app
+        exec su -p -s /bin/sh node -c 'exec npm run start:dev'
     env_file: !override
       - '$backendEnv'
     environment:
       GENYXO_DB_SYNC: "false"
-    volumes:
-      - ./:/workspace:ro
+      TSC_WATCHFILE: UseFsEvents
+      TSC_WATCHDIRECTORY: UseFsEvents
+    volumes: !reset []
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/backend
+          target: /app
+          initial_sync: true
+          ignore: $ignore
 "@
 
 $workspace = @"
 services:
   frontend:
-    image: node:24-bookworm
-    build: !reset null
-    working_dir: /workspace
+    image: genyxo-workspace-live:$id
+    build:
+      context: .
+      dockerfile: Dockerfile.live
+    working_dir: /app
     entrypoint: []
     command:
       - sh
       - -ec
       - |
         corepack pnpm install --frozen-lockfile --filter genyxo-frontend...
-        exec corepack pnpm --filter genyxo-frontend exec next dev --webpack --hostname 0.0.0.0 --port 3001
+        exec corepack pnpm --filter genyxo-frontend exec next dev --turbo --hostname 0.0.0.0 --port 3001
     environment:
-      WATCHPACK_POLLING: "250"
+      WATCHPACK_POLLING: ""
       NEXT_TELEMETRY_DISABLED: "1"
       HUSKY: "0"
     healthcheck:
@@ -72,18 +103,20 @@ services:
       interval: 10s
       start_period: 180s
       retries: 6
-    volumes: !override
-      - ./:/workspace
-      - /workspace/node_modules
-      - /workspace/apps/web/node_modules
-      - /workspace/apps/web/.next
-      - /workspace/packages/ui/node_modules
-      - /workspace/packages/contracts/node_modules
-      - /workspace/packages/config/node_modules
+    volumes: !reset []
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore: $ignore
   app:
-    image: node:24-bookworm
-    build: !reset null
-    working_dir: /workspace
+    image: genyxo-workspace-live:$id
+    build:
+      context: .
+      dockerfile: Dockerfile.live
+    working_dir: /app
     entrypoint: []
     command:
       - sh
@@ -97,18 +130,26 @@ services:
     environment:
       GENYXO_DB_SYNC: "false"
       HUSKY: "0"
+      TSC_WATCHFILE: UseFsEvents
+      TSC_WATCHDIRECTORY: UseFsEvents
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/liveness').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
       interval: 10s
       start_period: 180s
       retries: 6
-    volumes: !override
-      - ./:/workspace
-      - /workspace/node_modules
-      - /workspace/apps/backend/node_modules
-      - /workspace/packages/db/node_modules
-      - /workspace/packages/contracts/node_modules
-      - /workspace/packages/config/node_modules
+    volumes: !reset []
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./packages
+          target: /app/packages
+          initial_sync: true
+          ignore: $ignore
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore: ["packages/", "node_modules/", "**/node_modules/", ".git/", ".next/", "**/.next/", "dist/", "**/dist/", ".env", "**/.env", "**/.env.*", "*.log", "**/*.tsbuildinfo"]
   workers:
     env_file: !override
       - '$backendEnv'
@@ -128,11 +169,12 @@ if ($ConfigOnly) {
     return
 }
 foreach ($service in @('mysql', 'redis', 'mailpit')) {
-    $name = "genyxo-$service-dev"
-    $running = docker inspect --format '{{.State.Running}}' $name 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    $name = if ($service -eq "mailpit") { "genyxo-mailpit" } else { "genyxo-$service-dev" }
+    $state = docker ps -a --filter "name=^${name}$" --format '{{.State}}'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (-not $state) {
         docker @composeArgs up -d --wait $service
-    } elseif ($running -ne 'true') {
+    } elseif ($state -ne 'running') {
         docker start $name
     } else {
         continue
@@ -141,8 +183,11 @@ foreach ($service in @('mysql', 'redis', 'mailpit')) {
 }
 # A checkout from before the workspace migration can use the existing backend.
 if ($FrontendOnly) { $services = @('frontend') }
-docker @composeArgs up -d --no-deps --build --wait --wait-timeout 360 @services
+$buildFlag = if ($UseExistingImages) { '--no-build' } else { '--build' }
+docker @composeArgs up -d --no-deps $buildFlag --wait --wait-timeout 360 @services
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Live source: $root"
-Write-Host 'Open http://localhost:3001. Next.js uses Fast Refresh while the browser tab is open.'
+Write-Host 'Open http://localhost:3001. Keep this window open for source sync.'
+docker @composeArgs watch --no-up @services
+exit $LASTEXITCODE
