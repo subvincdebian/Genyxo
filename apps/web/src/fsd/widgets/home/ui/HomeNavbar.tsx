@@ -3,6 +3,7 @@ import { useHydrated } from "@/shared/lib/use-hydrated";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { usePlatformStore } from "@/shared/model/platform-store";
 import type { SyntheticEvent } from "react";
+import { NavGlass } from "./NavGlass";
 import { AvatarNavbar } from "@/entities/session";
 
 import { Localized, useLanguage } from "@/shared/i18n";
@@ -18,6 +19,7 @@ export function HomeNavbar({
   return (
     <nav className="navbar" aria-label={t("nav.navigation", "Main navigation")}>
       {"\n        "}
+      <NavGlass />
       <div className="nav-container">
         {"\n            "}
         <button className="burger" id="burger" disabled={!hydrated} type="button" aria-label={t("nav.open_menu", "Open navigation menu")} aria-controls="mobileMenu" aria-expanded={open} onClick={(event) => dispatch("openMobileMenu", event)}>
