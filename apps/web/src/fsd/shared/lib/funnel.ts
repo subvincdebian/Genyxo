@@ -8,7 +8,7 @@
 export type FunnelEvent =
   | "landing_view" | "story_chapter" | "demo_interact" | "demo_send"
   | "compare_view" | "compare_question" | "free_view" | "pricing_view"
-  | "cta_click" | "chat_view" | "signup_started";
+  | "pack_open" | "pack_select" | "pack_checkout" | "cta_click" | "chat_view" | "signup_started";
 
 const ENDPOINT = "/api/analytics/events";
 const SEEN_KEY = "gx-funnel-seen";
