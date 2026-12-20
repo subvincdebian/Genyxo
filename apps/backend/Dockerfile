@@ -49,6 +49,9 @@ COPY --from=builder /prod/backend/package.json ./package.json
 COPY --from=builder /prod/backend/node_modules ./node_modules
 COPY --from=builder /app/apps/backend/dist ./dist
 
+# Nest Swagger metadata resolves workspace entity types from the repository path.
+RUN mkdir -p /packages && ln -s /app/node_modules/@genyxo/db /packages/db
+
 USER nestjs
 EXPOSE 3000
 
