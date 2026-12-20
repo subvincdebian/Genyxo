@@ -575,6 +575,55 @@ test("mobile checkout sheet follows a drag, snaps back and dismisses without los
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 
+test("mobile checkout lets a second swipe reverse the closing sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page);
+  await page.goto("/checkout?pack=2");
+  await page.getByRole("button", { name: "Review order" }).click();
+  const dialog = page.locator("dialog");
+  await expect(dialog).toHaveAttribute("open", "");
+  const start = await dialog.evaluate(async (sheet) => {
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(sheet.getAnimations().map(a => a.finished));
+    const top = sheet.getBoundingClientRect().top;
+    const header = sheet.querySelector("h2")!;
+    function touch(type: string, y: number) {
+      const point = new Touch({identifier: 1, target: header, clientX: 100, clientY: y});
+      header.dispatchEvent(new TouchEvent(type, {
+        bubbles: true, cancelable: true, changedTouches: [point],
+        touches: type === "touchend" ? [] : [point],
+      }));
+    }
+    touch("touchstart", top + 40);
+    touch("touchmove", top + 200);
+    touch("touchend", top + 200);
+    await new Promise(requestAnimationFrame);
+    const moving = sheet.getBoundingClientRect().top;
+    touch("touchstart", moving + 40);
+    touch("touchmove", moving - 30);
+    const caught = sheet.getBoundingClientRect().top;
+    touch("touchend", moving - 30);
+    return {top, moving, caught};
+  });
+  expect(start.moving).toBeGreaterThanOrEqual(start.top + 159);
+  expect(start.caught).toBeCloseTo(start.moving - 70, 0);
+  await expect.poll(async () => (await dialog.boundingBox())?.y).toBeCloseTo(start.top, 0);
+  await expect(dialog).toHaveAttribute("open", "");
+});
+
+test("checkout distinguishes unpaid invoices from request throttling", async ({page}) => {
+  await authenticate(page);
+  await mockApi(page, async (route, path) => {
+    if (path !== "/payment/buy") return false;
+    await route.fulfill({status:429,json:{message:"Too many unpaid invoices. Finish or wait for one of them first."}});
+    return true;
+  });
+  await page.goto("/checkout?pack=2");
+  await page.getByRole("button", {name:"Continue to payment"}).click();
+  await expect(page.locator("aside [role=alert]")).toContainText("Finish an open invoice");
+  await expect(page.getByRole("button", {name:"Try again"})).toBeEnabled();
+});
+
 test("checkout sheet scrolls on short screens and closes from the backdrop", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 360 });
   await mockApi(page);
@@ -615,7 +664,9 @@ test("checkout preserves the selected payment method and recovers from a failed 
   const pay = page.getByRole("button", { name: "Continue to payment" });
   await pay.click();
   await expect(page.locator("aside [role=alert]")).toContainText("Too many attempts");
-  await expect(page.getByRole("button", {name:"Try again"})).toBeEnabled();
+  await expect(page.getByRole("button", {name:/Try again in/})).toBeDisabled();
+  await page.getByRole("radio",{name:/5,000 credits/}).first().click();
+  await expect(page.getByRole("button", {name:/Try again in/})).toBeDisabled();
   expect(purchase).toEqual({ method: "card", packId: 2 });
 });
 
@@ -629,7 +680,7 @@ test("mobile checkout keeps the payment button still through loading, errors and
     if (path !== "/payment/buy") return false;
     calls++;
     await pending;
-    await route.fulfill({status:calls === 1 ? 429 : 409, json:{}});
+    await route.fulfill({status:calls === 1 ? 429 : 409, headers:{"Retry-After":"2"}, json:{}});
     return true;
   });
   await page.goto("/checkout?pack=2");
@@ -647,6 +698,9 @@ test("mobile checkout keeps the payment button still through loading, errors and
   await expect(pay).toHaveText("Preparing checkout…");
   expect(await pay.boundingBox()).toEqual(before);
   finish();
+  await expect(pay).toHaveText("Try again in 0:02");
+  await expect(pay).toBeDisabled();
+  expect(await pay.boundingBox()).toEqual(before);
   await expect(pay).toHaveText("Try again");
   await expect(dialog.getByRole("alert")).toContainText("Too many attempts");
   expect(await pay.boundingBox()).toEqual(before);
@@ -767,7 +821,7 @@ test("checkout offers an unpaid invoice back and follows an order until credits 
   await expect(page.getByRole("link", { name: "Return to payment" })).toHaveAttribute("href", order.invoiceUrl);
   await page.getByRole("button", { name: "Choose a different pack" }).click();
   await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("Pro Creator");
-  const consent = page.locator("aside").getByText(/By continuing, you agree to our/);
+  const consent = page.locator("aside").getByText(/By continuing, you accept the/);
   await expect(consent.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/policies/terms-of-service");
   await expect(consent.getByRole("link", { name: "Refund Policy" })).toHaveAttribute("href", "/policies/refund-policy");
   await expect(page.locator("aside").getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/policies/privacy-policy");

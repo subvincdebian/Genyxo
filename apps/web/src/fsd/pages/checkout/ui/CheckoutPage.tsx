@@ -80,6 +80,17 @@ const examples = [
   { name: "GPT-6.2 Sol", cost: 40 },
 ];
 
+function retryWindow(header: string | null, fallback: number) {
+  const now = Date.now();
+  const delay = !header
+    ? fallback
+    : /^\d+$/.test(header)
+      ? Number(header)
+      : Math.ceil((Date.parse(header) - now) / 1000);
+  const seconds = Number.isFinite(delay * 1000) ? Math.max(0, delay) : fallback;
+  return { seconds, deadline: now + seconds * 1000 };
+}
+
 export function CheckoutPage() {
   const search = useSearchParams();
   const status = search.get("status");
@@ -109,7 +120,7 @@ function CheckoutForm({
   const { t, lang } = useLanguage();
   const [packId, setPackId] = useState(initialPack);
   const [method, setMethod] = useState<Method>("crypto");
-  const [cardEnabled, setCardEnabled] = useState(false);
+  const [cardEnabled, setCardEnabled] = useState<boolean | null>(null);
   const session = useSyncExternalStore(subscribeSession, readToken, () => null);
   const [failedSession, setFailedSession] = useState<string | null>(null);
   const [account, setAccount] = useState<{
@@ -144,11 +155,29 @@ function CheckoutForm({
   }, [session]);
 
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const [remaining, setRemaining] = useState(0);
+  const retryAt = useRef(0);
+  const coolingDown = remaining > 0;
+  useEffect(() => {
+    if (!coolingDown) return;
+    const tick = () =>
+      setRemaining(
+        Math.max(0, Math.ceil((retryAt.current - Date.now()) / 1000)),
+      );
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [coolingDown]);
   const [error, setError] = useState("");
   const [reveal, setReveal] = useState<Point | null>(null);
   const [closing, setClosing] = useState<Point | null>(null);
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const configRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -166,7 +195,7 @@ function CheckoutForm({
     fetch("/api/payment/methods", { signal: request.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { card?: boolean } | null) => {
-        if (data?.card) setCardEnabled(true);
+        if (typeof data?.card === "boolean") setCardEnabled(data.card);
       })
       .catch(() => undefined);
     return () => request.abort();
@@ -239,6 +268,7 @@ function CheckoutForm({
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       setBusy(false);
+      setRedirecting(false);
       setClosing(null);
     };
     window.addEventListener("pageshow", restore);
@@ -274,12 +304,12 @@ function CheckoutForm({
   const choose = (id: number) => {
     if (id !== packId) playSound("tick");
     setPackId(id);
-    setError("");
+    if (!coolingDown) setError("");
     window.history.replaceState(null, "", `/checkout?pack=${id}`);
   };
 
   const pay = async () => {
-    if (busy) return;
+    if (busy || remaining) return;
     setError("");
     const token = readToken();
     if (!token || token !== session) {
@@ -310,32 +340,74 @@ function CheckoutForm({
       };
       const invoice = response.ok ? safeInvoiceUrl(data.url) : null;
       if (invoice) {
+        setRedirecting(true);
         window.location.assign(invoice);
         return;
       }
-      setError(
-        response.status === 429
-          ? t(
-              "checkout.error_rate",
-              "Too many attempts. Try again in a minute.",
-            )
-          : response.status === 409
-            ? t(
+      if (
+        response.status === 429 &&
+        typeof data.message === "string" &&
+        data.message.startsWith("Too many unpaid invoices")
+      ) {
+        setError(
+          t(
+            "checkout.error_invoices",
+            "Finish an open invoice or wait for it to expire.",
+          ),
+        );
+      } else if (response.status === 429 || response.status === 409) {
+        const rateLimited = response.status === 429;
+        const { seconds, deadline } = retryWindow(
+          response.headers.get("Retry-After"),
+          rateLimited ? 60 : 5,
+        );
+        retryAt.current = deadline;
+        setRemaining(seconds);
+        setError(
+          rateLimited
+            ? t("checkout.error_rate", "Too many attempts.")
+            : t(
                 "checkout.error_busy",
                 "Payment is being prepared. Try again shortly.",
-              )
-            : t(
-                "checkout.error_gateway",
-                "Payment page unavailable. Try again shortly.",
               ),
-      );
+        );
+      } else {
+        setError(
+          t(
+            "checkout.error_gateway",
+            "Payment page unavailable. Try again shortly.",
+          ),
+        );
+      }
     } catch {
+      setRedirecting(false);
       setError(
         t("checkout.error_network", "Check your connection and try again."),
       );
     }
     setBusy(false);
   };
+
+  useEffect(() => {
+    const bar = barRef.current;
+    const content = configRef.current;
+    if (!bar || !content) return;
+    const update = () =>
+      bar.toggleAttribute(
+        "data-overlap",
+        bar.offsetHeight > 0 &&
+          content.getBoundingClientRect().bottom >
+            bar.getBoundingClientRect().top,
+      );
+    const observer = new ResizeObserver(update);
+    observer.observe(content);
+    observer.observe(bar);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+    };
+  }, [openOrder]);
 
   // Wait until the expanding answer has created enough scrollable space.
   const revealAnswer = async ({
@@ -362,7 +434,18 @@ function CheckoutForm({
   const action = busy ? (
     <>
       <span className={styles.spinner} aria-hidden="true" />
-      {t("checkout.opening", "Preparing checkout…")}
+      {redirecting
+        ? t("checkout.redirecting", "Redirecting…")
+        : t("checkout.opening", "Preparing checkout…")}
+    </>
+  ) : remaining ? (
+    <>
+      {t("checkout.retry_in", "Try again in {time}").replace(
+        "{time}",
+        Math.floor(remaining / 60) +
+          ":" +
+          String(remaining % 60).padStart(2, "0"),
+      )}
     </>
   ) : (
     <>
@@ -379,7 +462,7 @@ function CheckoutForm({
       <CoinStack />
       <span className={styles.methodText}>
         <span className={styles.methodTitle}>
-          {t("checkout.method_crypto", "Cryptocurrency")}
+          {t("checkout.method_crypto", "Pay with crypto")}
         </span>
         <span className={styles.methodHint}>
           {t("checkout.method_crypto_hint", "BTC, ETH, USDT & more")}
@@ -418,7 +501,7 @@ function CheckoutForm({
       <header ref={headerRef} className={styles.topbar}>
         <div className={styles.nav}>
           <a href="/" className={styles.brand} aria-label="Genyxo">
-            <img src="/images/logo.svg" width={24} height={24} alt="" />
+            <img src="/images/logo.svg" width={22} height={22} alt="" />
             <span>Genyxo</span>
           </a>
           <button
@@ -438,6 +521,7 @@ function CheckoutForm({
       ) : (
         <main className={styles.main}>
           <section
+            ref={configRef}
             className={styles.configure}
             aria-labelledby="checkout-title"
           >
@@ -457,6 +541,9 @@ function CheckoutForm({
                   "Pay once. Credits never expire.",
                 )}
               </span>
+              {cardEnabled === false && (
+                <small>{t("checkout.crypto_only", "Crypto only")}</small>
+              )}
             </p>
 
             {cancelled && (
@@ -501,11 +588,6 @@ function CheckoutForm({
                     <span className={styles.packName}>{packName(item)}</span>
                     <span className={styles.packPrice}>
                       {usd.format(item.price)}
-                      {item.popular && (
-                        <span className={styles.popular}>
-                          {t("checkout.popular", "Our pick")}
-                        </span>
-                      )}
                     </span>
                   </button>
                 );
@@ -577,7 +659,6 @@ function CheckoutForm({
                   {quantity(pack)}
                   <small>{packName(pack)}</small>
                 </div>
-                <Price value={pack.price} />
               </div>
               {buyer ? (
                 <div className={styles.account}>
@@ -624,7 +705,7 @@ function CheckoutForm({
                       disabled={busy}
                       onSelect={() => {
                         setMethod("crypto");
-                        setError("");
+                        if (!coolingDown) setError("");
                       }}
                     >
                       {crypto}
@@ -634,7 +715,7 @@ function CheckoutForm({
                       disabled={busy}
                       onSelect={() => {
                         setMethod("card");
-                        setError("");
+                        if (!coolingDown) setError("");
                       }}
                     >
                       <CardIcon />
@@ -676,7 +757,7 @@ function CheckoutForm({
                 type="button"
                 className={styles.pay}
                 onClick={pay}
-                disabled={busy}
+                disabled={busy || coolingDown}
                 aria-busy={busy}
               >
                 <span
@@ -688,12 +769,13 @@ function CheckoutForm({
               </button>
               <div className={styles.feedback}>
                 <p className={styles.error} role="alert">
+                  {error && <InfoIcon />}
                   {error}
                 </p>
                 {!error && (
                   <p className={styles.redirect}>
                     <LockIcon />
-                    {t("checkout.redirect", "Secure checkout by NOWPayments")}
+                    {t("checkout.redirect", "Secured by NOWPayments")}
                   </p>
                 )}
               </div>
@@ -706,7 +788,9 @@ function CheckoutForm({
       {!openOrder && (
         <div ref={barRef} className={styles.mobileBar}>
           <div className={styles.mobileTotal}>
-            <span className={styles.mobileName}>{quantity(pack)}</span>
+            <span key={pack.id} className={styles.mobileName}>
+              {quantity(pack)}
+            </span>
             <span className={styles.mobilePrice}>
               <Price value={pack.price} />
             </span>

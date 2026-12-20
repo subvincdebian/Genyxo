@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
@@ -62,14 +63,18 @@ export function OrderReview({
     return () => window.removeEventListener("popstate", sync);
   }, [mobile, dialogRef]);
 
-  const dismiss = () => {
-    if (dialogRef.current) dismissReview(dialogRef.current);
-  };
+  const release = useRef<(() => void) | null>(null);
+  const dismiss = () => release.current?.();
 
   useEffect(() => {
     const sheet = dialogRef.current;
     if (!sheet) return;
-    return bindGestures(sheet);
+    const controls = bindGestures(sheet);
+    release.current = controls.dismiss;
+    return () => {
+      release.current = null;
+      controls.dispose();
+    };
   }, [mobile, dialogRef]);
 
   const title = (
@@ -149,17 +154,83 @@ function bindGestures(sheet: HTMLDialogElement) {
   let gesture: {
     x: number;
     y: number;
+    origin: number;
     header: boolean;
     samples: Sample[];
   } | null = null;
   const events = new AbortController();
   const options = { signal: events.signal };
 
+  let frame = 0;
+  let offset = 0;
+
+  function currentOffset() {
+    const transform = getComputedStyle(sheet).transform;
+    return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+  }
+
+  function paint(y: number) {
+    offset = y;
+    sheet.style.setProperty("--pull", y + "px");
+    sheet.style.setProperty(
+      "--shade",
+      String(0.62 * Math.max(0, 1 - Math.max(0, y) / sheet.offsetHeight)),
+    );
+  }
+
   function reset() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    offset = 0;
     gesture = null;
     delete sheet.dataset.dragging;
     sheet.style.removeProperty("--pull");
     sheet.style.removeProperty("--shade");
+  }
+
+  // Critically damped spring, evaluated from release time rather than frame
+  // count. Keep the native modal and history entry alive until it lands.
+  function settle(closing: boolean, velocity = 0) {
+    gesture = null;
+    cancelAnimationFrame(frame);
+    if (!sheet.open || prefersReducedMotion()) {
+      reset();
+      if (closing) dismissReview(sheet);
+      return;
+    }
+    if (!sheet.dataset.dragging) {
+      // A tap on Close can arrive before the opening transition has ended.
+      offset = currentOffset();
+    }
+    sheet.dataset.dragging = "true";
+    paint(offset);
+    const target = closing ? sheet.offsetHeight : 0;
+    const delta = offset - target;
+    const omega = closing ? 26 : 21;
+    const v = Math.min(3600, Math.max(-3600, velocity * 1000));
+    const startTime = performance.now();
+    function step(now: number) {
+      const t = Math.max(0, now - startTime) / 1000;
+      const y =
+        target + (delta + (v + omega * delta) * t) * Math.exp(-omega * t);
+      if (
+        (closing ? y >= target - 1 : Math.abs(y) < 0.5 && t > 0.08) ||
+        t > 0.55
+      ) {
+        frame = 0;
+        if (closing) {
+          paint(target);
+          dismissReview(sheet);
+        } else {
+          paint(0);
+          reset();
+        }
+        return;
+      }
+      paint(Math.max(-10, y));
+      frame = requestAnimationFrame(step);
+    }
+    frame = requestAnimationFrame(step);
   }
 
   function start(
@@ -170,6 +241,7 @@ function bindGestures(sheet: HTMLDialogElement) {
   ) {
     if (
       !(target instanceof Element) ||
+      sheet.dataset.closing ||
       target === sheet ||
       target.closest("button,a,input,select")
     )
@@ -181,7 +253,18 @@ function bindGestures(sheet: HTMLDialogElement) {
         (sheet.querySelector("section")?.scrollTop ?? 0) > 0)
     )
       return;
-    gesture = { x, y, header, samples: [{ y, time }] };
+    if (!sheet.dataset.dragging && header) {
+      const initial = currentOffset();
+      if (initial > 1) {
+        sheet.dataset.dragging = "true";
+        paint(initial);
+      }
+    }
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    gesture = { x, y, origin: offset, header, samples: [{ y, time }] };
   }
 
   function move(x: number, y: number, time: number) {
@@ -202,33 +285,34 @@ function bindGestures(sheet: HTMLDialogElement) {
       (point) => time - point.time <= 100,
     );
     gesture.samples.push({ y, time });
+    const position = gesture.origin + distance;
     const pull =
-      distance >= 0
-        ? distance
+      position >= 0
+        ? position
         : prefersReducedMotion()
           ? 0
-          : -10 * Math.tanh(-distance / 80);
-    sheet.style.setProperty("--pull", pull + "px");
-    sheet.style.setProperty(
-      "--shade",
-      String(0.62 * Math.max(0, 1 - Math.max(0, pull) / sheet.offsetHeight)),
-    );
+          : -10 * Math.tanh(-position / 80);
+    paint(pull);
     return true;
   }
 
   function finish(y: number, time: number) {
-    if (!gesture || !sheet.dataset.dragging) return reset();
+    if (!gesture) return;
+    if (!sheet.dataset.dragging) return reset();
     const distance = y - gesture.y;
     const recent = gesture.samples.find((point) => time - point.time <= 100);
     const speed = recent ? (y - recent.y) / Math.max(1, time - recent.time) : 0;
-    if (
-      distance > sheet.offsetHeight * 0.22 ||
-      (distance > 40 && speed > 0.65)
-    ) {
-      gesture = null;
-      dismissReview(sheet);
-    } else reset();
+    const reversing = distance < -20 || speed < -0.5;
+    settle(
+      !reversing &&
+        (offset > sheet.offsetHeight * 0.22 || (distance > 40 && speed > 0.65)),
+      speed,
+    );
   }
+
+  const cancel = () => {
+    if (gesture) settle(false);
+  };
 
   sheet.addEventListener(
     "close",
@@ -269,7 +353,7 @@ function bindGestures(sheet: HTMLDialogElement) {
   sheet.addEventListener(
     "lostpointercapture",
     (event) => {
-      if (event.pointerType !== "touch" && gesture) reset();
+      if (event.pointerType !== "touch") cancel();
     },
     options,
   );
@@ -277,7 +361,7 @@ function bindGestures(sheet: HTMLDialogElement) {
   sheet.addEventListener(
     "touchstart",
     (e) => {
-      if (e.touches.length !== 1) return reset();
+      if (e.touches.length !== 1) return cancel();
       const point = e.touches[0];
       start(e.target, point.clientX, point.clientY, e.timeStamp);
     },
@@ -286,7 +370,7 @@ function bindGestures(sheet: HTMLDialogElement) {
   sheet.addEventListener(
     "touchmove",
     (e) => {
-      if (!e.cancelable || e.touches.length !== 1) return reset();
+      if (!e.cancelable || e.touches.length !== 1) return cancel();
       const point = e.touches[0];
       if (move(point.clientX, point.clientY, e.timeStamp)) e.preventDefault();
     },
@@ -297,6 +381,12 @@ function bindGestures(sheet: HTMLDialogElement) {
     (e) => finish(e.changedTouches[0].clientY, e.timeStamp),
     options,
   );
-  sheet.addEventListener("touchcancel", reset, options);
-  return () => events.abort();
+  sheet.addEventListener("touchcancel", cancel, options);
+  return {
+    dismiss: () => settle(true),
+    dispose() {
+      events.abort();
+      reset();
+    },
+  };
 }
