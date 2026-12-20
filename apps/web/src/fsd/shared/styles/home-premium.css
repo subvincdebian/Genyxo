@@ -60,7 +60,7 @@ h2.gx-eyebrow{margin:0;line-height:inherit}
 
 /* The header glass contracts around the centered navigation as the page moves. */
 .gx-home .navbar{width:calc(100% - 48px);background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;isolation:isolate;transition:top .35s ease}
-.gx-home .navbar::before{content:"";display:block;position:absolute;inset:0 auto 0 50%;width:max(580px,calc(100% - var(--nav-progress)*66%));transform:translateX(-50%);border:1px solid rgba(237,255,245,calc(.12 + var(--nav-progress)*.48));border-radius:calc(18px + var(--nav-progress)*30px);background:linear-gradient(128deg,rgba(231,255,240,calc(.04 + var(--nav-progress)*.96)),rgba(177,221,204,calc(.03 + var(--nav-progress)*.97)) 53%,rgba(240,255,247,calc(.03 + var(--nav-progress)*.97)));box-shadow:inset 0 1px 0 rgba(255,255,255,calc(.1 + var(--nav-progress)*.75)),inset 0 -1px 0 rgba(17,75,57,calc(var(--nav-progress)*.2)),0 10px 40px rgba(3,43,32,calc(var(--nav-progress)*.14));backdrop-filter:blur(calc(4px + var(--nav-progress)*24px)) saturate(calc(110% + var(--nav-progress)*50%));-webkit-backdrop-filter:blur(calc(4px + var(--nav-progress)*24px)) saturate(155%);pointer-events:none;z-index:-1;transition:border-radius .7s cubic-bezier(.2,1.25,.3,1)}
+.gx-home .navbar::before{content:"";display:block;position:absolute;inset:0 auto 0 50%;width:max(580px,calc(100% - var(--nav-progress)*66%));transform:translateX(-50%);border:1px solid rgba(237,255,245,calc(.12 + var(--nav-progress)*.48));border-radius:calc(18px + var(--nav-progress)*30px);background:linear-gradient(128deg,rgba(231,255,240,calc(.04 + var(--nav-progress)*.55)),rgba(177,221,204,calc(.03 + var(--nav-progress)*.45)) 53%,rgba(240,255,247,calc(.03 + var(--nav-progress)*.48)));box-shadow:inset 0 1px 0 rgba(255,255,255,calc(.1 + var(--nav-progress)*.75)),inset 0 -1px 0 rgba(17,75,57,calc(var(--nav-progress)*.2)),0 10px 40px rgba(3,43,32,calc(var(--nav-progress)*.14));backdrop-filter:blur(calc(4px + var(--nav-progress)*24px)) saturate(calc(110% + var(--nav-progress)*50%));-webkit-backdrop-filter:blur(calc(4px + var(--nav-progress)*24px)) saturate(155%);pointer-events:none;z-index:-1;transition:border-radius .7s cubic-bezier(.2,1.25,.3,1)}
 .gx-home .navbar::after{display:none}
 .gx-home .nav-logo{opacity:calc(1 - var(--nav-progress));transform:translateX(calc(var(--nav-progress)*-8px));transition:opacity .2s}
 .gx-home .right-side{transition:background .35s ease,border-color .35s ease,box-shadow .35s ease,padding .35s ease,border-radius .35s ease}
@@ -195,7 +195,7 @@ h2.gx-eyebrow{margin:0;line-height:inherit}
 /* One navigation mode at every width: full links above 900px, compact menu below. */
 @media(max-width:900px){
   .gx-home .navbar{top:10px;display:flex;align-items:center;width:calc(100% - 24px);height:66px;padding:8px 14px}
-  .gx-home .navbar::before{width:100%;border-radius:22px;background:rgba(211,239,222,calc(.78 + var(--nav-progress)*.22))}
+  .gx-home .navbar::before{width:100%;border-radius:22px;background:rgba(211,239,222,.78)}
   .gx-home .navbar .nav-container{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;width:100%}
   .gx-home .navbar .nav-links{display:none}
   .gx-home .burger{display:flex;flex:0 0 30px;flex-direction:column;justify-content:space-between;width:30px;height:22px;gap:5px;padding:0}
@@ -246,7 +246,7 @@ html.gx-lite .gx-light-stage{background:
   radial-gradient(ellipse 90% 60% at 50% 88%,#bff0da40 0%,#bff0da00 70%),
   radial-gradient(ellipse 120% 90% at 48% 18%,#a2d9c8 0%,#63bca9 34%,#2a9a87 66%,#167565 100%)}
 html.gx-lite .gx-home *,html.gx-lite .gx-home *::before,html.gx-lite .gx-home *::after{-webkit-backdrop-filter:none;backdrop-filter:none}
-html.gx-lite .gx-home .navbar::before{background:linear-gradient(128deg,rgba(231,255,240,calc(.1 + var(--nav-progress)*.9)),rgba(187,228,212,calc(.08 + var(--nav-progress)*.92)) 53%,rgba(240,255,247,calc(.08 + var(--nav-progress)*.92)))}
+html.gx-lite .gx-home .navbar::before{background:linear-gradient(128deg,rgba(231,255,240,calc(.1 + var(--nav-progress)*.82)),rgba(187,228,212,calc(.08 + var(--nav-progress)*.8)) 53%,rgba(240,255,247,calc(.08 + var(--nav-progress)*.82)))}
 html.gx-lite .gx-sound{background:#0b2f2ae6}
 html.gx-lite .gx-workspace-frame{box-shadow:0 18px 44px #052e3440,0 0 0 4px #d5ffec10}
 html.gx-lite .gx-story-card{box-shadow:0 10px 30px #07362c38}

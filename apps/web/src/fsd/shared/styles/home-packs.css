@@ -242,7 +242,6 @@ html:has(.pack-picker[open]) { overflow: hidden; }
   #products button:hover { color: white; }
 }
 #products .pack-purchase:active, #products .product-card:active, #products button:active { transform: scale(.985); transition-duration: .09s; }
-.gx-home:has(#products) .navbar::before { filter: brightness(calc(1 - var(--nav-progress)*.085)); }
 #products::before {
   content: "";
   display: block;
