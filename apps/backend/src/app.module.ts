@@ -136,7 +136,8 @@ import { TemporalModule } from "./temporal/temporal.module";
             entities: [__dirname + "/**/*.entity{.ts,.js}"],
             migrations: [__dirname + "/database/migrations/*{.ts,.js}"],
             migrationsTableName: "typeorm_migrations",
-            synchronize: !isProduction,
+            synchronize:
+              !isProduction && configService.get("GENYXO_DB_SYNC") !== "false",
             logging:
               !isProduction && configService.get("DB_LOGGING") === "true",
             retryAttempts: 10,
@@ -249,7 +250,8 @@ import { TemporalModule } from "./temporal/temporal.module";
           migrationsTableName: "typeorm_migrations",
 
           // for local
-          synchronize: !isProduction,
+          synchronize:
+            !isProduction && configService.get("GENYXO_DB_SYNC") !== "false",
           logging: !isProduction && configService.get("DB_LOGGING") === "true",
 
           extra: {
