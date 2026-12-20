@@ -181,6 +181,14 @@ foreach ($service in @('mysql', 'redis', 'mailpit')) {
     }
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
+# There is one local stack. A watcher from another checkout must stop before
+# these containers are replaced, or it can continue syncing that checkout.
+Get-CimInstance Win32_Process -Filter "Name = 'docker-compose.exe'" |
+    Where-Object {
+        $_.CommandLine -match '\bwatch\s+--no-up\b' -and
+        $_.CommandLine -match '\bgenyxo-dev-stack\b' -and
+        $_.CommandLine -match 'GenyxoDocker[\\/](live-|compose\.override)'
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
 # A checkout from before the workspace migration can use the existing backend.
 if ($FrontendOnly) { $services = @('frontend') }
 $buildFlag = if ($UseExistingImages) { '--no-build' } else { '--build' }
