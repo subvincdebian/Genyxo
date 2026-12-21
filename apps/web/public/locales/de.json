@@ -820,6 +820,7 @@
     "available_balance": "VERFÜGBARES GUTHABEN",
     "credits": "Credits",
     "balance_help": "Ein Guthaben für alle Modelle.",
+    "add_credits": "Credits aufladen",
     "buy_credits": "Credits kaufen",
     "transaction_history": "Transaktionsverlauf",
     "history_help": "Credit-Käufe, KI-Nutzung und Erstattungen.",

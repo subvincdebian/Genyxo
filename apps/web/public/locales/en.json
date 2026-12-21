@@ -802,6 +802,7 @@
     "available_balance": "AVAILABLE BALANCE",
     "credits": "Credits",
     "balance_help": "One balance. Every model. Ready when you are.",
+    "add_credits": "Add credits",
     "buy_credits": "Buy credits",
     "transaction_history": "Transaction history",
     "history_help": "Your credit purchases, AI usage and refunds.",

@@ -45,7 +45,10 @@ interface LanguageSnapshot {
 interface LanguageContextValue extends LanguageSnapshot {
   readonly preference: LanguagePreference;
   readonly t: (key: string, fallback?: string) => string;
-  readonly changeLanguage: (language: string) => Promise<boolean>;
+  readonly changeLanguage: (
+    language: string,
+    options?: { strict?: boolean },
+  ) => Promise<boolean>;
 }
 
 interface AppI18nCompatibility {
@@ -118,7 +121,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const activeRequest = useRef<AbortController | null>(null);
 
   const changeLanguage = useCallback(
-    async (requested: string): Promise<boolean> => {
+    async (
+      requested: string,
+      options?: { strict?: boolean },
+    ): Promise<boolean> => {
       const auto = requested === "auto";
       const language = auto ? detectLanguage() : requested;
       if (!isLanguage(language) || !mounted.current) return false;
@@ -131,7 +137,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         try {
           translations = await loadDictionary(language, request.signal);
         } catch (error) {
-          if (request.signal.aborted || language === "en") throw error;
+          if (options?.strict || request.signal.aborted || language === "en")
+            throw error;
           effectiveLanguage = "en";
           translations = await loadDictionary("en", request.signal);
         }
@@ -141,7 +148,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           activeRequest.current !== request
         )
           return false;
-        const next = { lang: effectiveLanguage, translations: { ...english, ...translations } };
+        const next = {
+          lang: effectiveLanguage,
+          translations: { ...english, ...translations },
+        };
         snapshot.current = next;
         setState(next);
         setPreference(auto ? "auto" : effectiveLanguage);

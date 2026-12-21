@@ -820,6 +820,7 @@
     "available_balance": "SALDO DISPONIBLE",
     "credits": "Créditos",
     "balance_help": "Un saldo para todos los modelos.",
+    "add_credits": "Añadir créditos",
     "buy_credits": "Comprar créditos",
     "transaction_history": "Historial de transacciones",
     "history_help": "Compras de créditos, uso de IA y reembolsos.",

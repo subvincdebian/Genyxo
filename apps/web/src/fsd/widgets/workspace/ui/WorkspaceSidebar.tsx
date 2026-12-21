@@ -15,6 +15,7 @@ import {
   type MouseEvent,
 } from "react";
 import { useLanguage } from "@/shared/i18n";
+import { formatCredits } from "@/shared/lib/format-credits";
 import { useSessionProfile } from "@/entities/session";
 import { Avatar } from "@/shared/ui/Avatar";
 import {
@@ -1423,7 +1424,7 @@ export function WorkspaceSidebar({
                   <span className="gx-account-name">{profile.name}</span>
                   <span className="gx-account-credits">
                     <WorkspaceIcon name="gem" size={11} />
-                    {Number(profile.credits || 0).toLocaleString(lang)}{" "}
+                    {formatCredits(profile.credits, lang)}{" "}
                     {t("workspace.credits", "credits")}
                   </span>
                 </span>

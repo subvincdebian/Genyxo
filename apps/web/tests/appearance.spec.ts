@@ -793,27 +793,76 @@ test.fixme("custom theme contrast reaches credits, notifications and support whi
   ).toBe("");
 });
 
-test("Language in the shared profile menu opens General and focuses interface language", async ({
+test("profile language shortcut still focuses the interface language control", async ({
   page,
 }) => {
-  await page.goto("/profile#profile");
-  await page.getByRole("button", { name: "Profile menu", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Language", exact: true }).click();
-  await expect(page).toHaveURL(/#language$/);
+  await page.goto("/profile#language");
   const control = page.getByRole("combobox", {
     name: "Interface language",
     exact: true,
   });
-  await expect(page.locator("main h1")).toHaveText("General");
   await expect(control).toBeFocused();
   await expect(control).toBeInViewport();
-  await page.getByRole("button", { name: "Profile menu", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Language", exact: true }).click();
-  await expect(control).toBeFocused();
+});
+
+test("account switches language in place and keeps the current language on failure", async ({
+  page,
+}) => {
   await page.goto("/notifications");
-  await page.getByRole("button", { name: "Profile menu", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Language", exact: true }).click();
-  await expect(page).toHaveURL(/\/profile#language$/);
-  await expect(control).toBeFocused();
-  await expect(control).toBeInViewport();
+  const trigger = page.getByRole("button", {
+    name: "Profile menu",
+    exact: true,
+  });
+  await trigger.click();
+  const language = page.getByRole("menuitem", { name: /Language/ });
+  await language.click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "English" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(language).toBeFocused();
+  await language.click();
+  await page.route(
+    "**/locales/de.json",
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
+  await expect(page.getByRole("menu").getByRole("alert")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.getByRole("menuitem", { name: "Try again" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await expect(page.getByRole("menu")).toContainText("Deutsch");
+  await expect(page).toHaveURL(/\/notifications$/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("button[aria-haspopup=menu]:focus")).toHaveCount(1);
+});
+
+test("mobile account sheet fits small screens and shares live chat credits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/chat");
+  await expect(page.locator("#creditBalance")).toHaveText("150");
+  await page.locator(".header-right button[aria-haspopup=menu]").click();
+  const sheet = page.locator("dialog:modal");
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() =>
+    document.dispatchEvent(new CustomEvent("genyxo:balance", { detail: 1234 })),
+  );
+  await expect(sheet.locator('a[href="/profile#billing"]')).toContainText(
+    "1,234",
+  );
+  await expect(page.locator("#creditBalance")).toHaveText("1,234");
+  await expect(
+    sheet.getByRole("menuitem", { name: "Sign out" }),
+  ).toBeInViewport();
+  await sheet.getByRole("menuitem", { name: /Language/ }).click();
+  await expect(sheet.getByRole("menuitemradio")).toHaveCount(6);
+  expect(
+    await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBeTruthy();
+  await page.mouse.click(12, 12);
+  await expect(sheet).toHaveCount(0);
 });

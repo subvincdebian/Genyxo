@@ -85,7 +85,9 @@ function getModelMeta(modelId: string): ChatModelOption {
 }
 import { VirtualizedMessageList } from "./VirtualizedMessageList";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
-import { AvatarNavbar } from "@/entities/session";
+import { formatCredits } from "@/shared/lib/format-credits";
+import { useLanguage } from "@/shared/i18n";
+import { AvatarNavbar, useSessionProfile } from "@/entities/session";
 import { WelcomeGreeting } from "./WelcomeGreeting";
 import { ComposerPlusMenu } from "./ComposerPlusMenu";
 import { ChatHeaderActions } from "./ChatHeaderActions";
@@ -113,6 +115,8 @@ export function ChatApp({
   const { settings: interactionSettings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const router = useRouter();
+  const sessionProfile = useSessionProfile();
+  const { lang, t } = useLanguage();
   const convKey = conversationKey(activeConversationId);
   const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
   const selectedModel = useConversationStore((s) => s.selectedModel);
@@ -272,6 +276,7 @@ export function ChatApp({
           if (!payload || payload === "[DONE]") continue;
           try {
             const parsed = JSON.parse(payload) as {
+              creditBalance?: number;
               delta?: string;
               content?: string;
               thinking?: string;
@@ -279,6 +284,9 @@ export function ChatApp({
               conversationId?: number | string;
               chatId?: number | string;
             };
+            if (typeof parsed.creditBalance === "number") {
+              document.dispatchEvent(new CustomEvent("genyxo:balance", { detail: parsed.creditBalance }));
+            }
             const nextConvId = parsed.conversationId ?? parsed.chatId;
             if (nextConvId && !activeConversationId) {
               setActiveConversationId(String(nextConvId));
@@ -1167,16 +1175,16 @@ export function ChatApp({
                   disabled={!ready}
                   id="creditsBtn"
                   className="creditsBtn primary"
-                  aria-label="Get More Credits"
+                  aria-label={[formatCredits(sessionProfile?.credits, lang), t("checkout.credits", "credits"), t("account.add_credits", "Add credits")].join(" ")}
                   onClick={() => router.push("/checkout")}
                 >
                   {"\n                                "}
                   <span className="credits-gem" aria-hidden="true">{workspace ? <WorkspaceIcon name="gem" size={14} /> : "✦"}</span>
                   {" \n                                "}
-                  <span id="creditBalance">{"0"}</span>
-                  <span className="credits-unit">credits</span>
+                  <span id="creditBalance">{formatCredits(sessionProfile?.credits, lang)}</span>
+                  <span className="credits-unit">{t("checkout.credits", "credits")}</span>
                   <span className="credits-cta hide-on-mobile credits-text">
-                    {"Add credits"}
+                    {t("account.add_credits", "Add credits")}
                   </span>
                   {"\n                            "}
                 </button>
