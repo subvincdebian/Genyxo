@@ -30,10 +30,9 @@ export function bindGestures(
   function paint(y: number) {
     offset = y;
     sheet.style.setProperty("--pull", y + "px");
-    sheet.style.setProperty(
-      "--shade",
-      String(0.62 * Math.max(0, 1 - Math.max(0, y) / sheet.offsetHeight)),
-    );
+    const reveal = Math.max(0, 1 - Math.max(0, y) / sheet.offsetHeight);
+    sheet.style.setProperty("--shade", String(0.62 * reveal));
+    sheet.style.setProperty("--sheet-reveal", String(reveal));
   }
 
   function reset() {
@@ -44,6 +43,7 @@ export function bindGestures(
     delete sheet.dataset.dragging;
     sheet.style.removeProperty("--pull");
     sheet.style.removeProperty("--shade");
+    sheet.style.removeProperty("--sheet-reveal");
   }
 
   // Critically damped spring, evaluated from release time rather than frame

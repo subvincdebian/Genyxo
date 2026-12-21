@@ -2,13 +2,15 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { bindGestures } from "@/shared/lib/sheet-gestures";
-import { leaveGhost } from "@/shared/lib/motion";
+import { useLanguage } from "@/shared/i18n";
+import { prefersReducedMotion } from "@/shared/lib/motion";
 import styles from "./account-dropdown.module.css";
 
 type Props = {
   trigger: HTMLElement;
   keyboard: boolean;
   label: string;
+  page: string;
   onClose: () => void;
   onBack?: () => void;
   children: ReactNode;
@@ -18,10 +20,12 @@ export function AccountPanel({
   trigger,
   keyboard,
   label,
+  page,
   onClose,
   onBack,
   children,
 }: Props) {
+  const { t } = useLanguage();
   const ref = useRef<HTMLDialogElement>(null);
   const dismiss = useRef(onClose);
   const back = useRef(onBack);
@@ -53,8 +57,11 @@ export function AccountPanel({
         Math.max(100, (above ? top : innerHeight - bottom) - 24) + "px";
       panel.style.transformOrigin = above ? "bottom left" : "top right";
     };
+    let closeTimer = 0;
     let gestures: ReturnType<typeof bindGestures> | undefined;
     const setup = () => {
+      clearTimeout(closeTimer);
+      delete panel.dataset.leaving;
       gestures?.dispose();
       if (panel.open) panel.close();
       panel.removeAttribute("style");
@@ -66,18 +73,40 @@ export function AccountPanel({
         panel.show();
         position();
         dismiss.current = () => {
-          leaveGhost(
-            panel,
-            [{ opacity: 1 }, { opacity: 0, transform: "scale(.98)" }],
-            140,
-          );
-          onClose();
+          if (prefersReducedMotion()) return onClose();
+          if (panel.dataset.leaving) return;
+          panel.dataset.leaving = "true";
+          closeTimer = window.setTimeout(onClose, 140);
         };
       }
       panel
         .querySelector<HTMLElement>('[role="menuitem"]')
         ?.focus({ preventScroll: true });
     };
+    let origin: { x: number; y: number } | undefined;
+    const start = (event: TouchEvent) => {
+      const point = event.touches[0];
+      origin =
+        media.matches &&
+        back.current &&
+        event.touches.length === 1 &&
+        point.clientX > 18
+          ? { x: point.clientX, y: point.clientY }
+          : undefined;
+    };
+    const end = (event: TouchEvent) => {
+      const point = event.changedTouches[0];
+      if (!origin || !point || panel.dataset.dragging) return;
+      const dx = point.clientX - origin.x,
+        dy = point.clientY - origin.y;
+      origin = undefined;
+      if (dx > 60 && dx > Math.abs(dy) * 2) {
+        if (event.cancelable) event.preventDefault();
+        back.current?.();
+      }
+    };
+    panel.addEventListener("touchstart", start, { passive: true });
+    panel.addEventListener("touchend", end, { passive: false });
     const outside = (event: PointerEvent) => {
       delete panel.dataset.keyboard;
       if (
@@ -104,9 +133,11 @@ export function AccountPanel({
       }
       const items = Array.from(
         panel.querySelectorAll<HTMLElement>(
-          '[role^="menuitem"]:not(:disabled)',
+          event.key === "Tab"
+            ? "button:not(:disabled),a[href]"
+            : '[role^="menuitem"]:not(:disabled)',
         ),
-      );
+      ).filter((item) => item.getClientRects().length);
       const i = items.indexOf(document.activeElement as HTMLElement);
       const delta =
         event.key === "ArrowUp" || (event.key === "Tab" && event.shiftKey)
@@ -124,6 +155,16 @@ export function AccountPanel({
     };
     if (keyboard) panel.dataset.keyboard = "true";
     setup();
+    // Measure the natural content, keeping the sheet attached to the bottom
+    // while the visible scroll area interpolates between screens.
+    const section = panel.querySelector("section")!;
+    const content = section.querySelector("div")!;
+    const measure = () => {
+      section.style.height = content.offsetHeight + "px";
+    };
+    measure();
+    const sizing = new ResizeObserver(measure);
+    sizing.observe(content);
     const observer = new ResizeObserver(position);
     observer.observe(nav || trigger);
     media.addEventListener("change", setup);
@@ -133,6 +174,10 @@ export function AccountPanel({
     document.addEventListener("keydown", keys, true);
     return () => {
       gestures?.dispose();
+      clearTimeout(closeTimer);
+      panel.removeEventListener("touchstart", start);
+      panel.removeEventListener("touchend", end);
+      sizing.disconnect();
       observer.disconnect();
       media.removeEventListener("change", setup);
       window.removeEventListener("resize", position);
@@ -149,6 +194,7 @@ export function AccountPanel({
       ref={ref}
       aria-label={label}
       className={styles.panel}
+      data-page={page}
       onCancel={(event) => {
         event.preventDefault();
         (onBack ?? dismiss.current)();
@@ -161,9 +207,17 @@ export function AccountPanel({
           dismiss.current();
       }}
     >
-      <div className={styles.grip} aria-hidden="true" />
+      <div className={styles.grip}>
+        <button
+          className={styles.close}
+          aria-label={t("account.close_menu", "Close menu")}
+          onClick={() => dismiss.current()}
+        >
+          {t("workspace.close", "Close")}
+        </button>
+      </div>
       <section role="menu" aria-label={label}>
-        {children}
+        <div>{children}</div>
       </section>
     </dialog>,
     document.body,

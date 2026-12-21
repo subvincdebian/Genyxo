@@ -34,6 +34,7 @@ import {
   updateInteractions,
   type Shortcut,
 } from "@/shared/lib/interaction-settings";
+import { readAccountTheme, setAccountTheme } from "@/shared/lib/theme";
 import { transitionTheme } from "@/shared/lib/theme-transition";
 import {
   LANGUAGES,
@@ -81,6 +82,17 @@ function Keys({ binding }: { binding: string }) {
 
 export function AccountGeneral() {
   const { text } = useAccountText();
+  const [theme, setTheme] = useState<"system" | "dark" | "light">("system");
+  useEffect(() => {
+    const sync = () => setTheme(readAccountTheme());
+    sync();
+    document.addEventListener("genyxo:theme", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      document.removeEventListener("genyxo:theme", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   const { lang, preference, changeLanguage } = useLanguage();
   const { settings, saving, error } = useSyncExternalStore(
     subscribeInteractions,
@@ -316,6 +328,26 @@ export function AccountGeneral() {
           </div>
         </Section>
       </div>
+
+      <Section title={text("appearance", "Appearance")}>
+        <div className={page.group}>
+          <Row title={text("theme", "Color theme")}>
+            <SegmentedControl
+              label={text("theme", "Color theme")}
+              value={theme}
+              onChange={(choice) => {
+                if (choice === "system" || choice === "dark" || choice === "light")
+                  transitionTheme(() => setAccountTheme(choice));
+              }}
+              options={[
+                { value: "system", label: text("system", "System") },
+                { value: "light", label: text("light", "Light") },
+                { value: "dark", label: text("dark", "Dark") },
+              ]}
+            />
+          </Row>
+        </div>
+      </Section>
 
       <Section title={text("message_editor", "Message editor")}>
         <div className={page.group}>

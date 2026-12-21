@@ -817,7 +817,7 @@ test("account switches language in place and keeps the current language on failu
   const language = page.getByRole("menuitem", { name: /Language/ });
   await language.click();
   await expect(
-    page.getByRole("menuitemradio", { name: "English" }),
+    page.getByRole("menuitemradio", { name: "English", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(language).toBeFocused();
@@ -828,7 +828,9 @@ test("account switches language in place and keeps the current language on failu
     { times: 1 },
   );
   await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
-  await expect(page.getByRole("menu").getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("menu").getByRole("alert")).toContainText(
+    "Deutsch",
+  );
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("menuitem", { name: "Try again" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
@@ -851,7 +853,7 @@ test("mobile account sheet fits small screens and shares live chat credits", asy
   await page.evaluate(() =>
     document.dispatchEvent(new CustomEvent("genyxo:balance", { detail: 1234 })),
   );
-  await expect(sheet.locator('a[href="/profile#billing"]')).toContainText(
+  await expect(sheet.locator('a[href="/profile#usage"]')).toContainText(
     "1,234",
   );
   await expect(page.locator("#creditBalance")).toHaveText("1,234");
@@ -865,4 +867,39 @@ test("mobile account sheet fits small screens and shares live chat credits", asy
   ).toBeTruthy();
   await page.mouse.click(12, 12);
   await expect(sheet).toHaveCount(0);
+});
+
+test("account switches language without overriding a later navigation", async ({
+  page,
+}) => {
+  await page.goto("/notifications");
+  await page.getByRole("button", { name: "Profile menu", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.locator('a[href="/profile#general"]')).toHaveText(
+    "Settings",
+  );
+  await expect(menu.locator('a[href="/profile#usage"]')).toContainText("150");
+  await menu.locator('[data-page="language"]').click();
+  await expect(
+    menu.getByRole("menuitemradio", { name: /Auto-detect/ }),
+  ).toContainText("English");
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/locales/de.json", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  await menu.getByRole("menuitemradio", { name: "Deutsch" }).click();
+  await expect(menu.locator("[aria-busy=true]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await menu.locator('[data-page="help"]').click();
+  await expect(menu.getByText("Help Center")).toBeVisible();
+  release();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await expect(menu.locator('a[href="/support#ticketSubject"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 });

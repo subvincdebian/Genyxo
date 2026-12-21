@@ -1,8 +1,15 @@
 "use client";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccountPanel } from "./account-panel";
 import { formatCredits } from "@/shared/lib/format-credits";
-import { useLanguage, LANGUAGES, LANGUAGE_NAMES } from "@/shared/i18n";
+import { Spinner } from "./Spinner";
+import {
+  useLanguage,
+  detectLanguage,
+  type Language,
+  LANGUAGES,
+  LANGUAGE_NAMES,
+} from "@/shared/i18n";
 import { WorkspaceIcon } from "./workspace";
 import { Avatar } from "./Avatar";
 import styles from "./account-dropdown.module.css";
@@ -23,6 +30,49 @@ type Props = {
   onSignOut?: () => void;
   unreadCount?: number;
 };
+type Choice = Language | "auto";
+
+function Email({ email }: { email: string }) {
+  const { t } = useLanguage();
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(""), 1800);
+    return () => clearTimeout(timeout);
+  }, [notice]);
+  const at = email.lastIndexOf("@");
+  return (
+    <button
+      className={styles.email}
+      role="menuitem"
+      tabIndex={-1}
+      title={email}
+      aria-live="polite"
+      aria-label={
+        notice || t("account.copy_email", "Copy email") + " · " + email
+      }
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(email);
+          setNotice(t("account.copied", "Copied"));
+        } catch {
+          setNotice(t("account.copy_failed", "Copy failed"));
+        }
+      }}
+    >
+      {notice ? (
+        <span>{notice}</span>
+      ) : (
+        <>
+          <span>{at > 0 ? email.slice(0, at) : email}</span>
+          {at > 0 && <span>{email.slice(at)}</span>}
+        </>
+      )}
+      <WorkspaceIcon name="copy" size={13} />
+    </button>
+  );
+}
+
 /** Shared account menu used by every signed-in navbar. */
 export function AccountDropdown({
   profile,
@@ -36,31 +86,54 @@ export function AccountDropdown({
   const { t, lang, preference, changeLanguage } = useLanguage();
   const [page, setPage] = useState<"main" | "language" | "help">("main");
   const [pending, setPending] = useState("");
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useState<Choice | null>(null);
+  const email = profile?.email;
+  const initials = (profile?.name || email || "G")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toLocaleUpperCase();
+  const autoName = LANGUAGE_NAMES[detectLanguage()];
+  const retry = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (failed) retry.current?.scrollIntoView({ block: "nearest" });
+  }, [failed]);
   const view = useRef<HTMLDivElement>(null);
   const previous = useRef(page);
   useLayoutEffect(() => {
     const root = view.current!;
     const from = previous.current;
     previous.current = page;
-    root.parentElement!.scrollTop = 0;
+    const scroller = root.closest("section")!;
+    scroller.scrollTop = 0;
     const focus =
       page === "main"
         ? root.querySelector<HTMLElement>('[data-page="' + from + '"]')
         : root.querySelector<HTMLElement>("[aria-checked=true], [data-first]");
     focus?.focus({ preventScroll: true });
+    if (
+      focus &&
+      focus.getBoundingClientRect().bottom >
+        scroller.getBoundingClientRect().bottom
+    )
+      focus.scrollIntoView({ block: "nearest" });
   }, [page]);
   const back = () => {
-    setFailed("");
+    setFailed(null);
     setPage("main");
   };
-  const select = async (code: string) => {
+  const select = async (code: Choice) => {
     if (pending) return;
-    setFailed("");
+    const source = view.current;
+    setFailed(null);
     if (code === preference) return back();
     setPending(code);
     const ok = await changeLanguage(code, { strict: true });
     setPending("");
+    // The user may have left and even reopened the language screen during the fetch.
+    if (!source || view.current !== source) return;
     if (ok) back();
     else setFailed(code);
   };
@@ -93,38 +166,53 @@ export function AccountDropdown({
       keyboard={keyboard}
       onClose={onClose}
       label={label}
+      page={page}
       onBack={page === "main" ? undefined : back}
     >
       <div key={page} ref={view} className={styles.view} data-view={page}>
         {page === "main" ? (
           <>
-            <a
-              {...link("/profile#profile")}
-              className={styles.identity}
-              title={t("account.profile", "Profile")}
-            >
-              <Avatar
-                name={profile?.name || profile?.email || "G"}
-                src={profile?.avatar}
-                size={38}
-              />
-              <span>
-                <strong>{profile?.name || profile?.email}</strong>
-                <small title={profile?.email}>{profile?.email}</small>
-              </span>
-              {chevron}
-            </a>
+            <div className={styles.identity}>
+              <a
+                {...link("/profile#profile")}
+                className={styles.profile}
+                title={t("account.profile", "Profile")}
+              >
+                {profile?.avatar ? (
+                  <Avatar
+                    name={profile.name || profile.email || "G"}
+                    src={profile.avatar}
+                    size={38}
+                  />
+                ) : (
+                  <span aria-hidden="true" className={styles.initials}>
+                    {initials}
+                  </span>
+                )}
+                <strong title={profile?.name}>
+                  {profile?.name || email?.split("@")[0]}
+                </strong>
+                {chevron}
+              </a>
+              {email && <Email email={email} />}
+            </div>
             <div className={styles.balance}>
               <a
-                {...link("/profile#billing")}
+                {...link("/profile#usage")}
                 className={styles.amount}
-                title={t("account.billing", "Credits & billing")}
+                title={t("account.credit_usage", "Credit usage")}
+                aria-label={
+                  t("account.credit_usage", "Credit usage") +
+                  " · " +
+                  formatCredits(profile?.credits, lang)
+                }
               >
                 <small>
                   {t("account.available_credits", "Available credits")}
                 </small>
                 <strong key={profile?.credits}>
                   {formatCredits(profile?.credits, lang)}
+                  {chevron}
                 </strong>
               </a>
               <a {...link("/checkout")} className={styles.buy}>
@@ -139,6 +227,10 @@ export function AccountDropdown({
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </b>
               )}
+            </a>
+            <a {...link("/profile#general")} className={styles.item}>
+              <WorkspaceIcon name="settings" size={18} />
+              {t("account.settings", "Settings")}
             </a>
             <button
               role="menuitem"
@@ -194,9 +286,24 @@ export function AccountDropdown({
             </button>
             {page === "help" ? (
               <>
-                <a {...link("/support")} className={styles.item} data-first>
+                <a
+                  {...link("/policies/faq")}
+                  className={styles.item}
+                  data-first
+                >
                   <WorkspaceIcon name="help" size={18} />
                   {t("menu.help", "Help Center")}
+                </a>
+                <a {...link("/support#ticketSubject")} className={styles.item}>
+                  <WorkspaceIcon name="edit" size={18} />
+                  {t("account.report_bug", "Report a bug")}
+                </a>
+                <a
+                  {...link("/profile#keyboard")}
+                  className={styles.item + " " + styles.desktop}
+                >
+                  <WorkspaceIcon name="list" size={18} />
+                  {t("account.keyboard_shortcuts", "Keyboard shortcuts")}
                 </a>
                 <a {...link("mailto:info@genyxo.com")} className={styles.item}>
                   <WorkspaceIcon name="mail" size={18} />
@@ -220,8 +327,11 @@ export function AccountDropdown({
                         ? t("account.auto_detect", "Auto-detect")
                         : LANGUAGE_NAMES[code]}
                     </span>
+                    {code === "auto" && <small>{autoName}</small>}
                     {pending === code ? (
-                      <b aria-busy="true">…</b>
+                      <i className={styles.pending} aria-busy="true">
+                        <Spinner size="xs" />
+                      </i>
                     ) : preference === code ? (
                       <WorkspaceIcon name="check" size={18} />
                     ) : null}
@@ -229,10 +339,19 @@ export function AccountDropdown({
                 ))}
                 {failed && (
                   <div role="alert" className={styles.error}>
-                    {t("account.language_error", "Cannot load language.")}
+                    <span>
+                      {t(
+                        "account.language_unavailable",
+                        "Couldn’t load {name}.",
+                      ).replace(
+                        "{name}",
+                        failed === "auto" ? autoName : LANGUAGE_NAMES[failed],
+                      )}
+                    </span>
                     <button
                       role="menuitem"
                       tabIndex={-1}
+                      ref={retry}
                       onClick={() => void select(failed)}
                     >
                       {t("checkout.retry", "Try again")}
