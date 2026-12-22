@@ -6,10 +6,10 @@ import {
 } from "@nestjs/websockets";
 import { handshakeToken } from "../auth/session-cookie";
 import { Server, Socket } from "socket.io";
-import { forwardRef, Inject, Logger } from "@nestjs/common";
+import { Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { requestDevice } from "../auth/device";
-import { NotificationsService } from "./notifications.service";
+import { UnreadCountService } from "./unread-count.service";
 import { UsersService } from "../users/users.service";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -56,8 +56,7 @@ export class NotificationsGateway
 
   constructor(
     private jwtService: JwtService,
-    @Inject(forwardRef(() => NotificationsService))
-    private notificationsService: NotificationsService,
+    private readonly unread: UnreadCountService,
     private usersService: UsersService,
   ) {}
 
@@ -89,7 +88,7 @@ export class NotificationsGateway
       if (userId) {
         const [, unreadCount] = await Promise.all([
           client.join(`user_${userId}`),
-          this.notificationsService.getUnreadCount(Number(userId)),
+          this.unread.getUnreadCount(Number(userId)),
         ]);
         // Covers a revocation racing the asynchronous room join.
         if (

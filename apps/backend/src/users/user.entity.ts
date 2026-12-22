@@ -1,3 +1,4 @@
+import { largeColumn } from "../database/column-types";
 import {
   Entity,
   Column,
@@ -10,11 +11,11 @@ import {
 } from "typeorm";
 import * as bcrypt from "bcrypt";
 import { Role } from "./role.enum";
-import { Message } from "../chat/message.entity";
-import { Conversation } from "../chat/conversation.entity";
-import { Transaction } from "../transactions/transaction.entity";
-import { Notification } from "../notifications/notification.entity";
-import { SupportTicket } from "../support/support.entity";
+import type { Message } from "../chat/message.entity";
+import type { Conversation } from "../chat/conversation.entity";
+import type { Transaction } from "../transactions/transaction.entity";
+import type { Notification } from "../notifications/notification.entity";
+import type { SupportTicket } from "../support/support.entity";
 
 @Entity("users")
 export class User {
@@ -34,7 +35,7 @@ export class User {
   @Column({ nullable: true, type: "varchar", length: 255 })
   name?: string;
 
-  @Column({ type: "longtext", nullable: true })
+  @Column({ type: largeColumn("longtext"), nullable: true })
   avatar?: string;
 
   @Column({
@@ -51,14 +52,14 @@ export class User {
   @Column({ nullable: true, select: false, type: "varchar", length: 255 })
   verificationToken?: string | null;
 
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   verificationExpires?: Date | null;
 
   @Index()
   @Column({ type: "varchar", length: 255, nullable: true, select: false })
   resetPasswordToken?: string | null;
 
-  @Column({ type: "datetime", nullable: true, select: false })
+  @Column({ type: Date, nullable: true, select: false })
   resetPasswordExpires?: Date | null;
 
   @Index()
@@ -72,13 +73,13 @@ export class User {
   @Column({ default: 0, type: "decimal", precision: 10, scale: 2 })
   credits!: number;
 
-  @OneToMany(() => Transaction, (transaction) => transaction.user)
+  @OneToMany<Transaction>("Transaction", (transaction) => transaction.user)
   transactions?: Transaction[];
 
-  @OneToMany(() => SupportTicket, (ticket) => ticket.user)
+  @OneToMany<SupportTicket>("SupportTicket", (ticket) => ticket.user)
   tickets?: SupportTicket[];
 
-  @OneToMany(() => Message, (message) => message.user)
+  @OneToMany<Message>("Message", (message) => message.user)
   messages?: Message[];
 
   @Column({ nullable: true })
@@ -87,10 +88,10 @@ export class User {
   @Column({ type: "varchar", default: "text" })
   type?: "text" | "video";
 
-  @OneToMany(() => Notification, (notification) => notification.user)
+  @OneToMany<Notification>("Notification", (notification) => notification.user)
   notifications?: Notification[];
 
-  @OneToMany(() => Conversation, (conversation) => conversation.user)
+  @OneToMany<Conversation>("Conversation", (conversation) => conversation.user)
   conversations?: Conversation[];
 
   @Index()

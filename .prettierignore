@@ -8,3 +8,7 @@ helm/
 package-lock.json
 apps/*/package-lock.json
 apps/web/types/
+
+# Written by scripts/graph.mjs
+docs/graphs/overview.md
+docs/graphs/code.json

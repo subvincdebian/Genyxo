@@ -9,7 +9,7 @@ import {
   supportsCircleTransition,
   takeCircleFlag,
 } from "@/shared/lib/checkout-transition";
-import { CREDIT_PACKS, DEFAULT_PACK_ID, findPack, type CreditPack } from "../model/packs";
+import { CREDIT_PACKS, DEFAULT_PACK_ID, findPack, type CreditPack } from "@/entities/credit-pack/model/packs";
 import { fetchOpenOrder, fetchOrder, OPEN_STATUSES, parseOrderId, readToken, safeInvoiceUrl, type Order } from "../model/orders";
 import { PaymentStatus } from "./PaymentStatus";
 import { PendingInvoice } from "./PendingInvoice";

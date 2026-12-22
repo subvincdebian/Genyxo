@@ -1,7 +1,5 @@
 import {
   BadRequestException,
-  forwardRef,
-  Inject,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -419,14 +417,11 @@ export class ChatService {
     @Optional() private webSearch?: WebSearchService,
     // Scheduled tasks run through this service, so the two refer to each other.
     @Optional()
-    @Inject(forwardRef(() => ScheduledService))
     private scheduled?: ScheduledService,
     // Chat search answers with this service's models, so the two refer to each other.
     @Optional()
-    @Inject(forwardRef(() => RecallService))
     private recall?: RecallService,
     @Optional()
-    @Inject(forwardRef(() => KnowledgeService))
     private knowledge?: KnowledgeService,
     @Optional() private sandbox?: SandboxService,
     @Optional() private browser?: BrowserService,

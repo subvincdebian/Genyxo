@@ -14,7 +14,8 @@ overrides:
   minimatch: 11.0.11
   css-what: ">=8.0.1"
   ws: ">=8.22.3"
-  "@fastify/middie": 9.0.3
+  "@fastify/middie": 9.3.2
+  katex: 0.18.2
 
 importers:
   .:
@@ -43,6 +44,9 @@ importers:
       lint-staged:
         specifier: ^17.6.3
         version: 17.7.0
+      mdast-util-from-markdown:
+        specifier: 2.1.0
+        version: 2.1.0
       openapi-typescript:
         specifier: ^7.13.0
         version: 7.13.0(typescript@6.0.3)
@@ -52,6 +56,9 @@ importers:
       turbo:
         specifier: ^2.5.4
         version: 2.11.14
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -74,8 +81,8 @@ importers:
         specifier: ^13.1.1
         version: 13.2.1
       "@fastify/middie":
-        specifier: 9.0.3
-        version: 9.0.3
+        specifier: 9.3.2
+        version: 9.3.2
       "@fastify/static":
         specifier: ^10.1.5
         version: 10.1.12
@@ -93,13 +100,13 @@ importers:
         version: 10.0.0(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(ioredis@5.11.1)
       "@nestjs-modules/mailer":
         specifier: ^2.0.2
-        version: 2.3.10(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1))(chokidar@4.0.3)(nodemailer@10.6.6)(svgo@4.1.0)(terser@5.51.4)(typescript@5.9.3)
+        version: 2.3.10(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1)(pg@8.23.1))(chokidar@4.0.3)(nodemailer@10.6.6)(svgo@4.1.0)(terser@5.51.4)(typescript@5.9.3)
       "@nestjs/axios":
         specifier: ^4.0.1
         version: 4.0.1(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(axios@1.22.0)(rxjs@7.8.2)
       "@nestjs/bullmq":
         specifier: ^11.0.5
-        version: 11.0.5(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1))
+        version: 11.0.5(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1)(pg@8.23.1))
       "@nestjs/common":
         specifier: ^11.0.1
         version: 11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -129,7 +136,7 @@ importers:
         version: 6.8.0(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)
       "@nestjs/typeorm":
         specifier: ^11.0.0
-        version: 11.0.3(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)))
+        version: 11.0.3(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(pg@8.23.1)(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)))
       "@nestjs/websockets":
         specifier: ^11.1.13
         version: 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(@nestjs/platform-socket.io@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -177,7 +184,7 @@ importers:
         version: 6.0.0
       bullmq:
         specifier: ^6.3.12
-        version: 6.7.13(ioredis@5.11.1)
+        version: 6.7.13(ioredis@5.11.1)(pg@8.23.1)
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -238,6 +245,9 @@ importers:
       pdfkit:
         specifier: ^0.17.2
         version: 0.17.2
+      pg:
+        specifier: "8"
+        version: 8.23.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -261,7 +271,7 @@ importers:
         version: 20.4.1(@types/node@22.20.8)
       typeorm:
         specifier: ^0.3.27
-        version: 0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3))
+        version: 0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(pg@8.23.1)(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3))
       uuid:
         specifier: ^13.0.0
         version: 13.0.2
@@ -412,8 +422,8 @@ importers:
         specifier: ^3.15.0
         version: 3.15.1
       katex:
-        specifier: ^0.16.22
-        version: 0.16.47
+        specifier: 0.18.2
+        version: 0.18.2
       lenis:
         specifier: ^1.3.27
         version: 1.3.30(react@19.3.1)
@@ -584,7 +594,7 @@ importers:
     dependencies:
       typeorm:
         specifier: ^0.3.27
-        version: 0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3))
+        version: 0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(pg@8.23.1)(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3))
     devDependencies:
       "@types/node":
         specifier: ^22.0.0
@@ -2030,10 +2040,10 @@ packages:
         integrity: sha512-d/gx9sRbUCVgGRGzma46wLcwiY8noTqO2Nmjg/vbTARxHRE5bdh5PIL8s97Lt1X7ScRWRW52eVYxwIoPwIdVUA==,
       }
 
-  "@fastify/middie@9.0.3":
+  "@fastify/middie@9.3.2":
     resolution:
       {
-        integrity: sha512-7OYovKXp9UKYeVMcjcFLMcSpoMkmcZmfnG+eAvtdiatN35W7c+r9y1dRfpA+pfFVNuHGGqI3W+vDTmjvcfLcMA==,
+        integrity: sha512-5C3xMHJxpfqoHd+xZSHPBI71fpzkoF6wMsYtgzXRyQUNvsIAxJm2yY4r2fUjF0h3rS9MXlo/aXLaXv3s4TL+JQ==,
       }
 
   "@fastify/proxy-addr@5.1.3":
@@ -12243,10 +12253,10 @@ packages:
         integrity: sha512-EKI/M/yqPncGUUh44xz0PxSidXFr/+r0pA70+gIYhjv+et7yxM+s29Y+VGDkovRofQem0fs7Uvf4+YmAdyRduA==,
       }
 
-  katex@0.16.47:
+  katex@0.18.2:
     resolution:
       {
-        integrity: sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg==,
+        integrity: sha512-3snve4y0SXTMequLim1FMiPvLGElySam0blN5xQZBqEY3lOJz1TnuaaiugnBZBqHzlSAGmFTYL7MCQkORuLKCA==,
       }
     hasBin: true
 
@@ -14227,12 +14237,32 @@ packages:
         integrity: sha512-F3asv42UuXchdzt+xXqfW1OGlVBe+mxa2mqI0pg5yAHZPvFmY3Y6drSf/GQ1A86WgWEN9Kzh/WrgKa6iGcHXLg==,
       }
 
+  pg-cloudflare@1.4.1:
+    resolution:
+      {
+        integrity: sha512-6PQbsFWZcp9EmJEwy5cGQ2La+AMWpP46lgbb8X+U/XsHIUweYDNCpeuKck5RxL2MdVFi7krbbEi5nX4Zh7JhrQ==,
+      }
+
+  pg-connection-string@2.14.1:
+    resolution:
+      {
+        integrity: sha512-qR3kGNPBLpCNtz0evbKA0Y/MRFXwSSdT+pTJvYp/bXTcReZbvX1kzF0IyTc1QnxqF7AZbOeBhNL8R5mYQZV/MA==,
+      }
+
   pg-int8@1.0.1:
     resolution:
       {
         integrity: sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==,
       }
     engines: { node: ">=4.0.0" }
+
+  pg-pool@3.14.0:
+    resolution:
+      {
+        integrity: sha512-gKtPkFdQPU3DksooVLi9LsjZxrsBUZIpa+7aVx+LV5pNh0KzP4Zleud2po+ConrxbuXGBJ6Hfer6hdgpIBpBaw==,
+      }
+    peerDependencies:
+      pg: ">=8.0"
 
   pg-protocol@1.16.1:
     resolution:
@@ -14246,6 +14276,24 @@ packages:
         integrity: sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA==,
       }
     engines: { node: ">=4" }
+
+  pg@8.23.1:
+    resolution:
+      {
+        integrity: sha512-aL96AHANtWjPLDOLqnhx+ngp9+UK7ETEU8VJrDCGvsSSi/mGLcWYsS6Herg7lmaBJe4uwrfqsa7gTEFaSizDoQ==,
+      }
+    engines: { node: ">= 16.0.0" }
+    peerDependencies:
+      pg-native: ">=3.0.1"
+    peerDependenciesMeta:
+      pg-native:
+        optional: true
+
+  pgpass@1.0.5:
+    resolution:
+      {
+        integrity: sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==,
+      }
 
   picocolors@1.1.1:
     resolution:
@@ -18202,10 +18250,11 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  "@fastify/middie@9.0.3":
+  "@fastify/middie@9.3.2":
     dependencies:
       "@fastify/error": 4.3.0
       fastify-plugin: 5.1.0
+      find-my-way: 9.10.2
       path-to-regexp: 8.4.2
       reusify: 1.1.0
 
@@ -19205,7 +19254,7 @@ snapshots:
       "@tybys/wasm-util": 0.10.5
     optional: true
 
-  "@nestjs-modules/mailer@2.3.10(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1))(chokidar@4.0.3)(nodemailer@10.6.6)(svgo@4.1.0)(terser@5.51.4)(typescript@5.9.3)":
+  "@nestjs-modules/mailer@2.3.10(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1)(pg@8.23.1))(chokidar@4.0.3)(nodemailer@10.6.6)(svgo@4.1.0)(terser@5.51.4)(typescript@5.9.3)":
     dependencies:
       "@css-inline/css-inline": 0.22.0
       "@nestjs/common": 11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -19217,7 +19266,7 @@ snapshots:
       "@types/ejs": 3.1.5
       "@types/mjml": 4.18.2
       "@types/pug": 2.0.10
-      bullmq: 6.7.13(ioredis@5.11.1)
+      bullmq: 6.7.13(ioredis@5.11.1)(pg@8.23.1)
       ejs: 5.0.2
       handlebars: 4.7.10
       liquidjs: 10.31.0
@@ -19247,12 +19296,12 @@ snapshots:
       "@nestjs/core": 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       tslib: 2.8.1
 
-  "@nestjs/bullmq@11.0.5(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1))":
+  "@nestjs/bullmq@11.0.5(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(bullmq@6.7.13(ioredis@5.11.1)(pg@8.23.1))":
     dependencies:
       "@nestjs/bull-shared": 11.0.5(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)
       "@nestjs/common": 11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       "@nestjs/core": 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      bullmq: 6.7.13(ioredis@5.11.1)
+      bullmq: 6.7.13(ioredis@5.11.1)(pg@8.23.1)
       tslib: 2.8.1
 
   "@nestjs/cli@11.0.24(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(cssnano@7.1.9(postcss@8.5.33))(postcss@8.5.33)(prettier@3.10.2)":
@@ -19352,7 +19401,7 @@ snapshots:
     dependencies:
       "@fastify/cors": 11.3.0
       "@fastify/formbody": 8.0.2
-      "@fastify/middie": 9.0.3
+      "@fastify/middie": 9.3.2
       "@nestjs/common": 11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       "@nestjs/core": 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       fast-querystring: 1.1.2
@@ -19417,13 +19466,13 @@ snapshots:
       "@nestjs/core": 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       reflect-metadata: 0.2.2
 
-  "@nestjs/typeorm@11.0.3(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)))":
+  "@nestjs/typeorm@11.0.3(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(pg@8.23.1)(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)))":
     dependencies:
       "@nestjs/common": 11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       "@nestjs/core": 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       reflect-metadata: 0.2.2
       rxjs: 7.8.2
-      typeorm: 0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3))
+      typeorm: 0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(pg@8.23.1)(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3))
 
   "@nestjs/websockets@11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(@nestjs/platform-socket.io@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)":
     dependencies:
@@ -22572,7 +22621,7 @@ snapshots:
       base64-js: 1.5.1
       ieee754: 1.2.1
 
-  bullmq@6.7.13(ioredis@5.11.1):
+  bullmq@6.7.13(ioredis@5.11.1)(pg@8.23.1):
     dependencies:
       cron-parser: 5.10.7
       msgpackr: 2.1.4
@@ -22581,6 +22630,7 @@ snapshots:
       tslib: 2.9.1
     optionalDependencies:
       ioredis: 5.11.1
+      pg: 8.23.1
 
   bundle-name@4.1.1:
     dependencies:
@@ -23698,7 +23748,7 @@ snapshots:
       eslint: 10.16.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@10.16.0(jiti@2.7.0))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0(jiti@2.7.0))
@@ -23736,7 +23786,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
@@ -23750,7 +23800,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0)):
     dependencies:
       "@rtsao/scc": 1.1.0
       array-includes: 3.2.1
@@ -25700,7 +25750,7 @@ snapshots:
       jwa: 2.0.1
       safe-buffer: 5.2.1
 
-  katex@0.16.47:
+  katex@0.18.2:
     dependencies:
       commander: 8.3.0
 
@@ -26228,7 +26278,7 @@ snapshots:
       dompurify: 3.5.0
       es-toolkit: 1.54.0
       fastdom: 1.0.12
-      katex: 0.16.47
+      katex: 0.18.2
       khroma: 2.1.0
       marked: 16.4.2
       roughjs: 4.6.6
@@ -26320,7 +26370,7 @@ snapshots:
     dependencies:
       "@types/katex": 0.16.8
       devlop: 1.1.0
-      katex: 0.16.47
+      katex: 0.18.2
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
@@ -27489,7 +27539,16 @@ snapshots:
 
   pend@1.2.0: {}
 
+  pg-cloudflare@1.4.1:
+    optional: true
+
+  pg-connection-string@2.14.1: {}
+
   pg-int8@1.0.1: {}
+
+  pg-pool@3.14.0(pg@8.23.1):
+    dependencies:
+      pg: 8.23.1
 
   pg-protocol@1.16.1: {}
 
@@ -27500,6 +27559,20 @@ snapshots:
       postgres-bytea: 1.0.1
       postgres-date: 1.0.7
       postgres-interval: 1.2.0
+
+  pg@8.23.1:
+    dependencies:
+      pg-connection-string: 2.14.1
+      pg-pool: 3.14.0(pg@8.23.1)
+      pg-protocol: 1.16.1
+      pg-types: 2.2.0
+      pgpass: 1.0.5
+    optionalDependencies:
+      pg-cloudflare: 1.4.1
+
+  pgpass@1.0.5:
+    dependencies:
+      split2: 4.2.0
 
   picocolors@1.1.1: {}
 
@@ -28101,7 +28174,7 @@ snapshots:
       "@types/katex": 0.16.8
       hast-util-from-html-isomorphic: 2.0.0
       hast-util-to-text: 4.0.5
-      katex: 0.16.47
+      katex: 0.18.2
       unist-util-visit-parents: 6.1.0
       vfile: 6.0.3
 
@@ -29038,7 +29111,7 @@ snapshots:
       tunnel: 0.0.6
       underscore: 1.13.8
 
-  typeorm@0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)):
+  typeorm@0.3.31(ioredis@5.11.1)(mysql2@3.26.6(@types/node@22.20.8))(pg@8.23.1)(ts-node@10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)):
     dependencies:
       "@sqltools/formatter": 1.2.5
       ansis: 4.5.0
@@ -29058,6 +29131,7 @@ snapshots:
     optionalDependencies:
       ioredis: 5.11.1
       mysql2: 3.26.6(@types/node@22.20.8)
+      pg: 8.23.1
       ts-node: 10.9.2(@swc/core@1.16.30(@swc/helpers@0.5.23))(@types/node@22.20.8)(typescript@5.9.3)
     transitivePeerDependencies:
       - babel-plugin-macros

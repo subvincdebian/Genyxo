@@ -31,7 +31,7 @@ export class IntegrationAction {
     string,
     unknown
   > | null;
-  @Column({ type: "datetime" }) expiresAt!: Date;
+  @Column({ type: Date }) expiresAt!: Date;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
 }

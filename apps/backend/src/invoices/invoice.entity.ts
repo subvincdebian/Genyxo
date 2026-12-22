@@ -42,15 +42,15 @@ export class Invoice {
   @Column({ type: "int" })
   userId!: number;
 
-  @Column({ type: "datetime" })
+  @Column({ type: Date })
   issuedAt!: Date;
 
   /** When the order was placed. */
-  @Column({ type: "datetime" })
+  @Column({ type: Date })
   orderedAt!: Date;
 
   /** When the payment was confirmed; null for purchases paid before invoicing existed. */
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   paidAt!: Date | null;
 
   @Column({ type: "char", length: 3, default: "USD" })

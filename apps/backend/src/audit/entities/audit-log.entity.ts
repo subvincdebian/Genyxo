@@ -103,6 +103,6 @@ export class AuditLog {
   metadata?: Record<string, any> | null;
 
   @Index()
-  @CreateDateColumn({ type: "datetime", precision: 6 })
+  @CreateDateColumn({ type: Date, precision: 6 })
   createdAt!: Date;
 }

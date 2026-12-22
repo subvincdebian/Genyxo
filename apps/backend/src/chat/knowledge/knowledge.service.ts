@@ -9,7 +9,7 @@ import { ModuleRef } from "@nestjs/core";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Brackets, In, Repository } from "typeorm";
 import { ChatProject } from "../project.entity";
-import { ChatService } from "../chat.service";
+import { resolveChatRuntime } from "../chat-runtime";
 import { WebSearchService } from "../web/web-search.service";
 import { IntegrationsService } from "../../integrations/integrations.service";
 import { IntegrationToolsService } from "../../integrations/integration-tools.service";
@@ -595,12 +595,13 @@ export class KnowledgeService {
     string,
     { at: number; keywords: string }
   >();
-  private chatService?: ChatService | null;
+  private chatService?: ReturnType<typeof resolveChatRuntime> | null;
 
-  private get chat(): ChatService | null {
+  private get chat() {
     if (this.chatService === undefined)
-      this.chatService =
-        this.moduleRef?.get(ChatService, { strict: false }) ?? null;
+      this.chatService = this.moduleRef
+        ? resolveChatRuntime(this.moduleRef)
+        : null;
     return this.chatService;
   }
 

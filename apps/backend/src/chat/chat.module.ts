@@ -5,6 +5,7 @@ import { Message } from "./message.entity";
 import { Conversation } from "./conversation.entity";
 import { UsersModule } from "../users/users.module";
 import { ChatController } from "./chat.controller";
+import { CHAT_RUNTIME } from "./chat-runtime";
 import { ChatService } from "./chat.service";
 import { FalService } from "./fal.service";
 import { PricingService } from "./pricing.service";
@@ -59,6 +60,7 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
   ],
   providers: [
     ChatService,
+    { provide: CHAT_RUNTIME, useExisting: ChatService },
     MediaService,
     MapsService,
     LiveDataService,

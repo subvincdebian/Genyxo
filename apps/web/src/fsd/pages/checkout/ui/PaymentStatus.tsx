@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/shared/i18n";
 import { playSoundSoon } from "@/shared/lib/ui-sound";
 import { fetchOrder, type Order } from "../model/orders";
-import { findPack, type CreditPack } from "../model/packs";
+import { findPack, type CreditPack } from "@/entities/credit-pack/model/packs";
 import styles from "./checkout.module.css";
 
 const REDIRECT_MS = 5600;

@@ -61,13 +61,13 @@ export class ApiKey {
   @Column({ name: "rate_limit_rpm", type: "int", nullable: true })
   rateLimitRpm?: number | null;
 
-  @Column({ name: "expires_at", type: "datetime", nullable: true })
+  @Column({ name: "expires_at", type: Date, nullable: true })
   expiresAt?: Date | null;
 
-  @Column({ name: "revoked_at", type: "datetime", nullable: true })
+  @Column({ name: "revoked_at", type: Date, nullable: true })
   revokedAt?: Date | null;
 
-  @Column({ name: "last_used_at", type: "datetime", nullable: true })
+  @Column({ name: "last_used_at", type: Date, nullable: true })
   lastUsedAt?: Date | null;
 
   @CreateDateColumn()

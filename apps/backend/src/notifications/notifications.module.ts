@@ -4,6 +4,7 @@ import { Notification } from "./notification.entity";
 import { NotificationsController } from "./notifications.controller";
 import { NotificationsService } from "./notifications.service";
 import { NotificationsGateway } from "./notifications.gateway";
+import { UnreadCountService } from "./unread-count.service";
 import { JwtModule } from "@nestjs/jwt";
 import { UsersModule } from "../users/users.module";
 
@@ -20,7 +21,7 @@ import { UsersModule } from "../users/users.module";
     }),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway],
+  providers: [NotificationsService, NotificationsGateway, UnreadCountService],
   exports: [NotificationsService, NotificationsGateway],
 })
 export class NotificationsModule {}

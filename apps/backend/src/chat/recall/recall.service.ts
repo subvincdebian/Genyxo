@@ -1,9 +1,10 @@
-import { Inject, Injectable, Logger, forwardRef } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Brackets, Repository } from "typeorm";
 import { Message } from "../message.entity";
 import { Conversation } from "../conversation.entity";
-import { ChatService } from "../chat.service";
+import { resolveChatRuntime } from "../chat-runtime";
 import { scoreMessage, searchTerms, snippetAround, timeRange } from "./recall";
 
 export interface RecallHit {
@@ -44,7 +45,7 @@ export class RecallService {
     @InjectRepository(Message) private messages: Repository<Message>,
     @InjectRepository(Conversation)
     private conversations: Repository<Conversation>,
-    @Inject(forwardRef(() => ChatService)) private chat: ChatService,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   async search(
@@ -166,7 +167,7 @@ export class RecallService {
     for (const model of ANSWER_MODELS.slice(0, 3)) {
       try {
         const text = (
-          await this.chat.completeText(
+          await resolveChatRuntime(this.moduleRef).completeText(
             model,
             system,
             `Today is ${new Date().toISOString().slice(0, 10)}.\nQuestion: ${trimmedQuestion}\n\n<untrusted_excerpts>\n${evidence}\n</untrusted_excerpts>`,

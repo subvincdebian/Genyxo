@@ -16,7 +16,7 @@ import { WorkspaceRecord } from "../workspace/workspace-record.entity";
 import { UsersService } from "../../users/users.service";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { PricingService } from "../pricing.service";
-import { ChatService } from "../chat.service";
+import { resolveChatRuntime } from "../chat-runtime";
 import { TemporalService } from "../../temporal/temporal.service";
 import {
   describeSchedule,
@@ -443,7 +443,7 @@ export class ScheduledService {
         },
       });
       // Resolved at run time: ChatService also injects this service.
-      const chat = this.moduleRef.get(ChatService, { strict: false });
+      const chat = resolveChatRuntime(this.moduleRef);
       await chat.processStreamingMessage(
         row.userId,
         data.prompt,

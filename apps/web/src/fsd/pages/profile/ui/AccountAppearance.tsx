@@ -22,8 +22,11 @@ import {
   WorkspaceTooltip,
 } from "@/shared/ui/workspace";
 import { Action, Row, Section, useAccountText } from "./account-ui";
-import { applyAccountTheme, type Theme } from "./AccountPreferences";
-import { readAccountTheme } from "@/shared/lib/theme";
+import {
+  readAccountTheme,
+  setAccountTheme as applyAccountTheme,
+  type Theme,
+} from "@/shared/lib/theme";
 import styles from "./ProfilePage.module.css";
 
 export function AccountAppearance() {

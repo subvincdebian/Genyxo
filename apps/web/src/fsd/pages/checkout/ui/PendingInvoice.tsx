@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import type { Order } from "../model/orders";
-import { findPack } from "../model/packs";
+import { findPack } from "@/entities/credit-pack/model/packs";
 import styles from "./checkout.module.css";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });

@@ -4,6 +4,7 @@ import { runMigrationCli, runMigrationsWithLock } from "./runner";
 jest.mock("./data-source", () => ({
   __esModule: true,
   default: {
+    options: { type: "mysql" },
     initialize: jest.fn(),
     createQueryRunner: jest.fn(),
     runMigrations: jest.fn(),
@@ -25,6 +26,10 @@ describe("migration advisory lock", () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    Object.defineProperty(source, "options", {
+      value: { type: "mysql" },
+      configurable: true,
+    });
     events.length = 0;
     previousExitCode = process.exitCode;
     jest.spyOn(console, "log").mockImplementation(() => undefined);
@@ -50,7 +55,8 @@ describe("migration advisory lock", () => {
       return Promise.resolve();
     });
     connection.query.mockImplementation((sql: string) => {
-      const acquire = sql.includes("GET_LOCK");
+      const acquire =
+        sql.includes("GET_LOCK") || sql.includes("pg_advisory_lock(");
       events.push(acquire ? "acquire" : "unlock");
       return Promise.resolve(acquire ? [{ locked: 1 }] : [{ released: 1 }]);
     });
@@ -96,6 +102,43 @@ describe("migration advisory lock", () => {
       "release",
       "destroy",
     ]);
+  });
+
+  it("holds the PostgreSQL session lock through migration failure", async () => {
+    Object.defineProperty(source, "options", { value: { type: "postgres" } });
+    source.runMigrations.mockImplementationOnce(async () => {
+      events.push("migrate");
+      throw new Error("migration failed");
+    });
+    await expect(runMigrationsWithLock()).rejects.toThrow("migration failed");
+    expect(connection.query.mock.calls).toEqual([
+      ["SELECT set_config('lock_timeout', $1, false)", ["60s"]],
+      [
+        "SELECT pg_advisory_lock(hashtext($1)::bigint)",
+        ["genyxo_db_migration_lock"],
+      ],
+      [
+        "SELECT pg_advisory_unlock(hashtext($1)::bigint)",
+        ["genyxo_db_migration_lock"],
+      ],
+    ]);
+    expect(events.slice(-4)).toEqual([
+      "migrate",
+      "unlock",
+      "release",
+      "destroy",
+    ]);
+  });
+
+  it("cleans up without running migrations or unlocking after PostgreSQL timeout", async () => {
+    Object.defineProperty(source, "options", { value: { type: "postgres" } });
+    connection.query
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("lock timeout"));
+    await expect(runMigrationsWithLock()).rejects.toThrow("lock timeout");
+    expect(source.runMigrations.mock.calls).toHaveLength(0);
+    expect(connection.query).toHaveBeenCalledTimes(2);
+    expect(events.slice(-2)).toEqual(["release", "destroy"]);
   });
 
   it.each([0, null, undefined])(

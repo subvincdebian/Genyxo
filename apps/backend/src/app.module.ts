@@ -1,3 +1,4 @@
+import { postgresMigrations } from "./database/postgres-migrations";
 import { Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { TypeOrmModule } from "@nestjs/typeorm";
@@ -123,6 +124,8 @@ import { TemporalModule } from "./temporal/temporal.module";
         ) {
           return {
             type: "postgres",
+            installExtensions: false,
+            uuidExtension: "pgcrypto",
             url: databaseUrl,
             host: configService.get<string>("PGHOST") || "localhost",
             port: parseInt(configService.get<string>("PGPORT") || "5432", 10),
@@ -134,9 +137,9 @@ import { TemporalModule } from "./temporal/temporal.module";
                 ? { rejectUnauthorized: false }
                 : undefined,
             entities: [__dirname + "/**/*.entity{.ts,.js}"],
-            migrations: [__dirname + "/database/migrations/*{.ts,.js}"],
+            migrations: postgresMigrations,
             migrationsTableName: "typeorm_migrations",
-            synchronize: !isProduction,
+            synchronize: false,
             logging:
               !isProduction && configService.get("DB_LOGGING") === "true",
             retryAttempts: 10,
