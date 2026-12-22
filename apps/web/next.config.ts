@@ -106,6 +106,11 @@ const config: NextConfig = {
         destination: "https://genyxo.com/:path*",
         permanent: true,
       },
+        {
+          source: "/policies/:nested(policies)+/:page([a-z-]+).html",
+          destination: "/:page.html",
+          permanent: true,
+        },
         { source: "/index.html", destination: "/", permanent: true },
         ...legacyPages.map((page) => ({
           source: `/${page}.html`,
