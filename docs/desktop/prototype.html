@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; script-src 'self' file:; font-src 'self' file:; form-action 'none'; base-uri 'none'"
+    />
+    <title>Genyxo Desktop · Interactive preview</title>
+    <link rel="stylesheet" href="preview/chat.css" />
+    <script defer src="preview/chat.js"></script>
+    <link rel="stylesheet" href="preview/settings.css" />
+    <script defer src="preview/settings.js"></script>
+  </head>
+  <body>
+    <!-- Inline subset of apps/web/public/images/workspace-icons.svg for offline file URLs. -->
+    <svg
+      class="symbols"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <symbol
+        id="magnifying-glass-lg-light-20"
+        viewBox="0 0 20 20"
+        fill-rule="evenodd"
+        clip-rule="evenodd"
+      >
+        <path
+          d="M9.161 2.379a6.707 6.707 0 0 1 5.157 10.993l3.242 3.243a.665.665 0 0 1-.94.94l-3.252-3.25A6.707 6.707 0 1 1 9.161 2.379m0 1.33a5.377 5.377 0 1 0 0 10.754 5.377 5.377 0 0 0 0-10.754"
+        />
+      </symbol>
+      <symbol
+        id="sidebar-light-20"
+        viewBox="0 0 20 20"
+        fill-rule="evenodd"
+        clip-rule="evenodd"
+      >
+        <path
+          d="M14.5 2.877a3.665 3.665 0 0 1 3.665 3.665v6.917a3.665 3.665 0 0 1-3.665 3.665h-9a3.665 3.665 0 0 1-3.665-3.665V6.542A3.665 3.665 0 0 1 5.5 2.877zM8.165 15.794H14.5a2.335 2.335 0 0 0 2.335-2.335V6.542A2.335 2.335 0 0 0 14.5 4.207H8.165zM5.5 4.207a2.335 2.335 0 0 0-2.335 2.335v6.917A2.335 2.335 0 0 0 5.5 15.794h1.335V4.207z"
+        />
+      </symbol>
+      <symbol id="square-and-pencil-light-20" viewBox="0 0 20 20">
+        <path
+          d="M8.167 2.501a.665.665 0 0 1 0 1.33H5.834a2 2 0 0 0-2.002 2.002v8.333c0 1.106.896 2.002 2.002 2.002h8.333a2 2 0 0 0 2.002-2.002v-2.333a.665.665 0 0 1 1.33 0v2.333a3.33 3.33 0 0 1-3.332 3.332H5.834a3.33 3.33 0 0 1-3.332-3.332V5.833a3.333 3.333 0 0 1 3.332-3.332z"
+        />
+        <path
+          fill-rule="evenodd"
+          d="M13.427 3.104a2.451 2.451 0 0 1 3.46 3.472l-5.163 5.203a3.13 3.13 0 0 1-1.55.853l-2.386.524a.815.815 0 0 1-.97-.971l.525-2.38c.13-.59.429-1.131.86-1.556zm2.512.953a1.12 1.12 0 0 0-1.579-.006L9.136 9.197c-.247.244-.42.554-.495.894l-.351 1.594 1.598-.352c.338-.074.648-.245.892-.49l5.162-5.204a1.12 1.12 0 0 0-.003-1.582"
+          clip-rule="evenodd"
+        />
+      </symbol>
+      <symbol
+        id="folder-light-20"
+        viewBox="0 0 20 20"
+        fill-rule="evenodd"
+        clip-rule="evenodd"
+      >
+        <path
+          d="M6.95 2.668c.633 0 1.25.2 1.763.573l1.065.775c.285.207.628.32.981.32h4.2a3 3 0 0 1 2.997 2.997v7a3 3 0 0 1-2.998 2.998H5.041a3 3 0 0 1-2.998-2.998V5.666a3 3 0 0 1 2.998-2.998zM3.372 9.832v4.501c0 .922.747 1.668 1.668 1.668h9.917c.922 0 1.668-.746 1.668-1.668v-4.5zm1.668-5.834c-.92 0-1.668.747-1.668 1.668v2.836h13.253V7.333c0-.921-.746-1.668-1.668-1.668H10.76a3 3 0 0 1-1.764-.574l-1.064-.773a1.67 1.67 0 0 0-.982-.32z"
+        />
+      </symbol>
+      <symbol
+        id="books-light-20"
+        viewBox="0 0 20 20"
+        fill-rule="evenodd"
+        clip-rule="evenodd"
+      >
+        <path
+          d="M14.131 2.374A2.165 2.165 0 0 1 16.64 4.13l1.794 10.177a2.165 2.165 0 0 1-1.756 2.508l-1.395.246a2.165 2.165 0 0 1-2.508-1.757l-.483-2.741v2.603c0 1.196-.97 2.165-2.165 2.165H8.709a2.16 2.16 0 0 1-1.501-.606c-.39.374-.917.606-1.5.606H4.293a2.165 2.165 0 0 1-2.166-2.165V4.833c0-1.195.97-2.165 2.166-2.165h1.417c.582 0 1.11.231 1.499.605.389-.374.918-.605 1.5-.605h1.418c.558 0 1.065.214 1.449.561a2.15 2.15 0 0 1 1.16-.608zm-9.84 1.624a.835.835 0 0 0-.834.835v10.334c0 .46.373.834.835.834h1.417a.835.835 0 0 0 .834-.835V4.833a.835.835 0 0 0-.835-.835zm4.418 0a.835.835 0 0 0-.835.835v10.334c0 .46.373.834.835.834h1.417c.46 0 .834-.374.834-.835V4.98a2 2 0 0 1-.014-.288.834.834 0 0 0-.82-.693zm6.62.364a.836.836 0 0 0-.967-.678l-1.396.246a.84.84 0 0 0-.685.733c.004.056.01.113.01.17v.07l1.793 10.17c.08.455.513.758.967.678l1.396-.246a.835.835 0 0 0 .677-.967z"
+        />
+      </symbol>
+      <symbol
+        id="plugin-light-20"
+        viewBox="0 0 20 20"
+        fill-rule="evenodd"
+        clip-rule="evenodd"
+      >
+        <path
+          d="M10.52 1.88c5.202 0 7.788 3.839 7.788 7.308 0 1.475-.615 2.977-1.706 3.845a3.22 3.22 0 0 1-2.004.723c-.667.003-1.356-.2-2.047-.618-.63.502-1.348.83-2.098.893-.918.077-1.816-.248-2.543-1.003l-.038-.04-.093-.1-1.173-1.23-.059-.07a.874.874 0 0 1 .083-1.165l.215-.207-.741-.77a.665.665 0 0 1 .958-.923l.741.77 1.791-1.725-.74-.768a.665.665 0 0 1 .959-.923l.74.77.222-.213a.874.874 0 0 1 1.238.026l1.304 1.37c.743.764 1.036 1.675.917 2.592-.08.616-.345 1.198-.729 1.723.408.203.77.282 1.086.28a1.9 1.9 0 0 0 1.183-.433c.715-.57 1.204-1.653 1.204-2.805 0-2.823-2.077-5.976-6.457-5.976-3.66 0-6.822 2.797-7.068 6.316-.274 3.939 2.512 7.262 6.753 7.262 1.612 0 3.205-.403 4.31-1.259a.666.666 0 0 1 .814 1.052c-1.413 1.094-3.329 1.537-5.124 1.537-5.058 0-8.405-4.023-8.08-8.684.299-4.273 4.094-7.554 8.395-7.554m-2.64 9.185.54.568.323.34.095.101.034.035c.458.474.967.638 1.471.596.525-.044 1.109-.32 1.652-.842.548-.528.853-1.096.92-1.613.064-.492-.076-1.005-.556-1.497l-.005-.006-.987-1.037z"
+        />
+      </symbol>
+      <symbol id="chevron-right-md-light-20" viewBox="0 0 20 20">
+        <path
+          d="M7.696 14.53a.666.666 0 0 0 .941.94l4.705-4.705a1.08 1.08 0 0 0 0-1.53L8.638 4.53a.666.666 0 0 0-.941.942L12.226 10z"
+        />
+      </symbol>
+      <symbol id="plus-lg-light-20" viewBox="0 0 20 20">
+        <path
+          d="M10 2.668c.367 0 .665.298.665.665v6.002h6.002a.665.665 0 0 1 0 1.33h-6.002v6.002a.665.665 0 0 1-1.33 0v-6.002H3.333a.665.665 0 0 1 0-1.33h6.002V3.333c0-.367.298-.665.665-.665"
+        />
+      </symbol>
+      <symbol id="ellipsis-horizontal-light-20" viewBox="0 0 20 20">
+        <path
+          d="M4.166 8.501a1.499 1.499 0 1 1 0 2.998 1.499 1.499 0 0 1 0-2.998M10 8.501a1.499 1.499 0 1 1 0 2.998 1.499 1.499 0 0 1 0-2.998M15.833 8.501a1.5 1.5 0 1 1 0 2.999 1.5 1.5 0 0 1 0-2.999"
+        />
+      </symbol>
+      <symbol id="checkmark-lg-light-20" viewBox="0 0 20 20">
+        <path
+          d="M15.894 3.762a.666.666 0 0 1 1.095.756L9.007 16.085a.79.79 0 0 1-1.208.112l-4.73-4.692a.665.665 0 0 1 .937-.944L8.278 14.8z"
+        />
+      </symbol>
+      <symbol id="xmark-lg-light-20" viewBox="0 0 20 20">
+        <path
+          d="M14.779 4.279a.667.667 0 0 1 .941.941L10.941 10l4.78 4.779a.666.666 0 0 1-.942.941l-4.78-4.779-4.779 4.78a.666.666 0 0 1-.941-.942l4.78-4.78-4.78-4.779a.667.667 0 0 1 .941-.941L10 9.059z"
+        />
+      </symbol>
+      <symbol
+        id="gear-light-20"
+        viewBox="0 0 20 20"
+        fill-rule="evenodd"
+        clip-rule="evenodd"
+      >
+        <path
+          d="M10 6.587a3.417 3.417 0 1 1 0 6.834 3.417 3.417 0 0 1 0-6.834m0 1.33A2.087 2.087 0 1 0 10 12.091 2.087 2.087 0 0 0 10 7.917"
+        />
+        <path
+          d="M10.746 1.49a1.7 1.7 0 0 1 1.474.851l.986 1.718a.37.37 0 0 0 .318.184h1.983a1.7 1.7 0 0 1 1.472.848l.736 1.277a1.7 1.7 0 0 1 .006 1.688l-1.105 1.945 1.105 1.944a1.7 1.7 0 0 1-.006 1.687l-.736 1.277a1.7 1.7 0 0 1-1.472.85h-1.983a.37.37 0 0 0-.318.182l-.987 1.718a1.7 1.7 0 0 1-1.473.851H9.253a1.7 1.7 0 0 1-1.472-.852l-.988-1.717a.37.37 0 0 0-.317-.183H4.493a1.7 1.7 0 0 1-1.472-.85l-.736-1.275a1.7 1.7 0 0 1-.006-1.688L3.385 10 2.279 8.056a1.7 1.7 0 0 1 .006-1.688l.737-1.277a1.7 1.7 0 0 1 1.471-.85l1.983.002c.131 0 .253-.07.318-.184l.987-1.718a1.7 1.7 0 0 1 1.473-.851zM9.254 2.82a.37.37 0 0 0-.32.184l-.988 1.72c-.303.526-.864.849-1.47.849H4.493a.37.37 0 0 0-.32.183l-.736 1.277a.37.37 0 0 0-.002.366l1.291 2.27q.064.116.082.245l.005.087a.7.7 0 0 1-.087.33l-1.29 2.271a.37.37 0 0 0 .001.366l.737 1.276a.37.37 0 0 0 .32.184h1.982c.606 0 1.167.323 1.47.85l.989 1.719a.37.37 0 0 0 .319.184h1.492a.37.37 0 0 0 .32-.184l.988-1.72c.303-.526.864-.849 1.47-.849h1.983a.37.37 0 0 0 .32-.184l.735-1.276a.37.37 0 0 0 .002-.367l-1.29-2.27a.67.67 0 0 1 0-.66l1.29-2.272a.37.37 0 0 0 0-.366l-.738-1.277a.37.37 0 0 0-.32-.183h-1.982a1.7 1.7 0 0 1-1.47-.85c-.322-.558-.72-1.253-.988-1.719a.37.37 0 0 0-.319-.184z"
+        />
+      </symbol>
+      <symbol id="document-text-light-20" viewBox="0 0 20 20">
+        <path
+          d="M12.5 12.669a.665.665 0 0 1 0 1.33h-5a.665.665 0 1 1 0-1.33zM10.833 9.335a.665.665 0 0 1 0 1.33H7.5a.665.665 0 1 1 0-1.33z"
+        />
+        <path
+          fill-rule="evenodd"
+          d="M11.88 2.252c.84 0 1.646.333 2.24.927l1.868 1.869c.594.593.927 1.399.927 2.238v7.298a3.165 3.165 0 0 1-3.165 3.165h-7.5a3.165 3.165 0 0 1-3.165-3.165V5.417A3.165 3.165 0 0 1 6.25 2.252zm-5.63 1.33a1.835 1.835 0 0 0-1.835 1.835v9.167c0 1.013.822 1.835 1.835 1.835h7.5a1.835 1.835 0 0 0 1.835-1.835V8.581h-2.251a2.33 2.33 0 0 1-2.332-2.332V3.582zm6.082 2.667c0 .553.449 1.002 1.002 1.002h2.249c-.01-.474-.2-.927-.535-1.263l-1.87-1.869a1.83 1.83 0 0 0-.846-.48z"
+          clip-rule="evenodd"
+        />
+      </symbol>
+      <symbol id="clock-light-20" viewBox="0 0 20 20">
+        <path
+          d="M10 5.169c.367 0 .665.298.665.665v3.994c0 .287-.114.562-.316.765l-1.961 1.962a.667.667 0 0 1-.942-.942l1.889-1.888V5.834c0-.367.298-.665.665-.665"
+        />
+        <path
+          fill-rule="evenodd"
+          d="M10 1.835a8.165 8.165 0 1 1 0 16.33 8.165 8.165 0 0 1 0-16.33m0 1.33a6.835 6.835 0 1 0 0 13.67 6.835 6.835 0 0 0 0-13.67"
+          clip-rule="evenodd"
+        />
+      </symbol>
+      <symbol id="mic" viewBox="0 0 24 24">
+        <g
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <rect x="8.5" y="2" width="7" height="14" rx="3.5" />
+          <path d="M5 12a7 7 0 0 0 14 0M12 19v3" />
+        </g>
+      </symbol>
+      <symbol id="wave" viewBox="0 0 24 24">
+        <path
+          d="M3 10v4m6-9v14m6-12v10m6-6v2"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="code" viewBox="0 0 24 24">
+        <path
+          d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path
+          d="M12 20V4m-7 7 7-7 7 7"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="credit" viewBox="0 0 20 20">
+        <path
+          d="m10 3 2.2 4.8L17 10l-4.8 2.2L10 17l-2.2-4.8L3 10l4.8-2.2z"
+          fill="none"
+          stroke="currentColor"
+          stroke-linejoin="round"
+          stroke-width="2"
+        />
+      </symbol>
+    </svg>
+    <button
+      id="shade"
+      data-click="rail"
+      aria-label="Close sidebar"
+      tabindex="-1"
+    ></button>
+    <aside id="rail" aria-label="Sidebar">
+      <div class="bar" id="railbar"></div>
+      <div class="modes" role="group" aria-label="Workspace">
+        <button data-mode="Genyxo">
+          <img
+            class="logo"
+            src="../../apps/web/public/images/logo.svg"
+            width="19"
+            height="19"
+            alt=""
+          />Genyxo
+        </button>
+        <button data-mode="Code">
+          <svg><use href="#code" /></svg>Code
+        </button>
+      </div>
+      <div class="scroll">
+        <nav aria-label="Workspace actions" id="nav"></nav>
+        <div id="groups"></div>
+      </div>
+      <button class="account" data-click="account">
+        <span class="avatar">F</span
+        ><span>Francisco L.<small>0 credits</small></span
+        ><svg><use href="#ellipsis-horizontal-light-20" /></svg>
+      </button>
+    </aside>
+    <main>
+      <header class="bar">
+        <button data-click="rail" id="expand" aria-label="Open sidebar">
+          <svg><use href="#sidebar-light-20" /></svg>
+        </button>
+        <div id="heading"></div>
+        <div class="grow"></div>
+        <div id="actions"></div>
+      </header>
+      <div class="space">
+        <div id="column">
+          <section id="welcome">
+            <div class="orb">
+              <img
+                src="../../apps/web/public/images/logo.svg"
+                alt=""
+                width="38"
+                height="38"
+              />
+            </div>
+            <h1 id="greeting"></h1>
+            <p id="subtitle"></p>
+          </section>
+          <section id="thread" aria-label="Conversation" hidden></section>
+          <div id="dock">
+            <div id="composer">
+              <div id="attachments"></div>
+              <textarea
+                id="prompt"
+                rows="1"
+                aria-label="Message Genyxo"
+                placeholder="Message Genyxo..."
+              ></textarea>
+              <div class="controls">
+                <button
+                  class="square"
+                  data-click="attach"
+                  aria-label="Add files and tools"
+                  title="Add files and tools"
+                >
+                  <svg><use href="#plus-lg-light-20" /></svg>
+                </button>
+                <button id="skills" data-click="commands" title="Commands (/)">
+                  /
+                </button>
+                <div class="grow"></div>
+                <button
+                  class="square"
+                  data-click="voice"
+                  aria-label="Dictate"
+                  title="Dictate"
+                >
+                  <svg><use href="#mic" /></svg>
+                </button>
+                <button
+                  id="send"
+                  data-click="send"
+                  aria-label="Voice mode"
+                ></button>
+              </div>
+            </div>
+            <div id="tools"></div>
+          </div>
+          <section id="recent" aria-label="Recent artifacts"></section>
+        </div>
+        <aside id="panel" hidden aria-label="Session panel"></aside>
+      </div>
+    </main>
+    <div popover="auto" id="popup" aria-label="Options"></div>
+    <dialog aria-labelledby="dialogTitle">
+      <div class="row">
+        <h2 id="dialogTitle"></h2>
+        <button data-click="close" class="square" aria-label="Close">
+          <svg><use href="#xmark-lg-light-20" /></svg>
+        </button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <dialog id="prefs" aria-label="Settings">
+      <aside>
+        <div class="row">
+          <h2>Settings</h2>
+          <button class="square" data-pref="exit" aria-label="Close settings">
+            <svg><use href="#xmark-lg-light-20" /></svg>
+          </button>
+        </div>
+        <input
+          id="prefSearch"
+          type="search"
+          placeholder="Search settings"
+          aria-label="Search settings"
+        />
+        <nav id="prefNav" aria-label="Settings categories"></nav>
+      </aside>
+      <section id="prefPage" tabindex="-1"></section>
+    </dialog>
+    <dialog id="prefDetail" aria-labelledby="prefTitle"></dialog>
+  </body>
+</html>

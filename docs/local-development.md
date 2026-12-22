@@ -1,28 +1,53 @@
-# Local development with Docker
+# Local development
 
-The local stack runs MySQL, Redis, the NestJS backend, the Next.js frontend and Mailpit next to any other Docker project. Host ports: frontend `3001`, backend `3000`, MySQL `3307`, Redis `6380`, Mailpit `8025`.
+[Project map](README.md) · [Web](../apps/web/README.md) · [API](../apps/backend/README.md) · [Checks](../CONTRIBUTING.md)
 
-There are two modes:
+## Prepare the workspace
 
-| Command             | Frontend and backend run as                             | Use it when                                                                                                                            |
-| ------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run local:up`  | Compiled builds (`node server.js`, `node dist/main.js`) | Using the site. Pages open instantly and both containers idle near 0% CPU. Code edits need `npm run local:up` again (about 2 minutes). |
-| `npm run local:dev` | `next dev` and `nest --watch` with file polling         | Editing code with hot reload. Each page compiles on its first visit (several seconds) and polling keeps the CPU busy.                  |
+Use Node.js 24.x and pnpm 10.5.2 as declared in [package.json](../package.json). The checked-in `.nvmrc` pins 24.19.0. Verify the active shell before installing. If the frozen install fails, compare the affected manifest with its importer in `pnpm-lock.yaml` and resolve the dependency change separately.
 
-`npm run local:up` adds `docker-compose.fast.yml` on top of the dev and local files. Both modes share the same database and container names, so switching is just running the other command.
+```sh
+node --version
+pnpm --version
+pnpm install --frozen-lockfile
+pnpm run check:repository
+```
 
-Stop the stack with `npm run local:down`. Data stays in the `mysql_dev_data` volume.
+Create local files only if missing. PowerShell from the repository root:
+
+```powershell
+if (!(Test-Path apps/backend/.env)) { Copy-Item apps/backend/.env.example apps/backend/.env }
+if (!(Test-Path apps/web/.env.local)) { Copy-Item apps/web/.env.example apps/web/.env.local }
+```
+
+Set development-only database, Redis and authentication values. Compare [backend keys](../apps/backend/.env.example) and [web keys](../apps/web/.env.example). Never put credentials in public browser variables.
+
+## Run on the host
+
+Use a dedicated MySQL database and Redis instance. Match host ports to the actual services. Set `BACKEND_URL=http://localhost:3000` for web and `FRONTEND_URL=http://localhost:3001` for the API. Check allowed origins and socket settings in the web guide.
+
+Build shared packages with `pnpm --filter @genyxo/db --filter @genyxo/contracts build`. Confirm the target is the local MySQL database before running `pnpm run db:migrate`. Start `pnpm run start:dev` and `pnpm run web:dev` in separate terminals. Open http://localhost:3001 and check the first API request. For a connection error, check the backend terminal and proxy target before changing provider settings.
+
+## Run with Docker Compose
+
+Use Compose with support for `!override`. The [local overlay](../docker-compose.local.yml) exposes MySQL on 3307, Redis on 6380 and Mailpit on 8025. Containers use internal service names and ports. Keep 3000 and 3001 free. Check Compose interpolation separately from service env files.
+
+| Command               | Mode                                                                |
+| --------------------- | ------------------------------------------------------------------- |
+| `pnpm run local:up`   | Compiled images with the fast overlay. Rebuild after source changes |
+| `pnpm run local:dev`  | Watch mode with polling                                             |
+| `pnpm run local:down` | Stop the local stack and retain named data volumes                  |
 
 ## Accounts and email
 
-Sign-up requires email verification. Locally every email is caught by Mailpit at http://localhost:8025: open the "Verify your Genyxo Email" message and follow the link, which signs you in. Password reset emails arrive there too. The "Check your inbox" screen links to Mailpit in development builds.
+Sign-up requires email verification. With the local Compose overlay, application email is caught by Mailpit at http://localhost:8025: open the "Verify your Genyxo Email" message and follow the link, which signs you in. Password reset emails arrive there too. The "Check your inbox" screen links to Mailpit in development builds.
 
 ## API keys
 
 Keys live only in `apps/backend/.env`, which is git-ignored. A value that starts with `your_` counts as "not configured". After editing the file, recreate the backend so it reads the new values:
 
 ```bash
-npm run local:up -- --force-recreate app
+pnpm run local:up --force-recreate app
 ```
 
 (Use `local:dev` instead of `local:up` in hot-reload mode.)
@@ -31,10 +56,7 @@ npm run local:up -- --force-recreate app
 
 1. Sign in at https://openrouter.ai and open **Keys** → **Create key**. Setting a credit limit on the key is a good guard for development.
 2. Put it in `OPENROUTER_API_KEY=`.
-3. Models ending in `:free` (default `google/gemini-3.5-flash-lite`) work without OpenRouter credit but are rate-limited. Paid models and chat title generation (`CHAT_TITLE_MODEL`, default `openai/gpt-4o-mini`) need a small balance on the OpenRouter account.
-
-Genyxo credits are separate from OpenRouter credit: give a local account Genyxo credits with
-`docker exec genyxo-mysql-dev mysql -uroot -proot_password genyxo -e "update users set credits=2500 where email='you@example.com';"`.
+3. Verify model availability and provider limits for your development account. Platform credits and provider billing are independent. Use test fixtures for balances. Direct SQL edits can bypass ledger invariants.
 
 ### Google sign-in
 
@@ -49,7 +71,7 @@ Facebook works the same way with `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` and th
 
 ### Plugins (linked accounts)
 
-The Plugins page (`/plugins`) lists 43 plugins. Each has its own page (`/plugins/<id>`) and settings page (`/plugins/<id>/settings`). Once a user connects one, any chat model can use it as tools. Every variable is listed with comments in `apps/backend/.env.example`.
+The Plugins page (`/plugins`) shows the current catalog. Each has its own page (`/plugins/<id>`) and settings page (`/plugins/<id>/settings`). Once a user connects one, tool availability depends on the model and granted scopes. Every variable is listed with comments in `apps/backend/.env.example`.
 
 Set `INTEGRATIONS_ENCRYPTION_KEY=` to 64 hex characters (`openssl rand -hex 32`) first. Without it (or `WORKSPACE_ENCRYPTION_KEY`) nothing can connect. Changing the key later disconnects all plugins.
 
@@ -88,10 +110,7 @@ Recreate the backend after editing `.env`. End-to-end check: connect GitHub on `
 
 ## Tests
 
-- Browser suite (mocked API; builds and starts its own server on port 3001):
-  `cd apps/web && npm run build && npx playwright test`
-- The same suite against a server that is already running, for example while the Docker stack holds 3001:
-  `cd apps/web && PLAYWRIGHT_BASE_URL=http://127.0.0.1:3006 npx playwright test tests/workspace-*.spec.ts`
+Install Chromium and run the [web checks](../CONTRIBUTING.md). Playwright starts the built server unless `PLAYWRIGHT_BASE_URL` is set. Use only an isolated test instance. Free port 3000 for the upstream fixture.
 
 ## Switching back to another Docker project
 

@@ -1,5 +1,9 @@
 # Workspace interaction contract
 
+[Design system](docs/design/README.md) · [Visual direction](DESIGN.md) · [Browser tests](apps/web/tests)
+
+Treat each rule as expected behavior. For a change, identify the owning component and reproduce the affected state. Record the test, viewport, input method and any remaining gap. A documented expectation alone does not establish test coverage.
+
 ## Account settings extension
 
 `/profile` uses hash-linked sections and explicit saves for profile and personalization. Unsaved edits prompt before leaving; failed requests preserve drafts and provide retry. A pending save blocks section navigation. Avatar uploads are validated, centre-cropped and compressed locally before persistence. Email remains a verified sign-in identity; changes go through Support. Billing payment methods use Stripe Billing Portal / PaymentMethods APIs and active sessions use owner-scoped session inventories (see Active account sessions below); unsupported MFA and passkeys are never simulated.

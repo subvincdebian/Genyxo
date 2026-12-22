@@ -4,12 +4,14 @@
 остаётся в корне: `nginx/`, `k8s/`, `helm/`, `gitops/`, `scripts/`.
 Настройка приложений и границы модулей описаны в `docs/architecture.md`.
 
-### Матрица совместимости сред
+## Матрица совместимости сред
+
+Таблица отражает целевую конфигурацию. Перед выпуском подтвердите фактические лимиты, WebSocket transport, активных consumers и доступность внешних сервисов в выбранной среде. Параметр maxDuration сам по себе не подтверждает поддержку WebSocket. Для Temporal предусмотрите отдельный [процесс](apps/workers/src/worker.ts).
 
 | Функция                                                                         | Vercel (Serverless)                     | Docker Compose (Single-host)  | Kubernetes / Helm               |
 | ------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------- | ------------------------------- |
 | Next.js Web + NestJS API                                                        | Да (Fluid Compute, `maxDuration: 300s`) | Да                            | Да                              |
-| Socket.IO (Redis adapter)                                                       | Ограничено 300s на соединение           | Да (sticky `socket_upstream`) | Да (`genyxo-socket-ingress`)    |
+| Socket.IO (Redis adapter)                                                       | Требует проверки в целевой среде        | Да (sticky `socket_upstream`) | Да (`genyxo-socket-ingress`)    |
 | BullMQ workers / `ScheduledService` (`setInterval`) / `WorkspaceService` timers | Нет (отключены на serverless)           | Да                            | Да (+ KEDA)                     |
 | `apps/sandbox` (`SANDBOX_URL`, `SANDBOX_TOKEN`)                                 | Нет (требует внешний сервис)            | Да (опционально)              | Да (опциональный Helm workload) |
 | `apps/browser` (`BROWSER_URL`, `BROWSER_TOKEN`)                                 | Нет (требует внешний сервис)            | Да (опционально)              | Да (опциональный Helm workload) |
@@ -33,7 +35,7 @@ TiDB, Upstash и ключи интеграций настраивают в Envir
 OAuth callbacks и NOWPayments IPN URL должны указывать на публичный домен.
 Production-сборка backend на Vercel сама применяет миграции после `nest build`
 (`npm run db:migrate:vercel`; preview-сборки их пропускают, ошибка миграции
-останавливает выпуск). Вручную их запускают из `apps/backend`: `npm run db:migrate:prod`
+останавливает выпуск). Вручную их запускают из `apps/backend`: `pnpm run db:migrate:prod`
 после backend build; production не использует schema synchronization.
 
 NestJS использует один HTTP server с Redis Socket.IO adapter. Клиент подключается
@@ -51,27 +53,9 @@ NestJS использует один HTTP server с Redis Socket.IO adapter. К�
 
 ## Локальная разработка
 
-Нужны Node.js 22.22.1+ (см. `.nvmrc`), npm, Docker Engine и актуальный Docker Compose v2+.
-Для проверки Helm используется версия 3.19.0.
-Подробное руководство по локальному стеку (включая Mailpit, OAuth и плагины) см. в `docs/local-development.md`.
+Следуйте [инструкции запуска](docs/local-development.md) для Node.js 24, pnpm 10.5.2 и Docker Compose. Для sandbox и browser задайте отдельные `SANDBOX_TOKEN` и `BROWSER_TOKEN`. Учитывайте переназначение портов в локальном overlay.
 
-```sh
-npm ci
-npm run deps:install
-cp apps/backend/.env.example apps/backend/.env
-cp apps/web/.env.example apps/web/.env.local
-# Заполните параметры приложения перед запуском.
-npm run local:up      # Быстрый локальный стек (собранные образы)
-# или npm run local:dev  # Режим hot-reload (next dev + nest --watch)
-```
-
-Альтернативно: `bash scripts/dev.sh up` или `./scripts/dev.ps1 -Action up` на Windows.
-Для локальной работы `apps/sandbox` и `apps/browser` задайте `SANDBOX_TOKEN` и `BROWSER_TOKEN` в `apps/backend/.env`.
-Dev Compose использует отдельные volumes и локальные пароли; API доступен
-на `localhost:3000`, web на `localhost:3001`, MySQL на `localhost:3306`,
-Redis на `localhost:6379`, Redis Commander на `localhost:8081`.
-Миграции dev-базы выполняют отдельно: `npm run db:migrate` с локальными
-MYSQLHOST/REDISHOST и параметрами доступа, либо из backend-контейнера.
+Перед миграцией проверьте [тип БД и поддержку блокировки](docs/architecture.md). Для PostgreSQL следуйте [инструкции для новой базы](apps/backend/README.md). Проверьте RLS с ролью приложения до включения трафика.
 
 ## Production на одном Docker-хосте
 
@@ -230,21 +214,19 @@ OpenSSL, очищают временные файлы при ошибке и с�
 Неполная существующая пара требует ручной проверки. Сертификат содержит SAN
 для localhost/127.0.0.1 и предназначен для разработки.
 
-Автоматический npm release не используется: версия container release — commit
-SHA. Устаревший `.releaserc.json` удалён; неопределённые release plugins
-не добавляются в зависимости приложения.
+Версия контейнера привязана к commit SHA. Для SDK, CLI и расширения действует отдельный [процесс выпуска](.changeset/README.md).
 
 ## Проверка перед выпуском
 
 ```sh
-npm run check
-npm run check:compose
-npm run test:tooling
-npm test -- --runInBand
-npm run build
-npm run contracts:sync
+pnpm run check
+pnpm run check:compose
+pnpm run test:tooling
+pnpm test
+pnpm run build
+pnpm run contracts:sync
 # Browser tests после сборки и установки Chromium:
-npm run test:web
+pnpm run test:web
 ```
 
 Backend e2e требует настоящих тестовых MySQL/Redis. Инфраструктурные тесты

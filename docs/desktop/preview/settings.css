@@ -1,0 +1,327 @@
+#prefs {
+  width: min(940px, 96vw);
+  height: min(750px, 92dvh);
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 22px;
+  grid-template-columns: 230px 1fr;
+  font-size: 14px;
+}
+#prefs[open] {
+  display: grid;
+}
+#prefs aside {
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+  padding: 16px 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#prefs aside .row {
+  padding: 0 6px 8px 10px;
+}
+#prefs aside h2 {
+  font-size: 19px;
+}
+#prefs input[type="search"] {
+  font-size: 14px;
+  background: var(--surface);
+  padding: 10px 12px;
+}
+#prefNav button {
+  width: 100%;
+  min-height: 38px;
+  margin-bottom: 2px;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 450;
+  white-space: nowrap;
+}
+#prefNav button[aria-current="true"] {
+  background: var(--surface);
+  font-weight: 600;
+}
+#prefNav button[aria-current="true"] svg {
+  color: var(--accent);
+}
+#prefNav button:nth-child(4),
+#prefNav button:nth-child(10),
+#prefNav button:nth-child(12) {
+  margin-top: 15px;
+}
+#prefNav svg {
+  width: 18px;
+  height: 18px;
+}
+#prefPage {
+  padding: 0 clamp(18px, 3vw, 46px) 36px;
+  overflow: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.prefHead {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 26px 0 18px;
+  z-index: 1;
+}
+.prefHead h2 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.prefHead small {
+  font-size: 12px;
+}
+#prefPage h3 {
+  font-size: 14px;
+  color: var(--accent);
+  margin: 18px 0 5px;
+}
+#prefPage section + section {
+  margin-top: 30px;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  min-height: 59px;
+  gap: 16px;
+  padding: 10px 0;
+}
+.setting > div:first-child {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.setting small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.setting .soft,
+.setting .danger {
+  font-size: 13px;
+  padding: 6px 13px;
+  min-height: 32px;
+  flex: none;
+}
+.setting select,
+.setting input {
+  max-width: min(51%, 210px);
+  padding: 8px 10px;
+  margin: 0;
+  background: var(--surface);
+  font-size: 13px;
+  border-color: var(--line);
+}
+.setting select {
+  width: auto;
+}
+.setting input[type="number"] {
+  width: 95px;
+}
+.setting button[role="switch"] {
+  width: 36px;
+  height: 21px;
+  min-height: 21px;
+  flex: none;
+  border-radius: 30px;
+  padding: 3px;
+  background: var(--strong);
+}
+.setting button[role="switch"]::after {
+  content: "";
+  border-radius: 50%;
+  background: white;
+  width: 15px;
+  height: 15px;
+  box-shadow: 0 1px 3px #0004;
+}
+.setting button[aria-checked="true"] {
+  background: var(--accent);
+  justify-content: flex-end;
+}
+.setting button[role="switch"]:focus-visible {
+  outline-offset: 3px;
+}
+.setting progress {
+  accent-color: var(--accent);
+  max-width: 40%;
+}
+.samples {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+}
+.samples button {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  text-align: center;
+  font-size: 13px;
+  padding: 0 0 8px;
+  border: 1px solid var(--strong);
+  overflow: hidden;
+  justify-content: stretch;
+  border-radius: 13px;
+}
+.samples button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+.sample {
+  position: relative;
+  height: 97px;
+  background: #212524;
+}
+.sample.Light {
+  background: #ebefee;
+}
+.sample.System {
+  background: linear-gradient(125deg, #ebefee 50%, #212524 50%);
+}
+.sample i {
+  position: absolute;
+  inset: 0 76% 0 0;
+  background: #0002;
+  border-right: 1px solid #8884;
+}
+.sample b {
+  position: absolute;
+  left: 62%;
+  top: 35%;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  background: center/cover url(orb.png);
+}
+.sample em {
+  position: absolute;
+  left: 34%;
+  right: 10%;
+  bottom: 18%;
+  height: 15%;
+  border-radius: 10px;
+  background: #909b9838;
+  border: 1px solid #8884;
+}
+.days {
+  display: flex;
+  flex-wrap: wrap;
+}
+.days button {
+  padding: 5px;
+  font-size: 13px;
+}
+.days button[aria-pressed="true"] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+#prefDetail p {
+  margin: 15px 0;
+}
+.sampleList label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--strong);
+}
+.sampleList input {
+  accent-color: var(--accent);
+  width: auto;
+  margin: 0;
+}
+#prefDetail .wrap {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+#thread,
+#dock,
+#recent {
+  max-width: var(--reading, 800px);
+}
+#thread {
+  font-family: var(--response, inherit);
+}
+.viewer pre {
+  font-size: var(--codeSize, 13px);
+  font-family: var(--codeFamily, Consolas, monospace);
+}
+.reduce * {
+  transition: none !important;
+  animation: none !important;
+}
+.contrast {
+  --muted: var(--ink);
+  --strong: #888;
+  --line: #888;
+}
+:root:not(.light)[data-dark-code="Midnight"] pre {
+  background: #101a32;
+}
+:root:not(.light)[data-dark-code="Graphite"] pre {
+  background: #343436;
+}
+.light[data-light-code="Paper"] pre {
+  background: #faf4e1;
+}
+.light[data-light-code="Solar"] pre {
+  background: #f8edbc;
+}
+@media (max-width: 720px) {
+  #prefs {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #prefs aside {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  #prefs aside .row {
+    padding: 0;
+  }
+  #prefNav {
+    display: flex;
+    gap: 4px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  #prefNav button:nth-child(n) {
+    margin: 0;
+    width: auto;
+    font-size: 13px;
+  }
+  #prefPage {
+    padding: 0 14px 20px;
+  }
+  .prefHead {
+    padding: 14px 0;
+  }
+  .prefHead h2 {
+    font-size: 18px;
+  }
+  .samples {
+    gap: 6px;
+  }
+  .sample {
+    height: 65px;
+  }
+  .setting {
+    gap: 8px;
+  }
+  .setting input,
+  .setting select {
+    min-width: 0;
+  }
+}

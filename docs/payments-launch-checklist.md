@@ -3,6 +3,8 @@
 Документ для того, кто включает приём оплаты или меняет настройки шлюза.
 Код: `apps/backend/src/payment`, `apps/backend/src/alerts`.
 
+См. [развёртывание](../DEPLOYMENT.md) и [проверки повторной доставки](../CONTRIBUTING.md). Разделы с оповещением и покупкой требуют разрешения на внешнее действие. Разделяйте ключи, аккаунты и webhook URL песочницы и production. В отчёт включайте обезличенные идентификаторы событий и изменение баланса.
+
 ## 1. Переменные окружения backend
 
 | Переменная                                               | Зачем                                                                                                | Обязательна          |
@@ -32,9 +34,7 @@ Vercel Cron сверяет платежи раз в сутки (`0 4 * * *`): н
 
 ## 2. Прогон в песочнице
 
-С 2025 года NOWPayments не поддерживает песочницу в актуальном состоянии
-(предупреждение в их документации). Зелёный прогон обязателен, но не
-заменяет контрольную покупку из раздела 3.
+Песочница проверяет интеграцию в тестовой среде. Отдельно согласуйте контрольную покупку из раздела 3.
 
 1. Зарегистрируйтесь на `account-sandbox.nowpayments.io`, укажите кошелёк
    выплат, создайте API-ключ и IPN-секрет.
@@ -44,14 +44,13 @@ Vercel Cron сверяет платежи раз в сутки (`0 4 * * *`): н
    `cloudflared tunnel --url http://localhost:3000`, тогда
    `NOWPAYMENTS_IPN_URL=https://<адрес туннеля>/payment/webhook`.
 3. Создайте в приложении тестовый аккаунт и подтвердите email.
-4. Запустите три сценария:
+4. Задайте `E2E_EMAIL`, `E2E_PASSWORD` и `NOWPAYMENTS_SANDBOX_API_KEY` через защищённое окружение для всех трёх запусков. [Скрипт](../apps/backend/scripts/nowpayments-sandbox-e2e.mjs) по умолчанию использует `APP_URL=http://127.0.0.1:3001`. Проверьте, что этот адрес ведёт на тестовый backend через web proxy.
 
    ```bash
    cd apps/backend
-   APP_URL=http://127.0.0.1:3001 E2E_EMAIL=… E2E_PASSWORD=… NOWPAYMENTS_SANDBOX_API_KEY=… \
-     npm run e2e:nowpayments-sandbox -- --case success
-   npm run e2e:nowpayments-sandbox -- --case partially_paid
-   npm run e2e:nowpayments-sandbox -- --case fail
+   pnpm run e2e:nowpayments-sandbox --case success
+   pnpm run e2e:nowpayments-sandbox --case partially_paid
+   pnpm run e2e:nowpayments-sandbox --case fail
    ```
 
    Скрипт проверяет: счёт создаётся в песочнице, повторное нажатие

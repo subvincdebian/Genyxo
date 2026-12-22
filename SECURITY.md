@@ -1,5 +1,7 @@
 # Security Policy
 
+For internal verification see the [control matrix](docs/SOC2-CONTROLS.md) and [change checklist](CONTRIBUTING.md). Use the private reporting process below for suspected vulnerabilities.
+
 ## Supported Versions
 
 Only the latest release on the default branch (`master`) receives active security fixes.
