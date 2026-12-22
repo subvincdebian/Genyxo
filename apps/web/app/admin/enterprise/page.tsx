@@ -9,7 +9,7 @@ import { EnterprisePortalClient } from "./enterprise-portal-client";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Enterprise Portal - Genyxo",
+  title: "Enterprise Portal",
   description:
     "Self-Service Enterprise Portal for SAML/SCIM, OPA/DLP policies, API key rotation, SIEM export, and departmental budgets.",
   robots: { index: false, follow: false },

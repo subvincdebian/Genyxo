@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProfilePage } from "@/pages/profile";
 
 export const metadata: Metadata = {
-  title: "Account Settings & Profile - Genyxo",
+  title: "Account Settings & Profile",
   description:
     "Your profile, preferences, security and credit activity in one place.",
   robots: { index: false, follow: false },

@@ -278,7 +278,7 @@ export function ChatFaqWindow({
       {"\n\n        "}
       <div className="faq-footer">
         {"\n            "}
-        <a href="/support.html" className="faq-report-btn">
+        <a href="/support" className="faq-report-btn">
           {"\n                "}
           <i className="fas fa-bug" style={{ marginRight: "8px" }}></i>
           {" Report a Bug\n            "}

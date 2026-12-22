@@ -45,7 +45,7 @@ export function DashboardAdminLayout({
             {" Sales"}
           </a>
           {"\n                "}
-          <a href="/profile.html" className="admin-menu-item back-btn">
+          <a href="/profile" className="admin-menu-item back-btn">
             <i className="fas fa-arrow-left"></i>
             {" Exit Admin"}
           </a>

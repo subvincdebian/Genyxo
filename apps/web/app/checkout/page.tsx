@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CheckoutPage } from "@/pages/checkout";
 
 export const metadata: Metadata = {
-  title: "Checkout · Genyxo",
+  title: "Checkout",
   description: "Choose a Genyxo credit pack and pay securely.",
   robots: { index: false, follow: false },
 };

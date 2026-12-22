@@ -10,7 +10,7 @@ const description =
   "When you can get a refund for Genyxo credits, how to request it and how refunds for cryptocurrency and card payments are paid.";
 
 export const metadata: Metadata = {
-  title: "Refund Policy - Genyxo",
+  title: "Refund Policy",
   description,
   openGraph: {
     type: "website",

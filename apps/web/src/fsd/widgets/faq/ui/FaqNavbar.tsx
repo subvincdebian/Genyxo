@@ -47,7 +47,7 @@ export function FaqNavbar({
             {"\n                    "}
             <nav className="sidebar-nav-clean">
               {"\n                        "}
-              <a href="/policies/policies.html" className="nav-btn">
+              <a href="/policies/policies" className="nav-btn">
                 {"\n                            "}
                 <svg
                   viewBox="0 0 24 24"
@@ -65,7 +65,7 @@ export function FaqNavbar({
               {"\n                        "}
               <div className="nav-sep"></div>
               {"\n\n                        "}
-              <a href="/policies/privacy-policy.html" className="nav-btn">
+              <a href="/policies/privacy-policy" className="nav-btn">
                 {"\n                            "}
                 <i className="fas fa-shield-alt"></i>
                 {" Privacy Policy\n                        "}
@@ -73,7 +73,7 @@ export function FaqNavbar({
               {"\n                        "}
               <div className="nav-sep"></div>
               {"\n\n                        "}
-              <a href="/policies/terms-of-service.html" className="nav-btn">
+              <a href="/policies/terms-of-service" className="nav-btn">
                 {"\n                            "}
                 <i className="fas fa-file-contract"></i>
                 {" Terms of Service\n                        "}
@@ -81,7 +81,7 @@ export function FaqNavbar({
               {"\n\n                        "}
               <div className="nav-sep"></div>
               {"\n\n                        "}
-              <a href="/policies/faq.html" className="nav-btn active">
+              <a href="/policies/faq" className="nav-btn active">
                 {"\n                            "}
                 <i className="fas fa-question-circle"></i>
                 {" FAQ\n                        "}

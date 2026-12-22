@@ -100,6 +100,12 @@ const config: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.genyxo.com" }],
+        destination: "https://genyxo.com/:path*",
+        permanent: true,
+      },
         { source: "/index.html", destination: "/", permanent: true },
         ...legacyPages.map((page) => ({
           source: `/${page}.html`,

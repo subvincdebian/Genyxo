@@ -37,7 +37,7 @@ export function PoliciesMobileMenu({}: {
           <Localized
             as="a"
             translationKey="nav.about"
-            href="/support.html"
+            href="/support"
             data-i18n="nav.about"
             aria-label="Support Page"
           >

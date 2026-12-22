@@ -568,7 +568,7 @@ export function ChatApp({
                   {"\n                            "}
                 </div>
                 {"\n                            "}
-                <a href="/support.html" className="gemini-menu-item">
+                <a href="/support" className="gemini-menu-item">
                   {"\n                                "}
                   <i className="fas fa-question-circle"></i>
                   {"\n                                "}
@@ -834,7 +834,7 @@ export function ChatApp({
                     {"\n                                "}
                   </div>
                   {"\n                                "}
-                  <a href="/support.html" className="gemini-menu-item">
+                  <a href="/support" className="gemini-menu-item">
                     {"\n                                    "}
                     <i className="fas fa-question-circle"></i>
                     {"\n                                    "}

@@ -6,7 +6,7 @@ import { AdminBoundary } from "@/entities/session";
 import { RouteScope } from "@/shared/ui/route-scope";
 import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const metadata: Metadata = {
-  title: "Admin Dashboard - Genyxo",
+  title: "Admin Dashboard",
   robots: { index: false, follow: false },
   alternates: { canonical: "https://genyxo.com/dashboard" },
 };

@@ -34,8 +34,8 @@ export function HomeFooter({}: {
       { href: "mailto:info@genyxo.com", label: "info@genyxo.com" },
     ] },
     { key: "legal", title: t("landing.footer_legal"), links: [
-      { href: "/policies/privacy-policy.html", label: t("landing.footer_privacy") },
-      { href: "/policies/terms-of-service.html", label: t("landing.footer_terms") },
+      { href: "/policies/privacy-policy", label: t("landing.footer_privacy") },
+      { href: "/policies/terms-of-service", label: t("landing.footer_terms") },
       { href: "/policies/refund-policy", label: t("landing.footer_refunds", "Refund policy") },
     ] },
   ];

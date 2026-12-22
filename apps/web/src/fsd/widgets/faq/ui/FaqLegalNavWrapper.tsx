@@ -13,7 +13,7 @@ export function FaqLegalNavWrapper({
       {"\n        "}
       <div className="legal-tabs-container">
         {"\n            "}
-        <a href="/policies/policies.html">
+        <a href="/policies/policies">
           <button
             disabled={!ready}
             className="tab-link"
@@ -23,7 +23,7 @@ export function FaqLegalNavWrapper({
           </button>
         </a>
         {"\n            "}
-        <a href="/policies/privacy-policy.html">
+        <a href="/policies/privacy-policy">
           <button
             disabled={!ready}
             className="tab-link"
@@ -33,7 +33,7 @@ export function FaqLegalNavWrapper({
           </button>
         </a>
         {"\n            "}
-        <a href="/policies/terms-of-service.html">
+        <a href="/policies/terms-of-service">
           <button
             disabled={!ready}
             className="tab-link"
