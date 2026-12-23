@@ -259,6 +259,24 @@ describe("existing AuthSession primary read seam", () => {
     expect(release).toHaveBeenCalledTimes(7);
   });
 
+  it("reads the current account version from the master and rejects a foreign row", async () => {
+    const findOne = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 10, sessionVersion: 4 })
+      .mockResolvedValueOnce({ id: 11, sessionVersion: 4 })
+      .mockResolvedValueOnce(null);
+    const release = jest.fn();
+    const createQueryRunner = jest
+      .fn()
+      .mockReturnValue({ connect: jest.fn(), release, manager: { findOne } });
+    const adapter = new PrimaryAccountBrowserSessions({ createQueryRunner });
+    expect(await adapter.findVersion(10)).toBe(4);
+    expect(await adapter.findVersion(10)).toBeNull();
+    expect(await adapter.findVersion(10)).toBeNull();
+    expect(createQueryRunner).toHaveBeenCalledWith("master");
+    expect(release).toHaveBeenCalledTimes(3);
+  });
+
   it("releases the master query runner even when connecting or reading fails", async () => {
     const release = jest.fn();
     const createQueryRunner = jest.fn().mockReturnValue({

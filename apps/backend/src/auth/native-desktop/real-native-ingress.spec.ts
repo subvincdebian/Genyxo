@@ -65,6 +65,15 @@ describe("guarded App native Account ingress", () => {
     else process.env.GENYXO_NATIVE_BFF_KEY = before;
   });
 
+  it("signs the waiting check only as a POST", () => {
+    const url = "/api/auth/native/wait";
+    const proof = nativeIngressProof(request(url, "POST"), now);
+    expect(
+      nativeBffProofValid(backend(url.slice(4), proof, "POST"), key, now),
+    ).toBe(true);
+    expect(nativeIngressProof(request(url), now)).toBeNull();
+  });
+
   it("accepts only canonical BFF-signed native route and rejects alias, query, stale proof and scope selectors", () => {
     const url = "/api/auth/native/browser/" + locator + "/decision";
     const proof = nativeIngressProof(request(url, "POST"), now);

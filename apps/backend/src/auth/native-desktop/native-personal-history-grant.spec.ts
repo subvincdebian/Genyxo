@@ -86,6 +86,7 @@ describe("personal history consent grant remains tied to the approving native se
           live && id === current.accountId && sid === current.sessionId
             ? current
             : null,
+        findVersion: async () => current.sessionVersion,
       },
       store(),
       "https://genyxo.com",

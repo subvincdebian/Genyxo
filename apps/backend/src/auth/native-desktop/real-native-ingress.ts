@@ -10,7 +10,7 @@ const get = new RegExp(
     "(?:/resume)?)$",
 );
 const post = new RegExp(
-  "^/auth/native/(?:start|exchange|revoke|profile/name|workspace/[a-z]{3,16}(?:-[a-z]{3,16})?|browser/" +
+  "^/auth/native/(?:start|wait|exchange|revoke|profile/name|workspace/[a-z]{3,16}(?:-[a-z]{3,16})?|browser/" +
     locator +
     "/decision)$",
 );

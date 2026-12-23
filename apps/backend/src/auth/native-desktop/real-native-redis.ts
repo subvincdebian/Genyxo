@@ -8,7 +8,7 @@ const MAX_RECORD_BYTES = 4096;
 const MAX_TTL_MS: Record<Scope, number> = {
   attempt: 900_000,
   grant: 900_000,
-  session: 7 * 24 * 60 * 60 * 1000,
+  session: 30 * 24 * 60 * 60 * 1000,
 };
 
 const COMPARE_DELETE = `
@@ -21,6 +21,13 @@ if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
 if n <= tonumber(ARGV[2]) then return 1 end
 return 0
 `;
+
+const SIGNAL_TTL_MS = 900_000;
+
+export interface AttemptSignals {
+  write(key: string, value: string): Promise<void>;
+  read(key: string): Promise<string | null>;
+}
 
 export class RealNativeRedisState {
   constructor(private readonly redis: RedisCommands) {}
@@ -49,6 +56,20 @@ export class RealNativeRedisState {
       readLive: (key) => this.redis.get(name(key)),
       deleteIfLiveAndEqual: async (key, expected) =>
         (await this.redis.eval(COMPARE_DELETE, 1, name(key), expected)) === 1,
+    };
+  }
+
+  signals(scope: "waiting" | "outcome"): AttemptSignals {
+    const name = (key: string) => {
+      if (!/^[a-f0-9]{64}$/.test(key))
+        throw new Error("invalid_native_storage_key");
+      return PREFIX + scope + ":" + key;
+    };
+    return {
+      write: async (key, value) => {
+        await this.redis.set(name(key), value, "PX", SIGNAL_TTL_MS);
+      },
+      read: (key) => this.redis.get(name(key)),
     };
   }
 

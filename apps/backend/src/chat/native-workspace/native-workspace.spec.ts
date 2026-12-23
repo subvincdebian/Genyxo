@@ -42,7 +42,11 @@ class MemoryStore implements CodeStore {
   }
 }
 
-function sessions(workspace: boolean, active = () => true) {
+function sessions(
+  workspace: boolean,
+  active = () => true,
+  version: () => number | null = () => 1,
+) {
   const now = Date.now();
   return new RealNativeAccountSessions(
     { verifyAsync: jest.fn() },
@@ -55,6 +59,7 @@ function sessions(workspace: boolean, active = () => true) {
               expiresAtMs: now + 30 * 24 * 60 * 60 * 1000,
             }
           : null,
+      findVersion: async () => version(),
     },
     new MemoryStore(),
     origin,
@@ -125,16 +130,16 @@ describe("native workspace access", () => {
     ).toBe(NATIVE_ACCOUNT_TTL_SECONDS);
   });
 
-  it("stores week-long sessions while attempts and grants stay short", async () => {
+  it("stores month-long sessions while attempts and grants stay short", async () => {
     const redis = { set: jest.fn().mockResolvedValue("OK") };
     const state = new RealNativeRedisState(redis as unknown as Redis);
     const digest = "a".repeat(64);
-    const week = NATIVE_WORKSPACE_TTL_SECONDS * 1000;
+    const month = NATIVE_WORKSPACE_TTL_SECONDS * 1000;
     await expect(
-      state.store("session").create(digest, "x", week),
+      state.store("session").create(digest, "x", month),
     ).resolves.toBe(true);
     await expect(
-      state.store("session").create(digest, "x", week + 1),
+      state.store("session").create(digest, "x", month + 1),
     ).rejects.toThrow();
     for (const scope of ["attempt", "grant"] as const)
       await expect(
@@ -157,9 +162,14 @@ describe("native workspace access", () => {
     expect(req.nativeAccountId).toBe(41);
   });
 
-  it("refuses narrower grants, unsigned requests, tenant headers and a revoked browser session", async () => {
+  it("keeps access after website sign-out and closes it on an account version change", async () => {
     let live = true;
-    const store = sessions(true, () => live);
+    let version: number | null = 1;
+    const store = sessions(
+      true,
+      () => live,
+      () => version,
+    );
     const guard = new NativeWorkspaceGuard(
       Buffer.from(key, "base64url"),
       store,
@@ -184,6 +194,11 @@ describe("native workspace access", () => {
     ).toBe(404);
     expect(await status(full!.accessToken, { origin })).toBe(401);
     live = false;
+    expect(await status(full!.accessToken)).toBe(200);
+    expect(await status(profile!.accessToken)).toBe(401);
+    version = 2;
+    expect(await status(full!.accessToken)).toBe(401);
+    version = null;
     expect(await status(full!.accessToken)).toBe(401);
   });
 

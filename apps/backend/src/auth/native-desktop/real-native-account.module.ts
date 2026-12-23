@@ -8,6 +8,7 @@ import {
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -74,10 +75,11 @@ import { nativePageStyle } from "./native-page";
 import {
   nativeConsentPage,
   nativeNoticePage,
+  type NativeNotice,
 } from "./native-workspace-consent";
 import { personalHistoryEnabled } from "./native-personal-history-gate";
 import { RealNativeAccountSessions } from "./real-native-account-sessions";
-import { RealNativeRedisState } from "./real-native-redis";
+import { RealNativeRedisState, type AttemptSignals } from "./real-native-redis";
 
 export const REAL_NATIVE_ACCOUNT_IDENTITY = Symbol(
   "verifiedRealNativeAccountIdentity",
@@ -87,6 +89,7 @@ export const NATIVE_ACCOUNT_PROTOCOL = "genyxo-native-account-v1";
 const AUTH_PUBLIC = "/api/auth/native";
 const BROWSER_PUBLIC = AUTH_PUBLIC + "/browser/";
 const ATTEMPT_TTL_MS = 600_000;
+const APP_SILENCE_MS = 12_000;
 const locatorPattern = /^[A-Za-z0-9_-]{43}$/;
 const bearerPattern = /^Bearer (gx-native\.[A-Za-z0-9_-]{43})$/;
 const id = (s: unknown): s is string =>
@@ -162,6 +165,8 @@ interface Runtime {
   origin: string;
   now: () => number;
   attempts: CodeStore;
+  waiting: AttemptSignals;
+  outcome: AttemptSignals;
   rate: () => Promise<boolean>;
   identity: RealNativeAccountSessions;
   grants: NativeLogin<NativeCredential>;
@@ -417,6 +422,54 @@ class RealNativeAccountController {
     };
   }
 
+  @Post("wait")
+  @HttpCode(200)
+  async wait(
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Body() body: unknown,
+  ) {
+    metadata(reply);
+    this.native(req);
+    const b = bodyFields(body, ["locator", "state", "action"]);
+    if (
+      req.headers.authorization !== undefined ||
+      !b ||
+      !id(b.locator) ||
+      !id(b.state) ||
+      (b.action !== "wait" && b.action !== "cancel")
+    )
+      throw new BadRequestException("invalid_request");
+    const found = await this.lookup(b.locator).catch((error) => {
+      if (error instanceof NotFoundException) return null;
+      throw error;
+    });
+    if (!found) {
+      const declined = await scoped(() =>
+        this.options.outcome.read(digest(b.locator)),
+      );
+      return { status: declined === digest(b.state) ? "declined" : "closed" };
+    }
+    const { key, raw, attempt } = found;
+    if (
+      !timingSafeEqual(Buffer.from(attempt.input.state), Buffer.from(b.state))
+    )
+      return { status: "closed" };
+    if (b.action === "cancel") {
+      await scoped(() => this.options.attempts.deleteIfLiveAndEqual(key, raw));
+      return { status: "closed" };
+    }
+    await scoped(() =>
+      this.options.waiting.write(key, String(this.options.now())),
+    );
+    return { status: "pending" };
+  }
+
+  private async appIsGone(key: string) {
+    const seen = await scoped(() => this.options.waiting.read(key));
+    return seen !== null && this.options.now() - Number(seen) > APP_SILENCE_MS;
+  }
+
   @Get("browser/:locator")
   async show(
     @Param("locator") locator: string,
@@ -448,13 +501,19 @@ class RealNativeAccountController {
       throw error;
     });
     if (!found) {
-      return this.notice(req, reply, HttpStatus.GONE, "expired");
+      return this.notice(req, reply, HttpStatus.GONE, "expired", locator);
     }
-    const { raw, attempt } = found;
+    const { key, raw, attempt } = found;
     const p = await this.web(req);
     if (!p) {
       if (afterSignIn) {
-        return this.notice(req, reply, HttpStatus.UNAUTHORIZED, "incomplete");
+        return this.notice(
+          req,
+          reply,
+          HttpStatus.UNAUTHORIZED,
+          "incomplete",
+          locator,
+        );
       }
       const next = BROWSER_PUBLIC + locator + "/resume";
       return reply.redirect(
@@ -462,6 +521,8 @@ class RealNativeAccountController {
         HttpStatus.SEE_OTHER,
       );
     }
+    if (await this.appIsGone(key))
+      return this.notice(req, reply, HttpStatus.CONFLICT, "closed", locator);
     const csrf = this.csrf(locator, raw, p);
     const full = allowOffered(attempt, this.options, WORKSPACE_GRANT);
     // Each choice has its own CSRF, and is shown only when all included
@@ -497,13 +558,20 @@ class RealNativeAccountController {
     req: FastifyRequest,
     reply: FastifyReply,
     status: HttpStatus,
-    notice: "expired" | "incomplete",
+    notice: NativeNotice,
+    locator: string,
   ) {
     metadata(reply, "'none'", false, nativePageStyle);
     return reply
       .code(status)
       .type("text/html; charset=utf-8")
-      .send(nativeNoticePage(notice, req.headers["accept-language"]));
+      .send(
+        nativeNoticePage(
+          notice,
+          BROWSER_PUBLIC + locator,
+          req.headers["accept-language"],
+        ),
+      );
   }
 
   @Post("browser/:locator/decision")
@@ -548,17 +616,23 @@ class RealNativeAccountController {
       )
     )
       throw new ForbiddenException("same_account_consent_required");
+    if (b.decision !== "deny" && (await this.appIsGone(key)))
+      throw new ConflictException("native_app_closed");
     if (
       !(await scoped(() =>
         this.options.attempts.deleteIfLiveAndEqual(key, raw),
       ))
     )
       throw new NotFoundException("native_attempt_not_found");
-    if (b.decision === "deny")
+    if (b.decision === "deny") {
+      await scoped(() =>
+        this.options.outcome.write(key, digest(attempt.input.state)),
+      );
       return html(
         reply,
         "<h1>Desktop login declined</h1><p>Close this tab.</p>",
       );
+    }
     const granted = await scoped(() =>
       this.options.grants.authorize(attempt.input, p, grant),
     );
@@ -640,6 +714,8 @@ export class RealNativeAccountModule {
       now,
       identity,
       attempts: state.store("attempt"),
+      waiting: state.signals("waiting"),
+      outcome: state.signals("outcome"),
       rate: () => state.allowStart(),
       grants: new NativeLogin(codes, identity),
       csrfKey: Buffer.from(options.consentCsrfKey),
@@ -709,6 +785,8 @@ export class RealNativeAccountModule {
               offerWorkspace: nativeWorkspaceEnabled(env),
               identity,
               attempts: state.store("attempt"),
+              waiting: state.signals("waiting"),
+              outcome: state.signals("outcome"),
               rate: () => state.allowStart(),
               grants: new NativeLogin(codes, identity),
               codes,
