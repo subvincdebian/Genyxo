@@ -36,6 +36,10 @@
     "allow-desktop-code-terminal-resize",
     "allow-desktop-code-terminal-ack",
     "allow-desktop-code-terminal-busy",
-    "allow-desktop-code-terminal-close"
+    "allow-desktop-code-terminal-close",
+    "allow-desktop-update-status",
+    "allow-desktop-update-check",
+    "allow-desktop-update-download",
+    "allow-desktop-update-restart"
   ]
 }
