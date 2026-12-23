@@ -63,7 +63,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVFOUZEN0E5OURDRjUxRjEKUldUeFVjK2RxZGVmN3Vpd0o4YU4vKzhKdjdRaEVLU2ZUc00xVFdCdWc4UmFSQmw4QXRKOXZ4d2sK",
       "endpoints": ["https://genyxo.com/desktop/latest.json"],
       "requireSignedVersion": true
     }

@@ -30,6 +30,9 @@ test('updates come only over HTTPS from the product site and must be signed for 
   const updater = cfg.plugins.updater;
   assert.deepEqual(updater.endpoints, ['https://genyxo.com/desktop/latest.json']);
   assert.equal(updater.requireSignedVersion, true);
+  const [comment, key] = Buffer.from(updater.pubkey, 'base64').toString().trim().split('\n');
+  assert.match(comment, /minisign public key/);
+  assert.equal(Buffer.from(key, 'base64').length, 42);
   assert.equal(updater.allowDowngrades, undefined);
   assert.deepEqual(Object.keys(updater).filter(name => /dangerous/i.test(name)), []);
 });
