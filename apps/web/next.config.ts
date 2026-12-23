@@ -133,6 +133,12 @@ const config: NextConfig = {
           },
           { source: `/${page}.html`, destination: `/policies/${page}`, permanent: true },
         ]),
+        {
+          source: "/desktop/latest.json",
+          destination:
+            "https://github.com/subvincdebian/Genyxo/releases/download/desktop-latest/latest.json",
+          permanent: false,
+        },
         { source: "/gate.html", destination: "/admin", permanent: true },
         { source: "/admin.html", destination: "/admin", permanent: true },
         {

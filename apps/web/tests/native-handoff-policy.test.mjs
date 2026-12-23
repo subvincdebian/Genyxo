@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import config from "../next.config.ts";
 import {
   nativeConsentDecision,
   nativeConsentView,
+  nativePageScript,
   nativePageStyle,
   rejectNativeConsentMethod,
 } from "../src/fsd/shared/server/native-handoff-policy.ts";
@@ -68,12 +70,20 @@ function blocking(r) {
   assert.equal(r.headers.get("referrer-policy"), "no-referrer");
   assert.match(r.headers.get("cache-control"), /no-store/);
 }
+function onlyOwnScript(markup) {
+  assert.equal(markup.match(/<script/g).length, 1);
+  assert(markup.includes("<script>" + nativePageScript + "</script>"));
+  const digest = createHash("sha256").update(nativePageScript).digest("base64");
+  assert(nativePageStyle.includes("script-src 'sha256-" + digest + "'"));
+  assert(!nativePageStyle.includes("unsafe"));
+}
 function returns(markup) {
   assert(markup.includes('method="post" action="' + target + '"'));
   assert(markup.includes('name="code" value="' + code + '"'));
   assert(markup.includes('name="state" value="' + state + '"'));
   assert.equal(markup.match(/<form/g).length, 1);
-  assert(!markup.includes("<script"));
+  assert.equal(markup.match(/<form class="only" data-auto /g).length, 1);
+  onlyOwnScript(markup);
 }
 
 test("every refusal is a readable page in the browser language, never JSON", async () => {
@@ -82,13 +92,16 @@ test("every refusal is a readable page in the browser language, never JSON", asy
       request(decision, { "Accept-Language": language }),
       async () => Response.json({ message: "upstream detail" }, { status }),
     );
-  for (const [status, title] of [
-    [400, "Ссылка больше не работает"],
-    [401, "Аккаунт изменился"],
-    [403, "Аккаунт изменился"],
-    [404, "Ссылка больше не работает"],
-    [429, "Слишком много попыток"],
-    [503, "Вход сейчас не работает"],
+  const retry = `href="/api/auth/native/browser/${locator}">Повторить</a>`;
+  const home = 'href="/">На сайт Genyxo</a>';
+  for (const [status, title, action] of [
+    [400, "Ссылка больше не работает", home],
+    [401, "Аккаунт изменился", retry],
+    [403, "Аккаунт изменился", retry],
+    [404, "Ссылка больше не работает", home],
+    [409, "Genyxo Desktop закрыт", retry],
+    [429, "Слишком много попыток", retry],
+    [503, "Вход сейчас не работает", retry],
   ]) {
     const res = await answer(status, "approve", "ru-RU,ru;q=0.9");
     blocking(res);
@@ -96,6 +109,8 @@ test("every refusal is a readable page in the browser language, never JSON", asy
     const markup = await res.text();
     assert(markup.includes("<h1>" + title + "</h1>"), String(status));
     assert(!markup.includes("upstream detail") && !markup.includes("<form"));
+    assert(markup.includes(action), String(status));
+    onlyOwnScript(markup);
   }
   const late = await answer(404, "deny", "uk");
   assert.equal(late.status, 404);
