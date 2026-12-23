@@ -193,7 +193,7 @@ jobs:
         working-directory: ./apps/web
         env:
           TEST_SHARD: ${{ matrix.shard }}
-        run: pnpm run test:browser -- --shard="${TEST_SHARD}/2"
+        run: pnpm run test:browser --shard="${TEST_SHARD}/2"
 
       - name: Upload Playwright Traces
         if: failure()
