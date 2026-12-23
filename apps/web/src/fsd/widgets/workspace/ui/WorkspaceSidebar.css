@@ -809,8 +809,11 @@
     padding-bottom: 6px;
   }
   .ws-sidebar-nav {
+    flex-shrink: 1;
+    min-height: 0;
     padding-bottom: 6px;
     gap: 1px;
+    overflow-y: auto;
   }
   .ws-sidebar-inner .ws-nav-item {
     min-height: 33px;
