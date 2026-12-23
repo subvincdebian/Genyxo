@@ -13,19 +13,33 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AccountProfile } from "../native-workspace/account-data";
 import { api } from "./api";
-import { ChatStore } from "./chat-store";
+import { ChatStore, type Draft } from "./chat-store";
 import type { Chat } from "./chat-state";
-import type { Conversation, Models, Project } from "./contracts";
+import type { Conversation, Models, Project, SkillView } from "./contracts";
+import { linkFolder } from "./local-marks";
 import { usePreferences } from "./preferences-context";
 import { useFeedback } from "./ui";
 
+export type SkillScope = SkillView | "personal";
+export type PluginsLocation = Readonly<{
+  page: "plugins";
+  tab?: "skills";
+  personal?: boolean;
+  scope?: SkillScope;
+  list?: string;
+  plugin?: string;
+}>;
 export type View =
   | Readonly<{ page: "chat"; key: string }>
   | Readonly<{ page: "project"; id: number }>
   | Readonly<{
-      page: "projects" | "library" | "scheduled" | "plugins";
+      page: "projects" | "library" | "scheduled";
     }>
+  | PluginsLocation
   | Readonly<{ page: "code"; task?: string }>;
+export type ProjectPatch = Partial<
+  Pick<Project, "pinned" | "archived" | "unread" | "muted" | "repository">
+>;
 export type SettingsTab =
   | "general"
   | "personalization"
@@ -43,6 +57,13 @@ type Workspace = Readonly<{
   back: (() => void) | null;
   forward: (() => void) | null;
   newChat: (projectId?: number | null) => void;
+  prepareChat: (
+    input: Readonly<{
+      text?: string;
+      skill?: Draft["skill"];
+      projectId?: number | null;
+    }>,
+  ) => void;
   openConversation: (
     conversation: Pick<Conversation, "id" | "title" | "projectId">,
   ) => void;
@@ -61,6 +82,8 @@ type Workspace = Readonly<{
   projects: readonly Project[] | null;
   projectsFailed: boolean;
   refreshProjects: () => Promise<void>;
+  changeProject: (project: Project, patch: ProjectPatch) => Promise<void>;
+  deleteProject: (project: Project) => void;
   models: Models | null;
   model: string;
   setModel: (id: string) => void;
@@ -168,6 +191,97 @@ export function WorkspaceProvider({
     }
   }, []);
 
+  const changeProject = useCallback<Workspace["changeProject"]>(
+    async (project, patch) => {
+      const apply = (values: ProjectPatch) =>
+        setProjects(
+          (current) =>
+            current?.map((item) =>
+              item.id === project.id ? { ...item, ...values } : item,
+            ) ?? null,
+        );
+      apply(patch);
+      try {
+        await api.saveProject({ id: project.id, ...patch });
+      } catch (error) {
+        apply({
+          pinned: project.pinned,
+          archived: project.archived,
+          unread: project.unread,
+          muted: project.muted,
+          repository: project.repository,
+        });
+        report(error, () => void changeProject(project, patch));
+        return;
+      }
+      if (patch.archived)
+        notify(t("Project archived", "Проект в архиве"), {
+          action: {
+            label: t("Undo", "Отменить"),
+            run: () => void changeProject(project, { archived: false }),
+          },
+        });
+    },
+    [notify, report, t],
+  );
+
+  const deleteProject = useCallback<Workspace["deleteProject"]>(
+    (project) =>
+      confirm({
+        title: t("Delete project?", "Удалить проект?"),
+        text: t(
+          `“${project.name}”, its files and instructions will be deleted permanently. Chats stay in the history.`,
+          `«${project.name}», его файлы и инструкции удалятся без возможности восстановления. Чаты останутся в истории.`,
+        ),
+        action: t("Delete", "Удалить"),
+        onConfirm: function remove() {
+          void api.deleteProject(project.id).then(
+            () => {
+              linkFolder(project.id, null);
+              setProjects(
+                (current) =>
+                  current?.filter((item) => item.id !== project.id) ?? null,
+              );
+              setHistory((current) => {
+                const gone = (view: View) =>
+                  view.page === "project" && view.id === project.id;
+                if (!current.views.some(gone)) return current;
+                return {
+                  ...current,
+                  views: current.views.map((view) =>
+                    gone(view) ? { page: "projects" } : view,
+                  ),
+                };
+              });
+              void refreshConversations();
+            },
+            (error: unknown) => report(error, remove),
+          );
+        },
+      }),
+    [confirm, refreshConversations, report, t],
+  );
+
+  const replied = useRef<(chat: Chat) => void>(() => {});
+  useEffect(() => {
+    replied.current = (chat) => {
+      const project = projects?.find((item) => item.id === chat.projectId);
+      if (!project || project.muted || document.hasFocus()) return;
+      const title =
+        conversations?.find((item) => item.id === chat.conversationId)?.title ||
+        chat.title;
+      void api
+        .notify(
+          project.name,
+          title
+            ? t(`Reply ready: ${title}`, `Ответ готов: ${title}`)
+            : t("Reply ready", "Ответ готов"),
+        )
+        .catch(() => {});
+      if (!project.unread) void changeProject(project, { unread: true });
+    };
+  }, [changeProject, conversations, projects, t]);
+
   const refreshProfile = useCallback(async () => {
     setProfile(await api.profile());
   }, []);
@@ -177,6 +291,7 @@ export function WorkspaceProvider({
     let dispose: (() => void) | undefined;
     let disposed = false;
     chats.onBalance = setCredits;
+    chats.onReply = (chat) => replied.current(chat);
     chats.onSettled = (id, isNew) => {
       void refreshConversations();
       shareChange.current();
@@ -217,6 +332,21 @@ export function WorkspaceProvider({
   const newChat = useCallback(
     (projectId: number | null = null) =>
       navigate({ page: "chat", key: chats.create(projectId) }),
+    [navigate],
+  );
+  const prepareChat = useCallback<Workspace["prepareChat"]>(
+    ({ text, skill, projectId = null }) => {
+      const key = chats.create(projectId);
+      const draft = chats.draft(key);
+      chats.saveDraft(key, {
+        ...draft,
+        text: text
+          ? [draft.text.trim(), text].filter(Boolean).join("\n\n")
+          : draft.text,
+        skill: skill ?? draft.skill,
+      });
+      navigate({ page: "chat", key });
+    },
     [navigate],
   );
   const openConversation = useCallback<Workspace["openConversation"]>(
@@ -344,6 +474,7 @@ export function WorkspaceProvider({
           ? () => setHistory((now) => ({ ...now, index: now.index + 1 }))
           : null,
       newChat,
+      prepareChat,
       openConversation,
       conversations,
       conversationsFailed,
@@ -355,6 +486,8 @@ export function WorkspaceProvider({
       projects,
       projectsFailed,
       refreshProjects,
+      changeProject,
+      deleteProject,
       models,
       model: current,
       setModel,
@@ -367,6 +500,8 @@ export function WorkspaceProvider({
     }),
     [
       changeConversation,
+      changeProject,
+      deleteProject,
       conversations,
       conversationsFailed,
       credits,
@@ -378,6 +513,7 @@ export function WorkspaceProvider({
       models,
       navigate,
       newChat,
+      prepareChat,
       openConversation,
       profile,
       projects,

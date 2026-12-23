@@ -6,6 +6,7 @@ export type Signal =
   | "folder"
   | "project"
   | "trusted"
+  | "page-search"
   | "file-search"
   | "file-tree";
 type Handler = (value: string) => void;

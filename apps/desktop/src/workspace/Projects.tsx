@@ -1,31 +1,210 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useState, type DragEvent } from "react";
 import { api } from "./api";
 import { useWorkspace } from "./app-context";
-import { readAttachment } from "./attachments";
+import { byName, filterGroup, includesText } from "./catalog-filters";
+import { codeApi } from "./code-api";
+import { saveProject } from "./code-project";
 import type { Project } from "./contracts";
+import { linkFolder, useLinkedFolder } from "./local-marks";
+import { openExternal } from "./Markdown";
 import { usePreferences } from "./preferences-context";
+import {
+  AddContext,
+  emptyContext,
+  useApplyContext,
+  useProjectFiles,
+  type ProjectContext,
+} from "./project-context";
+import { droppedFiles, PROJECT_FILES } from "./project-documents";
 import { useSignal } from "./signals";
 import {
   Button,
+  Card,
   Dialog,
   Empty,
+  FilterMenu,
+  GlyphPicker,
   Icon,
   Loading,
   Menu,
+  NoMatches,
   Page,
   Problem,
+  ProjectGlyph,
+  SearchButton,
   useFeedback,
+  type IconName,
+  type MenuEntry,
 } from "./ui";
 import { useRemote } from "./use-remote";
+
+const site = (id: number) => `https://genyxo.com/projects?id=${id}`;
 
 function useDate() {
   const { locale } = usePreferences();
   return (value: string) => {
     const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? ""
-      : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString(locale, {
+      day: "numeric",
+      month: "short",
+      ...(date.getFullYear() === new Date().getFullYear()
+        ? {}
+        : { year: "numeric" }),
+    });
   };
+}
+
+export function useProjectMenu() {
+  const { t } = usePreferences();
+  const { notify } = useFeedback();
+  const { changeProject, deleteProject } = useWorkspace();
+  return (project: Project, settings: () => void): readonly MenuEntry[] => [
+    {
+      label: t("Open in browser", "Открыть в браузере"),
+      icon: "external",
+      onSelect: () => openExternal(site(project.id)),
+    },
+    "-",
+    {
+      label: project.pinned ? t("Unpin", "Открепить") : t("Pin", "Закрепить"),
+      icon: "pin",
+      hotkey: "P",
+      onSelect: () => void changeProject(project, { pinned: !project.pinned }),
+    },
+    {
+      label: project.unread
+        ? t("Mark as read", "Отметить прочитанным")
+        : t("Mark as unread", "Отметить непрочитанным"),
+      icon: "unread",
+      hotkey: "U",
+      onSelect: () => void changeProject(project, { unread: !project.unread }),
+    },
+    {
+      label: t("Copy link", "Скопировать ссылку"),
+      icon: "link",
+      hotkey: "C",
+      onSelect: () =>
+        void navigator.clipboard.writeText(site(project.id)).then(
+          () =>
+            notify(
+              t(
+                "Link copied. It opens only in your account.",
+                "Ссылка скопирована. Она открывается только в вашем аккаунте.",
+              ),
+            ),
+          () =>
+            notify(
+              t("The link was not copied.", "Ссылка не скопировалась."),
+              { tone: "error" },
+            ),
+        ),
+    },
+    "-",
+    {
+      label: project.muted
+        ? t("Turn on notifications", "Включить уведомления")
+        : t("Turn off notifications", "Выключить уведомления"),
+      icon: "bell",
+      onSelect: () => void changeProject(project, { muted: !project.muted }),
+    },
+    {
+      label: t("Settings", "Настройки"),
+      icon: "settings",
+      hotkey: "S",
+      onSelect: settings,
+    },
+    "-",
+    {
+      label: project.archived
+        ? t("Restore from archive", "Вернуть из архива")
+        : t("Archive", "В архив"),
+      icon: "archive",
+      hotkey: "A",
+      onSelect: () =>
+        void changeProject(project, { archived: !project.archived }),
+    },
+    {
+      label: t("Delete", "Удалить"),
+      icon: "trash",
+      hotkey: "Backspace",
+      danger: true,
+      onSelect: () => deleteProject(project),
+    },
+  ];
+}
+
+function useDropZone(
+  taken: readonly string[],
+  onAdd: (context: ProjectContext) => void,
+) {
+  const read = useProjectFiles();
+  const [over, setOver] = useState(false);
+  const hover = (event: DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOver(true);
+  };
+  return {
+    "data-over": over || undefined,
+    onDragEnter: hover,
+    onDragOver: hover,
+    onDragLeave: (event: DragEvent) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+        setOver(false);
+    },
+    onDrop: (event: DragEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setOver(false);
+      void droppedFiles(event.dataTransfer)
+        .then(({ files, folder }) => read(files, folder, taken))
+        .then((files) => {
+          if (files.length) onAdd({ ...emptyContext, files });
+        })
+        .catch(() => {});
+    },
+  };
+}
+
+type Chip = Readonly<{
+  key: string;
+  icon: IconName;
+  label: string;
+  remove: () => void;
+  open?: () => void;
+}>;
+function Chips({ items }: { items: readonly Chip[] }) {
+  const { t } = usePreferences();
+  return (
+    <ul className="gx-chips">
+      {items.map((item) => (
+        <li key={item.key}>
+          <Icon name={item.icon} />
+          {item.open ? (
+            <button
+              type="button"
+              className="gx-chip-open"
+              title={item.label}
+              onClick={item.open}
+            >
+              {item.label}
+            </button>
+          ) : (
+            <span title={item.label}>{item.label}</span>
+          )}
+          <button
+            type="button"
+            aria-label={t(`Remove ${item.label}`, `Убрать ${item.label}`)}
+            onClick={item.remove}
+          >
+            <Icon name="close" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function ProjectForm({
@@ -38,11 +217,118 @@ function ProjectForm({
   onSaved: (project: Project) => void;
 }) {
   const { t, explain } = usePreferences();
+  const { report } = useFeedback();
   const { refreshProjects } = useWorkspace();
+  const apply = useApplyContext();
   const [name, setName] = useState(project?.name ?? "");
+  const [look, setLook] = useState({
+    icon: project?.icon ?? null,
+    color: project?.color ?? null,
+  });
   const [instructions, setInstructions] = useState(project?.instructions ?? "");
+  const [context, setContext] = useState(emptyContext);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const taken = [...context.files, ...context.library].map((file) => file.name);
+  const add = (part: ProjectContext) =>
+    setContext((now) => ({
+      files: [...now.files, ...part.files],
+      library: [
+        ...now.library,
+        ...part.library.filter(
+          (item) => !now.library.some((old) => old.id === item.id),
+        ),
+      ],
+      chats: [
+        ...now.chats,
+        ...part.chats.filter(
+          (item) => !now.chats.some((old) => old.id === item.id),
+        ),
+      ],
+      repository: part.repository ?? now.repository,
+      folder: part.folder ?? now.folder,
+    }));
+  const drop = useDropZone(taken, add);
+  const { folder, repository } = context;
+  const chips: readonly Chip[] = [
+    ...(repository
+      ? [
+          {
+            key: "repository",
+            icon: "branch" as const,
+            label: repository,
+            remove: () => setContext((now) => ({ ...now, repository: null })),
+          },
+        ]
+      : []),
+    ...(folder
+      ? [
+          {
+            key: "folder",
+            icon: "code" as const,
+            label: folder.name,
+            remove: () => setContext((now) => ({ ...now, folder: null })),
+          },
+        ]
+      : []),
+    ...context.files.map((file) => ({
+      key: `file-${file.name}`,
+      icon: "file" as const,
+      label: file.name,
+      remove: () =>
+        setContext((now) => ({
+          ...now,
+          files: now.files.filter((item) => item !== file),
+        })),
+    })),
+    ...context.library.map((item) => ({
+      key: `library-${item.id}`,
+      icon: "library" as const,
+      label: item.name,
+      remove: () =>
+        setContext((now) => ({
+          ...now,
+          library: now.library.filter((old) => old !== item),
+        })),
+    })),
+    ...context.chats.map((item) => ({
+      key: `chat-${item.id}`,
+      icon: "chat" as const,
+      label: item.name,
+      remove: () =>
+        setContext((now) => ({
+          ...now,
+          chats: now.chats.filter((old) => old !== item),
+        })),
+    })),
+  ];
+
+  async function save(close: () => void) {
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    setError(null);
+    let saved: Project;
+    try {
+      saved = await api.saveProject({
+        ...(project ? { id: project.id } : {}),
+        name: name.trim(),
+        instructions: instructions.trim(),
+        ...look,
+      });
+    } catch (failure) {
+      setError(explain(failure));
+      setSaving(false);
+      return;
+    }
+    if (!project)
+      await apply(saved.id, context).catch((failure: unknown) =>
+        report(failure),
+      );
+    await refreshProjects().catch(() => {});
+    close();
+    onSaved(saved);
+  }
+
   return (
     <Dialog
       title={
@@ -53,53 +339,68 @@ function ProjectForm({
       onClose={onClose}
     >
       {(close) => (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!name.trim() || saving) return;
-            setSaving(true);
-            setError(null);
-            api
-              .saveProject({
-                ...(project ? { id: project.id } : {}),
-                name: name.trim(),
-                instructions: instructions.trim(),
-              })
-              .then(async (saved) => {
-                await refreshProjects().catch(() => {});
-                close();
-                onSaved(saved);
-              })
-              .catch((failure: unknown) => {
-                setError(explain(failure));
-                setSaving(false);
-              });
-          }}
-        >
+        <>
+          <div className="gx-field">
+            <label htmlFor="project-name">{t("Name", "Название")}</label>
+            <div className="gx-named">
+              <GlyphPicker {...look} onChange={setLook} />
+              <input
+                id="project-name"
+                data-autofocus
+                value={name}
+                maxLength={100}
+                onChange={(event) => setName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing)
+                    void save(close);
+                }}
+              />
+            </div>
+          </div>
           <label className="gx-field">
-            <span>{t("Name", "Название")}</span>
-            <input
-              className="gx-input"
-              data-autofocus
-              value={name}
-              maxLength={100}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="gx-field">
-            <span>{t("Instructions", "Инструкции")}</span>
+            <span>
+              {project
+                ? t("Instructions", "Инструкции")
+                : t(
+                    "What do you want to work on? (optional)",
+                    "Над чем работаете? (необязательно)",
+                  )}
+            </span>
             <textarea
               className="gx-input"
-              rows={6}
+              rows={project ? 6 : 3}
               value={instructions}
               maxLength={8_000}
               placeholder={t(
-                "What Genyxo should know in every chat of this project",
-                "Что Genyxo учитывать в каждом чате проекта",
+                "Genyxo will keep this in mind in every chat of the project",
+                "Genyxo учтёт это в каждом чате проекта",
               )}
               onChange={(event) => setInstructions(event.target.value)}
             />
           </label>
+          {!project && (
+            <div className="gx-field">
+              <span>{t("Context (optional)", "Контекст (необязательно)")}</span>
+              <div className="gx-context" {...drop}>
+                {chips.length > 0 ? (
+                  <Chips items={chips} />
+                ) : (
+                  <p>
+                    {t(
+                      "Drop files or a folder here, or add…",
+                      "Перетащите файлы или папку либо добавьте…",
+                    )}
+                  </p>
+                )}
+                <AddContext
+                  taken={taken}
+                  repository={repository}
+                  onAdd={add}
+                  busy={saving}
+                />
+              </div>
+            </div>
+          )}
           {error && (
             <p className="gx-field-error" role="alert">
               {error}
@@ -109,14 +410,16 @@ function ProjectForm({
             <Button onClick={close}>{t("Cancel", "Отмена")}</Button>
             <Button
               tone="primary"
-              type="submit"
               busy={saving}
               disabled={!name.trim()}
+              onClick={() => void save(close)}
             >
-              {project ? t("Save", "Сохранить") : t("Create", "Создать")}
+              {project
+                ? t("Save", "Сохранить")
+                : t("Create project", "Создать проект")}
             </Button>
           </footer>
-        </form>
+        </>
       )}
     </Dialog>
   );
@@ -124,18 +427,91 @@ function ProjectForm({
 
 export function ProjectsView() {
   const { t } = usePreferences();
-  const { projects, projectsFailed, refreshProjects, navigate } =
-    useWorkspace();
-  const [creating, setCreating] = useState(false);
-  useSignal("project", () => setCreating(true));
+  const {
+    projects,
+    projectsFailed,
+    refreshProjects,
+    navigate,
+    changeProject,
+  } = useWorkspace();
+  const [editing, setEditing] = useState<Project | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const [state, setState] = useState<"active" | "archived">("active");
+  const [sort, setSort] = useState<"updated" | "created" | "name">("updated");
+  const shown = (projects ?? [])
+    .filter(
+      (project) =>
+        project.archived === (state === "archived") &&
+        includesText(query, project.name, project.instructions),
+    )
+    .sort(
+      sort === "name"
+        ? byName((project) => project.name)
+        : (first, second) =>
+            sort === "created"
+              ? second.createdAt.localeCompare(first.createdAt)
+              : second.updatedAt.localeCompare(first.updatedAt),
+    );
+  const pinned = shown.filter((project) => project.pinned);
+  const others = shown.filter((project) => !project.pinned);
+  useSignal("project", () => setEditing("new"));
   const date = useDate();
+  const menu = useProjectMenu();
+  const cards = (items: readonly Project[]) => (
+    <ul className="gx-cards">
+      {items.map((project) => (
+        <Card
+          key={project.id}
+          glyph={<ProjectGlyph icon={project.icon} color={project.color} />}
+          title={project.name}
+          note={date(sort === "created" ? project.createdAt : project.updatedAt)}
+          hint={project.instructions || undefined}
+          unread={project.unread}
+          pinned={project.pinned}
+          items={menu(project, () => setEditing(project))}
+          onOpen={() => navigate({ page: "project", id: project.id })}
+          onPin={() => void changeProject(project, { pinned: !project.pinned })}
+        />
+      ))}
+    </ul>
+  );
   return (
     <Page
       title={t("Projects", "Проекты")}
       action={
-        <Button tone="primary" icon="plus" onClick={() => setCreating(true)}>
-          {t("New project", "Новый проект")}
-        </Button>
+        <div className="gx-tools">
+          <SearchButton
+            value={query}
+            label={t("Search projects", "Поиск проектов")}
+            onChange={setQuery}
+          />
+          <FilterMenu
+            groups={[
+              filterGroup(
+                t("Sort by", "Сортировать по"),
+                sort,
+                [
+                  ["updated", t("Last updated", "Дате изменения")],
+                  ["created", t("Created", "Дате создания")],
+                  ["name", t("A to Z", "Названию")],
+                ],
+                setSort,
+              ),
+              filterGroup(
+                t("Show", "Показать"),
+                state,
+                [
+                  ["active", t("Active", "Активные")],
+                  ["archived", t("Archive", "Архив")],
+                ],
+                setState,
+              ),
+            ]}
+          />
+          <Button tone="primary" onClick={() => setEditing("new")}>
+            {t("New project", "Новый проект")}
+          </Button>
+        </div>
       }
     >
       {projects === null && !projectsFailed && <Loading />}
@@ -149,40 +525,43 @@ export function ProjectsView() {
           }
         />
       )}
-      {projects?.length === 0 && (
-        <Empty
-          title={t("No projects yet", "Проектов пока нет")}
-          text={t(
-            "A project keeps chats, files and instructions on one topic together.",
-            "Проект держит вместе чаты, файлы и инструкции по одной теме.",
-          )}
-        />
+      {projects !== null && shown.length === 0 && query !== "" && (
+        <NoMatches onReset={() => setQuery("")} />
       )}
-      {projects && projects.length > 0 && (
-        <ul className="gx-list">
-          {projects.map((project) => (
-            <li key={project.id}>
-              <button
-                type="button"
-                className="gx-list-main"
-                onClick={() => navigate({ page: "project", id: project.id })}
-              >
-                <Icon name="folder" />
-                <span>
-                  <strong>{project.name}</strong>
-                  {project.instructions && <small>{project.instructions}</small>}
-                </span>
-                <time>{date(project.updatedAt)}</time>
-              </button>
-            </li>
-          ))}
-        </ul>
+      {projects !== null &&
+        shown.length === 0 &&
+        query === "" &&
+        (state === "archived" ? (
+          <Empty title={t("The archive is empty", "В архиве пусто")} />
+        ) : (
+          <Empty
+            title={t("No projects yet", "Проектов пока нет")}
+            text={t(
+              "A project keeps chats, files and instructions on one topic together.",
+              "Проект держит вместе чаты, файлы и инструкции по одной теме.",
+            )}
+          />
+        ))}
+      {pinned.length > 0 && (
+        <section className="gx-card-group">
+          <h2>{t("Pinned", "Закреплённые")}</h2>
+          {cards(pinned)}
+        </section>
       )}
-      {creating && (
+      {others.length > 0 && (
+        <section className="gx-card-group">
+          {pinned.length > 0 && <h2>{t("All projects", "Все проекты")}</h2>}
+          {cards(others)}
+        </section>
+      )}
+      {editing && (
         <ProjectForm
-          project={null}
-          onClose={() => setCreating(false)}
-          onSaved={(project) => navigate({ page: "project", id: project.id })}
+          key={editing === "new" ? "new" : editing.id}
+          project={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(project) => {
+            if (editing === "new") navigate({ page: "project", id: project.id });
+          }}
         />
       )}
     </Page>
@@ -192,12 +571,29 @@ export function ProjectsView() {
 export function ProjectView({ id }: { id: number }) {
   const { t, explain } = usePreferences();
   const { notify, report, confirm } = useFeedback();
-  const { projects, refreshProjects, navigate, newChat, openConversation } =
-    useWorkspace();
+  const {
+    projects,
+    refreshProjects,
+    navigate,
+    newChat,
+    openConversation,
+    changeProject,
+  } = useWorkspace();
   const [editing, setEditing] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
   const date = useDate();
+  const menu = useProjectMenu();
+  const apply = useApplyContext();
+  const folderId = useLinkedFolder(id);
+  const loadFolder = useCallback(
+    async () =>
+      folderId
+        ? ((await codeApi.projects()).find((item) => item.id === folderId) ??
+          null)
+        : null,
+    [folderId],
+  );
+  const folder = useRemote(loadFolder).data;
   const project = projects?.find((item) => item.id === id);
   const load = useCallback(async () => {
     const found = [];
@@ -209,8 +605,30 @@ export function ProjectView({ id }: { id: number }) {
     return found;
   }, [id]);
   const chats = useRemote(load);
+  const unread = project?.unread ?? false;
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (seen || !project) return;
+    setSeen(true);
+    if (unread) void changeProject(project, { unread: false });
+  }, [changeProject, project, seen, unread]);
+  const add = (context: ProjectContext) => {
+    setAdding(true);
+    void apply(id, context)
+      .catch((error: unknown) => report(error))
+      .then(refreshProjects)
+      .then(() => (context.chats.length ? chats.reload() : undefined))
+      .catch(() => {})
+      .finally(() => setAdding(false));
+  };
+  const drop = useDropZone(project?.files ?? [], add);
 
-  if (projects === null) return <Page title=""><Loading /></Page>;
+  if (projects === null)
+    return (
+      <Page title="">
+        <Loading />
+      </Page>
+    );
   if (!project)
     return (
       <Page title={t("Project", "Проект")}>
@@ -225,39 +643,6 @@ export function ProjectView({ id }: { id: number }) {
       </Page>
     );
 
-  async function upload(source: FileList | null) {
-    if (!project || !source?.length) return;
-    setUploading(true);
-    try {
-      const files = [];
-      for (const file of source) {
-        const read = await readAttachment(file);
-        if (typeof read === "string") {
-          notify(
-            read === "large"
-              ? t(
-                  `“${file.name}” is larger than 1.4 MB.`,
-                  `«${file.name}» больше 1,4 МБ.`,
-                )
-              : t(
-                  `“${file.name}” cannot be read as text.`,
-                  `«${file.name}» не читается как текст.`,
-                ),
-            { tone: "error" },
-          );
-          return;
-        }
-        files.push(read);
-      }
-      await api.saveProject({ id, name: project.name, files });
-      await refreshProjects();
-    } catch (error) {
-      report(error);
-    } finally {
-      setUploading(false);
-    }
-  }
-
   const removeFile = (name: string) =>
     confirm({
       title: t("Remove file?", "Убрать файл?"),
@@ -268,50 +653,57 @@ export function ProjectView({ id }: { id: number }) {
       action: t("Remove", "Убрать"),
       onConfirm: function remove() {
         void api
-          .saveProject({ id, name: project.name, removeFileIds: [name] })
+          .saveProject({ id, removeFileIds: [name] })
           .then(refreshProjects)
           .catch((error: unknown) => report(error, remove));
       },
     });
+  const { repository } = project;
+  const chips: readonly Chip[] = [
+    ...(repository
+      ? [
+          {
+            key: "repository",
+            icon: "branch" as const,
+            label: repository,
+            open: () => openExternal(`https://github.com/${repository}`),
+            remove: () => void changeProject(project, { repository: null }),
+          },
+        ]
+      : []),
+    ...(folder
+      ? [
+          {
+            key: "folder",
+            icon: "code" as const,
+            label: folder.name,
+            open: () => {
+              saveProject(folder.id);
+              navigate({ page: "code" });
+            },
+            remove: () => linkFolder(id, null),
+          },
+        ]
+      : []),
+    ...project.files.map((name) => ({
+      key: `file-${name}`,
+      icon: "file" as const,
+      label: name,
+      remove: () => removeFile(name),
+    })),
+  ];
 
   return (
     <Page
       title={project.name}
+      glyph={<ProjectGlyph icon={project.icon} color={project.color} />}
       action={
         <div className="gx-actions">
           <Menu
             className="gx-icon-button"
             label={t("Project actions", "Действия с проектом")}
             trigger={<Icon name="more" />}
-            items={[
-              {
-                label: t("Settings", "Настройки"),
-                icon: "settings",
-                onSelect: () => setEditing(true),
-              },
-              "-",
-              {
-                label: t("Delete project", "Удалить проект"),
-                icon: "trash",
-                danger: true,
-                onSelect: () =>
-                  confirm({
-                    title: t("Delete project?", "Удалить проект?"),
-                    text: t(
-                      `“${project.name}”, its files and instructions will be deleted permanently. Chats stay in the history.`,
-                      `«${project.name}», его файлы и инструкции удалятся без возможности восстановления. Чаты останутся в истории.`,
-                    ),
-                    action: t("Delete", "Удалить"),
-                    onConfirm: function remove() {
-                      void api
-                        .deleteProject(id)
-                        .then(refreshProjects)
-                        .then(() => navigate({ page: "projects" }))
-                        .catch((error: unknown) => report(error, remove));
-                    },
-                  }),
-              },
-            ]}
+            items={menu(project, () => setEditing(true))}
           />
           <Button tone="primary" icon="compose" onClick={() => newChat(id)}>
             {t("New chat", "Новый чат")}
@@ -329,56 +721,38 @@ export function ProjectView({ id }: { id: number }) {
           </Button>
         </header>
         <p className="gx-block-text">
-          {project.instructions ||
-            t("Not set.", "Не заданы.")}
+          {project.instructions || t("Not set.", "Не заданы.")}
         </p>
       </section>
       <section className="gx-block">
         <header>
-          <h2>{t("Files", "Файлы")}</h2>
-          <Button
-            tone="plain"
-            busy={uploading}
-            onClick={() => picker.current?.click()}
-          >
-            {t("Add", "Добавить")}
-          </Button>
-          <input
-            ref={picker}
-            type="file"
-            multiple
-            hidden
-            onChange={(event) => {
-              void upload(event.target.files).finally(() => {
-                if (picker.current) picker.current.value = "";
-              });
-            }}
-          />
-        </header>
-        {project.files.length ? (
-          <ul className="gx-chips">
-            {project.files.map((name) => (
-              <li key={name}>
-                <Icon name="file" />
-                <span>{name}</span>
-                <button
-                  type="button"
-                  aria-label={t(`Remove ${name}`, `Убрать ${name}`)}
-                  onClick={() => removeFile(name)}
-                >
-                  <Icon name="close" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="gx-block-text">
-            {t(
-              "Up to 5 documents that Genyxo reads in every chat.",
-              "До 5 документов, которые Genyxo читает в каждом чате.",
+          <h2>
+            {t("Context", "Контекст")}
+            {project.files.length > 0 && (
+              <small>
+                {project.files.length}/{PROJECT_FILES}
+              </small>
             )}
-          </p>
-        )}
+          </h2>
+        </header>
+        <div className="gx-context" {...drop}>
+          {chips.length > 0 ? (
+            <Chips items={chips} />
+          ) : (
+            <p>
+              {t(
+                "Drop files or a folder here, or add…",
+                "Перетащите файлы или папку либо добавьте…",
+              )}
+            </p>
+          )}
+          <AddContext
+            taken={project.files}
+            repository={repository}
+            onAdd={add}
+            busy={adding}
+          />
+        </div>
       </section>
       <section className="gx-block">
         <header>

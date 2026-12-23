@@ -36,6 +36,7 @@ import { IntegrationsModule } from "../../integrations/integrations.module";
 import { UsersModule } from "../../users/users.module";
 import { ChatController } from "../chat.controller";
 import { ChatModule } from "../chat.module";
+import { SkillsController } from "../skills/skills.controller";
 import { VoiceController } from "../voice/voice.controller";
 import { WorkspaceController } from "../workspace/workspace.controller";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
@@ -154,6 +155,7 @@ export class NativeWorkspaceModule {
         ChatController,
         WorkspaceController,
         VoiceController,
+        SkillsController,
         { provide: PROOF, useValue: security.ingressKey },
       ],
     };

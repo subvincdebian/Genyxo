@@ -10,6 +10,7 @@ import {
 } from "react";
 import { buildHunks, type PatchHunk } from "../patch-review/diff";
 import { useChat, useWorkspace } from "./app-context";
+import { byName, filterGroup, includesText } from "./catalog-filters";
 import type { Message } from "./chat-state";
 import {
   applyEdit,
@@ -33,19 +34,24 @@ import { savedProject, saveProject, setOpenedProject } from "./code-project";
 import { stepKey, type Step } from "./code-store";
 import { Composer, type ComposerHandle } from "./Composer";
 import { Markdown } from "./Markdown";
+import { pinFolder, usePinnedFolders } from "./local-marks";
 import { usePreferences } from "./preferences-context";
 import {
   Button,
   CopyButton,
+  FilterMenu,
   Icon,
   IconButton,
-  type IconName,
   Loading,
   Menu,
-  type MenuEntry,
+  NoMatches,
   Problem,
+  SearchButton,
+  Card,
   Spinner,
   useFeedback,
+  type IconName,
+  type MenuEntry,
 } from "./ui";
 import { useSignal } from "./signals";
 import { useRemote } from "./use-remote";
@@ -685,6 +691,9 @@ export function CodeView({ initial }: { initial?: string }) {
     saveProject(owner);
   }, [owner]);
   const [opening, setOpening] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
+  const pinned = usePinnedFolders();
   const project = data?.find((item) => item.id === chosen) ?? null;
 
   const loaded = data !== null;
@@ -780,6 +789,57 @@ export function CodeView({ initial }: { initial?: string }) {
         ]}
       />
     );
+  const found = data.filter((item) =>
+    includesText(query, item.name, item.path),
+  );
+  const ordered =
+    sort === "name" ? [...found].sort(byName((item) => item.name)) : found;
+  const shown = [
+    ...ordered.filter((item) => pinned.includes(item.id)),
+    ...ordered.filter((item) => !pinned.includes(item.id)),
+  ];
+  const folderMenu = (item: CodeProject): readonly MenuEntry[] => [
+    {
+      label: t("Open in Explorer", "Открыть в Проводнике"),
+      icon: "external",
+      onSelect: () => void codeApi.reveal(item.id).catch(failed),
+    },
+    {
+      label: t("Copy path", "Скопировать путь"),
+      icon: "copy",
+      hotkey: "C",
+      onSelect: () =>
+        void navigator.clipboard.writeText(item.path).then(
+          () => notify(t("Path copied", "Путь скопирован")),
+          () =>
+            notify(t("The path was not copied.", "Путь не скопировался."), {
+              tone: "error",
+            }),
+        ),
+    },
+    {
+      label: pinned.includes(item.id)
+        ? t("Unpin", "Открепить")
+        : t("Pin", "Закрепить"),
+      icon: "pin",
+      hotkey: "P",
+      onSelect: () => pinFolder(item.id, !pinned.includes(item.id)),
+    },
+    "-",
+    {
+      label: t("Remove from the list", "Убрать из списка"),
+      icon: "close",
+      onSelect: () =>
+        void codeApi
+          .forget(item.id)
+          .then(() => {
+            pinFolder(item.id, false);
+            codeStore.forgetProject(item.id);
+            return reload();
+          })
+          .catch(failed),
+    },
+  ];
   return (
     <div className="gx-start">
       <h1>{t("Work with your code", "Работайте со своим кодом")}</h1>
@@ -797,22 +857,45 @@ export function CodeView({ initial }: { initial?: string }) {
       >
         {t("Open folder", "Открыть папку")}
       </Button>
-      {data.length > 0 && (
-        <ul className="gx-list">
-          {data.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="gx-list-main"
-                onClick={() => select(item.id)}
-              >
-                <Icon name="folder" />
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{item.path}</small>
-                </span>
-              </button>
-            </li>
+      {data.length > 1 && (
+        <div className="gx-tools">
+          <SearchButton
+            value={query}
+            label={t("Search folders", "Поиск папок")}
+            onChange={setQuery}
+          />
+          <FilterMenu
+            groups={[
+              filterGroup(
+                t("Sort", "Сортировка"),
+                sort,
+                [
+                  ["recent", t("Recent first", "Сначала недавние")],
+                  ["name", t("Name", "По названию")],
+                ],
+                setSort,
+              ),
+            ]}
+          />
+        </div>
+      )}
+      {data.length > 0 && shown.length === 0 && (
+        <NoMatches onReset={() => setQuery("")} />
+      )}
+      {shown.length > 0 && (
+        <ul className="gx-cards">
+          {shown.map((item) => (
+            <Card
+              key={item.id}
+              glyph={<Icon name="folder" />}
+              title={item.name}
+              note={item.path}
+              hint={item.path}
+              pinned={pinned.includes(item.id)}
+              items={folderMenu(item)}
+              onOpen={() => select(item.id)}
+              onPin={() => pinFolder(item.id, !pinned.includes(item.id))}
+            />
           ))}
         </ul>
       )}

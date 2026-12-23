@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 26] = [
+const OPERATIONS: [&str; 43] = [
     "models-list",
     "conversations-list",
     "conversations-messages",
@@ -29,8 +29,11 @@ const OPERATIONS: [&str; 26] = [
     "projects-delete",
     "library-list",
     "library-get",
+    "library-create",
     "library-update",
     "library-delete",
+    "pins-list",
+    "pins-save",
     "scheduled-list",
     "scheduled-save",
     "scheduled-run",
@@ -38,6 +41,20 @@ const OPERATIONS: [&str; 26] = [
     "plugins-list",
     "plugins-enable",
     "plugins-disconnect",
+    "plugins-token",
+    "plugins-settings",
+    "connections-list",
+    "connections-save",
+    "connections-delete",
+    "skills-list",
+    "skills-save",
+    "skills-delete",
+    "skills-installed",
+    "skills-catalog",
+    "skills-detail",
+    "skills-install",
+    "skills-enable",
+    "skills-remove",
     "preferences-get",
     "preferences-save",
     "memory-list",
@@ -215,6 +232,8 @@ pub(crate) struct Turn {
     #[serde(skip_serializing_if = "Option::is_none")]
     project_id: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    preset_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     mode: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     files: Vec<TurnFile>,
@@ -238,6 +257,9 @@ impl Turn {
             && !self.message.contains('\0')
             && id(self.conversation_id)
             && id(self.project_id)
+            && self.preset_id.is_none_or(|preset| {
+                preset != 0 && preset.unsigned_abs() <= JS_INT && self.conversation_id.is_none()
+            })
             && self
                 .mode
                 .as_deref()
@@ -545,6 +567,36 @@ fn external_link(raw: &str) -> Option<Url> {
     .then_some(url)
 }
 
+fn notice(raw: &str, limit: usize) -> Option<String> {
+    let text: String = raw
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(limit)
+        .collect();
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+#[tauri::command]
+pub(crate) fn desktop_notify(window: WebviewWindow, title: String, body: String) -> Reply<()> {
+    use tauri_plugin_notification::NotificationExt;
+    if !crate::packaged_workspace_window(&window) {
+        return Err(Failure::code("forbidden"));
+    }
+    if window.is_focused().unwrap_or(true) {
+        return Ok(());
+    }
+    let title = notice(&title, 100).ok_or_else(|| Failure::code("invalid"))?;
+    let body = notice(&body, 200).ok_or_else(|| Failure::code("invalid"))?;
+    window
+        .notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|_| Failure::code("server"))
+}
+
 #[tauri::command]
 pub(crate) fn desktop_open_link(window: WebviewWindow, url: String) -> Reply<()> {
     if !crate::packaged_workspace_window(&window) || !window.is_focused().unwrap_or(false) {
@@ -560,6 +612,13 @@ mod tests {
 
     const ID: &str = "11111111-2222-4333-8444-555555555555";
 
+    #[test]
+    fn notices_are_short_single_line_text() {
+        assert_eq!(notice(" a\nb ", 100).as_deref(), Some("a b"));
+        assert_eq!(notice(&"x".repeat(500), 100).unwrap().len(), 100);
+        assert!(notice("\u{7}\n", 100).is_none());
+    }
+
     fn turn(extra: Value) -> Result<Turn, serde_json::Error> {
         let mut base = json!({"message":"hi","model":"auto","clientRequestId":ID});
         for (key, value) in extra.as_object().unwrap() {
@@ -573,6 +632,15 @@ mod tests {
         assert!(turn(json!({})).unwrap().valid());
         assert!(
             turn(json!({"conversationId":7,"mode":"search"}))
+                .unwrap()
+                .valid()
+        );
+        for preset in [-1, 12] {
+            assert!(turn(json!({"presetId":preset})).unwrap().valid());
+        }
+        assert!(!turn(json!({"presetId":0})).unwrap().valid());
+        assert!(
+            !turn(json!({"presetId":3,"conversationId":7}))
                 .unwrap()
                 .valid()
         );

@@ -76,6 +76,7 @@ export const codeApi = {
     return isRow(value) ? project(value) : null;
   },
   forget: (id: string) => command("forget", { project: id }),
+  reveal: (id: string) => command("reveal", { project: id }),
   trust: async (id: string, russian: boolean) =>
     (await command("trust", { project: id, russian })) === true,
   status: async (id: string): Promise<CodeStatus> => {

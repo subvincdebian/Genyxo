@@ -16,6 +16,7 @@ import {
   findPlugin,
   McpAuth,
   OAuthFamily,
+  PluginAuth,
   PluginDefinition,
   PLUGINS,
 } from "./catalog";
@@ -23,9 +24,12 @@ import { IntegrationClient } from "./integration-client.entity";
 import { IntegrationConnection } from "./integration-connection.entity";
 import { McpTool, mcpListTools } from "./mcp/mcp-client";
 import {
+  clientMetadata,
+  ClientRefusedError,
   discoverAuthServer,
   McpAuthServer,
   registerClient,
+  RegisteredClient,
 } from "./mcp/mcp-oauth";
 import { TokenCipher } from "./token-cipher";
 import { describeAccount, providerFetch, ToolContext } from "./tools";
@@ -70,12 +74,14 @@ interface StoredMcp {
   toolsAt?: number;
 }
 
+const isOpen = (auth: PluginAuth) =>
+  auth.type === "none" || (auth.type === "mcp" && Boolean(auth.open));
+
 const SUPPORTED_AUTH: Record<string, string> = {
   oauth: "OAuth",
   mcp: "OAuth (MCP)",
   token: "API key",
   none: "None",
-  unavailable: "—",
 };
 
 @Injectable()
@@ -120,6 +126,20 @@ export class IntegrationsService {
       "http://localhost:3001"
     ).replace(/\/+$/, "");
   }
+  private authOf(plugin: PluginDefinition): PluginAuth {
+    const auth = plugin.auth;
+    if (auth.type !== "oauth" || !auth.token) return auth;
+    const { clientId, clientSecret } = this.credentials(
+      AUTH_FAMILIES[auth.family],
+    );
+    return clientId && clientSecret ? auth : auth.token;
+  }
+  mcpClientDocument() {
+    return clientMetadata(this.mcpClientUrl(), this.redirectUri("mcp"));
+  }
+  private mcpClientUrl() {
+    return `${new URL(this.publicUrl()).origin}/api/integrations/mcp/client.json`;
+  }
   redirectUri(family: AuthFamily | "mcp") {
     const base = new URL(this.publicUrl());
     // Zoom and Spotify refuse "localhost"; the loopback IP reaches the same server.
@@ -134,24 +154,16 @@ export class IntegrationsService {
 
   /** Why a plugin cannot connect on this server, or null when it can. */
   unavailableReason(plugin: PluginDefinition): string | null {
-    if (plugin.auth.type === "unavailable") return plugin.auth.reason;
-    if (!this.cipher.available)
+    const auth = this.authOf(plugin);
+    if (!isOpen(auth) && !this.cipher.available)
       return "This server cannot store plugin connections until INTEGRATIONS_ENCRYPTION_KEY is set.";
-    if (plugin.auth.type === "oauth") {
-      const family = AUTH_FAMILIES[plugin.auth.family];
+    if (auth.type === "oauth") {
+      const family = AUTH_FAMILIES[auth.family];
       const { clientId, clientSecret } = this.credentials(family);
       return clientId && clientSecret
         ? null
         : `This server has no ${family.label} app credentials yet. An administrator adds them in the backend .env.`;
     }
-    if (
-      plugin.auth.type === "mcp" &&
-      plugin.auth.client &&
-      (!this.env([plugin.auth.client.idEnv]) ||
-        (plugin.auth.client.secretEnv &&
-          !this.env([plugin.auth.client.secretEnv])))
-    )
-      return `${plugin.name} only connects through an approved app. ${plugin.auth.client.setup} Then add ${[plugin.auth.client.idEnv, plugin.auth.client.secretEnv].filter(Boolean).join(" and ")} to the backend .env.`;
     if (
       plugin.auth.type === "none" &&
       plugin.auth.env?.some((name) => !this.env([name]))
@@ -174,7 +186,7 @@ export class IntegrationsService {
     connection: IntegrationConnection | undefined,
   ) {
     const reason = this.unavailableReason(plugin);
-    const auth = plugin.auth;
+    const auth = this.authOf(plugin);
     const mcp = (connection?.metadata?.mcp as StoredMcp | undefined) || null;
     return {
       id: plugin.id,
@@ -219,11 +231,9 @@ export class IntegrationsService {
       unavailableReason: reason,
       status: connection
         ? connection.status
-        : auth.type === "unavailable"
-          ? "unavailable"
-          : reason === null
-            ? "available"
-            : "unconfigured",
+        : reason === null
+          ? "available"
+          : "unconfigured",
       policy: (connection?.metadata?.policy as ActionPolicy) || "ask",
       connection: connection
         ? {
@@ -290,12 +300,14 @@ export class IntegrationsService {
       let client: { clientId: string };
       try {
         server = await discoverAuthServer(auth.url);
-        client = await this.mcpClient(
-          server,
-          this.scopeFor(auth, server),
-          auth.client,
-        );
+        client = await this.mcpClient(server, this.scopeFor(auth, server));
       } catch (error: any) {
+        if (error instanceof ClientRefusedError) {
+          this.logger.warn(`${plugin.name}: ${error.message}`);
+          throw new ServiceUnavailableException(
+            `${plugin.name} only accepts apps it has approved, and it has not approved Genyxo yet.`,
+          );
+        }
         this.logger.warn(
           `${plugin.name} MCP discovery failed: ${error?.message}`,
         );
@@ -330,7 +342,7 @@ export class IntegrationsService {
       return { url: url.toString(), nonce };
     }
 
-    if (plugin.auth.type !== "oauth")
+    if (plugin.auth.type !== "oauth" || this.authOf(plugin).type !== "oauth")
       throw new BadRequestException("This plugin does not use sign-in");
     const family = AUTH_FAMILIES[plugin.auth.family];
     const url = new URL(family.authorizeUrl);
@@ -370,32 +382,24 @@ export class IntegrationsService {
   }
 
   /** The OAuth client Genyxo registered at this authorization server, registering once. */
-  private async mcpClient(
-    server: McpAuthServer,
-    scope?: string,
-    preset?: { idEnv: string; secretEnv?: string },
-  ) {
+  private async mcpClient(server: McpAuthServer, scope?: string) {
     const redirectUri = this.redirectUri("mcp");
     const existing = await this.clients.findOne({
       where: { issuer: server.issuer.slice(0, 255), redirectUri },
     });
-    // An approved app from .env replaces whatever was stored for this server.
-    if (preset) {
-      const clientId = this.env([preset.idEnv]);
-      const secret = preset.secretEnv ? this.env([preset.secretEnv]) : "";
-      const row =
-        existing ||
-        this.clients.create({
-          issuer: server.issuer.slice(0, 255),
-          redirectUri,
-        });
-      row.clientId = clientId;
-      row.encryptedClientSecret = secret ? this.cipher.encrypt(secret) : null;
-      row.authMethod = secret ? "client_secret_post" : "none";
-      return this.clients.save(row);
-    }
     if (existing) return existing;
-    const registered = await registerClient(server, redirectUri, scope);
+    let registered: RegisteredClient;
+    try {
+      registered = await registerClient(server, redirectUri, scope);
+    } catch (error) {
+      if (
+        error instanceof ClientRefusedError &&
+        server.clientMetadata &&
+        redirectUri.startsWith("https://")
+      )
+        return { clientId: this.mcpClientUrl() };
+      throw error;
+    }
     return this.clients.save(
       this.clients.create({
         issuer: server.issuer.slice(0, 255),
@@ -569,7 +573,7 @@ export class IntegrationsService {
       label: null,
       metadata: {},
     };
-    if (plugin.auth.type === "oauth")
+    if (plugin.auth.type === "oauth" && !secret)
       account = await describeAccount(
         plugin.id,
         this.toolContext(accessToken, {}, {}),
@@ -605,13 +609,17 @@ export class IntegrationsService {
         ? String(token.scope)
             .split(/[\s,]+/)
             .filter(Boolean)
-        : plugin.auth.type === "oauth"
+        : plugin.auth.type === "oauth" && !secret
           ? plugin.auth.scopes
           : null,
-      encryptedAccessToken: this.cipher.encrypt(sealed),
+      encryptedAccessToken: isOpen(plugin.auth)
+        ? ""
+        : this.cipher.encrypt(sealed),
       encryptedRefreshToken: token.refresh_token
         ? this.cipher.encrypt(String(token.refresh_token))
-        : row.encryptedRefreshToken || null,
+        : secret
+          ? null
+          : row.encryptedRefreshToken || null,
       expiresAt:
         Number.isFinite(expiresIn) && expiresIn > 0
           ? new Date(Date.now() + expiresIn * 1000)
@@ -639,7 +647,8 @@ export class IntegrationsService {
     body: { token?: unknown; fields?: unknown },
   ) {
     const plugin = this.requirePlugin(pluginId);
-    if (plugin.auth.type !== "token")
+    const auth = this.authOf(plugin);
+    if (auth.type !== "token")
       throw new BadRequestException("This plugin does not use an API key");
     const reason = this.unavailableReason(plugin);
     if (reason) throw new ServiceUnavailableException(reason);
@@ -648,7 +657,7 @@ export class IntegrationsService {
         ? (body.fields as Record<string, unknown>)
         : { token: body?.token };
     const fields: Record<string, string> = {};
-    for (const field of plugin.auth.fields) {
+    for (const field of auth.fields) {
       const value =
         typeof raw[field.key] === "string" ? String(raw[field.key]).trim() : "";
       if (!value && !field.optional)
@@ -683,10 +692,8 @@ export class IntegrationsService {
   /** Turns on a plugin that needs no account (public data, skills, open MCP servers). */
   async enable(userId: number, pluginId: string) {
     const plugin = this.requirePlugin(pluginId);
-    const open =
-      plugin.auth.type === "none" ||
-      (plugin.auth.type === "mcp" && plugin.auth.open);
-    if (!open) throw new BadRequestException("This plugin needs an account");
+    if (!isOpen(plugin.auth))
+      throw new BadRequestException("This plugin needs an account");
     const reason = this.unavailableReason(plugin);
     if (reason) throw new ServiceUnavailableException(reason);
     const row = await this.store(
@@ -744,6 +751,8 @@ export class IntegrationsService {
   }
 
   private secretOf(row: IntegrationConnection) {
+    const auth = findPlugin(row.pluginId)?.auth;
+    if (auth && isOpen(auth)) return { token: "", fields: {} };
     const plain = this.cipher.decrypt(row.encryptedAccessToken);
     if (plain.startsWith('{"v":2')) {
       try {
@@ -793,7 +802,7 @@ export class IntegrationsService {
     )
       row = await this.refresh(row);
     const secret = this.secretOf(row);
-    if (plugin.auth.type === "token")
+    if (plugin.auth.type === "token" || Object.keys(secret.fields).length)
       return this.contextFor(plugin, secret.fields, row.metadata || {});
     if (plugin.auth.type === "none")
       return this.contextFor(plugin, {}, row.metadata || {});
@@ -913,13 +922,10 @@ export class IntegrationsService {
     plugin: PluginDefinition,
     row: IntegrationConnection,
   ): Promise<boolean> {
+    if (isOpen(plugin.auth)) return true;
     if (!this.cipher.available) return false;
-    if (
-      plugin.auth.type === "none" ||
-      (plugin.auth.type === "mcp" && plugin.auth.open)
-    )
-      return true;
     const { token: access } = this.secretOf(row);
+    if (!access) return false;
     const refresh = row.encryptedRefreshToken
       ? this.cipher.decrypt(row.encryptedRefreshToken)
       : null;
@@ -981,6 +987,17 @@ export class IntegrationsService {
             client_secret: clientSecret,
           }).toString(),
         });
+      case "dropbox":
+        return post("https://api.dropboxapi.com/2/auth/token/revoke", {
+          headers: { Authorization: `Bearer ${access}` },
+        });
+      case "slack": {
+        const result = await providerFetch(
+          access,
+          "https://slack.com/api/auth.revoke",
+        );
+        return result.revoked === true;
+      }
       default:
         // Microsoft and Spotify have no per-app token revocation endpoint.
         return false;

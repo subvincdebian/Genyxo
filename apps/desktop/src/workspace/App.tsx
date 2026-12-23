@@ -120,7 +120,7 @@ function Shell() {
           )}
           {view.page === "library" && <LibraryView />}
           {view.page === "scheduled" && <ScheduledView />}
-          {view.page === "plugins" && <PluginsView />}
+          {view.page === "plugins" && <PluginsView view={view} />}
           {view.page === "code" && <CodeView initial={view.task} />}
         </main>
         {side.open && !side.wide && !side.split && <SideResizer />}

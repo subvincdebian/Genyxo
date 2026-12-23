@@ -19,9 +19,14 @@ import type { ChatController } from "../chat.controller";
 import { PricingService } from "../pricing.service";
 import type { VoiceController } from "../voice/voice.controller";
 import type { WorkspaceController } from "../workspace/workspace.controller";
+import type { SkillsController } from "../skills/skills.controller";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
 import { NATIVE_WORKSPACE_OPERATIONS } from "./native-workspace-routes";
-import { NativeWorkspaceGuard } from "./native-workspace.module";
+import { ChatModule } from "../chat.module";
+import {
+  NativeWorkspaceGuard,
+  NativeWorkspaceModule,
+} from "./native-workspace.module";
 
 const origin = "https://genyxo.com";
 const parent = { accountId: 41, sessionId: "a".repeat(64) };
@@ -230,14 +235,34 @@ describe("native workspace operations", () => {
   const workspace = {
     patchConversation: jest.fn(),
     conversations: jest.fn(),
+    library: jest.fn(),
+    createLibrary: jest.fn(),
+    updateProject: jest.fn(),
+    pins: jest.fn(),
+    updatePin: jest.fn(),
     stop: jest.fn(),
+    plugins: jest.fn(),
+    createConnection: jest.fn(),
+    presets: jest.fn(),
+    updatePreset: jest.fn(),
+    deletePreset: jest.fn(),
+  };
+  const integrations = { connectToken: jest.fn(), updateSettings: jest.fn() };
+  const skills = {
+    installed: jest.fn(),
+    catalog: jest.fn(),
+    detail: jest.fn(),
+    install: jest.fn(),
+    enable: jest.fn(),
+    remove: jest.fn(),
   };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
     {} as VoiceController,
     new PricingService(),
-    {} as IntegrationsService,
+    integrations as unknown as IntegrationsService,
+    skills as unknown as SkillsController,
   );
   beforeEach(() => jest.resetAllMocks());
 
@@ -254,6 +279,75 @@ describe("native workspace operations", () => {
       { search: "a", limit: 50 },
     );
     expect(JSON.stringify(result)).not.toMatch(/userId|publicId|secret/);
+  });
+
+  it("passes library sorting to the shared reader", async () => {
+    workspace.library.mockResolvedValue({ items: [], hasMore: false });
+    await operations.run(41, "library-list", { tab: "all", sort: "name" });
+    expect(workspace.library).toHaveBeenCalledWith(
+      { user: { id: 41 }, headers: {} },
+      { tab: "all", sort: "name" },
+    );
+  });
+
+  it("changes only the named project marks of the signed-in account", async () => {
+    workspace.updateProject.mockResolvedValue({
+      id: 3,
+      userId: 41,
+      name: "Site",
+      files: [],
+      archivedAt: null,
+      unread: true,
+      muted: false,
+      repository: "acme/site",
+    });
+    const result = await operations.run(41, "projects-save", {
+      id: 3,
+      unread: true,
+      repository: "acme/site",
+      libraryIds: [8],
+    });
+    expect(workspace.updateProject).toHaveBeenCalledWith(
+      { user: { id: 41 }, headers: {} },
+      3,
+      { unread: true, repository: "acme/site", libraryIds: [8] },
+    );
+    expect(result).toMatchObject({ unread: true, repository: "acme/site" });
+    expect(JSON.stringify(result)).not.toContain("userId");
+  });
+
+  it("keeps pins and library uploads inside the signed-in account", async () => {
+    const caller = { user: { id: 41 }, headers: {} };
+    workspace.createLibrary.mockResolvedValue({ id: 9, userId: 41, name: "a" });
+    await operations.run(41, "pins-list", {});
+    await operations.run(41, "pins-save", {
+      kind: "task",
+      id: "a",
+      pinned: true,
+    });
+    expect(workspace.pins).toHaveBeenCalledWith(caller);
+    expect(workspace.updatePin).toHaveBeenCalledWith(caller, {
+      kind: "task",
+      id: "a",
+      pinned: true,
+    });
+    const created = await operations.run(41, "library-create", {
+      name: "a",
+      type: "document",
+      content: "text",
+    });
+    expect(JSON.stringify(created)).not.toContain("userId");
+    await expect(
+      operations.run(41, "pins-save", { kind: "task", id: "a", userId: 9 }),
+    ).rejects.toThrow("unexpected_field");
+    await expect(
+      operations.run(41, "library-create", {
+        name: "a",
+        url: "https://x.test",
+      }),
+    ).rejects.toThrow("unexpected_field");
+    expect(workspace.updatePin).toHaveBeenCalledTimes(1);
+    expect(workspace.createLibrary).toHaveBeenCalledTimes(1);
   });
 
   it("rejects foreign fields before any service call", async () => {
@@ -290,6 +384,80 @@ describe("native workspace operations", () => {
     expect(JSON.stringify(result)).not.toContain("eA==");
   });
 
+  it("connects a plugin with a key and never returns the key", async () => {
+    const fields = { token: "synthetic" };
+    await expect(
+      operations.run(41, "plugins-token", { id: "stripe", fields }),
+    ).resolves.toEqual({ success: true });
+    expect(integrations.connectToken).toHaveBeenCalledWith(41, "stripe", {
+      fields,
+    });
+    await expect(
+      operations.run(41, "plugins-token", { id: "../x", fields }),
+    ).rejects.toThrow("invalid_id");
+    await expect(
+      operations.run(41, "plugins-token", { id: "stripe", fields: "x" }),
+    ).rejects.toThrow("invalid_request");
+    await operations.run(41, "plugins-settings", {
+      id: "stripe",
+      policy: "low-risk",
+    });
+    expect(integrations.updateSettings).toHaveBeenCalledWith(41, "stripe", {
+      policy: "low-risk",
+    });
+    expect(integrations.connectToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes catalogue skill calls for the caller and rejects bad input", async () => {
+    skills.catalog.mockResolvedValue({ items: [], hasMore: false });
+    await operations.run(41, "skills-catalog", { view: "trending", page: 1 });
+    expect(skills.catalog.mock.calls[0][0].user.id).toBe(41);
+    await expect(
+      operations.run(41, "skills-catalog", { view: "private" }),
+    ).rejects.toThrow("invalid_request");
+    await expect(
+      operations.run(41, "skills-install", { id: "a/b/c", hash: "x" }),
+    ).rejects.toThrow("invalid_request");
+    await expect(
+      operations.run(41, "skills-enable", {
+        id: "a/b/c",
+        enabled: true,
+        userId: 7,
+      }),
+    ).rejects.toThrow("invalid_request");
+    expect(skills.install).not.toHaveBeenCalled();
+    expect(skills.enable).not.toHaveBeenCalled();
+  });
+
+  it("lists connections and skills without private columns", async () => {
+    workspace.plugins.mockResolvedValue({
+      connections: [{ id: 3, name: "API", userId: 41, secret: "s" }],
+    });
+    workspace.presets.mockResolvedValue({
+      items: [{ id: -1, name: "Clear writing", isPublic: true, userId: 41 }],
+    });
+    const result = [
+      await operations.run(41, "connections-list", {}),
+      await operations.run(41, "skills-list", {}),
+    ];
+    expect(JSON.stringify(result)).not.toMatch(/userId|secret/);
+    expect(result[1]).toMatchObject({ items: [{ id: -1, isPublic: true }] });
+    await expect(
+      operations.run(41, "connections-save", { name: "a", pluginId: "github" }),
+    ).rejects.toThrow("unexpected_field");
+    await expect(
+      operations.run(41, "skills-save", { id: -1, name: "x" }),
+    ).rejects.toThrow("invalid_id");
+    await expect(
+      operations.run(41, "skills-save", { name: "x", isPublic: true }),
+    ).rejects.toThrow("unexpected_field");
+    await expect(
+      operations.run(41, "skills-delete", { id: -1 }),
+    ).rejects.toThrow("invalid_id");
+    expect(workspace.createConnection).not.toHaveBeenCalled();
+    expect(workspace.deletePreset).not.toHaveBeenCalled();
+  });
+
   it("validates a turn and requires a retry key", async () => {
     const reply = {} as never;
     await expect(
@@ -308,5 +476,40 @@ describe("native workspace operations", () => {
       reply,
     );
     expect(chat.streamMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("native workspace module", () => {
+  it("can resolve every dependency of the operations it serves", () => {
+    const key = () => randomBytes(32).toString("base64url");
+    const module = NativeWorkspaceModule.forAccount(
+      { module: class {} },
+      {
+        GENYXO_NATIVE_WORKSPACE: "1",
+        GENYXO_REAL_NATIVE_ACCOUNT: "1",
+        GENYXO_REAL_NATIVE_ACCOUNT_INGRESS: "verified-canonical-site-bff",
+        FRONTEND_URL: origin,
+        JWT_SECRET: key(),
+        GENYXO_NATIVE_BFF_KEY: key(),
+        GENYXO_REAL_NATIVE_ACCOUNT_CSRF_KEY_BASE64URL: key(),
+        NODE_ENV: "production",
+        REDIS_URL: "rediss://redis.invalid",
+      },
+    );
+    const available = new Set<unknown>([
+      ...(module.providers ?? []),
+      ...Reflect.getMetadata("exports", ChatModule),
+    ]);
+    const missing = Reflect.getMetadata(
+      "design:paramtypes",
+      NativeWorkspaceOperations,
+    )
+      .filter((item: { name: string }) =>
+        /^(Skills|Voice|Chat|Workspace)/.test(item.name),
+      )
+      .filter((item: unknown) => !available.has(item))
+      .map((item: { name: string }) => item.name);
+    expect(module.providers?.length).toBeGreaterThan(0);
+    expect(missing).toEqual([]);
   });
 });

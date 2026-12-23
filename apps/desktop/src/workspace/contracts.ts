@@ -127,8 +127,26 @@ export type Project = Readonly<{
   name: string;
   instructions: string;
   files: readonly string[];
+  icon: string | null;
+  color: string | null;
+  pinned: boolean;
+  archived: boolean;
+  unread: boolean;
+  muted: boolean;
+  repository: string | null;
+  createdAt: string;
   updatedAt: string;
 }>;
+export type PinKind = "task" | "plugin" | "skill";
+export type Pins = Readonly<Record<PinKind, readonly string[]>>;
+export function readPins(value: unknown): Pins {
+  const row = isRow(value) ? value : {};
+  return {
+    task: strings(row.task),
+    plugin: strings(row.plugin),
+    skill: strings(row.skill),
+  };
+}
 export function readProject(row: Row): Project | null {
   const id = identity(row.id);
   return id === null
@@ -138,6 +156,14 @@ export function readProject(row: Row): Project | null {
         name: text(row.name),
         instructions: text(row.instructions),
         files: rows(row.files, (file) => maybe(file.name)),
+        icon: maybe(row.icon),
+        color: maybe(row.color),
+        pinned: Boolean(row.pinnedAt),
+        archived: Boolean(row.archivedAt),
+        unread: row.unread === true,
+        muted: row.muted === true,
+        repository: maybe(row.repository),
+        createdAt: text(row.createdAt, text(row.updatedAt)),
         updatedAt: text(row.updatedAt),
       };
 }
@@ -210,6 +236,27 @@ export function readTask(row: Row): Task | null {
   };
 }
 
+export type PluginStatus =
+  | "connected"
+  | "expired"
+  | "available"
+  | "unconfigured"
+  | "unavailable";
+const pluginStatuses: readonly PluginStatus[] = [
+  "connected",
+  "expired",
+  "available",
+  "unconfigured",
+  "unavailable",
+];
+export type PluginField = Readonly<{
+  key: string;
+  label: string;
+  placeholder: string;
+  secret: boolean;
+  optional: boolean;
+}>;
+export type PluginPolicy = "ask" | "low-risk";
 export type Plugin = Readonly<{
   id: string;
   name: string;
@@ -224,22 +271,183 @@ export type Plugin = Readonly<{
   connected: boolean;
   needsAttention: boolean;
   account: string | null;
+  status: PluginStatus;
+  prompts: readonly string[];
+  apps: readonly Readonly<{ name: string; description: string }>[];
+  website: string;
+  version: string;
+  developer: string;
+  authorization: string;
+  reason: string;
+  policy: PluginPolicy;
+  connectedAt: string | null;
+  tools: readonly Readonly<{ name: string; readOnly: boolean }>[];
+  token: Readonly<{
+    fields: readonly PluginField[];
+    help: string;
+    docsUrl: string;
+  }> | null;
 }>;
 export type Plugins = Readonly<{
-  categories: readonly Readonly<{ id: string; name: string }>[];
+  categories: readonly Readonly<{
+    id: string;
+    name: string;
+    description: string;
+  }>[];
   items: readonly Plugin[];
+  available: boolean;
 }>;
+export type Skill = Readonly<{
+  id: number;
+  name: string;
+  description: string;
+  instructions: string;
+  model: string;
+  version: number;
+  shared: boolean;
+}>;
+export function readSkill(row: Row): Skill | null {
+  const id = row.id;
+  return typeof id !== "number" || !Number.isSafeInteger(id) || id === 0
+    ? null
+    : {
+        id,
+        name: text(row.name),
+        description: text(row.description),
+        instructions: text(row.instructions),
+        model: text(row.model),
+        version: count(row.version),
+        shared: row.isPublic === true,
+      };
+}
+export type SkillView = "popular" | "trending" | "official";
+export type SkillSafety = "safe" | "caution" | "danger" | "unchecked";
+export type CatalogSkill = Readonly<{
+  id: string;
+  name: string;
+  source: string;
+  installs: number | null;
+}>;
+export type InstalledSkill = Readonly<{
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  enabled: boolean;
+}>;
+export type SkillAudit = Readonly<{
+  provider: string;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+}>;
+export type SkillDetail = CatalogSkill &
+  InstalledSkill &
+  Readonly<{
+    url: string;
+    hash: string;
+    partial: boolean;
+    safety: SkillSafety;
+    audits: readonly SkillAudit[];
+    text: string;
+    files: readonly string[];
+    installed: boolean;
+    updateAvailable: boolean;
+  }>;
+export type SkillChoice = Readonly<{ id: string; name: string }>;
+const skillSafeties: readonly SkillSafety[] = ["safe", "caution", "danger"];
+export const skillBody = (value: string) =>
+  value.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+export function readCatalogSkill(row: Row): CatalogSkill | null {
+  const id = text(row.id);
+  return id
+    ? {
+        id,
+        name: text(row.name) || id,
+        source: text(row.source),
+        installs: typeof row.installs === "number" ? row.installs : null,
+      }
+    : null;
+}
+export function readInstalledSkill(row: Row): InstalledSkill | null {
+  const id = text(row.id);
+  return id
+    ? {
+        id,
+        name: text(row.name) || id,
+        description: text(row.description),
+        source: text(row.source),
+        enabled: row.enabled === true,
+      }
+    : null;
+}
+export function readSkillLookup(
+  row: Row,
+): SkillDetail | Readonly<{ choices: readonly SkillChoice[] }> | null {
+  if (Array.isArray(row.choices))
+    return {
+      choices: rows(row.choices, (choice) => {
+        const id = text(choice.id);
+        return id ? { id, name: text(choice.name) || id } : null;
+      }),
+    };
+  const listed = readCatalogSkill(row);
+  const own = readInstalledSkill(row);
+  const hash = text(row.hash);
+  return listed && own && hash
+    ? {
+        ...listed,
+        ...own,
+        url: text(row.url),
+        hash,
+        partial: row.partial === true,
+        safety:
+          skillSafeties.find((value) => value === row.safety) ?? "unchecked",
+        audits: rows(row.audits, (audit) => ({
+          provider: text(audit.provider),
+          status:
+            audit.status === "pass" || audit.status === "fail"
+              ? audit.status
+              : "warn",
+          summary: text(audit.summary),
+        })),
+        text: text(row.text),
+        files: rows(row.files, (file) => text(file.path) || null),
+        installed: row.installed === true,
+        updateAvailable: row.updateAvailable === true,
+      }
+    : null;
+}
+export type Connection = Readonly<{
+  id: number;
+  name: string;
+  endpoint: string;
+  hasKey: boolean;
+}>;
+export function readConnection(row: Row): Connection | null {
+  const id = identity(row.id);
+  return id === null || (row.pluginId && row.pluginId !== "personal-api")
+    ? null
+    : {
+        id,
+        name: text(row.name),
+        endpoint: text(row.endpoint),
+        hasKey: row.hasCredentials === true,
+      };
+}
 export function readPlugins(value: unknown): Plugins {
   const source = isRow(value) ? value : {};
   return {
     categories: rows(source.categories, (row) => ({
       id: text(row.id),
       name: text(row.name),
+      description: text(row.description),
     })),
+    available: source.encryptionAvailable !== false,
     items: rows(source.plugins, (row) => {
       const id = maybe(row.id);
       const auth = isRow(row.auth) ? row.auth : {};
       const connection = isRow(row.connection) ? row.connection : null;
+      const status = pluginStatuses.find((item) => item === row.status);
       return id === null
         ? null
         : {
@@ -258,6 +466,48 @@ export function readPlugins(value: unknown): Plugins {
               connection !== null &&
               !["connected", "active"].includes(text(row.status)),
             account: connection ? maybe(connection.account) : null,
+            status:
+              status ??
+              (connection
+                ? "connected"
+                : row.configured === true
+                  ? "available"
+                  : "unconfigured"),
+            prompts: strings(row.prompts),
+            apps: rows(row.apps, (app) => ({
+              name: text(app.name),
+              description: text(app.description),
+            })),
+            website: text(row.website),
+            version: text(row.version),
+            developer: text(row.developer),
+            authorization: text(row.authorization),
+            reason: text(row.unavailableReason),
+            policy: row.policy === "low-risk" ? "low-risk" : "ask",
+            connectedAt: connection ? maybe(connection.connectedAt) : null,
+            tools: rows(connection?.tools, (tool) => ({
+              name: text(tool.name),
+              readOnly: tool.readOnly === true,
+            })),
+            token:
+              auth.type === "token"
+                ? {
+                    fields: rows(auth.fields, (field) => {
+                      const key = maybe(field.key);
+                      return key === null
+                        ? null
+                        : {
+                            key,
+                            label: text(field.label, key),
+                            placeholder: text(field.placeholder),
+                            secret: field.secret === true,
+                            optional: field.optional === true,
+                          };
+                    }),
+                    help: text(auth.help),
+                    docsUrl: text(auth.docsUrl),
+                  }
+                : null,
           };
     }),
   };

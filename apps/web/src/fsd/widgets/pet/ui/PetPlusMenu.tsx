@@ -24,7 +24,7 @@ type Section = { id: string; label?: string; entries: Entry[]; loading?: boolean
 type LibraryItem = { id: number; name: string; type: "document" | "image" | "video"; url?: string; content?: string };
 type Preset = { id: number; name: string; description?: string };
 type Plugin = { id: string; name: string; description: string; status: string };
-type Project = { id: number; name: string };
+type Project = { id: number; name: string; archivedAt?: string | null };
 
 const TITLES: Record<Exclude<Page, "root">, string> = {
   library: "Library",
@@ -45,7 +45,7 @@ export const modeIcon = (mode: PetMode, size = 18) =>
 export const MODE_TITLES: Record<PetMode, string> = { search: "Web search", research: "Deep research" };
 
 const loadPresets = () => workspaceRequest<{ items: Preset[] }>("presets").then((data) => data.items || []);
-const loadProjects = () => workspaceRequest<Project[]>("projects").then((data) => (Array.isArray(data) ? data : []));
+const loadProjects = () => workspaceRequest<Project[]>("projects").then((data) => (Array.isArray(data) ? data.filter((project) => !project.archivedAt) : []));
 const loadLibrary = () =>
   workspaceRequest<{ items: LibraryItem[] }>("library?tab=all&sort=date").then((data) =>
     (data.items || []).filter((item) => item.type !== "video"),

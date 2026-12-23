@@ -58,7 +58,7 @@ export function useConversationMenu(
             onSelect: () => void changeConversation(id, { projectId: null }),
           } satisfies MenuEntry,
         ]
-      : (projects ?? []).slice(0, 5).map(
+      : (projects ?? []).filter((item) => !item.archived).slice(0, 5).map(
           (project) =>
             ({
               label: t(`Move to “${project.name}”`, `В проект «${project.name}»`),
@@ -443,6 +443,7 @@ function OpenChat({ chat }: { chat: Chat }) {
               model,
               files: draft.files,
               mode: draft.mode,
+              skillId: draft.skill?.id,
             });
           }}
         />

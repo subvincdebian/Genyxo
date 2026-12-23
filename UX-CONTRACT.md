@@ -75,11 +75,40 @@ Voice stage: the orb, a quiet uppercase status line (Listening, Thinking, Speaki
 
 Files: a fence labelled ```lang file=name.ext renders as a file card (type tile, name, kind · lines · size) with Open (canvas), Show code (folds open), Download (saved under its own name) and Copy. Consecutive files share one bordered list.
 
+## Search and filters
+
+Projects, Scheduled, Library and Code open search from a magnifier button or `Ctrl+F`; `Esc` closes it, and it stays open while it holds text. The plugin and skill catalogs keep the full-width search pill. Next to search is one round filter button (`pages/workspace/ui/filter-menu.tsx`, on desktop `FilterMenu` in `ui.tsx`). Its menu holds single-choice sections: what to show, then how to sort. The first option of a section is the default; any other choice puts a dot on the button. The menu closes after a choice. When nothing matches, the page says so and offers **Reset**, which clears the search and the filter but keeps the sort order.
+
+| Page                                 | Show                            | Sort                          |
+| ------------------------------------ | ------------------------------- | ----------------------------- |
+| Scheduled                            | All, Active, Paused, Completed  | Next run first, Name          |
+| Library                              | Type (site only)                | Newest first, Name            |
+| Projects                             | Active, Archive                 | Last updated, Created, A to Z |
+| Plugins                              | All, Connected, Available, Soon | Popular first, Name           |
+| Skills, **Yours**                    | All, Switched on, Switched off  | Newest first, Name            |
+| Code (desktop, two or more projects) | none                            | Recent first, Name            |
+
+The skills directory tabs keep search only, because skills.sh sets their order. In Plugins any choice other than the defaults replaces the category sections with one result list. A status filter in **Yours** hides skills without a switch.
+
+Pinned tasks, plugins, skills and projects come first in any sort order. Pins belong to the account, so the site and the desktop app show the same ones; pinned Code folders stay on that computer. The Plugins page and **Yours** in Skills show at most four recommendations, only ones that can be added now, and hide them while a search or filter is active.
+
+Library items can be selected together. The bar at the bottom adds them to favorites, adds documents to a project, or deletes them after a confirmation.
+
+## Projects
+
+`/projects` and the desktop **Projects** section show two-column cards (icon, name, date) with pinned projects on top. The card menu has Pin (`P`), Mark as unread (`U`), Copy link (`C`), notifications, Settings (`S`), Archive (`A`) and Delete (`Backspace`). Delete always asks first. The letters work only while the menu is open. A failed change returns to its earlier state and says why. A project link opens the project only for its owner.
+
+**New project** asks for a name with an icon, what the project is about, and context. Context accepts a GitHub repository, chats, files, a folder and library documents, by menu or by dropping files. A project keeps up to 20 text files. A folder skips secrets, binaries, dependencies and oversized files and says how many were added. The repository is only a link: the model reads it through the user's own GitHub plugin. The desktop app can also link a local folder, which stays on that computer.
+
+A reply in a project the user is not viewing marks it unread. Projects with notifications off send none.
+
 ## Plugins and connectors
 
 `/plugins` follows ChatGPT's catalog: Plugins / Skills tabs, a settings gear (Installed view) and an **Add** menu (browse, custom API), a title and subtitle, a full-width pill search, **Installed ›** (square brand tiles linking to each plugin; empty state "Your connected apps will appear here."), a Public / Personal segmented control, then category sections — Popular, New & noteworthy, Small business, Developer tools, Productivity, Communication, Design & media, Finance & crypto, Music & play — each a two-column list of rows (brand tile, name, one-line description, action). A heading's › opens the category page (`?category=`) with breadcrumbs "Plugins › Popular"; `?view=installed` lists connected plugins. Search filters across all plugins. One column below 760px.
 
-Row actions: the row opens the plugin page. **+** connects (sign-in redirect for OAuth and MCP plugins, instant for no-account plugins, the plugin page's key form for key plugins). **⋯** on a connected plugin opens a glass `WorkspaceMenu`: Try now (new chat with the plugin's first example prompt in the composer, never auto-sent), Manage (settings page) and red Delete (confirm, then disconnect). **ⓘ** marks plugins that cannot connect here: "Not configured" (server credentials missing) or "No public API" (Shazam); nothing fails on click.
+The Skills tab (`?tab=skills&scope=popular|trending|official|personal`) lists the skills.sh directory: monogram tile, name, repository and installs, with a check once added. A row opens a dialog with the source link, security verdict, full `SKILL.md` as plain text and the other file names; nothing is added before the user can read it. Checked skills add with **Add**; unchecked ones and ones with remarks need **I trust it, add**; dangerous ones cannot be added. **Add** in the header offers a GitHub link (with a picker when a repository holds several skills) and a new own skill. **Yours** groups skills from the catalog (each with a "Use in chats" switch), own skills and Genyxo's. An author's change shows **Update** and never replaces the saved copy by itself. Without the directory the tab says so and keeps GitHub and own skills. The model sees names and descriptions of switched-on skills and opens one with `genyxo_open_skill`; bundled scripts are never run. Desktop follows the same rules.
+
+Row actions: the row opens the plugin page. **+** connects (sign-in redirect for OAuth and MCP plugins, instant for no-account plugins, the plugin page's key form for key plugins). **⋯** on a connected plugin opens a glass `WorkspaceMenu`: Try now (new chat with the plugin's first example prompt in the composer, never auto-sent), Manage (settings page) and red Delete (confirm, then disconnect). A **lock** and a "Soon" badge mark plugins that cannot connect here yet (server credentials missing): the logo is dimmed, the plugin page says "In development", its example prompts and Connect button are inactive, and the plugin opens by itself once the credentials are set.
 
 Plugin page (`/plugins/<id>`): breadcrumbs "Plugins › Name", a 72px tile, name, "By Genyxo • description", status, ⋯ (plugin settings, website, disconnect), Manage and a primary pill (Connect / Try in chat / Reconnect / disabled reason). Below: a tinted, slowly drifting gradient banner with three plugin-specific example prompts as dark glass cards (click = new chat with that prompt), the plugin's own text, the key form for key plugins (`#connect`, every field, docs link, checked with the provider before saving), "Apps N", what Genyxo can do and the permissions requested.
 
@@ -87,7 +116,7 @@ Settings page (`/plugins/<id>/settings`): breadcrumbs "Plugin settings › Name"
 
 Connector rules (`apps/backend/src/integrations`):
 
-- Kinds: official remote **MCP** servers with OAuth 2.1 + PKCE + RFC 8707 resource and automatic client registration (21 plugins; Genyxo registers once per authorization server and stores the client in `integration_clients`), Genyxo **OAuth apps** (Google, Microsoft, GitHub, Zoom, Spotify, LinkedIn), user **keys** (Render, Shopify, MongoDB Atlas service account, Tripo), **no account** (public data, skills, open MCP) and **unavailable**. Nothing pretends: a plugin without an API is labelled, never simulated.
+- Kinds: official remote **MCP** servers with OAuth 2.1 + PKCE + RFC 8707 resource and automatic client registration (Genyxo registers once per authorization server and stores the client in `integration_clients`, or sends the public `mcp/client.json` document when registration is not offered or refused), Genyxo **OAuth apps** (Google, Microsoft, GitHub, Zoom, Spotify, LinkedIn, Dropbox, Slack), user **keys** (Figma, GitHub when the server has no OAuth app, Render, Shopify, MongoDB Atlas service account, Tripo), **no account** (public data, skills, open MCP; these work without the encryption key). A service without a public API is not listed.
 - One `integration_connections` row per user and plugin; tokens, refresh tokens and key fields are AES-256-GCM ciphertext (`INTEGRATIONS_ENCRYPTION_KEY`, falling back to `WORKSPACE_ENCRYPTION_KEY`) and never leave the server.
 - OAuth: the `state` is sealed with the same key (user, plugin, PKCE verifier, MCP token endpoint, 10-minute expiry) and its nonce must match an HttpOnly `SameSite=Lax` cookie, so a callback only completes in the browser that started it. Success lands on the plugin page (`?connected=1`), failure on `/plugins?integrationError=<code>`. Tokens refresh a minute before expiry and once more after a 401; a dead refresh token marks the plugin "Reconnect".
 - Disconnect revokes the grant where the provider supports it (MCP revocation endpoints, GitHub, Google, Zoom, LinkedIn) and always deletes the stored tokens.

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useWorkspace, type WorkspaceFile, type WorkspaceProject } from "@/features/workspace";
+import { inBatches, PROJECT_FILES, readProjectFiles, useWorkspace, type WorkspaceFile, type WorkspaceProject } from "@/features/workspace";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { Spinner } from "@/shared/ui/Spinner";
 import { ProjectIconPicker } from "@/shared/ui/project-icons";
@@ -8,11 +8,6 @@ import { useLanguage } from "@/shared/i18n";
 import { ProjectKnowledge } from "./ProjectKnowledge";
 
 interface Memory { id: number; content: string; enabled?: boolean; }
-async function readFile(file: File): Promise<WorkspaceFile> {
-  if (file.size > 4_000_000) throw new Error(`${file.name}: maximum file size is 4 MB`);
-  const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error(`Unable to read ${file.name}`)); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.readAsDataURL(file); });
-  return { name: file.name, mime_type: file.type || "text/plain", size: file.size, data };
-}
 export function WorkspaceProjectDialog({ project, onClose }: { project?: WorkspaceProject; onClose: () => void }) {
   const { request, refresh, notify, startNewChat } = useWorkspace();
   const { t } = useLanguage();
@@ -44,11 +39,14 @@ export function WorkspaceProjectDialog({ project, onClose }: { project?: Workspa
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!name.trim()) { setError(t("workspace.name_required", "Enter a name")); return; }
-    if ((project.files?.length || 0) - removed.length + files.length > 5) { setError(t("workspace.max_files", "A project can contain up to 5 files")); return; }
+    if ((project.files?.length || 0) - removed.length + files.length > PROJECT_FILES) { setError(t("workspace.max_files", "A project can contain up to 20 files")); return; }
     setBusy(true); setError("");
     try {
-      const additions = await Promise.all(files.map(readFile));
-      await request(`projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), ...appearance, instructions, ...(additions.length ? { files: additions } : {}), ...(removed.length ? { removeFileIds: removed } : {}) }) });
+      const kept = (project.files || []).filter((file) => !removed.includes(file.id ?? file.name)).map((file) => file.name);
+      const additions = await readProjectFiles(files.map((file) => ({ path: file.name, file })), false, kept);
+      if (additions.length < files.length) { setError(t("workspace.file_limit", "PDF, DOCX or text · up to 20 files · 3 MB each")); return; }
+      await request(`projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), ...appearance, instructions, ...(removed.length ? { removeFileIds: removed } : {}) }) });
+      for (const batch of inBatches(additions)) await request(`projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ files: batch }) });
       await refresh(); notify(t("workspace.project_saved", "Project saved"), "success"); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to save project"); } finally { setBusy(false); }
   };
@@ -66,7 +64,7 @@ export function WorkspaceProjectDialog({ project, onClose }: { project?: Workspa
       <label>{t("workspace.project_instructions", "Project instructions")}<textarea className="resize-none" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={5} maxLength={8000}/></label>
       <p className="ws-muted">{t("workspace.project_context_help", "Instructions, shared files and saved memory are available to chats in this project.")}</p>
       <div className="ws-project-files">{(project.files || []).filter((file) => !removed.includes(file.id ?? file.name)).map((file) => <div className="ws-file-row" key={file.id ?? file.name}><WorkspaceIcon name="file" size={18}/><button className="ws-file-preview" type="button" onClick={async () => { try { setPreview(await request<WorkspaceFile>(`projects/${project.id}/files/${encodeURIComponent(file.id ?? file.name)}`)); } catch (caught) { setError((caught as Error).message); } }}>{file.name}</button><WorkspaceTooltip label={`${t("workspace.remove", "Remove")} ${file.name}`} side="bottom"><button type="button" className="ws-icon-btn" aria-label={`${t("workspace.remove", "Remove")} ${file.name}`} onClick={() => setRemoved((items) => [...items, file.id ?? file.name])}><WorkspaceIcon name="close" size={16}/></button></WorkspaceTooltip></div>)}</div>
-      <label>{t("workspace.add_files", "Add shared files")}<input type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.json,.xml,.yaml,.yml,.js,.ts,.py" onChange={(e) => setFiles(Array.from(e.target.files || []))}/><small>{t("workspace.file_limit", "PDF, DOCX or text · up to 5 files · 4 MB each")}</small></label>
+      <label>{t("workspace.add_files", "Add shared files")}<input type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.json,.xml,.yaml,.yml,.js,.ts,.py" onChange={(e) => setFiles(Array.from(e.target.files || []))}/><small>{t("workspace.file_limit", "PDF, DOCX or text · up to 20 files · 3 MB each")}</small></label>
       <div className="ws-form-actions"><button type="button" className="ws-btn" onClick={() => { onClose(); startNewChat(project.id); }}>{t("workspace.new_chat", "New chat")}</button><button className="ws-btn ws-btn-primary" type="submit" disabled={busy} aria-busy={busy}>{busy ? <><Spinner size="sm" />{t("workspace.saving", "Saving…")}</> : t("workspace.save_changes", "Save changes")}</button></div>
     </form> : tab === "knowledge" ? <ProjectKnowledge projectId={project.id}/> : <div className="ws-form">
       <p className="ws-muted">{t("workspace.memory_help", "Save facts and decisions that models should remember across this project's chats.")}</p>

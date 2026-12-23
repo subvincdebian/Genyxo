@@ -382,6 +382,10 @@ export function useCommands({
       case "find":
       case "find-next":
       case "find-prev":
+        if (id === "find" && hasSignal("page-search")) {
+          signal("page-search");
+          return;
+        }
         setFind((now) => ({
           step: id === "find" || !now ? 0 : id === "find-next" ? 1 : -1,
           serial: (now?.serial ?? 0) + 1,

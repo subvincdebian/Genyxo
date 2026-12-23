@@ -139,6 +139,7 @@ export function WorkspaceMenu({ children, onClose, anchor, trigger, positionTarg
       }
     }
     setStyle({ left: Math.max(8, Math.min(x, innerWidth - box.width - 8)), top: Math.max(8, Math.min(y, innerHeight - box.height - 8)), visibility: "visible", ...(maxHeight ? { maxHeight } : {}), transformOrigin: side === "top" ? "bottom left" : "top left" });
+    element.style.visibility = "visible";
     const first = element.querySelector<HTMLElement>('button:not(:disabled),a[href],[role="menuitem"]'); first?.focus({ preventScroll: true });
     // A trigger click is handled at click time, before React can reopen the menu.
     // Closing on its pointerdown would unmount this handler before that click.
@@ -311,7 +312,7 @@ export function WorkspaceSubmenu({ label, icon, iconNode, hint, children, classN
       className={`ws-sidebar-menu-item ws-submenu-trigger ${className}`}
       onPointerEnter={() => show()}
       onPointerLeave={(event) => { exit.current = { x: event.clientX, y: event.clientY }; }}
-      onClick={() => { clear(); setOpen((value) => !value); }}
+      onClick={() => { clear(); setOpen((value) => !value || matchMedia("(hover: hover)").matches); }}
       onKeyDown={(event) => { if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") { event.preventDefault(); clear(); setOpen(true); focusFirst(); } }}
     >
       {iconNode || (icon && <WorkspaceIcon name={icon} size={16} />)}

@@ -29,6 +29,7 @@ export type Draft = Readonly<{
   text: string;
   files: readonly TurnFile[];
   mode: "search" | "research" | null;
+  skill?: Readonly<{ id: number; name: string }> | null;
 }>;
 export const emptyDraft: Draft = { text: "", files: [], mode: null };
 
@@ -38,6 +39,7 @@ const KEPT = 30;
 export class ChatStore {
   onSettled: (conversationId: number | null, isNew: boolean) => void = () => {};
   onBalance: (credits: number) => void = () => {};
+  onReply: (chat: Chat) => void = () => {};
   private readonly api: ChatApi;
   private readonly makeId: () => string;
   private readonly chats = new Map<string, Chat>();
@@ -65,7 +67,7 @@ export class ChatStore {
   readonly draft = (key: string): Draft => this.drafts.get(key) ?? emptyDraft;
 
   saveDraft(key: string, draft: Draft) {
-    if (draft.text || draft.files.length || draft.mode)
+    if (draft.text || draft.files.length || draft.mode || draft.skill)
       this.drafts.set(key, draft);
     else this.drafts.delete(key);
   }
@@ -189,6 +191,7 @@ export class ChatStore {
       model: string;
       files?: readonly TurnFile[];
       mode?: "search" | "research" | null;
+      skillId?: number;
     }>,
   ): boolean {
     const chat = this.chats.get(key);
@@ -201,6 +204,9 @@ export class ChatStore {
       ...(!chat.conversationId && chat.projectId
         ? { projectId: chat.projectId }
         : {}),
+      ...(!chat.conversationId && input.skillId
+        ? { presetId: input.skillId }
+        : {}),
       ...(input.mode ? { mode: input.mode } : {}),
       ...(input.files?.length ? { files: input.files } : {}),
     });
@@ -212,13 +218,18 @@ export class ChatStore {
     if (!chat || chat.active || !chat.request) return;
     const failed = chat.messages.at(-1)?.error;
     if (!failed) return;
-    const { conversationId: _previous, ...request } = chat.request;
+    const {
+      conversationId: _previous,
+      presetId,
+      ...request
+    } = chat.request;
     const replay = canReplay(failed.code);
     this.start(dropFailedTurn(chat), {
       ...(replay ? chat.request : request),
       ...(!replay && chat.conversationId
         ? { conversationId: chat.conversationId }
         : {}),
+      ...(!replay && !chat.conversationId && presetId ? { presetId } : {}),
       clientRequestId: replay ? chat.request.clientRequestId : this.makeId(),
     });
   }
@@ -279,6 +290,7 @@ export class ChatStore {
     if (chat.active && !next.active) {
       this.routes.delete(id);
       this.onSettled(next.conversationId, route.isNew);
+      if (next.messages.at(-1)?.status === "done") this.onReply(next);
     }
   }
 

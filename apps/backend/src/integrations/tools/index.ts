@@ -6,6 +6,9 @@ import {
   tripoAccount,
   tripoTools,
 } from "./business";
+import { canvaAccount, canvaTools } from "./canva";
+import { dropboxAccount, dropboxTools } from "./dropbox";
+import { figmaAccount, figmaTools } from "./figma";
 import { githubAccount, githubTools } from "./github";
 import { calendarTools, driveTools, gmailTools, googleAccount } from "./google";
 import { linkedinAccount, linkedinTools } from "./linkedin";
@@ -19,7 +22,9 @@ import { appleMusicTools, spotifyAccount, spotifyTools } from "./music";
 import { binanceTools, bybitTools, stackOverflowTools } from "./public-data";
 import { rawApiTools } from "./raw-api";
 import { renderAccount, renderTools } from "./render";
+import { slackAccount, slackTools } from "./slack";
 import type { IntegrationTool, ToolContext } from "./types";
+import { vercelAccount, vercelTools } from "./vercel";
 import { zoomAccount, zoomTools } from "./zoom";
 
 export * from "./types";
@@ -43,6 +48,11 @@ export const ALL_TOOLS: IntegrationTool[] = [
   ...shopifyTools,
   ...atlasTools,
   ...tripoTools,
+  ...figmaTools,
+  ...canvaTools,
+  ...vercelTools,
+  ...dropboxTools,
+  ...slackTools,
   ...stackOverflowTools,
   ...binanceTools,
   ...bybitTools,
@@ -65,6 +75,11 @@ const ACCOUNTS: Record<string, (ctx: ToolContext) => Promise<Account>> = {
   shopify: shopifyAccount,
   "mongodb-atlas": atlasAccount,
   tripo: tripoAccount,
+  figma: figmaAccount,
+  canva: canvaAccount,
+  vercel: vercelAccount,
+  dropbox: dropboxAccount,
+  slack: slackAccount,
 };
 
 /** Who the linked account is, shown on the plugin settings page. */

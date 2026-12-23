@@ -14,7 +14,10 @@ import {
 } from "react";
 import sprite from "../../../web/public/images/workspace-icons.svg";
 import { canRetry, readFailure } from "./contracts";
+import type { FilterGroup } from "./catalog-filters";
+import { projectColors, projectIcons } from "./project-icons";
 import { usePreferences } from "./preferences-context";
+import { useSignal } from "./signals";
 
 const drawn = {
   changes:
@@ -22,6 +25,10 @@ const drawn = {
   expand: "M11.500 4H16v4.500M16 4l-5 5M8.500 16H4v-4.500M4 16l5-5",
   shrink: "M16 8.500h-4.500V4M11.500 8.500 16 4M4 11.500h4.500V16M8.500 11.500 4 16",
   tree: "M4 5.500h.01M7.500 5.500H16M4 10h.01M7.500 10H16M4 14.500h.01M7.500 14.500H16",
+  filter: "M3.500 6h13M6 10h8M8.500 14h3",
+  unread:
+    "M10 4H5.500A1.500 1.500 0 0 0 4 5.500v9A1.500 1.500 0 0 0 5.500 16h9a1.500 1.500 0 0 0 1.500-1.500V10M17 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+  bell: "M10 3a4.500 4.500 0 0 0-4.500 4.500c0 4-1.500 5-1.500 6h12c0-1-1.500-2-1.500-6A4.500 4.500 0 0 0 10 3M8.300 16.200a1.800 1.800 0 0 0 3.400 0",
   menu: "M3.500 6h13M3.500 10h13M3.500 14h8.500",
   mic: "M10 2.8a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0v-4A2.5 2.5 0 0 0 10 2.8M4.7 9.2a5.3 5.3 0 0 0 10.6 0M10 14.5v2.7",
   send: "M10 16V4.5M5 9.3l5-5 5 5",
@@ -36,6 +43,7 @@ const drawn = {
   arrowDown: "M10 4v11.500M5 10.700l5 5 5-5",
   chat: "M4 4.500h12a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H9.500L6 17.500v-3H4A1.500 1.500 0 0 1 2.500 13V6A1.500 1.500 0 0 1 4 4.500Z",
   terminal: "m4 6 4 4-4 4m6 .5h6",
+  lock: "M6.5 9V6.500a3.500 3.500 0 0 1 7 0V9M5.500 9h9A1.500 1.500 0 0 1 16 10.500v5a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 4 15.500v-5A1.500 1.500 0 0 1 5.500 9Z",
   undo: "M7.500 4.500 4 8l3.500 3.500M4 8h7.500a4 4 0 0 1 0 8H8",
   attach:
     "m15.800 9.300-6 6a3.700 3.700 0 0 1-5.200-5.200l6.300-6.300a2.500 2.500 0 0 1 3.500 3.500l-6.200 6.200a1.200 1.200 0 0 1-1.700-1.700l5.600-5.600",
@@ -51,6 +59,9 @@ const symbols = {
   plus: "plus-lg",
   more: "ellipsis-horizontal",
   pin: "pin",
+  link: "link",
+  grid: "square-grid-2x2",
+  list: "list-bullet",
   archive: "archive",
   trash: "trash",
   pencil: "pencil",
@@ -173,6 +184,7 @@ export type MenuEntry =
       label: string;
       icon?: IconName;
       hint?: string;
+      hotkey?: "P" | "U" | "C" | "S" | "A" | "Backspace";
       checked?: boolean;
       danger?: boolean;
       disabled?: boolean;
@@ -227,6 +239,16 @@ export function Popover({
   }
 
   function move(event: KeyboardEvent<HTMLDivElement>) {
+    if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.repeat) {
+      const item = event.currentTarget.querySelector<HTMLElement>(
+        `[data-hotkey="${event.code.replace("Key", "")}"]:not(:disabled)`,
+      );
+      if (item) {
+        event.preventDefault();
+        item.click();
+        return;
+      }
+    }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const items = [
       ...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -320,6 +342,7 @@ export function MenuItems({
         aria-checked={item.checked}
         className={item.danger ? "gx-item is-danger" : "gx-item"}
         disabled={item.disabled}
+        data-hotkey={item.hotkey}
         onClick={() => {
           close();
           item.onSelect();
@@ -330,6 +353,11 @@ export function MenuItems({
           {item.label}
           {item.hint && <small>{item.hint}</small>}
         </span>
+        {item.hotkey && (
+          <kbd aria-hidden="true">
+            {item.hotkey === "Backspace" ? "⌫" : item.hotkey}
+          </kbd>
+        )}
         {item.checked && <Icon name="check" />}
       </button>
     ),
@@ -545,11 +573,13 @@ export function useFeedback(): Feedback {
 
 export function Page({
   title,
+  glyph,
   lead,
   action,
   children,
 }: {
   title: string;
+  glyph?: ReactNode;
   lead?: string;
   action?: ReactNode;
   children: ReactNode;
@@ -559,7 +589,10 @@ export function Page({
       <div className="gx-page">
         <header className="gx-page-head">
           <div>
-            <h1>{title}</h1>
+            <h1>
+              {glyph}
+              {title}
+            </h1>
             {lead && <p>{lead}</p>}
           </div>
           {action}
@@ -645,6 +678,43 @@ export function Switch({
   );
 }
 
+export function FilterMenu({ groups }: { groups: readonly FilterGroup[] }) {
+  const { t } = usePreferences();
+  const label = t("Filter and sort", "Фильтр и сортировка");
+  return (
+    <Popover
+      className={`gx-icon-button gx-filter${groups.some((group) => group.changed) ? " is-on" : ""}`}
+      label={label}
+      trigger={<Icon name="filter" />}
+    >
+      {(close) =>
+        groups.map((group) => (
+          <div key={group.label} role="group" aria-label={group.label}>
+            <p className="gx-filter-label" aria-hidden="true">
+              {group.label}
+            </p>
+            <MenuItems items={group.options} close={close} />
+          </div>
+        ))
+      }
+    </Popover>
+  );
+}
+
+export function NoMatches({ onReset }: { onReset: () => void }) {
+  const { t } = usePreferences();
+  return (
+    <Empty
+      title={t("Nothing found", "Ничего не найдено")}
+      text={t(
+        "Try another word or filter.",
+        "Попробуйте другое слово или фильтр.",
+      )}
+      action={<Button onClick={onReset}>{t("Reset", "Сбросить")}</Button>}
+    />
+  );
+}
+
 export function Segments<T extends string>({
   label,
   value,
@@ -682,10 +752,13 @@ export function SearchField({
   label: string;
   onChange: (value: string) => void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  useSignal("page-search", () => input.current?.select());
   return (
     <label className="gx-search">
       <Icon name="search" />
       <input
+        ref={input}
         type="search"
         value={value}
         placeholder={label}
@@ -694,5 +767,231 @@ export function SearchField({
         onChange={(event) => onChange(event.target.value)}
       />
     </label>
+  );
+}
+
+export function SearchButton({
+  value,
+  label,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = usePreferences();
+  const input = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const [opened, setOpened] = useState<"click" | "key" | null>(null);
+  const open = opened !== null || value !== "";
+  useSignal("page-search", () => {
+    setOpened("key");
+    input.current?.select();
+  });
+  useEffect(() => {
+    if (opened) input.current?.focus();
+  }, [opened]);
+  const close = () => {
+    onChange("");
+    setOpened(null);
+    requestAnimationFrame(() => button.current?.focus());
+  };
+  if (!open)
+    return (
+      <button
+        ref={button}
+        type="button"
+        className="gx-icon-button gx-filter"
+        aria-label={label}
+        title={`${label} (Ctrl+F)`}
+        onClick={() => setOpened("click")}
+      >
+        <Icon name="search" />
+      </button>
+    );
+  return (
+    <div className="gx-search is-open" data-from={opened ?? undefined}>
+      <Icon name="search" />
+      <input
+        ref={input}
+        type="text"
+        role="searchbox"
+        value={value}
+        placeholder={label}
+        aria-label={label}
+        maxLength={200}
+        onChange={(event) => {
+          setOpened((now) => now ?? "key");
+          onChange(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}
+        onBlur={(event) => {
+          if (!event.target.value) setOpened(null);
+        }}
+      />
+      <button
+        type="button"
+        aria-label={t("Close search", "Закрыть поиск")}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={close}
+      >
+        <Icon name="close" />
+      </button>
+    </div>
+  );
+}
+
+export function ProjectGlyph({
+  icon,
+  color,
+}: {
+  icon: string | null;
+  color: string | null;
+}) {
+  const [, , path] = projectIcons[icon ?? "folder"] ?? projectIcons.folder;
+  return (
+    <svg
+      className="gx-glyph"
+      viewBox="0 0 24 24"
+      data-color={color ?? undefined}
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+export function GlyphPicker({
+  icon,
+  color,
+  onChange,
+}: {
+  icon: string | null;
+  color: string | null;
+  onChange: (value: { icon: string | null; color: string | null }) => void;
+}) {
+  const { t } = usePreferences();
+  const label = t("Icon and color", "Значок и цвет");
+  return (
+    <Popover
+      className="gx-icon-button gx-glyph-button"
+      popupClassName="gx-glyphs"
+      role="dialog"
+      label={label}
+      trigger={<ProjectGlyph icon={icon} color={color} />}
+    >
+      {() => (
+        <>
+          <div role="radiogroup" aria-label={t("Color", "Цвет")}>
+            {projectColors.map((item) => (
+              <button
+                key={item.label[0]}
+                type="button"
+                role="radio"
+                className="gx-swatch"
+                data-item
+                data-color={item.id ?? undefined}
+                aria-checked={item.id === color}
+                aria-label={t(...item.label)}
+                title={t(...item.label)}
+                onClick={() => onChange({ icon, color: item.id })}
+              />
+            ))}
+          </div>
+          <div role="radiogroup" aria-label={t("Icon", "Значок")}>
+            {Object.entries(projectIcons).map(([id, [en, ru]]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                className="gx-icon-button"
+                data-item
+                aria-checked={id === (icon ?? "folder")}
+                aria-label={t(en, ru)}
+                title={t(en, ru)}
+                onClick={() =>
+                  onChange({ icon: id === "folder" ? null : id, color })
+                }
+              >
+                <ProjectGlyph icon={id} color={color} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+export function Card({
+  glyph,
+  title,
+  note,
+  hint,
+  unread = false,
+  pinned,
+  items,
+  onOpen,
+  onPin,
+}: {
+  glyph: ReactNode;
+  title: string;
+  note: string;
+  hint?: string;
+  unread?: boolean;
+  pinned: boolean;
+  items: readonly MenuEntry[];
+  onOpen: () => void;
+  onPin: () => void;
+}) {
+  const { t } = usePreferences();
+  return (
+    <li className="gx-card">
+      <button
+        type="button"
+        className="gx-card-main"
+        title={hint}
+        onClick={onOpen}
+      >
+        <span className="gx-card-glyph">{glyph}</span>
+        <span className="gx-card-text">
+          <strong>
+            <span>{title}</span>
+            {unread && (
+              <i role="img" aria-label={t("Unread", "Не прочитано")} />
+            )}
+          </strong>
+          <small>{note}</small>
+        </span>
+      </button>
+      <span className="gx-card-tools">
+        <Menu
+          className="gx-icon-button"
+          label={t(`Actions: ${title}`, `Действия: ${title}`)}
+          title={t("Actions", "Действия")}
+          trigger={<Icon name="more" />}
+          items={items}
+        />
+        <button
+          type="button"
+          className="gx-icon-button"
+          aria-pressed={pinned}
+          aria-label={
+            pinned
+              ? t(`Unpin ${title}`, `Открепить ${title}`)
+              : t(`Pin ${title}`, `Закрепить ${title}`)
+          }
+          title={pinned ? t("Unpin", "Открепить") : t("Pin", "Закрепить")}
+          onClick={onPin}
+        >
+          <Icon name="pin" />
+        </button>
+      </span>
+    </li>
   );
 }

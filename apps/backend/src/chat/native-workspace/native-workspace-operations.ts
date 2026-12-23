@@ -16,6 +16,14 @@ import { VoiceController } from "../voice/voice.controller";
 import { TranscribeVoiceDto } from "../voice/voice.dto";
 import { WorkspaceController } from "../workspace/workspace.controller";
 import { CANONICAL_NATIVE_ACCOUNT_ORIGIN } from "../../auth/native-desktop/real-native-account.module";
+import {
+  EnableSkillDto,
+  InstallSkillDto,
+  RemoveSkillDto,
+  SkillCatalogDto,
+  SkillDetailDto,
+  SkillsController,
+} from "../skills/skills.controller";
 import type { NativeWorkspaceOperation } from "./native-workspace-routes";
 
 type Input = Record<string, unknown>;
@@ -69,7 +77,14 @@ const projectFields = [
   "name",
   "instructions",
   "files",
+  "icon",
+  "color",
   "pinnedAt",
+  "archivedAt",
+  "unread",
+  "muted",
+  "repository",
+  "createdAt",
   "updatedAt",
 ] as const;
 const libraryFields = [
@@ -99,6 +114,23 @@ const taskInputFields = [
   "status",
 ] as const;
 
+const skillFields = [
+  "id",
+  "name",
+  "description",
+  "instructions",
+  "model",
+  "version",
+  "isPublic",
+] as const;
+const connectionFields = [
+  "id",
+  "pluginId",
+  "name",
+  "endpoint",
+  "hasCredentials",
+] as const;
+
 export async function validated<T extends object>(
   type: ClassConstructor<T>,
   input: Input,
@@ -122,6 +154,7 @@ export class NativeWorkspaceOperations {
     private readonly voice: VoiceController,
     private readonly pricing: PricingService,
     private readonly integrations: IntegrationsService,
+    private readonly skills: SkillsController,
   ) {
     this.handlers = {
       "models-list": async () => this.models(),
@@ -186,7 +219,14 @@ export class NativeWorkspaceOperations {
           "instructions",
           "files",
           "removeFileIds",
+          "libraryIds",
+          "icon",
+          "color",
           "pinned",
+          "archived",
+          "unread",
+          "muted",
+          "repository",
         ]);
         const saved =
           id === undefined
@@ -202,7 +242,7 @@ export class NativeWorkspaceOperations {
       "library-list": async (caller, input) => {
         const page = await this.workspace.library(
           caller,
-          pick(input, ["search", "tab", "offset"]),
+          pick(input, ["search", "tab", "sort", "offset"]),
         );
         return {
           items: page.items.map((row) => ({
@@ -224,6 +264,19 @@ export class NativeWorkspaceOperations {
           content: content ?? null,
         };
       },
+      "library-create": async (caller, input) => {
+        const row = await this.workspace.createLibrary(
+          caller,
+          pick(input, ["name", "type", "content", "data", "mime_type"]),
+        );
+        return { ...project(row, libraryFields), url: this.webUrl(row.url) };
+      },
+      "pins-list": async (caller, input) => {
+        pick(input, []);
+        return this.workspace.pins(caller);
+      },
+      "pins-save": async (caller, input) =>
+        this.workspace.updatePin(caller, pick(input, ["kind", "id", "pinned"])),
       "library-update": async (caller, input) => {
         const { id, ...body } = pick(input, ["id", "name", "isFavorite"]);
         const row = await this.workspace.updateLibrary(
@@ -270,6 +323,87 @@ export class NativeWorkspaceOperations {
         await this.integrations.disconnect(caller.user.id, this.plugin(input));
         return { success: true };
       },
+      "plugins-token": async (caller, input) => {
+        const { id, fields } = pick(input, ["id", "fields"]);
+        await this.integrations.connectToken(
+          caller.user.id,
+          this.plugin({ id }),
+          { fields: this.object(fields) },
+        );
+        return { success: true };
+      },
+      "plugins-settings": async (caller, input) => {
+        const { id, policy } = pick(input, ["id", "policy"]);
+        return this.integrations.updateSettings(
+          caller.user.id,
+          this.plugin({ id }),
+          { policy },
+        );
+      },
+      "connections-list": async (caller, input) => {
+        pick(input, []);
+        const { connections } = await this.workspace.plugins(caller);
+        return {
+          items: connections.map((row) => project(row, connectionFields)),
+        };
+      },
+      "connections-save": async (caller, input) => {
+        const { id, ...body } = pick(input, [
+          "id",
+          "name",
+          "endpoint",
+          "apiKey",
+        ]);
+        const saved =
+          id === undefined
+            ? await this.workspace.createConnection(caller, body)
+            : await this.workspace.updateConnection(
+                caller,
+                identifier(id),
+                body,
+              );
+        return project(saved, connectionFields);
+      },
+      "connections-delete": async (caller, input) =>
+        this.workspace.deleteConnection(
+          caller,
+          identifier(pick(input, ["id"]).id),
+        ),
+      "skills-list": async (caller, input) => {
+        pick(input, []);
+        const { items } = await this.workspace.presets(caller);
+        return { items: items.map((row) => project(row, skillFields)) };
+      },
+      "skills-save": async (caller, input) => {
+        const { id, ...body } = pick(input, [
+          "id",
+          "name",
+          "description",
+          "instructions",
+          "model",
+        ]);
+        const saved =
+          id === undefined
+            ? await this.workspace.createPreset(caller, body)
+            : await this.workspace.updatePreset(caller, identifier(id), body);
+        return project(saved, skillFields);
+      },
+      "skills-delete": async (caller, input) =>
+        this.workspace.deletePreset(caller, identifier(pick(input, ["id"]).id)),
+      "skills-installed": async (caller, input) => {
+        pick(input, []);
+        return this.skills.installed(caller);
+      },
+      "skills-catalog": async (caller, input) =>
+        this.skills.catalog(caller, await validated(SkillCatalogDto, input)),
+      "skills-detail": async (caller, input) =>
+        this.skills.detail(caller, await validated(SkillDetailDto, input)),
+      "skills-install": async (caller, input) =>
+        this.skills.install(caller, await validated(InstallSkillDto, input)),
+      "skills-enable": async (caller, input) =>
+        this.skills.enable(caller, await validated(EnableSkillDto, input)),
+      "skills-remove": async (caller, input) =>
+        this.skills.remove(caller, await validated(RemoveSkillDto, input)),
       "preferences-get": async (caller, input) => {
         pick(input, []);
         return project(
@@ -334,6 +468,7 @@ export class NativeWorkspaceOperations {
       "clientRequestId",
       "conversationId",
       "projectId",
+      "presetId",
       "files",
       "mode",
       "routePreference",
