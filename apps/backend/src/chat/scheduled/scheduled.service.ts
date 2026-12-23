@@ -17,7 +17,10 @@ import { UsersService } from "../../users/users.service";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { PricingService } from "../pricing.service";
 import { resolveChatRuntime } from "../chat-runtime";
-import { TemporalService } from "../../temporal/temporal.service";
+import {
+  assertTemporalScheduleSupported,
+  TemporalService,
+} from "../../temporal/temporal.service";
 import {
   describeSchedule,
   isTimeZone,
@@ -47,6 +50,7 @@ type TaskData = {
   lastError?: string | null;
   runs?: number;
   runningSince?: string | null;
+  runningLease?: string;
 };
 type Input = Record<string, any>;
 
@@ -54,6 +58,12 @@ const DEFAULT_MODEL = "google/gemini-3.5-flash-lite";
 /** A run that never finished (a restart mid-run) is retried after this. */
 const STALE_RUN_MS = 15 * 60_000;
 const MAX_TASKS = 50;
+
+function changesTiming(input: Input) {
+  return ["repeat", "time", "date", "inMinutes", "timezone"].some(
+    (key) => input[key] !== undefined,
+  );
+}
 
 /** Plain opening of an answer for a reminder bubble: no Markdown, code or cards. */
 export function answerPreview(markdown: string) {
@@ -252,6 +262,8 @@ export class ScheduledService {
       throw new BadRequestException("Unknown time zone");
     const title = this.text(input.title, "title", 80);
     const schedule = this.schedule(input, timezone);
+    // Reject unsupported dates before creating a conversation or task row.
+    if (this.temporal) assertTemporalScheduleSupported(schedule, timezone);
     let conversationId =
       Number(input.conversationId ?? defaults.conversationId) || null;
     if (conversationId) {
@@ -313,8 +325,7 @@ export class ScheduledService {
     return this.serialize(row);
   }
 
-  async update(userId: number, id: number, input: Input) {
-    const row = await this.row(userId, id);
+  private updatePlan(row: WorkspaceRecord, input: Input) {
     const data = { ...(row.data as TaskData) };
     if (input.title !== undefined)
       data.title = this.text(input.title, "title", 80);
@@ -325,9 +336,7 @@ export class ScheduledService {
         throw new BadRequestException("Unknown time zone");
       data.timezone = String(input.timezone);
     }
-    const timing = ["repeat", "time", "date", "inMinutes", "timezone"].some(
-      (key) => input[key] !== undefined,
-    );
+    const timing = changesTiming(input);
     if (timing)
       data.schedule = this.schedule(input, data.timezone, data.schedule);
     if (input.status !== undefined) {
@@ -335,6 +344,10 @@ export class ScheduledService {
         throw new BadRequestException("status must be active or paused");
       data.status = input.status;
     }
+    const changesSchedule = timing || input.status !== undefined;
+    const pauseWithoutRewrite = !timing && input.status === "paused";
+    if (this.temporal && changesSchedule && !pauseWithoutRewrite)
+      assertTemporalScheduleSupported(data.schedule, data.timezone);
     // Editing the time of a finished one-off task brings it back.
     if (timing && data.status === "completed") data.status = "active";
     if (timing || input.status === "active") {
@@ -344,21 +357,67 @@ export class ScheduledService {
       if (!data.nextRunAt && data.status === "active")
         throw new BadRequestException("That time has already passed");
     }
-    row.data = data;
-    const saved = await this.records.save(row);
-    await this.temporal
-      ?.upsertTaskSchedule(
-        saved.id,
-        userId,
-        data.schedule,
-        data.timezone,
-        data.status,
-      )
-      .catch((err: Error) =>
-        this.logger.warn(
-          `Temporal schedule update failed for task ${saved.id}: ${err.message}`,
-        ),
-      );
+    return { data, changesSchedule, pauseWithoutRewrite };
+  }
+
+  private async withLockedTask<T>(
+    userId: number,
+    id: number,
+    mutate: (
+      row: WorkspaceRecord,
+      records: Repository<WorkspaceRecord>,
+    ) => Promise<T>,
+  ): Promise<T | null> {
+    // Row locks on the primary, in the same short transaction that writes the JSON.
+    // Supported by both PostgreSQL and MySQL; no driver-specific JSON operators.
+    return this.records.manager.transaction(
+      "READ COMMITTED",
+      async (manager) => {
+        const records = manager.getRepository(WorkspaceRecord);
+        const row = await records.findOne({
+          where: { id: Number(id), userId, kind: "task" },
+          lock: { mode: "pessimistic_write" },
+        });
+        return row ? mutate(row, records) : null;
+      },
+    );
+  }
+
+  async update(userId: number, id: number, input: Input) {
+    if (this.temporal && input.status === "paused" && !changesTiming(input)) {
+      const initial = await this.row(userId, id);
+      this.updatePlan(initial, input);
+      // Keep emergency pause available without rewriting unsupported calendars.
+      // This network operation must not be performed while holding a DB lock.
+      await this.temporal.pauseTaskSchedule(initial.id);
+    }
+    const edited = await this.withLockedTask(
+      userId,
+      id,
+      async (row, records) => {
+        const plan = this.updatePlan(row, input);
+        // Preserve any running lease claimed after the preliminary read.
+        row.data = plan.data;
+        const saved = await records.save(row);
+        return { ...plan, saved };
+      },
+    );
+    if (!edited) throw new NotFoundException("Task not found");
+    const { saved, data, changesSchedule, pauseWithoutRewrite } = edited;
+    if (changesSchedule && !pauseWithoutRewrite)
+      await this.temporal
+        ?.upsertTaskSchedule(
+          saved.id,
+          userId,
+          data.schedule,
+          data.timezone,
+          data.status,
+        )
+        .catch((err: Error) =>
+          this.logger.warn(
+            `Temporal schedule update failed for task ${saved.id}: ${err.message}`,
+          ),
+        );
     return this.serialize(saved);
   }
 
@@ -377,38 +436,56 @@ export class ScheduledService {
     if (this.temporal) {
       await this.temporal.triggerTaskNow(row.id, userId);
     } else {
-      void this.run(row, false);
+      void this.run(row, false).catch(() =>
+        this.logger.warn(`Task ${row.id} could not be recorded`),
+      );
     }
     return { ...this.serialize(row), running: true };
   }
 
   /** One run: the task's prompt goes through the chat pipeline into its chat. */
-  async run(row: WorkspaceRecord, scheduled: boolean) {
-    const data = row.data as TaskData;
-    const started = new Date();
-    const stale = new Date(started.getTime() - STALE_RUN_MS).toISOString();
-    let claimed = false;
+  async run(
+    row: WorkspaceRecord,
+    scheduled: boolean,
+  ): Promise<"not-admitted" | "recorded" | "recorded-failure" | "unconfirmed"> {
+    const claim = await this.withLockedTask(
+      row.userId,
+      row.id,
+      async (fresh, records) => {
+        const data = fresh.data as TaskData;
+        // A delivery queued before pause can arrive after it. Admit only from
+        // the fresh, locked state, never the controller's earlier snapshot.
+        if (scheduled && data.status !== "active") return null;
+        const started = new Date();
+        if (data.runningSince != null) {
+          const previous =
+            typeof data.runningSince === "string"
+              ? new Date(data.runningSince)
+              : undefined;
+          if (
+            !previous ||
+            !Number.isFinite(previous.getTime()) ||
+            previous.toISOString() !== data.runningSince ||
+            previous.getTime() > started.getTime() - STALE_RUN_MS
+          )
+            return null;
+        }
+        const lease = randomUUID();
+        fresh.data = {
+          ...data,
+          runningSince: started.toISOString(),
+          runningLease: lease,
+        };
+        await records.save(fresh);
+        return { data: { ...data }, started, lease };
+      },
+    );
+    if (!claim) return "not-admitted";
+    const { data, started, lease } = claim;
     let error: string | null = null;
     // The answer's opening words, so a reminder can show what it says.
     let answer = "";
     try {
-      // Atomic cluster-safe claim: only one instance can transition runningSince.
-      const claimResult = await this.records
-        .createQueryBuilder()
-        .update(WorkspaceRecord)
-        .set({
-          data: () =>
-            `JSON_SET(data, '$.runningSince', '${started.toISOString()}')`,
-        })
-        .where("id = :id AND kind = 'task'", { id: row.id })
-        .andWhere(
-          "(JSON_EXTRACT(data, '$.runningSince') IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.runningSince')) = 'null' OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.runningSince')) <= :stale)",
-          { stale },
-        )
-        .execute();
-      if (!claimResult.affected) return;
-      claimed = true;
-
       const cost = this.pricing.getModelConfig(data.model)?.cost ?? 0;
       if (cost > 0 && !(await this.users.deductCredits(row.userId, cost)))
         throw new Error("Not enough credits");
@@ -464,52 +541,65 @@ export class ScheduledService {
       );
       error = failure;
     } catch (caught) {
-      error = (caught as Error).message || "The task failed";
+      error =
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "The task failed";
       this.logger.warn(`Task ${row.id} failed: ${error}`);
-    } finally {
-      if (claimed) {
-        // Re-read: the user may have edited or paused it while it ran.
-        const fresh = await this.records.findOne({ where: { id: row.id } });
-        if (fresh) {
-          const latest = { ...(fresh.data as TaskData) };
-          latest.runningSince = null;
-          latest.lastRunAt = started.toISOString();
-          latest.lastError = error;
-          latest.runs = (latest.runs || 0) + 1;
-          latest.conversationId = data.conversationId;
-          if (scheduled || latest.status === "active") {
-            const next = nextRun(latest.schedule, latest.timezone, new Date());
-            latest.nextRunAt = next?.toISOString() || null;
-            if (!next && latest.status === "active")
-              latest.status = "completed";
-          }
-          fresh.data = latest;
-          await this.records.save(fresh);
-        }
-        const chat =
-          !error && data.conversationId
-            ? await this.conversations
-                .findOne({
-                  where: { id: data.conversationId, userId: row.userId },
-                  select: ["id", "publicId"],
-                })
-                .catch(() => null)
-            : null;
-        void this.notifications
-          ?.notify(row.userId, {
-            category: "scheduled",
-            title: error
-              ? `Scheduled task couldn’t run: ${data.title}`
-              : `Scheduled task finished: ${data.title}`,
-            message: error
-              ? `“${data.title}” stopped with an error: ${error}`
-              : `“${data.title}” has a new result ready for you.`,
-            link: chat?.publicId ? `/c/${chat.publicId}` : "/scheduled",
-            action: error ? "Review task" : "Open result",
-            preview: error ? undefined : answerPreview(answer),
-          })
-          .catch(() => this.logger.warn(`Task ${row.id} notification failed`));
-      }
     }
+
+    const recorded = await this.withLockedTask(
+      row.userId,
+      row.id,
+      async (fresh, records) => {
+        const latest = { ...(fresh.data as TaskData) };
+        // The old execution can finish after a successor reclaimed the stale row.
+        // It may not reset that successor's lease or overwrite its result.
+        if (
+          latest.runningLease !== lease ||
+          latest.runningSince !== started.toISOString()
+        )
+          return false;
+        latest.runningSince = null;
+        delete latest.runningLease;
+        latest.lastRunAt = started.toISOString();
+        latest.lastError = error;
+        latest.runs = (latest.runs || 0) + 1;
+        latest.conversationId = data.conversationId;
+        if (scheduled || latest.status === "active") {
+          const next = nextRun(latest.schedule, latest.timezone, new Date());
+          latest.nextRunAt = next?.toISOString() || null;
+          if (!next && latest.status === "active") latest.status = "completed";
+        }
+        fresh.data = latest;
+        await records.save(fresh);
+        return true;
+      },
+    );
+    if (!recorded) return "unconfirmed";
+    const chat =
+      !error && data.conversationId
+        ? await this.conversations
+            .findOne({
+              where: { id: data.conversationId, userId: row.userId },
+              select: ["id", "publicId"],
+            })
+            .catch(() => null)
+        : null;
+    void this.notifications
+      ?.notify(row.userId, {
+        category: "scheduled",
+        title: error
+          ? `Scheduled task couldn’t run: ${data.title}`
+          : `Scheduled task finished: ${data.title}`,
+        message: error
+          ? `“${data.title}” stopped with an error: ${error}`
+          : `“${data.title}” has a new result ready for you.`,
+        link: chat?.publicId ? `/c/${chat.publicId}` : "/scheduled",
+        action: error ? "Review task" : "Open result",
+        preview: error ? undefined : answerPreview(answer),
+      })
+      .catch(() => this.logger.warn(`Task ${row.id} notification failed`));
+    return error === null ? "recorded" : "recorded-failure";
   }
 }

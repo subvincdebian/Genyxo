@@ -1,7 +1,131 @@
-import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Client, Connection, ScheduleOverlapPolicy } from "@temporalio/client";
-import type { Schedule } from "../chat/scheduled/schedule";
+import {
+  Client,
+  Connection,
+  DAYS_OF_WEEK,
+  MONTHS,
+  ScheduleOverlapPolicy,
+  type CalendarSpec,
+  type ScheduleSpec,
+} from "@temporalio/client";
+import { validSchedule, type Schedule } from "../chat/scheduled/schedule";
+
+/** Temporal calendar fields match dates literally; they do not clip month-end. */
+export function temporalSupportsSchedule(schedule: Schedule): boolean {
+  if (schedule.repeat !== "monthly") return true;
+  const day = Number(/^\d{4}-\d{2}-(\d{2})$/.exec(schedule.date.trim())?.[1]);
+  return Number.isInteger(day) && day >= 1 && day <= 28;
+}
+
+export function assertTemporalScheduleSupported(
+  schedule: Schedule,
+  timezone?: string,
+): void {
+  if (!temporalSupportsSchedule(schedule)) {
+    throw new BadRequestException(
+      "Monthly tasks on days 29–31 are not supported by this scheduler. Choose a day from 1–28.",
+    );
+  }
+  if (timezone !== undefined) taskScheduleSpec(schedule, timezone);
+}
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Resolve the first civil slot exactly; do not advance a gap or pick one side of a fold. */
+function exactCalendarStart(wallMs: number, timeZone: string): Date {
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      calendar: "gregory",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+  } catch {
+    throw new BadRequestException("Unknown time zone");
+  }
+  const wallAt = (ms: number) => {
+    const parts = Object.fromEntries(
+      format.formatToParts(ms).map(({ type, value }) => [type, Number(value)]),
+    );
+    return Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+    );
+  };
+  const matches = new Set<number>();
+  // Probe offsets on both sides of the initial slot and accept exact round trips.
+  // Later occurrences follow Temporal's calendar; this is only the start bound.
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const probe = wallMs + hours * HOUR_MS;
+    const candidate = wallMs - (wallAt(probe) - probe);
+    if (wallAt(candidate) === wallMs) matches.add(candidate);
+  }
+  if (matches.size !== 1) {
+    throw new BadRequestException(
+      "The initial time is missing or ambiguous in this time zone. Choose another time.",
+    );
+  }
+  return new Date([...matches][0]);
+}
+
+function taskScheduleSpec(schedule: Schedule, timezone: string): ScheduleSpec {
+  assertTemporalScheduleSupported(schedule);
+  if (!validSchedule(schedule))
+    throw new BadRequestException("Invalid schedule");
+  const [year, month, dayOfMonth] = schedule.date.trim().split("-").map(Number);
+  const [hour, minute] = schedule.time.trim().split(":").map(Number);
+  if (year < 100) throw new BadRequestException("Invalid schedule year");
+  const wallMs = Date.UTC(year, month - 1, dayOfMonth, hour, minute);
+  const weekday = new Date(wallMs).getUTCDay();
+  let firstWallMs = wallMs;
+  let calendar: CalendarSpec;
+  switch (schedule.repeat) {
+    case "once":
+      calendar = { year, month: MONTHS[month - 1], dayOfMonth, hour, minute };
+      break;
+    case "daily":
+      calendar = { hour, minute };
+      break;
+    case "weekdays":
+      calendar = {
+        dayOfWeek: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+        hour,
+        minute,
+      };
+      if (weekday === 0 || weekday === 6)
+        firstWallMs += (weekday === 0 ? 1 : 2) * DAY_MS;
+      break;
+    case "weekly":
+      calendar = { dayOfWeek: DAYS_OF_WEEK[weekday], hour, minute };
+      break;
+    case "monthly":
+      calendar = { dayOfMonth, hour, minute };
+      break;
+  }
+  return {
+    calendars: [calendar],
+    timezone,
+    startAt: exactCalendarStart(firstWallMs, timezone),
+  };
+}
 
 export interface TemporalAgentRunInput {
   runId: string;
@@ -112,44 +236,6 @@ export class TemporalService implements OnModuleDestroy {
     return `genyxo-task-${taskId}`;
   }
 
-  private toTemporalCalendarSpec(schedule: Schedule) {
-    const [hourStr, minuteStr] = schedule.time.split(":");
-    const hour = Number(hourStr) || 0;
-    const minute = Number(minuteStr) || 0;
-
-    if (schedule.repeat === "once") {
-      const [year, month, dayOfMonth] = schedule.date.split("-").map(Number);
-      return { year, month, dayOfMonth, hour, minute };
-    }
-    if (schedule.repeat === "daily") {
-      return { hour, minute };
-    }
-    if (schedule.repeat === "weekdays") {
-      return {
-        dayOfWeek: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
-        hour,
-        minute,
-      };
-    }
-    if (schedule.repeat === "weekly") {
-      const [y, m, d] = schedule.date.split("-").map(Number);
-      const days = [
-        "SUNDAY",
-        "MONDAY",
-        "TUESDAY",
-        "WEDNESDAY",
-        "THURSDAY",
-        "FRIDAY",
-        "SATURDAY",
-      ];
-      const dow = days[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-      return { dayOfWeek: dow, hour, minute };
-    }
-    // monthly
-    const dayOfMonth = Number(schedule.date.split("-")[2]) || 1;
-    return { dayOfMonth: Math.min(28, Math.max(1, dayOfMonth)), hour, minute };
-  }
-
   async upsertTaskSchedule(
     taskId: number,
     userId: number,
@@ -157,13 +243,9 @@ export class TemporalService implements OnModuleDestroy {
     timezone: string,
     status: "active" | "paused" | "completed",
   ): Promise<void> {
-    const client = await this.getClient();
+    const spec = taskScheduleSpec(schedule, timezone);
     const id = this.scheduleId(taskId);
-    const calendar = this.toTemporalCalendarSpec(schedule);
-    const spec = {
-      calendars: [calendar as any],
-      timezone,
-    };
+    const client = await this.getClient();
 
     try {
       const handle = client.schedule.getHandle(id);
@@ -207,6 +289,12 @@ export class TemporalService implements OnModuleDestroy {
     });
   }
 
+  /** Pause an existing legacy schedule without replacing its calendar spec. */
+  async pauseTaskSchedule(taskId: number): Promise<void> {
+    const client = await this.getClient();
+    await client.schedule.getHandle(this.scheduleId(taskId)).pause();
+  }
+
   async triggerTaskNow(taskId: number, userId: number): Promise<void> {
     const client = await this.getClient();
     await client.workflow.start("ScheduledTaskWorkflow", {
@@ -218,6 +306,7 @@ export class TemporalService implements OnModuleDestroy {
           userId,
           scheduleId: this.scheduleId(taskId),
           triggeredAt: new Date().toISOString(),
+          triggerMode: "manual",
         },
       ],
     });

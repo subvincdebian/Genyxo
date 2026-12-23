@@ -114,6 +114,7 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		}
 		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 		var ev struct {
+			Error      *json.RawMessage `json:"error"`
 			Candidates []struct {
 				Content struct {
 					Parts []struct {
@@ -130,7 +131,10 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 			} `json:"usageMetadata"`
 		}
 		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			continue
+			return usage, finishReason, fmt.Errorf("invalid gemini stream event")
+		}
+		if ev.Error != nil {
+			return usage, finishReason, fmt.Errorf("upstream stream failed")
 		}
 		if ev.UsageMetadata != nil {
 			usage.InputTokens = ev.UsageMetadata.PromptTokenCount
@@ -164,7 +168,7 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		usage.OutputTokens = tokens.EstimateTextTokens(outputBuf.String())
 	}
 	if finishReason == "" {
-		finishReason = "stop"
+		return usage, "", io.ErrUnexpectedEOF
 	}
 	return usage, finishReason, nil
 }

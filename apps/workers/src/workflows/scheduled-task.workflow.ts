@@ -1,9 +1,6 @@
 import { proxyActivities } from "@temporalio/workflow";
 import type * as scheduledActivities from "../activities/scheduled.activities";
-import type {
-  ScheduledTaskInput,
-  ScheduledTaskOutput,
-} from "../shared/types";
+import type { ScheduledTaskInput, ScheduledTaskOutput } from "../shared/types";
 
 const activities = proxyActivities<typeof scheduledActivities>({
   startToCloseTimeout: "5 minutes",
@@ -26,6 +23,10 @@ export async function ScheduledTaskWorkflow(
     userId: input.userId,
     scheduleId: input.scheduleId,
     triggeredAt: input.triggeredAt || new Date().toISOString(),
+    // Preserve the exact historical activity input for existing workflow histories.
+    ...(input.triggerMode === "manual"
+      ? { triggerMode: input.triggerMode }
+      : {}),
   });
   return result;
 }

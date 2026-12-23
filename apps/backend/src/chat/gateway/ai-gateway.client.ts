@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { readGatewayEvents } from "./connect-events";
 import { ConfigService } from "@nestjs/config";
 
 export interface GatewayChatMessage {
@@ -40,6 +41,8 @@ export interface GatewayCompleteResponse {
 export interface GatewayStreamRequest extends GatewayCompleteRequest {
   stream_id?: string;
   last_event_id?: string;
+  /** For non-resumable Account calls only. The new producer belongs to this RPC. */
+  cancel_on_disconnect?: boolean;
 }
 
 export interface GatewayStreamEvent {
@@ -64,7 +67,6 @@ export interface GatewayStreamEvent {
  */
 @Injectable()
 export class AiGatewayClient {
-  private readonly logger = new Logger(AiGatewayClient.name);
   private readonly baseUrl: string;
   private readonly internalToken: string;
 
@@ -129,43 +131,18 @@ export class AiGatewayClient {
       },
     );
     if (!res.ok || !res.body) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`ai-gateway StreamChat failed (${res.status}): ${text}`);
+      await res.body?.cancel();
+      throw new Error(`ai-gateway StreamChat failed (${res.status})`);
     }
 
-    const reader = res.body.getReader();
-    let buf = Buffer.alloc(0);
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf = Buffer.concat([buf, Buffer.from(value)]);
-
-        while (buf.length >= 5) {
-          const flags = buf[0];
-          const frameLen = buf.readUInt32BE(1);
-          if (buf.length < 5 + frameLen) break;
-
-          const frameBody = buf.subarray(5, 5 + frameLen).toString("utf8");
-          buf = buf.subarray(5 + frameLen);
-
-          // flags & 0x02 indicates ConnectRPC EndStreamResponse
-          if ((flags & 0x02) !== 0) {
-            return;
-          }
-          try {
-            yield JSON.parse(frameBody) as GatewayStreamEvent;
-          } catch (err) {
-            this.logger.warn(
-              `Failed to parse ConnectRPC frame: ${String(err)}`,
-            );
-          }
-        }
-      }
-    } finally {
-      reader.releaseLock();
+    if (
+      res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+      "application/connect+json"
+    ) {
+      await res.body.cancel();
+      throw new Error("ai-gateway stream protocol error");
     }
+    yield* readGatewayEvents(res.body.getReader());
   }
 
   async cancelStream(streamId: string): Promise<boolean> {

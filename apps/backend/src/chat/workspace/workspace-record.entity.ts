@@ -16,6 +16,7 @@ export type WorkspaceKind =
   | "connection"
   | "preferences"
   | "request"
+  | "scheduled-run"
   | "task"
   | "share";
 

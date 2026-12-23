@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Headers,
   HttpException,
   HttpStatus,
   Logger,
@@ -15,6 +16,7 @@ import { MediaService } from "../chat/media/media.service";
 import { KnowledgeService } from "../chat/knowledge/knowledge.service";
 import { UsersService } from "../users/users.service";
 import { WorkerTokenGuard } from "./worker-token.guard";
+import { executeScheduledWorkerDelivery } from "./scheduled-worker-execution";
 import { AgentOrchestrationService } from "./agent-orchestration.service";
 import type {
   ComputerUseAction,
@@ -37,25 +39,16 @@ export class InternalWorkersController {
   ) {}
 
   @Post("scheduled/execute")
-  async executeScheduledTask(
-    @Body() body: { taskId: number; userId: number; scheduleId: string },
+  executeScheduledTask(
+    @Body() body: unknown,
+    @Headers("x-idempotency-key") idempotencyKey: unknown,
   ) {
-    const row = await this.records.findOne({
-      where: {
-        id: Number(body.taskId),
-        userId: Number(body.userId),
-        kind: "task",
-      },
-    });
-    if (!row) {
-      return {
-        taskId: body.taskId,
-        status: "skipped",
-        error: "Task not found",
-      };
-    }
-    await this.scheduled.run(row, true);
-    return { taskId: body.taskId, status: "completed" };
+    return executeScheduledWorkerDelivery(
+      this.records,
+      this.scheduled,
+      body,
+      idempotencyKey,
+    );
   }
 
   @Post("media/reserve")
