@@ -10,7 +10,13 @@ import { ThrottlerStorageRedisService } from "./common/throttler-redis.storage";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 
 import { AuthModule } from "./auth/auth.module";
+import { NativeProductModelsModule } from "./chat/native-reconciliation/native-product-models.module";
+import { NativePersonalHistoryAppModule } from "./chat/native-reconciliation/native-personal-history-app.module";
+import { RealNativeAccountModule } from "./auth/native-desktop/real-native-account.module";
 import { UsersModule } from "./users/users.module";
+import { NativeAccountProfileModule } from "./profile/native-account-profile.module";
+import { NativeWorkspaceModule } from "./chat/native-workspace/native-workspace.module";
+import { NativeDisplayNameModule } from "./profile/native-display-name.module";
 import { ProfileModule } from "./profile/profile.module";
 import { ChatModule } from "./chat/chat.module";
 import { PaymentModule } from "./payment/payment.module";
@@ -34,6 +40,19 @@ import { TenantContextInterceptor } from "./organizations/tenant-context.interce
 import { EnterpriseAuthModule } from "./enterprise-auth/enterprise-auth.module";
 import { ComplianceModule } from "./compliance/compliance.module";
 import { TemporalModule } from "./temporal/temporal.module";
+
+// Keep one issuer, and read opt-in settings only after ConfigModule.forRoot
+// has run in the imports list. Optional routes do not mint credentials.
+function nativeAccountModules() {
+  const nativeAccount = RealNativeAccountModule.registerFromApp();
+  return [
+    NativePersonalHistoryAppModule.forAccount(nativeAccount, process.env),
+    NativeProductModelsModule.forAccount(nativeAccount, process.env),
+    NativeAccountProfileModule.forAccount(nativeAccount, process.env),
+    NativeDisplayNameModule.forAccount(nativeAccount, process.env),
+    NativeWorkspaceModule.forAccount(nativeAccount, process.env),
+  ];
+}
 
 @Module({
   imports: [
@@ -275,6 +294,7 @@ import { TemporalModule } from "./temporal/temporal.module";
     }),
     RedisCacheModule,
     AuthModule,
+    ...nativeAccountModules(),
     UsersModule,
     ProfileModule,
     ChatModule,

@@ -3229,6 +3229,9 @@ export class ChatService {
     if (this.aiGateway?.isEnabled()) {
       for await (const ev of this.aiGateway.streamChat(
         {
+          // This Account helper never resumes the internal generation. An
+          // explicit stop/timeout must reach the producer, not just its reader.
+          cancel_on_disconnect: true,
           model,
           system_prompt: system,
           messages: [{ role: "user", content: prompt }],
