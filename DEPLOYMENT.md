@@ -185,8 +185,10 @@ web и Nginx. HIGH/CRITICAL останавливают deployment; находк�
 сканирования коммита основной ветки и пропускает устаревшие коммиты. Production
 job использует GitHub environment `production`, секрет `KUBECONFIG`
 (base64 kubeconfig), уже подготовленный `genyxo-secrets`, production values
-и одинаковый commit SHA для backend и migration Job. Отсутствие credentials
-является ошибкой. Настройте environment protection и registry pull access
+и одинаковый commit SHA для backend и migration Job. Пока секрет
+`KUBECONFIG` не задан, deployment пропускается с предупреждением, а job
+остаётся успешной: зелёный статус без кластера не означает rollout. Неверный
+секрет или ошибка Helm останавливают job. Настройте environment protection и registry pull access
 в самом GitHub/кластере; файлы репозитория не создают эти настройки.
 
 CI владеет production rollout по умолчанию. Production Argo Application

@@ -64,7 +64,10 @@ jobs:
           KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
         run: |
           set -euo pipefail
-          test -n "$KUBECONFIG_DATA" || { echo 'Configure the KUBECONFIG production secret'; exit 1; }
+          if [[ -z "$KUBECONFIG_DATA" ]]; then
+            echo '::warning::Deployment skipped: the KUBECONFIG production secret is not set'
+            exit 0
+          fi
           umask 077
           KUBECONFIG="$(mktemp)"
           export KUBECONFIG
