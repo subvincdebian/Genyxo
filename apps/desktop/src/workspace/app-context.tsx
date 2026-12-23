@@ -1,0 +1,401 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { AccountProfile } from "../native-workspace/account-data";
+import { api } from "./api";
+import { ChatStore } from "./chat-store";
+import type { Chat } from "./chat-state";
+import type { Conversation, Models, Project } from "./contracts";
+import { usePreferences } from "./preferences-context";
+import { useFeedback } from "./ui";
+
+export type View =
+  | Readonly<{ page: "chat"; key: string }>
+  | Readonly<{ page: "project"; id: number }>
+  | Readonly<{
+      page: "projects" | "library" | "scheduled" | "plugins";
+    }>
+  | Readonly<{ page: "code"; task?: string }>;
+export type SettingsTab =
+  | "general"
+  | "personalization"
+  | "account"
+  | "usage"
+  | "about";
+
+export const chats = new ChatStore(api);
+const modelKey = "genyxo.desktop.model.v1";
+
+type Workspace = Readonly<{
+  chats: ChatStore;
+  view: View;
+  navigate: (view: View) => void;
+  back: (() => void) | null;
+  forward: (() => void) | null;
+  newChat: (projectId?: number | null) => void;
+  openConversation: (
+    conversation: Pick<Conversation, "id" | "title" | "projectId">,
+  ) => void;
+  conversations: readonly Conversation[] | null;
+  conversationsFailed: boolean;
+  hasMoreConversations: boolean;
+  loadMoreConversations: () => Promise<void>;
+  refreshConversations: () => Promise<void>;
+  changeConversation: (
+    id: number,
+    patch: Partial<
+      Pick<Conversation, "title" | "pinned" | "archived" | "projectId">
+    >,
+  ) => Promise<void>;
+  deleteConversation: (conversation: Pick<Conversation, "id" | "title">) => void;
+  projects: readonly Project[] | null;
+  refreshProjects: () => Promise<void>;
+  models: Models | null;
+  model: string;
+  setModel: (id: string) => void;
+  profile: AccountProfile | null;
+  refreshProfile: () => Promise<void>;
+  credits: number | null;
+  settings: SettingsTab | null;
+  openSettings: (tab: SettingsTab | null) => void;
+  signOut: () => Promise<void>;
+}>;
+const WorkspaceContext = createContext<Workspace | null>(null);
+
+const byActivity = (left: Conversation, right: Conversation) =>
+  Number(right.pinned) - Number(left.pinned) ||
+  right.lastActivityAt.localeCompare(left.lastActivityAt);
+
+export function WorkspaceProvider({
+  children,
+  onSignedOut,
+}: {
+  children: ReactNode;
+  onSignedOut: () => void;
+}) {
+  const { t, explain } = usePreferences();
+  const { notify, confirm } = useFeedback();
+  const [history, setHistory] = useState<{
+    views: readonly View[];
+    index: number;
+  }>(() => ({
+    views: [
+      isTauri() && getCurrentWindow().label === "code-window"
+        ? { page: "code" }
+        : { page: "chat", key: chats.create() },
+    ],
+    index: 0,
+  }));
+  const [conversations, setConversations] = useState<
+    readonly Conversation[] | null
+  >(null);
+  const [conversationsFailed, setConversationsFailed] = useState(false);
+  const [hasMoreConversations, setHasMore] = useState(false);
+  const [projects, setProjects] = useState<readonly Project[] | null>(null);
+  const [models, setModels] = useState<Models | null>(null);
+  const [model, chooseModel] = useState(
+    () => localStorage.getItem(modelKey) ?? "auto",
+  );
+  const [profile, setProfile] = useState<AccountProfile | null>(null);
+  const [credits, setCredits] = useState<number | null>(null);
+  const [settings, openSettings] = useState<SettingsTab | null>(null);
+  const loaded = useRef(0);
+  const shareChange = useRef<() => void>(() => {});
+
+  const navigate = useCallback((view: View) => {
+    setHistory((current) => {
+      const now = current.views[current.index];
+      if (JSON.stringify(now) === JSON.stringify(view)) return current;
+      const views = [...current.views.slice(0, current.index + 1), view].slice(
+        -50,
+      );
+      return { views, index: views.length - 1 };
+    });
+  }, []);
+
+  const refreshConversations = useCallback(async (nameId?: number | null) => {
+    try {
+      const page = await api.conversations({});
+      if (nameId) {
+        const chat = chats.find(nameId);
+        const title = chat && chats.get(chat)?.title;
+        if (title && page.items.some((item) => item.id === nameId && !item.title))
+          void api.updateConversation(nameId, { title }).catch(() => {});
+      }
+      loaded.current = page.items.length;
+      setConversations(page.items);
+      setHasMore(page.hasMore);
+      setConversationsFailed(false);
+      for (const item of page.items)
+        if (item.title) chats.rename(item.id, { title: item.title });
+    } catch {
+      setConversationsFailed(true);
+    }
+  }, []);
+
+  const loadMoreConversations = useCallback(async () => {
+    const page = await api.conversations({ offset: loaded.current });
+    loaded.current += page.items.length;
+    setHasMore(page.hasMore);
+    setConversations((current) => {
+      const known = new Set(current?.map((item) => item.id));
+      return [
+        ...(current ?? []),
+        ...page.items.filter((item) => !known.has(item.id)),
+      ];
+    });
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    setProjects((await api.projects()).items);
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    setProfile(await api.profile());
+  }, []);
+
+  useEffect(() => {
+    const titleTimers = new Set<ReturnType<typeof setTimeout>>();
+    let dispose: (() => void) | undefined;
+    let disposed = false;
+    chats.onBalance = setCredits;
+    chats.onSettled = (id, isNew) => {
+      void refreshConversations();
+      shareChange.current();
+      if (!isNew) return;
+      const timer = setTimeout(() => {
+        titleTimers.delete(timer);
+        void refreshConversations(id);
+      }, 8_000);
+      titleTimers.add(timer);
+    };
+    void api.listen(chats.receive).then((stop) => {
+      if (disposed) stop();
+      else dispose = stop;
+    });
+    void refreshConversations();
+    void refreshProjects().catch(() => setProjects([]));
+    void refreshProfile().catch(() => {});
+    void api.models().then(setModels, () => {});
+    void api
+      .usage(7)
+      .then((usage) => usage && setCredits(usage.creditsBalance))
+      .catch(() => {});
+    const online = () => void refreshConversations();
+    const windows = new BroadcastChannel("genyxo.desktop.conversations");
+    windows.onmessage = online;
+    shareChange.current = () => windows.postMessage(null);
+    window.addEventListener("online", online);
+    return () => {
+      disposed = true;
+      dispose?.();
+      titleTimers.forEach(clearTimeout);
+      window.removeEventListener("online", online);
+      windows.close();
+      shareChange.current = () => {};
+    };
+  }, [refreshConversations, refreshProfile, refreshProjects]);
+
+  const newChat = useCallback(
+    (projectId: number | null = null) =>
+      navigate({ page: "chat", key: chats.create(projectId) }),
+    [navigate],
+  );
+  const openConversation = useCallback<Workspace["openConversation"]>(
+    (conversation) =>
+      navigate({ page: "chat", key: chats.open(conversation) }),
+    [navigate],
+  );
+
+  const changeConversation = useCallback<Workspace["changeConversation"]>(
+    async (id, patch) => {
+      let before: Conversation | undefined;
+      setConversations((current) => {
+        before = current?.find((item) => item.id === id) ?? before;
+        return (
+          current
+            ?.map((item) => (item.id === id ? { ...item, ...patch } : item))
+            .filter((item) => !item.archived)
+            .sort(byActivity) ?? null
+        );
+      });
+      const { title, projectId } = patch;
+      if (title !== undefined) chats.rename(id, { title });
+      if (projectId !== undefined) chats.rename(id, { projectId });
+      try {
+        await api.updateConversation(id, patch);
+        shareChange.current();
+        if (patch.archived === false) await refreshConversations();
+      } catch (error) {
+        const old = before;
+        if (old) {
+          setConversations((current) =>
+            [...(current ?? []).filter((item) => item.id !== id), old].sort(
+              byActivity,
+            ),
+          );
+          chats.rename(id, { title: old.title, projectId: old.projectId });
+        }
+        notify(explain(error), { tone: "error" });
+        return;
+      }
+      if (patch.archived)
+        notify(t("Chat archived", "Чат в архиве"), {
+          action: {
+            label: t("Undo", "Отменить"),
+            run: () => void changeConversation(id, { archived: false }),
+          },
+        });
+    },
+    [explain, notify, refreshConversations, t],
+  );
+
+  const deleteConversation = useCallback<Workspace["deleteConversation"]>(
+    (conversation) => {
+      const open = chats.find(conversation.id);
+      const name =
+        conversation.title ||
+        (open && chats.get(open)?.title) ||
+        t("New chat", "Новый чат");
+      confirm({
+        title: t("Delete chat?", "Удалить чат?"),
+        text: t(
+          `“${name}” will be deleted permanently.`,
+          `«${name}» удалится без возможности восстановления.`,
+        ),
+        action: t("Delete", "Удалить"),
+        onConfirm: () => {
+          void api.deleteConversation(conversation.id).then(
+            () => {
+              shareChange.current();
+              setConversations(
+                (current) =>
+                  current?.filter((item) => item.id !== conversation.id) ??
+                  null,
+              );
+              const opened = chats.find(conversation.id);
+              if (!opened) return;
+              chats.remove(conversation.id);
+              setHistory((current) => {
+                const now = current.views[current.index];
+                const views = current.views.filter(
+                  (view) => view.page !== "chat" || view.key !== opened,
+                );
+                if (now.page === "chat" && now.key === opened)
+                  return {
+                    views: [...views, { page: "chat", key: chats.create() }],
+                    index: views.length,
+                  };
+                return { views, index: views.indexOf(now) };
+              });
+            },
+            (error: unknown) => notify(explain(error), { tone: "error" }),
+          );
+        },
+      });
+    },
+    [confirm, explain, notify, t],
+  );
+
+  const signOut = useCallback(async () => {
+    await api.account("logout");
+    onSignedOut();
+  }, [onSignedOut]);
+
+  const setModel = useCallback((id: string) => {
+    chooseModel(id);
+    localStorage.setItem(modelKey, id);
+  }, []);
+
+  const current =
+    models && model !== models.auto && !models.items.some((m) => m.id === model)
+      ? models.auto
+      : model;
+  const value = useMemo<Workspace>(
+    () => ({
+      chats,
+      view: history.views[history.index],
+      navigate,
+      back:
+        history.index > 0
+          ? () => setHistory((now) => ({ ...now, index: now.index - 1 }))
+          : null,
+      forward:
+        history.index < history.views.length - 1
+          ? () => setHistory((now) => ({ ...now, index: now.index + 1 }))
+          : null,
+      newChat,
+      openConversation,
+      conversations,
+      conversationsFailed,
+      hasMoreConversations,
+      loadMoreConversations,
+      refreshConversations,
+      changeConversation,
+      deleteConversation,
+      projects,
+      refreshProjects,
+      models,
+      model: current,
+      setModel,
+      profile,
+      refreshProfile,
+      credits,
+      settings,
+      openSettings,
+      signOut,
+    }),
+    [
+      changeConversation,
+      conversations,
+      conversationsFailed,
+      credits,
+      current,
+      deleteConversation,
+      hasMoreConversations,
+      history,
+      loadMoreConversations,
+      models,
+      navigate,
+      newChat,
+      openConversation,
+      profile,
+      projects,
+      refreshConversations,
+      refreshProfile,
+      refreshProjects,
+      setModel,
+      settings,
+      signOut,
+    ],
+  );
+  return (
+    <WorkspaceContext.Provider value={value}>
+      {children}
+    </WorkspaceContext.Provider>
+  );
+}
+
+export function useWorkspace(): Workspace {
+  const value = useContext(WorkspaceContext);
+  if (!value) throw new Error("WorkspaceProvider is missing");
+  return value;
+}
+
+export function useChat(key: string): Chat | undefined {
+  return useSyncExternalStore(chats.subscribe, () => chats.get(key));
+}
+
+export function useRunning(): ReadonlySet<number> {
+  return useSyncExternalStore(chats.subscribe, chats.runningConversations);
+}
