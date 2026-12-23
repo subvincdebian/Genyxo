@@ -1,0 +1,8 @@
+{
+  "identifier": "windows-manual-terminal",
+  "description": "Request the fixed standalone Windows Command Prompt with a native confirmation. No shell input, output, arguments or environment access.",
+  "windows": ["main", "code-window"],
+  "local": true,
+  "platforms": ["windows"],
+  "permissions": ["allow-desktop-menu-open-terminal"]
+}

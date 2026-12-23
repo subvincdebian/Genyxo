@@ -1,0 +1,40 @@
+//! Native Account browser handoff only. Never exposed as a renderer command.
+pub(crate) fn open_system_browser(url: &str) -> Result<(), &'static str> {
+    #[cfg(windows)]
+    {
+        use windows::{
+            Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+            core::{PCWSTR, w},
+        };
+        let path: Vec<u16> = url.encode_utf16().chain([0]).collect();
+        // Win32 receives the exact URL as a parameter, never interpreter text.
+        let result = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                PCWSTR(path.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if result.0 as isize <= 32 {
+            Err("Browser unavailable")
+        } else {
+            Ok(())
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("/usr/bin/open")
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|_| "Browser unavailable")
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = url;
+        Err("Browser unavailable")
+    }
+}

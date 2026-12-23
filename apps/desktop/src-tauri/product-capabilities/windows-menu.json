@@ -1,0 +1,8 @@
+{
+  "identifier": "windows-menu",
+  "description": "Two fixed bundled Windows surfaces: bounded native window commands and user-chosen folder-name preview. No arbitrary paths or Account access.",
+  "windows": ["main", "code-window"],
+  "local": true,
+  "platforms": ["windows"],
+  "permissions": ["allow-desktop-menu-window", "allow-desktop-menu-pick-folder"]
+}
