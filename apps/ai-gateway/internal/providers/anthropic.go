@@ -122,6 +122,7 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 	var (
 		usage        Usage
 		finishReason string
+		complete     bool
 		outputBuf    strings.Builder
 	)
 
@@ -152,10 +153,14 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 			} `json:"usage"`
 		}
 		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			continue
+			return usage, finishReason, fmt.Errorf("invalid anthropic stream event")
 		}
 
 		switch ev.Type {
+		case "error":
+			return usage, finishReason, fmt.Errorf("upstream stream failed")
+		case "message_stop":
+			complete = true
 		case "message_start":
 			if ev.Message != nil {
 				usage.InputTokens = ev.Message.Usage.InputTokens
@@ -184,6 +189,9 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 	}
 	if err := scanner.Err(); err != nil {
 		return usage, finishReason, err
+	}
+	if !complete {
+		return usage, finishReason, io.ErrUnexpectedEOF
 	}
 	if usage.OutputTokens == 0 && outputBuf.Len() > 0 {
 		usage.OutputTokens = tokens.EstimateTextTokens(outputBuf.String())

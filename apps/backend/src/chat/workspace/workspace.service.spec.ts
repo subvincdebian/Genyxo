@@ -1,5 +1,8 @@
 import { ConfigService } from "@nestjs/config";
-import { NotFoundException } from "@nestjs/common";
+import { ConflictException, NotFoundException } from "@nestjs/common";
+import { QueryFailedError } from "typeorm";
+import { ChatController } from "../chat.controller";
+import { ModelType } from "../pricing.service";
 import { WorkspaceService } from "./workspace.service";
 
 // Persistence is an injected boundary; the fake retains actual mutations so
@@ -8,8 +11,32 @@ function repository(initial: any[] = []) {
   const rows = initial;
   const matches = (row: any, where: any) =>
     Object.entries(where).every(([key, value]) => row[key] === value);
+  const primaryRead = jest.fn(
+    async ({ where }: any) => rows.find((row) => matches(row, where)) || null,
+  );
+  const release = jest.fn(async () => undefined);
+  let duplicate = () =>
+    Object.assign(new Error("duplicate"), {
+      code: "ER_DUP_ENTRY",
+      sqlMessage:
+        "Duplicate entry 'fixture' for key 'chat_workspace_records.UQ_workspace_owner_key'",
+    }) as Error;
   return {
     rows,
+    primaryRead,
+    release,
+    manager: {
+      connection: {
+        createQueryRunner: jest.fn(() => ({
+          manager: { getRepository: () => ({ findOne: primaryRead }) },
+          connect: async () => undefined,
+          release,
+        })),
+      },
+    },
+    setDuplicateFactory: (factory: () => Error) => {
+      duplicate = factory;
+    },
     create: (data: any) => ({ ...data }),
     findOne: async ({ where }: any) =>
       rows.find((row) => matches(row, where)) || null,
@@ -34,7 +61,7 @@ function repository(initial: any[] = []) {
             old.recordKey === row.recordKey,
         )
       )
-        throw Object.assign(new Error("duplicate"), { code: "ER_DUP_ENTRY" });
+        throw duplicate();
       row.id = rows.length + 1;
       rows.push(row);
       return { identifiers: [{ id: row.id }] };
@@ -304,6 +331,165 @@ describe("Workspace ownership and shared context", () => {
       1,
     );
   });
+  it("recovers a PostgreSQL named owner-key collision on the primary before debit or generation", async () => {
+    records.setDuplicateFactory(
+      () =>
+        new QueryFailedError(
+          "INSERT",
+          [],
+          Object.assign(new Error("duplicate key"), {
+            code: "23505",
+            constraint: "UQ_workspace_owner_key",
+            table: "chat_workspace_records",
+          }),
+        ),
+    );
+    const startGeneration = jest.fn(async () => undefined);
+    const debit = jest.fn(async () => true);
+    const controller = new ChatController(
+      { processStreamingMessage: startGeneration } as any,
+      { deductCredits: debit } as any,
+      {} as any,
+      { getModelConfig: () => ({ cost: 1, type: ModelType.TEXT }) } as any,
+      new ConfigService(),
+      service,
+    );
+    const makeReply = () => ({
+      raw: { setHeader: jest.fn(), write: jest.fn(), end: jest.fn() },
+    });
+    const input = {
+      clientRequestId: "pg-duplicate-01",
+      message: "synthetic",
+      model: "fixture",
+    };
+    const owner = { user: { id: 1 } };
+    await controller.streamMessage(input, owner, makeReply() as any);
+    const replicaRead = jest.spyOn(records, "findOne").mockResolvedValue(null);
+    await expect(
+      controller.streamMessage(input, owner, makeReply() as any),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(replicaRead).not.toHaveBeenCalled();
+    expect(records.primaryRead).toHaveBeenCalledWith({
+      where: {
+        userId: 1,
+        kind: "request",
+        recordKey: input.clientRequestId,
+      },
+    });
+    expect(records.manager.connection.createQueryRunner).toHaveBeenCalledWith(
+      "master",
+    );
+
+    replicaRead.mockRestore();
+    await service.completeRequest(1, input.clientRequestId, {
+      botReply: "inert answer",
+      conversationId: 4,
+      messageId: 8,
+      creditsLeft: 12,
+    });
+    const replay = makeReply();
+    await controller.streamMessage(input, owner, replay as any);
+    expect(replay.raw.write.mock.calls.join(" ")).toContain(
+      '"token":"inert answer"',
+    );
+    expect(replay.raw.end).toHaveBeenCalledTimes(1);
+    expect(debit).toHaveBeenCalledTimes(1);
+    expect(startGeneration).toHaveBeenCalledTimes(1);
+    expect(records.release).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    {
+      code: "23505",
+      table: "chat_workspace_records",
+      constraint: "PK_workspace",
+    },
+    {
+      code: "23505",
+      table: "other_table",
+      constraint: "UQ_workspace_owner_key",
+    },
+    {
+      code: "ER_DUP_ENTRY",
+      sqlMessage: "Duplicate entry '1' for key 'PRIMARY'",
+    },
+    {
+      code: "23503",
+      table: "chat_workspace_records",
+      constraint: "UQ_workspace_owner_key",
+    },
+  ])(
+    "does not swallow unrelated driver constraint errors %j",
+    async (fields) => {
+      const fault = new QueryFailedError(
+        "INSERT",
+        [],
+        Object.assign(new Error("synthetic"), fields),
+      );
+      jest.spyOn(records, "insert").mockRejectedValueOnce(fault);
+      await expect(
+        service.claimRequest(1, "not-owner-index", { message: "fixture" }),
+      ).rejects.toBe(fault);
+      expect(
+        records.manager.connection.createQueryRunner,
+      ).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not replay if the matching owner slot vanished from the primary", async () => {
+    const fault = new QueryFailedError(
+      "INSERT",
+      [],
+      Object.assign(new Error("synthetic"), {
+        code: "23505",
+        constraint: "UQ_workspace_owner_key",
+        table: "chat_workspace_records",
+      }),
+    );
+    jest.spyOn(records, "insert").mockRejectedValueOnce(fault);
+    await expect(
+      service.claimRequest(1, "missing-primary", { message: "fixture" }),
+    ).rejects.toBe(fault);
+    expect(records.primaryRead).toHaveBeenCalledWith({
+      where: {
+        userId: 1,
+        kind: "request",
+        recordKey: "missing-primary",
+      },
+    });
+    expect(records.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not replay a row whose owner or raw key differs from the locked duplicate lookup", async () => {
+    const input = { message: "fixture" };
+    await service.claimRequest(1, "specific-key", input);
+    await service.completeRequest(1, "specific-key", {
+      conversationId: 4,
+      messageId: 8,
+    });
+    const own = records.rows[0];
+    records.primaryRead.mockResolvedValueOnce({ ...own, userId: 2 });
+    await expect(
+      service.claimRequest(1, "specific-key", input),
+    ).rejects.toHaveProperty("code", "ER_DUP_ENTRY");
+    records.primaryRead.mockResolvedValueOnce({
+      ...own,
+      recordKey: "SPECIFIC-KEY",
+    });
+    await expect(
+      service.claimRequest(1, "specific-key", input),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(records.release).toHaveBeenCalledTimes(2);
+  });
+
+  it("blocks a duplicate of a malformed completed slot rather than returning an empty replay", async () => {
+    await service.claimRequest(1, "missing-result", { message: "fixture" });
+    await service.completeRequest(1, "missing-result", undefined as any);
+    await expect(
+      service.claimRequest(1, "missing-result", { message: "fixture" }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it("does not requeue a failed or manual title on repeated refresh requests", async () => {
     conversations.rows[0].titleStatus = "failed";
     expect(await service.queueTitle(1, 4)).toMatchObject({

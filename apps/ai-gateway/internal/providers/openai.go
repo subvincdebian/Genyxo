@@ -126,6 +126,7 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 	var (
 		usage        Usage
 		finishReason string
+		complete     bool
 		outputBuf    strings.Builder
 	)
 
@@ -138,10 +139,12 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		}
 		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 		if data == "[DONE]" {
+			complete = true
 			break
 		}
 
 		var ev struct {
+			Error   *json.RawMessage `json:"error"`
 			Choices []struct {
 				Delta struct {
 					Content string `json:"content"`
@@ -158,9 +161,12 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 			} `json:"usage"`
 		}
 		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			continue
+			return usage, finishReason, fmt.Errorf("invalid openai stream event")
 		}
 
+		if ev.Error != nil {
+			return usage, finishReason, fmt.Errorf("upstream stream failed")
+		}
 		if ev.Usage != nil {
 			usage.InputTokens = ev.Usage.PromptTokens
 			usage.OutputTokens = ev.Usage.CompletionTokens
@@ -189,6 +195,9 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 	}
 	if err := scanner.Err(); err != nil {
 		return usage, finishReason, err
+	}
+	if !complete {
+		return usage, finishReason, io.ErrUnexpectedEOF
 	}
 	if usage.OutputTokens == 0 && outputBuf.Len() > 0 {
 		usage.OutputTokens = tokens.EstimateTextTokens(outputBuf.String())

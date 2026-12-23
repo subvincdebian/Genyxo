@@ -89,6 +89,35 @@ const LIBRARY_TYPES = ["document", "image", "video", "audio", "place"];
 /** Generated media is served here; the random id is the capability. */
 const MEDIA_URL = "/api/chat/media/";
 
+/** Match only the owner/kind/key index shared by the MySQL and PostgreSQL schemas. */
+function isWorkspaceRequestKeyDuplicate(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const envelope = error as { driverError?: unknown };
+  const source = envelope.driverError ?? error;
+  if (typeof source !== "object" || !source) return false;
+  const driver = source as {
+    code?: unknown;
+    constraint?: unknown;
+    table?: unknown;
+    sqlMessage?: unknown;
+  };
+  if (driver.code === "23505") {
+    return (
+      driver.table === "chat_workspace_records" &&
+      driver.constraint === "UQ_workspace_owner_key"
+    );
+  }
+  // mysql2 reports the matching key as a quoted SQL message suffix, sometimes
+  // qualified by the table. Do not match a key name inside duplicate user data.
+  return (
+    driver.code === "ER_DUP_ENTRY" &&
+    typeof driver.sqlMessage === "string" &&
+    /['`](?:chat_workspace_records\.)?UQ_workspace_owner_key['`]$/u.test(
+      driver.sqlMessage,
+    )
+  );
+}
+
 @Injectable()
 export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WorkspaceService.name);
@@ -1284,16 +1313,39 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       });
       return { replay: null };
     } catch (error) {
-      if ((error as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
-      const prior = await this.records.findOne({
-        where: { userId, kind: "request", recordKey: key },
-      });
-      if (!prior || prior.data.hash !== hash)
+      if (!isWorkspaceRequestKeyDuplicate(error)) throw error;
+      // The duplicate is reported by the writer. A replica may still be
+      // missing this request or show its earlier processing state.
+      const runner =
+        this.records.manager.connection.createQueryRunner("master");
+      let prior: WorkspaceRecord | null;
+      try {
+        await runner.connect();
+        prior = await runner.manager.getRepository(WorkspaceRecord).findOne({
+          where: { userId, kind: "request", recordKey: key },
+        });
+      } finally {
+        await runner.release();
+      }
+      if (!prior || prior.userId !== userId || prior.kind !== "request") {
+        throw error;
+      }
+      // MySQL collations can match case-equivalent spellings. Never replay a
+      // different raw key, even if its payload matches this request.
+      if (prior.recordKey !== key || prior.data?.hash !== hash) {
         throw new ConflictException(
           "This clientRequestId belongs to a different request",
         );
-      if (prior.data.status === "complete")
-        return { replay: prior.data.result };
+      }
+      if (prior.data.status === "complete") {
+        const result: unknown = prior.data.result;
+        if (!result || typeof result !== "object" || Array.isArray(result)) {
+          throw new ConflictException(
+            "The previous result is unavailable; check the conversation before retrying",
+          );
+        }
+        return { replay: result };
+      }
       if (prior.data.status === "failed")
         throw new ConflictException(
           "The previous request failed. Start a new request before retrying.",
