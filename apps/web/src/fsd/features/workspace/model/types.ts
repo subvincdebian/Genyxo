@@ -55,13 +55,28 @@ export const WORKSPACE_SIGN_IN_MESSAGE = "Sign in to use your workspace";
 export const isWorkspaceSignInError = (message: string) => message === WORKSPACE_SIGN_IN_MESSAGE;
 
 export async function workspaceRequest<T = unknown>(path = "", init: RequestInit = {}): Promise<T> {
-  const token = typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
-  if (!token) throw new Error(WORKSPACE_SIGN_IN_MESSAGE);
-  const response = await fetch(`/api/chat/workspace${path ? `/${path.replace(/^\//, "")}` : ""}`, {
+  if (typeof window === "undefined") throw new Error(WORKSPACE_SIGN_IN_MESSAGE);
+  let token: string | null = null;
+  try { token = window.localStorage.getItem("authToken"); }
+  catch { /* A same-origin read can still have an active HttpOnly session. */ }
+  const method = (init.method || "GET").toUpperCase();
+  if (!token && method !== "GET" && method !== "HEAD") {
+    throw new Error(WORKSPACE_SIGN_IN_MESSAGE);
+  }
+
+  const headers = new Headers(init.headers);
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token && !headers.has("Authorization")) headers.set("Authorization", "Bearer " + token);
+  const relativePath = path ? "/" + path.replace(/^\/+/, "") : "";
+  const response = await fetch("/api/chat/workspace" + relativePath, {
     ...init,
-    headers: { ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${token}`, ...init.headers },
+    credentials: "same-origin",
+    headers,
   });
+  if (response.status === 401) throw new Error(WORKSPACE_SIGN_IN_MESSAGE);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(". ") : data.message || `Request failed (${response.status})`);
+  if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(". ") : data.message || "Request failed (" + response.status + ")");
   return data as T;
 }

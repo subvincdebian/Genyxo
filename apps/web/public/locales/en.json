@@ -1,4 +1,13 @@
 {
+  "statusPage": {
+    "notFoundTitle": "This page does not exist",
+    "notFoundText": "The address may be mistyped, or the page was moved.",
+    "errorTitle": "This page did not load",
+    "errorText": "The problem is on our side. Try again, it often helps.",
+    "retry": "Try again",
+    "chat": "Open chats",
+    "home": "Go to the home page"
+  },
   "authPage": {
     "resetAgain": "If this account exists, a new reset link is on its way.",
     "oauthError": "Could not sign in with this provider. Try another method.",

@@ -65,13 +65,21 @@ const config: NextConfig = {
             value: "nosniff",
           },
           {
-            key: "Referrer-Policy",
-            value: "strict-origin-when-cross-origin",
-          },
-          {
             key: "Permissions-Policy",
             value:
               "camera=(self), microphone=(self), display-capture=(self), geolocation=(self), browsing-topics=()",
+          },
+        ],
+      },
+      {
+        // Node 24 inline case-sensitive group keeps the only exception canonical
+        // even though Next normally matches custom headers case-insensitively.
+        // The dedicated handler always supplies a fail-closed CSP and referrer policy.
+        source: "/:path((?!(?-i:api/auth/native/browser/[A-Za-z0-9_-]{43}/decision)$).*)",
+        headers: [
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
           },
           {
             key: "Content-Security-Policy",

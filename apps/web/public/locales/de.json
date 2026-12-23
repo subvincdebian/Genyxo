@@ -1,4 +1,13 @@
 {
+  "statusPage": {
+    "notFoundTitle": "Diese Seite gibt es nicht",
+    "notFoundText": "Vielleicht ist die Adresse falsch oder die Seite wurde verschoben.",
+    "errorTitle": "Die Seite wurde nicht geladen",
+    "errorText": "Das liegt an uns. Versuche es noch einmal, das hilft oft.",
+    "retry": "Erneut versuchen",
+    "chat": "Chats öffnen",
+    "home": "Zur Startseite"
+  },
   "authPage": {
     "resetAgain": "Falls das Konto existiert, kommt ein neuer Link.",
     "oauthError": "Anmeldung mit diesem Anbieter fehlgeschlagen. Versuche eine andere Methode.",
