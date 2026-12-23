@@ -5,7 +5,7 @@ RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
 RUN pnpm dlx turbo@2.5.4 prune genyxo-agent-browser --docker
 
-FROM mcr.microsoft.com/playwright:v1.55.1-noble AS runner
+FROM node:24-alpine AS dependencies
 WORKDIR /srv
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 
@@ -14,6 +14,16 @@ COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --prod --ignore-scripts
 
+FROM mcr.microsoft.com/playwright:v1.55.1-noble AS runner
+WORKDIR /srv
+RUN apt-get update && apt-get upgrade -y \
+ && apt-get purge -y --auto-remove 'gstreamer1.0-*' 'libgstreamer-plugins-bad1.0-0' \
+ && rm -rf /var/lib/apt/lists/* /ms-playwright/firefox-* /ms-playwright/webkit-* \
+      /usr/lib/node_modules/npm /usr/lib/node_modules/corepack /root/.cache /root/.npm \
+      /usr/bin/npm /usr/bin/npx /usr/bin/corepack /usr/bin/yarn /usr/bin/yarnpkg /usr/bin/pnpm /usr/bin/pnpx
+
+COPY --from=dependencies /srv/node_modules ./node_modules
+COPY --from=dependencies /srv/apps/browser ./apps/browser
 COPY --from=pruner /app/out/full/apps/browser/*.mjs ./apps/browser/
 
 USER pwuser
