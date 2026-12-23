@@ -7,6 +7,7 @@ const baseURL = external || "http://127.0.0.1:3001";
 
 export default defineConfig({
   testDir: "./tests",
+  testMatch: "**/*.spec.ts",
   // A stand-in API on port 3000 for what the Next server asks the backend itself.
   globalSetup: "./tests/global-setup.ts",
   fullyParallel: true,
