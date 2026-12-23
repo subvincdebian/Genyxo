@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { JwtService } from "@nestjs/jwt";
 import type { EntityManager } from "typeorm";
 import { AuthSession } from "../../users/auth-session.entity";
+import { User } from "../../users/user.entity";
 import type { AccountSessions, Principal } from "./native-login";
 import type {
   NativeAccountIdentity,
@@ -32,6 +33,10 @@ export interface ActiveBrowserSessions {
   ): Promise<BrowserSession | null>;
 }
 
+export interface AccountVersions {
+  findVersion(accountId: number): Promise<number | null>;
+}
+
 interface PrimarySessionData {
   createQueryRunner(mode: "master"): {
     connect(): Promise<unknown>;
@@ -41,8 +46,27 @@ interface PrimarySessionData {
 }
 
 /** Reads the existing Account schema on the master. Never touches dotenv, writes, or an auth cache. */
-export class PrimaryAccountBrowserSessions implements ActiveBrowserSessions {
+export class PrimaryAccountBrowserSessions
+  implements ActiveBrowserSessions, AccountVersions
+{
   constructor(private readonly dataSource: PrimarySessionData) {}
+
+  async findVersion(accountId: number) {
+    if (!validAccount(accountId)) return null;
+    const runner = this.dataSource.createQueryRunner("master");
+    try {
+      await runner.connect();
+      const user = await runner.manager.findOne(User, {
+        where: { id: accountId },
+        select: { id: true, sessionVersion: true },
+      });
+      return user?.id === accountId && validVersion(user.sessionVersion)
+        ? user.sessionVersion
+        : null;
+    } finally {
+      await runner.release();
+    }
+  }
 
   async findActive(accountId: number, sessionId: string, nowMs: number) {
     if (!validAccount(accountId) || !browserIdPattern.test(sessionId))

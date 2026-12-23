@@ -1,9 +1,11 @@
 import {
   nativePage,
+  nativePageAction,
   nativePageLanguage,
   type NativePageLanguage,
 } from "./native-page";
 
+export type NativeNotice = "expired" | "incomplete" | "closed";
 type Part = "history" | "profile" | "usage";
 
 const extraAccess: Readonly<Record<string, readonly Part[]>> = {
@@ -35,6 +37,8 @@ interface Copy {
   expiredText: string;
   incomplete: string;
   incompleteText: string;
+  closed: string;
+  closedText: string;
 }
 
 const copy: Readonly<Record<NativePageLanguage, Copy>> = {
@@ -47,7 +51,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
       "read, change and delete your chats, projects, library and scheduled tasks",
       "see your profile, balance and usage, and enable or disconnect plugins",
     ],
-    note: "It cannot see your password or payment details. Access lasts up to 7 days.",
+    note: "It cannot see your password or payment details. Access lasts up to 30 days.",
     identity:
       "The app will only learn which account is yours. Your chats stay closed to it.",
     own: "Continue only if you started this sign-in yourself.",
@@ -71,6 +75,9 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     incomplete: "You are not signed in yet",
     incompleteText:
       "Go back to Genyxo Desktop, start again and sign in on the website.",
+    closed: "Genyxo Desktop is closed",
+    closedText:
+      "Open the app and press “Try again” here. If it asks you to sign in, start from the app.",
   },
   uk: {
     title: "Вхід у Genyxo Desktop",
@@ -81,7 +88,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
       "читати, змінювати й видаляти чати, проєкти, бібліотеку та заплановані завдання",
       "бачити профіль, баланс і витрати, вмикати й вимикати плагіни",
     ],
-    note: "Пароль і платіжні дані застосунку недоступні. Доступ діє до 7 днів.",
+    note: "Пароль і платіжні дані застосунку недоступні. Доступ діє до 30 днів.",
     identity:
       "Застосунок дізнається лише, який акаунт ваш. Чати залишаться для нього закритими.",
     own: "Продовжуйте, лише якщо вхід почали ви.",
@@ -105,6 +112,9 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     incomplete: "Ви ще не увійшли",
     incompleteText:
       "Поверніться в Genyxo Desktop, почніть ще раз і увійдіть на сайті.",
+    closed: "Genyxo Desktop закрито",
+    closedText:
+      "Відкрийте застосунок і натисніть «Повторити». Якщо він просить увійти, почніть вхід із нього.",
   },
   de: {
     title: "Bei Genyxo Desktop anmelden",
@@ -115,7 +125,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
       "Chats, Projekte, Bibliothek und geplante Aufgaben lesen, ändern und löschen",
       "Profil, Guthaben und Verbrauch sehen sowie Plugins aktivieren oder trennen",
     ],
-    note: "Passwort und Zahlungsdaten bleiben verborgen. Der Zugriff gilt bis zu 7 Tage.",
+    note: "Passwort und Zahlungsdaten bleiben verborgen. Der Zugriff gilt bis zu 30 Tage.",
     identity:
       "Die App erfährt nur, welches Konto deins ist. Deine Chats bleiben für sie verschlossen.",
     own: "Fahre nur fort, wenn du die Anmeldung selbst gestartet hast.",
@@ -140,6 +150,9 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     incomplete: "Du bist noch nicht angemeldet",
     incompleteText:
       "Geh zurück zu Genyxo Desktop, starte erneut und melde dich auf der Website an.",
+    closed: "Genyxo Desktop ist geschlossen",
+    closedText:
+      "Öffne die App und klicke hier auf „Erneut versuchen“. Fragt sie nach der Anmeldung, starte dort.",
   },
   es: {
     title: "Iniciar sesión en Genyxo Desktop",
@@ -150,7 +163,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
       "leer, cambiar y eliminar chats, proyectos, biblioteca y tareas programadas",
       "ver tu perfil, saldo y uso, y activar o desconectar plugins",
     ],
-    note: "No puede ver tu contraseña ni tus datos de pago. El acceso dura hasta 7 días.",
+    note: "No puede ver tu contraseña ni tus datos de pago. El acceso dura hasta 30 días.",
     identity:
       "La aplicación solo sabrá cuál es tu cuenta. No tendrá acceso a tus chats.",
     own: "Continúa solo si has iniciado tú este acceso.",
@@ -174,6 +187,9 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     incomplete: "Aún no has iniciado sesión",
     incompleteText:
       "Vuelve a Genyxo Desktop, empieza de nuevo e inicia sesión en el sitio web.",
+    closed: "Genyxo Desktop está cerrado",
+    closedText:
+      "Abre la aplicación y pulsa «Reintentar» aquí. Si te pide iniciar sesión, empieza desde ella.",
   },
   fr: {
     title: "Connexion à Genyxo Desktop",
@@ -184,7 +200,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
       "lire, modifier et supprimer vos chats, projets, bibliothèque et tâches planifiées",
       "voir votre profil, solde et consommation, et activer ou déconnecter des plugins",
     ],
-    note: "Elle ne voit ni votre mot de passe ni vos données de paiement. L’accès dure jusqu’à 7 jours.",
+    note: "Elle ne voit ni votre mot de passe ni vos données de paiement. L’accès dure jusqu’à 30 jours.",
     identity:
       "L’application saura seulement quel compte est le vôtre. Vos chats lui restent fermés.",
     own: "Continuez uniquement si vous avez lancé cette connexion.",
@@ -209,6 +225,9 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     incomplete: "Vous n’êtes pas encore connecté",
     incompleteText:
       "Revenez dans Genyxo Desktop, recommencez et connectez-vous sur le site.",
+    closed: "Genyxo Desktop est fermé",
+    closedText:
+      "Ouvrez l’application, puis appuyez ici sur « Réessayer ». Si elle demande une connexion, recommencez depuis elle.",
   },
   ru: {
     title: "Вход в Genyxo Desktop",
@@ -219,7 +238,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
       "читать, менять и удалять чаты, проекты, библиотеку и запланированные задачи",
       "видеть профиль, баланс и расход, включать и отключать плагины",
     ],
-    note: "Пароль и платёжные данные приложению недоступны. Доступ действует до 7 дней.",
+    note: "Пароль и платёжные данные приложению недоступны. Доступ действует до 30 дней.",
     identity:
       "Приложение узнает только, какой аккаунт ваш. Чаты останутся для него закрыты.",
     own: "Продолжайте, только если вход начали вы.",
@@ -243,6 +262,9 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     incomplete: "Вы ещё не вошли",
     incompleteText:
       "Вернитесь в Genyxo Desktop, начните ещё раз и войдите на сайте.",
+    closed: "Genyxo Desktop закрыт",
+    closedText:
+      "Откройте приложение и нажмите «Повторить». Если оно просит войти, начните вход из него.",
   },
 };
 
@@ -302,10 +324,16 @@ export function nativeConsentPage(input: {
 }
 
 export function nativeNoticePage(
-  notice: "expired" | "incomplete",
+  notice: NativeNotice,
+  retry: string,
   language: string | undefined,
 ) {
   const lang = nativePageLanguage(language);
   const t = copy[lang];
-  return nativePage(lang, t[notice], `<p>${t[`${notice}Text`]}</p>`);
+  return nativePage(
+    lang,
+    t[notice],
+    `<p>${t[`${notice}Text`]}</p>` +
+      nativePageAction(lang, notice === "expired" ? null : retry),
+  );
 }

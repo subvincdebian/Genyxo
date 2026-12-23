@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { JwtService } from "@nestjs/jwt";
-import type { ActiveBrowserSessions } from "./lab-account-sessions";
+import type {
+  AccountVersions,
+  ActiveBrowserSessions,
+} from "./lab-account-sessions";
 import type {
   NativeAccountIdentity,
   NativeCredential,
@@ -18,7 +21,7 @@ import {
 } from "./native-login";
 
 export const NATIVE_ACCOUNT_TTL_SECONDS = 900;
-export const NATIVE_WORKSPACE_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const NATIVE_WORKSPACE_TTL_SECONDS = 30 * 24 * 60 * 60;
 const webSessionId = /^[a-f0-9]{64}$/;
 const nativeSession = /^native:([a-f0-9]{64})$/;
 const tokenShape = /^gx-native\.[A-Za-z0-9_-]{43}$/;
@@ -70,7 +73,7 @@ export class RealNativeAccountSessions
 {
   constructor(
     private readonly jwt: Pick<JwtService, "verifyAsync">,
-    private readonly browser: ActiveBrowserSessions,
+    private readonly browser: ActiveBrowserSessions & AccountVersions,
     private readonly sessions: CodeStore,
     private readonly audience: string,
     private readonly now: () => number = Date.now,
@@ -148,14 +151,13 @@ export class RealNativeAccountSessions
       accountId: parent.accountId,
       parentSessionId: parent.sessionId,
       parentVersion: parent.sessionVersion,
-      expiresAtMs: Math.min(
-        parent.expiresAtMs,
-        issuedAt +
-          (grant === WORKSPACE_GRANT
-            ? NATIVE_WORKSPACE_TTL_SECONDS
-            : NATIVE_ACCOUNT_TTL_SECONDS) *
-            1000,
-      ),
+      expiresAtMs:
+        grant === WORKSPACE_GRANT
+          ? issuedAt + NATIVE_WORKSPACE_TTL_SECONDS * 1000
+          : Math.min(
+              parent.expiresAtMs,
+              issuedAt + NATIVE_ACCOUNT_TTL_SECONDS * 1000,
+            ),
       audience: this.audience,
       ...(grant ? { grant } : {}),
     };
@@ -298,15 +300,7 @@ export class RealNativeAccountSessions
     if (raw === null) return null;
     const row = verifyRow(raw, this.audience);
     if (!row || row.expiresAtMs <= this.now()) return null;
-    const parent = await this.active({
-      accountId: row.accountId,
-      sessionId: row.parentSessionId,
-    });
-    if (
-      parent?.sessionVersion !== row.parentVersion ||
-      parent.expiresAtMs < row.expiresAtMs
-    )
-      return null;
+    if (!(await this.stillApproved(row))) return null;
     // Linearize authentication after the DB check; a completed revoke on any
     // replica is visible to all later requests, including after reboot.
     if (
@@ -315,6 +309,21 @@ export class RealNativeAccountSessions
     )
       return null;
     return row;
+  }
+
+  private async stillApproved(row: Row): Promise<boolean> {
+    if (row.grant === WORKSPACE_GRANT)
+      return (
+        (await this.browser.findVersion(row.accountId)) === row.parentVersion
+      );
+    const parent = await this.active({
+      accountId: row.accountId,
+      sessionId: row.parentSessionId,
+    });
+    return (
+      parent?.sessionVersion === row.parentVersion &&
+      parent.expiresAtMs >= row.expiresAtMs
+    );
   }
 
   async revokeCurrentNativeSession(p: Principal): Promise<void> {

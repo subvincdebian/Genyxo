@@ -1,4 +1,8 @@
-import { nativePageCss, nativePageStyle } from "./native-page";
+import {
+  nativePageCss,
+  nativePageScript,
+  nativePageStyle,
+} from "./native-page";
 import {
   nativeConsentPage,
   nativeNoticePage,
@@ -13,6 +17,7 @@ import { Test } from "@nestjs/testing";
 import {
   nativeConsentDecision,
   nativePageCss as siteNativePageCss,
+  nativePageScript as siteNativePageScript,
 } from "../../../../web/src/fsd/shared/server/native-handoff-policy";
 import { AuthSession } from "../../users/auth-session.entity";
 import {
@@ -95,8 +100,8 @@ function world() {
   const redis = {
     get: jest.fn(async (k: string) => read(k)?.v ?? null),
     set: jest.fn(
-      async (k: string, v: string, _px: string, ttl: number, _nx: string) => {
-        if (read(k)) return null;
+      async (k: string, v: string, _px: string, ttl: number, nx?: string) => {
+        if (nx && read(k)) return null;
         data.set(k, { v, until: t.now + ttl });
         return "OK";
       },
@@ -236,13 +241,24 @@ describe("native sign-in pages", () => {
   ])("shows every page in the language of %s", (accepted, lang) => {
     for (const page of [
       consent(accepted),
-      nativeNoticePage("expired", accepted),
-      nativeNoticePage("incomplete", accepted),
+      nativeNoticePage("expired", "/retry", accepted),
+      nativeNoticePage("incomplete", "/retry", accepted),
+      nativeNoticePage("closed", "/retry", accepted),
     ]) {
       expect(page).toContain(`<html lang="${lang}">`);
       expect(page).not.toContain("undefined");
-      expect(page).not.toContain("<script");
+      expect(page.match(/<script/g)).toHaveLength(1);
+      expect(page).toContain(`<script>${nativePageScript}</script>`);
     }
+  });
+
+  it("lets a person continue from every notice", () => {
+    const retry = 'class="button primary only" href="/retry"';
+    expect(nativeNoticePage("closed", "/retry", "en")).toContain(retry);
+    expect(nativeNoticePage("incomplete", "/retry", "en")).toContain(retry);
+    expect(nativeNoticePage("expired", "/retry", "en")).toContain(
+      'class="button only" href="/"',
+    );
   });
 
   it("offers every extra access separately and uses the same style as the site", () => {
@@ -257,6 +273,7 @@ describe("native sign-in pages", () => {
     const page = consent("en", extra);
     expect(page.match(/<button/g)).toHaveLength(2 + extra.length);
     expect(nativePageCss).toBe(siteNativePageCss);
+    expect(nativePageScript).toBe(siteNativePageScript);
   });
 });
 
@@ -912,6 +929,62 @@ describe("opt-in real Account Nest entrypoint (two local replicas, isolated fake
     row.revokedAt = null;
     w.t.now += 900_000;
     expect((await a.get(root + "/session", headers)).statusCode).toBe(401);
+  });
+
+  it("tells only the waiting app about a cancelled sign-in", async () => {
+    const w = world();
+    const a = await one(RealNativeAccountModule.register(w.options));
+    const { dto } = input();
+    const start = await a.post(root + "/start", dto);
+    const path = backendPath(start.json<{ browser_url: string }>().browser_url);
+    const locator = path.split("/").at(-1)!;
+    const ask = async (state = dto.state, action = "wait") =>
+      (await a.post(root + "/wait", { locator, state, action })).json<{
+        status: string;
+      }>().status;
+    expect(await ask()).toBe("pending");
+    expect(await ask(nonce())).toBe("closed");
+    expect(
+      (await a.post(root + "/wait", { locator, state: dto.state })).statusCode,
+    ).toBe(400);
+    const cookie = w.browser();
+    const page = await a.get(path, { cookie: "gx_session=" + cookie });
+    const csrf = field("csrf", page.payload);
+    expect(
+      (await a.decide(path + "/decision", cookie, csrf, "deny")).statusCode,
+    ).toBe(200);
+    expect(await ask()).toBe("declined");
+    expect(await ask(nonce())).toBe("closed");
+    expect(JSON.stringify([...w.data])).not.toContain(dto.state);
+  });
+
+  it("keeps the sign-in open for a retry when the app stopped waiting", async () => {
+    const w = world();
+    const a = await one(RealNativeAccountModule.register(w.options));
+    const { dto } = input();
+    const start = await a.post(root + "/start", dto);
+    const path = backendPath(start.json<{ browser_url: string }>().browser_url);
+    const locator = path.split("/").at(-1)!;
+    const tell = (action: string) =>
+      a.post(root + "/wait", { locator, state: dto.state, action });
+    const cookie = w.browser();
+    const headers = { cookie: "gx_session=" + cookie };
+    const csrf = field("csrf", (await a.get(path, headers)).payload);
+    await tell("wait");
+    w.t.now += 12_001;
+    expect((await a.decide(path + "/decision", cookie, csrf)).statusCode).toBe(
+      409,
+    );
+    const closed = await a.get(path, headers);
+    expect(closed.statusCode).toBe(409);
+    expect(closed.payload).toContain(`href="/api${path}"`);
+    expect(closed.payload).not.toContain("<form");
+    await tell("wait");
+    expect((await a.get(path, headers)).statusCode).toBe(200);
+    await tell("cancel");
+    expect((await a.decide(path + "/decision", cookie, csrf)).statusCode).toBe(
+      404,
+    );
   });
 
   it("fails closed on Redis outage, expired/declined consent, and start saturation", async () => {
