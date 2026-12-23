@@ -1,0 +1,50 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--requirepass",
+        "${LAB_REDIS_PASSWORD:?lab password required}",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$${LAB_REDIS_PASSWORD}" redis-cli ping | grep -q PONG',
+        ]
+      interval: 2s
+      timeout: 2s
+      retries: 25
+    environment:
+      LAB_REDIS_PASSWORD: "${LAB_REDIS_PASSWORD:?lab password required}"
+    networks: [isolated]
+    mem_limit: 192m
+    pids_limit: 64
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/data"]
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: genyxo_desktop_lab
+      MYSQL_USER: genyxo_lab
+      MYSQL_PASSWORD: "${LAB_MYSQL_PASSWORD:?lab password required}"
+      MYSQL_ROOT_PASSWORD: "${LAB_MYSQL_ROOT_PASSWORD:?lab root password required}"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 3s
+      start_period: 25s
+      retries: 22
+    networks: [isolated]
+    mem_limit: 1536m
+    pids_limit: 160
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/var/lib/mysql"]
+networks:
+  isolated:
+    internal: true

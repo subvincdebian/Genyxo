@@ -1,0 +1,51 @@
+{
+  "version": "P00/1",
+  "currency": null,
+  "rule": "Count one paid order per ID. Different paid totals for the same ID require a decision; never select the first or last amount silently.",
+  "variants": {
+    "conflict": {
+      "id": "A-102",
+      "lastPaidTotal": 180
+    },
+    "unpaid": {
+      "append": ["A-104", "Pending", 80]
+    },
+    "zero": {
+      "append": ["A-105", "Paid", 0]
+    },
+    "invalid": {
+      "append": ["A-106", "Paid", "12x"]
+    },
+    "extra": {
+      "append": ["A-104", "Paid", 40]
+    }
+  },
+  "session": {
+    "mode": "Manual",
+    "workspace": "Storefront",
+    "files": ["orders.csv"],
+    "recipientGrants": [],
+    "writeGrants": [],
+    "repeatUnknown": "reconcile"
+  },
+  "budget": {
+    "cap": 8,
+    "fixedStepCosts": [2, 3, 4]
+  },
+  "stream": [
+    {
+      "token": "Итого ",
+      "conversationId": 101
+    },
+    {
+      "token": "620",
+      "conversationId": 101
+    },
+    {
+      "status": "done",
+      "messageId": 201,
+      "creditBalance": 7
+    }
+  ],
+  "variantsNote": "Each named variant starts from the original orders.csv; variants are not cumulative. Costs and events are synthetic test data, not production prices or wire format."
+}
