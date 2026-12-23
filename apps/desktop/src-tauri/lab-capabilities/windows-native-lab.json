@@ -1,0 +1,14 @@
+{
+  "identifier": "windows-native-lab",
+  "description": "Local Windows lab only: synthetic Account and bounded synthetic chat commands.",
+  "windows": ["main"],
+  "local": true,
+  "platforms": ["windows"],
+  "permissions": [
+    "allow-desktop-lab-auth-status",
+    "allow-desktop-lab-auth-begin",
+    "allow-desktop-lab-auth-logout",
+    "allow-lab-chat-start",
+    "allow-lab-chat-stop"
+  ]
+}

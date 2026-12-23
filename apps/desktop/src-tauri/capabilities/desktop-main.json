@@ -1,0 +1,11 @@
+{
+  "identifier": "desktop-main",
+  "description": "The bundled application window may read its version and listen for native menu events.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": [
+    "allow-desktop-version",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

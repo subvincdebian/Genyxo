@@ -1,0 +1,8 @@
+{
+  "identifier": "windows-move-preview-source",
+  "description": "Only the main UI may request moving a bounded local preview into a new Code window.",
+  "windows": ["main"],
+  "local": true,
+  "platforms": ["windows"],
+  "permissions": ["allow-desktop-menu-move-preview"]
+}
