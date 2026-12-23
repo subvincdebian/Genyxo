@@ -14,7 +14,7 @@ COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --prod --ignore-scripts
 
-FROM mcr.microsoft.com/playwright:v1.55.1-noble AS runner
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS runner
 WORKDIR /srv
 RUN apt-get update && apt-get upgrade -y \
  && apt-get purge -y --auto-remove 'gstreamer1.0-*' 'libgstreamer-plugins-bad1.0-0' \
