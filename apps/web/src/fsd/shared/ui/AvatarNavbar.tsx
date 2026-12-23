@@ -38,13 +38,14 @@ export function AvatarNavbar({
         aria-label={t("account.profile_menu", "Profile menu")}
         aria-haspopup="menu"
         aria-expanded={Boolean(menu)}
-        onClick={(event) =>
+        onClick={(event) => {
+          if (!menu) document.dispatchEvent(new Event("genyxo:account-open"));
           setMenu(
             menu
               ? null
               : { trigger: event.currentTarget, keyboard: event.detail === 0 },
-          )
-        }
+          );
+        }}
       >
         <Avatar name={profile.name || profile.email} src={profile.avatar} />
         <span id="navUsername" className={styles.srOnly}>

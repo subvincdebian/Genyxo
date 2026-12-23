@@ -1,4 +1,6 @@
 "use client";
+import { CHAT_MODELS } from "@/shared/lib/model-catalog";
+import { ModelMenu, ModelMark } from "@/shared/ui/ModelMenu";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLanguage } from "@/shared/i18n";
@@ -10,7 +12,7 @@ import { ActionCard, VoiceScene, type ActionStatus } from "./HomeWorkspaceScenes
 import { playSound } from "@/shared/lib/ui-sound";
 import {
   blockDuration, demoCopy, demoModels, fill, stepsDuration, timing, turnDuration,
-  type DemoBlock, type DemoCopy, type DemoModelTab, type DemoTurn,
+  type DemoBlock, type DemoCopy, type DemoTurn,
 } from "../model/workspace-demo-script";
 
 // A live, self-contained replica of the chat workspace for the landing page.
@@ -177,7 +179,9 @@ function TurnView({ live, now, copy, models, action, retry }: { retry: (start: n
 export function HomeWorkspaceDemo() {
   const { t, lang } = useLanguage();
   const copy = useMemo(() => demoCopy(lang), [lang]);
-  const models = useMemo(() => new Map(demoModels.map(model => [model.id, model])), []);
+  const models = useMemo(() => new Map<string, (typeof demoModels)[number]>([...demoModels, ...CHAT_MODELS.map(item => ({
+    id: item.id, name: item.label, logo: item.icon, provider: item.provider, tab: item.mode,
+  }))].map(model => [model.id, model])), []);
   const host = useRef<HTMLDivElement>(null);
   const messages = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -193,9 +197,9 @@ export function HomeWorkspaceDemo() {
 
   const [stored, setThreads] = useState<Thread[]>(() => copy.chats.map((chat, index) => ({ id: chat.id, title: chat.title, turns: [{ key: chat.id, turn: chat.turn, start: null }], touched: -index })));
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [modelId, setModelId] = useState("claude-sonnet-4.6");
+  const [modelId, setModelId] = useState("anthropic/claude-sonnet-5.5");
   const [draft, setDraft] = useState("");
-  const [menu, setMenu] = useState<{ open: boolean; tab: DemoModelTab; query: string }>({ open: false, tab: "chat", query: "" });
+  const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState<string | null>(null);
@@ -262,7 +266,7 @@ export function HomeWorkspaceDemo() {
   const openThread = (id: string | null) => {
     setActiveId(id);
     setDrawer(false);
-    setMenu(state => ({ ...state, open: false }));
+    setMenuOpen(false);
     if (!id) { setDraft(""); requestAnimationFrame(() => input.current?.focus({ preventScroll: true })); return; }
     const thread = threads.find(item => item.id === id);
     if (thread) setModelId(thread.turns[thread.turns.length - 1].turn.model);
@@ -282,7 +286,7 @@ export function HomeWorkspaceDemo() {
     playSound("send");
     setNow(performance.now());
     setDraft("");
-    setMenu(state => ({ ...state, open: false }));
+    setMenuOpen(false);
     if (active) setThreads(current => current.map(thread => thread.id === active.id ? { ...thread, turns: [...thread.turns, live], touched: Date.now() } : thread));
     else {
       const id = `user-${counter.current}`;
@@ -316,7 +320,7 @@ export function HomeWorkspaceDemo() {
     setNow(performance.now());
     setActiveId(id);
     setDrawer(false);
-    setMenu(state => ({ ...state, open: false }));
+    setMenuOpen(false);
   };
 
   const act = (id: string, status: ActionStatus) => {
@@ -342,7 +346,7 @@ export function HomeWorkspaceDemo() {
     const base = locate(main, 0, 0);
     storyVoice.current = byStory;
     playSound("open");
-    setMenu(state => ({ ...state, open: false }));
+    setMenuOpen(false);
     setVoice({ origin: point && base ? { x: point.x - base.x, y: point.y - base.y } : { x: 500, y: 600 }, closing: false });
   };
   const closeVoice = () => {
@@ -430,11 +434,11 @@ export function HomeWorkspaceDemo() {
       const step = (event as CustomEvent<string>).detail;
       setStory(step);
       if (step !== "none") { storyRan.current = true; track("story_chapter", step); }
-      if (step !== "model" && storyMenu.current) { storyMenu.current = false; setMenu(state => ({ ...state, open: false })); }
+      if (step !== "model" && storyMenu.current) { storyMenu.current = false; setMenuOpen(false); }
       if (step !== "voice" && storyVoice.current) scene.current.closeVoice();
       // Reduced motion: show where each chapter ends, without a cursor or motion.
       if (reducedMotion()) {
-        if (step === "model") { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); }
+        if (step === "model") { storyMenu.current = true; setMenuOpen(true); }
         else if (step === "voice") scene.current.openVoice(stage.current?.querySelector(".gxd-send"), true);
         else if (step === "plugins") scene.current.startScripted("recap");
         else if (step === "composer") input.current?.focus({ preventScroll: true });
@@ -442,11 +446,11 @@ export function HomeWorkspaceDemo() {
       }
       if (step === "model") direct(async cue => {
         scene.current.setCollapsed(false);
-        await cue.click(".gxd-model-pill", () => { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); });
+        await cue.click(".gxd-model-pill", () => { storyMenu.current = true; setMenuOpen(true); });
         await cue.wait(250);
-        await cue.move('.gxd-option[data-id="gemini-3.5-flash"]', 700);
-        await cue.move('.gxd-option[data-id="nemotron-3-ultra"]', 700);
-        await cue.click('.gxd-option[data-id="claude-sonnet-4.6"]', () => { storyMenu.current = false; setModelId("claude-sonnet-4.6"); setMenu(state => ({ ...state, open: false })); }, 700);
+        await cue.move('[data-id="google/gemini-3.5-flash"]', 700);
+        await cue.move('[data-id="google/gemini-2.5-flash"]', 700);
+        await cue.click('[data-id="google/gemini-3.1-flash-lite"]', () => { storyMenu.current = false; setModelId("google/gemini-3.1-flash-lite"); setMenuOpen(false); }, 700);
         await cue.wait(400);
       });
       else if (step === "composer") direct(async cue => {
@@ -495,13 +499,13 @@ export function HomeWorkspaceDemo() {
 
   // Close the model menu on outside press or Escape.
   useEffect(() => {
-    if (!menu.open) return;
-    const press = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest(".gxd-model")) setMenu(state => ({ ...state, open: false })); };
-    const key = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setMenu(state => ({ ...state, open: false })); };
+    if (!menuOpen) return;
+    const press = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest(".gxd-model")) setMenuOpen(false); };
+    const key = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
     document.addEventListener("pointerdown", press);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("pointerdown", press); document.removeEventListener("keydown", key); };
-  }, [menu.open]);
+  }, [menuOpen]);
 
   const pressSound = (event: { target: EventTarget | null }) => {
     if ((event.target as HTMLElement | null)?.closest?.("button, a, [role='option'], [role='tab']")) playSound("tick");
@@ -527,8 +531,7 @@ export function HomeWorkspaceDemo() {
 
   const model = models.get(modelId) ?? demoModels[0];
   const visibleThreads = [...threads].sort((a, b) => b.touched - a.touched).filter(thread => !search || thread.title.toLowerCase().includes(search.toLowerCase()));
-  const menuModels = demoModels.filter(item => item.tab === menu.tab && (!menu.query || `${item.name} ${item.provider}`.toLowerCase().includes(menu.query.toLowerCase())));
-  const groups = [...new Set(menuModels.map(item => item.provider))];
+  const selected = CHAT_MODELS.find(item => item.id === model.id || item.label === model.name) ?? CHAT_MODELS[0];
   const nav = [
     { icon: "clock", label: copy.scheduled }, { icon: "library", label: copy.library },
     { icon: "plugins", label: copy.plugins }, { icon: "more", label: copy.overview },
@@ -584,30 +587,17 @@ export function HomeWorkspaceDemo() {
           {layout.compact && <button type="button" className="gxd-icon-btn" aria-label={copy.collapse} onClick={() => setDrawer(true)}><GenyxoIcon name="menu" size={18} /></button>}
           <div className="gxd-model">
             <span className={`gx-frame-focus gx-focus-model${story === "model" ? " is-on" : ""}`} aria-hidden="true" />
-            <button type="button" className={`gxd-model-pill${menu.open ? " is-open" : ""}`} aria-haspopup="listbox" aria-expanded={menu.open} onClick={() => { storyMenu.current = false; setMenu(state => ({ ...state, open: !state.open, query: "" })); }}>
-              <span className="gxd-model-logo" key={model.id}><Logo src={model.logo} mono={model.mono} size={20} /></span>
-              <span className="gxd-model-name" key={`n-${model.id}`}>{model.name}</span><Chevron open={menu.open} />
+            <button type="button" className={`gxd-model-pill${menuOpen ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => { storyMenu.current = false; setMenuOpen(open => !open); }}>
+              <span className="gxd-model-logo" key={model.id}><ModelMark model={selected} /></span>
+              <span className="gxd-model-name" key={`n-${model.id}`}>{model.name}</span><Chevron open={menuOpen} />
             </button>
-            {menu.open && <div className="gxd-menu" role="listbox" aria-label={copy.search_models}>
-              <div className="gxd-tabs" role="tablist">
-                {(["chat", "image", "video"] as const).map(tab => <button type="button" role="tab" aria-selected={menu.tab === tab} key={tab} className={menu.tab === tab ? "is-active" : ""} onClick={() => setMenu(state => ({ ...state, tab }))}>{copy[`tab_${tab}`]}</button>)}
-                <span className="gxd-tab-glider" style={{ transform: `translateX(${["chat", "image", "video"].indexOf(menu.tab) * 100}%)` }} />
-              </div>
-              <label className="gxd-menu-search"><GenyxoIcon name="search" size={15} /><input value={menu.query} placeholder={copy.search_models} onChange={event => setMenu(state => ({ ...state, query: event.target.value }))} /></label>
-              <div className="gxd-menu-list" key={menu.tab}>
-                {menu.tab === "chat" && !menu.query && <button type="button" role="option" aria-selected={false} className="gxd-option is-auto" onClick={() => { setModelId("gemini-3.5-flash"); setMenu(state => ({ ...state, open: false })); }}>
-                  <span className="gxd-auto-mark"><GenyxoIcon name="sparkles" size={15} /></span><span><b>{copy.auto}</b><small>{copy.auto_note}</small></span>
-                </button>}
-                {menu.tab === "video" && <p className="gxd-menu-empty">{copy.video_empty}</p>}
-                {groups.map(group => <div className="gxd-group" key={group}>
-                  <span className="gxd-group-label">{group}</span>
-                  {menuModels.filter(item => item.provider === group).map(item => <button type="button" role="option" data-id={item.id} aria-selected={item.id === modelId} key={item.id} className={`gxd-option${item.id === modelId ? " is-selected" : ""}`}
-                    onClick={() => { setModelId(item.id); setMenu(state => ({ ...state, open: false })); }}>
-                    <Logo src={item.logo} mono={item.mono} size={16} /><span>{item.name}</span>{item.id === modelId && <Check />}
-                  </button>)}
-                </div>)}
-              </div>
-            </div>}
+            <ModelMenu preview open={menuOpen} selected={selected.id}
+              onClose={() => setMenuOpen(false)}
+              onSelect={id => {
+                storyMenu.current = false;
+                setModelId(id);
+                setMenuOpen(false);
+              }} />
           </div>
           <div className="gxd-top-end">
             <a className="gxd-credits" href="#products"><GenyxoIcon name="sparkles" size={14} /><b>2,480</b><span>{copy.credits}</span><em>{copy.add_credits}</em></a>

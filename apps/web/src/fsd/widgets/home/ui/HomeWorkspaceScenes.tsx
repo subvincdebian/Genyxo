@@ -1,4 +1,6 @@
 "use client";
+import { VOICE_OPTIONS } from "@/shared/lib/voice-catalog";
+import { Select } from "@/shared/ui/Select";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useState, type CSSProperties } from "react";
 import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
@@ -30,13 +32,15 @@ function useClock(active: boolean) {
   return time;
 }
 
-const Phone = () => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.2 11.6c3.9-3.5 9.7-3.5 13.6 0 .5.5.6 1.3.1 1.8l-1.3 1.4c-.4.4-1 .5-1.5.2l-1.8-1c-.4-.2-.6-.7-.5-1.1l.3-1.2a8.3 8.3 0 0 0-4.2 0l.3 1.2c.1.4-.1.9-.5 1.1l-1.8 1c-.5.3-1.1.2-1.5-.2l-1.3-1.4c-.5-.5-.4-1.3.1-1.8Z" /></svg>;
+const demoVoices = VOICE_OPTIONS.filter(option => option.featured);
 
 export function VoiceScene({ copy, closing, origin, compact, onEnd, onPreview }: { onPreview: (name: string) => void; copy: DemoCopy; closing: boolean; origin: { x: number; y: number }; compact: boolean; onEnd: () => void }) {
   const [reduced] = useState(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const raw = useClock(!reduced && !closing);
   const t = reduced ? 1e9 : raw;
   const [muted, setMuted] = useState(false);
+  const [voice, setVoice] = useState("Kore");
+  const hue = [...voice].reduce((sum, char) => sum + char.charCodeAt(0) * 7, 0) % 360;
   const userEnd = VOICE.listen + copy.live.user.length * VOICE.userChar;
   const speakStart = userEnd + VOICE.think;
   const speakEnd = speakStart + copy.live.reply.length * VOICE.replyChar;
@@ -47,7 +51,7 @@ export function VoiceScene({ copy, closing, origin, compact, onEnd, onPreview }:
   const level = phase === "speaking" ? .45 + .35 * Math.abs(Math.sin(s * 7.3) * Math.cos(s * 3.1)) + .15 * Math.sin(s * 19)
     : phase === "listening" && t < userEnd ? .18 + .22 * Math.abs(Math.sin(s * 9.1) * Math.sin(s * 2.3))
       : phase === "thinking" ? .08 : .04;
-  const label = phase === "speaking" ? copy.live.speaking : phase === "thinking" ? copy.live.thinking : copy.live.listening;
+  const label = muted ? copy.live.muted : phase === "speaking" ? copy.live.speaking : phase === "thinking" ? copy.live.thinking : copy.live.listening;
   const seconds = Math.floor(t / 1000);
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   return <section className={`gxd-voice${closing ? " is-closing" : ""}${compact ? " is-compact" : ""}`} data-phase={phase} style={{ "--ox": `${origin.x}px`, "--oy": `${origin.y}px` } as CSSProperties} aria-label={copy.live.title}>
@@ -74,12 +78,23 @@ export function VoiceScene({ copy, closing, origin, compact, onEnd, onPreview }:
         {replyText && <p className="is-model">{replyText}{replyText.length < copy.live.reply.length && <span className="gxd-caret" aria-hidden="true" />}</p>}
       </div>
     </div>
-    <footer className="gxd-voice-dock">
-      <button type="button" className={`gxd-voice-btn${muted ? " is-on" : ""}`} data-tip={copy.live.mute} aria-label={copy.live.mute} aria-pressed={muted} onClick={() => setMuted(value => !value)}><GenyxoIcon name={muted ? "mic-off" : "mic"} size={19} /></button>
+    <div className="gxd-voice-dock">
+      <button type="button" className="gxd-voice-btn is-add" aria-label={copy.add_files} onClick={() => onPreview(copy.add_files)}>
+        <GenyxoIcon name="plus" size={20} />
+      </button>
+      <button type="button" className="gxd-voice-message" onClick={() => onPreview(copy.send)}>{copy.placeholder}</button>
+      <div className="gxd-voice-picker" style={{ "--voice-hue": hue } as CSSProperties}>
+        <Select variant="glass" aria-label={copy.voice} value={voice} onChange={event => setVoice(event.target.value)}>
+          {demoVoices.map(option => <option key={option.name} value={option.name}>{option.name}</option>)}
+        </Select>
+      </div>
       <button type="button" className="gxd-voice-btn" onClick={() => onPreview(copy.live.camera)} data-tip={copy.live.camera} aria-label={copy.live.camera}><GenyxoIcon name="video-off" size={19} /></button>
       <button type="button" className="gxd-voice-btn" onClick={() => onPreview(copy.live.screen)} data-tip={copy.live.screen} aria-label={copy.live.screen}><GenyxoIcon name="screen" size={19} /></button>
-      <button type="button" className="gxd-voice-end" onClick={onEnd}><Phone />{copy.live.end}</button>
-    </footer>
+      <button type="button" className={`gxd-voice-btn${muted ? " is-on" : ""}`} data-tip={copy.live.mute} aria-label={copy.live.mute} aria-pressed={muted} onClick={() => setMuted(value => !value)}><GenyxoIcon name={muted ? "mic-off" : "mic"} size={19} /></button>
+      <button type="button" className="gxd-voice-btn is-end" onClick={onEnd} aria-label={copy.live.end}>
+        <GenyxoIcon name="close" size={19} />
+      </button>
+    </div>
   </section>;
 }
 

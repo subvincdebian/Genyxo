@@ -97,9 +97,18 @@
 }
 .panel .identity {
   min-height: 68px;
-}
-.identity {
   position: relative;
+  transition: background-color 160ms ease-out;
+}
+.panel .identity .profile:focus {
+  outline: none;
+}
+.panel[data-keyboard] .identity .profile:focus::before {
+  box-shadow: inset 0 0 0 2px var(--gx-mint);
+}
+.profile > svg,
+.amount strong svg {
+  transition: transform 160ms ease-out;
 }
 .panel .profile {
   display: grid;
@@ -133,8 +142,9 @@
 .panel .email {
   position: absolute;
   left: 62px;
-  right: 36px;
-  top: 50%;
+  width: fit-content;
+  max-width: calc(100% - 98px);
+  top: calc(50% + 1px);
   display: flex;
   align-items: center;
   min-height: 24px;
@@ -189,7 +199,7 @@
   flex-shrink: 0;
 }
 .balance {
-  margin: 1px 0 7px;
+  margin: 8px 0;
   background: color-mix(in srgb, currentColor 4%, transparent);
   border: 1px solid var(--gx-border);
   min-height: 68px;
@@ -234,6 +244,10 @@
   margin-right: -6px;
 }
 .badge {
+  min-width: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  animation: fade 160ms ease-out;
   border-radius: 16px;
   background: var(--gx-accent-soft);
   padding: 2px 7px;
@@ -336,6 +350,10 @@
   }
 }
 @media (hover: hover) {
+  .profile:hover > svg,
+  .amount:hover strong svg {
+    transform: translateX(2px);
+  }
   .panel :is(.identity, .item):hover {
     background: var(--gx-hover);
   }
@@ -349,6 +367,12 @@
 }
 .panel :is(a, button):active {
   scale: 0.98;
+}
+.panel .identity .profile:active {
+  scale: 1;
+}
+.identity:has(.profile:active) {
+  background: var(--gx-hover);
 }
 @keyframes appear {
   from {

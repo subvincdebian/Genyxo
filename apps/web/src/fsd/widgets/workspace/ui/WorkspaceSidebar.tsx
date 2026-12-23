@@ -957,10 +957,7 @@ export function WorkspaceSidebar({
             iconButton("panel", label("collapse"), onToggle, "Ctrl+Shift+S")}
         </div>
       </header>
-      <nav
-        className="ws-sidebar-nav"
-        aria-label={t("workspace.navigation", "Workspace navigation")}
-      >
+      <div className="ws-sidebar-nav ws-sidebar-pinned">
         <WorkspaceTooltip
           label={label("newChat")}
           shortcut="Ctrl+Shift+O"
@@ -982,50 +979,16 @@ export function WorkspaceSidebar({
             </span>
           </button>
         </WorkspaceTooltip>
-        {navItems.map((item) => (
-          <WorkspaceTooltip
-            key={item.href}
-            label={label(item.key)}
-            disabled={!collapsed}
-          >
-            <Link
-              href={item.href}
-              className="ws-nav-item"
-              data-workspace-active={
-                pathname === item.href ? "true" : undefined
-              }
-              aria-label={label(item.key)}
-              aria-current={pathname === item.href ? "page" : undefined}
-              onClick={onCloseMobile}
-            >
-              <WorkspaceIcon name={item.icon} />
-              <span className="ws-expanded-label">{label(item.key)}</span>
-            </Link>
-          </WorkspaceTooltip>
-        ))}
-        <WorkspaceTooltip label={label("overview")} disabled={!collapsed}>
-          <button
-            type="button"
-            className="ws-nav-item ws-btn"
-            aria-label={label("overview")}
-            aria-haspopup="menu"
-            aria-expanded={menu?.kind === "overview"}
-            onClick={(event) => openMenu(event, { kind: "overview" })}
-          >
-            <WorkspaceIcon name="more" />
-            <span className="ws-expanded-label">{label("overview")}</span>
-            <span className="ws-expanded-label ws-nav-chevron">
-              <WorkspaceIcon name="chevron" size={14} />
-            </span>
-          </button>
-        </WorkspaceTooltip>
-      </nav>
+      </div>
       <div
         ref={scroll}
         className="ws-sidebar-scroll"
-        hidden={collapsed}
-        onScroll={() => {
-          if (menu?.kind === "entity") closeMenu();
+        onScroll={({ currentTarget }) => {
+          currentTarget.toggleAttribute(
+            "data-scrolled",
+            currentTarget.scrollTop > 0,
+          );
+          if (menu?.kind === "entity" || menu?.kind === "overview") closeMenu();
         }}
         onDragOver={(event) => {
           const region = scroll.current?.getBoundingClientRect();
@@ -1040,7 +1003,49 @@ export function WorkspaceSidebar({
           }
         }}
       >
-        {loading ? (
+        <nav
+          className="ws-sidebar-nav"
+          aria-label={t("workspace.navigation", "Workspace navigation")}
+        >
+          {navItems.map((item) => (
+            <WorkspaceTooltip
+              key={item.href}
+              label={label(item.key)}
+              disabled={!collapsed}
+            >
+              <Link
+                href={item.href}
+                className="ws-nav-item"
+                data-workspace-active={
+                  pathname === item.href ? "true" : undefined
+                }
+                aria-label={label(item.key)}
+                aria-current={pathname === item.href ? "page" : undefined}
+                onClick={onCloseMobile}
+              >
+                <WorkspaceIcon name={item.icon} />
+                <span className="ws-expanded-label">{label(item.key)}</span>
+              </Link>
+            </WorkspaceTooltip>
+          ))}
+          <WorkspaceTooltip label={label("overview")} disabled={!collapsed}>
+            <button
+              type="button"
+              className="ws-nav-item ws-btn"
+              aria-label={label("overview")}
+              aria-haspopup="menu"
+              aria-expanded={menu?.kind === "overview"}
+              onClick={(event) => openMenu(event, { kind: "overview" })}
+            >
+              <WorkspaceIcon name="more" />
+              <span className="ws-expanded-label">{label("overview")}</span>
+              <span className="ws-expanded-label ws-nav-chevron">
+                <WorkspaceIcon name="chevron" size={14} />
+              </span>
+            </button>
+          </WorkspaceTooltip>
+        </nav>
+        {collapsed ? null : loading ? (
           <div
             role="status"
             aria-label={label("loading")}

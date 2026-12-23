@@ -155,3 +155,63 @@
 .trigger[data-empty] {
   color: var(--gx-muted);
 }
+
+.trigger[data-variant="glass"],
+.popup[data-variant="glass"] {
+  color: #edfff5;
+  border: 1px solid #caffdf42;
+  font: 500 15px/1.4 var(--gx-font, "Inter", sans-serif);
+  letter-spacing: -0.015em;
+  background: linear-gradient(145deg, #d8ffed12, transparent 75%), #ffffff06;
+  box-shadow: inset 0 1px #ffffff12;
+}
+.trigger[data-variant="glass"] {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 17px;
+  border-radius: 15px;
+  transition: background-color 160ms, border-color 160ms;
+}
+.trigger[data-variant="glass"]:is(:hover, [aria-expanded="true"]) {
+  background-color: #ceffea12;
+  border-color: #b5f9dd80;
+}
+.trigger[data-variant="glass"]:focus-visible {
+  outline-color: #89ead0;
+}
+.trigger[data-variant="glass"] > svg {
+  color: #c2e8d6;
+  transition: transform 200ms ease;
+}
+.trigger[data-variant="glass"][aria-expanded="true"] > svg {
+  transform: rotate(270deg);
+}
+.popup[data-variant="glass"] {
+  background-color: #102e25ed;
+  backdrop-filter: blur(24px) saturate(135%);
+  box-shadow: inset 0 1px #ffffff18, 0 12px 32px #03171047;
+  border-radius: 18px;
+}
+.popup[data-variant="glass"][data-state="open"] {
+  animation-duration: 210ms;
+  animation-timing-function: cubic-bezier(.2,.8,.25,1);
+}
+.popup[data-variant="glass"] .list button {
+  min-height: 44px;
+  padding-inline: 11px;
+  border-radius: 11px;
+  transition: background-color 120ms;
+}
+.popup[data-variant="glass"] button[aria-selected="true"] {
+  color: #baf7dc;
+}
+.popup[data-variant="glass"] button[data-active="true"] {
+  background: #b8ffe21c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trigger[data-variant="glass"],
+  .trigger[data-variant="glass"] > svg,
+  .popup[data-variant="glass"] .list button {
+    transition: none;
+  }
+}

@@ -20,6 +20,7 @@ import { WorkspaceIcon } from "./workspace";
 import styles from "./Select.module.css";
 type Option = { value: string; children: ReactNode; disabled?: boolean };
 export function Select({
+  variant,
   value,
   onChange,
   children,
@@ -28,6 +29,7 @@ export function Select({
   renderOption,
   "aria-label": label,
 }: {
+  variant?: "glass";
   value: string | number;
   onChange: (event: {
     target: { value: string };
@@ -216,6 +218,7 @@ export function Select({
         id={id}
         type="button"
         role="combobox"
+        data-variant={variant}
         aria-label={label}
         aria-expanded={open}
         aria-controls={uid}
@@ -243,6 +246,7 @@ export function Select({
             ref={menu}
             id={uid}
             className={styles.popup}
+            data-variant={variant}
             popover="manual"
             data-state={open ? "open" : "closed"}
             data-side={

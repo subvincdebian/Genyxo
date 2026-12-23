@@ -32,18 +32,26 @@ export function AvatarNavbar({
   const [unreadCount, setUnreadCount] = useState<number>();
   useEffect(() => {
     if (!authenticated) return;
-    const request = new AbortController();
+    let request: AbortController | undefined;
+    const channel =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("genyxo:notification-changes")
+        : null;
     const load = () => {
+      request?.abort();
       const token = localStorage.getItem("authToken");
       if (!token) return;
+      request = new AbortController();
+      const { signal } = request;
       void fetch(`${API_BASE_URL}/notifications/unread-count`, {
         headers: { Authorization: `Bearer ${token}` },
-        signal: request.signal,
+        cache: "no-store",
+        signal,
       })
         .then(async (response) => {
           if (response.ok) {
             const data = await response.json();
-            if (!request.signal.aborted && Number.isFinite(data.count))
+            if (!signal.aborted && Number.isFinite(data.count))
               setUnreadCount(data.count);
           }
         })
@@ -51,13 +59,32 @@ export function AvatarNavbar({
     };
     const update = (event: Event) => {
       const count = (event as CustomEvent<{ count: number }>).detail?.count;
-      if (Number.isFinite(count)) setUnreadCount(count);
+      if (Number.isFinite(count)) {
+        request?.abort();
+        setUnreadCount(count);
+      }
     };
+    const read = (event: Event) => {
+      const all = (event as CustomEvent<{ all: boolean }>).detail?.all;
+      setUnreadCount((count) => (all ? 0 : count && count - 1));
+      load();
+      channel?.postMessage("read");
+    };
+    if (channel)
+      channel.onmessage = () =>
+        document.dispatchEvent(new Event("genyxo:notifications-resync"));
     load();
+    document.addEventListener("genyxo:notifications-read", read);
+    document.addEventListener("genyxo:notification", load);
+    document.addEventListener("genyxo:account-open", load);
     document.addEventListener("genyxo:unread-count", update);
     document.addEventListener("genyxo:notifications-resync", load);
     return () => {
-      request.abort();
+      request?.abort();
+      channel?.close();
+      document.removeEventListener("genyxo:notifications-read", read);
+      document.removeEventListener("genyxo:notification", load);
+      document.removeEventListener("genyxo:account-open", load);
       document.removeEventListener("genyxo:unread-count", update);
       document.removeEventListener("genyxo:notifications-resync", load);
     };

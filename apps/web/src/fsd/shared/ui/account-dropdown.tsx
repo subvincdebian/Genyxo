@@ -46,7 +46,6 @@ function Email({ email }: { email: string }) {
       className={styles.email}
       role="menuitem"
       tabIndex={-1}
-      title={email}
       aria-live="polite"
       aria-label={
         notice || t("account.copy_email", "Copy email") + " · " + email
@@ -176,7 +175,11 @@ export function AccountDropdown({
               <a
                 {...link("/profile#profile")}
                 className={styles.profile}
-                title={t("account.profile", "Profile")}
+                aria-label={
+                  t("account.profile", "Profile") +
+                  " · " +
+                  (profile?.name || email)
+                }
               >
                 {profile?.avatar ? (
                   <Avatar
@@ -189,9 +192,7 @@ export function AccountDropdown({
                     {initials}
                   </span>
                 )}
-                <strong title={profile?.name}>
-                  {profile?.name || email?.split("@")[0]}
-                </strong>
+                <strong>{profile?.name || email?.split("@")[0]}</strong>
                 {chevron}
               </a>
               {email && <Email email={email} />}
@@ -200,7 +201,6 @@ export function AccountDropdown({
               <a
                 {...link("/profile#usage")}
                 className={styles.amount}
-                title={t("account.credit_usage", "Credit usage")}
                 aria-label={
                   t("account.credit_usage", "Credit usage") +
                   " · " +

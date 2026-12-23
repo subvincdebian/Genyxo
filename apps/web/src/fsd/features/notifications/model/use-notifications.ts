@@ -167,7 +167,9 @@ export function useNotifications() {
           readIds.current.has(item.id) ? { ...item, isRead: true } : item,
         ),
       );
-      document.dispatchEvent(new Event("genyxo:notifications-read"));
+      document.dispatchEvent(
+        new CustomEvent("genyxo:notifications-read", { detail: { all: true } }),
+      );
       document.dispatchEvent(
         new CustomEvent("genyxo:toast", {
           detail: { message: successText, type: "success" },

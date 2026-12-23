@@ -128,12 +128,8 @@ h2.gx-eyebrow{margin:0;line-height:inherit}
 .gx-footer-top .gx-footer-identity>p{font-size:23px;line-height:1.35;letter-spacing:-.035em;color:#b7d3c3;max-width:300px;margin:27px 0 38px}
 .gx-footer-language{display:block;max-width:280px}
 .gx-footer-language>span:first-child{display:block;margin-bottom:12px;font-size:11px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#a8c8b5}
-.gx-footer-select{display:block;position:relative}
-.gx-footer-select select{appearance:none;display:block;width:100%;min-height:52px;padding:0 48px 0 18px;border:1px solid #b8e3c934;border-radius:12px;background:#b2e3c60b;color:#e1f4e7;font-size:15px;font-weight:520;cursor:pointer}
-.gx-footer-select select:disabled{opacity:.5;cursor:wait}
-.gx-footer-select option{background:#10291f;color:#e1f4e7}
-.gx-footer-select svg,.gx-footer-column h3 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.gx-footer-select svg{position:absolute;right:17px;top:17px;pointer-events:none;color:#badbc6}
+.gx-footer-column h3 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
 .gx-footer-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:35px;padding-top:9px}
 .gx-footer-column{display:block;min-width:0}
 .gx-footer-column h3{margin:0 0 27px;font-size:12px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:#a9cbb7}
