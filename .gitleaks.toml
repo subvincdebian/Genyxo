@@ -20,5 +20,6 @@ regexes = [
   '''change_me_''',
   '''root_super_secure_password''',
   '''genyxo_super_secure_db_password''',
-  '''redis_super_secure_password'''
+  '''redis_super_secure_password''',
+  '''^synthetic-pg-claim-[0-9]+$'''
 ]
