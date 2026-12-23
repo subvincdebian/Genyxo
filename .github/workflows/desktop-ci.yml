@@ -1,0 +1,203 @@
+name: Desktop native verification
+
+on:
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/public/fonts/inter-latin.woff2"
+      - "apps/web/public/images/logo.svg"
+      - "docs/desktop/preview/orb.png"
+      - "docs/desktop/fixtures/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/desktop-ci.yml"
+  workflow_dispatch:
+    inputs:
+      keep_installers:
+        description: "Retain unsigned installers as CI run artifacts for 3 days"
+        type: boolean
+        default: false
+
+# No release, signing, production credentials or deployment.
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Desktop / ${{ matrix.host }} / ${{ matrix.profile }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            host: x86_64-pc-windows-msvc
+            arch: x64
+            bundle: nsis
+            suffix: exe
+            profile: shell
+          - runner: windows-2025
+            host: x86_64-pc-windows-msvc
+            arch: x64
+            bundle: nsis
+            suffix: exe
+            profile: account-compiled
+          - runner: macos-15
+            host: aarch64-apple-darwin
+            arch: arm64
+            bundle: dmg
+            suffix: dmg
+            profile: shell
+    env:
+      CARGO_INCREMENTAL: "0"
+      DESKTOP: apps/desktop
+      EXPECTED_HOST: ${{ matrix.host }}
+      EXPECTED_ARCH: ${{ matrix.arch }}
+      DESKTOP_PROFILE: ${{ matrix.profile }}
+      # Compile the real Windows integration in its own lane. CI's installed
+      # smoke must not activate real Account, remote models or credit spend.
+      GENYXO_DESKTOP_ENABLE_NATIVE_ACCOUNT: "0"
+      BUNDLE: ${{ matrix.bundle }}
+      INSTALLER_GLOB: apps/desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.suffix }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - name: Assert native host and locked inputs
+        working-directory: apps/desktop/src-tauri
+        run: |
+          git ls-files --error-unmatch -- ../../../pnpm-lock.yaml Cargo.lock
+          rustup component add clippy rustfmt
+          rustc -vV
+          test "$(rustc -vV | sed -n 's/^host: //p' | tr -d '\r')" = "$EXPECTED_HOST"
+          test "$(node -p 'process.arch' | tr -d '\r')" = "$EXPECTED_ARCH"
+          node --version
+          pnpm --version
+          cargo --version
+      - name: Install the desktop workspace and its dependencies
+        run: pnpm --filter @genyxo/desktop... install --frozen-lockfile
+      - name: Verify and build the renderer
+        run: |
+          pnpm --filter @genyxo/desktop run lint
+          pnpm --filter @genyxo/desktop run typecheck
+          pnpm --filter @genyxo/desktop run test
+          pnpm --filter @genyxo/desktop run build
+      - name: Format, lint and test the Rust host
+        working-directory: apps/desktop/src-tauri
+        run: |
+          features=()
+          if [[ "$DESKTOP_PROFILE" == account-compiled ]]; then
+            features+=(--features native-account)
+          fi
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets "${features[@]}" -- -D warnings
+          cargo test --locked --all-targets "${features[@]}"
+      - name: Bundle with the workspace CLI
+        run: |
+          start=$SECONDS
+          args=(--bundles "$BUNDLE" --no-sign)
+          if [[ "$DESKTOP_PROFILE" == account-compiled ]]; then
+            args+=(--features native-account)
+          fi
+          pnpm --filter @genyxo/desktop exec tauri build "${args[@]}" -- --locked
+          echo "PACK_SECONDS=$((SECONDS-start))" >> "$GITHUB_ENV"
+          git diff --exit-code -- pnpm-lock.yaml "$DESKTOP/src-tauri/Cargo.lock"
+      - name: Verify exactly one installer and record size and digest
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path $env:INSTALLER_GLOB -File)
+          if ($installers.Count -ne 1) { throw "Expected one $env:BUNDLE installer; got $($installers.Count)" }
+          $installer = $installers[0]
+          if ($installer.Length -le 0) { throw 'Empty installer' }
+          "INSTALLER=$($installer.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash
+          "Installer: $($installer.Name) | $($installer.Length) bytes | bundle step: $env:PACK_SECONDS s | SHA-256: $digest" >> $env:GITHUB_STEP_SUMMARY
+      - name: Install Windows package, open and close it twice
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'desktop-smoke'
+          $setup = Start-Process -FilePath $env:INSTALLER -ArgumentList @('/S', "/D=$destination") -PassThru
+          if (-not $setup.WaitForExit(180000)) { throw 'Installer timed out' }
+          if ($setup.ExitCode -ne 0) { throw "Installer exited $($setup.ExitCode)" }
+          $exe = Join-Path $destination 'genyxo-desktop.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed executable missing: $exe" }
+          foreach ($run in 1,2) {
+            $app = Start-Process -FilePath $exe -WorkingDirectory $destination -PassThru
+            try {
+              $deadline = [DateTime]::UtcNow.AddSeconds(45)
+              do {
+                Start-Sleep -Milliseconds 250
+                $app.Refresh()
+                if ($app.HasExited) { throw "Run $run terminated before showing a window" }
+              } until (($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq 'Genyxo Desktop') -or [DateTime]::UtcNow -gt $deadline)
+              if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'Genyxo Desktop') { throw "Run ${run}: no titled native application window" }
+              if (-not $app.CloseMainWindow()) { throw 'Window did not accept close' }
+              if (-not $app.WaitForExit(20000)) { throw 'Application did not exit after close' }
+              if ($app.ExitCode -ne 0) { throw "Application exited $($app.ExitCode)" }
+            } finally {
+              if (-not $app.HasExited) { $app.Kill() }
+              $app.Dispose()
+            }
+          }
+      - name: Install macOS package, open and quit it twice
+        if: runner.os == 'macOS'
+        run: |
+          image="$RUNNER_TEMP/desktop-mounted"
+          app="$RUNNER_TEMP/Genyxo Desktop.app"
+          mkdir "$image"
+          hdiutil verify "$INSTALLER"
+          hdiutil attach -readonly -nobrowse -mountpoint "$image" "$INSTALLER"
+          trap 'hdiutil detach "$image"' EXIT
+          ditto "$image/Genyxo Desktop.app" "$app"
+          hdiutil detach "$image"
+          trap - EXIT
+          binary=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$app/Contents/Info.plist")
+          test "$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Contents/Info.plist")" = com.genyxo.desktop
+          executable="$app/Contents/MacOS/$binary"
+          test -x "$executable"
+          lipo "$executable" -verify_arch arm64
+          for run in 1 2; do
+            open -n "$app"
+            pid=''
+            for _ in {1..45}; do
+              if pid=$(pgrep -x "$binary"); then break; fi
+              sleep 1
+            done
+            test -n "$pid"
+            ps -p "$pid" -o command= | grep -F -- "$executable"
+            sleep 2
+            kill -0 "$pid"
+            osascript -e 'with timeout of 15 seconds' -e 'tell application id "com.genyxo.desktop" to quit' -e 'end timeout'
+            for _ in {1..20}; do
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if kill -0 "$pid" 2>/dev/null; then echo "Did not quit on run $run"; exit 1; fi
+          done
+      - name: Retain test installer only when explicitly requested
+        if: github.event_name == 'workflow_dispatch' && inputs.keep_installers
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-test-${{ matrix.host }}-${{ matrix.profile }}-${{ github.run_attempt }}
+          path: ${{ env.INSTALLER_GLOB }}
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
