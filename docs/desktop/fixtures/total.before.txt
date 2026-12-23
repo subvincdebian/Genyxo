@@ -1,0 +1,5 @@
+// Synthetic review input, not application code. Pure function; no I/O.
+export function total(rows) {
+  return rows.filter(r => r.Status === 'Paid')
+    .reduce((sum, r) => sum + Number(r.Total), 0);
+}

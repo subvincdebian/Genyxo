@@ -1,0 +1,8 @@
+[package]
+name = "genyxo-test-signed-feed"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+minisign-verify = "=0.3.2"
