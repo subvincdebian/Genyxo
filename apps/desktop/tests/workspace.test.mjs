@@ -15,7 +15,13 @@ import { fits, mimeOf, TOTAL_LIMIT } from "../src/workspace/attachments.ts";
 import { allCommands } from "../src/native-workspace/menu-items.ts";
 import { commandOf, pressOf } from "../src/workspace/shortcuts.ts";
 import { readHandoff } from "../src/workspace/handoff.ts";
-import { readConversation } from "../src/workspace/contracts.ts";
+import {
+  canRetry,
+  Failure,
+  readAccount,
+  readConversation,
+} from "../src/workspace/contracts.ts";
+import { readUpdate } from "../src/workspace/update-state.ts";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -229,6 +235,42 @@ test("a side chat never reuses the empty main chat and unsent text is noticed", 
   assert.equal(store.unsaved(), false);
   store.saveDraft(side, { text: "draft", files: [], mode: null });
   assert.equal(store.unsaved(), true);
+  assert.equal(store.unsaved(side), false);
+  assert.equal(store.unsaved(main), true);
+  store.saveDraft(side, { text: "draft", files: [{}], mode: null });
+  assert.equal(store.unsaved(side), true);
+});
+
+test("the sign-in screen learns why an attempt ended and nothing else", () => {
+  const read = (notice) =>
+    readAccount({ state: "signed-out", canSignIn: true, notice }).notice;
+  assert.equal(read("declined"), "declined");
+  assert.equal(read("expired"), "expired");
+  assert.equal(read("failed"), "failed");
+  assert.equal(read("anything else"), null);
+  assert.equal(read(undefined), null);
+});
+
+test("only a temporary failure offers a retry", () => {
+  const codes = ["offline", "busy", "server", "forbidden", "credits", "missing"];
+  assert.deepEqual(
+    codes.filter((code) => canRetry(new Failure(code))),
+    ["offline", "busy", "server"],
+  );
+});
+
+test("an update report is reduced to a known state, version and progress", () => {
+  assert.deepEqual(
+    readUpdate({ state: "downloading", version: "1.2.3", percent: 140 }),
+    { state: "downloading", version: "1.2.3", percent: 100 },
+  );
+  assert.deepEqual(readUpdate({ state: "ready", version: "1.2.3" }), {
+    state: "ready",
+    version: "1.2.3",
+    percent: null,
+  });
+  assert.equal(readUpdate({ state: "install-now" }).state, "disabled");
+  assert.equal(readUpdate(null).state, "disabled");
 });
 
 test("a handoff is read only by its window and drops unknown views", () => {

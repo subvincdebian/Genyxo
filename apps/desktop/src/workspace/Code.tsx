@@ -39,12 +39,13 @@ import {
   CopyButton,
   Icon,
   IconButton,
+  type IconName,
   Loading,
   Menu,
+  type MenuEntry,
+  Problem,
   Spinner,
   useFeedback,
-  type IconName,
-  type MenuEntry,
 } from "./ui";
 import { useSignal } from "./signals";
 import { useRemote } from "./use-remote";
@@ -187,9 +188,10 @@ function ChangePreview({
       return buildHunks(action.path, "", next.content, () => {});
     }
   }, [action, project]);
-  const { data, error, loading } = useRemote(load);
+  const { data, error, loading, reload } = useRemote(load);
   if (loading) return <Loading rows={3} />;
-  if (error !== null) return <p className="gx-field-error">{explain(error)}</p>;
+  if (error !== null)
+    return <Problem text={explain(error)} onRetry={() => void reload()} />;
   if (!data)
     return (
       <p className="gx-field-error">

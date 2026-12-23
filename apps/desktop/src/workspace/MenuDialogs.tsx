@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { menuGroups } from "../native-workspace/menu-items";
 import { supportUrl } from "../native-workspace/product-help";
 import { api } from "./api";
 import { usePreferences } from "./preferences-context";
 import { fileTreeKey, goFileKey, sidePanelKey } from "./shortcuts";
-import { Button, CopyButton, Dialog, Loading } from "./ui";
+import { Button, CopyButton, Dialog, Loading, Problem } from "./ui";
+import { checkUpdate, downloadUpdate, useUpdate } from "./update-store";
 
 export type MenuDialogId =
   | "browser"
@@ -138,7 +139,31 @@ function Shortcuts() {
 
 function ReleaseNotes() {
   const { t } = usePreferences();
-  const items = [
+  const versions = [
+    {
+      version: "0.2.0",
+      items: [
+        t(
+          "Updates arrive inside the app. You stay signed in and return to the same chat.",
+          "Обновления приходят прямо в приложение. Вход сохраняется, открывается тот же чат.",
+        ),
+        t(
+          "Access lasts 30 days and does not depend on signing out of the website.",
+          "Доступ действует 30 дней и не зависит от выхода на сайте.",
+        ),
+        t(
+          "Declining on the website is seen by the app at once.",
+          "Отказ на сайте приложение видит сразу.",
+        ),
+        t(
+          "A Try again button wherever loading can fail.",
+          "Кнопка «Повторить» везде, где загрузка может сорваться.",
+        ),
+      ],
+    },
+    {
+      version: "0.1.0",
+      items: [
     t(
       "Chats, projects, library, schedule and plugins in one window.",
       "Чаты, проекты, библиотека, расписание и плагины в одном окне.",
@@ -155,15 +180,21 @@ function ReleaseNotes() {
       "Application menu, side chat, split view and a second window.",
       "Меню приложения, боковой чат, разделение экрана и второе окно.",
     ),
+      ],
+    },
   ];
   return (
     <div className="gx-dialog-text">
-      <h3>0.1.0</h3>
-      <ul>
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
+      {versions.map(({ version, items }) => (
+        <section key={version}>
+          <h3>{version}</h3>
+          <ul>
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -274,19 +305,59 @@ function Feedback({ close }: { close: () => void }) {
   );
 }
 
-function Update() {
-  const { t } = usePreferences();
+function Update({ close }: { close: () => void }) {
+  const { t, explain } = usePreferences();
   const [version, setVersion] = useState("");
   useEffect(() => {
     void api.version().then(setVersion, () => {});
   }, []);
+  const update = useUpdate();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const check = useCallback(() => {
+    setProblem(null);
+    checkUpdate().then(
+      () => setChecked(true),
+      (error: unknown) => setProblem(explain(error)),
+    );
+  }, [explain]);
+  const disabled = update.state === "disabled";
+  useEffect(() => {
+    if (!disabled) check();
+  }, [check, disabled]);
+  if (problem !== null) return <Problem text={problem} onRetry={check} />;
   return (
-    <p className="gx-dialog-text">
-      {t(
-        `Version ${version} is installed. Automatic updates are not connected yet, so the app cannot tell whether a newer version exists.`,
-        `Установлена версия ${version}. Автообновление ещё не подключено, поэтому приложение не может узнать, есть ли версия новее.`,
+    <>
+      <p className="gx-dialog-text" role="status">
+        {t(`Version ${version} is installed.`, `Установлена версия ${version}.`)}{" "}
+        {disabled
+          ? t(
+              "This build does not receive updates.",
+              "Эта сборка не получает обновления.",
+            )
+          : update.version
+            ? t(
+                `Version ${update.version} is available.`,
+                `Доступна версия ${update.version}.`,
+              )
+            : update.state === "checking" || !checked
+              ? t("Checking for updates…", "Проверяю обновления…")
+              : t("This is the latest version.", "Это последняя версия.")}
+      </p>
+      {(update.state === "available" || update.state === "failed") && (
+        <footer className="gx-dialog-actions">
+          <Button
+            tone="primary"
+            onClick={() => {
+              void downloadUpdate().catch(() => {});
+              close();
+            }}
+          >
+            {t("Download", "Загрузить")}
+          </Button>
+        </footer>
       )}
-    </p>
+    </>
   );
 }
 
@@ -319,7 +390,7 @@ export function MenuDialog({
           {id === "release-notes" && <ReleaseNotes />}
           {id === "troubleshoot" && <Troubleshoot />}
           {id === "feedback" && <Feedback close={close} />}
-          {id === "update" && <Update />}
+          {id === "update" && <Update close={close} />}
         </>
       )}
     </Dialog>

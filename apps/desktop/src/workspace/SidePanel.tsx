@@ -10,7 +10,7 @@ import { usePreferences } from "./preferences-context";
 import type { Side, SideKind, SideTab } from "./side-tabs";
 import { Tabs } from "./Tabs";
 import { TerminalTab } from "./TerminalTab";
-import { Button, Icon, IconButton, Menu, type IconName } from "./ui";
+import { Button, Icon, IconButton, type IconName, Menu, Problem } from "./ui";
 import { useRemote } from "./use-remote";
 
 function ChangesTab({ project }: { project: CodeProject }) {
@@ -68,7 +68,7 @@ function ChangesTab({ project }: { project: CodeProject }) {
       </header>
       <div className="gx-panel-body">
         {error !== null ? (
-          <p className="gx-field-error">{explain(error)}</p>
+          <Problem text={explain(error)} onRetry={() => void reload()} />
         ) : !project.trusted ? (
           <p className="gx-block-text">
             {t(

@@ -163,9 +163,14 @@ export function useCommands({
   const window_ = (action: Parameters<typeof api.window>[0]) =>
     void api.window(action).catch(failed);
 
-  function leave(action: string, run: () => void, terminals = true) {
+  function leave(
+    action: string,
+    run: () => void,
+    terminals = true,
+    kept?: string,
+  ) {
     const ask = (working: boolean) => {
-      const unsaved = chats.unsaved();
+      const unsaved = chats.unsaved(kept);
       if (!unsaved && !working) return run();
       confirm({
         title: t("Leave now?", "Выйти сейчас?"),
@@ -192,10 +197,8 @@ export function useCommands({
     else ask(false);
   }
 
-  function move() {
-    const to = isMainWindow ? "code-window" : "main";
-    const key = viewKey;
-    const draft = key ? chats.draft(key).text : "";
+  function handOver(to: string): string {
+    const draft = viewKey ? chats.draft(viewKey).text : "";
     leaveHandoff({
       to,
       code,
@@ -209,6 +212,23 @@ export function useCommands({
       view: view.page === "chat" || view.page === "code" ? null : view,
       draft,
     });
+    return draft;
+  }
+
+  function restart(run: () => void) {
+    leave(
+      t("Restart", "Перезапустить"),
+      () => {
+        handOver("main");
+        run();
+      },
+      true,
+      viewKey ?? undefined,
+    );
+  }
+
+  function move() {
+    const draft = handOver(isMainWindow ? "code-window" : "main");
     api.window(isMainWindow ? "new-code-window" : "main-window").then(() => {
       if (draft) signal("fill", "");
       if (code) newTask();
@@ -582,5 +602,6 @@ export function useCommands({
     closeSearch: () => setSearch(null),
     find,
     closeFind: () => setFind(null),
+    restart,
   };
 }

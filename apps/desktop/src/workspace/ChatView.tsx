@@ -219,9 +219,9 @@ export function ChatView({
 }
 
 function OpenChat({ chat }: { chat: Chat }) {
-  const { t, appearance, explain } = usePreferences();
+  const { t, appearance } = usePreferences();
   const { chats, conversations, model, changeConversation } = useWorkspace();
-  const { notify } = useFeedback();
+  const { report } = useFeedback();
   const [renaming, setRenaming] = useState(false);
   const [away, setAway] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -308,7 +308,7 @@ function OpenChat({ chat }: { chat: Chat }) {
         element.scrollTop = element.scrollHeight - fromBottom;
       });
     } catch (error) {
-      notify(explain(error), { tone: "error" });
+      report(error, () => void loadOlder());
     }
     setOlder(false);
   }

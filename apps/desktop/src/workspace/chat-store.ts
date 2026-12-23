@@ -70,10 +70,11 @@ export class ChatStore {
     else this.drafts.delete(key);
   }
 
-  unsaved(): boolean {
+  unsaved(kept?: string): boolean {
     return (
-      [...this.drafts.values()].some(
-        (draft) => draft.text.trim() || draft.files.length,
+      [...this.drafts].some(
+        ([key, draft]) =>
+          (key !== kept && draft.text.trim()) || draft.files.length,
       ) || [...this.chats.values()].some((chat) => chat.active)
     );
   }

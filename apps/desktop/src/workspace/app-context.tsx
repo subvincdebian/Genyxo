@@ -59,6 +59,7 @@ type Workspace = Readonly<{
   ) => Promise<void>;
   deleteConversation: (conversation: Pick<Conversation, "id" | "title">) => void;
   projects: readonly Project[] | null;
+  projectsFailed: boolean;
   refreshProjects: () => Promise<void>;
   models: Models | null;
   model: string;
@@ -83,8 +84,8 @@ export function WorkspaceProvider({
   children: ReactNode;
   onSignedOut: () => void;
 }) {
-  const { t, explain } = usePreferences();
-  const { notify, confirm } = useFeedback();
+  const { t } = usePreferences();
+  const { notify, report, confirm } = useFeedback();
   const [history, setHistory] = useState<{
     views: readonly View[];
     index: number;
@@ -102,6 +103,7 @@ export function WorkspaceProvider({
   const [conversationsFailed, setConversationsFailed] = useState(false);
   const [hasMoreConversations, setHasMore] = useState(false);
   const [projects, setProjects] = useState<readonly Project[] | null>(null);
+  const [projectsFailed, setProjectsFailed] = useState(false);
   const [models, setModels] = useState<Models | null>(null);
   const [model, chooseModel] = useState(
     () => localStorage.getItem(modelKey) ?? "auto",
@@ -157,7 +159,13 @@ export function WorkspaceProvider({
   }, []);
 
   const refreshProjects = useCallback(async () => {
-    setProjects((await api.projects()).items);
+    try {
+      setProjects((await api.projects()).items);
+      setProjectsFailed(false);
+    } catch (error) {
+      setProjectsFailed(true);
+      throw error;
+    }
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -184,7 +192,7 @@ export function WorkspaceProvider({
       else dispose = stop;
     });
     void refreshConversations();
-    void refreshProjects().catch(() => setProjects([]));
+    void refreshProjects().catch(() => {});
     void refreshProfile().catch(() => {});
     void api.models().then(setModels, () => {});
     void api
@@ -246,7 +254,7 @@ export function WorkspaceProvider({
           );
           chats.rename(id, { title: old.title, projectId: old.projectId });
         }
-        notify(explain(error), { tone: "error" });
+        report(error, () => void changeConversation(id, patch));
         return;
       }
       if (patch.archived)
@@ -257,7 +265,7 @@ export function WorkspaceProvider({
           },
         });
     },
-    [explain, notify, refreshConversations, t],
+    [notify, refreshConversations, report, t],
   );
 
   const deleteConversation = useCallback<Workspace["deleteConversation"]>(
@@ -274,8 +282,10 @@ export function WorkspaceProvider({
           `«${name}» удалится без возможности восстановления.`,
         ),
         action: t("Delete", "Удалить"),
-        onConfirm: () => {
-          void api.deleteConversation(conversation.id).then(
+        onConfirm: remove,
+      });
+      function remove() {
+        void api.deleteConversation(conversation.id).then(
             () => {
               shareChange.current();
               setConversations(
@@ -299,12 +309,11 @@ export function WorkspaceProvider({
                 return { views, index: views.indexOf(now) };
               });
             },
-            (error: unknown) => notify(explain(error), { tone: "error" }),
+            (error: unknown) => report(error, remove),
           );
-        },
-      });
+      }
     },
-    [confirm, explain, notify, t],
+    [confirm, report, t],
   );
 
   const signOut = useCallback(async () => {
@@ -344,6 +353,7 @@ export function WorkspaceProvider({
       changeConversation,
       deleteConversation,
       projects,
+      projectsFailed,
       refreshProjects,
       models,
       model: current,
@@ -371,6 +381,7 @@ export function WorkspaceProvider({
       openConversation,
       profile,
       projects,
+      projectsFailed,
       refreshConversations,
       refreshProfile,
       refreshProjects,

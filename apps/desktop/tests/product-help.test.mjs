@@ -98,7 +98,7 @@ test("status does not assert a feed check, updater authority, or verify packages
     canRollback: false,
   });
   const config = JSON.parse(source("../src-tauri/tauri.conf.json"));
-  assert.equal(config.plugins?.updater, undefined);
+  assert.deepEqual(Object.keys(config.plugins), ["updater"]);
   const renderer = source("../src/native-workspace/ProductHelp.tsx");
   assert.doesNotMatch(
     renderer,

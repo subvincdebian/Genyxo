@@ -26,6 +26,13 @@ test('capability is local-only, scoped to the main shell, without general purpos
   assert.match(nativeMain, /#\[cfg\(all\(windows, feature = "native-account"\)\)\]\s*native_account::desktop_account_status,/);
   assert.match(nativeMain, /#\[cfg\(all\(windows, feature = "native-account-lab"\)\)\]\s*native_account_lab::desktop_lab_auth_status,/);
 });
+test('updates come only over HTTPS from the product site and must be signed for their version', () => {
+  const updater = cfg.plugins.updater;
+  assert.deepEqual(updater.endpoints, ['https://genyxo.com/desktop/latest.json']);
+  assert.equal(updater.requireSignedVersion, true);
+  assert.equal(updater.allowDowngrades, undefined);
+  assert.deepEqual(Object.keys(updater).filter(name => /dangerous/i.test(name)), []);
+});
 test('browser launch is not exposed in normal IPC; native Account and LAB are distinct', () => {
   const auth = JSON.parse(source('src-tauri/product-capabilities/windows-native-account.json'));
   const lab = JSON.parse(source('src-tauri/lab-capabilities/windows-native-lab.json'));
@@ -65,6 +72,10 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     'allow-desktop-code-trust',
     'allow-desktop-code-write',
     'allow-desktop-open-link',
+    'allow-desktop-update-check',
+    'allow-desktop-update-download',
+    'allow-desktop-update-restart',
+    'allow-desktop-update-status',
     'allow-desktop-workspace-call',
     'allow-desktop-workspace-image',
     'allow-desktop-workspace-stop',

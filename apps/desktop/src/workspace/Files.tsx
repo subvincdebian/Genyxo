@@ -27,6 +27,7 @@ import {
   IconButton,
   Loading,
   Popover,
+  Problem,
   SearchField,
 } from "./ui";
 import { useRemote } from "./use-remote";
@@ -60,9 +61,10 @@ function Folder({
   const explain = useExplain();
   const { t } = usePreferences();
   const load = useCallback(() => codeApi.list(project, path), [path, project]);
-  const { data, error } = useRemote(load);
+  const { data, error, reload } = useRemote(load);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  if (error !== null) return <p className="gx-field-error">{explain(error)}</p>;
+  if (error !== null)
+    return <Problem text={explain(error)} onRetry={() => void reload()} />;
   if (!data) return depth ? null : <Loading rows={6} />;
   if (!data.length)
     return <p className="gx-tree-empty">{t("Empty", "Пусто")}</p>;
@@ -140,7 +142,9 @@ export function FileView({
         <span title={path}>{path}</span>
         {data !== null && <CopyButton value={() => data} />}
       </header>
-      {error !== null && <p className="gx-field-error">{explain(error)}</p>}
+      {error !== null && (
+        <Problem text={explain(error)} onRetry={() => void reload()} />
+      )}
       {error === null && data === null && <Loading rows={8} />}
       {data !== null &&
         (mode === "diff" ? (
@@ -181,6 +185,7 @@ function FileSearch({
     items: Awaited<ReturnType<typeof codeApi.search>>;
     error: unknown;
   } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!needle) return;
     let current = true;
@@ -196,7 +201,7 @@ function FileSearch({
       current = false;
       clearTimeout(timer);
     };
-  }, [needle, project]);
+  }, [attempt, needle, project]);
   const ready = needle !== "" && found?.query === needle;
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -211,7 +216,13 @@ function FileSearch({
       />
       {needle && !ready && <Loading rows={4} />}
       {ready && found.error !== null && (
-        <p className="gx-field-error">{explain(found.error)}</p>
+        <Problem
+          text={explain(found.error)}
+          onRetry={() => {
+            setFound(null);
+            setAttempt((value) => value + 1);
+          }}
+        />
       )}
       {ready && found.error === null && !found.items.length && (
         <p className="gx-block-text">

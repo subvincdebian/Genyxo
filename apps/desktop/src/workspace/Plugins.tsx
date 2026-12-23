@@ -35,14 +35,14 @@ function Details({
   onClose: () => void;
   onChanged: () => Promise<void>;
 }) {
-  const { t, explain } = usePreferences();
-  const { notify, confirm } = useFeedback();
+  const { t } = usePreferences();
+  const { report, confirm } = useFeedback();
   const [busy, setBusy] = useState(false);
-  const act = (work: Promise<unknown>) => {
+  const act = (work: () => Promise<unknown>) => {
     setBusy(true);
-    void work
+    void work()
       .then(onChanged)
-      .catch((error: unknown) => notify(explain(error), { tone: "error" }))
+      .catch((error: unknown) => report(error, () => act(work)))
       .finally(() => setBusy(false));
   };
   return (
@@ -103,7 +103,7 @@ function Details({
                       `Genyxo потеряет доступ к ${plugin.name}.`,
                     ),
                     action: t("Disconnect", "Отключить"),
-                    onConfirm: () => act(api.disconnectPlugin(plugin.id)),
+                    onConfirm: () => act(() => api.disconnectPlugin(plugin.id)),
                   })
                 }
               >
@@ -118,7 +118,7 @@ function Details({
               <Button
                 tone="primary"
                 busy={busy}
-                onClick={() => act(api.enablePlugin(plugin.id))}
+                onClick={() => act(() => api.enablePlugin(plugin.id))}
               >
                 {t("Turn on", "Включить")}
               </Button>

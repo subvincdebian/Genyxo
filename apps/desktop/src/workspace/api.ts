@@ -24,6 +24,7 @@ import {
   readTask,
   type Preferences,
 } from "./contracts";
+import { readUpdate, type AppUpdate } from "./update-state";
 import { isRow, rows, text, type Row } from "./values";
 
 async function command(
@@ -165,6 +166,16 @@ export const api = {
   version: async () => {
     const value = await command("desktop_version");
     return isRow(value) ? text(value.version) : "";
+  },
+  update: async (action: "status" | "check" | "download" | "restart") => {
+    if (!isTauri()) return readUpdate(null);
+    return readUpdate(await command(`desktop_update_${action}`));
+  },
+  listenUpdate: async (handle: (update: AppUpdate) => void) => {
+    if (!isTauri()) return () => {};
+    return listen<unknown>("desktop:update", ({ payload }) =>
+      handle(readUpdate(payload)),
+    );
   },
   listen: async (handle: (event: TurnEvent) => void) => {
     if (!isTauri()) return () => {};
