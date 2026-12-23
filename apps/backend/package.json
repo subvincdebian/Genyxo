@@ -108,7 +108,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
-    "@eslint/js": "^9.18.0",
+    "@eslint/js": "^10.0.1",
     "@genyxo/config": "workspace:*",
     "@jest/globals": "^30.5.2",
     "@nestjs/cli": "^11.0.0",
