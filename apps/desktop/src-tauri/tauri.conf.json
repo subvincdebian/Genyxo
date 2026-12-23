@@ -32,6 +32,7 @@
   },
   "bundle": {
     "active": true,
+    "copyright": "Genyxo",
     "targets": ["nsis", "dmg"],
     "icon": [
       "icons/32x32.png",
@@ -42,7 +43,21 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "uninstallerHeaderImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "installerHooks": "installer/hooks.nsh",
+        "languages": [
+          "English",
+          "Ukrainian",
+          "Russian",
+          "German",
+          "Spanish",
+          "French"
+        ]
       }
     }
   },

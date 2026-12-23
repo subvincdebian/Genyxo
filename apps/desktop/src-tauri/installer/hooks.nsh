@@ -1,0 +1,1 @@
+!define MUI_HEADERIMAGE_RIGHT
