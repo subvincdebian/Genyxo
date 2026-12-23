@@ -51,10 +51,8 @@ const CHAT_MODELS: readonly ChatModelOption[] = [
   { id: "nim/black-forest-labs/flux.1-schnell", label: "FLUX.1 Schnell", provider: "Black Forest Labs", icon: "/images/models/gemini.svg", mode: "image" },
   { id: "cf/leonardo/lucid-origin", label: "Lucid Origin", provider: "Leonardo", icon: "/images/models/gemini.svg", mode: "image" },
   { id: "cf/leonardo/phoenix-1.0", label: "Phoenix 1.0", provider: "Leonardo", icon: "/images/models/gemini.svg", mode: "image" },
-  // Video generation models
-  { id: "fal-ai/kling-video/v2.1/master/text-to-video", label: "Kling 2.1 Master", provider: "Video", icon: "/images/models/gemini.svg", mode: "video", credits: 120 },
-  { id: "fal-ai/veo3", label: "Veo 3", provider: "Google", icon: "/images/models/gemini.svg", mode: "video", credits: 150 },
-  { id: "fal-ai/wan/v2.2/text-to-video", label: "Wan 2.2 Video", provider: "Video", icon: "/images/models/qwen.svg", mode: "video", credits: 60 },
+  // This picker submits IDs unchanged to Account chat/stream. Video through
+  // separate tools or the asynchronous video client is not a picker option.
 ];
 
 function getModelMeta(modelId: string): ChatModelOption {
@@ -90,9 +88,49 @@ import { ChatHeaderActions } from "./ChatHeaderActions";
 import { VoiceControls, VoiceStage } from "./VoiceMode";
 import { GenyxoOrb } from "@/shared/ui/GenyxoOrb";
 
-import { Localized } from "@/shared/i18n";
+import { Localized, useLanguage, type Language } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
+import { consumeAccountChatStream, moveOptimisticTurn } from "../lib/account-chat-stream";
 import "./action-card.css";
+
+const chatMessages: Record<Language, {
+  interrupted: string;
+  stopped: string;
+  stop: string;
+  videoUnavailable: string;
+}> = {
+  en: {
+    interrupted: "The response was interrupted. Check the conversation before sending again.",
+    stopped: "Stopped receiving the response. It may still finish in the conversation.",
+    stop: "Stop receiving the response",
+    videoUnavailable: "No video models are available in this picker.",
+  },
+  uk: {
+    interrupted: "Відповідь перервалася. Перевірте розмову, перш ніж надіслати запит знову.",
+    stopped: "Отримання відповіді зупинено. Відповідь ще може з’явитися в розмові.",
+    stop: "Зупинити отримання відповіді",
+    videoUnavailable: "У цьому списку немає доступних моделей для відео.",
+  },
+  es: {
+    interrupted: "La respuesta se interrumpió. Revisa la conversación antes de volver a enviar el mensaje.",
+    stopped: "Se dejó de recibir la respuesta. Es posible que aún aparezca en la conversación.",
+    stop: "Dejar de recibir la respuesta",
+    videoUnavailable: "No hay modelos de vídeo disponibles en este selector.",
+  },
+  de: {
+    interrupted: "Die Antwort wurde unterbrochen. Prüfe den Chat, bevor du die Nachricht erneut sendest.",
+    stopped: "Der Empfang wurde beendet. Die Antwort kann weiterhin im Chat erscheinen.",
+    stop: "Antwort nicht weiter empfangen",
+    videoUnavailable: "In dieser Auswahl sind keine Videomodelle verfügbar.",
+  },
+  fr: {
+    interrupted: "La réponse a été interrompue. Vérifiez la conversation avant de renvoyer le message.",
+    stopped: "La réception a été arrêtée. La réponse peut encore apparaître dans la conversation.",
+    stop: "Arrêter de recevoir la réponse",
+    videoUnavailable: "Aucun modèle vidéo n’est disponible dans ce sélecteur.",
+  },
+};
+
 export function ChatApp({
   dispatch,
   ready,
@@ -107,12 +145,12 @@ export function ChatApp({
   children?: ReactNode;
 }) {
   const { settings: interactionSettings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
+  const copy = chatMessages[useLanguage().lang];
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const convKey = conversationKey(activeConversationId);
   const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
   const selectedModel = useConversationStore((s) => s.selectedModel);
   const setSelectedModel = useConversationStore((s) => s.setSelectedModel);
-  const setActiveConversationId = useConversationStore((s) => s.setActiveConversationId);
   const isStreaming = useConversationStore((s) => s.isStreaming);
   const appendMessage = useConversationStore((s) => s.appendMessage);
   const startStream = useConversationStore((s) => s.startStream);
@@ -180,16 +218,23 @@ export function ChatApp({
   const abortRef = useRef<AbortController | null>(null);
 
   const handleStop = useCallback(() => {
+    // Disconnecting the reader does not necessarily stop the Account run.
     abortRef.current?.abort();
-    abortRef.current = null;
   }, []);
 
   const handleSend = useCallback(async () => {
     const text = draft.trim();
-    if (!text || isStreaming) return;
+    if (!text || isStreaming || abortRef.current) return;
+    // One ID per explicit user submission. Never retry an uncertain paid request.
+    const clientRequestId = crypto.randomUUID();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const userMsgId = `user-${clientRequestId}`;
+    const assistantMsgId = `assistant-${clientRequestId}`;
+    let streamKey = convKey;
+    let confirmedId = activeConversationId;
+
     clearDraft(convKey);
-    const userMsgId = `user-${Date.now()}`;
-    const assistantMsgId = `assistant-${Date.now() + 1}`;
     appendMessage(convKey, {
       id: userMsgId,
       role: "user",
@@ -198,21 +243,20 @@ export function ChatApp({
     });
     startStream(convKey, assistantMsgId, selectedModel);
 
-    const controller = new AbortController();
-    abortRef.current = controller;
     try {
       const response = await fetch("/api/chat/stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         credentials: "include",
         signal: controller.signal,
         body: JSON.stringify({
           message: text,
           model: selectedModel,
           conversationId: activeConversationId ?? undefined,
+          clientRequestId,
         }),
       });
-      if (!response.ok || !response.body) {
+      if (!response.ok) {
         let detail = "";
         try {
           const data = (await response.json()) as { message?: string | string[]; error?: string };
@@ -220,73 +264,51 @@ export function ChatApp({
           else if (typeof data.message === "string") detail = data.message;
           else if (typeof data.error === "string") detail = data.error;
         } catch {
-          // ignore non-JSON body
+          // Ignore a non-JSON error body.
         }
         const errorMsg =
           response.status === 401
             ? "Please sign in to send messages."
             : detail || `Request failed (${response.status})`;
-        finishStream(convKey, assistantMsgId, errorMsg);
+        finishStream(streamKey, assistantMsgId, errorMsg);
         return;
       }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line.startsWith("data:")) continue;
-          const payload = line.slice(5).trim();
-          if (!payload || payload === "[DONE]") continue;
-          try {
-            const parsed = JSON.parse(payload) as {
-              delta?: string;
-              content?: string;
-              thinking?: string;
-              error?: string;
-              conversationId?: number | string;
-              chatId?: number | string;
-            };
-            const nextConvId = parsed.conversationId ?? parsed.chatId;
-            if (nextConvId && !activeConversationId) {
-              setActiveConversationId(String(nextConvId));
-              window.dispatchEvent(new CustomEvent("genyxo:conversations-changed"));
-            }
-            if (parsed.thinking) {
-              appendThinkingDelta(convKey, assistantMsgId, parsed.thinking);
-            }
-            if (parsed.delta || parsed.content) {
-              appendStreamDelta(
-                convKey,
-                assistantMsgId,
-                parsed.delta ?? parsed.content ?? "",
+      const result = await consumeAccountChatStream(response, (update) => {
+        if (controller.signal.aborted) return false;
+        if (update.conversationId) {
+          if (confirmedId && confirmedId !== update.conversationId) return false;
+          if (!confirmedId) {
+            const target = update.conversationId;
+            confirmedId = target;
+            // Move and switch in one store update, or leave the current view alone
+            // if the user has navigated away or removed the optimistic turn.
+            useConversationStore.setState((state) => {
+              const messagesByConversation = moveOptimisticTurn(
+                state.messagesByConversation, streamKey, target, userMsgId, assistantMsgId,
               );
-            }
-            if (parsed.error) {
-              finishStream(convKey, assistantMsgId, parsed.error);
-              return;
-            }
-          } catch {
-            appendStreamDelta(convKey, assistantMsgId, payload);
+              if (!messagesByConversation) return state;
+              streamKey = target;
+              return {
+                messagesByConversation,
+                activeConversationId: state.activeConversationId ?? target,
+              };
+            });
+            window.dispatchEvent(new CustomEvent("genyxo:conversations-changed"));
           }
         }
-      }
-      finishStream(convKey, assistantMsgId);
-    } catch (error) {
-      if (controller.signal.aborted) {
-        finishStream(convKey, assistantMsgId);
-      } else {
-        finishStream(
-          convKey,
-          assistantMsgId,
-          error instanceof Error ? error.message : "Network error",
-        );
-      }
+        if (update.thinking) appendThinkingDelta(streamKey, assistantMsgId, update.thinking);
+        if (update.token) appendStreamDelta(streamKey, assistantMsgId, update.token);
+        return true;
+      });
+      finishStream(
+        streamKey,
+        assistantMsgId,
+        result.type === "done" ? undefined
+          : controller.signal.aborted ? copy.stopped
+          : result.type === "server-error" ? result.message : copy.interrupted,
+      );
+    } catch {
+      finishStream(streamKey, assistantMsgId, controller.signal.aborted ? copy.stopped : copy.interrupted);
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
     }
@@ -299,12 +321,11 @@ export function ChatApp({
     startStream,
     selectedModel,
     activeConversationId,
-    setActiveConversationId,
     finishStream,
     appendThinkingDelta,
     appendStreamDelta,
+    copy,
   ]);
-
   const handleFormSubmit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -1011,7 +1032,9 @@ export function ChatApp({
                 />
                 <ul className="custom-options" role="listbox" aria-label="Compatible models">
                   {groupedModels.length === 0 ? (
-                    <li className="model-picker-empty">No models found</li>
+                    <li className="model-picker-empty" role="option" aria-disabled="true" aria-selected="false">
+                      {modelMode === "video" ? copy.videoUnavailable : "No models found"}
+                    </li>
                   ) : (
                     groupedModels.map(([provider, items]) => {
                       const isCollapsed = !modelSearch.trim() && Boolean(collapsedProviders[provider]);
@@ -1328,7 +1351,7 @@ export function ChatApp({
                     {workspace ? <WorkspaceIcon name="mic" /> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-4 0h8"/></svg>}
                   </button>
                   {workspace && <VoiceControls />}
-                  {workspace && <button type="button" className="gx-stop-btn" id="stopBtn" aria-label="Stop generating (Esc)" title="Stop generating (Esc)" onClick={handleStop}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3.2" fill="currentColor" /></svg></button>}
+{workspace && <button type="button" className="gx-stop-btn" id="stopBtn" aria-label={copy.stop} title={copy.stop} onClick={handleStop}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3.2" fill="currentColor" /></svg></button>}
                   <button
                     disabled={!ready}
                     type="submit"

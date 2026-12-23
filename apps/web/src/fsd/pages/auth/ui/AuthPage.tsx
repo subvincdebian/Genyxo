@@ -1,6 +1,7 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { Spinner, TopProgressBar } from "@/shared/ui/Spinner";
+import { isDesktopSignInReturn, safeAuthNext } from "../lib/sign-in-return";
 
 import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -10,11 +11,6 @@ import { useSearchParams } from "next/navigation";
 type Mode = "login" | "signup" | "forgot" | "reset" | "check-email";
 type Field = "name" | "email" | "password" | "confirmPassword";
 type FieldErrors = Partial<Record<Field, string>>;
-
-function safeNext(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/chat";
-  return value;
-}
 
 function validateEmail(value: string): string {
   const email = value.trim();
@@ -69,7 +65,7 @@ export function AuthPage() {
   const [checkKind, setCheckKind] = useState<"verify" | "reset">("verify");
   // Until React takes over, a native submit would put the password in the URL.
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
-  const next = useMemo(() => safeNext(search.get("next")), [search]);
+  const next = useMemo(() => safeAuthNext(search.get("next")), [search]);
   const resetToken = search.get("token") || "";
   const exchangedCodeRef = useRef<string>("");
 
@@ -92,7 +88,7 @@ export function AuthPage() {
         const returnTo = sessionStorage.getItem("authReturnTo");
         sessionStorage.removeItem("authReturnTo");
         redirecting = true;
-        window.location.replace(returnTo ? safeNext(returnTo) : next);
+        window.location.replace(returnTo ? safeAuthNext(returnTo) : next);
       })
       .catch(() => {
         setError("Could not complete sign-in. Please try again.");
@@ -110,7 +106,7 @@ export function AuthPage() {
     window.history.replaceState({}, "", window.location.pathname + window.location.search);
     const returnTo = sessionStorage.getItem("authReturnTo");
     sessionStorage.removeItem("authReturnTo");
-    window.location.replace(returnTo ? safeNext(returnTo) : next);
+    window.location.replace(returnTo ? safeAuthNext(returnTo) : next);
   }, [next]);
 
   const validateField = (field: Field, value: string): string => {
@@ -196,7 +192,8 @@ export function AuthPage() {
         localStorage.setItem("userEmail", data.user.email || email);
         localStorage.setItem("userRole", data.user.role || "user");
         redirecting = true;
-        window.location.assign(next);
+        if (isDesktopSignInReturn(next)) window.location.replace(next);
+        else window.location.assign(next);
         return;
       }
       if (mode === "signup") {

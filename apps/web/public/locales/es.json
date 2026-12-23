@@ -1,4 +1,13 @@
 {
+  "statusPage": {
+    "notFoundTitle": "Esta página no existe",
+    "notFoundText": "Puede que la dirección esté mal escrita o que la página se haya movido.",
+    "errorTitle": "La página no se ha cargado",
+    "errorText": "El problema es nuestro. Inténtalo otra vez, suele funcionar.",
+    "retry": "Reintentar",
+    "chat": "Abrir chats",
+    "home": "Ir al inicio"
+  },
   "authPage": {
     "resetAgain": "Si esta cuenta existe, llegará otro enlace.",
     "oauthError": "No se pudo iniciar sesión con este proveedor. Prueba otro método.",

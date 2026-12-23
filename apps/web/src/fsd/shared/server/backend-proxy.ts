@@ -1,4 +1,5 @@
 import { SITE_URL } from "@/shared/config/site";
+import { nativeIngressProof } from "./native-ingress-proof";
 
 const hopByHopHeaders = [
   "connection",
@@ -19,6 +20,7 @@ const untrustedProxyHeaders = [
   "forwarded",
   "x-original-url",
   "x-rewrite-url",
+  "x-genyxo-native-ingress",
 ];
 
 const blockedPrefixes = [
@@ -30,6 +32,41 @@ const blockedPrefixes = [
 
 const MAX_CONTENT_LENGTH = 50 * 1024 * 1024; // 50 MB
 const UPSTREAM_TIMEOUT_MS = 30_000;
+const PROFILE_NAME_PATH = "/auth/native/profile/name";
+const PROFILE_NAME_BODY_LIMIT = 4096;
+
+/* This write endpoint is the only buffered native route. Limit actual
+   received bytes, not the caller's (possibly absent) Content-Length. */
+async function readProfileNameBody(
+  request: Request,
+  signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const bytes = new Uint8Array(PROFILE_NAME_BODY_LIMIT);
+  if (!request.body) return bytes.subarray(0, 0);
+  const reader = request.body.getReader();
+  const abort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  let length = 0;
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const chunk = await reader.read();
+      signal.throwIfAborted();
+      if (chunk.done) return bytes.subarray(0, length);
+      if (chunk.value.byteLength > PROFILE_NAME_BODY_LIMIT - length) {
+        abort();
+        return null;
+      }
+      bytes.set(chunk.value, length);
+      length += chunk.value.byteLength;
+    }
+  } finally {
+    signal.removeEventListener("abort", abort);
+    reader.releaseLock();
+  }
+}
 
 const allowedHosts = (() => {
   const hosts = new Set<string>();
@@ -95,6 +132,8 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
       throw new Error("Invalid backend origin");
     }
     const path = incoming.pathname.replace(/^\/api(?=\/|$)/, "") || "/";
+    const profileNameWrite =
+      request.method === "POST" && path === PROFILE_NAME_PATH;
     if (isBlockedPath(path)) {
       return Response.json({ message: "Forbidden" }, { status: 403 });
     }
@@ -114,27 +153,44 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
     const candidateHost = request.headers.get("host") || incoming.host;
     if (isAllowedHost(candidateHost)) {
       headers.set("x-forwarded-host", candidateHost);
+      const proof = nativeIngressProof(request);
+      if (proof) headers.set("x-genyxo-native-ingress", proof);
     }
 
     // A dead upstream must not hold the request: the timeout covers waiting for
     // the response to start. Once it answers, the body (a download, a slow
     // stream) flows for as long as the browser keeps reading.
     const waiting = new AbortController();
-    const timer = isStreamingRequest(request, path)
+    const timer = !profileNameWrite && isStreamingRequest(request, path)
       ? undefined
       : setTimeout(() => waiting.abort(new Error("Upstream timeout")), UPSTREAM_TIMEOUT_MS);
     const signal = AbortSignal.any([request.signal, waiting.signal]);
 
-    const options: RequestInit & { duplex: "half" } = {
-      method: request.method,
-      headers,
-      body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
-      duplex: "half",
-      signal,
-      redirect: "manual",
-      cache: "no-store",
-    };
-    const upstream = await fetch(target, options).finally(() => clearTimeout(timer));
+    let upstream: Response;
+    try {
+      const body = profileNameWrite
+        ? await readProfileNameBody(request, signal)
+        : ["GET", "HEAD"].includes(request.method)
+          ? undefined
+          : request.body;
+      if (profileNameWrite && body === null)
+        return Response.json({ message: "Payload too large" }, {
+          status: 413,
+          headers: { "Cache-Control": "private, no-store" },
+        });
+      const options: RequestInit & { duplex: "half" } = {
+        method: request.method,
+        headers,
+        body,
+        duplex: "half",
+        signal,
+        redirect: "manual",
+        cache: "no-store",
+      };
+      upstream = await fetch(target, options);
+    } finally {
+      clearTimeout(timer);
+    }
     const responseHeaders = forwardedHeaders(upstream.headers);
     // fetch decodes compressed upstream responses, including streamed ones.
     responseHeaders.delete("content-encoding");

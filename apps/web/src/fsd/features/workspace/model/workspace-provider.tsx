@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRouter } from "next/navigation";
 import { cachedChatPath, chatKeyFromPath, chatPath, rememberChatKeys, resolveChatKey } from "@/shared/lib/chat-url";
 import { useGeneratingChats } from "./generating-chats";
-import { workspaceRequest, type WorkspaceConversation, type WorkspacePreferences, type WorkspaceProject, type WorkspaceSnapshot } from "./types";
+import { isWorkspaceSignInError, workspaceRequest, type WorkspaceConversation, type WorkspacePreferences, type WorkspaceProject, type WorkspaceSnapshot } from "./types";
 
 const defaults: WorkspacePreferences = { grouping: "projects", sort: "activity", showProjects: true, timezone: "UTC", libraryView: "grid" };
 type Tone = "success" | "error" | "info";
@@ -69,10 +69,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         hasMore = page.hasMore;
       }
       if (generation.current !== current || !mounted.current) return;
-      if (result.preferences?.timezoneInitialized === false) {
-        result.preferences = await workspaceRequest<WorkspacePreferences>("preferences", { method: "PATCH", body: JSON.stringify({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }) });
-      }
-      if (generation.current !== current || !mounted.current) return;
       rememberChatKeys(result.conversations);
       setSnapshot({ ...result, preferences: { ...defaults, ...result.preferences }, capabilities: result.capabilities || {} });
       setConversationHasMore(hasMore);
@@ -82,8 +78,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (chat) setActiveProjectId(chat.projectId || null);
       }
       setError("");
+      // A failed optional preference write must not hide authorized history.
+      if (result.preferences?.timezoneInitialized === false) {
+        void workspaceRequest<WorkspacePreferences>("preferences", { method: "PATCH", body: JSON.stringify({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }) }).then((preferences) => {
+          if (!mounted.current || generation.current !== current) return;
+          setSnapshot((previous) => ({ ...previous, preferences: { ...defaults, ...preferences } }));
+          document.dispatchEvent(new CustomEvent("genyxo:workspace-data", { detail: { ...result, preferences } }));
+        }).catch(() => {});
+      }
     } catch (caught) {
-      if (mounted.current && generation.current === current) setError(caught instanceof Error ? caught.message : "Unable to load workspace");
+      if (mounted.current && generation.current === current) {
+        const message = caught instanceof Error ? caught.message : "Unable to load workspace";
+        if (isWorkspaceSignInError(message)) {
+          // A previous successful response is not evidence of a live session.
+          setSnapshot({ conversations: [], projects: [], preferences: defaults, capabilities: {} });
+          setConversationHasMore(false);
+          setUserId(null);
+          selected.current = null;
+          setSelectedChatId(null);
+          setActiveProjectId(null);
+          count.current = 50;
+        }
+        setError(message);
+      }
     } finally {
       if (mounted.current && generation.current === current) setLoading(false);
     }
@@ -136,15 +153,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const loadMore = useCallback(async () => {
     if (paging.current || !conversationHasMore) return;
     paging.current = true; setLoadingMore(true);
+    const current = generation.current;
     try {
       const page = await workspaceRequest<{ items: WorkspaceConversation[]; hasMore: boolean }>(`conversations?offset=${snapshot.conversations.length}&limit=50`);
+      if (!mounted.current || generation.current !== current) return;
       rememberChatKeys(page.items);
       setSnapshot((previous) => ({ ...previous, conversations: [...previous.conversations, ...page.items.filter((item) => !previous.conversations.some((existing) => existing.id === item.id))] }));
       count.current = snapshot.conversations.length + page.items.length;
       setConversationHasMore(page.hasMore);
-    } catch (caught) { notify(caught instanceof Error ? caught.message : "Unable to load older chats", "error"); }
-    finally { paging.current = false; setLoadingMore(false); }
-  }, [snapshot.conversations, conversationHasMore, notify]);
+    } catch (caught) {
+      if (!mounted.current || generation.current !== current) return;
+      const message = caught instanceof Error ? caught.message : "Unable to load older chats";
+      if (isWorkspaceSignInError(message)) void refresh();
+      else notify(message, "error");
+    } finally { paging.current = false; if (mounted.current) setLoadingMore(false); }
+  }, [snapshot.conversations, conversationHasMore, notify, refresh]);
   const selectChat = useCallback((id: number) => {
     const projectId = snapshot.conversations.find((item) => item.id === id)?.projectId || null;
     selected.current = id;

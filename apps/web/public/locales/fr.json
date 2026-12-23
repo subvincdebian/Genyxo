@@ -1,4 +1,13 @@
 {
+  "statusPage": {
+    "notFoundTitle": "Cette page n’existe pas",
+    "notFoundText": "L’adresse est peut-être erronée, ou la page a été déplacée.",
+    "errorTitle": "La page ne s’est pas chargée",
+    "errorText": "Le problème vient de nous. Réessayez, cela suffit souvent.",
+    "retry": "Réessayer",
+    "chat": "Ouvrir les chats",
+    "home": "Aller à l’accueil"
+  },
   "authPage": {
     "resetAgain": "Si ce compte existe, un nouveau lien est en route.",
     "oauthError": "Connexion impossible avec ce service. Essayez une autre méthode.",
