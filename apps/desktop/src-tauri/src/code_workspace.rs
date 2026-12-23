@@ -862,9 +862,14 @@ fn shell(root: &Path, line: &str) -> Reply<Command> {
     if line.trim().is_empty() || line.len() > MAX_COMMAND || line.chars().any(char::is_control) {
         return Err("invalid");
     }
-    let mut command = Command::new(system_tool("cmd.exe")?);
+    let program = system_tool("cmd.exe")?;
+    let mut command = Command::new(&program);
     command
-        .raw_arg(format!("/D /S /C \"chcp 65001 >nul & {line}\""))
+        .raw_arg(format!(
+            "/D /V:ON /S /C \"chcp 65001 >nul & \"{}\" /D /V:OFF /S /C \"!GENYXO_COMMAND!\"\"",
+            program.display()
+        ))
+        .env("GENYXO_COMMAND", line)
         .current_dir(root);
     Ok(command)
 }
@@ -1006,6 +1011,16 @@ mod tests {
         let ok = run("echo \"привет\" & exit 3", Duration::from_secs(10));
         assert_eq!(ok.exit_code, Some(3));
         assert!(ok.output.contains("привет"));
+        let exact = run(
+            "echo \"a&b|c\" 100%! x^&y 日本€ & echo next>made.txt & exit 4",
+            Duration::from_secs(10),
+        );
+        assert_eq!(exact.exit_code, Some(4));
+        assert_eq!(exact.output.trim(), "\"a&b|c\" 100%! x&y 日本€");
+        assert_eq!(
+            fs::read_to_string(root.0.join("made.txt")).unwrap().trim(),
+            "next"
+        );
         assert_eq!(console_text("путь\n".as_bytes()), "путь\n");
         let slow = run("ping -n 30 127.0.0.1", Duration::from_millis(400));
         assert!(slow.timed_out);
