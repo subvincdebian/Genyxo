@@ -34,14 +34,14 @@ flowchart LR
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 303 | 796 | 3185 | 237 | 0 | 22 |
+| [apps/backend](../../apps/backend) | 303 | 797 | 3212 | 238 | 0 | 22 |
 | [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 123 | 377 | 2092 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 127 | 393 | 2138 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 413 | 848 | 3581 | 0 | 39 | 0 |
+| [apps/web](../../apps/web) | 413 | 849 | 3582 | 0 | 39 | 0 |
 | [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -117,4 +117,4 @@ flowchart LR
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure da007638c3149a20114fb30627c2455264a4c4e0eac688ad5b2791f841fa2ba8 -->
+<!-- structure b1f2851a8914217577693e68f5e93a2d33ab29a0aff942f7e1387e3755105547 -->

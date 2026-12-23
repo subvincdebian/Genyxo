@@ -1,4 +1,5 @@
 "use client";
+import { Folds } from "@/shared/ui/Folds";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { Spinner, TopProgressBar } from "@/shared/ui/Spinner";
 import { isDesktopSignInReturn, safeAuthNext } from "../lib/sign-in-return";
@@ -254,6 +255,7 @@ export function AuthPage() {
   const pending = busy || oauthBusy;
 
   return <main className={`gx-auth-page gx-auth-page--${mode}`}>
+    <Folds className="gx-auth-folds" />
     <TopProgressBar active={pending} />
     <header className="gx-auth-top">
       <a href="/" className="gx-auth-brand"><SafeImage src="/images/logo.svg" width="34" height="34" alt="" /><span>Genyxo</span></a>

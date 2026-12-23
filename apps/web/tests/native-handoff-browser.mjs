@@ -206,7 +206,7 @@ try {
   assert.equal(observed.length, 0);
   await page.goto(source + decision);
   await page.getByRole("button", { name: "Approve test response" }).click();
-  await page.getByRole("button", { name: "Return to Genyxo Desktop" }).click();
+  await page.locator(".folds canvas").waitFor();
   await page.getByText("Local callback received", { exact: true }).waitFor();
   assert.equal(page.url(), target);
   assert.deepEqual(observed, [
@@ -215,7 +215,6 @@ try {
   assert.deepEqual(outside, []);
   await page.goto(source + reverseProxyDecision);
   await page.getByRole("button", { name: "Approve test response" }).click();
-  await page.getByRole("button", { name: "Return to Genyxo Desktop" }).click();
   await page.getByText("Local callback received", { exact: true }).waitFor();
   assert.equal(page.url(), target);
   assert.deepEqual(observed[1]?.body, { code, state });
@@ -227,6 +226,22 @@ try {
         ? "preserved"
         : "absent/mismatched"),
   );
+  const plain = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    javaScriptEnabled: false,
+  });
+  const fallback = await plain.newPage();
+  fallback.setDefaultTimeout(5000);
+  await fallback.goto(source + decision);
+  await fallback.getByRole("button", { name: "Approve test response" }).click();
+  await fallback
+    .getByRole("button", { name: "Return to Genyxo Desktop" })
+    .click();
+  await fallback
+    .getByText("Local callback received", { exact: true })
+    .waitFor();
+  assert.deepEqual(observed[2]?.body, { code, state });
+  await plain.close();
   // This simulated *old* ingress is expected to break Rust's exact Origin validation.
   assert.equal(observed[1]?.origin, "null");
   assert.equal(observed[1]?.referrer, undefined);
