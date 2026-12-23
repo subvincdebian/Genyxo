@@ -44,6 +44,9 @@
 .pl-page .pl-prompt:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .18); background: rgba(8, 9, 14, .86); }
 .pl-prompt-mark { display: inline-flex; align-items: center; gap: 5px; margin-right: 2px; color: rgba(255, 255, 255, .55); vertical-align: -2px; }
 .pl-prompt-go { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 50%; transition: transform 220ms var(--gx-ease), background 160ms; }
+.pl-banner[data-soon] { filter: saturate(.35); }
+.pl-banner[data-soon] .pl-banner-glow { animation: none; }
+.pl-page .pl-prompt:disabled { opacity: 1; color: rgba(255, 255, 255, .72); pointer-events: none; }
 .pl-prompt:hover .pl-prompt-go { transform: translateX(3px); background: rgba(255, 255, 255, .12); }
 
 .pl-about { max-width: 780px; margin: 0 0 30px; color: var(--gx-text); font-size: 16px; line-height: 1.65; }

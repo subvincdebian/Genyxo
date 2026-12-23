@@ -65,29 +65,144 @@ describe("IntegrationsService", () => {
       type: "token",
       fields: [{ key: "token", secret: true }],
     });
-    expect(plugin("shazam").status).toBe("unavailable");
+    expect(plugin("shazam")).toBeUndefined();
+    expect(plugin("figma").auth).toMatchObject({ type: "token" });
+    expect(plugin("vercel")).toMatchObject({
+      status: "available",
+      auth: { type: "token" },
+    });
+    expect(plugin("canva").status).toBe("unconfigured");
     expect(plugin("apple-music").unavailableReason).toContain(
       "APPLE_MUSIC_TEAM_ID",
     );
     expect(plugin("atlassian").prompts).toHaveLength(3);
-    expect(catalog.plugins.length).toBeGreaterThanOrEqual(43);
+    expect(catalog.plugins.length).toBeGreaterThanOrEqual(69);
     expect(new Set(catalog.plugins.map((item) => item.about)).size).toBe(
       catalog.plugins.length,
     );
   });
 
-  it("disables every plugin without an encryption key", async () => {
-    const { service } = setup({
+  it("keeps only account plugins off without an encryption key", async () => {
+    const { service, repo } = setup({
       INTEGRATIONS_ENCRYPTION_KEY: "",
       WORKSPACE_ENCRYPTION_KEY: "",
     });
     const catalog = await service.catalog(1);
     expect(catalog.encryptionAvailable).toBe(false);
     expect(
-      catalog.plugins.every((plugin) =>
-        ["unconfigured", "unavailable"].includes(plugin.status),
-      ),
-    ).toBe(true);
+      catalog.plugins
+        .filter((plugin) => plugin.status === "available")
+        .map((plugin) => plugin.id)
+        .sort(),
+    ).toEqual([
+      "binance",
+      "bybit",
+      "coingecko",
+      "context7",
+      "exa",
+      "firecrawl",
+      "hugging-face",
+      "kiwi",
+      "malwarebytes",
+      "stack-overflow",
+      "superpowers",
+      "trivago",
+      "xmind",
+    ]);
+    await service.enable(1, "bybit");
+    expect(repo.rows[0].encryptedAccessToken).toBe("");
+    expect((await service.context(1, "bybit")).token).toBe("");
+    await expect(service.disconnect(1, "bybit")).resolves.toEqual({
+      disconnected: true,
+      revoked: true,
+    });
+    await expect(
+      service.connectToken(1, "figma", { fields: { token: "x" } }),
+    ).rejects.toThrow("INTEGRATIONS_ENCRYPTION_KEY");
+  });
+
+  it("signs in to Canva with PKCE once the server has its app keys", async () => {
+    const { service } = setup({
+      CANVA_INTEGRATION_CLIENT_ID: "canva-id",
+      CANVA_INTEGRATION_CLIENT_SECRET: "canva-secret",
+    });
+    const url = new URL((await service.authorize(1, "canva")).url);
+    expect(url.origin + url.pathname).toBe(
+      "https://www.canva.com/api/oauth/authorize",
+    );
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("scope")).toContain("design:meta:read");
+    expect(url.searchParams.get("redirect_uri")).toMatch(
+      /\/api\/integrations\/canva\/callback$/,
+    );
+  });
+
+  it("connects GitHub with a personal token when the server has no OAuth app", async () => {
+    const { service, repo } = setup({
+      GITHUB_INTEGRATION_CLIENT_ID: "",
+      GITHUB_INTEGRATION_CLIENT_SECRET: "",
+    });
+    expect(await service.detail(1, "github")).toMatchObject({
+      status: "available",
+      auth: { type: "token", fields: [{ key: "token", secret: true }] },
+    });
+    await expect(service.authorize(1, "github")).rejects.toThrow("sign-in");
+    const calls = mockFetch(() => ({ login: "octo" }));
+    await service.connectToken(1, "github", {
+      fields: { token: "synthetic-token" },
+    });
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(repo.rows[0]).toMatchObject({
+      accountLabel: "octo",
+      scopes: null,
+      encryptedRefreshToken: null,
+    });
+    expect(repo.rows[0].encryptedAccessToken).not.toContain("synthetic-token");
+    expect((await service.context(1, "github")).token).toBe("synthetic-token");
+    await expect(service.disconnect(1, "github")).resolves.toEqual({
+      disconnected: true,
+      revoked: false,
+    });
+  });
+
+  it("sends its metadata document to servers without client registration", async () => {
+    const server = (extra: object) => (url: string) =>
+      url.includes("oauth-protected-resource")
+        ? {
+            resource: "https://mcp.kahoot.it/mcp",
+            authorization_servers: ["https://auth.example"],
+          }
+        : url.includes("oauth-authorization-server")
+          ? {
+              authorization_endpoint: "https://auth.example/authorize",
+              token_endpoint: "https://auth.example/token",
+              ...extra,
+            }
+          : { __status: url.includes("register") ? 400 : 401 };
+    const { service, clients } = setup({ FRONTEND_URL: "https://app.example" });
+    const id = "https://app.example/api/integrations/mcp/client.json";
+    const supported = { client_id_metadata_document_supported: true };
+    for (const extra of [
+      supported,
+      {
+        ...supported,
+        registration_endpoint: "https://auth.example/register",
+      },
+    ]) {
+      mockFetch(server(extra));
+      const { url } = await service.authorize(1, "kahoot");
+      expect(new URL(url).searchParams.get("client_id")).toBe(id);
+    }
+    expect(clients.rows).toHaveLength(0);
+    expect(service.mcpClientDocument()).toMatchObject({
+      client_id: id,
+      redirect_uris: ["https://app.example/api/integrations/mcp/callback"],
+      token_endpoint_auth_method: "none",
+    });
+    mockFetch(server({}));
+    await expect(service.authorize(1, "kahoot")).rejects.toThrow(
+      "has not approved Genyxo yet",
+    );
   });
 
   it("builds a PKCE authorization URL with a sealed state", async () => {
@@ -161,6 +276,50 @@ describe("IntegrationsService", () => {
     });
     expect(repo.rows[0].encryptedAccessToken).not.toContain("gho_secret");
     expect((await service.context(7, "github")).token).toBe("gho_secret");
+  });
+
+  it("connects each user's own Slack workspace", async () => {
+    const { service, repo } = setup({
+      SLACK_INTEGRATION_CLIENT_ID: "slack-client",
+      SLACK_INTEGRATION_CLIENT_SECRET: "slack-secret",
+    });
+    for (const userId of [7, 8]) {
+      const { url, nonce } = await service.authorize(userId, "slack");
+      const target = new URL(url);
+      expect(target.origin + target.pathname).toBe(
+        "https://slack.com/oauth/v2_user/authorize",
+      );
+      expect(target.searchParams.get("scope")).toContain(
+        "channels:read,channels:history",
+      );
+      mockFetch((address) =>
+        address.includes("oauth.v2.user.access")
+          ? {
+              ok: true,
+              access_token: `xoxp-${userId}`,
+              scope: "channels:read,chat:write",
+            }
+          : { ok: true, user: `user${userId}`, team: `Team ${userId}` },
+      );
+      await service.callback(
+        "slack",
+        { state: sealedState(url), code: "c" },
+        nonce,
+      );
+      jest.restoreAllMocks();
+    }
+    expect(repo.rows.map((row: any) => row.accountLabel)).toEqual([
+      "user7 · Team 7",
+      "user8 · Team 8",
+    ]);
+    expect((await service.context(7, "slack")).token).toBe("xoxp-7");
+    expect((await service.context(8, "slack")).token).toBe("xoxp-8");
+    mockFetch(() => ({ ok: true, revoked: true }));
+    await expect(service.disconnect(7, "slack")).resolves.toEqual({
+      disconnected: true,
+      revoked: true,
+    });
+    expect(repo.rows).toHaveLength(1);
   });
 
   it("refreshes an access token that is about to expire", async () => {

@@ -428,6 +428,18 @@ export function Composer({
             <Icon name="close" />
           </button>
         )}
+        {draft.skill && (
+          <button
+            type="button"
+            className="gx-mode"
+            title={t("Remove skill", "Убрать навык")}
+            onClick={() => edit((current) => ({ ...current, skill: null }))}
+          >
+            <Icon name="spark" />
+            {draft.skill.name}
+            <Icon name="close" />
+          </button>
+        )}
         <span className="gx-grow" />
         {draft.text.length > limit * 0.8 && (
           <span className={tooLong ? "gx-count is-over" : "gx-count"}>

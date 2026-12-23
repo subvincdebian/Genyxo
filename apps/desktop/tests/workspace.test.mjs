@@ -2,6 +2,21 @@ import { readFilesOptions } from "../src/workspace/files-options.ts";
 import { closeTab, newTerminal, showTab } from "../src/workspace/side-tabs.ts";
 import { belongsToApp, takeChunk } from "../src/workspace/terminal-input.ts";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import {
+  belongsToProject,
+  chooseDocuments,
+  inBatches,
+  repositoryName,
+  uniqueName,
+} from "../src/workspace/project-documents.ts";
+import { projectColors, projectIcons } from "../src/workspace/project-icons.ts";
+import {
+  byName,
+  byNextRun,
+  filterGroup,
+  includesText,
+} from "../src/workspace/catalog-filters.ts";
 import assert from "node:assert/strict";
 import { ChatStore } from "../src/workspace/chat-store.ts";
 import { CodeStore, stepKey } from "../src/workspace/code-store.ts";
@@ -20,6 +35,10 @@ import {
   Failure,
   readAccount,
   readConversation,
+  readPlugins,
+  readSkill,
+  readSkillLookup,
+  skillBody,
 } from "../src/workspace/contracts.ts";
 import { readUpdate } from "../src/workspace/update-state.ts";
 
@@ -66,6 +85,22 @@ test("a streamed turn collects tokens and settles once", () => {
   assert.equal(chat.messages.at(-1).text, "One two");
   assert.deepEqual([...store.runningConversations()], [7]);
   assert.deepEqual(settled, [[7, false]]);
+});
+
+test("a ready reply is announced once, a failed one is not", () => {
+  const { store, turns } = chatStore();
+  const ready = [];
+  store.onReply = (chat) => ready.push(chat.projectId);
+  const key = store.create(5);
+  store.send(key, { message: "Hello", model: "auto" });
+  event(store, turns[0], { status: "conversation", conversationId: 7 });
+  event(store, turns[0], { token: "Done" });
+  assert.deepEqual(ready, []);
+  event(store, turns[0], { status: "done", messageId: 8 });
+  assert.deepEqual(ready, [5]);
+  store.send(key, { message: "Again", model: "auto" });
+  event(store, turns[1], { status: "failed", code: "server" });
+  assert.deepEqual(ready, [5]);
 });
 
 test("renaming an open chat finishes and notifies once", () => {
@@ -356,4 +391,151 @@ test("file view options survive damaged storage", () => {
   assert.deepEqual(readFilesOptions('{"tree":false,"place":"top","wrap":true,"tab":8}'), {
     tree: false, place: "top", wrap: true, tab: 8,
   });
+});
+
+test("a skill starts a new chat once and never follows into an existing one", () => {
+  const { store, turns } = chatStore();
+  const key = store.create();
+  store.saveDraft(key, {
+    text: "",
+    files: [],
+    mode: null,
+    skill: { id: -1, name: "Clear writing" },
+  });
+  assert.equal(store.draft(key).skill.id, -1);
+  store.send(key, { message: "hi", model: "auto", skillId: -1 });
+  assert.equal(turns[0].presetId, -1);
+  event(store, turns[0], { status: "conversation", conversationId: 9 });
+  event(store, turns[0], { status: "failed", code: "server" });
+  store.retry(key);
+  assert.equal(turns[1].conversationId, 9);
+  assert.equal(turns[1].presetId, undefined);
+});
+
+test("plugins and skills keep only known fields", () => {
+  const { items, available } = readPlugins({
+    encryptionAvailable: false,
+    plugins: [
+      {
+        id: "stripe",
+        status: "surprise",
+        configured: true,
+        policy: "anything",
+        auth: {
+          type: "token",
+          fields: [{ key: "token", label: "Key", secret: true }, {}],
+        },
+      },
+      { name: "no id" },
+    ],
+  });
+  assert.equal(available, false);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].status, "available");
+  assert.equal(items[0].policy, "ask");
+  assert.deepEqual(
+    items[0].token.fields.map((field) => field.key),
+    ["token"],
+  );
+  assert.equal(readSkill({ id: -2, isPublic: true }).shared, true);
+  assert.equal(readSkill({ id: 0 }), null);
+});
+
+test("catalogue skills never read as checked without a known verdict", () => {
+  const row = { id: "a/b/c", hash: "f", files: [{ path: "SKILL.md" }, {}] };
+  const skill = readSkillLookup({ ...row, safety: "trusted", secret: "x" });
+  assert.equal(skill.safety, "unchecked");
+  assert.deepEqual(skill.files, ["SKILL.md"]);
+  assert.equal("secret" in skill, false);
+  assert.equal(readSkillLookup({ id: "a/b/c" }), null);
+  assert.deepEqual(readSkillLookup({ choices: [{ id: "x" }, {}] }), {
+    choices: [{ id: "x", name: "x" }],
+  });
+  assert.equal(skillBody("---\nname: a\n---\n\nText\n"), "Text");
+});
+
+test("filters mark the choice, search any field and keep undated tasks last", () => {
+  const picked = [];
+  const group = filterGroup(
+    "Status",
+    "on",
+    [
+      ["all", "All"],
+      ["on", "On"],
+    ],
+    (value) => picked.push(value),
+  );
+  assert.equal(group.changed, true);
+  assert.deepEqual(
+    group.options.map((option) => option.checked),
+    [false, true],
+  );
+  group.options[0].onSelect();
+  assert.deepEqual(picked, ["all"]);
+  assert.ok(includesText("  ОТЧЁТ ", "Название", "сделай отчёт"));
+  assert.ok(!includesText("zzz", "Название"));
+  assert.deepEqual(
+    [{ n: "b10" }, { n: "B2" }, { n: "a" }].sort(byName((item) => item.n)),
+    [{ n: "a" }, { n: "B2" }, { n: "b10" }],
+  );
+  const at = (nextRunAt) => ({ nextRunAt });
+  assert.deepEqual(
+    [at(null), at("2027-02-01T00:00:00Z"), at("2027-01-01T00:00:00Z")]
+      .sort(byNextRun)
+      .map((item) => item.nextRunAt),
+    ["2027-01-01T00:00:00Z", "2027-02-01T00:00:00Z", null],
+  );
+});
+
+test("a dropped folder keeps documents and leaves out secrets and noise", () => {
+  for (const path of [
+    "site/.env",
+    "site/.env.local",
+    "site/keys/server.pem",
+    "site/id_rsa",
+    "site/credentials.json",
+    "site/node_modules/a/index.js",
+    "site/.git/config",
+    "site/logo.png",
+  ])
+    assert.equal(belongsToProject(path), false, path);
+  const found = ["site/src/deep/a.ts", "site/readme.md", "site/.env"].map(
+    (path) => ({ path, file: { size: 10 } }),
+  );
+  assert.deepEqual(
+    chooseDocuments(found, 20).map((item) => item.path),
+    ["site/readme.md", "site/src/deep/a.ts"],
+  );
+  assert.equal(chooseDocuments(found, 1).length, 1);
+  assert.equal(chooseDocuments(found, 0).length, 0);
+});
+
+test("project files get unique names and fit one request", () => {
+  assert.equal(uniqueName("a.md", new Set(["a.md", "a (2).md"])), "a (3).md");
+  const files = [900_000, 600_000, 100_000].map((size) => ({ size }));
+  assert.deepEqual(
+    inBatches(files).map((batch) => batch.length),
+    [1, 2],
+  );
+  assert.equal(
+    repositoryName("https://github.com/acme/site.git"),
+    "acme/site",
+  );
+  assert.equal(repositoryName("https://evil.test/acme/site"), null);
+});
+
+test("project icons and colours match the server list", async () => {
+  const source = await readFile(
+    new URL("../../backend/src/chat/project-appearance.ts", import.meta.url),
+    "utf8",
+  );
+  const list = (name) =>
+    [...source.split(`${name} = [`)[1].split("]")[0].matchAll(/"(\w+)"/g)].map(
+      (item) => item[1],
+    );
+  assert.deepEqual(Object.keys(projectIcons).sort(), list("PROJECT_ICONS").sort());
+  assert.deepEqual(
+    projectColors.flatMap((item) => item.id ?? []),
+    list("PROJECT_COLORS"),
+  );
 });

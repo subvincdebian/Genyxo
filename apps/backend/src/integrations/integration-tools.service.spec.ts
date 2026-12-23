@@ -4,6 +4,7 @@ import { IntegrationToolsService } from "./integration-tools.service";
 import { memoryRepository } from "./memory-repository.test-spec";
 import { buildMimeMessage } from "./tools/google";
 import { providerFetch } from "./tools/http";
+import { slackTools } from "./tools/slack";
 import { geminiSchema } from "./mcp/tool-schema";
 import * as mcp from "./mcp/mcp-client";
 
@@ -447,6 +448,209 @@ describe("IntegrationToolsService", () => {
     expect(
       (await service.call(9, set, "github_create_repo", {}, {})).output.error,
     ).toBe('Invalid arguments: "name" is required');
+  });
+});
+
+describe("Vercel and Canva tools", () => {
+  it("reads the failing lines of a Vercel build in order", async () => {
+    const { service, fetchCalls, responses } = setup(["vercel"]);
+    responses["https://api.vercel.com/v3/deployments/app.vercel.app/events"] = [
+      { type: "stderr", created: 2, text: "Error: boom" },
+      { type: "stderr", payload: { created: 1, text: "Failed to compile" } },
+      { type: "stdout", created: 3, text: "Installing" },
+    ];
+    const read = await service.call(
+      9,
+      (await service.toolset(9))!,
+      "vercel_read_build_logs",
+      { deployment: "https://app.vercel.app/page", errorsOnly: true },
+      {},
+    );
+    expect(read.output).toMatchObject({
+      result: { lines: ["Failed to compile", "Error: boom"] },
+    });
+    expect(fetchCalls).toHaveLength(1);
+  });
+
+  it("asks before creating a Canva design", async () => {
+    const { service, fetchCalls } = setup(["canva"]);
+    const created = await service.call(
+      9,
+      (await service.toolset(9))!,
+      "canva_create_design",
+      { title: "Q4", type: "presentation" },
+      {},
+    );
+    expect(JSON.stringify(created)).toContain("Create a Canva design");
+    expect(fetchCalls).toHaveLength(0);
+  });
+});
+
+describe("Figma and Dropbox tools", () => {
+  it("reads a linked Figma frame with the user's key", async () => {
+    const { service, fetchCalls, responses } = setup(["figma"]);
+    responses["https://api.figma.com/v1/files/abcdefghij12/nodes"] = {
+      name: "App",
+      nodes: {
+        "1:2": {
+          document: {
+            id: "1:2",
+            name: "Card",
+            type: "FRAME",
+            absoluteBoundingBox: { width: 320, height: 200 },
+            fills: [{ type: "SOLID", color: { r: 1, g: 0, b: 0, a: 1 } }],
+            children: [
+              { id: "1:3", name: "Title", type: "TEXT", characters: "Hello" },
+              { id: "1:4", name: "Hidden", type: "TEXT", visible: false },
+            ],
+          },
+        },
+      },
+    };
+    const set = (await service.toolset(9))!;
+    const read = await service.call(
+      9,
+      set,
+      "figma_read_design",
+      { file: "https://www.figma.com/design/abcdefghij12/App?node-id=1-2" },
+      {},
+    );
+    expect(JSON.stringify(read.output)).toContain('"fill":["#ff0000"]');
+    expect(JSON.stringify(read.output)).not.toContain("Hidden");
+    expect(fetchCalls[0].init).toMatchObject({
+      noAuth: true,
+      headers: { "X-Figma-Token": "token-1" },
+    });
+    const other = await service.call(
+      9,
+      set,
+      "figma_read_design",
+      { file: "https://figma.com.evil.test/design/abcdefghij12/App" },
+      {},
+    );
+    expect(other.output).toHaveProperty("error");
+    expect(fetchCalls).toHaveLength(1);
+  });
+
+  it("reads Dropbox text and asks before sharing", async () => {
+    const { service, fetchCalls, responses } = setup(["dropbox"]);
+    responses["https://api.dropboxapi.com/2/files/get_metadata"] = {
+      ".tag": "file",
+      name: "\u043f\u043b\u0430\u043d.md",
+      size: 5,
+    };
+    const set = (await service.toolset(9))!;
+    await service.call(
+      9,
+      set,
+      "dropbox_read_file",
+      { path: "/\u043f\u043b\u0430\u043d.md" },
+      {},
+    );
+    expect(fetchCalls[1].init.headers["Dropbox-API-Arg"]).toBe(
+      '{"path":"/\\u043f\\u043b\\u0430\\u043d.md"}',
+    );
+    const share = await service.call(
+      9,
+      set,
+      "dropbox_share_link",
+      { path: "/a.md" },
+      {},
+    );
+    expect(share.output).toMatchObject({
+      status: "awaiting_user_confirmation",
+    });
+    expect(fetchCalls).toHaveLength(2);
+  });
+});
+
+describe("Slack tools", () => {
+  it("reads a channel with names instead of ids", async () => {
+    const { service, fetchCalls, responses } = setup(["slack"]);
+    responses["https://slack.com/api/conversations.history"] = {
+      ok: true,
+      messages: [
+        { ts: "1700000000.000100", user: "U0000001", text: "Hi <@U0000001>" },
+      ],
+    };
+    responses["https://slack.com/api/users.info"] = {
+      ok: true,
+      user: { name: "ann", profile: { display_name: "Ann" } },
+    };
+    const set = (await service.toolset(9))!;
+    const read = await service.call(
+      9,
+      set,
+      "slack_read_conversation",
+      { channel: "C0000001" },
+      {},
+    );
+    expect(read.output).toMatchObject({
+      result: { messages: [{ from: "Ann", text: "Hi @Ann" }] },
+    });
+    expect(fetchCalls[0].init.query).toMatchObject({
+      channel: "C0000001",
+      limit: 15,
+    });
+  });
+
+  it("reports Slack errors that arrive with status 200", async () => {
+    const { service, responses } = setup(["slack"]);
+    responses["https://slack.com/api/conversations.list"] = {
+      ok: false,
+      error: "token_revoked",
+    };
+    const set = (await service.toolset(9))!;
+    const listed = await service.call(
+      9,
+      set,
+      "slack_list_conversations",
+      {},
+      {},
+    );
+    expect(listed.output.error).toContain("token_revoked");
+  });
+
+  it("asks before sending and offers no raw API that could skip it", async () => {
+    const { service, fetchCalls } = setup(["slack"]);
+    const set = (await service.toolset(9))!;
+    const sent = await service.call(
+      9,
+      set,
+      "slack_send_message",
+      { channel: "C0000001", destination: "#general", text: "Hello" },
+      {},
+    );
+    expect(sent.output).toMatchObject({ status: "awaiting_user_confirmation" });
+    expect(fetchCalls).toHaveLength(0);
+    const raw = await service.call(
+      9,
+      set,
+      "slack_api_request",
+      { path: "/chat.postMessage", query: "channel=C0000001&text=x" },
+      {},
+    );
+    expect(raw.output.error).toContain("not available");
+  });
+
+  it("opens a direct message before writing to a person", async () => {
+    const calls: { url: string; init: any }[] = [];
+    const send = slackTools.find((tool) => tool.name === "slack_send_message")!;
+    await send.run(
+      {
+        token: "t",
+        metadata: {},
+        credentials: {},
+        fetch: async (url: string, init: any) => {
+          calls.push({ url, init });
+          return url.endsWith("conversations.open")
+            ? { ok: true, channel: { id: "D0000001" } }
+            : { ok: true, channel: "D0000001", ts: "1.1" };
+        },
+      } as any,
+      { channel: "U0000001", destination: "Ann", text: "Hello" },
+    );
+    expect(calls[1].init.json).toEqual({ channel: "D0000001", text: "Hello" });
   });
 });
 

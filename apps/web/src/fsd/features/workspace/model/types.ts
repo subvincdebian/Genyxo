@@ -31,6 +31,10 @@ export interface WorkspaceProject {
   color?: string | null;
   files?: WorkspaceFile[];
   pinnedAt?: string | null;
+  archivedAt?: string | null;
+  unread?: boolean;
+  muted?: boolean;
+  repository?: string | null;
   presetId?: number | null;
   createdAt?: string;
   updatedAt?: string;

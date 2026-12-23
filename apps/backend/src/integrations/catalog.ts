@@ -14,7 +14,15 @@ export type PluginCategory =
   | "entertainment";
 
 export type AuthFamily =
-  "github" | "google" | "microsoft" | "zoom" | "spotify" | "linkedin";
+  | "github"
+  | "google"
+  | "microsoft"
+  | "zoom"
+  | "spotify"
+  | "linkedin"
+  | "dropbox"
+  | "canva"
+  | "slack";
 
 export interface OAuthFamily {
   id: AuthFamily;
@@ -41,6 +49,7 @@ interface OAuthAuth {
   type: "oauth";
   family: AuthFamily;
   scopes: string[];
+  token?: TokenAuth;
 }
 /**
  * The provider's official remote MCP server. Genyxo registers itself as an
@@ -52,11 +61,6 @@ export interface McpAuth {
   url: string;
   scopes?: string[];
   open?: boolean;
-  /**
-   * Servers without automatic client registration (Slack, Dropbox, Figma)
-   * accept only an app the vendor approved; its id and secret come from .env.
-   */
-  client?: { idEnv: string; secretEnv?: string; setup: string };
 }
 interface TokenField {
   key: string;
@@ -78,12 +82,7 @@ interface NoAuth {
   /** Server variables the plugin needs, e.g. a developer token. */
   env?: string[];
 }
-/** The service offers no API a third party may use; shown honestly, never faked. */
-interface UnavailableAuth {
-  type: "unavailable";
-  reason: string;
-}
-type PluginAuth = OAuthAuth | McpAuth | TokenAuth | NoAuth | UnavailableAuth;
+export type PluginAuth = OAuthAuth | McpAuth | TokenAuth | NoAuth;
 
 export interface PluginApp {
   name: string;
@@ -214,6 +213,47 @@ export const AUTH_FAMILIES: Record<AuthFamily, OAuthFamily> = {
     tokenFormat: "form",
     scopeSeparator: " ",
     consoleUrl: "https://www.linkedin.com/developers/apps",
+  },
+  dropbox: {
+    id: "dropbox",
+    label: "Dropbox",
+    authorizeUrl: "https://www.dropbox.com/oauth2/authorize",
+    tokenUrl: "https://api.dropboxapi.com/oauth2/token",
+    clientIdEnv: ["DROPBOX_INTEGRATION_CLIENT_ID"],
+    clientSecretEnv: ["DROPBOX_INTEGRATION_CLIENT_SECRET"],
+    pkce: true,
+    tokenAuth: "body",
+    tokenFormat: "form",
+    scopeSeparator: " ",
+    authorizeParams: { token_access_type: "offline" },
+    consoleUrl: "https://www.dropbox.com/developers/apps",
+  },
+  canva: {
+    id: "canva",
+    label: "Canva",
+    authorizeUrl: "https://www.canva.com/api/oauth/authorize",
+    tokenUrl: "https://api.canva.com/rest/v1/oauth/token",
+    clientIdEnv: ["CANVA_INTEGRATION_CLIENT_ID"],
+    clientSecretEnv: ["CANVA_INTEGRATION_CLIENT_SECRET"],
+    pkce: true,
+    tokenAuth: "basic",
+    tokenFormat: "form",
+    scopeSeparator: " ",
+    consoleUrl: "https://www.canva.com/developers/apps",
+    loopbackRedirect: true,
+  },
+  slack: {
+    id: "slack",
+    label: "Slack",
+    authorizeUrl: "https://slack.com/oauth/v2_user/authorize",
+    tokenUrl: "https://slack.com/api/oauth.v2.user.access",
+    clientIdEnv: ["SLACK_INTEGRATION_CLIENT_ID"],
+    clientSecretEnv: ["SLACK_INTEGRATION_CLIENT_SECRET"],
+    pkce: false,
+    tokenAuth: "basic",
+    tokenFormat: "form",
+    scopeSeparator: ",",
+    consoleUrl: "https://api.slack.com/apps",
   },
 };
 

@@ -701,43 +701,6 @@
   max-height: 220px;
   overflow-y: auto;
 }
-.ws-project-create-form > input[type="file"] {
-  max-width: 100%;
-  padding: 8px;
-  font-size: 12px;
-  border: 1px dashed var(--ws-border, rgba(255, 255, 255, 0.2));
-  border-radius: 8px;
-}
-.ws-project-create-form input::file-selector-button {
-  margin-right: 8px;
-  background: var(--ws-hover, rgba(255, 255, 255, 0.07));
-  color: inherit;
-  border: 0;
-  border-radius: 5px;
-  padding: 7px;
-  cursor: pointer;
-}
-.ws-project-file-list {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.ws-project-file-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 12px;
-}
-.ws-project-file-list li > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .ws-dialog-actions {
   display: flex;
   align-items: center;
@@ -792,6 +755,7 @@
   color: var(--ws-danger, #a33434);
 }
 [data-theme="light"] .ws-inline-edit input,
+[data-theme="light"] .ws-project-create-form > .ws-project-name-field,
 [data-theme="light"] .ws-project-create-form > input:not([type="file"]),
 [data-theme="light"] .ws-project-create-form > textarea {
   background: var(--ws-field, #fff);

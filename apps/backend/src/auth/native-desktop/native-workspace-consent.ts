@@ -49,7 +49,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     items: [
       "send messages, which can spend your credits",
       "read, change and delete your chats, projects, library and scheduled tasks",
-      "see your profile, balance and usage, and enable or disconnect plugins",
+      "see your profile, balance and usage, and manage plugins, their keys and skills",
     ],
     note: "It cannot see your password or payment details. Access lasts up to 30 days.",
     identity:
@@ -123,7 +123,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     items: [
       "Nachrichten senden, auch auf Kosten deiner Credits",
       "Chats, Projekte, Bibliothek und geplante Aufgaben lesen, ändern und löschen",
-      "Profil, Guthaben und Verbrauch sehen sowie Plugins aktivieren oder trennen",
+      "Profil, Guthaben und Verbrauch sehen sowie Plugins, ihre Schlüssel und Skills verwalten",
     ],
     note: "Passwort und Zahlungsdaten bleiben verborgen. Der Zugriff gilt bis zu 30 Tage.",
     identity:
@@ -161,7 +161,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     items: [
       "enviar mensajes, lo que puede gastar tus créditos",
       "leer, cambiar y eliminar chats, proyectos, biblioteca y tareas programadas",
-      "ver tu perfil, saldo y uso, y activar o desconectar plugins",
+      "ver tu perfil, saldo y uso, y gestionar plugins, sus claves y habilidades",
     ],
     note: "No puede ver tu contraseña ni tus datos de pago. El acceso dura hasta 30 días.",
     identity:
@@ -198,7 +198,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     items: [
       "envoyer des messages, ce qui peut utiliser vos crédits",
       "lire, modifier et supprimer vos chats, projets, bibliothèque et tâches planifiées",
-      "voir votre profil, solde et consommation, et activer ou déconnecter des plugins",
+      "voir votre profil, solde et consommation, et gérer les plugins, leurs clés et les compétences",
     ],
     note: "Elle ne voit ni votre mot de passe ni vos données de paiement. L’accès dure jusqu’à 30 jours.",
     identity:
@@ -236,7 +236,7 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     items: [
       "отправлять сообщения, в том числе за ваши кредиты",
       "читать, менять и удалять чаты, проекты, библиотеку и запланированные задачи",
-      "видеть профиль, баланс и расход, включать и отключать плагины",
+      "видеть профиль, баланс и расход, управлять плагинами, их ключами и навыками",
     ],
     note: "Пароль и платёжные данные приложению недоступны. Доступ действует до 30 дней.",
     identity:

@@ -111,6 +111,60 @@ function setup() {
 }
 
 describe("ChatService plugin tools", () => {
+  it("offers switched-on skills and lets the model open one", async () => {
+    const { service, res, events } = setup();
+    const skill = {
+      id: "anthropics/skills/pdf",
+      name: "pdf",
+      description: "Work with PDF files",
+      enabled: true,
+    };
+    const skills = {
+      active: jest.fn(async () => [skill]),
+      open: jest.fn(async () => ({
+        skill,
+        files: [{ path: "SKILL.md", contents: "Read every page" }],
+      })),
+    };
+    const generateContentStream = jest
+      .fn()
+      .mockResolvedValueOnce({
+        stream: stream([
+          gemini([
+            {
+              functionCall: {
+                name: "genyxo_open_skill",
+                args: { skill: "pdf" },
+              },
+            },
+          ]),
+        ]),
+      })
+      .mockResolvedValueOnce({ stream: stream([gemini([{ text: "Done" }])]) });
+    const getGenerativeModel = jest.fn(() => ({ generateContentStream }));
+    Object.assign(service as any, {
+      skills,
+      googleAI: { getGenerativeModel },
+    });
+    await service.processStreamingMessage(
+      9,
+      "read this pdf",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      1,
+      [],
+      res as any,
+    );
+    const [[options]] = getGenerativeModel.mock.calls as any;
+    expect(options.systemInstruction).toContain("- pdf: Work with PDF files");
+    expect(JSON.stringify(options.tools)).toContain("genyxo_open_skill");
+    expect(skills.open).toHaveBeenCalledWith(9, skill.id);
+    expect(JSON.stringify(generateContentStream.mock.calls[1])).toContain(
+      "Read every page",
+    );
+    expect(JSON.stringify(events)).toContain("Using skill pdf");
+  });
+
   it("runs a Gemini function call, streams its activity and answers with the result", async () => {
     const { service, res, events, saved, providerCalls } = setup();
     const generateContentStream = jest

@@ -37,6 +37,11 @@ export class IntegrationsController {
     private readonly tools: IntegrationToolsService,
   ) {}
 
+  @Get("mcp/client.json")
+  mcpClient() {
+    return this.integrations.mcpClientDocument();
+  }
+
   @Get()
   @ApiBearerAuth("JWT-auth")
   @UseGuards(AuthGuard("jwt"))

@@ -6,7 +6,8 @@ import { isWorkspaceSignInError, workspaceRequest, useWorkspace } from "@/featur
 import { PluginLogo } from "@/shared/ui/plugin-logos";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { CONNECT_ERRORS, integrationsRequest, isInstalled, pluginPath, type CatalogPlugin, type IntegrationCatalog, type PluginCategory } from "../model/integrations";
-import { CatalogHeader, ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, Search, tabKeys, useAction, useLabels, usePageQuery, useResource } from "./page-tools";
+import { CatalogHeader, ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, Search, tabKeys, useAction, useLabels, usePageQuery, usePins, useResource } from "./page-tools";
+import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
 import { usePluginActions } from "./plugin-actions";
 import { SkillsCatalog } from "./skills-catalog";
 import "./plugins-page.css";
@@ -14,6 +15,10 @@ import "./plugin-pages.css";
 
 type Connection = { id: number; pluginId?: string; name: string; status: string; endpoint?: string; permissions?: string[] };
 const SECTION_SIZE = 6;
+type PluginState = "connected" | "available" | "soon";
+const stateOf = (plugin: CatalogPlugin): PluginState => isInstalled(plugin) ? "connected" : plugin.configured ? "available" : "soon";
+const RECOMMENDED = ["gmail", "google-calendar", "google-drive", "github", "notion", "slack", "linear", "figma"];
+const popularity = (plugin: CatalogPlugin) => Number(plugin.categories.includes("popular"));
 
 function useCatalog() {
   const [state, setState] = useState<{ data: IntegrationCatalog | null; error: string; loading: boolean }>({ data: null, error: "", loading: true });
@@ -42,15 +47,30 @@ function PluginsCatalog({ onTab }: { onTab: (tab: "plugins" | "skills") => void 
   const categoryId = query.get("category"); const installedView = query.get("view") === "installed";
   const personal = query.get("scope") === "personal";
   const [search, setSearch] = useState("");
+  const [searchKey, setSearchKey] = useState(0);
+  const [state, setState] = useState<PluginState | "all">("all");
+  const [sort, setSort] = useState<"popular" | "name">("popular");
   const [menu, setMenu] = useState<{ plugin: CatalogPlugin; trigger: HTMLElement } | null>(null);
   const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
   const [removing, setRemoving] = useState<CatalogPlugin | null>(null);
   const plugins = catalog.data?.plugins || [];
   const categories = catalog.data?.categories || [];
-  const installed = plugins.filter(isInstalled);
+  const pins = usePins("plugin");
+  const installed = pins.first(plugins.filter(isInstalled), (plugin) => plugin.id);
+  const recommended = [...new Set([...RECOMMENDED.flatMap((id) => plugins.filter((plugin) => plugin.id === id)), ...plugins.filter(popularity)])].filter((plugin) => stateOf(plugin) === "available").slice(0, 4);
   const category = categories.find((item) => item.id === categoryId) || null;
   const needle = search.trim().toLocaleLowerCase();
-  const matches = (plugin: CatalogPlugin) => !needle || `${plugin.name} ${plugin.description}`.toLocaleLowerCase().includes(needle);
+  const status = installedView ? "all" : state;
+  const narrow = (list: CatalogPlugin[]) => list.filter((plugin) => (status === "all" || stateOf(plugin) === status) && includesText(needle, plugin.name, plugin.description))
+    .sort(sort === "name" ? byName((plugin) => plugin.name) : (first, second) => popularity(second) - popularity(first));
+  const reset = () => { setSearch(""); setSearchKey((key) => key + 1); setState("all"); };
+  const find = <div className="pl-find">
+    <Search key={searchKey} value={search} onChange={setSearch} label={l("searchPlugins", "Search plugins")} />
+    {(!personal || categoryId || installedView) && <FilterMenu groups={[
+      ...(installedView ? [] : [filterGroup(l("status", "Status"), state, [["all", l("all", "All")], ["connected", l("pluginConnected", "Connected")], ["available", l("pluginAvailable", "Available")], ["soon", l("comingSoon", "Soon")]], setState)]),
+      filterGroup(l("sort", "Sort"), sort, [["popular", l("popularFirst", "Popular first")], ["name", l("byName", "Name")]], setSort),
+    ]} />}
+  </div>;
 
   // A failed OAuth callback lands here with ?integrationError=.
   const errorParam = query.get("integrationError");
@@ -61,19 +81,19 @@ function PluginsCatalog({ onTab }: { onTab: (tab: "plugins" | "skills") => void 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorParam]);
 
-  const row = (plugin: CatalogPlugin) => <PluginRow key={plugin.id} plugin={plugin} busy={actions.busy === plugin.id} onConnect={() => void actions.connect(plugin)} onMenu={(trigger) => setMenu({ plugin, trigger })} />;
+  const row = (plugin: CatalogPlugin) => <PluginRow key={plugin.id} plugin={plugin} pinned={isInstalled(plugin) && pins.has(plugin.id)} busy={actions.busy === plugin.id} onConnect={() => void actions.connect(plugin)} onMenu={(trigger) => setMenu({ plugin, trigger })} />;
 
   const crumb = category ? category.name : installedView ? l("installed", "Installed") : null;
   let body: ReactNode;
   if (personal && !crumb) body = <PersonalPlugins search={needle} />;
   else if (catalog.loading || catalog.error) body = <div className="pl-state"><ResourceState icon="plugins" loading={catalog.loading} error={catalog.error} retry={catalog.reload} /></div>;
   else if (crumb) {
-    const list = (category ? plugins.filter((plugin) => plugin.categories.includes(category.id)) : installed).filter(matches);
-    body = list.length ? <ul className="pl-list" aria-label={crumb}>{list.map(row)}</ul> : <EmptyResults installedView={installedView && !needle} />;
-  } else if (needle) {
-    const list = plugins.filter(matches);
-    body = <section className="pl-section" aria-labelledby="pl-results"><h2 id="pl-results" className="pl-section-title">{l("results", "Results")}</h2>{list.length ? <ul className="pl-list">{list.map(row)}</ul> : <EmptyResults />}</section>;
-  } else body = categories.map((item) => <CategorySection key={item.id} category={item} onOpen={() => setQuery({ category: item.id })}>{plugins.filter((plugin) => plugin.categories.includes(item.id)).slice(0, SECTION_SIZE).map(row)}</CategorySection>);
+    const list = category ? narrow(plugins.filter((plugin) => plugin.categories.includes(category.id))) : pins.first(narrow(installed), (plugin) => plugin.id);
+    body = list.length ? <ul className="pl-list" aria-label={crumb}>{list.map(row)}</ul> : installedView && !needle ? <EmptyInstalled /> : <NoMatches onReset={reset} />;
+  } else if (needle || state !== "all" || sort === "name") {
+    const list = narrow(plugins);
+    body = <section className="pl-section" aria-labelledby="pl-results"><h2 id="pl-results" className="pl-section-title">{l("results", "Results")}</h2>{list.length ? <ul className="pl-list">{list.map(row)}</ul> : <NoMatches onReset={reset} />}</section>;
+  } else body = <>{recommended.length > 0 && <section className="pl-section" aria-labelledby="pl-recommended"><h2 id="pl-recommended" className="pl-section-title">{l("recommended", "Recommended")}</h2><ul className="pl-list">{recommended.map(row)}</ul></section>}{categories.map((item) => <CategorySection key={item.id} category={item} onOpen={() => setQuery({ category: item.id })}>{plugins.filter((plugin) => plugin.categories.includes(item.id)).slice(0, SECTION_SIZE).map(row)}</CategorySection>)}</>;
 
   return <section className="wp-page wp-plugins pl-page" aria-label={l("pluginsAndSkills", "Plugins and skills")}>
     <CatalogHeader skills={false} onTab={onTab}>
@@ -85,10 +105,10 @@ function PluginsCatalog({ onTab }: { onTab: (tab: "plugins" | "skills") => void 
     {crumb ? <>
       <nav className="pl-crumbs" aria-label={l("breadcrumb", "Breadcrumb")}><button onClick={() => setQuery({ category: null, view: null })}>{l("plugins", "Plugins")}</button><WorkspaceIcon name="chevron" size={14} /><span aria-current="page">{crumb}</span></nav>
       <div className="pl-hero"><h1>{crumb}</h1><p>{category ? category.description : l("installedHint", "Plugins you connected. Manage access or disconnect at any time.")}</p></div>
-      <Search value={search} onChange={setSearch} label={l("searchPlugins", "Search plugins")} />
+      {find}
     </> : <>
       <div className="pl-hero"><h1>{l("plugins", "Plugins")}</h1><p>{l("pluginsSubtitle", "Connect plugins so Genyxo can work with your tools")}</p></div>
-      <Search value={search} onChange={setSearch} label={l("searchPlugins", "Search plugins")} />
+      {find}
       <section className="pl-installed" aria-labelledby="pl-installed-title">
         <h2 id="pl-installed-title" className="pl-section-title"><button onClick={() => setQuery({ view: "installed" })}>{l("installed", "Installed")}<WorkspaceIcon name="chevron" size={15} /></button></h2>
         <div className="pl-strip">
@@ -98,12 +118,13 @@ function PluginsCatalog({ onTab }: { onTab: (tab: "plugins" | "skills") => void 
       </section>
       <div className="wp-tabs pl-scope" role="tablist" onKeyDown={tabKeys} aria-label={l("catalogScope", "Catalog scope")}><button role="tab" aria-selected={!personal} onClick={() => setQuery({ scope: "public" })}>{l("public", "Public")}</button><button role="tab" aria-selected={personal} onClick={() => setQuery({ scope: "personal" })}>{l("personal", "Personal")}</button></div>
     </>}
-    {catalog.data?.encryptionAvailable === false && <p className="pl-notice" role="note">{l("encryptionMissing", "Plugin connections are disabled until the server sets INTEGRATIONS_ENCRYPTION_KEY.")}</p>}
+    {catalog.data?.encryptionAvailable === false && <p className="pl-notice" role="note">{l("encryptionMissing", "Plugins that need an account are switched off on the Genyxo server for now. The rest already work.")}</p>}
     {body}
 
     {menu && <WorkspaceMenu trigger={menu.trigger} onClose={() => setMenu(null)} className="pl-menu" placement="auto">
       {menu.plugin.status === "expired" ? <button role="menuitem" onClick={() => { const plugin = menu.plugin; setMenu(null); void actions.connect(plugin); }}><WorkspaceIcon name="link" size={17} />{l("reconnect", "Reconnect")}</button> : <button role="menuitem" onClick={() => { const plugin = menu.plugin; setMenu(null); actions.tryNow(plugin); }}><WorkspaceIcon name="new" size={17} />{l("tryNow", "Try now")}</button>}
       <Link role="menuitem" href={pluginPath(menu.plugin.id, true)} onClick={() => setMenu(null)}><WorkspaceIcon name="settings" size={17} />{l("manage", "Manage")}</Link>
+      <button role="menuitem" onClick={() => { pins.toggle(menu.plugin.id); setMenu(null); }}><WorkspaceIcon name="pin" size={17} />{pins.has(menu.plugin.id) ? l("unpin", "Unpin") : l("pin", "Pin")}</button>
       <div className="pl-menu-divider" role="separator" />
       <button role="menuitem" className="ws-danger" onClick={() => { setRemoving(menu.plugin); setMenu(null); }}><WorkspaceIcon name="trash" size={17} />{l("delete", "Delete")}</button>
     </WorkspaceMenu>}
@@ -116,23 +137,23 @@ function CategorySection({ category, onOpen, children }: { category: PluginCateg
   return <section className="pl-section" aria-labelledby={id}><h2 id={id} className="pl-section-title"><button onClick={onOpen}>{category.name}<WorkspaceIcon name="chevron" size={15} /></button></h2><ul className="pl-list">{children}</ul></section>;
 }
 
-function EmptyResults({ installedView = false }: { installedView?: boolean }) {
+function EmptyInstalled() {
   const l = useLabels();
-  return <div className="wp-state pl-empty"><span className="gx-state-icon"><WorkspaceIcon name={installedView ? "plugins" : "search"} size={26} /></span><h2>{installedView ? l("noInstalledTitle", "No plugins connected yet") : l("noResults", "No results found")}</h2><p>{installedView ? l("noInstalledHint", "Connect a plugin and every chat model can use it.") : l("noResultsHint", "Try a different name or browse the categories.")}</p></div>;
+  return <div className="wp-state pl-empty"><span className="gx-state-icon"><WorkspaceIcon name="plugins" size={26} /></span><h2>{l("noInstalledTitle", "No plugins connected yet")}</h2><p>{l("noInstalledHint", "Connect a plugin and every chat model can use it.")}</p></div>;
 }
 
-function PluginRow({ plugin, busy, onConnect, onMenu }: { plugin: CatalogPlugin; busy: boolean; onConnect: () => void; onMenu: (trigger: HTMLElement) => void }) {
+function PluginRow({ plugin, pinned, busy, onConnect, onMenu }: { plugin: CatalogPlugin; pinned: boolean; busy: boolean; onConnect: () => void; onMenu: (trigger: HTMLElement) => void }) {
   const l = useLabels();
-  const kind = isInstalled(plugin) ? "menu" : plugin.configured ? "connect" : "info";
+  const kind = isInstalled(plugin) ? "menu" : plugin.configured ? "connect" : "soon";
   const label = kind === "menu" ? `${l("itemActions", "Actions for")} ${plugin.name}` : kind === "connect" ? `${l("connect", "Connect")} ${plugin.name}` : `${l("about", "About")} ${plugin.name}`;
-  const badge = plugin.status === "unavailable" ? l("noApi", "No public API") : plugin.status === "unconfigured" ? l("notConfigured", "Not configured") : plugin.status === "expired" ? l("reconnectNeeded", "Reconnect") : null;
-  const action = <button className="pl-row-action" data-kind={kind} aria-label={label} aria-haspopup={kind === "menu" ? "menu" : undefined} disabled={busy} onClick={(event) => kind === "menu" ? onMenu(event.currentTarget) : onConnect()}>{busy ? <span className="pl-spinner" aria-hidden="true" /> : <WorkspaceIcon name={kind === "menu" ? "more" : kind === "connect" ? "plus" : "info"} size={kind === "info" ? 18 : 20} />}</button>;
+  const badge = plugin.status === "unconfigured" ? l("comingSoon", "Soon") : plugin.status === "expired" ? l("reconnectNeeded", "Reconnect") : null;
+  const action = <button className="pl-row-action" data-kind={kind} aria-label={label} aria-haspopup={kind === "menu" ? "menu" : undefined} disabled={busy} onClick={(event) => kind === "menu" ? onMenu(event.currentTarget) : onConnect()}>{busy ? <span className="pl-spinner" aria-hidden="true" /> : <WorkspaceIcon name={kind === "menu" ? "more" : "plus"} size={20} />}</button>;
   return <li className="pl-row" data-status={plugin.status}>
     <Link className="pl-row-main" href={pluginPath(plugin.id)}>
       <span className="pl-tile"><PluginLogo id={plugin.id} size={22} /></span>
-      <span className="pl-row-copy"><strong>{plugin.name}{badge && <em className={`pl-badge${plugin.status === "expired" ? " pl-badge-warn" : ""}`}>{badge}</em>}</strong><span>{plugin.description}</span></span>
+      <span className="pl-row-copy"><strong>{plugin.name}{pinned && <WorkspaceIcon name="pin" size={13} />}{badge && <em className={`pl-badge${plugin.status === "expired" ? " pl-badge-warn" : ""}`}>{badge}</em>}</strong><span>{plugin.description}</span></span>
     </Link>
-    <WorkspaceTooltip label={label} side="bottom">{kind === "info" ? <Link className="pl-row-action" data-kind="info" aria-label={label} href={pluginPath(plugin.id)}><WorkspaceIcon name="info" size={18} /></Link> : action}</WorkspaceTooltip>
+    <WorkspaceTooltip label={label} side="bottom">{kind === "soon" ? <Link className="pl-row-action" data-kind="soon" aria-label={label} href={pluginPath(plugin.id)}><WorkspaceIcon name="lock" size={17} /></Link> : action}</WorkspaceTooltip>
   </li>;
 }
 

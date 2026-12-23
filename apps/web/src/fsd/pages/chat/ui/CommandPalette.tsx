@@ -250,7 +250,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
         }));
     const projectRows = (limit: number, group: string) =>
       projects
-        .filter((project) => matchScore(term, project.name) > 0)
+        .filter((project) => !project.archivedAt && matchScore(term, project.name) > 0)
         .slice(0, limit)
         .map((project): Row => ({
           key: `project-${project.id}`,

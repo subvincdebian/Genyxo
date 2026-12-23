@@ -37,6 +37,8 @@ import { BrowserService } from "./agent/browser.service";
 import { CanvasService } from "./canvas/canvas.service";
 import { CanvasController } from "./canvas/canvas.controller";
 import { KnowledgeService } from "./knowledge/knowledge.service";
+import { SkillsController } from "./skills/skills.controller";
+import { SkillsService } from "./skills/skills.service";
 import { KnowledgeController } from "./knowledge/knowledge.controller";
 import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
 import { InternalWorkersController } from "../temporal/internal-workers.controller";
@@ -79,10 +81,12 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     BrowserService,
     CanvasService,
     KnowledgeService,
+    SkillsService,
     AiGatewayClient,
     WorkerTokenGuard,
   ],
   controllers: [
+    SkillsController,
     WorkspaceController,
     MediaController,
     MapsController,
@@ -107,6 +111,7 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     LanguageProfileService,
     LiveVoiceService,
     MapsService,
+    SkillsService,
   ],
 })
 export class ChatModule {}

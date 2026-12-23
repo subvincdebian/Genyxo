@@ -511,13 +511,9 @@
 /* ---------- Scheduled page ---------- */
 .wp-page.gx-sched { width: min(820px, 100%); margin: 0 auto; padding: 36px 20px 64px; }
 .workspace-route-content .wp-page header.gx-sched-head { position: relative; z-index: 3; }
-.gx-sched-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.gx-sched-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .gx-sched-head h1 { margin: 0; color: var(--gx-text); font: 700 30px/1.15 var(--gx-display); letter-spacing: -.02em; }
-.gx-sched-head p { margin: 6px 0 0; color: var(--gx-text-2); font-size: 15px; }
-.gx-sched-filter { position: relative; flex: none; }
-.gx-sched-filter > button { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; color: var(--gx-text); background: var(--gx-hover); font: 600 14px/1 var(--gx-font); cursor: pointer; transition: background-color 140ms; }
-.gx-sched-filter > button:hover, .gx-sched-filter > button[aria-expanded="true"] { background: var(--gx-active); }
-.gx-sched-filter .gx-task-pop { display: grid; gap: 1px; }
+.gx-sched-head p { flex-basis: 100%; margin: 0; color: var(--gx-text-2); font-size: 15px; }
 .gx-sched-composer { display: flex; align-items: center; gap: 12px; margin: 26px 0 8px; padding: 8px 8px 8px 18px; border: 1px solid var(--gx-border-strong); border-radius: 999px; color: var(--gx-muted); background: var(--gx-surface-2); box-shadow: 0 8px 28px rgba(0, 0, 0, .12); transition: border-color 160ms, box-shadow 160ms; }
 .gx-sched-composer:focus-within { border-color: color-mix(in srgb, var(--gx-accent) 55%, var(--gx-border-strong)); box-shadow: 0 8px 28px rgba(0, 0, 0, .12), 0 0 0 4px var(--gx-accent-soft); }
 .gx-sched-composer input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; color: var(--gx-text); background: transparent; font: 500 15.5px/1 var(--gx-font); }
@@ -540,6 +536,7 @@
 .gx-sched-tile { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: var(--gx-text); background: var(--gx-hover); }
 .gx-sched-copy { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .gx-sched-copy strong { overflow: hidden; color: var(--gx-text); font: 650 15px/1.3 var(--gx-font); text-overflow: ellipsis; white-space: nowrap; }
+.gx-sched-copy strong > svg { margin-left: 6px; color: var(--gx-muted); vertical-align: -1px; }
 .gx-sched-copy small { overflow: hidden; color: var(--gx-muted); font: 500 14px/1.35 var(--gx-font); text-overflow: ellipsis; white-space: nowrap; }
 .gx-sched-add { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; color: var(--gx-text-2); background: transparent; cursor: pointer; transition: background-color 140ms, color 140ms, transform 240ms var(--gx-spring); }
 .gx-sched-add:hover { color: var(--gx-text); background: var(--gx-hover); }
@@ -550,7 +547,7 @@
 .gx-sched-rows > li.is-loading .gx-sched-tile, .gx-sched-rows > li.is-loading .gx-sched-copy span { background: linear-gradient(90deg, var(--gx-hover), var(--gx-active), var(--gx-hover)); background-size: 200% 100%; animation: gx-shimmer 1.4s linear infinite; }
 .gx-sched-rows > li.is-loading .gx-sched-copy span { display: block; width: 50%; height: 12px; border-radius: 6px; }
 .gx-sched-rows > li.is-loading .gx-sched-copy span + span { width: 70%; }
-@media (max-width: 560px) { .gx-sched { padding-top: 20px; } .gx-sched-head h1 { font-size: 26px; } }
+@media (max-width: 560px) { .gx-sched { padding-top: 20px; } .gx-sched-head h1 { font-size: 26px; } .gx-sched-head .lb-toolbar { flex-wrap: nowrap; } .gx-sched-head .lb-search { order: 0; flex: 1 1 auto; min-width: 0; } }
 @media (prefers-reduced-motion: reduce) { .gx-src-list, .gx-memory-pill, .gx-group-row, .gx-wx, .gx-task-card, .gx-task-panel, .gx-task-pop, .gx-sched-rows > li { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .gx-mode-chip, .gx-think-steps li, .gx-src-list, .gx-memory-pill, .gx-memory-list li { animation: none; } }
 /* The streaming dot belongs to text, not to the progress list or the orb. */

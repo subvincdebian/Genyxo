@@ -12,6 +12,7 @@ import {
 import {
   Failure,
   readAccount,
+  readConnection,
   readConversation,
   readFailure,
   readLibraryItem,
@@ -19,9 +20,16 @@ import {
   readMessage,
   readModels,
   readPlugins,
+  readPins,
   readProject,
   readServerPreferences,
+  readCatalogSkill,
+  readInstalledSkill,
+  readSkill,
+  readSkillLookup,
   readTask,
+  type PluginPolicy,
+  type PinKind,
   type Preferences,
 } from "./contracts";
 import { readUpdate, type AppUpdate } from "./update-state";
@@ -78,6 +86,7 @@ export type TurnRequest = Readonly<{
   clientRequestId: string;
   conversationId?: number;
   projectId?: number;
+  presetId?: number;
   mode?: "search" | "research";
   files?: readonly TurnFile[];
 }>;
@@ -125,6 +134,12 @@ export const api = {
   deleteProject: (id: number) => call("projects-delete", { id }),
   library: (input: Row) => page("library-list", input, readLibraryItem),
   libraryItem: (id: number) => one("library-get", { id }, readLibraryItem),
+  createLibrary: (input: Row) => one("library-create", input, readLibraryItem),
+  pins: async () => readPins(await call("pins-list")),
+  savePin: (kind: PinKind, id: string, pinned: boolean) =>
+    call("pins-save", { kind, id, pinned }),
+  notify: (title: string, body: string) =>
+    command("desktop_notify", { title, body }),
   updateLibrary: (id: number, patch: Row) =>
     one("library-update", { id, ...patch }, readLibraryItem),
   deleteLibrary: (id: number) => call("library-delete", { id }),
@@ -135,6 +150,29 @@ export const api = {
   plugins: async () => readPlugins(await call("plugins-list")),
   enablePlugin: (id: string) => call("plugins-enable", { id }),
   disconnectPlugin: (id: string) => call("plugins-disconnect", { id }),
+  connectPlugin: (id: string, fields: Readonly<Record<string, string>>) =>
+    call("plugins-token", { id, fields }),
+  setPluginPolicy: (id: string, policy: PluginPolicy) =>
+    call("plugins-settings", { id, policy }),
+  connections: () => page("connections-list", {}, readConnection),
+  saveConnection: (input: Row) => call("connections-save", input),
+  deleteConnection: (id: number) => call("connections-delete", { id }),
+  skills: () => page("skills-list", {}, readSkill),
+  saveSkill: (input: Row) => call("skills-save", input),
+  deleteSkill: (id: number) => call("skills-delete", { id }),
+  installedSkills: () => page("skills-installed", {}, readInstalledSkill),
+  skillCatalog: (input: Row) => page("skills-catalog", input, readCatalogSkill),
+  skillDetail: async (id: string) => {
+    const found = await one("skills-detail", { id }, readSkillLookup);
+    if ("choices" in found) throw new Failure("server");
+    return found;
+  },
+  findSkill: (link: string) => one("skills-detail", { link }, readSkillLookup),
+  installSkill: (id: string, hash: string, accepted: boolean) =>
+    call("skills-install", { id, hash, accepted }),
+  enableSkill: (id: string, enabled: boolean) =>
+    call("skills-enable", { id, enabled }),
+  removeSkill: (id: string) => call("skills-remove", { id }),
   preferences: async () => readServerPreferences(await call("preferences-get")),
   savePreferences: async (patch: Partial<Preferences>) =>
     readServerPreferences(await call("preferences-save", patch)),

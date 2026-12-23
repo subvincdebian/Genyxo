@@ -18,7 +18,11 @@ export type WorkspaceKind =
   | "request"
   | "scheduled-run"
   | "task"
-  | "share";
+  | "share"
+  | "project-state"
+  | "pin"
+  | "skill"
+  | "skill-files";
 
 @Entity("chat_workspace_records")
 @Index("IDX_workspace_owner_kind", ["userId", "kind"])

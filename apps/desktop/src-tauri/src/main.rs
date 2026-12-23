@@ -318,6 +318,7 @@ pub(crate) fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .ok_or(tauri::Error::WindowNotFound)?;
     let win = WebviewWindowBuilder::from_config(app, config)?
         .enable_clipboard_access()
+        .disable_drag_drop_handler()
         .on_navigation(|url| bundled_or_development_origin(url, tauri::is_dev()))
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .build()?;
@@ -413,6 +414,7 @@ fn main() {
             app.manage(app_update::Updates::default());
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
+            app.handle().plugin(tauri_plugin_notification::init())?;
             app.add_capability(include_str!(
                 "../product-capabilities/windows-native-account.json"
             ))?;
@@ -471,11 +473,15 @@ fn main() {
             #[cfg(all(windows, feature = "native-account"))]
             native_workspace::desktop_open_link,
             #[cfg(all(windows, feature = "native-account"))]
+            native_workspace::desktop_notify,
+            #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_projects,
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_open,
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_forget,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_reveal,
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_trust,
             #[cfg(all(windows, feature = "native-account"))]

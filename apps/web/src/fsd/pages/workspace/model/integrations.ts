@@ -1,13 +1,12 @@
 import { WORKSPACE_SIGN_IN_MESSAGE } from "@/features/workspace";
 
-type PluginStatus = "connected" | "available" | "unconfigured" | "expired" | "unavailable";
+type PluginStatus = "connected" | "available" | "unconfigured" | "expired";
 interface TokenField { key: string; label: string; placeholder: string; secret: boolean; optional: boolean }
 type PluginAuth =
   | { type: "oauth"; provider: string }
   | { type: "mcp"; provider: string; open: boolean }
   | { type: "token"; fields: TokenField[]; help: string; docsUrl: string }
-  | { type: "none" }
-  | { type: "unavailable" };
+  | { type: "none" };
 export type ActionPolicy = "ask" | "low-risk";
 
 export interface CatalogPlugin {

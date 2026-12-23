@@ -18,11 +18,11 @@ import { useLanguage } from "@/shared/i18n";
 import { useSessionProfile } from "@/entities/session";
 import { Avatar } from "@/shared/ui/Avatar";
 import {
+  CreateProjectDialog,
   ShareDialog,
   isWorkspaceSignInError,
   useWorkspace,
   type WorkspaceConversation,
-  type WorkspaceFile,
   type WorkspacePreferences,
   type WorkspaceProject,
 } from "@/features/workspace";
@@ -33,7 +33,7 @@ import {
   WorkspaceSubmenu,
   WorkspaceTooltip,
 } from "@/shared/ui/workspace";
-import { ProjectGlyph, ProjectIconPicker } from "@/shared/ui/project-icons";
+import { ProjectGlyph } from "@/shared/ui/project-icons";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { isChatPath } from "@/shared/lib/chat-url";
 import { useVirtualList } from "@/shared/lib/use-virtual-list";
@@ -178,6 +178,7 @@ export function WorkspaceSidebar({
     .filter((chat) => !chat.archivedAt);
   const visibleProjects = projects
     .map((project) => ({ ...project, ...projectPatches[project.id] }))
+    .filter((project) => !project.archivedAt)
     .sort(
       (a, b) =>
         Number(Boolean(b.pinnedAt)) - Number(Boolean(a.pinnedAt)) ||
@@ -909,12 +910,13 @@ export function WorkspaceSidebar({
     );
   }
   const navItems = [
+    { href: "/projects", key: "projects" as const, icon: "folder" },
     { href: "/library", key: "library" as const, icon: "library" },
     { href: "/plugins", key: "plugins" as const, icon: "plugins" },
     { href: "/scheduled", key: "scheduled" as const, icon: "clock" },
     { href: "/agents", key: "agents" as const, icon: "plugins" },
   ];
-  if (!collapsed) navItems.unshift(...navItems.splice(2, 1));
+  if (!collapsed) navItems.unshift(...navItems.splice(3, 1));
 
   return (
     <div
@@ -1245,6 +1247,13 @@ export function WorkspaceSidebar({
                               </span>
                               {project.pinnedAt && (
                                 <WorkspaceIcon name="pin" size={12} />
+                              )}
+                              {project.unread && (
+                                <span
+                                  className="ws-unread-dot"
+                                  role="img"
+                                  aria-label={label("projectUnread")}
+                                />
                               )}
                             </button>
                           )}
@@ -1663,6 +1672,16 @@ export function WorkspaceSidebar({
                       () => openProject(menu.entity.item.id),
                       "folder",
                     )}
+                    {menuAction(
+                      label("archiveProject"),
+                      () =>
+                        void patchEntity(
+                          menu.entity,
+                          { archived: true },
+                          label("projectArchived"),
+                        ),
+                      "archive",
+                    )}
                   </>
                 )}
                 {menuAction(
@@ -1841,248 +1860,5 @@ export function WorkspaceSidebar({
         </WorkspaceDialog>
       )}
     </div>
-  );
-}
-
-function CreateProjectDialog({
-  onClose,
-  onCreated,
-  moveChatId,
-}: {
-  onClose: () => void;
-  onCreated: (project: WorkspaceProject) => void;
-  moveChatId?: number;
-}) {
-  const { request, refresh, notify } = useWorkspace();
-  const { lang, t } = useLanguage();
-  const copy = sidebarCopy(lang);
-  const label = (key: keyof typeof copy) =>
-    t(`workspace.sidebar.${key}`, copy[key]);
-  const [name, setName] = useState("");
-  const [appearance, setAppearance] = useState<{
-    icon: string | null;
-    color: string | null;
-  }>({ icon: null, color: null });
-  const [instructions, setInstructions] = useState("");
-  const [files, setFiles] = useState<WorkspaceFile[]>([]);
-  const [error, setError] = useState("");
-  const [invalidName, setInvalidName] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [reading, setReading] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const fileGeneration = useRef(0);
-  const submitLock = useRef(false);
-  const [createdProject, setCreatedProject] = useState<WorkspaceProject | null>(
-    null,
-  );
-  useEffect(
-    () => () => {
-      fileGeneration.current += 1;
-    },
-    [],
-  );
-  async function addFiles(selected: File[]) {
-    const generation = ++fileGeneration.current;
-    if (
-      files.length + selected.length > 5 ||
-      selected.some(
-        (file) =>
-          file.size > 4_000_000 ||
-          !/\.(txt|md|csv|json|pdf|docx)$/i.test(file.name),
-      )
-    ) {
-      setError(label("fileError"));
-      return;
-    }
-    setReading(true);
-    setError("");
-    try {
-      const additions = await Promise.all(
-        selected.map(
-          (file) =>
-            new Promise<WorkspaceFile>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onerror = () => reject(new Error(label("fileError")));
-              reader.onload = () =>
-                resolve({
-                  name: file.name,
-                  size: file.size,
-                  mime_type: file.type || "text/plain",
-                  data: String(reader.result).split(",")[1],
-                });
-              reader.readAsDataURL(file);
-            }),
-        ),
-      );
-      if (generation === fileGeneration.current)
-        setFiles((previous) => [...previous, ...additions]);
-    } catch (caught) {
-      if (generation === fileGeneration.current)
-        setError(caught instanceof Error ? caught.message : label("fileError"));
-    } finally {
-      if (generation === fileGeneration.current) setReading(false);
-    }
-  }
-  async function submit() {
-    if (submitLock.current || reading) return;
-    if (!name.trim() || name.trim().length > 100) {
-      setInvalidName(true);
-      setError(label("invalidName"));
-      input.current?.focus();
-      return;
-    }
-    submitLock.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const project =
-        createdProject ||
-        (await request<WorkspaceProject>("projects", {
-          method: "POST",
-          body: JSON.stringify({
-            name: name.trim(),
-            ...appearance,
-            instructions: instructions.trim(),
-            files,
-          }),
-        }));
-      setCreatedProject(project);
-      if (moveChatId)
-        await request(`conversations/${moveChatId}`, {
-          method: "PATCH",
-          body: JSON.stringify({ projectId: project.id }),
-        });
-      await refresh();
-      notify(label("saved"), "success");
-      onCreated(project);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : label("loadError"));
-    } finally {
-      submitLock.current = false;
-      setBusy(false);
-    }
-  }
-  return (
-    <WorkspaceDialog
-      title={label("createProject")}
-      onClose={() => {
-        if (!busy && !reading) onClose();
-      }}
-    >
-      <form
-        className="ws-project-create-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <label htmlFor="workspace-project-name">{label("projectName")}</label>
-        <div className="ws-project-name-field">
-          <ProjectIconPicker
-            icon={appearance.icon}
-            color={appearance.color}
-            onChange={setAppearance}
-            label={label("projectIcon")}
-            searchLabel={label("searchIcons")}
-            clearLabel={label("clear")}
-            disabled={busy || Boolean(createdProject)}
-          />
-          <input
-            ref={input}
-            id="workspace-project-name"
-            value={name}
-            maxLength={100}
-            placeholder={label("projectNamePlaceholder")}
-            aria-invalid={invalidName}
-            aria-describedby={invalidName ? "workspace-project-error" : undefined}
-            onChange={(event) => {
-              setName(event.target.value);
-              setInvalidName(false);
-            }}
-            disabled={busy || Boolean(createdProject)}
-            autoComplete="off"
-          />
-        </div>
-        <label htmlFor="workspace-project-instructions">
-          {label("instructions")}
-        </label>
-        <textarea
-          className="resize-none"
-          id="workspace-project-instructions"
-          value={instructions}
-          maxLength={8000}
-          rows={5}
-          onChange={(event) => setInstructions(event.target.value)}
-          disabled={busy || Boolean(createdProject)}
-        />
-        <label htmlFor="workspace-project-files">{label("files")}</label>
-        <input
-          id="workspace-project-files"
-          type="file"
-          accept=".txt,.md,.csv,.json,.pdf,.docx"
-          multiple
-          disabled={busy || reading || Boolean(createdProject)}
-          onChange={(event) => {
-            void addFiles(Array.from(event.target.files || []));
-            event.target.value = "";
-          }}
-        />
-        {files.length > 0 && (
-          <ul className="ws-project-file-list">
-            {files.map((file, index) => (
-              <li key={`${file.name}-${index}`}>
-                <WorkspaceIcon name="file" size={15} />
-                <span>{file.name}</span>
-                <WorkspaceTooltip
-                  label={`${label("removeFile")}: ${file.name}`}
-                  side="bottom"
-                >
-                  <button
-                    type="button"
-                    className="ws-btn ws-sidebar-icon"
-                    aria-label={`${label("removeFile")}: ${file.name}`}
-                    disabled={busy || Boolean(createdProject)}
-                    onClick={() =>
-                      setFiles(files.filter((_, entry) => entry !== index))
-                    }
-                  >
-                    <WorkspaceIcon name="close" size={14} />
-                  </button>
-                </WorkspaceTooltip>
-              </li>
-            ))}
-          </ul>
-        )}
-        {reading && <p role="status">{label("fileReading")}</p>}
-        {error && (
-          <p
-            id="workspace-project-error"
-            role="alert"
-            className="ws-inline-error"
-          >
-            {error}
-          </p>
-        )}
-        <div className="ws-dialog-actions">
-          <button
-            type="button"
-            className="ws-btn"
-            disabled={busy || reading}
-            onClick={onClose}
-          >
-            {label("cancel")}
-          </button>
-          <button
-            type="submit"
-            className="ws-btn ws-sidebar-primary"
-            disabled={busy || reading}
-            aria-busy={busy}
-          >
-            {label(createdProject ? "retry" : "create")}
-          </button>
-        </div>
-      </form>
-    </WorkspaceDialog>
   );
 }

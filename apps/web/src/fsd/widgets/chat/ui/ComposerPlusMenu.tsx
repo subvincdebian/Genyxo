@@ -472,7 +472,7 @@ export function ComposerPlusMenu({ disabled }: { disabled: boolean }) {
     const skillsEntry: PaletteEntry = { id: "skills", icon: icon("sparkles"), title: "Skills", hint: "Apply your saved instructions", keywords: "preset", submenu: true, run: () => goTo("skill") };
     const pluginEntries = (plugins || []).map(pluginEntry);
     const skillEntries = (presets || []).map(skillEntry);
-    const projectEntries: PaletteEntry[] = projects.map((item) => ({ id: `project-${item.id}`, icon: icon("folder"), title: item.name, hint: "Project files and instructions apply", current: item.id === activeProjectId, run: () => finish(() => chooseProject(item.id)) }));
+    const projectEntries: PaletteEntry[] = projects.filter((item) => !item.archivedAt).map((item) => ({ id: `project-${item.id}`, icon: icon("folder"), title: item.name, hint: "Project files and instructions apply", current: item.id === activeProjectId, run: () => finish(() => chooseProject(item.id)) }));
     const placeEntries: PaletteEntry[] = (savedPlaces || []).map((place) => ({
       id: `place-${place.id}`,
       icon: <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 2a6 6 0 0 1 6 6c0 4.5-6 10-6 10S4 12.5 4 8a6 6 0 0 1 6-6Zm0 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z" /></svg>,

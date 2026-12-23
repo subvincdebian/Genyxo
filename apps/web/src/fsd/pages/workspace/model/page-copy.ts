@@ -2,8 +2,35 @@ import type { Language } from "@/shared/i18n";
 
 // Page copy stays with its FSD owner; the shared language provider controls locale.
 const rows = `
+pin|Закріпити|Fijar|Anheften|Épingler
+unpin|Відкріпити|Desfijar|Lösen|Désépingler
+select|Вибрати|Seleccionar|Auswählen|Sélectionner
+selected|Вибрано|Seleccionados|Ausgewählt|Sélectionnés
+clearSelection|Зняти вибір|Quitar selección|Auswahl aufheben|Effacer la sélection
+favoriteAdd|Додати в обране|Añadir a favoritos|Zu Favoriten hinzufügen|Ajouter aux favoris
+unfavorite|Прибрати з обраного|Quitar de favoritos|Aus Favoriten entfernen|Retirer des favoris
+addToProject|Додати до проєкту|Añadir a un proyecto|Zum Projekt hinzufügen|Ajouter à un projet
+documentsOnly|До проєкту можна додати лише документи|Solo se pueden añadir documentos a un proyecto|Nur Dokumente lassen sich einem Projekt hinzufügen|Seuls les documents peuvent être ajoutés à un projet
+deleteManyConfirm|Видалити вибране? Це не можна скасувати.|¿Eliminar los elementos seleccionados? No se puede deshacer.|Ausgewählte Elemente löschen? Das lässt sich nicht rückgängig machen.|Supprimer les éléments sélectionnés ? Cette action est irréversible.
+noMatchesHint|Спробуйте інше слово або фільтр.|Prueba con otra palabra o filtro.|Versuche es mit einem anderen Wort oder Filter.|Essayez un autre mot ou filtre.
+resetFilters|Скинути|Restablecer|Zurücksetzen|Réinitialiser
+taskActive|Активні|Activas|Aktiv|Actives
+taskCompleted|Завершені|Completadas|Abgeschlossen|Terminées
+nextRunFirst|За найближчим запуском|Próxima ejecución primero|Nächste Ausführung zuerst|Prochaine exécution d’abord
+searchTasks|Пошук завдань|Buscar tareas|Aufgaben durchsuchen|Rechercher des tâches
+yourTasks|Ваші завдання|Tus tareas|Deine Aufgaben|Vos tâches
+noTasksYet|Завдань ще немає. Опишіть завдання вище або додайте рекомендацію.|Aún no hay tareas. Describe una arriba o añade una recomendación.|Noch keine Aufgaben. Beschreibe oben eine oder füge eine Empfehlung hinzu.|Aucune tâche pour l’instant. Décrivez-en une ci-dessus ou ajoutez une recommandation.
+pluginConnected|Підключені|Conectados|Verbunden|Connectés
+pluginAvailable|Доступні|Disponibles|Verfügbar|Disponibles
+popularFirst|Спочатку популярні|Populares primero|Beliebte zuerst|Populaires d’abord
+skillOn|Увімкнені|Activadas|Eingeschaltet|Activées
+skillOff|Вимкнені|Desactivadas|Ausgeschaltet|Désactivées
 requiredField|Це поле обов’язкове.|Este campo es obligatorio.|Dieses Feld ist erforderlich.|Ce champ est obligatoire.
 invalidField|Введіть коректне значення.|Introduce un valor válido.|Gib einen gültigen Wert ein.|Saisissez une valeur valide.
+comingSoon|Скоро|Próximamente|Demnächst|Bientôt
+inDevelopment|У розробці|En desarrollo|In Entwicklung|En développement
+encryptionMissing|Плагіни з обліковим записом поки вимкнено на сервері Genyxo. Решту можна вмикати вже зараз.|Los plugins que necesitan una cuenta están desactivados por ahora en el servidor de Genyxo. Los demás ya funcionan.|Plugins mit Konto sind auf dem Genyxo-Server derzeit deaktiviert. Alle anderen kannst du schon nutzen.|Les plugins qui demandent un compte sont désactivés pour l’instant sur le serveur Genyxo. Les autres fonctionnent déjà.
+pluginInDevelopment|Ми ще працюємо над цим плагіном. Щойно він буде готовий, його можна буде підключити тут.|Todavía estamos trabajando en este plugin. Podrás conectarlo aquí en cuanto esté listo.|Wir arbeiten noch an diesem Plugin. Sobald es fertig ist, kannst du es hier verbinden.|Nous travaillons encore sur ce plugin. Vous pourrez le connecter ici dès qu’il sera prêt.
 yourWorkspace|Ваш робочий простір|Tu espacio de trabajo|Dein Arbeitsbereich|Votre espace de travail
 library|Бібліотека|Biblioteca|Bibliothek|Bibliothèque
 plugins|Плагіни|Plugins|Plugins|Plugins
@@ -176,6 +203,39 @@ editImageDraft|Відредагуй це зображення: |Edita esta image
 variationDraft|Створи варіацію цього зображення|Crea una variación de esta imagen|Erstelle eine Variante dieses Bildes|Crée une variante de cette image
 animateDraft|Перетвори це зображення на коротке відео|Convierte esta imagen en un vídeo corto|Mach aus diesem Bild ein kurzes Video|Transforme cette image en courte vidéo
 copyFailed|Не вдалося скопіювати.|No se pudo copiar.|Kopieren fehlgeschlagen.|Échec de la copie.
+skillsSubtitle|Готові вміння з усього світу. Genyxo сам відкриває потрібну навичку|Conocimientos listos de todo el mundo. Genyxo abre por sí mismo la habilidad adecuada|Fertiges Know-how aus aller Welt. Genyxo öffnet die passende Fähigkeit selbst|Des savoir-faire prêts à l’emploi du monde entier. Genyxo ouvre lui-même la bonne compétence
+skillTrending|У тренді|Tendencias|Im Trend|Tendances
+skillOfficial|Офіційні|Oficiales|Offiziell|Officielles
+skillYours|Мої|Mías|Meine|Les miennes
+skillInstalls|встановлень|instalaciones|Installationen|installations
+skillAdded|Додано|Añadida|Hinzugefügt|Ajoutée
+skillsFailed|Навички не завантажилися|No se pudieron cargar las habilidades|Fähigkeiten wurden nicht geladen|Les compétences n’ont pas pu être chargées
+skillsOffTitle|Каталог навичок ще не підключено|El catálogo de habilidades aún no está conectado|Der Fähigkeitenkatalog ist noch nicht verbunden|Le catalogue de compétences n’est pas encore connecté
+skillsOffText|Навичку можна додати з GitHub або створити власну.|Puedes añadir una habilidad desde GitHub o crear la tuya.|Du kannst eine Fähigkeit von GitHub hinzufügen oder eine eigene erstellen.|Vous pouvez ajouter une compétence depuis GitHub ou créer la vôtre.
+skillsSearchHint|Спробуйте інше слово або додайте навичку з GitHub.|Prueba con otra palabra o añade una habilidad desde GitHub.|Versuche ein anderes Wort oder füge eine Fähigkeit von GitHub hinzu.|Essayez un autre mot ou ajoutez une compétence depuis GitHub.
+skillUseInChats|Використовувати в чатах|Usar en los chats|In Chats verwenden|Utiliser dans les chats
+skillUpdated|оновлено|actualizada|aktualisiert|mise à jour
+skillReady|додано, Genyxo застосує її, коли буде доречно|añadida, Genyxo la usará cuando encaje|hinzugefügt, Genyxo nutzt sie, wenn sie passt|ajoutée, Genyxo l’utilisera quand elle convient
+skillDraft|Використай навичку «{name}»: |Usa la habilidad «{name}»: |Nutze die Fähigkeit „{name}“: |Utilise la compétence « {name} » : 
+skillPartial|Працює частково: Genyxo дотримується інструкцій, але не запускає скрипти.|Funciona en parte: Genyxo sigue sus instrucciones, pero no ejecuta sus scripts.|Funktioniert teilweise: Genyxo folgt den Anweisungen, führt aber keine Skripte aus.|Fonctionne en partie : Genyxo suit les instructions mais n’exécute pas les scripts.
+skillUpdateReady|Автор змінив цю навичку. Прочитайте новий текст нижче, перш ніж оновлювати.|El autor cambió esta habilidad. Lee el texto nuevo antes de actualizar.|Der Autor hat diese Fähigkeit geändert. Lies den neuen Text, bevor du aktualisierst.|L’auteur a modifié cette compétence. Lisez le nouveau texte avant de mettre à jour.
+skillFiles|Інші файли|Otros archivos|Weitere Dateien|Autres fichiers
+skillRemoved|видалено|eliminada|entfernt|supprimée
+skillRemove|Видалити|Eliminar|Entfernen|Supprimer
+skillUpdate|Оновити|Actualizar|Aktualisieren|Mettre à jour
+skillTry|Спробувати в чаті|Probar en el chat|Im Chat ausprobieren|Essayer dans le chat
+skillAddAnyway|Я довіряю, додати|Confío, añadir|Ich vertraue ihr, hinzufügen|Je lui fais confiance, ajouter
+skillSafe|Перевірки безпеки пройдено|Superó las comprobaciones de seguridad|Sicherheitsprüfungen bestanden|Contrôles de sécurité réussis
+skillCaution|Перевірки безпеки мають зауваження. Прочитайте текст, перш ніж додавати.|Las comprobaciones de seguridad tienen observaciones. Lee el texto antes de añadirla.|Die Sicherheitsprüfungen haben Anmerkungen. Lies den Text, bevor du sie hinzufügst.|Les contrôles de sécurité ont émis des remarques. Lisez le texte avant de l’ajouter.
+skillDanger|Перевірки безпеки визнали цю навичку небезпечною, тому додати її не можна.|Las comprobaciones de seguridad consideran peligrosa esta habilidad, así que no se puede añadir.|Die Sicherheitsprüfungen stufen diese Fähigkeit als gefährlich ein. Sie kann nicht hinzugefügt werden.|Les contrôles de sécurité jugent cette compétence dangereuse : elle ne peut pas être ajoutée.
+skillUnchecked|Цю навичку ще ніхто не перевіряв. Додавайте, лише якщо довіряєте автору.|Nadie ha comprobado aún esta habilidad. Añádela solo si confías en el autor.|Diese Fähigkeit wurde noch nicht geprüft. Füge sie nur hinzu, wenn du dem Autor vertraust.|Cette compétence n’a pas encore été contrôlée. Ajoutez-la seulement si vous faites confiance à l’auteur.
+skillChoose|Виберіть навичку|Elige una habilidad|Fähigkeit auswählen|Choisissez une compétence
+skillFromGithub|Додати з GitHub|Añadir desde GitHub|Von GitHub hinzufügen|Ajouter depuis GitHub
+skillLink|Посилання на публічний репозиторій або теку навички|Enlace a un repositorio público o a la carpeta de la habilidad|Link zu einem öffentlichen Repository oder Fähigkeitenordner|Lien vers un dépôt public ou un dossier de compétence
+skillFind|Знайти|Buscar|Suchen|Rechercher
+skillFromCatalog|З каталогу|Del catálogo|Aus dem Katalog|Du catalogue
+skillOwn|Створені вами|Creadas por ti|Von dir erstellt|Créées par vous
+skillByGenyxo|Від Genyxo|De Genyxo|Von Genyxo|Par Genyxo
 `;
 
 const languages = ["uk", "es", "de", "fr"] as const;

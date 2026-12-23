@@ -66,6 +66,13 @@ function repository(initial: any[] = []) {
       rows.push(row);
       return { identifiers: [{ id: row.id }] };
     },
+    upsert: async (row: any, keys: string[]) => {
+      const old = rows.find((item) =>
+        keys.every((key) => item[key] === row[key]),
+      );
+      if (old) Object.assign(old, row);
+      else rows.push({ ...row, id: rows.length + 1 });
+    },
     update: async (where: any, patch: any) => {
       const selected = rows.filter((row) => matches(row, where));
       selected.forEach((row) => Object.assign(row, patch));
@@ -559,6 +566,49 @@ describe("Workspace ownership and shared context", () => {
     await expect(
       service.generateTitleText("Question", "Answer"),
     ).rejects.toThrow();
+  });
+  it("keeps project state apart from the project and tells the model the repository", async () => {
+    await service.saveProjectState(1, 7, {
+      archived: true,
+      repository: "https://github.com/acme/site.git",
+    });
+    await service.saveProjectState(1, 7, { unread: true });
+    const [own] = await service.listProjects(1);
+    expect(own).toMatchObject({
+      unread: true,
+      muted: false,
+      repository: "acme/site",
+    });
+    expect(own.archivedAt).toEqual(expect.any(String));
+    expect(await service.getAdditionalContext(1, 4, 7)).toContain(
+      "Project GitHub repository: acme/site.",
+    );
+    await expect(
+      service.validateProjectInput(1, { repository: "https://evil.test/a/b" }),
+    ).rejects.toThrow("GitHub");
+  });
+  it("pins items per owner and refuses unknown kinds", async () => {
+    await service.savePin(1, { kind: "plugin", id: "github", pinned: true });
+    await service.savePin(1, { kind: "plugin", id: "github", pinned: true });
+    expect((await service.listPins(1)).plugin).toEqual(["github"]);
+    expect((await service.listPins(2)).plugin).toEqual([]);
+    await service.savePin(1, { kind: "plugin", id: "github", pinned: false });
+    expect((await service.listPins(1)).plugin).toEqual([]);
+    await expect(
+      service.savePin(1, { kind: "admin", id: "1", pinned: true }),
+    ).rejects.toThrow("Invalid pin kind");
+  });
+  it("adds only the owner's library documents to a project", async () => {
+    library.rows.push(
+      { id: 70, userId: 1, type: "document", name: "Plan", content: "Привет" },
+      { id: 71, userId: 2, type: "document", name: "Foreign", content: "x" },
+    );
+    const [file] = await service.projectLibraryFiles(1, [70]);
+    expect(file.name).toBe("Plan.txt");
+    expect(Buffer.from(file.data, "base64").toString()).toBe("Привет");
+    await expect(service.projectLibraryFiles(1, [71])).rejects.toThrow(
+      "Only library documents",
+    );
   });
   it("serves a stored project file only to its owner", async () => {
     projects.rows[0].files = [

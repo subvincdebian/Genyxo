@@ -1,0 +1,46 @@
+.lb-page.pj-page { max-width: 1040px; }
+.pj-create { padding-inline: 18px; }
+.pj-group + .pj-group { margin-top: 28px; }
+.pj-group > h2 { margin: 0 0 10px; color: var(--gx-muted); font: 500 13px/1.4 var(--gx-font); }
+.pj-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pj-cards > li { position: relative; min-width: 0; border-radius: 16px; background: var(--lb-tile); transition: background-color 140ms ease, transform 140ms cubic-bezier(.23, 1, .32, 1); }
+.pj-cards > li:has(> .pj-card:active) { transform: scale(.985); }
+.pj-card { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 92px 14px 14px; border-radius: inherit; color: var(--gx-text); text-decoration: none; }
+.pj-glyph { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--gx-text-2); background: var(--gx-hover); }
+.pj-copy { display: grid; gap: 4px; min-width: 0; }
+.pj-copy strong { display: flex; align-items: center; gap: 8px; font: 550 15px/1.3 var(--gx-font); }
+.pj-copy strong > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-copy strong > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); }
+.pj-copy small { color: var(--gx-muted); font: 400 13px/1.3 var(--gx-font); }
+.pj-actions { position: absolute; top: 50%; right: 12px; display: flex; margin-top: -18px; opacity: 0; transition: opacity 120ms ease; }
+.pj-actions .lb-icon { width: 36px; height: 36px; border-radius: 10px; }
+.pj-actions [aria-pressed="true"] { color: var(--gx-text); }
+.pj-cards > li:focus-within .pj-actions, .pj-cards > li[data-menu] .pj-actions { opacity: 1; }
+.pj-menu { min-width: 236px; }
+.pj-menu kbd { margin-left: auto; padding-left: 20px; border: 0; color: var(--gx-muted); background: none; font: 400 12px/1 var(--gx-font); }
+.pj-back { margin-top: -6px; }
+.pj-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pj-title > svg { flex: none; }
+.pj-title > span { min-width: 0; overflow-wrap: anywhere; }
+.pj-block { margin-bottom: 30px; }
+.pj-block > header { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin-bottom: 6px; }
+.pj-block h2 { margin: 0; font: 600 15px/1.4 var(--gx-font); }
+.pj-block h2 small { margin-left: 8px; color: var(--gx-muted); font: 400 13px/1 var(--gx-font); }
+.pj-block > p { margin: 0; color: var(--gx-text-2); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pj-block > header > button, .pj-more { height: 34px; padding: 0 12px; border: 0; border-radius: 10px; color: var(--gx-text-2); background: transparent; font: 500 14px/1 var(--gx-font); cursor: pointer; transition: color 120ms ease, background-color 120ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1); }
+.pj-block > header > button { margin-right: -12px; }
+:is(.pj-block > header > button, .pj-more):active:not(:disabled) { transform: scale(.97); }
+.pj-more { margin: 6px 0 0 -12px; }
+.pj-chats { margin: 0 -12px; padding: 0; list-style: none; }
+.pj-chats button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; color: var(--gx-text); background: transparent; font: 400 14.5px/1.3 var(--gx-font); text-align: left; cursor: pointer; }
+.pj-chats span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-chats time { flex: none; color: var(--gx-muted); font-size: 13px; }
+@media (hover: hover) and (pointer: fine) {
+  .pj-cards > li:hover { background: var(--gx-active); }
+  .pj-cards > li:hover .pj-actions { opacity: 1; }
+  .pj-block > header > button:hover, .pj-more:hover { color: var(--gx-text); background: var(--gx-hover); }
+  .pj-chats button:hover { background: var(--gx-hover); }
+}
+@media (hover: none) { .pj-actions { opacity: 1; } }
+@media (max-width: 760px) { .pj-cards { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .pj-cards > li, .pj-create, .pj-block > header > button { transition-property: background-color; } .pj-cards > li:has(> .pj-card:active) { transform: none; } }

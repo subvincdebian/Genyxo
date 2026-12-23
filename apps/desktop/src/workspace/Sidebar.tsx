@@ -26,6 +26,7 @@ import {
   IconButton,
   Loading,
   Menu,
+  ProjectGlyph,
   type IconName,
 } from "./ui";
 
@@ -176,6 +177,7 @@ export function Sidebar({
     profile,
     credits,
     openSettings,
+    projects,
   } = workspace;
   const running = useRunning();
   const code = view.page === "code";
@@ -250,6 +252,9 @@ export function Sidebar({
   const shown =
     conversations?.filter((item) => folderOf.has(item.id) === code) ?? [];
   const pinned = shown.filter((item) => item.pinned);
+  const favorites = code
+    ? []
+    : (projects ?? []).filter((item) => item.pinned && !item.archived);
   const recent = shown.filter((item) => !item.pinned);
   const groups = code
     ? [...new Set(recent.map((item) => folderOf.get(item.id)))].map((id) => ({
@@ -349,6 +354,41 @@ export function Sidebar({
       </div>
       <div className="gx-history">
         {conversations === null && !conversationsFailed && <Loading rows={6} />}
+        {favorites.length > 0 && (
+          <section>
+            <h2>{t("Projects", "Проекты")}</h2>
+            <ul>
+              {favorites.map((project) => {
+                const current = view.page === "project" && view.id === project.id;
+                return (
+                  <li
+                    key={project.id}
+                    className="gx-row"
+                    data-current={current || undefined}
+                  >
+                    <button
+                      type="button"
+                      className="gx-row-main"
+                      aria-current={current ? "page" : undefined}
+                      title={project.name}
+                      onClick={() => go({ page: "project", id: project.id })}
+                    >
+                      <ProjectGlyph icon={project.icon} color={project.color} />
+                      <span>{project.name}</span>
+                      {project.unread && (
+                        <i
+                          className="gx-dot"
+                          role="img"
+                          aria-label={t("Unread", "Не прочитано")}
+                        />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {pinned.length > 0 && (
           <section>
             <h2>{t("Pinned", "Закреплённые")}</h2>

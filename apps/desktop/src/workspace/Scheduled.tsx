@@ -1,26 +1,105 @@
 import { useState } from "react";
 import { api } from "./api";
 import { useWorkspace } from "./app-context";
+import { byName, byNextRun, filterGroup, includesText } from "./catalog-filters";
 import { repeats, type Repeat, type Task } from "./contracts";
 import { usePreferences } from "./preferences-context";
 import {
   Button,
   Dialog,
   Empty,
+  FilterMenu,
   Icon,
   Loading,
   Menu,
+  NoMatches,
   Page,
+  SearchButton,
   Switch,
   useFeedback,
+  type IconName,
 } from "./ui";
+import { usePins } from "./use-pins";
 import { useRemote } from "./use-remote";
 
-const today = () => {
-  const now = new Date();
+const today = (now = new Date()) => {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
+type Draft = Omit<Task, "id" | "status" | "conversationId" | "nextRunAt" | "lastError" | "running">;
+const nextWeekday = (weekday: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + ((weekday - date.getDay() + 7) % 7));
+  return today(date);
+};
+function useTemplates(): readonly Readonly<{
+  icon: IconName;
+  hint: string;
+  draft: Draft;
+}>[] {
+  const { t } = usePreferences();
+  const make = (
+    icon: IconName,
+    hint: string,
+    title: string,
+    prompt: string,
+    repeat: Repeat,
+    time: string,
+    date = today(),
+  ) => ({
+    icon,
+    hint,
+    draft: { title, prompt, repeat, time, date, timezone: zone() },
+  });
+  return [
+    make(
+      "chat",
+      t("The day's main stories with sources", "Главные события дня с источниками"),
+      t("Evening news digest", "Вечерняя сводка новостей"),
+      t(
+        "Search the web and give me the 5 most important news stories of the day, one or two sentences each, with sources.",
+        "Найди в интернете 5 главных новостей дня. По одному-два предложения на каждую, с источниками.",
+      ),
+      "daily",
+      "19:00",
+    ),
+    make(
+      "spark",
+      t("What happened in AI this week", "Что произошло в ИИ за неделю"),
+      t("Weekly AI roundup", "Обзор ИИ за неделю"),
+      t(
+        "Search the web and summarise the most important AI and tech news of the past week: models, products and research, with sources.",
+        "Найди в интернете и кратко изложи главные новости ИИ и технологий за неделю: модели, продукты, исследования. С источниками.",
+      ),
+      "weekly",
+      "09:00",
+      nextWeekday(1),
+    ),
+    make(
+      "check",
+      t("Three priorities for the day", "Три приоритета на день"),
+      t("Morning plan", "План на утро"),
+      t(
+        "Help me plan the working day: ask what matters most today, suggest three priorities and a realistic order. Use my connected calendar if it is available.",
+        "Помоги спланировать рабочий день: спроси, что сегодня важнее всего, предложи три приоритета и реальный порядок. Используй подключённый календарь, если он доступен.",
+      ),
+      "weekdays",
+      "08:30",
+    ),
+    make(
+      "clock",
+      t("A short look back every Friday", "Короткий итог каждую пятницу"),
+      t("Weekly review", "Итоги недели"),
+      t(
+        "Write a short template for my weekly review: what got done, what is stuck and what to do first on Monday. Ask me two clarifying questions.",
+        "Составь короткий шаблон итогов недели: что сделано, что застряло и с чего начать в понедельник. Задай мне два уточняющих вопроса.",
+      ),
+      "weekly",
+      "17:00",
+      nextWeekday(5),
+    ),
+  ];
+}
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function useSummary() {
@@ -48,19 +127,21 @@ function useSummary() {
 
 function TaskForm({
   task,
+  draft = task,
   onClose,
   onSaved,
 }: {
   task: Task | null;
+  draft?: Draft | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t, explain } = usePreferences();
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [prompt, setPrompt] = useState(task?.prompt ?? "");
-  const [repeat, setRepeat] = useState<Repeat>(task?.repeat ?? "daily");
-  const [time, setTime] = useState(task?.time ?? "09:00");
-  const [date, setDate] = useState(task?.date || today());
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [prompt, setPrompt] = useState(draft?.prompt ?? "");
+  const [repeat, setRepeat] = useState<Repeat>(draft?.repeat ?? "daily");
+  const [time, setTime] = useState(draft?.time ?? "09:00");
+  const [date, setDate] = useState(draft?.date || today());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const names: Record<Repeat, string> = {
@@ -93,7 +174,7 @@ function TaskForm({
                 repeat,
                 time,
                 date,
-                timezone: task?.timezone || zone(),
+                timezone: draft?.timezone || zone(),
               })
               .then(() => {
                 close();
@@ -197,8 +278,27 @@ export function ScheduledView() {
   const { notify, report, confirm } = useFeedback();
   const { openConversation } = useWorkspace();
   const { data, error, loading, reload, change } = useRemote(api.tasks);
-  const [editing, setEditing] = useState<Task | "new" | null>(null);
+  const [editing, setEditing] = useState<Readonly<{
+    task: Task | null;
+    draft: Draft | null;
+  }> | null>(null);
+  const edit = (task: Task) => setEditing({ task, draft: task });
+  const create = (draft: Draft | null = null) =>
+    setEditing({ task: null, draft });
+  const templates = useTemplates();
+  const pins = usePins("task");
   const summary = useSummary();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<Task["status"] | "all">("all");
+  const [sort, setSort] = useState<"next" | "name">("next");
+  const found = (data?.items ?? [])
+    .filter(
+      (task) =>
+        (status === "all" || task.status === status) &&
+        includesText(query, task.title, task.prompt),
+    )
+    .sort(sort === "name" ? byName((task) => task.title) : byNextRun);
+  const shown = pins.first(found, (task) => task.id);
   const failed = (retry?: () => void) => (reason: unknown) => {
     report(reason, retry);
     void reload();
@@ -232,9 +332,40 @@ export function ScheduledView() {
         "Genyxo выполняет эти запросы на сервере, даже когда приложение закрыто.",
       )}
       action={
-        <Button tone="primary" icon="plus" onClick={() => setEditing("new")}>
-          {t("New task", "Новая задача")}
-        </Button>
+        <div className="gx-tools">
+          <SearchButton
+            value={query}
+            label={t("Search tasks", "Поиск задач")}
+            onChange={setQuery}
+          />
+          <FilterMenu
+            groups={[
+              filterGroup(
+                t("Status", "Статус"),
+                status,
+                [
+                  ["all", t("All", "Все")],
+                  ["active", t("Active", "Активные")],
+                  ["paused", t("Paused", "На паузе")],
+                  ["completed", t("Completed", "Завершённые")],
+                ],
+                setStatus,
+              ),
+              filterGroup(
+                t("Sort by", "Сортировать по"),
+                sort,
+                [
+                  ["next", t("Next run", "Ближайшему запуску")],
+                  ["name", t("Name", "Названию")],
+                ],
+                setSort,
+              ),
+            ]}
+          />
+          <Button tone="primary" onClick={() => create()}>
+            {t("New task", "Новая задача")}
+          </Button>
+        </div>
       }
     >
       {loading && !data && <Loading />}
@@ -258,17 +389,28 @@ export function ScheduledView() {
           )}
         />
       )}
-      {data && data.items.length > 0 && (
+      {data && data.items.length > 0 && shown.length === 0 && (
+        <NoMatches
+          onReset={() => {
+            setQuery("");
+            setStatus("all");
+          }}
+        />
+      )}
+      {shown.length > 0 && (
         <ul className="gx-list">
-          {data.items.map((task) => (
+          {shown.map((task) => (
             <li key={task.id}>
               <button
                 type="button"
                 className="gx-list-main"
-                onClick={() => setEditing(task)}
+                onClick={() => edit(task)}
               >
                 <span>
-                  <strong>{task.title}</strong>
+                  <strong>
+                    {task.title}
+                    {pins.has(task.id) && <Icon name="pin" />}
+                  </strong>
                   <small>
                     {task.running
                       ? t("Running now", "Выполняется")
@@ -321,6 +463,23 @@ export function ScheduledView() {
                         },
                       ]
                     : []),
+                  {
+                    label: pins.has(task.id)
+                      ? t("Unpin", "Открепить")
+                      : t("Pin", "Закрепить"),
+                    icon: "pin",
+                    onSelect: () => pins.toggle(task.id, !pins.has(task.id)),
+                  },
+                  {
+                    label: t("Duplicate", "Дублировать"),
+                    icon: "copy",
+                    onSelect: () =>
+                      create({
+                        ...task,
+                        title: `${task.title.slice(0, 90)} ${t("copy", "копия")}`,
+                        date: task.date < today() ? today() : task.date,
+                      }),
+                  },
                   "-",
                   {
                     label: t("Delete", "Удалить"),
@@ -348,9 +507,37 @@ export function ScheduledView() {
           ))}
         </ul>
       )}
+      {error === null && data && query === "" && status === "all" && (
+        <section className="gx-card-group">
+          <h2>{t("Templates", "Шаблоны")}</h2>
+          <ul className="gx-cards">
+            {templates.map((item) => (
+              <li key={item.draft.title} className="gx-card">
+                <button
+                  type="button"
+                  className="gx-card-main"
+                  onClick={() => create(item.draft)}
+                >
+                  <span className="gx-card-glyph">
+                    <Icon name={item.icon} />
+                  </span>
+                  <span className="gx-card-text">
+                    <strong>
+                      <span>{item.draft.title}</span>
+                    </strong>
+                    <small>{item.hint}</small>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {editing && (
         <TaskForm
-          task={editing === "new" ? null : editing}
+          key={`${editing.task?.id}-${editing.draft?.title}`}
+          task={editing.task}
+          draft={editing.draft}
           onClose={() => setEditing(null)}
           onSaved={() => void reload()}
         />

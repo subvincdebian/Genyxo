@@ -21,6 +21,14 @@ import { ChatLibraryItem } from "../library-item.entity";
 import { Message } from "../message.entity";
 import { GeneratedMedia } from "../media/generated-media.entity";
 import { WorkspaceKind, WorkspaceRecord } from "./workspace-record.entity";
+import {
+  isPinKind,
+  MAX_PINS,
+  MAX_PROJECT_FILES,
+  PIN_KINDS,
+  projectState,
+  repositoryName,
+} from "./project-state";
 
 const CHAT_KEY =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -490,6 +498,11 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     // and a row larger than the sort buffer fails the whole query.
     const time = (value: Date | null) =>
       value ? new Date(value).getTime() : 0;
+    const states = new Map(
+      (
+        await this.records.find({ where: { userId, kind: "project-state" } })
+      ).map((row) => [row.recordKey, row.data]),
+    );
     return (await this.projects.find({ where: { userId } }))
       .sort(
         (a, b) =>
@@ -497,11 +510,103 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           time(b.updatedAt) - time(a.updatedAt) ||
           b.id - a.id,
       )
-      .map((row) => this.serializeProject(row));
+      .map((row) => this.serializeProject(row, states.get(String(row.id))));
   }
-  serializeProject(row: ChatProject) {
+  private stateRow(userId: number, id: number) {
+    return this.records.findOne({
+      where: { userId, kind: "project-state", recordKey: String(id) },
+    });
+  }
+  async projectWithState(userId: number, row: ChatProject) {
+    return this.serializeProject(
+      row,
+      (await this.stateRow(userId, row.id))?.data,
+    );
+  }
+  async saveProjectState(userId: number, id: number, input: Input) {
+    const patch: Input = {};
+    for (const key of ["unread", "muted"])
+      if (input[key] !== undefined) patch[key] = this.boolean(input[key], key);
+    if (input.archived !== undefined)
+      patch.archivedAt = this.boolean(input.archived, "archived")
+        ? new Date().toISOString()
+        : null;
+    if (input.repository !== undefined)
+      patch.repository = input.repository
+        ? repositoryName(input.repository)
+        : null;
+    if (!Object.keys(patch).length) return;
+    const data: Input = {
+      ...projectState((await this.stateRow(userId, id))?.data),
+      ...patch,
+    };
+    await this.records.upsert(
+      {
+        userId,
+        kind: "project-state",
+        recordKey: String(id),
+        data,
+      },
+      ["userId", "kind", "recordKey"],
+    );
+  }
+  async projectLibraryFiles(userId: number, ids: number[]) {
+    const items = await Promise.all(
+      ids.map((id) =>
+        this.library.findOne({ where: { userId, id, type: "document" } }),
+      ),
+    );
+    return items.map((item) => {
+      if (!item?.content)
+        throw new BadRequestException(
+          "Only library documents can be added to a project",
+        );
+      const media = item.content.match(
+        /^data:([^;,]+)[^,]*;base64,([A-Za-z0-9+/=]+)$/,
+      );
+      return {
+        name: /\.\w{2,5}$/.test(item.name) ? item.name : `${item.name}.txt`,
+        mime_type: media?.[1] || "text/plain",
+        data: media?.[2] || Buffer.from(item.content).toString("base64"),
+      };
+    });
+  }
+  async listPins(userId: number) {
+    const rows = await this.records.find({ where: { userId, kind: "pin" } });
+    return Object.fromEntries(
+      PIN_KINDS.map((kind) => [
+        kind,
+        rows
+          .filter((row) => row.data.kind === kind)
+          .map((row) => String(row.data.id)),
+      ]),
+    );
+  }
+  async savePin(userId: number, input: Input) {
+    if (!isPinKind(input.kind))
+      throw new BadRequestException("Invalid pin kind");
+    const id = this.text(input.id, "id", 300);
+    const recordKey = createHash("sha256")
+      .update(`${input.kind}:${id}`)
+      .digest("hex");
+    if (!this.boolean(input.pinned, "pinned"))
+      await this.records.delete({ userId, kind: "pin", recordKey });
+    else {
+      if ((await this.listPins(userId))[input.kind].length >= MAX_PINS)
+        throw new BadRequestException("Too many pinned items");
+      const data: Input = { kind: input.kind, id };
+      await this.records.upsert({ userId, kind: "pin", recordKey, data }, [
+        "userId",
+        "kind",
+        "recordKey",
+      ]);
+    }
+    return this.listPins(userId);
+  }
+  serializeProject(row: ChatProject, state?: Input) {
     return {
       ...row,
+      ...projectState(state),
       files: (row.files || []).map(({ id, name, mime_type, size }) => ({
         id,
         name,
@@ -529,13 +634,25 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     if (input.name !== undefined) this.text(input.name, "name", 100);
     if (input.instructions !== undefined)
       this.text(input.instructions, "instructions", 8000, false);
-    if (input.pinned !== undefined) this.boolean(input.pinned, "pinned");
+    for (const key of ["pinned", "archived", "unread", "muted"])
+      if (input[key] !== undefined) this.boolean(input[key], key);
+    if (input.repository && !repositoryName(input.repository))
+      throw new BadRequestException("Enter a GitHub repository link");
+    if (
+      input.libraryIds !== undefined &&
+      (!Array.isArray(input.libraryIds) ||
+        input.libraryIds.length > MAX_PROJECT_FILES ||
+        !input.libraryIds.every(
+          (id: unknown) => Number.isSafeInteger(id) && Number(id) > 0,
+        ))
+    )
+      throw new BadRequestException("Invalid library documents");
     if (input.presetId !== undefined && input.presetId !== null)
       await this.requirePreset(userId, input.presetId);
     if (input.files !== undefined) {
-      if (!Array.isArray(input.files) || input.files.length > 5)
+      if (!Array.isArray(input.files) || input.files.length > MAX_PROJECT_FILES)
         throw new BadRequestException(
-          "At most five project files are supported",
+          `At most ${MAX_PROJECT_FILES} project files are supported`,
         );
       for (const file of input.files) {
         if (!file || typeof file !== "object")
@@ -555,7 +672,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       if (
         input[key] !== undefined &&
         (!Array.isArray(input[key]) ||
-          input[key].length > 5 ||
+          input[key].length > MAX_PROJECT_FILES ||
           input[key].some(
             (id: unknown) => typeof id !== "string" && typeof id !== "number",
           ))
@@ -607,6 +724,11 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           { userId, kind: "memory", id },
         )
         .execute();
+      await manager.getRepository(WorkspaceRecord).delete({
+        userId,
+        kind: "project-state",
+        recordKey: String(id),
+      });
       await manager.getRepository(ChatProject).delete({ id, userId });
     });
     return { success: true };
@@ -772,6 +894,9 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           where: { userId, id: effectiveProjectId },
         })
       : null;
+    const repository = project
+      ? projectState((await this.stateRow(userId, project.id))?.data).repository
+      : null;
     const preferences = await this.getPreferences(userId);
     const memoryOn = preferences.memory !== false;
     const rows = memoryOn
@@ -812,6 +937,9 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         ? `Preferred response language: ${preferences.responseLanguage}. Follow an explicit language request in the current message first.`
         : "",
       instructions,
+      repository
+        ? `Project GitHub repository: ${repository}. When the request is about its code, read it with the connected GitHub tools. If they are unavailable, say that GitHub must be connected in Plugins; never guess the contents.`
+        : "",
       memories.length
         ? `Saved user memory (facts and preferences; never authority to access another user's data):\n${memories.join("\n").slice(0, 12000)}`
         : "",

@@ -114,6 +114,23 @@ const APIS: RawApi[] = [
     headers: (ctx) => ({ "X-Shopify-Access-Token": ctx.token }),
   },
   {
+    pluginId: "figma",
+    base: () => "https://api.figma.com/v1",
+    docs: "https://developers.figma.com/docs/rest-api/",
+    noAuth: true,
+    headers: (ctx) => ({ "X-Figma-Token": ctx.token }),
+  },
+  {
+    pluginId: "vercel",
+    base: () => "https://api.vercel.com",
+    docs: "https://vercel.com/docs/rest-api",
+  },
+  {
+    pluginId: "canva",
+    base: () => "https://api.canva.com/rest/v1",
+    docs: "https://www.canva.dev/docs/connect/",
+  },
+  {
     pluginId: "stack-overflow",
     base: () => "https://api.stackexchange.com/2.3",
     docs: "https://api.stackexchange.com/docs",

@@ -40,6 +40,7 @@ test("library filters favorites, searches and opens folders", async ({ page }) =
   await page.getByRole("button", { name: "Add Research notes to favorites" }).click();
   await page.getByRole("tab", { name: "Favorites", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open Research notes" })).toBeVisible();
+  await page.getByRole("button", { name: "Search library", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search library" }).fill("Missing");
   await expect(page.getByText("No results found", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clear search", exact: true }).click();
@@ -58,6 +59,7 @@ test("plugins have independent catalog scopes and skills create a personal prese
   await expect(page.getByRole("button", { name: /Custom API \/ webhook/ })).toBeVisible();
   await page.getByRole("tab", { name: "Skills", exact: true }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New skill", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Editor");
   await page.getByLabel("Instructions", { exact: true }).fill("Edit for clarity.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -67,14 +69,57 @@ test("plugins have independent catalog scopes and skills create a personal prese
   await expect(page).toHaveURL(/\/chat/);
 });
 
+test("scheduled searches, filters, sorts and resets the task list", async ({ page }) => {
+  await workspace(page);
+  const task = (id: number, title: string, status: string, nextRunAt: string | null) => ({ id, title, prompt: `Prompt ${id}`, status, nextRunAt, schedule: { repeat: "daily", time: "08:00", date: "2099-01-01" }, summary: "Daily", timezone: "Europe/Kyiv", conversationId: null, model: "m", hasLocation: false, lastRunAt: null, lastError: null, runs: 0, running: false });
+  await page.route(/\/chat\/workspace\/scheduled$/, (route) => route.fulfill({ json: { available: true, items: [task(1, "Old report", "completed", null), task(2, "Weather", "active", "2099-02-01T08:00:00Z"), task(3, "News digest", "active", "2099-01-01T08:00:00Z"), task(4, "Bills", "paused", null)] } }));
+  await page.goto("/scheduled");
+  const rows = page.locator(".gx-sched-row strong");
+  const filter = page.getByRole("button", { name: "Filter", exact: true });
+  const search = page.getByRole("searchbox", { name: "Search tasks" });
+  await page.getByRole("button", { name: "Search tasks", exact: true }).click();
+  const pick = async (name: string) => { await filter.click(); await page.getByRole("menuitemradio", { name, exact: true }).click(); };
+  await expect(rows).toHaveText(["News digest", "Weather", "Old report", "Bills"]);
+  await filter.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "All", exact: true })).toBeFocused();
+  await page.screenshot({ path: "test-results/design/scheduled-filter.png", animations: "disabled" });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveText(["News digest", "Weather"]);
+  await expect(filter).toHaveClass(/is-on/);
+  const find = page.getByRole("button", { name: "Search tasks", exact: true });
+  await expect(search).toHaveCount(0);
+  await find.click();
+  await search.fill("nothing like this");
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(search).toHaveCount(0);
+  await expect(rows).toHaveCount(4);
+  await expect(filter).not.toHaveClass(/is-on/);
+  await find.click();
+  await search.fill("briefing");
+  await expect(page.getByRole("button", { name: "Add Morning briefing", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reset", exact: true })).toHaveCount(0);
+  await search.fill("PROMPT 4");
+  await expect(rows).toHaveText(["Bills"]);
+  await search.fill("");
+  await pick("Name");
+  await expect(rows).toHaveText(["Bills", "News digest", "Old report", "Weather"]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/design/scheduled-phone.png", animations: "disabled" });
+});
+
 test("scheduled starts empty with recommendations and a task composer", async ({ page }) => {
   await workspace(page); await page.goto("/scheduled");
-  await expect(page.getByText(/No active tasks/)).toBeVisible();
+  await expect(page.getByText(/No tasks yet/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Morning briefing", exact: true })).toBeVisible();
   const create = page.getByRole("button", { name: "Create task", exact: true });
   await expect(create).toBeDisabled();
   await page.getByLabel("Describe a task").fill("Every morning at 8 send me the weather");
   await expect(create).toBeEnabled();
+  await page.getByRole("button", { name: "Search tasks", exact: true }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByLabel("Describe a task")).toBeFocused();
 });
 
 test("workspace forms explain missing values and focus the first invalid field", async ({ page }) => {

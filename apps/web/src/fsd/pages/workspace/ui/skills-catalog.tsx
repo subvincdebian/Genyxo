@@ -1,26 +1,52 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { workspaceRequest, useWorkspace } from "@/features/workspace";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
-import { CatalogHeader, ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, Search, tabKeys, useAction, useLabels, usePageQuery, useResource } from "./page-tools";
+import type { InstalledSkill, SkillView } from "../model/skills";
+import { CatalogHeader, ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, Search, tabKeys, useAction, useLabels, usePageQuery, usePins, useResource } from "./page-tools";
+import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
+import { GithubSkillDialog, InstalledSkills, RecommendedSkills, SkillDialog, SkillsDirectory } from "./skills-directory";
+import "./skills-page.css";
 
 type Preset = { id: number; name: string; description: string; instructions: string; version: number; isPublic?: boolean; model?: string };
+const VIEWS: readonly SkillView[] = ["popular", "trending", "official"];
 
 export function SkillsCatalog({ onTab }: { onTab: (tab: "plugins" | "skills") => void }) {
   const l = useLabels(); const workspace = useWorkspace(); const [query, setQuery] = usePageQuery();
-  const personal = query.get("scope") === "personal";
+  const scope = query.get("scope");
+  const view = scope === "public" || scope === "personal" ? null : VIEWS.find((item) => item === scope) || "popular";
   const [search, setSearch] = useState("");
+  const [searchKey, setSearchKey] = useState(0);
+  const [state, setState] = useState<"all" | "on" | "off">("all");
+  const [sort, setSort] = useState<"date" | "name">("date");
   const presets = useResource<{ items: Preset[] }>("presets");
+  const installed = useResource<{ items: InstalledSkill[] }>("skills");
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
+  const [github, setGithub] = useState(false);
+  const [open, setOpen] = useState<{ id: string; name: string } | null>(null);
   const [presetEditor, setPresetEditor] = useState<Preset | "new" | null>(null);
   const [presetMenu, setPresetMenu] = useState<{ preset: Preset; x: number; y: number } | null>(null);
   const [deleting, setDeleting] = useState<Preset | null>(null);
-  const [apply, setApply] = useState<Preset | null>(null); const strip = useRef<HTMLDivElement>(null);
+  const [apply, setApply] = useState<Preset | null>(null);
   const action = useAction();
   const mutate = async (path: string, init?: RequestInit) => { const result = await workspaceRequest(path, init); presets.reload(); return result; };
-  const needle = search.toLocaleLowerCase();
-  const saved = (presets.data?.items || []).filter((preset) => !preset.isPublic);
-  const visible = (presets.data?.items || []).filter((preset) => (personal ? !preset.isPublic : preset.isPublic) && `${preset.name} ${preset.description}`.toLocaleLowerCase().includes(needle));
+  const needle = search.trim().toLocaleLowerCase();
+  const matches = (item: { name: string; description: string }) => includesText(needle, item.name, item.description);
+  const pins = usePins("skill");
+  const ordered = <T extends { id: string | number; name: string }>(list: T[]) => pins.first(sort === "name" ? list.sort(byName((item) => item.name)) : list, (item) => item.id);
+  const narrowed = Boolean(needle) || state !== "all";
+  const skills = (installed.data?.items || []).map((skill) => ({ ...skill, enabled: toggled[skill.id] ?? skill.enabled }));
+  const mine = ordered(skills.filter((skill) => (state === "all" || skill.enabled === (state === "on")) && matches(skill)));
+  const listed = state === "all" ? presets.data?.items || [] : [];
+  const own = ordered(listed.filter((preset) => !preset.isPublic && matches(preset)));
+  const ready = ordered(listed.filter((preset) => preset.isPublic && matches(preset)));
+  const toggle = async (id: string, enabled: boolean) => {
+    setToggled((current) => ({ ...current, [id]: enabled }));
+    try { await workspaceRequest("skills", jsonBody({ id, enabled }, "PATCH")); return true; }
+    catch (error) { setToggled((current) => ({ ...current, [id]: !enabled })); workspace.notify(error instanceof Error ? error.message : l("saveError", "Unable to save changes"), "error"); return false; }
+  };
   const applyPreset = async (preset: Preset, target: string) => {
     if (await action.run(async () => {
       if (target.startsWith("project:")) {
@@ -32,20 +58,44 @@ export function SkillsCatalog({ onTab }: { onTab: (tab: "plugins" | "skills") =>
       document.dispatchEvent(new CustomEvent("genyxo:workspace-preset", { detail: { presetId: preset.id, name: preset.name } }));
     })) setApply(null);
   };
-  return <section className="wp-page wp-plugins" aria-label={l("pluginsAndSkills", "Plugins and skills")}>
-    <CatalogHeader skills onTab={onTab}><button className="wp-primary" aria-label={l("add", "Add")} onClick={() => setPresetEditor("new")}><WorkspaceIcon name="plus" size={16} />{l("add", "Add")}</button></CatalogHeader>
-    <Search value={search} onChange={setSearch} label={l("searchSkills", "Search skills")} />
-    <div className="wp-installed"><div className="wp-section-heading"><button onClick={() => setQuery({ scope: "personal" })}>{l("savedSkills", "Saved skills")} <WorkspaceIcon name="chevron" size={14}/></button><div className="wp-strip-controls"><WorkspaceTooltip label={l("scrollLeft", "Scroll left")} side="bottom"><button aria-label={l("scrollLeft", "Scroll left")} onClick={() => strip.current?.scrollBy({ left: -240, behavior: "smooth" })}><WorkspaceIcon name="arrow-left" size={18}/></button></WorkspaceTooltip><WorkspaceTooltip label={l("scrollRight", "Scroll right")} side="bottom"><button aria-label={l("scrollRight", "Scroll right")} onClick={() => strip.current?.scrollBy({ left: 240, behavior: "smooth" })}><WorkspaceIcon name="arrow-right" size={18}/></button></WorkspaceTooltip></div></div><div className="wp-installed-strip" ref={strip} tabIndex={0} aria-label={l("savedSkills", "Saved skills")}>
-      {saved.map((preset) => <button className="wp-installed-item" key={preset.id} onClick={() => setApply(preset)}><span className="wp-app-icon"><WorkspaceIcon name="sparkles" size={25} /></span><span>{preset.name}</span></button>)}
-      {!presets.loading && !saved.length && <p className="wp-muted">{l("noSavedSkills", "Save a skill to keep your instructions close.")}</p>}
-    </div></div>
-    <div className="wp-tabs wp-scope-tabs" role="tablist" onKeyDown={tabKeys} aria-label={l("catalogScope", "Catalog scope")}><button role="tab" aria-selected={!personal} onClick={() => setQuery({ scope: "public" })}>{l("public", "Public")}</button><button role="tab" aria-selected={personal} onClick={() => setQuery({ scope: "personal" })}>{l("personal", "Personal")}</button></div>
-    <div className="wp-section-heading"><h1>{personal ? l("yourCollection", "Your collection") : l("popular", "Popular")}</h1></div>
-    {action.error && <p className="wp-error" role="alert">{action.error}</p>}
-    <div className="wp-plugin-grid" aria-busy={presets.loading}><ResourceState icon={search ? "search" : "sparkles"} loading={presets.loading} error={presets.error} retry={presets.reload} empty={!visible.length} emptyTitle={search ? l("noResults", "No results found") : l("empty", "Nothing here yet")} emptyText={l("skillsEmptyHint", "Add a skill or copy a public template into your collection.")} />
-      {!presets.loading && !presets.error && visible.map((preset) => <article className="wp-plugin-card" key={preset.id}><span className="wp-app-icon"><WorkspaceIcon name="sparkles" size={28} /></span><div className="wp-plugin-copy"><h2>{preset.name}</h2><p>{preset.description}</p><small>{l("version", "Version")} {preset.version}{preset.model ? ` · ${preset.model}` : ""}</small></div><div className="wp-card-actions"><WorkspaceTooltip label={`${l("use", "Use")} ${preset.name}`} side="bottom"><button className="wp-icon-button" aria-label={`${l("use", "Use")} ${preset.name}`} onClick={() => setApply(preset)}><WorkspaceIcon name="arrow-right" size={19} /></button></WorkspaceTooltip><WorkspaceTooltip label={`${l("itemActions", "Actions for")} ${preset.name}`} side="bottom"><button className="wp-icon-button" aria-label={`${l("itemActions", "Actions for")} ${preset.name}`} onClick={(event) => setPresetMenu({ preset, x: event.clientX, y: event.clientY })}><WorkspaceIcon name="more" /></button></WorkspaceTooltip></div></article>)}
+  const presetRow = (preset: Preset) => <li className="pl-row" key={preset.id}>
+    <button className="pl-row-main" aria-label={`${l("use", "Use")} ${preset.name}`} onClick={() => setApply(preset)}><span className="pl-tile"><WorkspaceIcon name="sparkles" size={20} /></span><span className="pl-row-copy"><strong><span role="heading" aria-level={3}>{preset.name}</span>{pins.has(preset.id) && <WorkspaceIcon name="pin" size={13} />}</strong><span>{preset.description}</span></span></button>
+    <WorkspaceTooltip label={`${l("itemActions", "Actions for")} ${preset.name}`} side="bottom"><button className="pl-row-action" aria-label={`${l("itemActions", "Actions for")} ${preset.name}`} onClick={(event) => setPresetMenu({ preset, x: event.clientX, y: event.clientY })}><WorkspaceIcon name="more" /></button></WorkspaceTooltip>
+  </li>;
+  const tabs: readonly { id: string; label: string }[] = [
+    { id: "popular", label: l("popular", "Popular") },
+    { id: "trending", label: l("skillTrending", "Trending") },
+    { id: "official", label: l("skillOfficial", "Official") },
+    { id: "personal", label: l("skillYours", "Yours") },
+  ];
+  return <section className="wp-page wp-plugins pl-page" aria-label={l("pluginsAndSkills", "Plugins and skills")}>
+    <CatalogHeader skills onTab={onTab}>
+      <button className="pl-add" aria-haspopup="menu" aria-expanded={Boolean(addMenu)} onClick={(event) => setAddMenu(addMenu ? null : event.currentTarget)}>{l("add", "Add")}<WorkspaceIcon name="chevron-down" size={14} /></button>
+      {addMenu && <WorkspaceMenu trigger={addMenu} onClose={() => setAddMenu(null)} className="pl-menu"><button role="menuitem" onClick={() => { setAddMenu(null); setGithub(true); }}><WorkspaceIcon name="link" size={17} />{l("skillFromGithub", "Add from GitHub")}</button><button role="menuitem" onClick={() => { setAddMenu(null); setPresetEditor("new"); }}><WorkspaceIcon name="sparkles" size={17} />{l("newSkill", "New skill")}</button></WorkspaceMenu>}
+    </CatalogHeader>
+    <div className="pl-hero"><h1>{l("skills", "Skills")}</h1><p>{l("skillsSubtitle", "Ready know-how from around the world. Genyxo opens the right skill by itself")}</p></div>
+    <div className="pl-find">
+      <Search key={searchKey} value={search} onChange={setSearch} label={l("searchSkills", "Search skills")} />
+      {!view && <FilterMenu groups={[
+        filterGroup(l("status", "Status"), state, [["all", l("all", "All")], ["on", l("skillOn", "Switched on")], ["off", l("skillOff", "Switched off")]], setState),
+        filterGroup(l("sort", "Sort"), sort, [["date", l("newest", "Newest first")], ["name", l("byName", "Name")]], setSort),
+      ]} />}
     </div>
-    {presetMenu && <WorkspaceMenu anchor={presetMenu} onClose={() => setPresetMenu(null)}>{!presetMenu.preset.isPublic && <button role="menuitem" onClick={() => { setPresetEditor(presetMenu.preset); setPresetMenu(null); }}>{l("edit", "Edit")}</button>}<button role="menuitem" onClick={() => { const preset = presetMenu.preset; setPresetMenu(null); void action.run(async () => { await mutate("presets", jsonBody({ name: `${preset.name} ${l("copySuffix", "copy")}`, description: preset.description, instructions: preset.instructions, model: preset.model, isPublic: false })); setQuery({ scope: "personal" }); }); }}>{l("duplicate", "Duplicate")}</button>{!presetMenu.preset.isPublic && <button role="menuitem" className="ws-danger" onClick={() => { setDeleting(presetMenu.preset); setPresetMenu(null); }}>{l("delete", "Delete")}</button>}</WorkspaceMenu>}
+    <div className="wp-tabs pl-scope" role="tablist" onKeyDown={tabKeys} aria-label={l("catalogScope", "Catalog scope")}>{tabs.map((tab) => <button key={tab.id} role="tab" aria-selected={(view || "personal") === tab.id} tabIndex={(view || "personal") === tab.id ? 0 : -1} onClick={() => setQuery({ scope: tab.id })}>{tab.label}</button>)}</div>
+    {action.error && <p className="wp-error" role="alert">{action.error}</p>}
+    {view ? <SkillsDirectory key={needle.length > 1 ? `search:${needle}` : view} view={view} query={needle.length > 1 ? needle : ""} added={new Set(skills.map((skill) => skill.id))} onOpen={setOpen} /> : <>
+      <ResourceState icon="sparkles" loading={presets.loading || installed.loading} error={presets.error || installed.error} retry={() => { presets.reload(); installed.reload(); }} empty={!narrowed && !mine.length && !own.length && !ready.length} emptyText={l("skillsEmptyHint", "Add a skill or copy a public template into your collection.")} />
+      {!presets.loading && !installed.loading && !presets.error && !installed.error && <>
+        {narrowed && !mine.length && !own.length && !ready.length && <NoMatches onReset={() => { setSearch(""); setSearchKey((key) => key + 1); setState("all"); }} />}
+        {mine.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillFromCatalog", "From the catalog")}</h2><InstalledSkills skills={mine} pins={pins} onOpen={setOpen} onToggle={(skill, enabled) => void toggle(skill.id, enabled)} /></section>}
+        {own.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillOwn", "Created by you")}</h2><ul className="pl-list">{own.map(presetRow)}</ul></section>}
+        {ready.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillByGenyxo", "By Genyxo")}</h2><ul className="pl-list">{ready.map(presetRow)}</ul></section>}
+        {!narrowed && <RecommendedSkills added={new Set(skills.map((skill) => skill.id))} onOpen={setOpen} />}
+      </>}
+    </>}
+    {github && <GithubSkillDialog onClose={() => setGithub(false)} onFound={(skill) => { setGithub(false); setOpen(skill); }} />}
+    {open && <SkillDialog key={open.id} id={open.id} name={open.name} onClose={() => setOpen(null)} onChanged={() => { setToggled({}); installed.reload(); }} onToggle={toggle} />}
+    {presetMenu && <WorkspaceMenu anchor={presetMenu} onClose={() => setPresetMenu(null)}><button role="menuitem" onClick={() => { pins.toggle(presetMenu.preset.id); setPresetMenu(null); }}>{pins.has(presetMenu.preset.id) ? l("unpin", "Unpin") : l("pin", "Pin")}</button>{!presetMenu.preset.isPublic && <button role="menuitem" onClick={() => { setPresetEditor(presetMenu.preset); setPresetMenu(null); }}>{l("edit", "Edit")}</button>}<button role="menuitem" onClick={() => { const preset = presetMenu.preset; setPresetMenu(null); void action.run(async () => { await mutate("presets", jsonBody({ name: `${preset.name} ${l("copySuffix", "copy")}`, description: preset.description, instructions: preset.instructions, model: preset.model, isPublic: false })); setQuery({ scope: "personal" }); }); }}>{l("duplicate", "Duplicate")}</button>{!presetMenu.preset.isPublic && <button role="menuitem" className="ws-danger" onClick={() => { setDeleting(presetMenu.preset); setPresetMenu(null); }}>{l("delete", "Delete")}</button>}</WorkspaceMenu>}
     {presetEditor && <PresetEditor preset={presetEditor === "new" ? null : presetEditor} onClose={() => setPresetEditor(null)} onSave={async (body) => { await mutate(`presets${presetEditor === "new" ? "" : `/${presetEditor.id}`}`, jsonBody(body, presetEditor === "new" ? "POST" : "PATCH")); setQuery({ scope: "personal" }); }} />}
     {deleting && <ConfirmDelete name={deleting.name} onClose={() => setDeleting(null)} onDelete={() => mutate(`presets/${deleting.id}`, { method: "DELETE" })} />}
     {apply && <ApplyDialog preset={apply} busy={action.busy} error={action.error} onClose={() => setApply(null)} onApply={(target) => void applyPreset(apply, target)} />}
@@ -59,5 +109,5 @@ function PresetEditor({ preset, onClose, onSave }: { preset: Preset | null; onCl
 }
 function ApplyDialog({ preset, busy, error, onClose, onApply }: { preset: Preset; busy: boolean; error: string; onClose: () => void; onApply: (target: string) => void }) {
   const l = useLabels(); const workspace = useWorkspace(); const [target, setTarget] = useState(workspace.selectedChatId ? "current" : "new");
-  return <WorkspaceDialog title={`${l("use", "Use")} ${preset.name}`} onClose={onClose}><Form noValidate className="wp-form" onSubmit={(event) => { event.preventDefault(); onApply(target); }}><p>{l("applyHint", "Choose where to apply these instructions. No message will be sent.")}</p><Field label={l("applyTo", "Apply to")}><select value={target} onChange={(event) => setTarget(event.target.value)}>{workspace.selectedChatId && <option value="current">{l("currentChat", "Current chat")}</option>}<option value="new">{l("newChat", "New chat")}</option>{workspace.projects.map((project) => <option value={`project:${project.id}`} key={project.id}>{project.name}</option>)}</select></Field>{error && <p role="alert" className="wp-error">{error}</p>}<div className="wp-form-actions"><button type="button" onClick={onClose}>{l("cancel", "Cancel")}</button><button className="wp-primary" disabled={busy} type="submit">{l("apply", "Apply")}</button></div></Form></WorkspaceDialog>;
+  return <WorkspaceDialog title={`${l("use", "Use")} ${preset.name}`} onClose={onClose}><Form noValidate className="wp-form" onSubmit={(event) => { event.preventDefault(); onApply(target); }}><p>{l("applyHint", "Choose where to apply these instructions. No message will be sent.")}</p><Field label={l("applyTo", "Apply to")}><select value={target} onChange={(event) => setTarget(event.target.value)}>{workspace.selectedChatId && <option value="current">{l("currentChat", "Current chat")}</option>}<option value="new">{l("newChat", "New chat")}</option>{workspace.projects.filter((project) => !project.archivedAt).map((project) => <option value={`project:${project.id}`} key={project.id}>{project.name}</option>)}</select></Field>{error && <p role="alert" className="wp-error">{error}</p>}<div className="wp-form-actions"><button type="button" onClick={onClose}>{l("cancel", "Cancel")}</button><button className="wp-primary" disabled={busy} type="submit">{l("apply", "Apply")}</button></div></Form></WorkspaceDialog>;
 }

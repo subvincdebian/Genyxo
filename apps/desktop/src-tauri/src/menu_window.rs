@@ -90,6 +90,7 @@ pub(crate) fn create_code(app: &tauri::AppHandle) -> Result<WebviewWindow, &'sta
         .min_inner_size(480.0, 360.0)
         .center()
         .enable_clipboard_access()
+        .disable_drag_drop_handler()
         .visible(false)
         .on_navigation(|url| bundled_or_development_origin(url, false))
         .on_new_window(|_, _| NewWindowResponse::Deny)

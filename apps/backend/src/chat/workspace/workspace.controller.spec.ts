@@ -2,6 +2,24 @@ import { WorkspaceController } from "./workspace.controller";
 import { WorkspaceService } from "./workspace.service";
 import { ChatService } from "../chat.service";
 
+it("reads and saves pins only for the signed-in user", async () => {
+  const workspace = {
+    listPins: jest.fn().mockResolvedValue({ items: [] }),
+    savePin: jest.fn().mockResolvedValue({}),
+  };
+  const controller = new WorkspaceController(
+    workspace as unknown as WorkspaceService,
+    {} as ChatService,
+    {} as never,
+    {} as never,
+  );
+  const body = { kind: "plugin", id: "github", pinned: true, userId: 9 };
+  await controller.pins({ user: { id: 7 } });
+  await controller.updatePin({ user: { id: 7 } }, body);
+  expect(workspace.listPins).toHaveBeenCalledWith(7);
+  expect(workspace.savePin).toHaveBeenCalledWith(7, body);
+});
+
 it("includes generated media in the new filtered library route", async () => {
   const items: Array<{ id: number; type: string }> = [];
   const chat = {

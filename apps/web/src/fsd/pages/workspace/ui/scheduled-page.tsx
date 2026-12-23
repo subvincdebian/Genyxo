@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { createTask, describeTask, loadSavedPlaces, openTask, useWorkspace, workspaceRequest, type ScheduledTask, type TaskStatus } from "@/features/workspace";
-import { WorkspaceIcon } from "@/shared/ui/workspace";
-import { useLabels } from "./page-tools";
+import { createTask, deleteTask, describeTask, loadSavedPlaces, openTask, useWorkspace, workspaceRequest, type ScheduledTask, type TaskStatus } from "@/features/workspace";
+import { WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
+import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
+import { ConfirmDelete, SearchButton, useLabels, usePins } from "./page-tools";
 
 type Recipe = { id: string; icon: ReactNode; title: string; hint: string; prompt: string; repeat: ScheduledTask["schedule"]["repeat"]; time: string; weekday?: number; location?: boolean };
 const glyph = (path: string) => <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
@@ -13,10 +14,15 @@ const RECIPES: Recipe[] = [
   { id: "weekend", icon: glyph("M5 3.5v2M15 3.5v2M3.5 7.5h13M4.5 5h11a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM7 11h2M11 11h2M7 14h2"), title: "Weekend ideas", hint: "Events and places near you every Friday", repeat: "weekly", weekday: 5, time: "17:00", location: true, prompt: "Suggest 5 ideas for this weekend near me: events, places to visit and somewhere good to eat, with the weather forecast. Use the map and web search, and include sources." },
   { id: "tech", icon: glyph("M7 3.5h6M10 3.5V6M5.5 6h9a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1ZM8 10h.01M12 10h.01M8 13h4"), title: "Weekly AI roundup", hint: "What happened in AI and tech this week", repeat: "weekly", weekday: 1, time: "09:00", prompt: "Search the web and summarise the most important AI and tech news of the past week: models, products and research, with sources." },
 ];
-const FILTERS: { id: TaskStatus; label: string }[] = [{ id: "active", label: "Active" }, { id: "paused", label: "Paused" }, { id: "completed", label: "Completed" }];
+const dueAt = (task: ScheduledTask) => (task.nextRunAt && Date.parse(task.nextRunAt)) || Number.MAX_SAFE_INTEGER;
 const pad = (value: number) => String(value).padStart(2, "0");
 /** The next date with this weekday (0 = Sunday), today included. */
-const nextWeekday = (weekday: number) => { const date = new Date(); date.setDate(date.getDate() + ((weekday - date.getDay() + 7) % 7)); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; };
+const dayAfter = (days: number) => { const date = new Date(); date.setDate(date.getDate() + days); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; };
+const nextWeekday = (weekday: number) => dayAfter((weekday - new Date().getDay() + 7) % 7);
+function copyDate({ repeat, date, time }: ScheduledTask["schedule"]) {
+  if (repeat === "once") return new Date(`${date}T${time}`) > new Date() ? date : dayAfter(1);
+  return repeat === "weekly" ? nextWeekday(new Date(`${date}T12:00:00`).getDay()) : date;
+}
 const position = () => new Promise<{ lat: number; lng: number } | null>((resolve) => {
   if (!navigator.geolocation) return resolve(null);
   navigator.geolocation.getCurrentPosition((found) => resolve({ lat: found.coords.latitude, lng: found.coords.longitude }), () => resolve(null), { timeout: 8000, maximumAge: 600_000 });
@@ -31,12 +37,17 @@ export function WorkspaceScheduledPage() {
   const workspace = useWorkspace();
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<TaskStatus>("active");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [status, setStatus] = useState<TaskStatus | "all">("all");
+  const [sort, setSort] = useState<"next" | "name">("next");
+  const [search, setSearch] = useState("");
+  const [searchKey, setSearchKey] = useState(0);
   const [showRecipes, setShowRecipes] = useState(true);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState("");
-  const filterRef = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLInputElement>(null);
+  const pins = usePins("task");
+  const [menu, setMenu] = useState<{ task: ScheduledTask; trigger: HTMLElement } | null>(null);
+  const [deleting, setDeleting] = useState<ScheduledTask | null>(null);
 
   useEffect(() => {
     const load = () => workspaceRequest<{ items: ScheduledTask[] }>("scheduled").then((data) => { setTasks(data.items || []); setError(""); }, (caught) => { setTasks((current) => current ?? []); setError(caught.message); });
@@ -45,14 +56,6 @@ export function WorkspaceScheduledPage() {
     document.addEventListener("genyxo:generation-finished", load);
     return () => { document.removeEventListener("genyxo:task-updated", load); document.removeEventListener("genyxo:generation-finished", load); };
   }, []);
-  useEffect(() => {
-    if (!filterOpen) return;
-    const outside = (event: PointerEvent) => { if (!filterRef.current?.contains(event.target as Node)) setFilterOpen(false); };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setFilterOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
-  }, [filterOpen]);
 
   const describe = (event: FormEvent) => {
     event.preventDefault();
@@ -76,29 +79,42 @@ export function WorkspaceScheduledPage() {
     finally { setAdding(""); }
   };
 
-  const shown = (tasks || []).filter((task) => task.status === filter);
+  const duplicate = async (task: ScheduledTask) => {
+    setError("");
+    try {
+      const [location, places] = await Promise.all([task.hasLocation ? position() : null, loadSavedPlaces().catch(() => [])]);
+      const copy = await createTask({
+        title: `${task.title.slice(0, 68)} ${l("copySuffix", "copy")}`, prompt: task.prompt, model: task.model, timezone: task.timezone,
+        repeat: task.schedule.repeat, time: task.schedule.time, date: copyDate(task.schedule), location,
+        places: places.slice(0, 6).map((place) => ({ name: place.label, lat: place.lat, lng: place.lng, address: place.address })),
+      });
+      openTask(copy.id);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Couldn't add the task"); }
+  };
+
+  const statuses: readonly (readonly [TaskStatus | "all", string])[] = [["all", l("all", "All")], ["active", l("taskActive", "Active")], ["paused", l("paused", "Paused")], ["completed", l("taskCompleted", "Completed")]];
+  const narrowed = status !== "all" || Boolean(search.trim());
+  const shown = pins.first((tasks || []).filter((task) => (status === "all" || task.status === status) && includesText(search, task.title, task.prompt))
+    .sort(sort === "name" ? byName((task) => task.title) : (first, second) => dueAt(first) - dueAt(second)), (task) => task.id);
   const taken = new Set((tasks || []).map((task) => task.title));
-  const recipes = RECIPES.filter((recipe) => !taken.has(recipe.title));
+  const recipes = status === "all" ? RECIPES.filter((recipe) => !taken.has(recipe.title) && includesText(search, recipe.title, recipe.hint)) : [];
   return <section className="wp-page gx-sched" aria-labelledby="scheduled-title">
     <header className="gx-sched-head">
-      <div>
-        <h1 id="scheduled-title">{l("scheduled", "Scheduled")}</h1>
-        <p>{l("scheduledLead", "Ask Genyxo to schedule tasks, set reminders or track updates")}</p>
+      <h1 id="scheduled-title">{l("scheduled", "Scheduled")}</h1>
+      <div className="lb-toolbar">
+        <SearchButton key={searchKey} value={search} onChange={setSearch} label={l("searchTasks", "Search tasks")} />
+        <FilterMenu groups={[
+          filterGroup(l("status", "Status"), status, statuses, setStatus),
+          filterGroup(l("sort", "Sort"), sort, [["next", l("nextRunFirst", "Next run first")], ["name", l("byName", "Name")]], setSort),
+        ]} />
+        <button type="button" className="lb-create" onClick={() => composer.current?.focus()}><WorkspaceIcon name="plus" size={16} />{l("add", "Add")}</button>
       </div>
-      <div className="gx-sched-filter" ref={filterRef}>
-        <button type="button" aria-haspopup="listbox" aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
-          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4.5h13l-5 6v5l-3-1.5v-3.5l-5-6Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-          {FILTERS.find((item) => item.id === filter)!.label}
-        </button>
-        {filterOpen && <div className="gx-task-pop is-right gx-task-list" role="listbox" aria-label="Show tasks">
-          {FILTERS.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === filter} onClick={() => { setFilter(item.id); setFilterOpen(false); }}>{item.label}{item.id === filter && <WorkspaceIcon name="check" size={14} />}</button>)}
-        </div>}
-      </div>
+      <p>{l("scheduledLead", "Ask Genyxo to schedule tasks, set reminders or track updates")}</p>
     </header>
 
     <form className="gx-sched-composer" onSubmit={describe}>
       <WorkspaceIcon name="clock" size={18} />
-      <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={l("describeTask", "Describe a task, e.g. “every morning at 8 send me the weather”")} aria-label="Describe a task" maxLength={2000} />
+      <input ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={l("describeTask", "Describe a task, e.g. “every morning at 8 send me the weather”")} aria-label="Describe a task" maxLength={2000} />
       <button type="submit" aria-label="Create task" disabled={!draft.trim()}><WorkspaceIcon name="arrow-up" size={17} /></button>
     </form>
 
@@ -116,18 +132,26 @@ export function WorkspaceScheduledPage() {
     </section>}
 
     <section className="gx-sched-section">
-      <h2 className="gx-sched-section-title">{FILTERS.find((item) => item.id === filter)!.label}<span>{shown.length || ""}</span></h2>
+      <h2 className="gx-sched-section-title">{status === "all" ? l("yourTasks", "Your tasks") : statuses.find(([id]) => id === status)![1]}<span>{shown.length || ""}</span></h2>
       {tasks === null ? <ul className="gx-sched-rows" aria-busy="true">{[0, 1].map((index) => <li key={index} className="is-loading"><span className="gx-sched-tile" /><span className="gx-sched-copy"><span /><span /></span></li>)}</ul>
-        : shown.length === 0 ? <p className="gx-sched-empty">{filter === "active" ? "No active tasks. Describe one above or add a recommendation." : `No ${filter} tasks.`}</p>
+        : shown.length === 0 ? narrowed && recipes.length > 0 ? <p className="gx-sched-empty">{l("noResults", "No results found")}</p> : narrowed ? <NoMatches onReset={() => { setStatus("all"); setSearch(""); setSearchKey((key) => key + 1); }} />
+          : <p className="gx-sched-empty">{l("noTasksYet", "No tasks yet. Describe one above or add a recommendation.")}</p>
         : <ul className="gx-sched-rows">
           {shown.map((task) => <li key={task.id}>
             <button type="button" className="gx-sched-row" onClick={() => openTask(task.id)}>
               <span className="gx-sched-tile"><WorkspaceIcon name={task.status === "paused" ? "pause" : "clock"} size={18} /></span>
-              <span className="gx-sched-copy"><strong>{task.title}</strong><small>{task.running ? "Running…" : describeTask(task)}{task.lastError ? " · Last run failed" : ""}</small></span>
-              <WorkspaceIcon name="chevron" size={14} />
+              <span className="gx-sched-copy"><strong>{task.title}{pins.has(task.id) && <WorkspaceIcon name="pin" size={13} />}</strong><small>{task.running ? "Running…" : describeTask(task)}{task.lastError ? " · Last run failed" : ""}</small></span>
             </button>
+            <WorkspaceTooltip label={`${l("itemActions", "Actions for")} ${task.title}`} side="bottom"><button type="button" className="gx-sched-add" aria-label={`${l("itemActions", "Actions for")} ${task.title}`} aria-haspopup="menu" aria-expanded={menu?.task.id === task.id} onClick={(event) => setMenu(menu ? null : { task, trigger: event.currentTarget })}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
           </li>)}
         </ul>}
     </section>
+    {menu && <WorkspaceMenu trigger={menu.trigger} placement="auto" className="lb-menu" onClose={() => setMenu(null)}>
+      <button type="button" role="menuitem" onClick={() => { pins.toggle(menu.task.id); setMenu(null); }}><WorkspaceIcon name="pin" size={17} />{pins.has(menu.task.id) ? l("unpin", "Unpin") : l("pin", "Pin")}</button>
+      <button type="button" role="menuitem" onClick={() => { void duplicate(menu.task); setMenu(null); }}><WorkspaceIcon name="copy" size={17} />{l("duplicate", "Duplicate")}</button>
+      <hr />
+      <button type="button" role="menuitem" className="lb-danger" onClick={() => { setDeleting(menu.task); setMenu(null); }}><WorkspaceIcon name="trash" size={17} />{l("delete", "Delete")}</button>
+    </WorkspaceMenu>}
+    {deleting && <ConfirmDelete name={deleting.title} onClose={() => setDeleting(null)} onDelete={() => deleteTask(deleting.id)} />}
   </section>;
 }

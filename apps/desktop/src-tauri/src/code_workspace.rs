@@ -715,6 +715,21 @@ pub(crate) fn desktop_code_forget(
 }
 
 #[tauri::command]
+pub(crate) fn desktop_code_reveal(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+) -> Reply<()> {
+    allowed(&window)?;
+    let root = code.project(&project)?.root;
+    if !root.is_dir() {
+        return Err("missing");
+    }
+    let folder = format!("{}\\", root.to_string_lossy().trim_end_matches('\\'));
+    crate::official_web::open_system_browser(&folder).map_err(|_| "failed")
+}
+
+#[tauri::command]
 pub(crate) async fn desktop_code_trust(
     window: WebviewWindow,
     code: State<'_, CodeState>,

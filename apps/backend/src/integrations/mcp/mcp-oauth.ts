@@ -10,12 +10,27 @@ export interface McpAuthServer {
   tokenEndpoint: string;
   registrationEndpoint?: string;
   revocationEndpoint?: string;
+  clientMetadata?: boolean;
   scopes: string[];
 }
 export interface RegisteredClient {
   clientId: string;
   clientSecret?: string;
   authMethod: string;
+}
+
+export class ClientRefusedError extends Error {}
+
+export function clientMetadata(clientId: string, redirectUri: string) {
+  return {
+    client_id: clientId,
+    client_name: "Genyxo",
+    client_uri: new URL(redirectUri).origin,
+    redirect_uris: [redirectUri],
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+  };
 }
 
 async function getJson(url: string): Promise<Record<string, any> | null> {
@@ -112,6 +127,7 @@ export async function discoverAuthServer(
     tokenEndpoint: httpsOnly(server.token_endpoint)!,
     registrationEndpoint: httpsOnly(server.registration_endpoint),
     revocationEndpoint: httpsOnly(server.revocation_endpoint),
+    clientMetadata: server.client_id_metadata_document_supported === true,
     scopes: Array.isArray(resourceMeta?.scopes_supported)
       ? resourceMeta.scopes_supported.map(String)
       : [],
@@ -126,7 +142,7 @@ export async function registerClient(
   scope?: string,
 ): Promise<RegisteredClient> {
   if (!server.registrationEndpoint)
-    throw new Error(
+    throw new ClientRefusedError(
       "This MCP server does not allow automatic client registration",
     );
   const response = await fetch(server.registrationEndpoint, {
@@ -147,6 +163,14 @@ export async function registerClient(
     signal: AbortSignal.timeout(15_000),
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+  if (
+    response.status >= 400 &&
+    response.status < 500 &&
+    response.status !== 429
+  )
+    throw new ClientRefusedError(
+      `Client registration refused (${response.status})`,
+    );
   if (!response.ok || !data.client_id)
     throw new Error(`Client registration failed (${response.status})`);
   return {

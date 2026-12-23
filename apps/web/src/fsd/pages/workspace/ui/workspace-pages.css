@@ -450,10 +450,6 @@
   align-items: center;
   position: relative;
 }
-.wp-plugins > .wp-search {
-  margin-bottom: 30px;
-  min-height: 48px;
-}
 .wp-installed {
   border-bottom: 1px solid var(--wp-border);
   padding-bottom: 24px;

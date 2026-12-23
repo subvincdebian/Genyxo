@@ -65,11 +65,11 @@ function badgeFavicon(on: boolean) {
  */
 export function ReplyNotifier() {
   const pathname = usePathname();
-  const { conversations, selectedChatId, selectChat } = useWorkspace();
+  const { conversations, projects, selectedChatId, selectChat, request, refresh } = useWorkspace();
   const [, setWaiting] = useState(0);
   const [offer, setOffer] = useState<HTMLElement | null>(null);
-  const live = useRef({ conversations, selectedChatId, pathname, selectChat });
-  useEffect(() => { live.current = { conversations, selectedChatId, pathname, selectChat }; });
+  const live = useRef({ conversations, projects, selectedChatId, pathname, selectChat, request, refresh });
+  useEffect(() => { live.current = { conversations, projects, selectedChatId, pathname, selectChat, request, refresh }; });
   const current = useRef<number | null>(null);
   const recent = useRef(new Map<number, number>());
   const stoppedAt = useRef(0);
@@ -82,15 +82,17 @@ export function ReplyNotifier() {
         if (Date.now() - last < 8000) return;
         recent.current.set(id, Date.now());
       }
-      const { conversations: chats, selectedChatId: open, pathname: route } = live.current;
+      const { conversations: chats, projects: groups, selectedChatId: open, pathname: route, request: send, refresh: reload } = live.current;
       const viewing = !document.hidden && (isChatPath(route) || route === "/maps") && (id === null || id === open);
       if (viewing) return;
-      chime();
+      const project = groups.find((item) => item.id === chats.find((chat) => chat.id === id)?.projectId);
+      if (project && !project.unread) void send(`projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ unread: true }) }).then(reload, () => undefined);
+      if (!project?.muted) chime();
       if (id !== null) document.dispatchEvent(new CustomEvent("genyxo:reply-unread", { detail: { id } }));
       if (document.hidden) {
         setWaiting((count) => { const next = count + 1; document.title = `(${next}) ${title()}`; return next; });
         badgeFavicon(true);
-        if ("Notification" in window && Notification.permission === "granted") {
+        if (!project?.muted && "Notification" in window && Notification.permission === "granted") {
           const chat = chats.find((item) => item.id === id);
           const note = new Notification("Your answer is ready", { body: chat?.title || "Genyxo finished replying", icon: "/images/logo.svg", tag: `genyxo-reply-${id ?? "new"}` });
           note.onclick = () => { window.focus(); if (id !== null) live.current.selectChat(id); note.close(); };
