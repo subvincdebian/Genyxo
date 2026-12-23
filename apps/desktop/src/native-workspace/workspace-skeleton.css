@@ -1,0 +1,77 @@
+/* Geometry is local to the loading surface. No shimmer, network or click target. */
+.native-load-shape {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.native-load-shape[data-painted="true"] {
+  visibility: visible;
+}
+.native-load-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(32px, 28%);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 3px;
+  min-block-size: 2.15rem;
+}
+.native-load-row > span {
+  display: block;
+  max-inline-size: 100%;
+  inline-size: 78%;
+  block-size: 0.65rem;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.native-load-row:nth-child(2n) > :first-child {
+  inline-size: 64%;
+}
+.native-load-row > :last-child {
+  inline-size: 70%;
+  justify-self: end;
+}
+.native-load-shape[data-shape="account"] .native-load-row {
+  padding-inline: 0;
+  max-inline-size: 22ch;
+  grid-template-columns: minmax(0, 1fr);
+}
+.native-load-shape[data-shape="account"] .native-load-row > :last-child {
+  display: none;
+}
+.native-load-shape[data-shape="permissions"] .native-load-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-block-size: 2.7rem;
+}
+.native-load-shape[data-shape="models"] .native-load-row {
+  min-block-size: 2.65rem;
+  padding-inline: 8px;
+}
+.native-load-shape[data-shape="models"]::before {
+  content: "";
+  display: block;
+  block-size: 2.25rem;
+  margin-block-end: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.native-load-shape[data-shape="transcript"] .native-load-row {
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 3rem;
+  gap: 6px;
+}
+.native-load-shape[data-shape="transcript"] .native-load-row > :first-child {
+  inline-size: min(72%, 9ch);
+}
+.native-load-shape[data-shape="transcript"] .native-load-row > :last-child {
+  justify-self: start;
+}
+@media (forced-colors: active) {
+  .native-load-row > span {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+}

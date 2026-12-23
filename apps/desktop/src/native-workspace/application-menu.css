@@ -1,0 +1,206 @@
+.native-app-menu-pane {
+  position: fixed;
+  z-index: 80;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--strong);
+  border-radius: 9px;
+  padding: 4px;
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 8px 28px #0005;
+  font:
+    normal 0.875rem/1.3 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.012em;
+}
+.native-app-menu-root {
+  min-width: 120px;
+}
+.native-app-menu-sub {
+  width: min(274px, calc(100vw - 12px));
+}
+.native-app-menu-pane button {
+  display: flex;
+  align-items: center;
+  justify-content: initial;
+  width: 100%;
+  min-height: 29px;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  font: inherit;
+  white-space: normal;
+}
+.native-app-menu-pane .native-app-menu-chevron {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.native-app-menu-pane button[data-active],
+.native-app-menu-pane button:not([aria-disabled="true"]):hover,
+.native-app-menu-pane button:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+.native-app-menu-pane button[aria-disabled="true"] {
+  opacity: 0.53;
+  cursor: default;
+}
+.native-app-menu-pane .native-app-menu-mark {
+  width: 0.75em;
+  flex: none;
+  font-size: 0.85em;
+}
+.native-app-menu-pane .native-app-menu-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.native-app-menu-pane kbd {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.82em;
+}
+.native-app-menu-pane hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 2px;
+}
+.native-app-menu-return {
+  font-weight: 600 !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+.native-command-list {
+  display: grid;
+  gap: 2px;
+  max-height: 56dvh;
+  overflow: auto;
+}
+.native-command-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.native-command-list small {
+  color: var(--muted);
+  margin-left: 8px;
+}
+.native-local-preview {
+  max-height: 48dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.5 Consolas,
+    monospace;
+}
+.native-menu-help p,
+.native-menu-help li {
+  line-height: 1.45;
+}
+.native-menu-find-results {
+  overflow: auto;
+  max-height: 45dvh;
+  overflow-wrap: anywhere;
+}
+.native-menu-file-input {
+  display: none;
+}
+@media (max-height: 470px) {
+  .native-app-menu-pane button {
+    min-height: 26px;
+  }
+}
+
+.native-static-browser {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.native-static-browser-tools p,
+.native-static-browser h3 {
+  margin: 8px 0 0;
+}
+.native-static-document {
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  line-height: 1.55;
+}
+.native-static-document :is(pre, code) {
+  white-space: pre-wrap;
+}
+.native-static-document :is(table, td, th) {
+  border-collapse: collapse;
+  border: 1px solid var(--line);
+  text-align: start;
+}
+.native-static-document :is(td, th) {
+  padding: 4px 6px;
+}
+.native-caret-text {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.5;
+  resize: vertical;
+}
+.native-space.native-split .native-session-panel {
+  width: clamp(296px, 44%, 720px);
+}
+.native-search-scopes > input {
+  width: 100%;
+  margin-top: 10px;
+}
+.native-search-scopes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.native-menu-find-results li {
+  margin: 6px 0;
+}
+@media (max-width: 960px) {
+  .native-space.has-panel.native-split {
+    display: grid;
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .native-space.has-panel.native-split .native-work {
+    display: flex;
+  }
+  .native-space.native-split .native-session-panel {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.native-local-chat-nav {
+  align-self: flex-start;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}

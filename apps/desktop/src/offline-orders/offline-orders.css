@@ -1,0 +1,98 @@
+.offline-orders {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.offline-orders p, .offline-orders dl {
+  margin: 0;
+}
+.offline-orders .orders-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.offline-orders .orders-picker, .offline-orders .orders-pager {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.offline-orders .orders-picker input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  font: inherit;
+}
+.offline-orders .orders-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+.offline-orders .orders-totals div {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  overflow-wrap: anywhere;
+}
+.offline-orders dt {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.offline-orders dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.offline-orders .orders-conflict {
+  display: grid;
+  gap: 0.52rem;
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  overflow-wrap: anywhere;
+}
+.offline-orders .orders-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.offline-orders .orders-choice input {
+  accent-color: var(--accent);
+}
+.offline-orders .orders-conflict > button {
+  justify-self: start;
+}
+.offline-orders .orders-scroll {
+  overflow-x: auto;
+}
+.offline-orders table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  text-align: left;
+}
+.offline-orders table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-block-end: 0.35rem;
+}
+.offline-orders table th, .offline-orders table td {
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.offline-orders table td:nth-child(4) {
+  font-variant-numeric: tabular-nums;
+}
+.offline-orders button {
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--strong);
+  border-radius: 0.45rem;
+}
+.offline-orders [role="alert"] {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--strong);
+  border-radius: 0.45rem;
+}

@@ -1,0 +1,69 @@
+.offline-patch {
+  display: grid;
+  gap: .7rem;
+  min-width: 0;
+}
+.offline-patch h2, .offline-patch p { margin: 0; }
+.offline-patch .patch-note { color: var(--muted); }
+.offline-patch form, .offline-patch .patch-review, .offline-patch .patch-export {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+}
+.offline-patch .patch-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: .65rem;
+}
+.offline-patch label:not(.patch-select) { display: grid; gap: .35rem; min-width: 0; }
+.offline-patch textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: .5rem;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--surface, Canvas);
+  border: 1px solid var(--strong);
+  border-radius: .35rem;
+  font: .9rem/1.35 ui-monospace, monospace;
+}
+.offline-patch button { justify-self: start; padding: .3rem .55rem; }
+.offline-patch .patch-actions, .offline-patch .patch-select {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.offline-patch .patch-review {
+  margin: 0;
+  padding: .55rem;
+  border: 1px solid var(--strong);
+}
+.offline-patch .patch-lines {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: .9rem;
+}
+.offline-patch .patch-lines caption {
+  text-align: start;
+  font-weight: 600;
+  padding-block-end: .35rem;
+}
+.offline-patch .patch-lines td, .offline-patch .patch-lines th {
+  text-align: start;
+  padding: .25rem;
+  border-block-end: 1px solid var(--line);
+  vertical-align: baseline;
+}
+.offline-patch .patch-lines code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.offline-patch .patch-lines small { display: block; color: var(--muted); }
+.offline-patch .patch-lines tr:not([data-kind="context"]) td:nth-child(3) { font-weight: 700; }
+.offline-patch [role="alert"] {
+  padding: .4rem;
+  border: 1px solid var(--strong);
+  border-radius: .35rem;
+}
+.offline-patch :focus-visible { outline: 2px solid var(--accent, Highlight); outline-offset: 2px; }

@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = (name) =>
+  readFileSync(new URL("../" + name, import.meta.url), "utf8");
+test("both menu windows have only fixed local operations and separate scopes", () => {
+  const cap = JSON.parse(
+    source("src-tauri/product-capabilities/windows-menu.json"),
+  );
+  assert.deepEqual(cap.windows, ["main", "code-window"]);
+  assert.deepEqual(cap.platforms, ["windows"]);
+  assert.equal(cap.local, true);
+  assert.equal(cap.remote, undefined);
+  assert.deepEqual([...cap.permissions].sort(), [
+    "allow-desktop-menu-pick-folder",
+    "allow-desktop-menu-window",
+  ]);
+  for (const file of [
+    "src-tauri/capabilities/desktop-main.json",
+    "src-tauri/product-capabilities/windows-native-account.json",
+    "src-tauri/lab-capabilities/windows-native-lab.json",
+  ])
+    assert.deepEqual(JSON.parse(source(file)).windows, ["main"]);
+  assert.match(
+    source("src-tauri/src/main.rs"),
+    /include_str!\("\.\.\/product-capabilities\/windows-menu\.json"\)/,
+  );
+});
+test("the second window gets exactly the main window's fixed commands and nothing remote", () => {
+  const main = JSON.parse(
+    source("src-tauri/product-capabilities/windows-native-account.json"),
+  );
+  const second = JSON.parse(
+    source("src-tauri/product-capabilities/windows-second-window.json"),
+  );
+  assert.deepEqual(second.windows, ["code-window"]);
+  assert.deepEqual(second.platforms, ["windows"]);
+  assert.equal(second.local, true);
+  assert.equal(second.remote, undefined);
+  assert.deepEqual(
+    [...second.permissions].sort(),
+    [
+      ...main.permissions,
+      "allow-desktop-version",
+      "core:event:allow-listen",
+      "core:event:allow-unlisten",
+    ].sort(),
+  );
+  const rust = source("src-tauri/src/main.rs");
+  assert.match(
+    rust,
+    /matches!\(window\.label\(\), "main" \| menu_window::CODE\) && packaged_origin\(window\)/,
+  );
+  assert.match(
+    rust,
+    /fn lab_main_window[^}]+window\.label\(\) == "main" && packaged_origin\(window\)/,
+  );
+});
+test("native Code has a single fixed bundled URL, same navigation restrictions and no browser popups", () => {
+  const rust = source("src-tauri/src/menu_window.rs");
+  assert.match(rust, /WebviewUrl::App\("index\.html"\.into\(\)\)/);
+  assert.match(rust, /on_new_window\(\|_, _\| NewWindowResponse::Deny\)/);
+  assert.match(rust, /bundled_or_development_origin\(url, false\)/);
+  assert.match(rust, /!owner\.0\.is_null\(\) && owner == foreground/);
+  assert.match(rust, /owns_foreground\(owner, unsafe \{ GetForegroundWindow\(\) \}\)/);
+  assert.doesNotMatch(rust, /std::process|Command::new|eval\(/);
+  assert.match(
+    source("src-tauri/src/menu_folder.rs"),
+    /desktop_menu_pick_folder\(\s*window: WebviewWindow,?\s*\)/,
+  );
+});
+test("manual console is one locally consented action, not access to a shell", () => {
+  const main = source("src-tauri/src/main.rs");
+  const permissions = JSON.parse(
+    source("src-tauri/product-capabilities/windows-manual-terminal.json"),
+  );
+  assert.deepEqual(permissions.windows, ["main", "code-window"]);
+  assert.deepEqual(permissions.platforms, ["windows"]);
+  assert.equal(permissions.local, true);
+  assert.equal(permissions.remote, undefined);
+  assert.deepEqual(permissions.permissions, ["allow-desktop-menu-open-terminal"]);
+  assert.match(main, /#\[cfg\(all\(windows, not\(feature = "native-account-lab"\)\)\)\]\s+menu_terminal::desktop_menu_open_terminal/);
+  assert.match(main, /#\[cfg\(all\(windows, not\(feature = "native-account-lab"\)\)\)\]\s+\{?\s*app\.add_capability\(include_str!\(\s*"\.\.\/product-capabilities\/windows-manual-terminal\.json"/);
+
+  const rust = source("src-tauri/src/menu_terminal.rs");
+  assert.match(rust, /desktop_menu_open_terminal\(\s*window: WebviewWindow,?\s*\)/);
+  assert.match(rust, /let owner = trusted_owner\(&window\)\?/);
+  assert.match(rust, /if process_is_elevated\(\)\?/);
+  assert.match(rust, /MB_OKCANCEL \| MB_DEFBUTTON2/);
+  assert.match(rust, /IDCANCEL => return Ok\(false\)/);
+  assert.match(rust, /None,\s+None,\s+false,\s+CREATE_NEW_CONSOLE \| CREATE_UNICODE_ENVIRONMENT/);
+  assert.doesNotMatch(rust, /std::env|std::process|\.output\(|\.stdin\(|\.stdout\(/);
+  assert.match(source("src/menu-os.ts"), /invoke<unknown>\("desktop_menu_open_terminal"\)/);
+});
+test("preview move has separate local source and recipient scopes without general transfer", () => {
+  const get = (side) => JSON.parse(source(`src-tauri/product-capabilities/windows-move-preview-${side}.json`));
+  const main = source("src-tauri/src/main.rs");
+  const start = get("source"), target = get("target");
+  assert.deepEqual(start.windows, ["main"]);
+  assert.deepEqual(start.permissions, ["allow-desktop-menu-move-preview"]);
+  assert.deepEqual(target.windows, ["code-window"]);
+  assert.deepEqual(target.permissions, ["allow-desktop-menu-receive-preview", "allow-desktop-menu-confirm-preview"]);
+  for (const capability of [start, target]) {
+    assert.deepEqual(capability.platforms, ["windows"]);
+    assert.equal(capability.local, true);
+    assert.equal(capability.remote, undefined);
+  }
+  for (const command of ["move", "receive", "confirm"])
+    assert.match(main, new RegExp(String.raw`#\[cfg\(all\(windows, not\(feature = "native-account-lab"\)\)\)\]\s+menu_preview_move::desktop_menu_${command}_preview`));
+  const rust = source("src-tauri/src/menu_preview_move.rs");
+  assert.match(rust, /deny_unknown_fields/);
+  assert.match(rust, /window\.label\(\) != "main"/);
+  assert.match(rust, /let owner = trusted_owner\(&window\)\?/);
+  assert.match(rust, /window\.label\(\) != CODE/);
+  assert.match(rust, /MB_OKCANCEL \| MB_DEFBUTTON2/);
+  assert.match(rust, /recv_timeout\(DEADLINE\)/);
+  assert.match(rust, /preview: pending\.preview\.take\(\)\?/);
+  assert.doesNotMatch(rust, /std::fs|std::process|emit_to\(|eval\(|localStorage/);
+});

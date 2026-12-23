@@ -1,0 +1,104 @@
+.gx-product-help {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.gx-product-help :is(p, h3, dl) {
+  margin: 0;
+}
+.gx-product-help p,
+.gx-product-help dd {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.gx-product-help :is(input:not([type="checkbox"]), textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--strong);
+  border-radius: 8px;
+  font: inherit;
+}
+.gx-product-help textarea {
+  resize: vertical;
+  min-height: 4rem;
+  max-height: 36vh;
+}
+.gx-product-help [readonly] {
+  cursor: text;
+}
+.gx-product-help :is(button, summary) {
+  cursor: pointer;
+}
+.gx-product-help button {
+  border: 1px solid var(--strong);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.45rem 0.7rem;
+  min-height: 32px;
+  max-width: 100%;
+}
+.gx-product-help button:not(:disabled):hover {
+  background: var(--hover);
+}
+.gx-product-help button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gx-product-help :is(button, input, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gx-product-help :is(label, .gx-help-address, .gx-help-actions) {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.gx-product-help .gx-help-checkbox {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.gx-help-checkbox input {
+  accent-color: var(--accent);
+}
+.gx-help-toolbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.gx-help-actions button {
+  justify-self: start;
+}
+.gx-help-address {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.gx-product-help details {
+  border: 1px solid var(--strong);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+}
+.gx-product-help details p {
+  padding-top: 0.45rem;
+}
+.gx-product-help dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.65rem;
+}
+.gx-product-help dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.gx-product-help [role="alert"] {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 0.55rem;
+}
