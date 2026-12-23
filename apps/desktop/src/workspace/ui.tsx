@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import sprite from "../../../web/public/images/workspace-icons.svg";
+import { canRetry, readFailure } from "./contracts";
 import { usePreferences } from "./preferences-context";
 
 const drawn = {
@@ -438,30 +439,39 @@ type Feedback = Readonly<{
     text: string,
     options?: { tone?: Notice["tone"]; action?: Notice["action"] },
   ) => void;
+  report: (error: unknown, retry?: () => void) => void;
   confirm: (confirmation: Confirmation) => void;
 }>;
 const FeedbackContext = createContext<Feedback | null>(null);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const { t } = usePreferences();
+  const { t, explain } = usePreferences();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const counter = useRef(0);
-  const value = useMemo<Feedback>(
-    () => ({
-      notify: (text, options) => {
-        counter.current += 1;
-        setNotice({
-          id: counter.current,
-          text,
-          tone: options?.tone ?? "info",
-          action: options?.action,
-        });
-      },
+  const value = useMemo<Feedback>(() => {
+    const notify: Feedback["notify"] = (text, options) => {
+      counter.current += 1;
+      setNotice({
+        id: counter.current,
+        text,
+        tone: options?.tone ?? "info",
+        action: options?.action,
+      });
+    };
+    return {
+      notify,
+      report: (error, retry) =>
+        notify(explain(error), {
+          tone: "error",
+          action:
+            retry && canRetry(readFailure(error))
+              ? { label: t("Try again", "Повторить"), run: retry }
+              : undefined,
+        }),
       confirm: setConfirmation,
-    }),
-    [],
-  );
+    };
+  }, [explain, t]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(
@@ -574,6 +584,26 @@ export function Empty({
       <h2>{title}</h2>
       {text && <p>{text}</p>}
       {action}
+    </div>
+  );
+}
+
+export function Problem({
+  text,
+  className = "",
+  onRetry,
+}: {
+  text: string;
+  className?: string;
+  onRetry: () => void;
+}) {
+  const { t } = usePreferences();
+  return (
+    <div className={`gx-problem ${className}`} role="alert">
+      <p className="gx-field-error">{text}</p>
+      <Button icon="retry" onClick={onRetry}>
+        {t("Try again", "Повторить")}
+      </Button>
     </div>
   );
 }

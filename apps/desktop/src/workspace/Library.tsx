@@ -99,7 +99,7 @@ function Viewer({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
 
 export function LibraryView() {
   const { t, explain } = usePreferences();
-  const { notify, confirm } = useFeedback();
+  const { report, confirm } = useFeedback();
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -122,8 +122,8 @@ export function LibraryView() {
   const first = useCallback(() => fetchPage(0), [fetchPage]);
   const { data, error, loading, reload, change } = useRemote(first);
 
-  const failed = (reason: unknown) => {
-    notify(explain(reason), { tone: "error" });
+  const failed = (retry: () => void) => (reason: unknown) => {
+    report(reason, retry);
     void reload();
   };
   const patch = (item: LibraryItem, values: Partial<LibraryItem>) =>
@@ -212,11 +212,11 @@ export function LibraryView() {
                       ? t("Remove from favorites", "Убрать из избранного")
                       : t("Add to favorites", "В избранное"),
                     icon: "heart",
-                    onSelect: () => {
+                    onSelect: function select() {
                       patch(item, { favorite: !item.favorite });
                       void api
                         .updateLibrary(item.id, { isFavorite: !item.favorite })
-                        .catch(failed);
+                        .catch(failed(select));
                     },
                   },
                   {
@@ -237,7 +237,7 @@ export function LibraryView() {
                           `«${item.name}» удалится без возможности восстановления.`,
                         ),
                         action: t("Delete", "Удалить"),
-                        onConfirm: () =>
+                        onConfirm: function remove() {
                           void api
                             .deleteLibrary(item.id)
                             .then(() =>
@@ -248,7 +248,8 @@ export function LibraryView() {
                                 ),
                               })),
                             )
-                            .catch(failed),
+                            .catch(failed(remove));
+                        },
                       }),
                   },
                 ]}
@@ -261,7 +262,7 @@ export function LibraryView() {
         <Button
           className="gx-more"
           busy={more}
-          onClick={() => {
+          onClick={function next() {
             setMore(true);
             void fetchPage(data.items.length)
               .then((page) =>
@@ -270,7 +271,7 @@ export function LibraryView() {
                   items: [...current.items, ...page.items],
                 })),
               )
-              .catch(failed)
+              .catch(failed(next))
               .finally(() => setMore(false));
           }}
         >
@@ -283,9 +284,9 @@ export function LibraryView() {
           title={t("Rename file", "Переименовать файл")}
           value={renaming.name}
           onClose={() => setRenaming(null)}
-          onSave={(name) => {
+          onSave={function save(name) {
             patch(renaming, { name });
-            void api.updateLibrary(renaming.id, { name }).catch(failed);
+            void api.updateLibrary(renaming.id, { name }).catch(failed(() => save(name)));
           }}
         />
       )}

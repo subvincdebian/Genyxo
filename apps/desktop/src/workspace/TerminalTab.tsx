@@ -16,7 +16,7 @@ import { usePreferences } from "./preferences-context";
 import { signal } from "./signals";
 import { belongsToApp, takeChunk } from "./terminal-input";
 import { applyInjectedStyles } from "./terminal-styles";
-import { Button, Icon, useFeedback } from "./ui";
+import { Button, Icon, Problem, useFeedback } from "./ui";
 
 const acknowledgeEvery = 64 * 1024;
 const running = new Map<string, string>();
@@ -62,6 +62,7 @@ function Screen({
   const { t } = usePreferences();
   const explain = useExplain();
   const [failure, setFailure] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const latest = useRef({ t, onEnd });
   useEffect(() => {
     latest.current = { t, onEnd };
@@ -201,7 +202,7 @@ function Screen({
       term.dispose();
       release();
     };
-  }, [project, tab]);
+  }, [attempt, project, tab]);
 
   useEffect(() => {
     if (shown) terminal.current?.focus();
@@ -210,7 +211,14 @@ function Screen({
   return (
     <>
       {failure !== null && (
-        <p className="gx-field-error gx-block-text">{explain(failure)}</p>
+        <Problem
+          className="gx-block-text"
+          text={explain(failure)}
+          onRetry={() => {
+            setFailure(null);
+            setAttempt((value) => value + 1);
+          }}
+        />
       )}
       <div ref={host} className="gx-terminal" hidden={failure !== null} />
     </>

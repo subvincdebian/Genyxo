@@ -4,7 +4,7 @@ import { useWorkspace } from "./app-context";
 import { codeTaskOf } from "./Code";
 import type { Conversation } from "./contracts";
 import { usePreferences } from "./preferences-context";
-import { Dialog, Icon, Spinner, type IconName } from "./ui";
+import { Dialog, Icon, type IconName, Problem, Spinner } from "./ui";
 
 type Entry = Readonly<{
   id: string;
@@ -37,6 +37,7 @@ export function Palette({
     error: string | null;
   }>({ query: "", items: [], error: null });
   const [active, setActive] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const needle = query.trim();
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export function Palette({
       current = false;
       clearTimeout(timer);
     };
-  }, [explain, needle]);
+  }, [attempt, explain, needle]);
 
   const commands: readonly Entry[] = [
     {
@@ -219,7 +220,14 @@ export function Palette({
               </button>
             ))}
             {found.error && found.query === needle && (
-              <p className="gx-popover-empty">{found.error}</p>
+              <Problem
+                className="gx-popover-empty"
+                text={found.error}
+                onRetry={() => {
+                  setFound({ query: "", items: [], error: null });
+                  setAttempt((value) => value + 1);
+                }}
+              />
             )}
             {!entries.length && !searching && !found.error && (
               <p className="gx-popover-empty">

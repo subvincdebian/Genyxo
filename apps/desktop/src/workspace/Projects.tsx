@@ -13,6 +13,7 @@ import {
   Loading,
   Menu,
   Page,
+  Problem,
   useFeedback,
 } from "./ui";
 import { useRemote } from "./use-remote";
@@ -123,7 +124,8 @@ function ProjectForm({
 
 export function ProjectsView() {
   const { t } = usePreferences();
-  const { projects, navigate } = useWorkspace();
+  const { projects, projectsFailed, refreshProjects, navigate } =
+    useWorkspace();
   const [creating, setCreating] = useState(false);
   useSignal("project", () => setCreating(true));
   const date = useDate();
@@ -136,7 +138,17 @@ export function ProjectsView() {
         </Button>
       }
     >
-      {projects === null && <Loading />}
+      {projects === null && !projectsFailed && <Loading />}
+      {projects === null && projectsFailed && (
+        <Empty
+          title={t("Projects did not load", "Проекты не загрузились")}
+          action={
+            <Button onClick={() => void refreshProjects().catch(() => {})}>
+              {t("Try again", "Повторить")}
+            </Button>
+          }
+        />
+      )}
       {projects?.length === 0 && (
         <Empty
           title={t("No projects yet", "Проектов пока нет")}
@@ -179,7 +191,7 @@ export function ProjectsView() {
 
 export function ProjectView({ id }: { id: number }) {
   const { t, explain } = usePreferences();
-  const { notify, confirm } = useFeedback();
+  const { notify, report, confirm } = useFeedback();
   const { projects, refreshProjects, navigate, newChat, openConversation } =
     useWorkspace();
   const [editing, setEditing] = useState(false);
@@ -240,7 +252,7 @@ export function ProjectView({ id }: { id: number }) {
       await api.saveProject({ id, name: project.name, files });
       await refreshProjects();
     } catch (error) {
-      notify(explain(error), { tone: "error" });
+      report(error);
     } finally {
       setUploading(false);
     }
@@ -254,11 +266,12 @@ export function ProjectView({ id }: { id: number }) {
         `«${name}» больше не будет использоваться в проекте.`,
       ),
       action: t("Remove", "Убрать"),
-      onConfirm: () =>
+      onConfirm: function remove() {
         void api
           .saveProject({ id, name: project.name, removeFileIds: [name] })
           .then(refreshProjects)
-          .catch((error: unknown) => notify(explain(error), { tone: "error" })),
+          .catch((error: unknown) => report(error, remove));
+      },
     });
 
   return (
@@ -289,14 +302,13 @@ export function ProjectView({ id }: { id: number }) {
                       `«${project.name}», его файлы и инструкции удалятся без возможности восстановления. Чаты останутся в истории.`,
                     ),
                     action: t("Delete", "Удалить"),
-                    onConfirm: () =>
+                    onConfirm: function remove() {
                       void api
                         .deleteProject(id)
                         .then(refreshProjects)
                         .then(() => navigate({ page: "projects" }))
-                        .catch((error: unknown) =>
-                          notify(explain(error), { tone: "error" }),
-                        ),
+                        .catch((error: unknown) => report(error, remove));
+                    },
                   }),
               },
             ]}
@@ -374,7 +386,10 @@ export function ProjectView({ id }: { id: number }) {
         </header>
         {chats.loading && !chats.data && <Loading rows={3} />}
         {chats.error !== null && (
-          <p className="gx-field-error">{explain(chats.error)}</p>
+          <Problem
+            text={explain(chats.error)}
+            onRetry={() => void chats.reload()}
+          />
         )}
         {chats.data?.length === 0 && (
           <p className="gx-block-text">

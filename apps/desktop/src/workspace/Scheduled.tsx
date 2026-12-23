@@ -194,13 +194,13 @@ function TaskForm({
 
 export function ScheduledView() {
   const { t, explain } = usePreferences();
-  const { notify, confirm } = useFeedback();
+  const { notify, report, confirm } = useFeedback();
   const { openConversation } = useWorkspace();
   const { data, error, loading, reload, change } = useRemote(api.tasks);
   const [editing, setEditing] = useState<Task | "new" | null>(null);
   const summary = useSummary();
-  const failed = (reason: unknown) => {
-    notify(explain(reason), { tone: "error" });
+  const failed = (retry?: () => void) => (reason: unknown) => {
+    report(reason, retry);
     void reload();
   };
   const toggle = (task: Task, active: boolean) => {
@@ -222,7 +222,7 @@ export function ScheduledView() {
         timezone: task.timezone,
         status,
       })
-      .catch(failed);
+      .catch(failed(() => toggle(task, active)));
   };
   return (
     <Page
@@ -305,7 +305,7 @@ export function ScheduledView() {
                           notify(t("Task started", "Задача запущена"));
                           return reload();
                         })
-                        .catch(failed),
+                        .catch(failed()),
                   },
                   ...(task.conversationId
                     ? [
@@ -334,11 +334,12 @@ export function ScheduledView() {
                           `«${task.title}» остановится и удалится без возможности восстановления.`,
                         ),
                         action: t("Delete", "Удалить"),
-                        onConfirm: () =>
+                        onConfirm: function remove() {
                           void api
                             .deleteTask(task.id)
                             .then(reload)
-                            .catch(failed),
+                            .catch(failed(remove));
+                        },
                       }),
                   },
                 ]}

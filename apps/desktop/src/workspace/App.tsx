@@ -5,6 +5,7 @@ import { AppMenu } from "./AppMenu";
 import { ChatView } from "./ChatView";
 import { CodeView } from "./Code";
 import { codeStore } from "./code-instance";
+import { CrashGuard } from "./Crash";
 import { loadingAccount, type Account } from "./contracts";
 import { FindBar } from "./FindBar";
 import { LibraryView } from "./Library";
@@ -22,7 +23,8 @@ import { SideResizer } from "./SideResizer";
 import { SignIn } from "./SignIn";
 import { FeedbackProvider, IconButton, useFeedback } from "./ui";
 import { useBreakReminder } from "./use-break-reminder";
-import { useCommands } from "./use-commands";
+import { UpdatePill } from "./UpdatePill";
+import { isMainWindow, useCommands } from "./use-commands";
 import "./workspace.css";
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
@@ -54,6 +56,7 @@ function Shell() {
     closeSearch,
     find,
     closeFind,
+    restart,
   } = useCommands({
     sidebar: open,
     toggleSidebar: () => setOpen((value) => !value),
@@ -147,6 +150,7 @@ function Shell() {
           aria-pressed={side.open}
           onClick={toggleSide}
         />
+        {isMainWindow && <UpdatePill onRestart={restart} />}
         {find && <FindBar request={find} onClose={closeFind} />}
       </div>
       {settings && <SettingsDialog tab={settings} />}
@@ -215,9 +219,11 @@ function Gate() {
 export function WorkspaceApp() {
   return (
     <PreferencesProvider>
-      <FeedbackProvider>
-        <Gate />
-      </FeedbackProvider>
+      <CrashGuard>
+        <FeedbackProvider>
+          <Gate />
+        </FeedbackProvider>
+      </CrashGuard>
     </PreferencesProvider>
   );
 }

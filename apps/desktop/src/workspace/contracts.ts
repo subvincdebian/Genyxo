@@ -17,11 +17,18 @@ export type AccountState =
   | "signed-out"
   | "awaiting-browser"
   | "signed-in";
+export type AccountNotice = "declined" | "expired" | "failed";
+const accountNotices: readonly AccountNotice[] = [
+  "declined",
+  "expired",
+  "failed",
+];
 export type Account = Readonly<{
   state: AccountState;
   canSignIn: boolean;
   workspace: boolean;
   verificationCode: string | null;
+  notice: AccountNotice | null;
 }>;
 const accountStates: readonly string[] = [
   "unavailable",
@@ -35,6 +42,7 @@ export const loadingAccount: Account = {
   canSignIn: false,
   workspace: false,
   verificationCode: null,
+  notice: null,
 };
 export function readAccount(value: unknown): Account {
   if (!isRow(value) || !accountStates.includes(text(value.state)))
@@ -45,6 +53,7 @@ export function readAccount(value: unknown): Account {
     canSignIn: value.canSignIn === true,
     workspace: value.workspace === true,
     verificationCode: /^\d{8}$/.test(code) ? code : null,
+    notice: accountNotices.find((notice) => notice === value.notice) ?? null,
   };
 }
 
@@ -300,6 +309,10 @@ export class Failure extends Error {
     this.detail = detail;
   }
 }
+export const canRetry = (failure: Failure): boolean =>
+  failure.code === "offline" ||
+  failure.code === "busy" ||
+  failure.code === "server";
 export function readFailure(value: unknown): Failure {
   if (value instanceof Failure) return value;
   const row = isRow(value) ? value : {};

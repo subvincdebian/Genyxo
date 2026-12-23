@@ -569,6 +569,18 @@ small {
 .is-error {
   color: var(--danger);
 }
+.gx-problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  transition: opacity 180ms ease;
+}
+@starting-style {
+  .gx-problem {
+    opacity: 0;
+  }
+}
 .gx-input,
 .gx-select {
   width: 100%;
@@ -834,6 +846,107 @@ select option {
   top: 0.6rem;
   right: 0.6rem;
   z-index: 5;
+}
+.gx-update {
+  position: absolute;
+  top: 0.7rem;
+  right: 3.1rem;
+  z-index: 5;
+  overflow: hidden;
+  isolation: isolate;
+  height: 1.75rem;
+  padding: 0 0.85rem;
+  border-radius: 1rem;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 240ms var(--ease-out),
+    background-color 160ms ease;
+}
+.gx-update:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.gx-update:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.gx-update[data-state="downloading"] {
+  background: #17478f;
+}
+.gx-update[data-state="failed"] {
+  background: #a8322a;
+}
+.gx-update-progress {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #1f6feb;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms linear;
+}
+.gx-update-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+.gx-update-percent {
+  min-width: 2.2rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gx-update .gx-icon {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 180ms var(--ease-out);
+}
+@starting-style {
+  .gx-update {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  .gx-update-label {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.gx-sign-in .gx-update {
+  right: 1rem;
+}
+.gx-stage[data-side="panel"] > .gx-update {
+  right: calc(clamp(20rem, var(--side-width, 40%), calc(100% - 22rem)) + 0.6rem);
+}
+.gx-stage[data-side="split"] > .gx-update {
+  right: calc(50% + 0.6rem);
+}
+.gx-stage[data-side="wide"] > .gx-update {
+  display: none;
+}
+.gx-stage:has(> .gx-update) .gx-main .gx-bar {
+  padding-right: 15rem;
+}
+@media (max-width: 1000px) {
+  .gx-stage[data-side] > .gx-update {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-update[data-state="ready"]:hover .gx-icon {
+    transform: translateX(2px);
+  }
+  .gx-update:hover:not(:disabled) {
+    background: #2a78f0;
+  }
+  .gx-update[data-state="failed"]:hover {
+    background: #b83a31;
+  }
 }
 .gx-side-resizer {
   position: absolute;
