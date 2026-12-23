@@ -100,11 +100,41 @@ services:
       - sh
       - -ec
       - |
-        corepack pnpm install --frozen-lockfile --filter genyxo-frontend...
-        exec corepack pnpm --filter genyxo-frontend exec next dev --webpack --hostname 0.0.0.0 --port 3001
+        # Dependencies are immutable for the life of this container. Compose
+        # watches source only, and a rebuilt image starts without this marker.
+        if [ ! -f /tmp/genyxo-web-installed ] || [ ! -x apps/web/node_modules/.bin/next ]; then
+          corepack pnpm install --frozen-lockfile --filter genyxo-frontend...
+          touch /tmp/genyxo-web-installed
+        fi
+        cd apps/web
+        # Compile common routes once while the backend starts. Drain responses
+        # sequentially to avoid parallel compiler spikes on small WSL machines.
+        node --input-type=module -e '
+          const base = "http://127.0.0.1:3001";
+          // Initial Compose sync can restart Next while the first request runs.
+          const signal = AbortSignal.timeout(120000);
+          for (const route of ["/", "/profile", "/chat"]) {
+            for (let attempt = 0; ; attempt++) {
+              try {
+                const res = await fetch(base + route, { redirect: "manual", signal });
+                await res.arrayBuffer();
+                console.log("[warmup]", route, res.status);
+                break;
+              } catch (error) {
+                if (signal.aborted || attempt >= 20) {
+                  console.warn("[warmup]", route, error.message);
+                  process.exit(0);
+                }
+                await new Promise(resolve => setTimeout(resolve, 1000));
+              }
+            }
+          }
+        ' &
+        exec node node_modules/next/dist/bin/next dev --turbopack --hostname 0.0.0.0 --port 3001
     environment:
       WATCHPACK_POLLING: ""
       GENYXO_NEXT_DIST_DIR: ".next-docker"
+      RAYON_NUM_THREADS: "2"
       GENYXO_REVISION: "$revision"
       NEXT_TELEMETRY_DISABLED: "1"
       HUSKY: "0"
