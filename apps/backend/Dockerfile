@@ -34,7 +34,7 @@ RUN pnpm --filter subscription-api-backend deploy --prod --legacy /prod/backend
 # Stage 3: Minimal Production Runner
 # ------------------------------------------
 FROM node:24-alpine AS runner
-WORKDIR /app
+WORKDIR /app/apps/backend
 
 RUN apk upgrade --no-cache && apk add --no-cache tini && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
@@ -48,6 +48,13 @@ RUN addgroup -g 1001 -S nodejs && \
 COPY --from=builder /prod/backend/package.json ./package.json
 COPY --from=builder /prod/backend/node_modules ./node_modules
 COPY --from=builder /app/apps/backend/dist ./dist
+
+# Nest Swagger emits workspace-relative imports; resolve them to the same
+# deployed packages as the @genyxo imports, rather than copying a second tree.
+RUN mkdir -p /app/packages && \
+    ln -s ../apps/backend/node_modules/@genyxo/db /app/packages/db && \
+    ln -s ../apps/backend/node_modules/@genyxo/contracts /app/packages/contracts && \
+    test -d /app/packages/db/dist && test -d /app/packages/contracts/dist
 
 USER nestjs
 EXPOSE 3000

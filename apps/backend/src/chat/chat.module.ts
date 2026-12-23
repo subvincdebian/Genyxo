@@ -93,6 +93,20 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     CanvasController,
     InternalWorkersController,
   ],
-  exports: [ChatService, AiGatewayClient],
+  exports: [
+    ChatService,
+    AiGatewayClient,
+    FalService,
+    PricingService,
+    WorkspaceService,
+    ScheduledService,
+    ShareService,
+    FactCheckService,
+    RecallService,
+    VoiceService,
+    LanguageProfileService,
+    LiveVoiceService,
+    MapsService,
+  ],
 })
 export class ChatModule {}
