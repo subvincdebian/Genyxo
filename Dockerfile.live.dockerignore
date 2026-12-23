@@ -1,6 +1,7 @@
 **/.git
 **/node_modules
 **/.next
+**/.next-*
 **/.turbo
 **/dist
 **/coverage

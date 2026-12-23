@@ -101,9 +101,10 @@ services:
       - -ec
       - |
         corepack pnpm install --frozen-lockfile --filter genyxo-frontend...
-        exec corepack pnpm --filter genyxo-frontend exec next dev --turbo --hostname 0.0.0.0 --port 3001
+        exec corepack pnpm --filter genyxo-frontend exec next dev --webpack --hostname 0.0.0.0 --port 3001
     environment:
       WATCHPACK_POLLING: ""
+      GENYXO_NEXT_DIST_DIR: ".next-docker"
       GENYXO_REVISION: "$revision"
       NEXT_TELEMETRY_DISABLED: "1"
       HUSKY: "0"
@@ -115,11 +116,36 @@ services:
     volumes: !reset []
     develop:
       watch:
+        # Watch source roots only. Never import host Next caches, test
+        # results or package installations into the running dev server.
         - action: sync
-          path: .
-          target: /app
+          path: ./apps/web/src
+          target: /app/apps/web/src
           initial_sync: true
           ignore: $ignore
+        - action: sync
+          path: ./apps/web/app
+          target: /app/apps/web/app
+          initial_sync: true
+          ignore: $ignore
+        - action: sync
+          path: ./apps/web/public
+          target: /app/apps/web/public
+          initial_sync: true
+          ignore: $ignore
+        - action: sync
+          path: ./packages/ui/src
+          target: /app/packages/ui/src
+          initial_sync: true
+          ignore: $ignore
+        - action: sync
+          path: ./apps/web/proxy.ts
+          target: /app/apps/web/proxy.ts
+          initial_sync: true
+        - action: sync
+          path: ./apps/web/next.config.ts
+          target: /app/apps/web/next.config.ts
+          initial_sync: true
   app:
     image: genyxo-workspace-live:$id
     build:
@@ -159,8 +185,8 @@ services:
           initial_sync: true
           ignore: $ignore
         - action: sync
-          path: .
-          target: /app
+          path: ./apps/backend
+          target: /app/apps/backend
           initial_sync: true
           ignore: ["packages/", "node_modules/", "**/node_modules/", ".git/", ".next/", "**/.next/", "dist/", "**/dist/", ".env", "**/.env", "**/.env.*", "*.log", "**/*.tsbuildinfo"]
   workers:
@@ -200,7 +226,7 @@ Get-CimInstance Win32_Process -Filter "Name = 'docker-compose.exe'" |
     Where-Object {
         $_.CommandLine -match '\bwatch\s+--no-up\b' -and
         $_.CommandLine -match '\bgenyxo-dev-stack\b' -and
-        $_.CommandLine -match 'GenyxoDocker[\\/](live-|compose\.override)'
+        $_.CommandLine -match 'GenyxoDocker[\\/](live-|watch-|compose\.override)'
     } | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
 # A checkout from before the workspace migration can use the existing backend.
 if ($FrontendOnly) { $services = @('frontend') }
