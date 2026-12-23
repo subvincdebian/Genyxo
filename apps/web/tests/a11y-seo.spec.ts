@@ -30,6 +30,17 @@ test.describe("SEO & WCAG 2.1 AA Accessibility", () => {
 
     test(`WCAG 2.1 AA axe-core audit on ${route}`, async ({ page }) => {
       await page.goto(route, { waitUntil: "networkidle" });
+      await expect(page.locator(".gxd-placeholder")).toHaveCount(0);
+      await page.waitForFunction(() =>
+        document
+          .getAnimations()
+          .every(
+            (animation) =>
+              animation.playState !== "running" ||
+              animation.timeline !== document.timeline ||
+              animation.effect?.getComputedTiming().endTime === Infinity,
+          ),
+      );
 
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
