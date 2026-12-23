@@ -41,14 +41,17 @@ const CAPABILITIES: &str = native_api!("/capabilities");
 const START: &str = native_api!("/start");
 const EXCHANGE: &str = native_api!("/exchange");
 const SESSION: &str = native_api!("/session");
+const WAIT: &str = native_api!("/wait");
 const REVOKE: &str = native_api!("/revoke");
 const WORKSPACE_PROBE: &str = native_api!("/workspace/models-list");
 const PROTOCOL: &str = "genyxo-native-account-v1";
 const MAX_SCOPED_SECS: u64 = 900;
-const MAX_WORKSPACE_SECS: u64 = 7 * 24 * 60 * 60;
+const MAX_WORKSPACE_SECS: u64 = 30 * 24 * 60 * 60;
 const MAX_SAFE_INT: u64 = 9_007_199_254_740_991;
 const MAX_AUTH_JSON: usize = 8_192;
 const ATTEMPT_TTL: Duration = Duration::from_secs(600);
+const WAIT_EVERY: Duration = Duration::from_secs(3);
+const HANDOFF_GRACE: Duration = Duration::from_secs(30);
 const DISCOVERY_TTL: Duration = Duration::from_secs(30);
 const DISCOVERY_RETRY: Duration = Duration::from_secs(2);
 const DISCOVERY_TRIES: usize = 2;
@@ -150,6 +153,39 @@ struct Exchange<'a> {
     code_verifier: &'a str,
 }
 
+#[derive(Clone)]
+struct Attempt {
+    locator: String,
+    state: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum WaitStatus {
+    Pending,
+    Declined,
+    Closed,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WaitReply {
+    status: WaitStatus,
+}
+
+async fn wait_step(client: &Client, attempt: &Attempt, action: &str) -> Check<WaitStatus> {
+    let response = client
+        .post(WAIT)
+        .json(&serde_json::json!({
+            "locator": attempt.locator, "state": attempt.state, "action": action,
+        }))
+        .send()
+        .await
+        .map_err(|_| ())?;
+    let reply: WaitReply = json(response, StatusCode::OK, MAX_AUTH_JSON).await?;
+    Ok(reply.status)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Credential {
@@ -224,6 +260,7 @@ struct Pending {
     timeout: Instant,
     cancellation: Option<Cancel>,
     verification: Option<String>,
+    attempt: Option<Attempt>,
 }
 
 struct Active {
@@ -251,6 +288,7 @@ fn matching<'a>(state: &'a mut Session, id: &Arc<()>) -> Check<&'a mut Pending> 
 struct Shared {
     client: Option<Client>,
     state: Mutex<Session>,
+    notice: Mutex<Option<&'static str>>,
     discovery: tokio::sync::Mutex<Option<(Instant, bool)>>,
 }
 
@@ -300,6 +338,8 @@ pub(crate) struct AccountView {
     workspace: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     verification_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    notice: Option<&'static str>,
 }
 
 impl AccountView {
@@ -309,6 +349,7 @@ impl AccountView {
             can_sign_in: false,
             workspace: false,
             verification_code: None,
+            notice: None,
         }
     }
 }
@@ -318,6 +359,7 @@ impl Account {
         Self(Arc::new(Shared {
             client: http_client(enabled),
             state: Mutex::new(Session::SignedOut),
+            notice: Mutex::new(None),
             discovery: tokio::sync::Mutex::new(None),
         }))
     }
@@ -333,6 +375,16 @@ impl Account {
         discover(&self.0.discovery, || offers_sign_in(client.clone())).await
     }
 
+    fn note(&self, notice: Option<&'static str>) {
+        if let Ok(mut current) = self.0.notice.lock() {
+            *current = notice;
+        }
+    }
+
+    fn noted(&self) -> Option<&'static str> {
+        self.0.notice.lock().ok().and_then(|notice| *notice)
+    }
+
     fn view(&self, capability: bool) -> AccountView {
         let Ok(mut state) = self.0.state.lock() else {
             return AccountView::state("unavailable");
@@ -343,6 +395,7 @@ impl Account {
                     cancel.cancel();
                 }
                 *state = Session::SignedOut;
+                self.note(Some("expired"));
             }
             Session::Active(a) if Instant::now() >= a.timeout => {
                 Self::detach_locked(&mut state);
@@ -352,6 +405,7 @@ impl Account {
         match &*state {
             Session::SignedOut if capability => AccountView {
                 can_sign_in: true,
+                notice: self.noted(),
                 ..AccountView::state("signed-out")
             },
             Session::Awaiting(p) => AccountView {
@@ -365,6 +419,7 @@ impl Account {
             Session::Offline(_) => AccountView::state("offline"),
             Session::Unavailable(None) => AccountView {
                 can_sign_in: capability,
+                notice: self.noted(),
                 ..AccountView::state("unavailable")
             },
             _ => AccountView::state("unavailable"),
@@ -410,7 +465,7 @@ impl Account {
         };
     }
 
-    async fn begin(&self) -> AccountView {
+    async fn begin(&self, window: Option<WebviewWindow>) -> AccountView {
         if !self.discovered().await {
             return self.view(false);
         }
@@ -424,25 +479,74 @@ impl Account {
                 timeout: Instant::now() + ATTEMPT_TTL,
                 cancellation: None,
                 verification: None,
+                attempt: None,
             });
+            self.note(None);
             let task = self.clone();
             tauri::async_runtime::spawn(async move {
-                if task.authenticate(&id).await.is_err()
-                    && let Ok(mut session) = task.0.state.lock()
-                    && matching(&mut session, &id).is_ok()
-                {
-                    *session = Session::Unavailable(None);
+                if task.authenticate(&id).await.is_err() {
+                    task.finish(&id, Session::Unavailable(None), "failed");
+                } else if let Some(window) = window {
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
                 }
             });
         }
         self.view(true)
     }
 
-    fn cancel(&self) {
+    fn finish(&self, id: &Arc<()>, next: Session, notice: &'static str) {
         if let Ok(mut state) = self.0.state.lock()
-            && matches!(&*state, Session::Awaiting(_))
+            && let Ok(pending) = matching(&mut state, id)
         {
-            Self::detach_locked(&mut state);
+            if let Some(cancel) = &pending.cancellation {
+                cancel.cancel();
+            }
+            *state = next;
+            self.note(Some(notice));
+        }
+    }
+
+    fn cancel(&self) -> Option<Attempt> {
+        let mut state = self.0.state.lock().ok()?;
+        let Session::Awaiting(pending) = &mut *state else {
+            return None;
+        };
+        let attempt = pending.attempt.take();
+        Self::detach_locked(&mut state);
+        attempt
+    }
+
+    fn withdraw(&self) -> Option<tauri::async_runtime::JoinHandle<()>> {
+        let attempt = self.cancel()?;
+        let client = self.0.client.clone()?;
+        Some(tauri::async_runtime::spawn(async move {
+            let _ = wait_step(&client, &attempt, "cancel").await;
+        }))
+    }
+
+    async fn follow(self, client: Client, id: Arc<()>, attempt: Attempt) {
+        loop {
+            match wait_step(&client, &attempt, "wait").await {
+                Ok(WaitStatus::Declined) => {
+                    self.finish(&id, Session::SignedOut, "declined");
+                    return;
+                }
+                Ok(WaitStatus::Closed) => {
+                    tokio::time::sleep(HANDOFF_GRACE).await;
+                    self.finish(&id, Session::SignedOut, "expired");
+                    return;
+                }
+                Ok(WaitStatus::Pending) | Err(()) => tokio::time::sleep(WAIT_EVERY).await,
+            }
+            let waiting = self
+                .0
+                .state
+                .lock()
+                .is_ok_and(|mut state| matching(&mut state, &id).is_ok());
+            if !waiting {
+                return;
+            }
         }
     }
 
@@ -480,6 +584,12 @@ impl Account {
             let pending = matching(&mut session, id)?;
             open_system_browser(&handoff.browser_url).map_err(|_| ())?;
             pending.verification = Some(handoff.verification_code);
+            let attempt = Attempt {
+                locator: handoff.browser_url[BROWSER_PREFIX.len()..].to_owned(),
+                state: state.clone(),
+            };
+            pending.attempt = Some(attempt.clone());
+            tauri::async_runtime::spawn(self.clone().follow(client.clone(), id.clone(), attempt));
         }
 
         let code = tauri::async_runtime::spawn_blocking(move || listener.wait())
@@ -604,6 +714,12 @@ impl Account {
     }
 
     pub(crate) fn close(&self) {
+        if let Some(sent) = self.withdraw() {
+            let _ = tauri::async_runtime::block_on(async {
+                tokio::time::timeout(Duration::from_secs(1), sent).await
+            });
+            return;
+        }
         if self.0.state.lock().is_ok_and(|state| {
             matches!(&*state, Session::Offline(_))
                 || matches!(&*state, Session::Active(active) if active.workspace)
@@ -692,7 +808,7 @@ pub(crate) async fn desktop_account_begin(
     if !crate::packaged_workspace_window(&window) {
         return Err(UNAVAILABLE);
     }
-    Ok(account.begin().await)
+    Ok(account.begin(Some(window)).await)
 }
 
 #[tauri::command]
@@ -703,7 +819,7 @@ pub(crate) async fn desktop_account_cancel(
     if !crate::packaged_workspace_window(&window) {
         return Err(UNAVAILABLE);
     }
-    account.cancel();
+    let _ = account.withdraw();
     Ok(account.status().await)
 }
 
@@ -800,10 +916,57 @@ mod tests {
             timeout: Instant::now() + ATTEMPT_TTL,
             cancellation: None,
             verification: None,
+            attempt: None,
         });
         assert!(matching(&mut current, &old).is_err());
         assert!(matching(&mut current, &next).is_ok());
         Account::detach_locked(&mut current);
         assert!(matching(&mut current, &next).is_err());
+    }
+
+    #[test]
+    fn a_refusal_in_the_browser_ends_only_its_own_attempt() {
+        let account = Account::new(false);
+        let id = Arc::new(());
+        let awaiting = || {
+            Session::Awaiting(Pending {
+                id: id.clone(),
+                timeout: Instant::now() + ATTEMPT_TTL,
+                cancellation: None,
+                verification: None,
+                attempt: Some(Attempt {
+                    locator: "a".into(),
+                    state: "b".into(),
+                }),
+            })
+        };
+        *account.0.state.lock().unwrap() = awaiting();
+        account.finish(&Arc::new(()), Session::SignedOut, "declined");
+        assert_eq!(account.view(true).state, "awaiting-browser");
+        account.finish(&id, Session::SignedOut, "declined");
+        let view = account.view(true);
+        assert_eq!((view.state, view.notice), ("signed-out", Some("declined")));
+        assert!(view.can_sign_in);
+
+        *account.0.state.lock().unwrap() = awaiting();
+        assert!(account.cancel().is_some());
+        assert!(account.cancel().is_none());
+        assert_eq!(account.view(true).state, "signed-out");
+    }
+
+    #[test]
+    fn waiting_replies_are_strict() {
+        let read = |raw: &str| serde_json::from_str::<WaitReply>(raw).map(|reply| reply.status);
+        assert_eq!(
+            read(r#"{"status":"declined"}"#).unwrap(),
+            WaitStatus::Declined
+        );
+        assert_eq!(
+            read(r#"{"status":"pending"}"#).unwrap(),
+            WaitStatus::Pending
+        );
+        assert_eq!(read(r#"{"status":"closed"}"#).unwrap(), WaitStatus::Closed);
+        assert!(read(r#"{"status":"approved"}"#).is_err());
+        assert!(read(r#"{"status":"closed","code":"x"}"#).is_err());
     }
 }

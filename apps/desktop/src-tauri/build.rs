@@ -48,6 +48,10 @@ fn main() {
             "desktop_code_terminal_ack",
             "desktop_code_terminal_busy",
             "desktop_code_terminal_close",
+            "desktop_update_status",
+            "desktop_update_check",
+            "desktop_update_download",
+            "desktop_update_restart",
         ]);
     }
     if lab {

@@ -1,0 +1,117 @@
+name: Desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Short text about this version"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Signed Windows installer
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - name: Read the version and require a public update key
+        id: version
+        working-directory: apps/desktop
+        run: |
+          node -e '
+            const { readFileSync } = require("node:fs");
+            const config = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
+            const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+            if (!config.plugins.updater.pubkey) throw new Error("plugins.updater.pubkey is empty");
+            if (config.version !== version) throw new Error("versions differ");
+            if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("unexpected version");
+            console.log("version=" + version);
+          ' >> "$GITHUB_OUTPUT"
+      - run: pnpm --filter @genyxo/desktop... install --frozen-lockfile
+      - name: Test the interface and the native host
+        run: |
+          pnpm --filter @genyxo/desktop run lint
+          pnpm --filter @genyxo/desktop run test
+          pnpm --filter @genyxo/desktop run build
+          cd apps/desktop/src-tauri
+          cargo test --locked --features native-account
+      - name: Build and sign the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm --filter @genyxo/desktop exec tauri build --bundles nsis --config src-tauri/tauri.release.conf.json --features native-account -- --locked
+      - name: Write the update manifest
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          mkdir out
+          name="Genyxo-Desktop_${VERSION}_x64-setup.exe"
+          cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo Desktop_${VERSION}_x64-setup.exe" "out/$name"
+          cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo Desktop_${VERSION}_x64-setup.exe.sig" "out/$name.sig"
+          NAME="$name" node -e '
+            const { readFileSync, writeFileSync } = require("node:fs");
+            const { NAME, VERSION, NOTES, GITHUB_REPOSITORY } = process.env;
+            writeFileSync("out/latest.json", JSON.stringify({
+              version: VERSION,
+              notes: NOTES,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "windows-x86_64": {
+                  signature: readFileSync(`out/${NAME}.sig`, "utf8"),
+                  url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-v${VERSION}/${NAME}`,
+                },
+              },
+            }, null, 2));
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-release
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Publish the version, then point the app at it
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-release
+          path: out
+      - run: |
+          gh release create "desktop-v$VERSION" out/*.exe out/*.sig --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop $VERSION" --notes "$NOTES"
+          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop update channel" --notes "The app reads latest.json from here."
+          gh release upload desktop-latest out/latest.json --clobber

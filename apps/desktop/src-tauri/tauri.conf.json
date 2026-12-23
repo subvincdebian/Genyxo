@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Genyxo Desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.genyxo.desktop",
   "build": {
     "beforeDevCommand": "pnpm run dev",
@@ -44,6 +44,13 @@
       "nsis": {
         "installMode": "currentUser"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://genyxo.com/desktop/latest.json"],
+      "requireSignedVersion": true
     }
   }
 }

@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(all(windows, feature = "native-account"))]
+mod app_update;
+#[cfg(all(windows, feature = "native-account"))]
 mod code_terminal;
 #[cfg(all(windows, feature = "native-account"))]
 mod code_workspace;
@@ -340,6 +342,26 @@ pub(crate) fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(win)
 }
 
+pub(crate) fn leave(app: &AppHandle) {
+    flush_geometry(app);
+    #[cfg(all(windows, feature = "native-account-lab"))]
+    if let Some(lab) = app.try_state::<LabAuth>() {
+        lab.close();
+    }
+    #[cfg(all(windows, feature = "native-account"))]
+    if let Some(account) = app.try_state::<Account>() {
+        account.close();
+    }
+    #[cfg(all(windows, feature = "native-account"))]
+    if let Some(code) = app.try_state::<code_workspace::CodeState>() {
+        code.close();
+    }
+    #[cfg(all(windows, feature = "native-account"))]
+    if let Some(terminals) = app.try_state::<code_terminal::Terminals>() {
+        terminals.close_all();
+    }
+}
+
 fn main() {
     let builder = tauri::Builder::default();
     #[cfg(all(windows, feature = "native-account"))]
@@ -388,6 +410,9 @@ fn main() {
             app.manage(native_workspace::Turns::default());
             app.manage(code_workspace::CodeState::default());
             app.manage(code_terminal::Terminals::default());
+            app.manage(app_update::Updates::default());
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             app.add_capability(include_str!(
                 "../product-capabilities/windows-native-account.json"
             ))?;
@@ -483,6 +508,14 @@ fn main() {
             code_terminal::desktop_code_terminal_busy,
             #[cfg(all(windows, feature = "native-account"))]
             code_terminal::desktop_code_terminal_close,
+            #[cfg(all(windows, feature = "native-account"))]
+            app_update::desktop_update_status,
+            #[cfg(all(windows, feature = "native-account"))]
+            app_update::desktop_update_check,
+            #[cfg(all(windows, feature = "native-account"))]
+            app_update::desktop_update_download,
+            #[cfg(all(windows, feature = "native-account"))]
+            app_update::desktop_update_restart,
             #[cfg(all(windows, feature = "native-account-lab"))]
             native_account_lab::desktop_lab_auth_status,
             #[cfg(all(windows, feature = "native-account-lab"))]
@@ -498,23 +531,7 @@ fn main() {
         .expect("failed to start the local desktop shell")
         .run(|app, evt| {
             if matches!(evt, tauri::RunEvent::ExitRequested { .. }) {
-                flush_geometry(app);
-                #[cfg(all(windows, feature = "native-account-lab"))]
-                if let Some(lab) = app.try_state::<LabAuth>() {
-                    lab.close();
-                }
-                #[cfg(all(windows, feature = "native-account"))]
-                if let Some(account) = app.try_state::<Account>() {
-                    account.close();
-                }
-                #[cfg(all(windows, feature = "native-account"))]
-                if let Some(code) = app.try_state::<code_workspace::CodeState>() {
-                    code.close();
-                }
-                #[cfg(all(windows, feature = "native-account"))]
-                if let Some(terminals) = app.try_state::<code_terminal::Terminals>() {
-                    terminals.close_all();
-                }
+                leave(app);
             }
         });
 }
