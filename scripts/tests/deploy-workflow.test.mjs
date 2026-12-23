@@ -66,3 +66,40 @@ test("only the current scanned commit is eligible for deployment", (t) => {
     );
   }
 });
+
+test("deployment is skipped without cluster credentials and runs with them", () => {
+  const upgrade = workflow.jobs.deploy.steps.find(
+    ({ name }) => name === "Upgrade Helm Release",
+  ).run;
+  for (const [secret, helmStatus, expectedStatus, called] of [
+    ["", "0", 0, false],
+    [Buffer.from("synthetic").toString("base64"), "0", 0, true],
+    [Buffer.from("synthetic").toString("base64"), "4", 4, true],
+    ["not base64!", "0", 1, false],
+  ]) {
+    const result = spawnSync(
+      bash,
+      [
+        "--noprofile",
+        "--norc",
+        "-eo",
+        "pipefail",
+        "-c",
+        `helm() { echo "helm called"; return "$HELM_STATUS"; }\n${upgrade}`,
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_REPOSITORY: "subvincdebian/Genyxo",
+          RELEASE_SHA: "a".repeat(40),
+          KUBECONFIG_DATA: secret,
+          HELM_STATUS: helmStatus,
+        },
+      },
+    );
+    assert.equal(result.status, expectedStatus, result.stderr);
+    assert.equal(result.stdout.includes("helm called"), called);
+    assert.equal(result.stdout.includes("::warning::"), secret === "");
+  }
+});
