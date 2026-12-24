@@ -1,4 +1,5 @@
 "use client";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { type ReactNode } from "react";
 import { Avatar as SharedAvatar } from "@/shared/ui/Avatar";
 import { WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
@@ -124,10 +125,17 @@ export function State({
   const { text } = useAccountText();
   if (loading)
     return (
-      <div className={styles.state} role="status">
-        <span className={styles.spinner} />
-        {text("loading", "Loading your account…")}
-      </div>
+      <SkeletonShell label={text("loading", "Loading your account…")}>
+        {bones(4, (index) => (
+          <div className={styles.row} key={index}>
+            <span style={{ display: "grid", flex: 1, gap: 9 }}>
+              <Bone width={`${24 + index * 6}%`} height={14} />
+              <Bone width={`${58 - index * 7}%`} height={11} />
+            </span>
+            <Bone width={84} height={32} radius={10} />
+          </div>
+        ))}
+      </SkeletonShell>
     );
   if (error)
     return (

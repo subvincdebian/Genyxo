@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { allCommands, type Command } from "../native-workspace/menu-items";
 import type { AppCommands } from "./AppMenu";
 import { ChatView } from "./ChatView";
-import { useExplain } from "./Code";
+import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeProject, type CodeStatus } from "./code-api";
 import { onOpenedProject, openedProject } from "./code-project";
 import { FilesTab, FileView, useFinishedSteps } from "./Files";

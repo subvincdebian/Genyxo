@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const reference = {
   File: "New Chat@Ctrl+N|New Code Window@Alt+Ctrl+Shift+N|-|New Project…|-|Open File…@Alt+Ctrl+Shift+O|Open Folder…@Ctrl+Shift+O|-|Settings@Ctrl+,|-|Close Window@Ctrl+W|-|Exit",
   Edit: "Undo@Ctrl+Z|Redo@Ctrl+Y|-|Cut@Ctrl+X|Copy@Ctrl+C|Paste@Ctrl+V|Delete|Select All@Ctrl+A|-|Find…@Ctrl+F|Find Next@F3|Find Previous@Shift+F3|-|Find in Files…",
-  View: "Command Palette…@Ctrl+K|Sidebar@Ctrl+B|-|Changes@Ctrl+Shift+D|Browser@Ctrl+Shift+B|Files@Ctrl+Shift+F|Terminal@Ctrl+`|Side Chat@Ctrl+;|Close Pane@Ctrl+\\|-|Split View|-|Actual Size@Ctrl+0|Zoom In@Ctrl++|Zoom Out@Ctrl+-|Select Text with the Keyboard|-|Full Screen@F11|-|Reload@F5",
+  View: "Command Palette…@Ctrl+K|Sidebar@Ctrl+B|-|Changes@Ctrl+Shift+G|Browser@Ctrl+Shift+B|Files@Ctrl+Shift+F|Terminal@Ctrl+`|Side Chat@Ctrl+;|Close Pane@Ctrl+\\|-|Split View|-|Actual Size@Ctrl+0|Zoom In@Ctrl++|Zoom Out@Ctrl+-|Select Text with the Keyboard|-|Full Screen@F11|-|Reload@F5",
   Go: "Back@Alt+←|Forward@Alt+→|-|Genyxo|Code|-|Previous Chat@Ctrl+Shift+[|Next Chat@Ctrl+Shift+]|-|Search…@Ctrl+Shift+K",
   Window: "Move to New Window|-|Main Window",
   Help: "Genyxo Help@F1|Keyboard Shortcuts@Ctrl+/|View Changelog|-|Troubleshooting|-|Get Support|Send Feedback…|-|Usage Policy|Privacy Policy|Terms of Service|-|Check for Updates…|About Genyxo",

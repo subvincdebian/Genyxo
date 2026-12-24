@@ -263,7 +263,7 @@ function Personalization() {
   };
   if (!preferences.data)
     return preferences.error === null ? (
-      <Loading rows={4} />
+      <Loading rows={4} shape="form" />
     ) : (
       <div className="gx-error" role="alert">
         <p>{explain(preferences.error)}</p>
@@ -521,7 +521,7 @@ function UsageTab() {
           label: t(`${id} days`, `${id} дней`),
         }))}
       />
-      {loading && !data && <Loading rows={4} />}
+      {loading && !data && <Loading rows={5} shape="facts" />}
       {error !== null && (
         <div className="gx-error" role="alert">
           <p>{explain(error)}</p>

@@ -202,3 +202,62 @@ test("project plus opens creation directly and context menu preserves selection"
   ).not.toHaveAttribute("aria-disabled", "true");
   await expect(page).toHaveURL(/\/chat$/);
 });
+
+test("hidden sections move to More and the new order survives a reload", async ({ page }) => {
+  await page.goto("/chat");
+  const nav = page.locator(".ws-sidebar-nav");
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Edit sidebar…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit sidebar" });
+  await dialog.getByRole("checkbox", { name: "Library" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Library" })).toHaveAttribute("aria-checked", "false");
+  const first = dialog.getByRole("checkbox").first();
+  const before = await first.textContent();
+  await dialog.getByRole("listitem").first().getByRole("button").last().press("ArrowDown");
+  await expect(first).not.toHaveText(before ?? "");
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(nav.getByRole("link", { name: "Library", exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(nav.getByRole("link", { name: "Plugins", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Library", exact: true })).toHaveCount(0);
+  await more.click();
+  await expect(page.getByRole("menuitem", { name: "Library", exact: true })).toBeVisible();
+});
+
+test("search switches type with the arrow keys and opens a project", async ({ page }) => {
+  await page.goto("/chat");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Search chats, projects, files and actions" });
+  const field = dialog.getByRole("combobox");
+  await expect(field).toBeFocused();
+  await field.press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "Chats", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("option", { name: /Research notes/ })).toBeVisible();
+  await field.press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
+  await field.press("Enter");
+  await expect(page).toHaveURL(/\/projects\?id=5/);
+});
+
+test("a saved chat shows its messages and loads earlier ones", async ({ page }) => {
+  const messages = Array.from({ length: 80 }, (_, index) => ({ id: index + 1, sender: index % 2 ? "bot" : "user", content: `${index % 2 ? "Answer" : "Question"} ${index + 1}` }));
+  await page.route("**/api/chat/history/31**", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const before = Number(query.get("before")) || Infinity;
+    const limit = Number(query.get("limit")) || 60;
+    const older = messages.filter((message) => message.id < before);
+    return route.fulfill({ json: older.slice(-limit), headers: { "X-Has-More": older.length > limit ? "1" : "0" } });
+  });
+  await page.goto("/chat?id=31");
+  const log = page.getByRole("log");
+  await expect(log.getByText("Answer 80", { exact: true })).toBeVisible();
+  await expect(log.getByText("Question 1", { exact: true })).toHaveCount(0);
+  await log.hover();
+  await expect.poll(async () => {
+    await page.mouse.wheel(0, -4000);
+    const older = log.getByRole("button", { name: /earlier|older/i });
+    if (await older.isVisible()) await older.click();
+    return log.getByText("Question 1", { exact: true }).count();
+  }).toBeGreaterThan(0);
+});

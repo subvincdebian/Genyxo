@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { identity, isRow, maybe, rows, text } from "./values.ts";
+import type { AgentMode } from "./code-agent.ts";
+import { identity, isRow, maybe, rows, strings, text } from "./values.ts";
 
 export const codeErrors = [
   "denied",
@@ -11,6 +12,13 @@ export const codeErrors = [
   "elevated",
   "invalid",
   "limit",
+  "dirty",
+  "busy",
+  "exists",
+  "remote",
+  "unreachable",
+  "host-key",
+  "auth",
   "failed",
 ] as const;
 export type CodeError = (typeof codeErrors)[number];
@@ -27,6 +35,13 @@ export type CodeProject = Readonly<{
   name: string;
   path: string;
   trusted: boolean;
+  mode: AgentMode;
+  host: string | null;
+}>;
+export type CodeBranch = Readonly<{
+  name: string;
+  current: boolean;
+  worktree: string | null;
 }>;
 export type CodeStatus = Readonly<{
   git: boolean;
@@ -65,8 +80,16 @@ const project = (row: Record<string, unknown>): CodeProject | null => {
         name: text(row.name),
         path: text(row.path),
         trusted: row.trusted === true,
+        mode: row.mode === "edits" || row.mode === "full" ? row.mode : "ask",
+        host: maybe(row.host),
       }
     : null;
+};
+
+const one = (value: unknown): CodeProject => {
+  const found = isRow(value) ? project(value) : null;
+  if (!found) throw new CodeFailure("failed");
+  return found;
 };
 
 export const codeApi = {
@@ -79,6 +102,32 @@ export const codeApi = {
   reveal: (id: string) => command("reveal", { project: id }),
   trust: async (id: string, russian: boolean) =>
     (await command("trust", { project: id, russian })) === true,
+  mode: async (id: string, mode: AgentMode, russian: boolean) =>
+    (await command("mode", { project: id, mode, russian })) === true,
+  branches: async (id: string) =>
+    rows(await command("branches", { project: id }), (row): CodeBranch | null => {
+      const name = maybe(row.name);
+      return name
+        ? {
+            name,
+            current: row.current === true,
+            worktree: maybe(row.worktree),
+          }
+        : null;
+    }),
+  switchBranch: (id: string, branch: string, create: boolean) =>
+    command("switch", { project: id, branch, create }),
+  worktree: async (id: string, branch: string) =>
+    one(await command("worktree", { project: id, branch })),
+  files: async (id: string) => strings(await command("files", { project: id })),
+  hosts: async () => strings(await command("hosts")),
+  folders: async (host: string, path: string) => {
+    const value = await command("folders", { host, path });
+    const row = isRow(value) ? value : {};
+    return { path: text(row.path), folders: strings(row.folders) };
+  },
+  connect: async (host: string, path: string) =>
+    one(await command("connect", { host, path })),
   status: async (id: string): Promise<CodeStatus> => {
     const value = await command("status", { project: id });
     const row = isRow(value) ? value : {};

@@ -150,7 +150,8 @@ test("library items are selected, added to a project and deleted together", asyn
   for (const name of ["Notes", "Sketch"]) { await page.locator(".lb-tile", { hasText: name }).hover(); await page.getByRole("checkbox", { name: `Select ${name}` }).click(); }
   const bar = page.getByRole("toolbar", { name: "Selected: 2" });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/web-library.png` });
-  await bar.getByRole("button", { name: "Add to project" }).click();
+  await bar.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Add to project" }).click();
   await page.getByRole("menuitem", { name: "Alpha" }).click();
   await expect(bar).toHaveCount(0);
   expect(sent.at(-1)).toMatchObject({ path: "/projects/1", body: { libraryIds: [1, 2] } });

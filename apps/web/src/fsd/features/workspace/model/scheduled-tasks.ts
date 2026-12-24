@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { workspaceRequest } from "./types";
 
 export type Repeat = "once" | "daily" | "weekdays" | "weekly" | "monthly";
+export type TaskNotify = "all" | "errors" | "none";
 export type TaskStatus = "active" | "paused" | "completed";
 export type ScheduledTask = {
   id: number;
@@ -20,38 +21,10 @@ export type ScheduledTask = {
   lastError: string | null;
   runs: number;
   running: boolean;
+  projectId?: number | null;
+  newChat?: boolean;
+  notify?: TaskNotify;
 };
-
-export const REPEAT_LABELS: Record<Repeat, string> = {
-  once: "Once",
-  daily: "Every day",
-  weekdays: "Weekdays",
-  weekly: "Every week",
-  monthly: "Every month",
-};
-
-/** "26 Oct 2026 · 20:19" in the task's own time zone. */
-export function formatRun(value: string | null, timeZone: string) {
-  if (!value) return "";
-  const date = new Date(value);
-  try {
-    const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone }).format(date);
-    const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(date);
-    return `${day} · ${time}`;
-  } catch {
-    return date.toLocaleString();
-  }
-}
-
-/** "Every weekday at 08:00", "Once · 26 Oct 2026 · 20:19". */
-export function describeTask(task: ScheduledTask) {
-  if (task.status === "completed") return "Completed";
-  if (task.status === "paused") return `Paused · ${REPEAT_LABELS[task.schedule.repeat]}`;
-  if (task.schedule.repeat === "once") return formatRun(task.nextRunAt, task.timezone);
-  const weekday = new Date(`${task.schedule.date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "long", timeZone: "UTC" });
-  const every = { daily: "Every day", weekdays: "Every weekday", weekly: `Every ${weekday}`, monthly: `Monthly, day ${Number(task.schedule.date.slice(8))}` }[task.schedule.repeat];
-  return `${every} · ${task.schedule.time}`;
-}
 
 /** Every open card and panel shows the same task: edits anywhere are announced. */
 function announceTask(task: ScheduledTask | { id: number; deleted: true }) {

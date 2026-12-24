@@ -2485,17 +2485,12 @@ html[data-theme="light"] .current-model-name {
   transition: background 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
-.input-form .voice-btn:hover,
-.input-form .voice-btn.is-listening {
+.input-form .voice-btn:hover {
   background: rgba(0, 242, 255, 0.12);
   color: #28e6e3;
 }
 
-.input-form .voice-btn.is-listening {
-  animation: voice-pulse 1.4s ease-in-out infinite;
-}
 .input-form .voice-btn i { position: static; transform: none; font-size: 16px; color: #d4dadd; }
-.input-form .voice-btn.is-listening i { color: #23e2df; }
 
 .input-form .send-btn {
   width: 0;
@@ -2522,11 +2517,6 @@ html[data-theme="light"] .current-model-name {
 
 .input-form .send-btn i { top: 0; left: 0; }
 .input-form .send-btn:disabled { opacity: .45; }
-.dictation-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-
-@keyframes voice-pulse {
-  50% { box-shadow: 0 0 0 7px rgba(0, 242, 255, .08); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .input-form .voice-btn, .input-form .send-btn { transition: none; animation: none; }

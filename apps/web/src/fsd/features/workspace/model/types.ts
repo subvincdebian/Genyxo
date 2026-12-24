@@ -46,6 +46,7 @@ export interface WorkspacePreferences {
   timezone: string;
   libraryView: "grid" | "list";
   timezoneInitialized?: boolean;
+  sidebar?: { order: string[]; hidden: string[] };
 }
 export interface WorkspaceSnapshot {
   conversations: WorkspaceConversation[];

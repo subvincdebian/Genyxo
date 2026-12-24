@@ -6,12 +6,8 @@
 /* Installed strip: tooltip wrappers must not change tile geometry. */
 .pl-strip .ws-tooltip-owner { display: flex; flex: none; }
 .pl-page a.pl-tile-lg { width: 52px; height: 52px; padding: 0; }
-.pl-page a.pl-row-main:focus-visible, .pl-apps a:focus-visible, .pl-crumbs a:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: 1px; }
-
+.pl-page a.pl-row-main:focus-visible, .pl-apps a:focus-visible,
 .pl-detail, .pl-settings { max-width: 960px; }
-.pl-crumbs-top { margin: -10px 0 30px; }
-.pl-crumbs a { padding: 2px 6px; margin-left: -6px; border-radius: 8px; color: var(--gx-text-2); text-decoration: none; transition: background 140ms, color 140ms; }
-.pl-crumbs a:hover { color: var(--gx-text); background: var(--gx-hover); }
 .pl-detail-head, .pl-settings-head { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
 .pl-detail-title { flex: 1; min-width: 0; }
 .pl-detail-title h1 { margin: 0; color: var(--gx-text); font: 650 26px/1.2 var(--gx-display); letter-spacing: -.02em; }

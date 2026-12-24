@@ -6,7 +6,8 @@ import { useLanguage } from "@/shared/i18n";
 import { ProjectGlyph } from "@/shared/ui/project-icons";
 import { WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
-import { ConfirmDelete, jsonBody, ResourceState, SearchButton, usePageQuery } from "./page-tools";
+import { BackButton, ConfirmDelete, jsonBody, ResourceState, SearchButton, usePageQuery, useQueryState, useScrollReturn } from "./page-tools";
+import { ProjectSkeleton, ProjectsSkeleton } from "./skeletons";
 import "./library-page.css";
 import "./projects-page.css";
 
@@ -110,7 +111,7 @@ export function WorkspaceProjectsPage() {
   const { projects, change } = useProjectChanges();
   const id = Number(query.get("id")) || null;
   const open = (next: number | null) => setQuery({ id: next ? String(next) : null });
-  if (loading || error) return <section className="wp-library lb-page pj-page"><header className="lb-head"><h1>{copy("projects", "Projects")}</h1></header><ResourceState loading={loading} error={error} retry={() => void refresh()} /></section>;
+  if (loading || error) return <section className="wp-library lb-page pj-page">{id ? <BackButton label={copy("allProjects", "All projects")} onBack={() => open(null)} /> : <header className="lb-head"><h1>{copy("projects", "Projects")}</h1></header>}<ResourceState skeleton={id ? <ProjectSkeleton /> : <ProjectsSkeleton />} loading={loading} error={error} retry={() => void refresh()} /></section>;
   const project = id ? projects.find((item) => item.id === id) : null;
   if (id && project) return <ProjectDetail key={id} project={project} change={change} onBack={() => open(null)} />;
   if (id) return <section className="wp-library lb-page pj-page"><div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name="folder" size={28} /></span><h2>{copy("notFound", "Project not found")}</h2><p>{copy("notFoundHint", "It was deleted or belongs to another account.")}</p><button type="button" onClick={() => open(null)}>{copy("allProjects", "All projects")}</button></div></section>;
@@ -118,10 +119,11 @@ export function WorkspaceProjectsPage() {
 }
 
 function ProjectList({ projects, change, onOpen, copy }: { projects: readonly WorkspaceProject[]; change: Change; onOpen: (id: number) => void; copy: Copy }) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useQueryState<string>("q", "");
+  useScrollReturn("projects", true);
   const [searchKey, setSearchKey] = useState(0);
-  const [state, setState] = useState<"active" | "archived">("active");
-  const [sort, setSort] = useState<"updated" | "created" | "name">("updated");
+  const [state, setState] = useQueryState<"active" | "archived">("state", "active", ["active", "archived"]);
+  const [sort, setSort] = useQueryState<"updated" | "created" | "name">("sort", "updated", ["updated", "created", "name"]);
   const [menu, setMenu] = useState<{ id: number; trigger: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<WorkspaceProject | null>(null);
   const [creating, setCreating] = useState(false);
@@ -199,7 +201,7 @@ function ProjectDetail({ project, change, onBack }: { project: WorkspaceProject;
     ...files.map((file) => ({ key: `file-${file.id ?? file.name}`, icon: "file", label: file.name, remove: () => setRemoving({ id: file.id ?? file.name, name: file.name }) })),
   ];
   return <section className="wp-library lb-page pj-page" aria-labelledby="project-title">
-    <button type="button" className="lb-back pj-back" onClick={onBack}><WorkspaceIcon name="arrow-left" size={18} />{copy("allProjects", "All projects")}</button>
+    <BackButton label={copy("allProjects", "All projects")} onBack={onBack} />
     <header className="lb-head">
       <h1 id="project-title" className="pj-title"><ProjectGlyph icon={project.icon} color={project.color} size={26} /><span>{project.name}</span></h1>
       <div className="lb-toolbar">

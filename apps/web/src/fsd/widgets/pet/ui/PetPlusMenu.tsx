@@ -1,4 +1,5 @@
 "use client";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { workspaceRequest } from "@/features/workspace";
@@ -353,10 +354,7 @@ export function PetPlusMenu({
                 );
               })}
               {section.loading && !section.entries.length && (
-                <div className={styles.loading} role="status" aria-label="Loading">
-                  <span />
-                  <span />
-                </div>
+                <SkeletonShell label="Loading">{bones(3, (index) => <span key={index} style={{ display: "flex", alignItems: "center", gap: 10, height: 34, padding: "0 10px" }}><Bone width={18} height={18} radius={6} /><Bone width={`${34 + index * 13}%`} height={11} /></span>)}</SkeletonShell>
               )}
               {section.empty && !section.loading && !section.entries.length && <p className={styles.empty}>{section.empty}</p>}
             </div>

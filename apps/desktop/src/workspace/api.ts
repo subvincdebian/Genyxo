@@ -187,6 +187,12 @@ export const api = {
     });
     return isRow(value) ? text(value.text).trim() : "";
   },
+  speak: async (words: string, voice: string) => {
+    const value = await call("voice-speak", { text: words, voice });
+    const audio = isRow(value) ? text(value.audio) : "";
+    if (!isRow(value) || !audio) throw new Failure("server");
+    return { audio, mimeType: text(value.mimeType) };
+  },
   stream: (turn: TurnRequest) => command("desktop_workspace_stream", { turn }),
   stop: (clientRequestId: string) =>
     command("desktop_workspace_stop", { clientRequestId }),

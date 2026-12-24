@@ -241,28 +241,6 @@
     transform: rotate(360deg);
   }
 }
-.loading {
-  display: grid;
-  gap: 6px;
-  padding: 6px 10px;
-}
-.loading span {
-  height: 28px;
-  border-radius: 9px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--pet-text) 6%, transparent) 0%,
-    color-mix(in srgb, var(--pet-text) 13%, transparent) 50%,
-    color-mix(in srgb, var(--pet-text) 6%, transparent) 100%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.2s ease-in-out infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
 .empty {
   margin: 10px 12px;
   color: var(--pet-muted);

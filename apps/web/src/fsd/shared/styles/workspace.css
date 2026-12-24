@@ -84,7 +84,6 @@
 @keyframes ws-icon-draw { 0%,8%,100% { transform: none; } 2% { transform: rotate(-8deg) translateX(-.5px); } 5% { transform: rotate(5deg) translateX(.5px); } }
 @keyframes ws-icon-lift { 0%,8%,100% { transform: none; } 2.5% { transform: translateY(-2px) rotate(-4deg); } 5% { transform: translateY(.5px) rotate(2deg); } }
 @keyframes ws-tooltip-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-.ws-skeleton { background: var(--ws-selection); border-radius: 9px; animation: ws-pulse 1.9s ease-in-out infinite; }
 .ws-inline-error { color: var(--ws-danger); font-size: 13px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ws-empty { color: var(--ws-muted); padding: 30px 12px; font-size: 13px; text-align: center; }
 .ws-project-tabs { display: flex; gap: 6px; margin-bottom: 20px; }

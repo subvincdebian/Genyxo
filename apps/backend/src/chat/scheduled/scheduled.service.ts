@@ -12,6 +12,7 @@ import { Writable } from "stream";
 import type { ServerResponse } from "http";
 import { Repository } from "typeorm";
 import { Conversation } from "../conversation.entity";
+import { ChatProject } from "../project.entity";
 import { WorkspaceRecord } from "../workspace/workspace-record.entity";
 import { UsersService } from "../../users/users.service";
 import { NotificationsService } from "../../notifications/notifications.service";
@@ -33,6 +34,7 @@ import {
 } from "./schedule";
 
 type TaskStatus = "active" | "paused" | "completed";
+type TaskNotify = "all" | "errors" | "none";
 type Place = { name: string; lat: number; lng: number; address?: string };
 type TaskData = {
   title: string;
@@ -51,6 +53,9 @@ type TaskData = {
   runs?: number;
   runningSince?: string | null;
   runningLease?: string;
+  projectId?: number | null;
+  newChat?: boolean;
+  notify?: TaskNotify;
 };
 type Input = Record<string, any>;
 
@@ -130,6 +135,9 @@ export class ScheduledService {
       lastRunAt: data.lastRunAt || null,
       lastError: data.lastError || null,
       runs: data.runs || 0,
+      projectId: data.projectId ?? null,
+      newChat: Boolean(data.newChat),
+      notify: data.notify || "all",
       running: Boolean(data.runningSince),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -219,6 +227,56 @@ export class ScheduledService {
       : null;
   }
 
+  private async destination(userId: number, input: Input) {
+    const chosen: Pick<TaskData, "projectId" | "newChat" | "notify"> = {};
+    if (input.newChat !== undefined) {
+      if (typeof input.newChat !== "boolean")
+        throw new BadRequestException("newChat must be a boolean");
+      chosen.newChat = input.newChat;
+    }
+    if (input.notify !== undefined) {
+      if (!["all", "errors", "none"].includes(input.notify))
+        throw new BadRequestException("notify must be all, errors or none");
+      chosen.notify = input.notify;
+    }
+    if (input.projectId !== undefined) {
+      if (input.projectId !== null) {
+        const id = Number(input.projectId);
+        if (!Number.isSafeInteger(id) || id < 1)
+          throw new BadRequestException("Invalid projectId");
+        const project = await this.records.manager
+          .getRepository(ChatProject)
+          .findOne({ where: { id, userId }, select: ["id"] });
+        if (!project) throw new NotFoundException("Project not found");
+        chosen.projectId = id;
+      } else chosen.projectId = null;
+    }
+    return chosen;
+  }
+
+  private async chatFor(
+    userId: number,
+    data: Pick<TaskData, "title" | "projectId">,
+  ) {
+    const projectId = data.projectId
+      ? ((
+          await this.records.manager
+            .getRepository(ChatProject)
+            .findOne({ where: { id: data.projectId, userId }, select: ["id"] })
+        )?.id ?? null)
+      : null;
+    const chat = await this.conversations.save(
+      this.conversations.create({
+        userId,
+        title: data.title,
+        titleSource: "manual",
+        titleStatus: "complete",
+        ...(projectId ? { projectId } : {}),
+      }),
+    );
+    return chat.id;
+  }
+
   /** Saved places ("@Home", "@Work") the run may route to. */
   private places(value: unknown): Place[] {
     if (!Array.isArray(value)) return [];
@@ -261,6 +319,8 @@ export class ScheduledService {
     if (!isTimeZone(timezone))
       throw new BadRequestException("Unknown time zone");
     const title = this.text(input.title, "title", 80);
+    const prompt = this.text(input.prompt, "prompt", 4000);
+    const destination = await this.destination(userId, input);
     const schedule = this.schedule(input, timezone);
     // Reject unsupported dates before creating a conversation or task row.
     if (this.temporal) assertTemporalScheduleSupported(schedule, timezone);
@@ -273,21 +333,12 @@ export class ScheduledService {
       if (!owned) conversationId = null;
     }
     // A task made on the Scheduled page gets its own chat for its answers.
-    if (!conversationId)
-      conversationId = (
-        await this.conversations.save(
-          this.conversations.create({
-            userId,
-            title,
-            titleSource: "manual",
-            titleStatus: "complete",
-          }),
-        )
-      ).id;
+    if (!conversationId && !destination.newChat)
+      conversationId = await this.chatFor(userId, { title, ...destination });
     const model = String(input.model || defaults.model || DEFAULT_MODEL);
     const data: TaskData = {
       title,
-      prompt: this.text(input.prompt, "prompt", 4000),
+      prompt,
       schedule,
       timezone,
       status: "active",
@@ -298,6 +349,7 @@ export class ScheduledService {
       language: defaults.language,
       nextRunAt: nextRun(schedule, timezone, new Date())?.toISOString() || null,
       runs: 0,
+      ...destination,
     };
     if (!data.nextRunAt)
       throw new BadRequestException("That time has already passed");
@@ -331,6 +383,11 @@ export class ScheduledService {
       data.title = this.text(input.title, "title", 80);
     if (input.prompt !== undefined)
       data.prompt = this.text(input.prompt, "prompt", 4000);
+    if (input.model !== undefined && input.model !== data.model) {
+      if (!this.pricing.getModelConfig(String(input.model)))
+        throw new BadRequestException("Unknown model");
+      data.model = String(input.model);
+    }
     if (input.timezone !== undefined) {
       if (!isTimeZone(String(input.timezone)))
         throw new BadRequestException("Unknown time zone");
@@ -384,6 +441,7 @@ export class ScheduledService {
   }
 
   async update(userId: number, id: number, input: Input) {
+    const destination = await this.destination(userId, input);
     if (this.temporal && input.status === "paused" && !changesTiming(input)) {
       const initial = await this.row(userId, id);
       this.updatePlan(initial, input);
@@ -397,6 +455,11 @@ export class ScheduledService {
       async (row, records) => {
         const plan = this.updatePlan(row, input);
         // Preserve any running lease claimed after the preliminary read.
+        const moved =
+          destination.projectId !== undefined &&
+          destination.projectId !== (plan.data.projectId ?? null);
+        Object.assign(plan.data, destination);
+        if (moved) plan.data.conversationId = null;
         row.data = plan.data;
         const saved = await records.save(row);
         return { ...plan, saved };
@@ -491,21 +554,12 @@ export class ScheduledService {
         throw new Error("Not enough credits");
       let conversationId = data.conversationId;
       const exists =
+        !data.newChat &&
         conversationId &&
         (await this.conversations.findOne({
           where: { id: conversationId, userId: row.userId },
         }));
-      if (!exists)
-        conversationId = (
-          await this.conversations.save(
-            this.conversations.create({
-              userId: row.userId,
-              title: data.title,
-              titleSource: "manual",
-              titleStatus: "complete",
-            }),
-          )
-        ).id;
+      if (!exists) conversationId = await this.chatFor(row.userId, data);
       data.conversationId = conversationId;
       // The chat pipeline streams to a response; a run streams to nowhere and
       // keeps the error event, if any, to show on the task.
@@ -577,6 +631,9 @@ export class ScheduledService {
       },
     );
     if (!recorded) return "unconfirmed";
+    const outcome = error === null ? "recorded" : "recorded-failure";
+    if (data.notify === "none" || (data.notify === "errors" && !error))
+      return outcome;
     const chat =
       !error && data.conversationId
         ? await this.conversations
@@ -600,6 +657,6 @@ export class ScheduledService {
         preview: error ? undefined : answerPreview(answer),
       })
       .catch(() => this.logger.warn(`Task ${row.id} notification failed`));
-    return error === null ? "recorded" : "recorded-failure";
+    return outcome;
   }
 }

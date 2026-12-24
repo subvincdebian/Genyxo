@@ -1,4 +1,5 @@
 "use client";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
@@ -75,7 +76,7 @@ export function ComposerPalette({ anchor, compact, sections, active, onActive, o
             {entry.busy ? <span className="gx-cp-spinner" /> : entry.current ? <span className="gx-cp-end"><WorkspaceIcon name="check" size={15} /></span> : entry.submenu ? <span className="gx-cp-end"><WorkspaceIcon name="chevron" size={15} /></span> : null}
           </div>;
         })}
-        {section.loading && !section.entries.length && <div className="gx-cp-loading" role="status" aria-label="Loading"><span /><span /></div>}
+        {section.loading && !section.entries.length && <SkeletonShell label="Loading">{bones(3, (index) => <span className="gx-cp-row" key={index}><Bone width={20} height={20} radius={6} /><Bone width={`${34 + index * 13}%`} height={12} /></span>)}</SkeletonShell>}
         {section.empty && !section.loading && !section.entries.length && <p className="gx-cp-empty">{section.empty}</p>}
       </div> : null)}
       {!hasEntries && !sections.some((section) => section.empty) && <p className="gx-cp-empty">No matches</p>}

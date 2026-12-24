@@ -1,4 +1,5 @@
 "use client";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
@@ -98,7 +99,7 @@ function Picker({ title, empty, load, limit, onPick, onClose }: { title: string;
   return <WorkspaceDialog title={title} onClose={onClose}>
     <input className="pc-input" type="search" autoFocus value={query} placeholder={copy("search", "Search")} aria-label={copy("search", "Search")} onChange={(event) => setQuery(event.target.value)} />
     <div className="pc-picker" aria-busy={!state.items && !state.error}>
-      {!state.items && !state.error && <p role="status"><Spinner size="sm" /></p>}
+      {!state.items && !state.error && <SkeletonShell label={copy("loading", "Loading")}>{bones(6, (index) => <span key={index} style={{ display: "flex", alignItems: "center", gap: 12, height: 40, padding: "0 10px" }}><Bone width={18} height={18} radius={6} /><Bone width={`${38 + ((index * 17) % 40)}%`} height={13} /></span>)}</SkeletonShell>}
       {state.error && <p role="alert">{state.error} <button type="button" className="ws-btn" onClick={() => setAttempt((value) => value + 1)}>{copy("retry", "Try again")}</button></p>}
       {state.items?.length === 0 && <p>{query.trim() ? copy("noResults", "No results found") : empty}</p>}
       {state.items?.map((item) => <button key={item.id} type="button" role="checkbox" aria-checked={chosen.has(item.id)} onClick={() => toggle(item)}><span className="pc-check" aria-hidden="true"><WorkspaceIcon name="check" size={13} /></span><span>{item.name}</span></button>)}

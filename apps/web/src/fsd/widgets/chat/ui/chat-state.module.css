@@ -1,0 +1,16 @@
+.transcript { width: 100%; max-width: 768px; margin: 0 auto; padding: 24px 16px; }
+.turn { display: grid; gap: 26px; margin-bottom: 34px; }
+.ask { display: flex; justify-content: flex-end; }
+.answer { display: grid; gap: 12px; }
+.problem { display: grid; justify-items: center; gap: 14px; margin: 18vh auto 0; color: var(--gx-text-2); font: 400 15px/1.5 var(--gx-font); text-align: center; }
+.button { height: 38px; padding: 0 16px; border: 1px solid var(--gx-border-strong); border-radius: 999px; color: var(--gx-text); background: transparent; font: 500 14px/1 var(--gx-font); cursor: pointer; transition: background-color 140ms ease, transform 140ms cubic-bezier(.23, 1, .32, 1); }
+.button:active { transform: scale(.97); }
+.older { display: flex; justify-content: center; }
+.files { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 2px; }
+.file { display: flex; align-items: center; gap: 9px; max-width: 230px; height: 44px; padding: 0 6px 0 10px; border: 1px solid var(--gx-border); border-radius: 13px; color: var(--gx-text); background: var(--gx-hover); font: 500 13.5px/1.3 var(--gx-font); transition: opacity 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+@starting-style { .file { opacity: 0; transform: scale(.96); } }
+.file img { width: 30px; height: 30px; margin-left: -4px; border-radius: 8px; object-fit: cover; }
+.file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file button { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; color: var(--gx-muted); background: transparent; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .button:hover, .file button:hover { color: var(--gx-text); background: var(--gx-active); } }
+@media (prefers-reduced-motion: reduce) { .button:active { transform: none; } .file { transition: none; } }

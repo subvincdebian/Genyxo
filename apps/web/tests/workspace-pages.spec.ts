@@ -52,7 +52,7 @@ test("library filters favorites, searches and opens folders", async ({ page }) =
 test("plugins have independent catalog scopes and skills create a personal preset", async ({ page }) => {
   await workspace(page);
   await page.route("**/api/integrations", (route) => route.fulfill({ json: { encryptionAvailable: true, categories: [{ id: "popular", name: "Popular", description: "" }], plugins: [{ id: "google-calendar", name: "Google Calendar", description: "Manage Google Calendar events", categories: ["popular"], permissions: ["Read events"], capabilities: [], auth: { type: "oauth", provider: "Google" }, configured: false, status: "unconfigured", connection: null }] } }));
-  await page.goto("/plugins");
+  await page.goto("/plugins?tab=plugins");
   await expect(page.getByRole("link", { name: /^Google Calendar/ })).toBeVisible();
   await page.getByRole("tab", { name: "Personal", exact: true }).click();
   await expect(page.getByRole("link", { name: /^Google Calendar/ })).toHaveCount(0);
@@ -97,7 +97,7 @@ test("scheduled searches, filters, sorts and resets the task list", async ({ pag
   await expect(filter).not.toHaveClass(/is-on/);
   await find.click();
   await search.fill("briefing");
-  await expect(page.getByRole("button", { name: "Add Morning briefing", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Morning briefing/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reset", exact: true })).toHaveCount(0);
   await search.fill("PROMPT 4");
   await expect(rows).toHaveText(["Bills"]);
@@ -111,15 +111,19 @@ test("scheduled searches, filters, sorts and resets the task list", async ({ pag
 
 test("scheduled starts empty with recommendations and a task composer", async ({ page }) => {
   await workspace(page); await page.goto("/scheduled");
-  await expect(page.getByText(/No tasks yet/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add Morning briefing", exact: true })).toBeVisible();
-  const create = page.getByRole("button", { name: "Create task", exact: true });
-  await expect(create).toBeDisabled();
-  await page.getByLabel("Describe a task").fill("Every morning at 8 send me the weather");
-  await expect(create).toBeEnabled();
-  await page.getByRole("button", { name: "Search tasks", exact: true }).click();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByLabel("Describe a task")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Put routine on a schedule" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Morning briefing/ })).toBeVisible();
+  await page.getByRole("button", { name: "New task", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByLabel("Instructions", { exact: true })).toBeFocused();
+  await dialog.getByLabel("Instructions", { exact: true }).fill("Every morning at 8 send me the weather");
+  await dialog.getByRole("button", { name: "Advanced", exact: true }).click();
+  await dialog.getByRole("switch", { name: "New chat for every run" }).click();
+  const request = page.waitForRequest((item) => item.method() === "POST" && item.url().endsWith("/scheduled"));
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  expect((await request).postDataJSON()).toMatchObject({ newChat: true, notify: "all", projectId: null });
 });
 
 test("workspace forms explain missing values and focus the first invalid field", async ({ page }) => {

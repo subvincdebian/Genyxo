@@ -4,6 +4,7 @@ import Link from "next/link";
 import { readWorkspaceTheme, setWorkspaceTheme, type WorkspaceTheme } from "@/shared/lib/theme";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -21,6 +22,10 @@ import {
   CreateProjectDialog,
   ShareDialog,
   isWorkspaceSignInError,
+  parseLayout,
+  sidebarSections,
+  type SidebarLayout,
+  type SidebarSection,
   useWorkspace,
   type WorkspaceConversation,
   type WorkspacePreferences,
@@ -40,7 +45,15 @@ import { useVirtualList } from "@/shared/lib/use-virtual-list";
 import { conversationKey, useConversationStore } from "@/features/conversation/model/conversation-store";
 import { groupSidebarConversations } from "../model/sidebar-groups";
 import { sidebarCopy } from "../model/sidebar-copy";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
+import { SidebarEditor } from "./SidebarEditor";
 import "./WorkspaceSidebar.css";
+
+const SECTION_ICONS: Record<SidebarSection, string> = { scheduled: "clock", projects: "folder", library: "library", plugins: "plugins", agents: "bolt" };
+
+function SidebarSkeleton() {
+  return <div aria-hidden="true">{[3, 7].map((count, section) => <div key={section} className="ws-skeleton-section"><Bone width={64 + section * 18} height={11} />{bones(count, (index) => <span key={index} className="ws-skeleton-row">{section === 0 && <Bone width={18} height={18} radius={6} />}<Bone width={`${48 + ((index * 17) % 40)}%`} height={13} /></span>)}</div>)}</div>;
+}
 
 type Entity =
   | { kind: "chat"; item: WorkspaceConversation }
@@ -162,6 +175,7 @@ export function WorkspaceSidebar({
   const [hoverProject, setHoverProject] = useState<number | null>(null);
   const [dragTarget, setDragTarget] = useState<number | null>(null);
   const dragTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [editingSidebar, setEditingSidebar] = useState(false);
   const [archive, setArchive] = useState(false);
   const [archivedChats, setArchivedChats] = useState<WorkspaceConversation[]>(
     [],
@@ -173,6 +187,16 @@ export function WorkspaceSidebar({
   const [indicator, setIndicator] = useState<CSSProperties>({ opacity: 0 });
   const [theme, setTheme] = useState<WorkspaceTheme>("your");
   const prefs = { ...preferences, ...preferencePatch };
+  const [cachedLayout, setCachedLayout] = useState<SidebarLayout | null>(null);
+  const savedLayout = preferences.sidebar;
+  useEffect(() => {
+    if (loading || userId === null || !savedLayout) return;
+    try {
+      localStorage.setItem(`genyxo:sidebar-layout:v1:${userId}`, JSON.stringify(savedLayout));
+    } catch {
+      return;
+    }
+  }, [loading, savedLayout, userId]);
   const visibleChats = conversations
     .map((chat) => ({ ...chat, ...chatPatches[chat.id] }))
     .filter((chat) => !chat.archivedAt);
@@ -265,6 +289,13 @@ export function WorkspaceSidebar({
       /* Corrupt or unavailable storage uses the mounted defaults. */
     }
     setExpandedState({ owner: userId, ids, projects: show });
+    let layout: SidebarLayout | null = null;
+    try {
+      layout = parseLayout(localStorage.getItem(`genyxo:sidebar-layout:v1:${userId}`));
+    } catch {
+      layout = null;
+    }
+    setCachedLayout(layout);
   }, [userId]);
   useEffect(() => {
     if (!loading && expandedState.owner === userId) {
@@ -909,14 +940,8 @@ export function WorkspaceSidebar({
       </Link>
     );
   }
-  const navItems = [
-    { href: "/projects", key: "projects" as const, icon: "folder" },
-    { href: "/library", key: "library" as const, icon: "library" },
-    { href: "/plugins", key: "plugins" as const, icon: "plugins" },
-    { href: "/scheduled", key: "scheduled" as const, icon: "clock" },
-    { href: "/agents", key: "agents" as const, icon: "plugins" },
-  ];
-  if (!collapsed) navItems.unshift(...navItems.splice(3, 1));
+  const layout = sidebarSections(loading ? cachedLayout : prefs.sidebar);
+  const navItems = layout.shown.map((key) => ({ href: `/${key}`, key, icon: SECTION_ICONS[key] }));
 
   return (
     <div
@@ -1047,12 +1072,7 @@ export function WorkspaceSidebar({
             aria-label={label("loading")}
             className="ws-sidebar-skeleton"
           >
-            {Array.from({ length: 8 }, (_, index) => (
-              <span
-                key={index}
-                style={{ width: `${65 + (index % 3) * 12}%` }}
-              />
-            ))}
+            <SidebarSkeleton />
           </div>
         ) : error && isWorkspaceSignInError(error) ? (
           <div className="gx-signin-card">
@@ -1466,24 +1486,26 @@ export function WorkspaceSidebar({
           <div ref={menuBody}>
             {menu.kind === "overview" && (
               <>
+                {layout.hidden.map((key) => (
+                  <Fragment key={key}>
+                    {menuLink(label(key), `/${key}`, SECTION_ICONS[key])}
+                  </Fragment>
+                ))}
+                {layout.hidden.length > 0 && (
+                  <div className="ws-menu-divider" />
+                )}
                 {menuLink(label("maps"), "/maps", "maps")}
                 {menuLink(label("images"), "/library?tab=images", "image")}
                 {menuLink(label("assistants"), "/plugins?tab=skills", "cube")}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ws-sidebar-menu-item"
-                  aria-disabled="true"
-                  aria-describedby="workspace-overview-planned"
-                  onClick={() => notify(label("planned"))}
-                >
-                  <WorkspaceIcon name="sites" />
-                  <span>{label("sites")}</span>
-                </button>
-                {menuLink(label("integrations"), "/plugins", "plugins")}
-                <span id="workspace-overview-planned" className="ws-sr-only">
-                  {label("planned")}
-                </span>
+                <div className="ws-menu-divider" />
+                {menuAction(
+                  label("editSidebar"),
+                  () => {
+                    closeMenu();
+                    setEditingSidebar(true);
+                  },
+                  "edit",
+                )}
               </>
             )}
             {menu.kind === "more" && (
@@ -1820,6 +1842,21 @@ export function WorkspaceSidebar({
           </div>
         </WorkspaceDialog>
       )}
+      {editingSidebar && (
+        <SidebarEditor
+          layout={prefs.sidebar}
+          icons={SECTION_ICONS}
+          name={(id) => label(id)}
+          copy={{
+            title: label("editSidebar").replace("…", ""),
+            hint: label("editSidebarHint"),
+            move: label("moveSection"),
+            done: label("done"),
+          }}
+          onSave={(sidebar) => void savePreference({ sidebar })}
+          onClose={() => setEditingSidebar(false)}
+        />
+      )}
       {archive && (
         <WorkspaceDialog
           title={label("archive")}
@@ -1830,7 +1867,7 @@ export function WorkspaceSidebar({
         >
           <div className="ws-sidebar-archive">
             {archivedChats.map((chat) => chatRow(chat, true))}
-            {archiveLoading && <p role="status">{label("loading")}</p>}
+            {archiveLoading && <SkeletonShell label={label("loading")}>{bones(5, (index) => <span key={index} className="ws-sidebar-row" style={{ display: "flex", alignItems: "center", padding: "0 10px" }}><Bone width={`${50 + (index % 3) * 14}%`} height={13} /></span>)}</SkeletonShell>}
             {archiveError && (
               <div role="alert">
                 <p>{archiveError}</p>

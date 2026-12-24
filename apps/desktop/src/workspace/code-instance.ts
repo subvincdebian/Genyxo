@@ -12,3 +12,13 @@ export const codeStore = new CodeStore(chats, codeApi, {
 window.addEventListener("storage", (event) => {
   if (event.key === key) codeStore.sync();
 });
+
+export const waitingTasks = () =>
+  codeStore
+    .tasks()
+    .filter(({ conversationId }) => {
+      const key = chats.find(conversationId);
+      return key !== undefined && codeStore.pending(key) !== null;
+    })
+    .map((record) => record.conversationId)
+    .join();

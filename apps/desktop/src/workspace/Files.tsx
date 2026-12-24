@@ -5,7 +5,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { currentCodeTask, GitDiff, useExplain } from "./Code";
+import { currentCodeTask, GitDiff } from "./Code";
+import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeEntry, type CodeProject } from "./code-api";
 import { codeStore } from "./code-instance";
 import {
@@ -65,7 +66,7 @@ function Folder({
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   if (error !== null)
     return <Problem text={explain(error)} onRetry={() => void reload()} />;
-  if (!data) return depth ? null : <Loading rows={6} />;
+  if (!data) return depth ? null : <Loading rows={9} shape="tree" />;
   if (!data.length)
     return <p className="gx-tree-empty">{t("Empty", "Пусто")}</p>;
   const toggle = (entry: CodeEntry) =>
@@ -145,7 +146,7 @@ export function FileView({
       {error !== null && (
         <Problem text={explain(error)} onRetry={() => void reload()} />
       )}
-      {error === null && data === null && <Loading rows={8} />}
+      {error === null && data === null && <Loading rows={14} shape="source" />}
       {data !== null &&
         (mode === "diff" ? (
           data.trim() ? (
@@ -214,7 +215,7 @@ function FileSearch({
         label={t("Find in files", "Найти в файлах")}
         onChange={onQuery}
       />
-      {needle && !ready && <Loading rows={4} />}
+      {needle && !ready && <Loading rows={4} shape="results" />}
       {ready && found.error !== null && (
         <Problem
           text={explain(found.error)}
@@ -418,6 +419,7 @@ export function FilesTab({ project }: { project: CodeProject }) {
     setOpened((paths) => (paths.includes(path) ? paths : [...paths, path]));
     setCurrent(path);
   };
+  useSignal("file-open", open);
   const close = (path: string) => {
     setCurrent(afterClose(opened, current, path));
     setOpened(opened.filter((item) => item !== path));

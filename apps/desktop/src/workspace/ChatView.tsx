@@ -380,7 +380,7 @@ function OpenChat({ chat }: { chat: Chat }) {
               </Button>
             )}
             {chat.load === "loading" && !chat.messages.length && (
-              <Loading rows={4} />
+              <Loading rows={3} shape="chat" />
             )}
             {chat.load === "failed" && (
               <div className="gx-error" role="alert">
@@ -425,6 +425,7 @@ function OpenChat({ chat }: { chat: Chat }) {
         )}
         <Composer
           ref={composer}
+          chatKey={key}
           draft={chats.draft(key)}
           placeholder={
             empty

@@ -93,6 +93,13 @@ const CATALOG = [
   },
 ];
 
+const SIDEBAR_SECTIONS: readonly unknown[] = [
+  "scheduled",
+  "projects",
+  "library",
+  "plugins",
+  "agents",
+];
 const LIBRARY_TYPES = ["document", "image", "video", "audio", "place"];
 /** Generated media is served here; the random id is the capability. */
 const MEDIA_URL = "/api/chat/media/";
@@ -959,6 +966,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       libraryView: "grid",
       memory: true,
       customInstructions: "",
+      sidebar: { order: [], hidden: [] },
       ...(row?.data || {}),
       responseLanguage:
         row?.data.responseLanguage === "ru"
@@ -966,6 +974,19 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           : row?.data.responseLanguage || "auto",
       timezoneInitialized: Boolean(row?.data.timezone),
     };
+  }
+  private sidebarLayout(value: unknown) {
+    const layout = value as { order?: unknown; hidden?: unknown } | null;
+    const sections = (list: unknown) => {
+      if (
+        !Array.isArray(list) ||
+        new Set(list).size !== list.length ||
+        !list.every((id) => SIDEBAR_SECTIONS.includes(id))
+      )
+        throw new BadRequestException("Invalid sidebar");
+      return list as string[];
+    };
+    return { order: sections(layout?.order), hidden: sections(layout?.hidden) };
   }
   async savePreferences(userId: number, input: Input) {
     const data = await this.getPreferences(userId);
@@ -979,6 +1000,8 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           throw new BadRequestException(`Invalid ${key}`);
         data[key] = input[key];
       }
+    if (input.sidebar !== undefined)
+      data.sidebar = this.sidebarLayout(input.sidebar);
     if (input.showProjects !== undefined)
       data.showProjects = this.boolean(input.showProjects, "showProjects");
     if (input.memory !== undefined)

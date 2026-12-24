@@ -2,6 +2,92 @@ import type { Language } from "@/shared/i18n";
 
 // Page copy stays with its FSD owner; the shared language provider controls locale.
 const rows = `
+places|Місця|Lugares|Orte|Lieux
+startChat|Почати чат|Iniciar chat|Chat starten|Démarrer un chat
+moreActions|Інші дії|Más acciones|Weitere Aktionen|Autres actions
+selectAll|Вибрати все|Seleccionar todo|Alle auswählen|Tout sélectionner
+connectors|Конектори|Conectores|Konnektoren|Connecteurs
+signInTitle|Увійдіть, щоб відкрити робочий простір|Inicia sesión para abrir tu espacio|Melde dich an, um deinen Arbeitsbereich zu öffnen|Connectez-vous pour ouvrir votre espace
+signInText|Чати, файли, плагіни й розклад зберігаються у вашому акаунті Genyxo.|Tus chats, archivos, plugins y tareas se guardan en tu cuenta de Genyxo.|Chats, Dateien, Plugins und Zeitpläne werden in deinem Genyxo-Konto gespeichert.|Vos chats, fichiers, plugins et tâches sont enregistrés dans votre compte Genyxo.
+signIn|Увійти|Iniciar sesión|Anmelden|Se connecter
+signUp|Створити акаунт|Crear cuenta|Konto erstellen|Créer un compte
+deleting|Видалення…|Eliminando…|Wird gelöscht…|Suppression…
+connectedAs|Підключено як|Conectado como|Verbunden als|Connecté en tant que
+statusConnected|Підключено|Conectado|Verbunden|Connecté
+statusExpired|Доступ закінчився, підключіть знову|El acceso caducó, vuelve a conectar|Zugriff abgelaufen, bitte neu verbinden|Accès expiré, reconnectez-vous
+connectedNotice|підключено|conectado|verbunden|connecté
+connectFirst|Підключіть|Conecta|Verbinde|Connectez
+connectFirstEnd|спочатку, щоб Genyxo міг цим користуватися.|primero para que Genyxo pueda usarlo.|zuerst, damit Genyxo es nutzen kann.|d’abord pour que Genyxo puisse l’utiliser.
+reconnect|Підключити знову|Volver a conectar|Neu verbinden|Reconnecter
+tryInChat|Спробувати в чаті|Probar en el chat|Im Chat ausprobieren|Essayer dans le chat
+by|Від|De|Von|Par
+manage|Керувати|Gestionar|Verwalten|Gérer
+pluginSettings|Налаштування плагіна|Ajustes del plugin|Plugin-Einstellungen|Réglages du plugin
+website|Вебсайт|Sitio web|Website|Site web
+examplePrompts|Приклади запитів|Ejemplos de peticiones|Beispielanfragen|Exemples de demandes
+apps|Застосунки|Aplicaciones|Apps|Applications
+whatAiCanDo|Що може Genyxo|Qué puede hacer Genyxo|Was Genyxo tun kann|Ce que Genyxo peut faire
+permissionsRequested|Потрібні дозволи|Permisos solicitados|Angeforderte Berechtigungen|Autorisations demandées
+confirmSafety|Усе, що надсилає, публікує, платить або видаляє, чекає на ваше підтвердження в чаті, якщо ви не дозволили дії з низьким ризиком у налаштуваннях плагіна. Підключеним плагіном може користуватися будь-яка модель.|Todo lo que envía, publica, paga o elimina espera tu confirmación en el chat, salvo que permitas acciones de bajo riesgo en los ajustes del plugin. Cualquier modelo puede usar los plugins conectados.|Alles, was sendet, veröffentlicht, bezahlt oder löscht, wartet im Chat auf deine Bestätigung, außer du erlaubst Aktionen mit geringem Risiko in den Plugin-Einstellungen. Jedes Modell kann verbundene Plugins nutzen.|Tout ce qui envoie, publie, paie ou supprime attend votre confirmation dans le chat, sauf si vous autorisez les actions à faible risque dans les réglages du plugin. Tous les modèles peuvent utiliser les plugins connectés.
+disconnectConfirm|Відключити цей плагін? Чати більше не зможуть ним користуватися.|¿Desconectar este plugin? Los chats ya no podrán usarlo.|Dieses Plugin trennen? Chats können es dann nicht mehr nutzen.|Déconnecter ce plugin ? Les chats ne pourront plus l’utiliser.
+connectFailed|Не вдалося підключити. Спробуйте ще раз.|No se completó la conexión. Inténtalo de nuevo.|Die Verbindung wurde nicht abgeschlossen. Versuche es erneut.|La connexion n’a pas abouti. Réessayez.
+replaceKey|Замінити дані доступу|Reemplazar credenciales|Zugangsdaten ersetzen|Remplacer les identifiants
+connectWithKey|Підключити своїм ключем|Conectar con tu clave|Mit eigenem Schlüssel verbinden|Connecter avec votre clé
+howToGetKey|Де його взяти|Dónde obtenerla|Wo du ihn bekommst|Où l’obtenir
+keyStored|Зберігається зашифрованим. Genyxo спершу перевіряє ключ у сервісі.|Se guarda cifrada. Genyxo la comprueba antes con el proveedor.|Wird verschlüsselt gespeichert. Genyxo prüft ihn zuerst beim Anbieter.|Stockée chiffrée. Genyxo la vérifie d’abord auprès du fournisseur.
+checking|Перевірка…|Comprobando…|Wird geprüft…|Vérification…
+notConnected|Не підключено|Sin conectar|Nicht verbunden|Non connecté
+category|Категорія|Categoría|Kategorie|Catégorie
+developer|Розробник|Desarrollador|Entwickler|Développeur
+privacyPolicy|Політика приватності|Política de privacidad|Datenschutzerklärung|Politique de confidentialité
+viewPrivacy|Переглянути політику приватності|Ver la política de privacidad|Datenschutzerklärung ansehen|Voir la politique de confidentialité
+termsOfUse|Умови використання|Condiciones de uso|Nutzungsbedingungen|Conditions d’utilisation
+viewTerms|Переглянути умови|Ver los términos y condiciones|Bedingungen ansehen|Voir les conditions
+authSupported|Авторизація підтримується|Admite autorización|Autorisierung wird unterstützt|Autorisation prise en charge
+authUsed|Авторизація використовується|Usa autorización|Autorisierung wird verwendet|Autorisation utilisée
+viewDetails|Докладніше|Ver detalles|Details ansehen|Voir les détails
+remove|Прибрати|Quitar|Entfernen|Retirer
+connecting|Підключення…|Conectando…|Wird verbunden…|Connexion…
+allow|Дозволи|Permitir|Erlauben|Autoriser
+allowHint|Виберіть, коли Genyxo має питати дозвіл для цього плагіна|Elige cuándo Genyxo debe pedir permiso al usar este plugin|Wähle, wann Genyxo bei diesem Plugin um Erlaubnis fragen soll|Choisissez quand Genyxo doit demander l’autorisation pour ce plugin
+connectedAccounts|Підключені акаунти|Cuentas conectadas|Verbundene Konten|Comptes connectés
+primary|Основний|Principal|Primär|Principal
+accountActions|Дії з акаунтом|Acciones de la cuenta|Kontoaktionen|Actions du compte
+reconnectAccount|Підключити знову або змінити акаунт|Reconectar o cambiar de cuenta|Neu verbinden oder Konto wechseln|Reconnecter ou changer de compte
+uses|Використовує|Usa|Verwendet|Utilise
+tools|Інструменти|Herramientas|Werkzeuge|Outils
+readOnly|Лише читання|Solo lectura|Nur lesen|Lecture seule
+asksFirst|Спершу питає|Pregunta antes|Fragt zuerst|Demande d’abord
+data|Дані|Datos|Daten|Données
+skill|Навичка|Habilidad|Skill|Compétence
+connector|Конектор|Conector|Konnektor|Connecteur
+popularSkills|Популярні навички|Habilidades populares|Beliebte Skills|Compétences populaires
+results|Результати|Resultados|Ergebnisse|Résultats
+browsePlugins|Переглянути плагіни|Explorar plugins|Plugins ansehen|Parcourir les plugins
+installedHint|Підключені вами плагіни. Керуйте доступом або відключайте будь-коли.|Los plugins que has conectado. Gestiona el acceso o desconéctalos cuando quieras.|Deine verbundenen Plugins. Verwalte den Zugriff oder trenne sie jederzeit.|Vos plugins connectés. Gérez l’accès ou déconnectez-les à tout moment.
+pluginsSubtitle|Підключіть плагіни, щоб Genyxo працював із вашими інструментами|Conecta plugins para que Genyxo trabaje con tus herramientas|Verbinde Plugins, damit Genyxo mit deinen Tools arbeiten kann|Connectez des plugins pour que Genyxo travaille avec vos outils
+yourPlugins|Ваші плагіни|Tus plugins|Deine Plugins|Vos plugins
+showAll|Показати всі|Mostrar todo|Alle anzeigen|Tout afficher
+tryNow|Спробувати|Probar ahora|Jetzt testen|Essayer
+noInstalledTitle|Плагінів ще не підключено|Aún no hay plugins conectados|Noch keine Plugins verbunden|Aucun plugin connecté
+noInstalledHint|Підключіть плагін, і ним зможе користуватися кожна модель чату.|Conecta un plugin y todos los modelos del chat podrán usarlo.|Verbinde ein Plugin, und jedes Chatmodell kann es nutzen.|Connectez un plugin et tous les modèles du chat pourront l’utiliser.
+about|Про плагін|Acerca de|Info|À propos
+reconnectNeeded|Підключити знову|Volver a conectar|Neu verbinden|Reconnecter
+customApiHint|Збережіть HTTPS-адресу й ключ для власних інструментів|Guarda un endpoint HTTPS y una clave para tus herramientas|Speichere einen HTTPS-Endpunkt und Schlüssel für eigene Tools|Enregistrez un point d’accès HTTPS et une clé pour vos outils
+anySchedule|Будь-який розклад|Cualquier horario|Beliebiger Zeitplan|Toute planification
+recurring|Регулярні|Recurrentes|Wiederkehrend|Récurrentes
+oneTime|Одноразові|Una vez|Einmalig|Ponctuelles
+scheduledLead|Плануйте завдання, ставте нагадування або стежте за новинами|Programa tareas, crea recordatorios o sigue novedades|Plane Aufgaben, setze Erinnerungen oder verfolge Neuigkeiten|Planifiez des tâches, créez des rappels ou suivez des nouveautés
+describeTask|Опишіть завдання, наприклад «щоранку о 8 надсилай мені погоду»|Describe una tarea, p. ej. «cada mañana a las 8 envíame el tiempo»|Beschreibe eine Aufgabe, z. B. „schick mir jeden Morgen um 8 das Wetter“|Décrivez une tâche, par ex. « envoie-moi la météo chaque matin à 8 h »
+describeTaskLabel|Опишіть завдання|Describe una tarea|Aufgabe beschreiben|Décrire une tâche
+createInChat|Створити в чаті|Crear en el chat|Im Chat erstellen|Créer dans le chat
+tasksIntro|Передайте рутину розкладу|Automatiza tu rutina|Überlass Routine dem Zeitplan|Planifiez votre routine
+tasksIntroHint|Genyxo вчасно виконає запит, навіть коли сайт закритий, і надішле вам відповідь.|Genyxo ejecuta la petición a tiempo, incluso con el sitio cerrado, y te envía la respuesta.|Genyxo führt die Anfrage pünktlich aus, auch wenn die Seite geschlossen ist, und schickt dir die Antwort.|Genyxo exécute la demande à l’heure, même site fermé, et vous envoie la réponse.
+templates|Шаблони|Plantillas|Vorlagen|Modèles
+policy-ask|Завжди питати|Preguntar siempre|Immer fragen|Toujours demander
+policy-ask-hint|Підтверджувати кожну дію, що змінює дані.|Confirma cada acción que cambie datos.|Jede Aktion bestätigen, die Daten ändert.|Confirmer chaque action qui modifie des données.
+policy-low-risk|Дозволити дії з низьким ризиком|Permitir acciones de bajo riesgo|Aktionen mit geringem Risiko erlauben|Autoriser les actions à faible risque
+policy-low-risk-hint|Чернетки й безпечні зміни виконуються без запиту. Надсилання, оплата й видалення потребують підтвердження.|Los borradores y cambios no destructivos se hacen sin preguntar. Enviar, pagar y eliminar sí preguntan.|Entwürfe und unkritische Änderungen laufen ohne Rückfrage. Senden, Bezahlen und Löschen fragen weiterhin.|Les brouillons et modifications sans risque s’exécutent sans demander. Envoyer, payer et supprimer demandent toujours.
 pin|Закріпити|Fijar|Anheften|Épingler
 unpin|Відкріпити|Desfijar|Lösen|Désépingler
 select|Вибрати|Seleccionar|Auswählen|Sélectionner

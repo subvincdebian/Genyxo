@@ -152,7 +152,7 @@ export function PluginPage({
       className="px-detail"
       style={{ "--tint": plugin.tint || "#5ee0c4" } as CSSProperties}
     >
-      <Crumbs current={plugin.name} />
+      <Crumbs />
       <header className="px-detail-head">
         <span className="px-tile is-hero">
           <PluginLogo id={plugin.id} />

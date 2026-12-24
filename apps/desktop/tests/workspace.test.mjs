@@ -18,6 +18,8 @@ import {
   includesText,
 } from "../src/workspace/catalog-filters.ts";
 import assert from "node:assert/strict";
+import { arrangeSidebar, mergeSidebar } from "../src/workspace/sidebar-layout.ts";
+import { readServerPreferences, readTask } from "../src/workspace/contracts.ts";
 import { ChatStore } from "../src/workspace/chat-store.ts";
 import { CodeStore, stepKey } from "../src/workspace/code-store.ts";
 import {
@@ -40,6 +42,13 @@ import {
   readSkillLookup,
   skillBody,
 } from "../src/workspace/contracts.ts";
+import {
+  decodeSpeech,
+  hear,
+  quiet,
+  takeSpeech,
+} from "../src/workspace/speech.ts";
+import { readTrigger } from "../src/workspace/trigger.ts";
 import { readUpdate } from "../src/workspace/update-state.ts";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -192,7 +201,7 @@ test("edits need one exact match and keep line endings", () => {
   assert.ok("error" in applyEdit("a", "z", "b"));
 });
 
-test("writes, edits and commands always wait for the person", () => {
+test("each permission mode asks for exactly what it promises", () => {
   const { actions, prose } = parseReply(
     [
       "Plan",
@@ -203,12 +212,17 @@ test("writes, edits and commands always wait for the person", () => {
   );
   assert.equal(prose, "Plan");
   assert.deepEqual(actions.map((action) => action.tool), ["run", "read", "invalid"]);
-  assert.deepEqual(actions.map(needsApproval), [true, false, false]);
-  assert.equal(needsApproval({ tool: "write", path: "a", content: "" }), true);
-  assert.equal(
-    needsApproval({ tool: "edit", path: "a", search: "a", replace: "b" }),
-    true,
-  );
+  const changing = [
+    { tool: "run", command: "dir" },
+    { tool: "write", path: "a", content: "" },
+    { tool: "edit", path: "a", search: "a", replace: "b" },
+    { tool: "read", path: "a", from: 1 },
+  ];
+  const asks = (mode) => changing.map((action) => needsApproval(action, mode));
+  assert.deepEqual(asks("ask"), [true, true, true, false]);
+  assert.deepEqual(asks("edits"), [true, false, false, false]);
+  assert.deepEqual(asks("full"), [false, false, false, false]);
+  assert.deepEqual(asks(undefined), [true, true, true, false]);
 });
 
 test("a proposed command reaches the system only after approval", async () => {
@@ -244,6 +258,136 @@ test("a proposed command reaches the system only after approval", async () => {
   assert.equal(code.get(key).steps[stepKey(answer, 0)].state, "done");
 });
 
+const agent = async (options = {}) => {
+  const { store, turns } = chatStore();
+  const ran = [];
+  const api = {
+    status: async () => ({ git: false, branch: null, changes: [] }),
+    list: async () => [],
+    run: async (...input) => {
+      ran.push(input);
+      return { exitCode: 0, output: "ok", truncated: false, timedOut: false };
+    },
+    cancel: async () => {},
+  };
+  const code = new CodeStore(store, api, { load: () => null, save: () => {} });
+  const key = store.create(null, "code-");
+  code.open(key, {
+    id: "p",
+    name: "p",
+    path: "C:/p",
+    trusted: true,
+    mode: "ask",
+    host: null,
+    ...options.project,
+  });
+  if (options.direction) code.direct(key, options.direction);
+  await code.send(key, { text: "Run it", files: [], model: "auto" });
+  let number = 0;
+  const reply = async (text) => {
+    const turn = turns[number++];
+    if (number === 1)
+      event(store, turn, { status: "conversation", conversationId: 9 });
+    event(store, turn, { token: text });
+    event(store, turn, { status: "done" });
+    for (let index = 0; index < 6; index += 1) await tick();
+  };
+  return { store, turns, code, key, ran, reply };
+};
+const block = (value) => `\`\`\`genyxo-action\n${JSON.stringify(value)}\n\`\`\``;
+const read = (file) => Buffer.from(file.data, "base64").toString("utf8");
+
+test("full access runs a command at once; edits mode still waits", async () => {
+  const run = block({ tool: "run", command: "dir" });
+  const full = await agent({ project: { mode: "full" } });
+  await full.reply(run);
+  assert.equal(full.ran.length, 1);
+  assert.equal(full.turns.length, 2);
+  const edits = await agent({ project: { mode: "edits" } });
+  await edits.reply(run);
+  assert.equal(edits.ran.length, 0);
+  assert.equal(edits.turns.length, 1);
+});
+
+test("plan mode blocks changes even with full access", async () => {
+  const { ran, turns, reply } = await agent({
+    project: { mode: "full" },
+    direction: { plan: true },
+  });
+  assert.match(read(turns[0].files[0]), /Plan mode is on/);
+  await reply(block({ tool: "run", command: "dir" }));
+  assert.equal(ran.length, 0);
+  assert.match(read(turns[1].files[0]), /nothing was changed/);
+});
+
+test("a goal keeps going by itself, stops when reached and gives up when idle", async () => {
+  const direction = { goal: "Tests pass" };
+  const reached = await agent({ direction });
+  await reached.reply("Looking around");
+  assert.equal(reached.turns.length, 2);
+  await reached.reply(block({ tool: "goal", state: "done", note: "all green" }));
+  assert.equal(reached.turns.length, 2);
+  assert.equal(reached.code.direction(reached.key).reached, "done");
+  const idle = await agent({ direction });
+  for (let index = 0; index < 3; index += 1) await idle.reply("Hm");
+  assert.equal(idle.turns.length, 3);
+  assert.equal(idle.code.get(idle.key).paused, "limit");
+});
+
+test("a task without a folder is a plain chat", async () => {
+  const { store, turns } = chatStore();
+  let saved = null;
+  const code = new CodeStore(store, {}, { load: () => null, save: (raw) => (saved = raw) });
+  const key = store.create(null, "code-");
+  code.open(key, null);
+  await code.send(key, { text: "Hi", files: [], model: "auto" });
+  assert.equal(turns[0].files, undefined);
+  event(store, turns[0], { status: "conversation", conversationId: 4 });
+  event(store, turns[0], { token: block({ tool: "run", command: "dir" }) });
+  event(store, turns[0], { status: "done" });
+  await tick();
+  assert.equal(code.get(key).steps[`${store.get(key).messages.at(-1).key}:0`], undefined);
+  assert.deepEqual(JSON.parse(saved), [{ conversationId: 4, projectId: "none" }]);
+});
+
+test("speech skips code and markup and never cuts an unfinished sentence", () => {
+  const text = "# Done\n\nI fixed **the bug**. Now\n\n```ts\nconst a = 1.5;\n```\n\nSee [docs](https://a.b/c).";
+  const early = takeSpeech(text.slice(0, 32), 0, false);
+  assert.ok(!early.parts.join(" ").includes("Now"));
+  const all = takeSpeech(text, 0, true).parts.join(" ");
+  assert.equal(all, "Done I fixed the bug. Now See docs.");
+  assert.equal(takeSpeech(text, text.length, true).parts.length, 0);
+});
+
+test("raw speech becomes a playable file and voice ends after silence", () => {
+  const { bytes, type } = decodeSpeech(
+    Buffer.from([1, 0, 2, 0]).toString("base64"),
+    "audio/L16;codec=pcm;rate=24000",
+  );
+  assert.equal(type, "audio/wav");
+  assert.equal(new DataView(bytes.buffer).getUint32(24, true), 24_000);
+  assert.equal(bytes.length, 48);
+  let now = quiet;
+  const feed = (level, count, playing = false) => {
+    for (let index = 0; index < count; index += 1)
+      now = hear(now, level, 50, playing);
+    return now.speaking;
+  };
+  assert.equal(feed(0.003, 20), false);
+  assert.equal(feed(0.1, 1), false);
+  assert.equal(feed(0.1, 3), true);
+  assert.equal(feed(0.003, 10), true);
+  assert.equal(feed(0.003, 10), false);
+  assert.equal(feed(0.02, 10, true), false);
+});
+
+test("@ and / open the menu only at the start of a word", () => {
+  assert.deepEqual(readTrigger("see @src", 8), { kind: "@", at: 4, query: "src" });
+  assert.deepEqual(readTrigger("/", 1), { kind: "/", at: 0, query: "" });
+  for (const text of ["a@b.c", "src/app", "@src done", "https://a"])
+    assert.equal(readTrigger(text, text.length), null, text);
+});
+
 test("every menu shortcut reaches its own command; native editing keys stay native", () => {
   const native = ["undo", "redo", "cut", "copy", "paste", "select-all"];
   for (const { id, key } of allCommands())
@@ -257,6 +401,7 @@ test("every menu shortcut reaches its own command; native editing keys stay nati
   assert.equal(commandOf(pressOf("Ctrl+.")), "side-panel");
   assert.equal(commandOf(pressOf("Ctrl+P")), "go-file");
   assert.equal(commandOf(pressOf("Ctrl+Shift+Y")), "file-tree");
+  assert.equal(commandOf(pressOf("Ctrl+Shift+D")), "dictate");
   assert.equal(commandOf(pressOf("Shift+Ctrl+N")), undefined);
 });
 
@@ -538,4 +683,46 @@ test("project icons and colours match the server list", async () => {
     projectColors.flatMap((item) => item.id ?? []),
     list("PROJECT_COLORS"),
   );
+});
+
+test("the sidebar keeps the saved order and never loses a section", () => {
+  assert.deepEqual(arrangeSidebar(null).shown, [
+    "scheduled",
+    "projects",
+    "library",
+    "plugins",
+  ]);
+  const saved = {
+    order: ["plugins", "agents", "library"],
+    hidden: ["library", "agents"],
+  };
+  assert.deepEqual(arrangeSidebar(saved), {
+    order: ["plugins", "library", "scheduled", "projects"],
+    shown: ["plugins", "scheduled", "projects"],
+    hidden: ["library"],
+  });
+  assert.deepEqual(
+    mergeSidebar(
+      saved,
+      ["library", "plugins", "scheduled", "projects"],
+      new Set(["projects"]),
+    ),
+    {
+      order: ["library", "agents", "plugins", "scheduled", "projects"],
+      hidden: ["agents", "projects"],
+    },
+  );
+});
+
+test("task options and the sidebar survive an older server", () => {
+  const task = readTask({ id: 1, title: "A", status: "active" });
+  assert.deepEqual(
+    [task?.model, task?.projectId, task?.newChat, task?.notify],
+    ["", null, false, "all"],
+  );
+  assert.equal(readTask({ id: 1, notify: "errors" })?.notify, "errors");
+  assert.deepEqual(readServerPreferences({}).sidebar, {
+    order: [],
+    hidden: [],
+  });
 });

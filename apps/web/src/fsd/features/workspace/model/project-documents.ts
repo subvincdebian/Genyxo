@@ -1,15 +1,13 @@
+import { FILE_LIMIT, readDocument } from "@/shared/lib/read-document";
 import type { WorkspaceFile } from "./types";
 
+export { FILE_LIMIT };
+
 export const PROJECT_FILES = 20;
-export const FILE_LIMIT = 3_000_000;
 
 const folders = new Set(["node_modules", "dist", "build", "out", "target", "vendor", "coverage", "__pycache__", "venv"]);
 const secret = /^(?:\.env.*|\.npmrc|\.netrc|\.pypirc|id_(?:rsa|dsa|ecdsa|ed25519)|credentials.*|secrets?\..*|.*\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ppk))$/i;
 const media = /\.(?:png|jpe?g|gif|webp|avif|ico|bmp|svg|mp3|wav|ogg|mp4|mov|webm|zip|gz|7z|rar|exe|dll|bin|woff2?|ttf|otf|lock|map|pyc|class|o|so|db|sqlite)$/i;
-const documents: Readonly<Record<string, string>> = {
-  pdf: "application/pdf",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
 
 export type FoundFile = Readonly<{ path: string; file: File }>;
 
@@ -30,24 +28,6 @@ function uniqueName(name: string, taken: ReadonlySet<string>) {
     const next = `${base} (${index})${end}`;
     if (!taken.has(next)) return next;
   }
-}
-
-function encode(bytes: Uint8Array) {
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-  return btoa(binary);
-}
-
-async function readDocument(file: File): Promise<WorkspaceFile | null> {
-  if (!file.size || file.size > FILE_LIMIT) return null;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let type = documents[file.name.split(".").at(-1)?.toLowerCase() ?? ""];
-  if (!type) {
-    if (bytes.subarray(0, 8_192).includes(0)) return null;
-    try { new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return null; }
-    type = "text/plain";
-  }
-  return { name: file.name, mime_type: type, size: file.size, data: encode(bytes) };
 }
 
 export async function readProjectFiles(found: readonly FoundFile[], folder: boolean, taken: readonly string[]) {

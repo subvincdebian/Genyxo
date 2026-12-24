@@ -8,7 +8,8 @@ import { useWorkspace } from "@/features/workspace";
 import { PluginLogo } from "@/shared/ui/plugin-logos";
 import { WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { integrationsRequest, isInstalled, pluginPath, type ActionPolicy, type CatalogPlugin } from "../model/integrations";
-import { ConfirmDelete, Field, jsonBody, ResourceState, useLabels, usePageQuery } from "./page-tools";
+import { BackButton, ConfirmDelete, Field, jsonBody, ResourceState, useLabels, usePageQuery, cameFrom, useScrollReturn } from "./page-tools";
+import { PluginSkeleton } from "./skeletons";
 import { usePluginActions } from "./plugin-actions";
 import "./plugins-page.css";
 import "./plugin-pages.css";
@@ -27,14 +28,14 @@ function usePluginDetail(id: string) {
   return { ...state, reload: useCallback(() => setRevision((value) => value + 1), []) };
 }
 
-function Crumbs({ parent, href, current }: { parent: string; href: string; current: string }) {
-  const l = useLabels();
-  return <nav className="pl-crumbs pl-crumbs-top" aria-label={l("breadcrumb", "Breadcrumb")}><Link href={href}>{parent}</Link><WorkspaceIcon name="chevron" size={14} /><span aria-current="page">{current}</span></nav>;
+function Back({ label, href, from }: { label: string; href: string; from: string }) {
+  const router = useRouter();
+  return <BackButton label={label} onBack={() => cameFrom(from) ? window.history.back() : router.push(href)} />;
 }
 
-function PageShell({ id, loading, error, retry, children }: { id: string; loading: boolean; error: string; retry: () => void; children: ReactNode }) {
+function PageShell({ loading, error, retry, children }: { loading: boolean; error: string; retry: () => void; children: ReactNode }) {
   const l = useLabels();
-  if (loading || error) return <section className="wp-page pl-page pl-detail" aria-busy={loading}><Crumbs parent={l("plugins", "Plugins")} href="/plugins" current={id} /><ResourceState icon="plugins" loading={loading} error={error} retry={retry} /></section>;
+  if (loading || error) return <section className="wp-page pl-page pl-detail" aria-busy={loading}><Back label={l("plugins", "Plugins")} href="/plugins" from="plugins:" /><ResourceState icon="plugins" loading={loading} error={error} retry={retry} skeleton={<PluginSkeleton />} /></section>;
   return <>{children}</>;
 }
 
@@ -52,6 +53,7 @@ export function WorkspacePluginDetailPage({ id }: { id: string }) {
   const l = useLabels(); const workspace = useWorkspace(); const [query, setQuery] = usePageQuery();
   const detail = usePluginDetail(id);
   const actions = usePluginActions(detail.reload);
+  useScrollReturn(`plugin:${id}`, !detail.loading);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [removing, setRemoving] = useState(false);
   const plugin = detail.data;
@@ -65,7 +67,7 @@ export function WorkspacePluginDetailPage({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, plugin?.id]);
 
-  return <PageShell id={id} loading={detail.loading} error={detail.error} retry={detail.reload}>{plugin && (() => {
+  return <PageShell loading={detail.loading} error={detail.error} retry={detail.reload}>{plugin && (() => {
     const installed = isInstalled(plugin);
     const status = statusText(plugin, l);
     const soon = !installed && !plugin.configured;
@@ -83,7 +85,7 @@ export function WorkspacePluginDetailPage({ id }: { id: string }) {
           : <button className="pl-cta" disabled={actions.busy === plugin.id} onClick={() => void actions.connect(plugin)}>{actions.busy === plugin.id ? <span className="pl-spinner" aria-hidden="true" /> : <WorkspaceIcon name="plus" size={17} />}{l("connect", "Connect")}</button>
         : <button className="pl-cta" disabled><WorkspaceIcon name="clock" size={17} />{l("comingSoon", "Soon")}</button>;
     return <section className="wp-page pl-page pl-detail" aria-labelledby="pl-detail-title" style={{ "--plugin-tint": plugin.tint } as CSSProperties}>
-      <Crumbs parent={l("plugins", "Plugins")} href="/plugins" current={plugin.name} />
+      <Back label={l("plugins", "Plugins")} href="/plugins" from="plugins:" />
       <header className="pl-detail-head">
         <span className="pl-tile pl-tile-xl"><PluginLogo id={plugin.id} size={36} /></span>
         <div className="pl-detail-title">
@@ -165,12 +167,13 @@ export function WorkspacePluginSettingsPage({ id }: { id: string }) {
   const l = useLabels(); const workspace = useWorkspace(); const router = useRouter();
   const detail = usePluginDetail(id);
   const actions = usePluginActions(detail.reload);
+  useScrollReturn(`plugin-settings:${id}`, !detail.loading);
   const [policyMenu, setPolicyMenu] = useState<HTMLElement | null>(null);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
   const [removing, setRemoving] = useState(false);
   const plugin = detail.data;
 
-  return <PageShell id={id} loading={detail.loading} error={detail.error} retry={detail.reload}>{plugin && (() => {
+  return <PageShell loading={detail.loading} error={detail.error} retry={detail.reload}>{plugin && (() => {
     const installed = isInstalled(plugin);
     const policy = POLICIES.find((item) => item.id === plugin.policy) || POLICIES[0];
     const setPolicy = async (next: ActionPolicy) => {
@@ -192,7 +195,7 @@ export function WorkspacePluginSettingsPage({ id }: { id: string }) {
     ];
     const tools = plugin.connection?.tools || [];
     return <section className="wp-page pl-page pl-settings" aria-labelledby="pl-settings-title">
-      <Crumbs parent={l("pluginSettings", "Plugin settings")} href="/plugins?view=installed" current={plugin.name} />
+      <Back label={plugin.name} href={pluginPath(plugin.id)} from={`plugin:${plugin.id}`} />
       <header className="pl-settings-head">
         <span className="pl-tile pl-tile-xl"><PluginLogo id={plugin.id} size={34} /></span>
         <div className="pl-detail-title"><h1 id="pl-settings-title">{plugin.name}</h1><p>{plugin.description}</p></div>

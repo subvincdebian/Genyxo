@@ -3,6 +3,8 @@
 #[cfg(all(windows, feature = "native-account"))]
 mod app_update;
 #[cfg(all(windows, feature = "native-account"))]
+mod code_remote;
+#[cfg(all(windows, feature = "native-account"))]
 mod code_terminal;
 #[cfg(all(windows, feature = "native-account"))]
 mod code_workspace;
@@ -486,6 +488,22 @@ fn main() {
             code_workspace::desktop_code_trust,
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_status,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_mode,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_branches,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_switch,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_worktree,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_files,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_hosts,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_folders,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_connect,
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_diff,
             #[cfg(all(windows, feature = "native-account"))]

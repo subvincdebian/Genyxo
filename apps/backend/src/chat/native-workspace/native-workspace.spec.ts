@@ -256,15 +256,34 @@ describe("native workspace operations", () => {
     enable: jest.fn(),
     remove: jest.fn(),
   };
+  const voice = { speak: jest.fn() };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
-    {} as VoiceController,
+    voice as unknown as VoiceController,
     new PricingService(),
     integrations as unknown as IntegrationsService,
     skills as unknown as SkillsController,
   );
   beforeEach(() => jest.resetAllMocks());
+
+  it("speaks validated text only and limits each account", async () => {
+    voice.speak.mockResolvedValue({ audio: "AA==", mimeType: "audio/L16" });
+    const say = (account: number, input: object) =>
+      operations.run(account, "voice-speak", input);
+    await expect(say(41, { text: "x".repeat(1_201) })).rejects.toThrow();
+    await expect(say(41, { text: "Hi", voice: "Nobody" })).rejects.toThrow();
+    expect(voice.speak).not.toHaveBeenCalled();
+    for (let index = 0; index < 120; index += 1)
+      await say(41, { text: "Hi", voice: "Kore" });
+    await expect(say(41, { text: "Hi" })).rejects.toMatchObject({
+      status: 429,
+    });
+    await expect(say(42, { text: "Hi" })).resolves.toEqual({
+      audio: "AA==",
+      mimeType: "audio/L16",
+    });
+  });
 
   it("passes only the authenticated account and drops private columns", async () => {
     workspace.conversations.mockResolvedValue({

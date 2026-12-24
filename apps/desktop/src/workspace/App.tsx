@@ -26,6 +26,7 @@ import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
 import { isMainWindow, useCommands } from "./use-commands";
 import "./workspace.css";
+import "./composer.css";
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
@@ -54,6 +55,7 @@ function Shell() {
     search,
     openSearch,
     closeSearch,
+    openFile,
     find,
     closeFind,
     restart,
@@ -118,8 +120,12 @@ function Shell() {
           {view.page === "project" && (
             <ProjectView key={view.id} id={view.id} />
           )}
-          {view.page === "library" && <LibraryView />}
-          {view.page === "scheduled" && <ScheduledView />}
+          {view.page === "library" && (
+            <LibraryView key={view.find} initial={view.find} />
+          )}
+          {view.page === "scheduled" && (
+            <ScheduledView key={view.find} initial={view.find} />
+          )}
           {view.page === "plugins" && <PluginsView view={view} />}
           {view.page === "code" && <CodeView initial={view.task} />}
         </main>
@@ -155,7 +161,12 @@ function Shell() {
       </div>
       {settings && <SettingsDialog tab={settings} />}
       {search && (
-        <Palette chatsOnly={search === "chats"} onClose={closeSearch} />
+        <Palette
+          initial={search === "chats" ? "chats" : "all"}
+          onClose={closeSearch}
+          onFile={openFile}
+          run={commands.run}
+        />
       )}
       {dialog && <MenuDialog id={dialog} onClose={closeDialog} />}
     </div>

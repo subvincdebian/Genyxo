@@ -2,10 +2,11 @@ import { useState } from "react";
 import { api } from "./api";
 import { useWorkspace } from "./app-context";
 import { byName, byNextRun, filterGroup, includesText } from "./catalog-filters";
-import { repeats, type Repeat, type Task } from "./contracts";
+import { repeats, type Repeat, type Task, type TaskNotify } from "./contracts";
 import { usePreferences } from "./preferences-context";
 import {
   Button,
+  Choice,
   Dialog,
   Empty,
   FilterMenu,
@@ -20,13 +21,21 @@ import {
   type IconName,
 } from "./ui";
 import { usePins } from "./use-pins";
+import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
 const today = (now = new Date()) => {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
-type Draft = Omit<Task, "id" | "status" | "conversationId" | "nextRunAt" | "lastError" | "running">;
+type Draft = Pick<
+  Task,
+  "title" | "prompt" | "repeat" | "time" | "date" | "timezone"
+> &
+  Partial<Pick<Task, "model" | "projectId" | "newChat" | "notify">>;
+const timezones = () => [
+  ...new Set([zone(), "UTC", ...Intl.supportedValuesOf("timeZone")]),
+];
 const nextWeekday = (weekday: number) => {
   const date = new Date();
   date.setDate(date.getDate() + ((weekday - date.getDay() + 7) % 7));
@@ -142,6 +151,16 @@ function TaskForm({
   const [repeat, setRepeat] = useState<Repeat>(draft?.repeat ?? "daily");
   const [time, setTime] = useState(draft?.time ?? "09:00");
   const [date, setDate] = useState(draft?.date || today());
+  const { models, projects } = useWorkspace();
+  const [timezone, setTimezone] = useState(draft?.timezone || zone());
+  const [zones] = useState(timezones);
+  const [model, setModel] = useState(draft?.model ?? "");
+  const [projectId, setProjectId] = useState(String(draft?.projectId ?? ""));
+  const [newChat, setNewChat] = useState(draft?.newChat ?? false);
+  const [notice, setNotice] = useState<TaskNotify>(draft?.notify ?? "all");
+  const [advanced, setAdvanced] = useState(
+    Boolean(draft?.projectId || draft?.newChat || notice !== "all"),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const names: Record<Repeat, string> = {
@@ -154,6 +173,7 @@ function TaskForm({
   const dated = repeat !== "daily" && repeat !== "weekdays";
   return (
     <Dialog
+      className="gx-task-dialog"
       title={
         task ? t("Edit task", "Изменить задачу") : t("New task", "Новая задача")
       }
@@ -163,18 +183,22 @@ function TaskForm({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (saving || !title.trim() || !prompt.trim()) return;
+            if (saving || !prompt.trim()) return;
             setSaving(true);
             setError(null);
             api
               .saveTask({
                 ...(task ? { id: task.id } : {}),
-                title: title.trim(),
+                title: title.trim() || prompt.trim().split("\n")[0].slice(0, 80),
                 prompt: prompt.trim(),
                 repeat,
                 time,
                 date,
-                timezone: draft?.timezone || zone(),
+                timezone,
+                ...(model ? { model } : {}),
+                projectId: projectId ? Number(projectId) : null,
+                newChat,
+                notify: notice,
               })
               .then(() => {
                 close();
@@ -192,43 +216,58 @@ function TaskForm({
               className="gx-input"
               data-autofocus
               value={title}
-              maxLength={100}
+              maxLength={80}
+              placeholder={t("Morning briefing", "Утренняя сводка")}
               onChange={(event) => setTitle(event.target.value)}
             />
           </label>
-          <label className="gx-field">
-            <span>{t("What to do", "Что сделать")}</span>
+          <div className="gx-field">
+            <label htmlFor="gx-task-prompt">
+              {t("What to do", "Что сделать")}
+            </label>
+            <div className="gx-input gx-brief">
             <textarea
-              className="gx-input"
+              id="gx-task-prompt"
               rows={4}
               value={prompt}
-              maxLength={2_000}
+              maxLength={4_000}
               placeholder={t(
                 "Collect the main AI news of the day",
                 "Собери главные новости об ИИ за день",
               )}
               onChange={(event) => setPrompt(event.target.value)}
             />
-          </label>
-          <div className="gx-fields">
-            <label className="gx-field">
+            {models && (
+              <Choice
+                label={t("Model", "Модель")}
+                value={model}
+                onChange={setModel}
+                options={[
+                  { id: "", label: t("Default model", "Модель по умолчанию") },
+                  ...models.items
+                    .filter((item) => item.id !== models.auto)
+                    .map((item) => ({ id: item.id, label: item.label })),
+                ]}
+              />
+            )}
+            </div>
+          </div>
+          <div className="gx-options">
+            <div>
               <span>{t("Repeat", "Повтор")}</span>
-              <select
-                className="gx-input"
+              <Choice
+                label={t("Repeat", "Повтор")}
                 value={repeat}
-                onChange={(event) => setRepeat(event.target.value as Repeat)}
-              >
-                {repeats.map((item) => (
-                  <option key={item} value={item}>
-                    {names[item]}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={repeats.map((id) => ({ id, label: names[id] }))}
+                onChange={setRepeat}
+              />
+            </div>
             {dated && (
-              <label className="gx-field">
+              <label>
                 <span>
-                  {repeat === "once" ? t("Date", "Дата") : t("From", "Начиная с")}
+                  {repeat === "once"
+                    ? t("Date", "Дата")
+                    : t("From", "Начиная с")}
                 </span>
                 <input
                   className="gx-input"
@@ -240,7 +279,7 @@ function TaskForm({
                 />
               </label>
             )}
-            <label className="gx-field">
+            <label>
               <span>{t("Time", "Время")}</span>
               <input
                 className="gx-input"
@@ -250,7 +289,77 @@ function TaskForm({
                 onChange={(event) => setTime(event.target.value)}
               />
             </label>
+            <label>
+              <span>{t("Time zone", "Часовой пояс")}</span>
+              <select
+                className="gx-input"
+                value={timezone}
+                onChange={(event) => setTimezone(event.target.value)}
+              >
+                {[...new Set([timezone, ...zones])].map((id) => (
+                  <option key={id} value={id}>
+                    {id.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+          <button
+            type="button"
+            className="gx-disclosure"
+            aria-expanded={advanced}
+            onClick={() => setAdvanced(!advanced)}
+          >
+            {t("Advanced", "Дополнительно")}
+            <Icon name="down" />
+          </button>
+          {advanced && (
+            <div className="gx-options">
+              <div>
+                <span>{t("Project", "Проект")}</span>
+                <Choice
+                  label={t("Project", "Проект")}
+                  value={projectId}
+                  onChange={setProjectId}
+                  options={[
+                    { id: "", label: t("No project", "Без проекта") },
+                    ...(projects ?? [])
+                      .filter((item) => !item.archived)
+                      .map((item) => ({ id: String(item.id), label: item.name })),
+                  ]}
+                />
+              </div>
+              <div>
+                <span>
+                  {t("New chat for every run", "Новый чат для каждого запуска")}
+                  <small>
+                    {t(
+                      "Otherwise all answers collect in one chat",
+                      "Иначе все ответы собираются в одном чате",
+                    )}
+                  </small>
+                </span>
+                <Switch
+                  label={t("New chat for every run", "Новый чат для каждого запуска")}
+                  checked={newChat}
+                  onChange={setNewChat}
+                />
+              </div>
+              <div>
+                <span>{t("Notifications", "Уведомления")}</span>
+                <Choice
+                  label={t("Notifications", "Уведомления")}
+                  value={notice}
+                  onChange={setNotice}
+                  options={[
+                    { id: "all", label: t("Every run", "О каждом запуске") },
+                    { id: "errors", label: t("Only errors", "Только об ошибках") },
+                    { id: "none", label: t("Off", "Выключены") },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
           {error && (
             <p className="gx-field-error" role="alert">
               {error}
@@ -262,7 +371,7 @@ function TaskForm({
               tone="primary"
               type="submit"
               busy={saving}
-              disabled={!title.trim() || !prompt.trim()}
+              disabled={!prompt.trim()}
             >
               {task ? t("Save", "Сохранить") : t("Create", "Создать")}
             </Button>
@@ -273,7 +382,7 @@ function TaskForm({
   );
 }
 
-export function ScheduledView() {
+export function ScheduledView({ initial }: { initial?: string }) {
   const { t, explain } = usePreferences();
   const { notify, report, confirm } = useFeedback();
   const { openConversation } = useWorkspace();
@@ -288,13 +397,15 @@ export function ScheduledView() {
   const templates = useTemplates();
   const pins = usePins("task");
   const summary = useSummary();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<Task["status"] | "all">("all");
-  const [sort, setSort] = useState<"next" | "name">("next");
+  const [query, setQuery] = useKept("tasks.query", "", initial);
+  const [status, setStatus] = useKept<Task["status"] | "all">("tasks.status", "all");
+  const [kind, setKind] = useKept<"all" | "recurring" | "once">("tasks.kind", "all");
+  const [sort, setSort] = useKept<"next" | "name">("tasks.sort", "next");
   const found = (data?.items ?? [])
     .filter(
       (task) =>
         (status === "all" || task.status === status) &&
+        (kind === "all" || (task.repeat === "once") === (kind === "once")) &&
         includesText(query, task.title, task.prompt),
     )
     .sort(sort === "name" ? byName((task) => task.title) : byNextRun);
@@ -326,6 +437,8 @@ export function ScheduledView() {
   };
   return (
     <Page
+      keep="scheduled"
+      ready={data !== null}
       title={t("Scheduled", "По расписанию")}
       lead={t(
         "Genyxo runs these requests on the server, even when the app is closed.",
@@ -352,6 +465,16 @@ export function ScheduledView() {
                 setStatus,
               ),
               filterGroup(
+                t("Schedule", "Расписание"),
+                kind,
+                [
+                  ["all", t("Any", "Любое")],
+                  ["recurring", t("Recurring", "Регулярные")],
+                  ["once", t("One-time", "Разовые")],
+                ],
+                setKind,
+              ),
+              filterGroup(
                 t("Sort by", "Сортировать по"),
                 sort,
                 [
@@ -368,7 +491,7 @@ export function ScheduledView() {
         </div>
       }
     >
-      {loading && !data && <Loading />}
+      {loading && !data && <Loading rows={6} shape="tasks" />}
       {error !== null && (
         <Empty
           title={t("Tasks did not load", "Задачи не загрузились")}
@@ -381,19 +504,36 @@ export function ScheduledView() {
         />
       )}
       {error === null && data?.items.length === 0 && (
-        <Empty
-          title={t("No tasks yet", "Задач пока нет")}
-          text={t(
-            "For example, a news digest every weekday morning.",
-            "Например, сводка новостей каждое буднее утро.",
-          )}
-        />
+        <div className="gx-intro">
+          <span className="gx-fan" aria-hidden="true">
+            <i>
+              <Icon name="chat" />
+            </i>
+            <i>
+              <Icon name="clock" />
+            </i>
+            <i>
+              <Icon name="check" />
+            </i>
+          </span>
+          <h2>{t("Put routine on a schedule", "Отдайте рутину расписанию")}</h2>
+          <p>
+            {t(
+              "Genyxo runs the request on time and sends you the answer. Start from a template or describe your own.",
+              "Genyxo выполнит запрос вовремя и пришлёт ответ. Начните с шаблона или опишите свою задачу.",
+            )}
+          </p>
+          <Button tone="primary" onClick={() => create()}>
+            {t("New task", "Новая задача")}
+          </Button>
+        </div>
       )}
       {data && data.items.length > 0 && shown.length === 0 && (
         <NoMatches
           onReset={() => {
             setQuery("");
             setStatus("all");
+            setKind("all");
           }}
         />
       )}
@@ -507,7 +647,7 @@ export function ScheduledView() {
           ))}
         </ul>
       )}
-      {error === null && data && query === "" && status === "all" && (
+      {error === null && data && query === "" && status === "all" && kind === "all" && (
         <section className="gx-card-group">
           <h2>{t("Templates", "Шаблоны")}</h2>
           <ul className="gx-cards">

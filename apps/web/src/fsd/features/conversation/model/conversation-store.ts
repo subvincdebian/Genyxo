@@ -11,7 +11,10 @@ export interface ChatMessageItem {
   createdAt?: string;
   isStreaming?: boolean;
   error?: string;
+  files?: string[];
 }
+
+export type ChatHistoryState = { status: "loading" | "ready" | "error"; hasMore: boolean };
 
 export interface PendingAttachment {
   id: string;
@@ -26,6 +29,7 @@ export interface ConversationStoreState {
   activeConversationId: string | null;
   selectedModel: string;
   messagesByConversation: Record<string, ChatMessageItem[]>;
+  historyByConversation: Record<string, ChatHistoryState>;
   isStreaming: boolean;
   streamingMessageId: string | null;
   webSearchEnabled: boolean;
@@ -35,6 +39,7 @@ export interface ConversationStoreState {
   setActiveConversationId: (id: string | null) => void;
   setSelectedModel: (model: string) => void;
   setMessages: (conversationId: string, messages: ChatMessageItem[]) => void;
+  setHistory: (conversationId: string, history: ChatHistoryState) => void;
   appendMessage: (conversationId: string, message: ChatMessageItem) => void;
   startStream: (conversationId: string, messageId: string, model?: string) => void;
   appendStreamDelta: (conversationId: string, messageId: string, delta: string) => void;
@@ -57,6 +62,7 @@ export const useConversationStore = create<ConversationStoreState>((set) => ({
   activeConversationId: null,
   selectedModel: "google/gemini-3.5-flash-lite",
   messagesByConversation: {},
+  historyByConversation: {},
   isStreaming: false,
   streamingMessageId: null,
   webSearchEnabled: false,
@@ -73,6 +79,9 @@ export const useConversationStore = create<ConversationStoreState>((set) => ({
         [conversationId]: messages,
       },
     })),
+
+  setHistory: (conversationId, history) =>
+    set((state) => ({ historyByConversation: { ...state.historyByConversation, [conversationId]: history } })),
 
   appendMessage: (conversationId, message) =>
     set((state) => {

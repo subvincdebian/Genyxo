@@ -153,7 +153,7 @@ function Picker<T extends Picked>({
             onChange={setQuery}
           />
           <div className="gx-picker-list">
-            {!data && error === null && <Loading rows={4} />}
+            {!data && error === null && <Loading rows={6} shape="picker" />}
             {error !== null && (
               <Problem
                 text={explain(error)}

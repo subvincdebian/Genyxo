@@ -1,14 +1,15 @@
 use crate::{
+    code_remote::{self, Folders, Remote},
     menu_folder::{local_path, pick},
     menu_terminal::process_is_elevated,
     menu_window::trusted_owner,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     env, fs,
-    io::Read,
+    io::{Read, Write},
     os::windows::{fs::MetadataExt, process::CommandExt},
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
@@ -20,29 +21,33 @@ use windows::{
     Win32::{
         Foundation::HWND,
         UI::WindowsAndMessaging::{
-            IDOK, MB_DEFBUTTON2, MB_ICONQUESTION, MB_OKCANCEL, MB_SETFOREGROUND, MessageBoxW,
+            IDOK, MB_DEFBUTTON2, MB_ICONQUESTION, MB_ICONWARNING, MB_OKCANCEL, MB_SETFOREGROUND,
+            MESSAGEBOX_STYLE, MessageBoxW,
         },
     },
     core::{PCWSTR, w},
 };
 
 const STORE: &str = "code-projects.json";
-const MAX_PROJECTS: usize = 12;
-const MAX_ENTRIES: usize = 2_000;
-const MAX_READ: u64 = 512 * 1024;
-const MAX_WRITE: usize = 1024 * 1024;
+const MAX_PROJECTS: usize = 24;
+const MAX_BRANCHES: usize = 300;
+const MAX_FILES: usize = 5_000;
+pub(crate) const MAX_ENTRIES: usize = 2_000;
+pub(crate) const MAX_READ: u64 = 512 * 1024;
+pub(crate) const MAX_WRITE: usize = 1024 * 1024;
 const MAX_SEARCH_FILE: u64 = 512 * 1024;
 const MAX_SCANNED: usize = 20_000;
-const MAX_MATCHES: usize = 100;
+pub(crate) const MAX_MATCHES: usize = 100;
 const MAX_CHANGES: usize = 500;
-const MAX_OUTPUT: usize = 64 * 1024;
+pub(crate) const MAX_OUTPUT: usize = 64 * 1024;
 const MAX_DIFF: usize = 512 * 1024;
 const MAX_COMMAND: usize = 2_000;
 const GIT_LIMIT: Duration = Duration::from_secs(15);
-const RUN_LIMIT: Duration = Duration::from_secs(10 * 60);
+const CHECKOUT_LIMIT: Duration = Duration::from_secs(180);
+pub(crate) const RUN_LIMIT: Duration = Duration::from_secs(10 * 60);
 const REPARSE: u32 = 0x400;
 const NO_WINDOW: u32 = 0x0800_0000;
-const SKIPPED: [&str; 12] = [
+pub(crate) const SKIPPED: [&str; 12] = [
     ".git",
     "node_modules",
     "target",
@@ -59,10 +64,68 @@ const SKIPPED: [&str; 12] = [
 
 pub(crate) type Reply<T> = Result<T, &'static str>;
 
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Mode {
+    #[default]
+    Ask,
+    Edits,
+    Full,
+}
+
 #[derive(Clone)]
 pub(crate) struct Project {
     pub(crate) root: PathBuf,
     trusted: bool,
+    mode: Mode,
+    host: Option<String>,
+}
+
+impl Project {
+    fn remote(&self) -> Option<Remote> {
+        self.host.as_ref().map(|host| Remote {
+            host: host.clone(),
+            root: self.root.to_string_lossy().into_owned(),
+        })
+    }
+
+    fn place(&self) -> String {
+        match &self.host {
+            Some(host) => format!("{host}: {}", self.root.display()),
+            None => self.root.display().to_string(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Saved {
+    path: String,
+    trusted: bool,
+    #[serde(default)]
+    mode: Mode,
+    #[serde(default)]
+    host: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Stored {
+    Plain((String, bool)),
+    Full(Saved),
+}
+
+impl From<Stored> for Saved {
+    fn from(value: Stored) -> Self {
+        match value {
+            Stored::Plain((path, trusted)) => Self {
+                path,
+                trusted,
+                mode: Mode::Ask,
+                host: None,
+            },
+            Stored::Full(saved) => saved,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -84,6 +147,15 @@ pub(crate) struct ProjectView {
     name: String,
     path: String,
     trusted: bool,
+    mode: Mode,
+    host: Option<String>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Branch {
+    name: String,
+    current: bool,
+    worktree: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -101,9 +173,9 @@ pub(crate) struct Status {
 
 #[derive(Serialize)]
 pub(crate) struct Entry {
-    name: String,
-    path: String,
-    directory: bool,
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) directory: bool,
 }
 
 #[derive(Serialize)]
@@ -115,18 +187,32 @@ pub(crate) struct Document {
 
 #[derive(Serialize)]
 pub(crate) struct Match {
-    path: String,
-    line: usize,
-    text: String,
+    pub(crate) path: String,
+    pub(crate) line: usize,
+    pub(crate) text: String,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Finished {
-    exit_code: Option<i32>,
-    output: String,
-    truncated: bool,
-    timed_out: bool,
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) output: String,
+    pub(crate) truncated: bool,
+    pub(crate) timed_out: bool,
+}
+
+pub(crate) struct Raw {
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) output: Vec<u8>,
+    pub(crate) errors: Vec<u8>,
+    pub(crate) truncated: bool,
+    pub(crate) timed_out: bool,
+}
+
+pub(crate) enum Input {
+    Closed,
+    Held,
+    Bytes(Vec<u8>),
 }
 
 fn view(id: &str, project: &Project) -> ProjectView {
@@ -139,6 +225,8 @@ fn view(id: &str, project: &Project) -> ProjectView {
             .unwrap_or_default(),
         path: project.root.to_string_lossy().into_owned(),
         trusted: project.trusted,
+        mode: project.mode,
+        host: project.host.clone(),
     }
 }
 
@@ -150,8 +238,12 @@ fn store_path(window: &WebviewWindow) -> Reply<PathBuf> {
         .map_err(|_| "failed")
 }
 
-fn project_id(root: &Path) -> String {
-    digest(root.to_string_lossy().to_lowercase().as_bytes())
+fn project_id(root: &Path, host: Option<&str>) -> String {
+    let path = root.to_string_lossy();
+    match host {
+        Some(host) => digest(format!("{host}\n{path}").as_bytes()),
+        None => digest(path.to_lowercase().as_bytes()),
+    }
 }
 
 impl CodeState {
@@ -161,28 +253,45 @@ impl CodeState {
             return Ok(());
         }
         state.loaded = true;
-        let saved: Vec<(String, bool)> = fs::read(file)
+        let saved: Vec<Stored> = fs::read(file)
             .ok()
             .and_then(|raw| serde_json::from_slice(&raw).ok())
             .unwrap_or_default();
-        for (path, trusted) in saved.into_iter().take(MAX_PROJECTS) {
-            let root = PathBuf::from(path);
-            let id = project_id(&root);
-            if state.known.contains_key(&id) {
+        for saved in saved.into_iter().take(MAX_PROJECTS).map(Saved::from) {
+            let root = PathBuf::from(&saved.path);
+            let id = project_id(&root, saved.host.as_deref());
+            if state.known.contains_key(&id)
+                || saved.host.as_deref().is_some_and(|host| {
+                    !code_remote::valid_host(host) || !code_remote::valid_root(&saved.path)
+                })
+            {
                 continue;
             }
             state.order.push(id.clone());
-            state.known.insert(id, Project { root, trusted });
+            state.known.insert(
+                id,
+                Project {
+                    root,
+                    trusted: saved.trusted,
+                    mode: if saved.trusted { saved.mode } else { Mode::Ask },
+                    host: saved.host,
+                },
+            );
         }
         Ok(())
     }
 
     fn persist(state: &Projects, file: &Path) -> Reply<()> {
-        let rows: Vec<(String, bool)> = state
+        let rows: Vec<Saved> = state
             .order
             .iter()
             .filter_map(|id| state.known.get(id))
-            .map(|project| (project.root.to_string_lossy().into_owned(), project.trusted))
+            .map(|project| Saved {
+                path: project.root.to_string_lossy().into_owned(),
+                trusted: project.trusted,
+                mode: project.mode,
+                host: project.host.clone(),
+            })
             .collect();
         serde_json::to_vec(&rows)
             .ok()
@@ -190,22 +299,33 @@ impl CodeState {
             .ok_or("failed")
     }
 
-    fn add(&self, root: PathBuf, file: &Path) -> Reply<ProjectView> {
+    fn add(
+        &self,
+        root: PathBuf,
+        host: Option<String>,
+        inherited: Option<&Project>,
+        file: &Path,
+    ) -> Reply<ProjectView> {
         let mut state = self.projects.lock().map_err(|_| "failed")?;
         let known = state
             .known
             .iter()
-            .find(|(_, project)| project.root == root)
+            .find(|(_, project)| project.root == root && project.host == host)
             .map(|(id, _)| id.clone());
         let id = match known {
             Some(id) => id,
             None => {
-                let id = project_id(&root);
+                let id = project_id(&root, host.as_deref());
                 state.known.insert(
                     id.clone(),
                     Project {
                         root,
-                        trusted: false,
+                        trusted: inherited.is_some_and(|project| project.trusted),
+                        mode: match inherited.map(|project| project.mode) {
+                            Some(Mode::Edits) => Mode::Edits,
+                            _ => Mode::Ask,
+                        },
+                        host,
                     },
                 );
                 id
@@ -235,7 +355,7 @@ impl CodeState {
             .get(id)
             .cloned()
             .ok_or("missing")?;
-        if local_path(&project.root) {
+        if project.host.is_some() || local_path(&project.root) {
             Ok(project)
         } else {
             Err("missing")
@@ -246,9 +366,14 @@ impl CodeState {
         self.project(id)
             .and_then(|project| project.trusted.then_some(project).ok_or("untrusted"))
     }
+
+    pub(crate) fn trusted_local(&self, id: &str) -> Reply<Project> {
+        self.trusted(id)
+            .and_then(|project| project.host.is_none().then_some(project).ok_or("remote"))
+    }
 }
 
-fn secret(name: &str) -> bool {
+pub(crate) fn secret(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     if matches!(
         name.as_str(),
@@ -314,7 +439,7 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
         .map(|text| text.replace('\\', "/"))
 }
 
-fn digest(raw: &[u8]) -> String {
+pub(crate) fn digest(raw: &[u8]) -> String {
     Sha256::digest(raw)
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -506,7 +631,7 @@ fn oem_text(raw: &[u8]) -> Option<String> {
     (written > 0).then(|| String::from_utf16_lossy(&wide[..written as usize]))
 }
 
-fn console_text(raw: &[u8]) -> String {
+pub(crate) fn console_text(raw: &[u8]) -> String {
     raw.split_inclusive(|byte| *byte == b'\n')
         .map(|line| match std::str::from_utf8(line) {
             Ok(text) => text.to_owned(),
@@ -515,28 +640,47 @@ fn console_text(raw: &[u8]) -> String {
         .collect()
 }
 
-fn execute(
+pub(crate) fn launch(
     mut command: Command,
     limit: Duration,
     capacity: usize,
+    input: Input,
+    merged: bool,
     started: impl FnOnce(u32),
-) -> Reply<Finished> {
+) -> Reply<Raw> {
     let mut child = command
         .creation_flags(NO_WINDOW)
-        .stdin(Stdio::null())
+        .stdin(match input {
+            Input::Closed => Stdio::null(),
+            Input::Held | Input::Bytes(_) => Stdio::piped(),
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|_| "failed")?;
     started(child.id());
     let output = Arc::new(Mutex::new((Vec::new(), false)));
+    let errors = if merged {
+        output.clone()
+    } else {
+        Arc::new(Mutex::new((Vec::new(), false)))
+    };
     let (done, finished) = mpsc::channel();
     if let Some(source) = child.stdout.take() {
         collect(source, output.clone(), capacity, done.clone());
     }
     if let Some(source) = child.stderr.take() {
-        collect(source, output.clone(), capacity, done);
+        collect(source, errors.clone(), capacity, done);
     }
+    let held = match input {
+        Input::Bytes(bytes) => {
+            if let Some(mut target) = child.stdin.take() {
+                std::thread::spawn(move || target.write_all(&bytes));
+            }
+            None
+        }
+        _ => child.stdin.take(),
+    };
     let deadline = Instant::now() + limit;
     let mut timed_out = false;
     let status = loop {
@@ -548,43 +692,243 @@ fn execute(
                 let _ = child.kill();
                 break child.wait().ok();
             }
-            Ok(None) => std::thread::sleep(Duration::from_millis(40)),
+            Ok(None) => std::thread::sleep(Duration::from_millis(15)),
             Err(_) => return Err("failed"),
         }
     };
+    drop(held);
     for _ in 0..2 {
         if finished.recv_timeout(Duration::from_secs(2)).is_err() {
             break;
         }
     }
-    let output = output.lock().map_err(|_| "failed")?;
-    Ok(Finished {
+    let output = output.lock().map_err(|_| "failed")?.clone();
+    let errors = if merged {
+        Vec::new()
+    } else {
+        errors.lock().map_err(|_| "failed")?.0.clone()
+    };
+    Ok(Raw {
         exit_code: status.and_then(|status| status.code()),
-        output: console_text(&output.0),
+        output: output.0,
+        errors,
         truncated: output.1,
         timed_out,
     })
 }
 
-fn git(root: &Path, arguments: &[&str], capacity: usize) -> Reply<String> {
-    let mut command = Command::new("git");
-    command
-        .args(["-c", "core.fsmonitor=false", "-c", "core.quotepath=false"])
-        .args(arguments)
-        .current_dir(root)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_TERMINAL_PROMPT", "0");
-    let finished = execute(command, GIT_LIMIT, capacity, |_| ())?;
-    if finished.exit_code == Some(0) {
-        Ok(finished.output)
+fn execute(
+    command: Command,
+    limit: Duration,
+    capacity: usize,
+    started: impl FnOnce(u32),
+) -> Reply<Finished> {
+    let raw = launch(command, limit, capacity, Input::Closed, true, started)?;
+    Ok(Finished {
+        exit_code: raw.exit_code,
+        output: console_text(&raw.output),
+        truncated: raw.truncated,
+        timed_out: raw.timed_out,
+    })
+}
+
+fn git_raw(project: &Project, arguments: &[&str], capacity: usize, limit: Duration) -> Reply<Raw> {
+    let command = match project.remote() {
+        Some(remote) => remote.git(arguments)?,
+        None => {
+            let mut command = Command::new("git");
+            command
+                .args(["-c", "core.fsmonitor=false", "-c", "core.quotepath=false"])
+                .args(arguments)
+                .current_dir(&project.root)
+                .env("LC_ALL", "C")
+                .env("GIT_OPTIONAL_LOCKS", "0")
+                .env("GIT_TERMINAL_PROMPT", "0");
+            command
+        }
+    };
+    launch(command, limit, capacity, Input::Closed, false, |_| ())
+}
+
+fn git(project: &Project, arguments: &[&str], capacity: usize) -> Reply<String> {
+    let result = git_raw(project, arguments, capacity, GIT_LIMIT)?;
+    if result.exit_code == Some(0) {
+        Ok(console_text(&result.output))
     } else {
         Err("failed")
     }
 }
 
-fn status(root: &Path) -> Status {
+fn branch_name(project: &Project, name: &str) -> Reply<()> {
+    if name.is_empty() || name.len() > 200 || name.starts_with('-') || name.contains("@{") {
+        return Err("invalid");
+    }
+    git(project, &["check-ref-format", "--branch", name], 4_096)
+        .map(|_| ())
+        .map_err(|_| "invalid")
+}
+
+fn checkout_failure(result: &Raw) -> &'static str {
+    let errors = String::from_utf8_lossy(&result.errors);
+    if errors.contains("would be overwritten") || errors.contains("commit your changes or stash") {
+        "dirty"
+    } else if errors.contains("already used by worktree")
+        || errors.contains("already checked out at")
+    {
+        "busy"
+    } else if errors.contains("already exists") {
+        "exists"
+    } else {
+        "failed"
+    }
+}
+
+fn checkout(project: &Project, arguments: &[&str]) -> Reply<()> {
+    let result = git_raw(project, arguments, 64 * 1024, CHECKOUT_LIMIT)?;
+    if result.exit_code == Some(0) {
+        Ok(())
+    } else {
+        Err(checkout_failure(&result))
+    }
+}
+
+fn branches(project: &Project) -> Reply<Vec<Branch>> {
+    let raw = git(
+        project,
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            &format!("--count={MAX_BRANCHES}"),
+            "--format=%(HEAD)%09%(refname:short)%09%(worktreepath)",
+            "refs/heads",
+        ],
+        256 * 1024,
+    )?;
+    Ok(raw
+        .lines()
+        .filter_map(|row| {
+            let mut parts = row.splitn(3, '\t');
+            let current = parts.next()? == "*";
+            let name = parts.next()?.to_owned();
+            let worktree = parts
+                .next()
+                .filter(|path| !path.is_empty() && !current)
+                .map(str::to_owned);
+            Some(Branch {
+                name,
+                current,
+                worktree,
+            })
+        })
+        .collect())
+}
+
+fn switch(project: &Project, name: &str, create: bool) -> Reply<()> {
+    branch_name(project, name)?;
+    if create {
+        checkout(project, &["switch", "-c", name])
+    } else {
+        checkout(project, &["switch", "--no-guess", name])
+    }
+}
+
+fn slug(name: &str) -> String {
+    let text: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .take(60)
+        .collect();
+    text.trim_matches('-').to_owned()
+}
+
+fn worktree(project: &Project, name: &str, home: &Path) -> Reply<PathBuf> {
+    branch_name(project, name)?;
+    let folder = format!(
+        "{}-{}",
+        project
+            .root
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        slug(name)
+    );
+    let prefix = git(project, &["rev-parse", "--show-prefix"], 4_096)?;
+    let prefix = prefix.trim().trim_end_matches('/');
+    if project.host.is_some() {
+        let home = project.remote().ok_or("failed")?.home()?;
+        let path = format!("{home}/.genyxo/worktrees/{folder}");
+        checkout(project, &["worktree", "add", "-b", name, &path])?;
+        return Ok(PathBuf::from(if prefix.is_empty() {
+            path
+        } else {
+            format!("{path}/{prefix}")
+        }));
+    }
+    let path = home.join(".genyxo").join("worktrees").join(folder);
+    if path.exists() {
+        return Err("exists");
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|_| "failed")?;
+    }
+    checkout(
+        project,
+        &[
+            "worktree",
+            "add",
+            "-b",
+            name,
+            path.to_str().ok_or("failed")?,
+        ],
+    )?;
+    Ok(prefix
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .fold(path, |path, part| path.join(part)))
+}
+
+fn files(project: &Project) -> Reply<Vec<String>> {
+    let tracked = if project.trusted {
+        git(
+            project,
+            &["ls-files", "-co", "--exclude-standard", "-z"],
+            2 * 1024 * 1024,
+        )
+        .ok()
+    } else {
+        None
+    };
+    if let Some(raw) = tracked {
+        return Ok(raw
+            .split('\0')
+            .filter(|path| !path.is_empty() && !path.rsplit('/').next().is_some_and(secret))
+            .take(MAX_FILES)
+            .map(str::to_owned)
+            .collect());
+    }
+    if let Some(remote) = project.remote() {
+        return remote.files(MAX_FILES);
+    }
+    let mut found = Vec::new();
+    let mut pending = vec![String::new()];
+    while let Some(directory) = pending.pop() {
+        for entry in list(&project.root, &directory).unwrap_or_default() {
+            if entry.directory {
+                pending.push(entry.path);
+            } else {
+                found.push(entry.path);
+            }
+            if found.len() >= MAX_FILES {
+                return Ok(found);
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn status(project: &Project) -> Status {
     let Ok(raw) = git(
-        root,
+        project,
         &[
             "status",
             "--porcelain=v1",
@@ -602,7 +946,7 @@ fn status(root: &Path) -> Status {
             changes: Vec::new(),
         };
     };
-    let prefix = git(root, &["rev-parse", "--show-prefix"], 4_096).unwrap_or_default();
+    let prefix = git(project, &["rev-parse", "--show-prefix"], 4_096).unwrap_or_default();
     let prefix = prefix.trim();
     let mut branch = None;
     let mut changes = Vec::new();
@@ -637,8 +981,12 @@ fn status(root: &Path) -> Status {
     }
 }
 
-fn diff(root: &Path, target: &str) -> Reply<String> {
-    resolve_file(root, target)?;
+fn diff(project: &Project, target: &str) -> Reply<String> {
+    if project.host.is_some() {
+        code_remote::valid_file(target)?;
+    } else {
+        resolve_file(&project.root, target)?;
+    }
     let common = [
         "diff",
         "--no-color",
@@ -648,7 +996,7 @@ fn diff(root: &Path, target: &str) -> Reply<String> {
     ];
     let with = |tail: &[&str]| {
         let arguments: Vec<&str> = common.iter().chain(tail).copied().collect();
-        git(root, &arguments, MAX_DIFF)
+        git(project, &arguments, MAX_DIFF)
     };
     with(&["HEAD", "--", target]).or_else(|_| with(&["--cached", "--", target]))
 }
@@ -698,7 +1046,7 @@ pub(crate) async fn desktop_code_open(
     if !local_path(&root) {
         return Err("denied");
     }
-    code.add(root, &file).map(Some)
+    code.add(root, None, None, &file).map(Some)
 }
 
 #[tauri::command]
@@ -721,12 +1069,163 @@ pub(crate) fn desktop_code_reveal(
     project: String,
 ) -> Reply<()> {
     allowed(&window)?;
-    let root = code.project(&project)?.root;
+    let current = code.project(&project)?;
+    if current.host.is_some() {
+        return Err("remote");
+    }
+    let root = current.root;
     if !root.is_dir() {
         return Err("missing");
     }
     let folder = format!("{}\\", root.to_string_lossy().trim_end_matches('\\'));
     crate::official_web::open_system_browser(&folder).map_err(|_| "failed")
+}
+
+async fn consent(window: &WebviewWindow, text: &str, icon: MESSAGEBOX_STYLE) -> Reply<bool> {
+    let owner = trusted_owner(window)?;
+    let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    blocking(move || {
+        let answer = unsafe {
+            MessageBoxW(
+                Some(HWND(owner as *mut _)),
+                PCWSTR(text.as_ptr()),
+                w!("Genyxo Desktop"),
+                MB_OKCANCEL | MB_DEFBUTTON2 | icon | MB_SETFOREGROUND,
+            )
+        };
+        Ok(answer == IDOK)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_mode(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+    mode: Mode,
+    russian: bool,
+) -> Reply<bool> {
+    allowed(&window)?;
+    let current = code.trusted(&project)?;
+    if current.mode == mode {
+        return Ok(true);
+    }
+    if mode == Mode::Full {
+        if process_is_elevated()? {
+            return Err("elevated");
+        }
+        let root = current.place();
+        let text = if russian {
+            format!(
+                "Дать агенту полный доступ?\n\n{root}\n\nАгент будет менять файлы и выполнять любые команды без вопросов. Команды работают с правами вашей учётной записи, без изоляции: они могут изменить или удалить файлы и за пределами этой папки, а также выходить в интернет.\n\nРежим действует только для этой папки. Вернуть подтверждения можно в любой момент."
+            )
+        } else {
+            format!(
+                "Give the agent full access?\n\n{root}\n\nThe agent will change files and run any command without asking. Commands run with your account permissions, without isolation: they can change or delete files outside this folder and use the internet.\n\nThis applies only to this folder. You can bring confirmations back at any time."
+            )
+        };
+        if !consent(&window, &text, MB_ICONWARNING).await? {
+            return Ok(false);
+        }
+    }
+    let mut state = code.projects.lock().map_err(|_| "failed")?;
+    state.known.get_mut(&project).ok_or("missing")?.mode = mode;
+    CodeState::persist(&state, &store_path(&window)?)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_branches(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+) -> Reply<Vec<Branch>> {
+    allowed(&window)?;
+    let project = code.trusted(&project)?;
+    blocking(move || branches(&project)).await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_switch(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+    branch: String,
+    create: bool,
+) -> Reply<()> {
+    allowed(&window)?;
+    let project = code.trusted(&project)?;
+    blocking(move || switch(&project, &branch, create)).await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_worktree(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+    branch: String,
+) -> Reply<ProjectView> {
+    allowed(&window)?;
+    let source = code.trusted(&project)?;
+    let home = window.path().home_dir().map_err(|_| "failed")?;
+    let base = source.clone();
+    let root = blocking(move || worktree(&base, &branch, &home)).await?;
+    code.add(
+        root,
+        source.host.clone(),
+        Some(&source),
+        &store_path(&window)?,
+    )
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_files(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+) -> Reply<Vec<String>> {
+    allowed(&window)?;
+    let project = code.project(&project)?;
+    blocking(move || files(&project)).await
+}
+
+#[tauri::command]
+pub(crate) fn desktop_code_hosts(window: WebviewWindow) -> Reply<Vec<String>> {
+    allowed(&window)?;
+    let home = window.path().home_dir().map_err(|_| "failed")?;
+    Ok(code_remote::hosts(&home))
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_folders(
+    window: WebviewWindow,
+    host: String,
+    path: String,
+) -> Reply<Folders> {
+    allowed(&window)?;
+    blocking(move || code_remote::folders(&host, &path)).await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_connect(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    host: String,
+    path: String,
+) -> Reply<ProjectView> {
+    allowed(&window)?;
+    let file = store_path(&window)?;
+    code.load(&file)?;
+    if !code_remote::valid_host(&host) || !code_remote::valid_root(&path) {
+        return Err("invalid");
+    }
+    let target = host.clone();
+    let folder = blocking(move || code_remote::folders(&target, &path)).await?;
+    if !code_remote::valid_root(folder.path()) {
+        return Err("invalid");
+    }
+    code.add(PathBuf::from(folder.path()), Some(host), None, &file)
 }
 
 #[tauri::command]
@@ -744,32 +1243,17 @@ pub(crate) async fn desktop_code_trust(
     if process_is_elevated()? {
         return Err("elevated");
     }
-    let owner = trusted_owner(&window)?;
-    let root = current.root.display();
-    let text: Vec<u16> = if russian {
+    let root = current.place();
+    let text = if russian {
         format!(
-            "Доверять этой папке?\n\n{root}\n\nGenyxo сможет читать файлы проекта, запускать Git и, после вашего подтверждения каждого действия, менять файлы и выполнять команды. Команды работают с правами вашей учётной записи Windows, без изоляции. Файлы, которые читает агент, отправляются в Genyxo и выбранной модели."
+            "Доверять этой папке?\n\n{root}\n\nGenyxo сможет читать файлы проекта, запускать Git и, согласно выбранному режиму, менять файлы и выполнять команды. По умолчанию каждое действие подтверждаете вы. Команды работают с правами вашей учётной записи, без изоляции. Файлы, которые читает агент, отправляются в Genyxo и выбранной модели."
         )
     } else {
         format!(
-            "Trust this folder?\n\n{root}\n\nGenyxo will be able to read project files, run Git and, after you confirm each action, change files and run commands. Commands run with your Windows account permissions, without isolation. Files the agent reads are sent to Genyxo and the selected model."
+            "Trust this folder?\n\n{root}\n\nGenyxo will be able to read project files, run Git and, depending on the mode you choose, change files and run commands. By default you confirm each action. Commands run with your account permissions, without isolation. Files the agent reads are sent to Genyxo and the selected model."
         )
-    }
-    .encode_utf16()
-    .chain([0])
-    .collect();
-    let accepted = blocking(move || {
-        let answer = unsafe {
-            MessageBoxW(
-                Some(HWND(owner as *mut _)),
-                PCWSTR(text.as_ptr()),
-                w!("Genyxo Desktop"),
-                MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND,
-            )
-        };
-        Ok(answer == IDOK)
-    })
-    .await?;
+    };
+    let accepted = consent(&window, &text, MB_ICONQUESTION).await?;
     if accepted {
         let mut state = code.projects.lock().map_err(|_| "failed")?;
         state.known.get_mut(&project).ok_or("missing")?.trusted = true;
@@ -785,8 +1269,8 @@ pub(crate) async fn desktop_code_status(
     project: String,
 ) -> Reply<Status> {
     allowed(&window)?;
-    let root = code.trusted(&project)?.root;
-    blocking(move || Ok(status(&root))).await
+    let project = code.trusted(&project)?;
+    blocking(move || Ok(status(&project))).await
 }
 
 #[tauri::command]
@@ -797,8 +1281,8 @@ pub(crate) async fn desktop_code_diff(
     path: String,
 ) -> Reply<String> {
     allowed(&window)?;
-    let root = code.trusted(&project)?.root;
-    blocking(move || diff(&root, &path)).await
+    let project = code.trusted(&project)?;
+    blocking(move || diff(&project, &path)).await
 }
 
 #[tauri::command]
@@ -809,8 +1293,12 @@ pub(crate) async fn desktop_code_list(
     path: String,
 ) -> Reply<Vec<Entry>> {
     allowed(&window)?;
-    let root = code.project(&project)?.root;
-    blocking(move || list(&root, &path)).await
+    let project = code.project(&project)?;
+    blocking(move || match project.remote() {
+        Some(remote) => remote.list(&path),
+        None => list(&project.root, &path),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -821,8 +1309,17 @@ pub(crate) async fn desktop_code_read(
     path: String,
 ) -> Reply<Document> {
     allowed(&window)?;
-    let root = code.project(&project)?.root;
+    let project = code.project(&project)?;
     blocking(move || {
+        if let Some(remote) = project.remote() {
+            let (content, digest) = remote.read(&path)?;
+            return Ok(Document {
+                path,
+                content,
+                digest,
+            });
+        }
+        let root = project.root;
         let file = resolve_file(&root, &path)?;
         let (content, digest) = read_text(&file, MAX_READ)?;
         Ok(Document {
@@ -842,8 +1339,12 @@ pub(crate) async fn desktop_code_search(
     query: String,
 ) -> Reply<Vec<Match>> {
     allowed(&window)?;
-    let root = code.project(&project)?.root;
-    blocking(move || search(&root, &query)).await
+    let project = code.project(&project)?;
+    blocking(move || match project.remote() {
+        Some(remote) => remote.search(&query),
+        None => search(&project.root, &query),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -856,8 +1357,12 @@ pub(crate) async fn desktop_code_write(
     expected: Option<String>,
 ) -> Reply<String> {
     allowed(&window)?;
-    let root = code.trusted(&project)?.root;
-    blocking(move || write(&root, &path, &content, expected.as_deref())).await
+    let project = code.trusted(&project)?;
+    blocking(move || match project.remote() {
+        Some(remote) => remote.write(&path, &content, expected.as_deref()),
+        None => write(&project.root, &path, &content, expected.as_deref()),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -869,14 +1374,24 @@ pub(crate) async fn desktop_code_remove(
     expected: String,
 ) -> Reply<()> {
     allowed(&window)?;
-    let root = code.trusted(&project)?.root;
-    blocking(move || remove(&root, &path, &expected)).await
+    let project = code.trusted(&project)?;
+    blocking(move || match project.remote() {
+        Some(remote) => remote.remove(&path, &expected),
+        None => remove(&project.root, &path, &expected),
+    })
+    .await
+}
+
+fn valid_command(line: &str) -> Reply<()> {
+    if line.trim().is_empty() || line.len() > MAX_COMMAND || line.chars().any(char::is_control) {
+        Err("invalid")
+    } else {
+        Ok(())
+    }
 }
 
 fn shell(root: &Path, line: &str) -> Reply<Command> {
-    if line.trim().is_empty() || line.len() > MAX_COMMAND || line.chars().any(char::is_control) {
-        return Err("invalid");
-    }
+    valid_command(line)?;
     let program = system_tool("cmd.exe")?;
     let mut command = Command::new(&program);
     command
@@ -901,15 +1416,19 @@ pub(crate) async fn desktop_code_run(
     if process_is_elevated()? {
         return Err("elevated");
     }
-    let root = code.trusted(&project)?.root;
-    let command = shell(&root, &command)?;
+    let project = code.trusted(&project)?;
     let running = code.running.clone();
     blocking(move || {
-        let result = execute(command, RUN_LIMIT, MAX_OUTPUT, |pid| {
+        let started = |pid| {
             if let Ok(mut running) = running.lock() {
                 running.insert(run.clone(), pid);
             }
-        });
+        };
+        let result = match project.remote() {
+            Some(remote) => valid_command(&command).and_then(|()| remote.run(&command, started)),
+            None => shell(&project.root, &command)
+                .and_then(|command| execute(command, RUN_LIMIT, MAX_OUTPUT, started)),
+        };
         if let Ok(mut running) = running.lock() {
             running.remove(&run);
         }
@@ -1047,12 +1566,140 @@ mod tests {
         let root = Fixture::new();
         let code = CodeState::default();
         let file = root.0.join("store.json");
-        let project = code.add(root.0.clone(), &file).unwrap();
+        let project = code.add(root.0.clone(), None, None, &file).unwrap();
         assert!(code.project(&project.id).is_ok());
         assert!(matches!(code.trusted(&project.id), Err("untrusted")));
         assert!(matches!(code.project("other"), Err("missing")));
         let again = CodeState::default();
         again.load(&file).unwrap();
         assert_eq!(again.projects.lock().unwrap().order, [project.id]);
+    }
+    fn local(root: &Path) -> Project {
+        Project {
+            root: root.to_path_buf(),
+            trusted: true,
+            mode: Mode::Ask,
+            host: None,
+        }
+    }
+
+    fn repository(root: &Fixture) -> Project {
+        let project = local(&root.0);
+        for arguments in [
+            &["init", "-b", "main"][..],
+            &["add", "src"],
+            &[
+                "-c",
+                "user.name=qa",
+                "-c",
+                "user.email=qa@example.test",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-m",
+                "one",
+            ],
+        ] {
+            assert!(git(&project, arguments, 65_536).is_ok(), "{arguments:?}");
+        }
+        project
+    }
+
+    #[test]
+    fn old_folder_list_keeps_trust_and_new_modes_survive_a_restart() {
+        let root = Fixture::new();
+        let file = root.0.join("store.json");
+        let path = root.0.to_string_lossy().into_owned();
+        fs::write(&file, serde_json::to_vec(&[(&path, true)]).unwrap()).unwrap();
+        let code = CodeState::default();
+        code.load(&file).unwrap();
+        let id = project_id(&root.0, None);
+        assert_eq!(code.trusted(&id).unwrap().mode, Mode::Ask);
+        {
+            let mut state = code.projects.lock().unwrap();
+            state.known.get_mut(&id).unwrap().mode = Mode::Full;
+            CodeState::persist(&state, &file).unwrap();
+        }
+        let again = CodeState::default();
+        again.load(&file).unwrap();
+        let source = again.trusted(&id).unwrap();
+        assert_eq!(source.mode, Mode::Full);
+        let copy = again
+            .add(root.0.join("src"), None, Some(&source), &file)
+            .unwrap();
+        assert!(copy.trusted);
+        assert_eq!(copy.mode, Mode::Ask);
+        let remote = again
+            .add(PathBuf::from("/srv/app"), Some("dev".into()), None, &file)
+            .unwrap();
+        assert!(!remote.trusted);
+        assert!(again.project(&remote.id).is_ok());
+        again
+            .projects
+            .lock()
+            .unwrap()
+            .known
+            .get_mut(&remote.id)
+            .unwrap()
+            .trusted = true;
+        assert!(matches!(again.trusted_local(&remote.id), Err("remote")));
+    }
+
+    #[test]
+    fn branches_switch_safely_and_worktrees_leave_the_checkout_alone() {
+        let root = Fixture::new();
+        let project = repository(&root);
+        switch(&project, "feature/one", true).unwrap();
+        assert_eq!(switch(&project, "main", true), Err("exists"));
+        for bad in ["", "-f", "a..b", "a b", "@{-1}"] {
+            assert_eq!(switch(&project, bad, false), Err("invalid"), "{bad}");
+        }
+        fs::write(root.0.join("src/sum.ts"), "two").unwrap();
+        git(
+            &project,
+            &[
+                "-c",
+                "user.name=qa",
+                "-c",
+                "user.email=qa@example.test",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-am",
+                "two",
+            ],
+            65_536,
+        )
+        .unwrap();
+        fs::write(root.0.join("src/sum.ts"), "unsaved").unwrap();
+        assert_eq!(switch(&project, "main", false), Err("dirty"));
+        assert_eq!(
+            fs::read_to_string(root.0.join("src/sum.ts")).unwrap(),
+            "unsaved"
+        );
+        let home = root.0.join("home");
+        let copy = worktree(&project, "fix/two", &home).unwrap();
+        assert!(copy.starts_with(home.join(".genyxo").join("worktrees")));
+        assert_eq!(fs::read_to_string(copy.join("src/sum.ts")).unwrap(), "two");
+        assert_eq!(switch(&project, "fix/two", false), Err("busy"));
+        let found = branches(&project).unwrap();
+        assert_eq!(found.len(), 3);
+        assert!(
+            found
+                .iter()
+                .any(|item| item.name == "feature/one" && item.current)
+        );
+        assert!(
+            found
+                .iter()
+                .any(|item| item.name == "fix/two" && item.worktree.is_some())
+        );
+        assert!(
+            files(&project)
+                .unwrap()
+                .iter()
+                .any(|path| path == "src/sum.ts")
+        );
+        assert!(files(&project).unwrap().iter().all(|path| path != ".env"));
     }
 }

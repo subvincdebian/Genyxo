@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -13,7 +15,7 @@ import { nativeModelCatalog } from "../native-reconciliation/native-model-catalo
 import { PricingService } from "../pricing.service";
 import { AUTO_MODEL } from "../routing/model-router";
 import { VoiceController } from "../voice/voice.controller";
-import { TranscribeVoiceDto } from "../voice/voice.dto";
+import { SpeakVoiceDto, TranscribeVoiceDto } from "../voice/voice.dto";
 import { WorkspaceController } from "../workspace/workspace.controller";
 import { CANONICAL_NATIVE_ACCOUNT_ORIGIN } from "../../auth/native-desktop/real-native-account.module";
 import {
@@ -102,6 +104,7 @@ const preferenceFields = [
   "memory",
   "customInstructions",
   "responseLanguage",
+  "sidebar",
 ] as const;
 const taskInputFields = [
   "title",
@@ -112,6 +115,9 @@ const taskInputFields = [
   "time",
   "date",
   "status",
+  "projectId",
+  "newChat",
+  "notify",
 ] as const;
 
 const skillFields = [
@@ -147,6 +153,8 @@ export async function validated<T extends object>(
 @Injectable()
 export class NativeWorkspaceOperations {
   private readonly handlers: Record<NativeWorkspaceOperation, Handler>;
+
+  private readonly spent = new Map<string, { until: number; count: number }>();
 
   constructor(
     private readonly chat: ChatController,
@@ -434,11 +442,16 @@ export class NativeWorkspaceOperations {
       },
       "memory-delete": async (caller, input) =>
         this.workspace.deleteMemory(caller, identifier(pick(input, ["id"]).id)),
-      "voice-transcribe": async (caller, input) =>
-        this.voice.transcribe(
-          await validated(TranscribeVoiceDto, input),
-          caller,
-        ),
+      "voice-transcribe": async (caller, input) => {
+        const body = await validated(TranscribeVoiceDto, input);
+        this.spend("transcribe", caller.user.id, 40);
+        return this.voice.transcribe(body, caller);
+      },
+      "voice-speak": async (caller, input) => {
+        const body = await validated(SpeakVoiceDto, input);
+        this.spend("speak", caller.user.id, 120);
+        return this.voice.speak(body);
+      },
       "chat-stop": async (caller, input) => {
         const { clientRequestId } = pick(input, ["clientRequestId"]);
         if (
@@ -449,6 +462,21 @@ export class NativeWorkspaceOperations {
         return this.workspace.stop(caller, { clientRequestId });
       },
     };
+  }
+
+  private spend(kind: string, accountId: number, limit: number) {
+    const now = Date.now();
+    if (this.spent.size > 5_000)
+      for (const [key, { until }] of this.spent)
+        if (until <= now) this.spent.delete(key);
+    const key = `${kind}:${accountId}`;
+    const known = this.spent.get(key);
+    const window =
+      known && known.until > now ? known : { until: now + 60_000, count: 0 };
+    if (window.count >= limit)
+      throw new HttpException("rate_limited", HttpStatus.TOO_MANY_REQUESTS);
+    window.count += 1;
+    this.spent.set(key, window);
   }
 
   async run(

@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import type { SidebarLayout } from "./sidebar-layout.ts";
 import { isRow, strings } from "./values.ts";
 
 const pinKey = "genyxo.desktop.pinned-folders.v1";
@@ -56,3 +57,17 @@ export type LibraryLayout = "grid" | "list";
 export const useLibraryLayout = (): LibraryLayout =>
   useStored(viewKey) === "list" ? "list" : "grid";
 export const setLibraryLayout = (value: LibraryLayout) => save(viewKey, value);
+
+const sidebarKey = "genyxo.desktop.sidebar.v1";
+export function readSidebarLayout(value: string | null): SidebarLayout | null {
+  const row = parse(value);
+  return isRow(row)
+    ? { order: strings(row.order), hidden: strings(row.hidden) }
+    : null;
+}
+export function useSidebarLayout() {
+  const value = useStored(sidebarKey);
+  return useMemo(() => readSidebarLayout(value), [value]);
+}
+export const keepLayout = (layout: SidebarLayout | null) =>
+  save(sidebarKey, JSON.stringify(layout));

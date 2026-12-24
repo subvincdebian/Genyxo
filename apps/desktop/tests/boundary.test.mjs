@@ -55,10 +55,16 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     'allow-desktop-account-save-name',
     'allow-desktop-account-status',
     'allow-desktop-account-usage',
+    'allow-desktop-code-branches',
     'allow-desktop-code-cancel',
+    'allow-desktop-code-connect',
     'allow-desktop-code-diff',
+    'allow-desktop-code-files',
+    'allow-desktop-code-folders',
     'allow-desktop-code-forget',
+    'allow-desktop-code-hosts',
     'allow-desktop-code-list',
+    'allow-desktop-code-mode',
     'allow-desktop-code-open',
     'allow-desktop-code-projects',
     'allow-desktop-code-read',
@@ -67,6 +73,7 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     'allow-desktop-code-run',
     'allow-desktop-code-search',
     'allow-desktop-code-status',
+    'allow-desktop-code-switch',
     'allow-desktop-code-terminal-ack',
     'allow-desktop-code-terminal-busy',
     'allow-desktop-code-terminal-close',
@@ -74,6 +81,7 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     'allow-desktop-code-terminal-resize',
     'allow-desktop-code-terminal-write',
     'allow-desktop-code-trust',
+    'allow-desktop-code-worktree',
     'allow-desktop-code-write',
     'allow-desktop-notify',
     'allow-desktop-open-link',
@@ -108,7 +116,7 @@ test('the crate, Tauri bundle and package report a single version', () => {
 test('the embedded terminal opens by hand in a trusted folder and stays out of reach of the Code agent', () => {
   const terminal = source('src-tauri/src/code_terminal.rs');
   const open = terminal.slice(terminal.indexOf('async fn desktop_code_terminal_open'), terminal.indexOf('fn desktop_code_terminal_write'));
-  for (const guard of ['allowed(&window)?', 'trusted_owner(&window)?', 'process_is_elevated()?', 'code.trusted(&project)?'])
+  for (const guard of ['allowed(&window)?', 'trusted_owner(&window)?', 'process_is_elevated()?', 'code.trusted_local(&project)?'])
     assert.ok(open.includes(guard), guard);
   assert.equal(terminal.match(/#\[tauri::command\]/g)?.length, 6);
   assert.equal(terminal.match(/allowed\(&window\)\?/g)?.length, 6);
