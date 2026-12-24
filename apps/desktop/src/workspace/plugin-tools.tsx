@@ -4,7 +4,8 @@ import { api } from "./api";
 import type { Plugin } from "./contracts";
 import { openExternal } from "./Markdown";
 import { usePreferences } from "./preferences-context";
-import { Button, Dialog, Icon, useFeedback } from "./ui";
+import {
+  BackButton, Button, Dialog, Icon, useFeedback } from "./ui";
 
 export const isInstalled = (plugin: Plugin) => plugin.connected;
 
@@ -174,10 +175,10 @@ export function Tabs<T extends string>({
 }
 
 export function CatalogHead({
-  skills,
+  tab,
   children,
 }: {
-  skills: boolean;
+  tab: "all" | "connectors" | "skills";
   children: ReactNode;
 }) {
   const { t } = usePreferences();
@@ -187,16 +188,17 @@ export function CatalogHead({
       <Tabs
         className="px-tabs"
         label={t("Catalog", "Каталог")}
-        value={skills ? "skills" : "plugins"}
+        value={tab}
         options={[
-          { id: "plugins", label: t("Plugins", "Плагины") },
+          { id: "all", label: t("All", "Все") },
+          { id: "connectors", label: t("Connectors", "Коннекторы") },
           { id: "skills", label: t("Skills", "Навыки") },
         ]}
-        onChange={(tab) =>
+        onChange={(next) =>
           navigate(
-            tab === "skills"
-              ? { page: "plugins", tab: "skills" }
-              : { page: "plugins" },
+            next === "all"
+              ? { page: "plugins" }
+              : { page: "plugins", tab: next },
           )
         }
       />
@@ -226,16 +228,13 @@ export function SectionTitle({
   );
 }
 
-export function Crumbs({ current }: { current: string }) {
+export function Crumbs() {
   const { t } = usePreferences();
-  const { navigate } = useWorkspace();
+  const { back, navigate } = useWorkspace();
   return (
-    <nav className="px-crumbs" aria-label={t("Breadcrumb", "Путь")}>
-      <button type="button" onClick={() => navigate({ page: "plugins" })}>
-        {t("Plugins", "Плагины")}
-      </button>
-      <Icon name="right" />
-      <span aria-current="page">{current}</span>
-    </nav>
+    <BackButton
+      label={t("Back", "Назад")}
+      onClick={() => (back ? back() : navigate({ page: "plugins" }))}
+    />
   );
 }

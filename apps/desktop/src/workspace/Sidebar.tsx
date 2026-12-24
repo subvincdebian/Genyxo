@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  chats as chatStore,
   useRunning,
   useWorkspace,
   type View,
@@ -15,7 +14,8 @@ import {
 import { codeTaskOf, currentCodeTask } from "./Code";
 import { useConversationMenu } from "./ChatView";
 import { codeApi, type CodeProject } from "./code-api";
-import { codeStore } from "./code-instance";
+import { codeStore, waitingTasks } from "./code-instance";
+import { NO_FOLDER } from "./code-store";
 import type { Conversation } from "./contracts";
 import { openExternal } from "./Markdown";
 import { NameDialog } from "./NameDialog";
@@ -27,8 +27,17 @@ import {
   Loading,
   Menu,
   ProjectGlyph,
+  useFeedback,
   type IconName,
 } from "./ui";
+import { SidebarEditor } from "./SidebarEditor";
+import {
+  arrangeSidebar,
+  type SidebarLayout,
+  type SidebarPage,
+} from "./sidebar-layout";
+import { keepLayout, useSidebarLayout } from "./local-marks";
+import { api } from "./api";
 
 const ConversationRow = memo(function ConversationRow({
   conversation,
@@ -139,16 +148,6 @@ function ModeSwitch({
   );
 }
 
-const waitingTasks = () =>
-  codeStore
-    .tasks()
-    .filter(({ conversationId }) => {
-      const key = chatStore.find(conversationId);
-      return key !== undefined && codeStore.pending(key) !== null;
-    })
-    .map((record) => record.conversationId)
-    .join();
-
 export function Sidebar({
   onSearch,
   onHide,
@@ -179,8 +178,23 @@ export function Sidebar({
     openSettings,
     projects,
   } = workspace;
+  const { report } = useFeedback();
+  const layout = useSidebarLayout();
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    let current = true;
+    api.preferences().then(
+      ({ sidebar }) => {
+        if (current && sidebar.order.length) keepLayout(sidebar);
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
   const running = useRunning();
-  const code = view.page === "code";
+  const { code } = workspace;
   const records = useSyncExternalStore(codeStore.subscribe, codeStore.tasks);
   const waiting = useSyncExternalStore(codeStore.subscribe, waitingTasks);
   const waitingIds = new Set(waiting.split(",").map(Number));
@@ -232,36 +246,41 @@ export function Sidebar({
     navigate(next);
     onNavigate();
   };
-  const sections: readonly Readonly<{
-    page: Exclude<View["page"], "chat" | "project" | "code">;
-    icon: IconName;
-    label: string;
-  }>[] = [
-    { page: "projects", icon: "folder", label: t("Projects", "Проекты") },
-    { page: "library", icon: "library", label: t("Library", "Библиотека") },
-    {
-      page: "scheduled",
-      icon: "clock",
-      label: t("Scheduled", "По расписанию"),
-    },
-    { page: "plugins", icon: "plugin", label: t("Plugins", "Плагины") },
-  ];
+  const pages: Readonly<
+    Record<SidebarPage, Readonly<{ icon: IconName; label: string }>>
+  > = {
+    scheduled: { icon: "clock", label: t("Scheduled", "По расписанию") },
+    projects: { icon: "folder", label: t("Projects", "Проекты") },
+    library: { icon: "library", label: t("Library", "Библиотека") },
+    plugins: { icon: "plugin", label: t("Plugins", "Плагины") },
+  };
+  const arranged = arrangeSidebar(layout);
+  const saveLayout = (next: SidebarLayout) => {
+    const previous = layout;
+    keepLayout(next);
+    void api.savePreferences({ sidebar: next }).catch((error: unknown) => {
+      keepLayout(previous);
+      report(error, () => saveLayout(next));
+    });
+  };
   const folderOf = new Map(
     records.map((item) => [item.conversationId, item.projectId]),
   );
   const shown =
     conversations?.filter((item) => folderOf.has(item.id) === code) ?? [];
   const pinned = shown.filter((item) => item.pinned);
-  const favorites = code
-    ? []
-    : (projects ?? []).filter((item) => item.pinned && !item.archived);
+  const favorites = (projects ?? []).filter(
+    (item) => item.pinned && !item.archived,
+  );
   const recent = shown.filter((item) => !item.pinned);
   const groups = code
     ? [...new Set(recent.map((item) => folderOf.get(item.id)))].map((id) => ({
         id: id ?? "",
         title:
           folders.find((folder) => folder.id === id)?.name ??
-          t("Tasks", "Задачи"),
+          (id === NO_FOLDER
+            ? t("No folder", "Без папки")
+            : t("Tasks", "Задачи")),
         items: recent.filter((item) => folderOf.get(item.id) === id),
       }))
     : recent.length > 0
@@ -311,7 +330,7 @@ export function Sidebar({
           className="gx-nav"
           title="Ctrl+N"
           aria-current={
-            (view.page === "chat" || code) && openId === null
+            (view.page === "chat" || view.page === "code") && openId === null
               ? "page"
               : undefined
           }
@@ -334,26 +353,63 @@ export function Sidebar({
           <Icon name="search" />
           {t("Search", "Поиск")}
         </button>
-        {!code && sections.map((section) => (
+        {arranged.shown.map((page) => (
           <button
-            key={section.page}
+            key={page}
             type="button"
             className="gx-nav"
             aria-current={
-              (view.page === section.page && openId === null) ||
-              (view.page === "project" && section.page === "projects")
+              (view.page === page && openId === null) ||
+              (view.page === "project" && page === "projects")
                 ? "page"
                 : undefined
             }
-            onClick={() => go({ page: section.page })}
+            onClick={() => go({ page })}
           >
-            <Icon name={section.icon} />
-            {section.label}
+            <Icon name={pages[page].icon} />
+            {pages[page].label}
           </button>
         ))}
+        <Menu
+          className="gx-nav gx-nav-more"
+          label={t("More", "Ещё")}
+          trigger={
+            <>
+              <Icon name="more" />
+              {t("More", "Ещё")}
+            </>
+          }
+          items={[
+            ...arranged.hidden.map((page) => ({
+              label: pages[page].label,
+              icon: pages[page].icon,
+              onSelect: () => go({ page }),
+            })),
+            ...(arranged.hidden.length ? (["-"] as const) : []),
+            {
+              label: t("Skills", "Навыки"),
+              icon: "spark" as const,
+              onSelect: () => go({ page: "plugins", tab: "skills" }),
+            },
+            "-" as const,
+            {
+              label: t("Edit sidebar…", "Настроить панель…"),
+              icon: "pencil" as const,
+              onSelect: () => setEditing(true),
+            },
+          ]}
+        />
+        {editing && (
+          <SidebarEditor
+            layout={layout}
+            pages={pages}
+            onSave={saveLayout}
+            onClose={() => setEditing(false)}
+          />
+        )}
       </div>
       <div className="gx-history">
-        {conversations === null && !conversationsFailed && <Loading rows={6} />}
+        {conversations === null && !conversationsFailed && <Loading rows={9} shape="nav" />}
         {favorites.length > 0 && (
           <section>
             <h2>{t("Projects", "Проекты")}</h2>

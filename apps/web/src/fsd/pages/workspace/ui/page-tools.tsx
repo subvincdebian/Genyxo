@@ -19,10 +19,11 @@ export function tabKeys(event: KeyboardEvent<HTMLDivElement>) {
   const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
   tabs[index]?.focus(); tabs[index]?.click();
 }
-/** Plugins / Skills switch shared by both catalogs; actions sit on the right. */
-export function CatalogHeader({ skills, onTab, children }: { skills: boolean; onTab: (tab: "plugins" | "skills") => void; children: ReactNode }) {
+export type CatalogTab = "all" | "plugins" | "skills";
+export function CatalogHeader({ current, onTab, children }: { current: CatalogTab; onTab: (tab: CatalogTab) => void; children: ReactNode }) {
   const l = useLabels();
-  return <header className="wp-catalog-heading"><div className="wp-tabs wp-main-tabs" role="tablist" onKeyDown={tabKeys} aria-label={l("catalogType", "Catalog type")}><button role="tab" aria-selected={!skills} onClick={() => onTab("plugins")}>{l("plugins", "Plugins")}</button><button role="tab" aria-selected={skills} onClick={() => onTab("skills")}>{l("skills", "Skills")}</button></div><div className="wp-catalog-actions">{children}</div></header>;
+  const tabs: readonly [CatalogTab, string][] = [["all", l("all", "All")], ["plugins", l("connectors", "Connectors")], ["skills", l("skills", "Skills")]];
+  return <header className="wp-catalog-heading"><div className="wp-tabs wp-main-tabs" role="tablist" onKeyDown={tabKeys} aria-label={l("catalogType", "Catalog type")}>{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={current === id} tabIndex={current === id ? 0 : -1} onClick={() => onTab(id)}>{label}</button>)}</div><div className="wp-catalog-actions">{children}</div></header>;
 }
 export const jsonBody =(body: unknown, method = "POST"): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export function useLabels() { const { t, lang } = useLanguage(); return useCallback((key: string, fallback: string) => pageCopy[lang]?.[key] || t(`workspace.${key}`, fallback), [t, lang]); }
@@ -50,14 +51,53 @@ export function useAction(onSuccess?: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const running = useRef(false);
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (action: () => Promise<unknown>, announce = true) => {
     if (running.current) return false;
     running.current = true; setBusy(true); setError("");
-    try { await action(); onSuccess?.(); notify(l("saved", "Saved")); return true; }
+    try { await action(); onSuccess?.(); if (announce) notify(l("saved", "Saved")); return true; }
     catch (error) { setError(error instanceof Error ? error.message : l("saveError", "Unable to save changes")); return false; }
     finally { running.current = false; setBusy(false); }
   };
   return { busy, error, run };
+}
+export function useQueryState<T extends string>(key: string, initial: T, allowed?: readonly T[]) {
+  const search = useSyncExternalStore(subscribeQuery, () => window.location.search, () => "");
+  const found = new URLSearchParams(search).get(key) as T | null;
+  const value = found !== null && (!allowed || allowed.includes(found)) ? found : initial;
+  const change = useCallback((next: T) => {
+    const url = new URL(window.location.href);
+    if (next === initial) url.searchParams.delete(key); else url.searchParams.set(key, next);
+    window.history.replaceState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, [key, initial]);
+  return [value, change] as const;
+}
+const scrolls = new Map<string, number>();
+let returning = false;
+const scroller = () => {
+  let element = document.querySelector<HTMLElement>(".workspace-route-content");
+  while (element && element.scrollHeight <= element.clientHeight + 1) element = element.parentElement;
+  return element ?? document.documentElement;
+};
+const trail: string[] = [];
+export const cameFrom = (prefix: string) => Boolean(trail.at(-2)?.startsWith(prefix));
+export function useScrollReturn(key: string, ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    if (trail.at(-2) === key) trail.pop();
+    else if (trail.at(-1) !== key) trail.push(key);
+    const top = returning ? scrolls.get(key) : 0;
+    returning = false;
+    if (top) requestAnimationFrame(() => scroller().scrollTo({ top, behavior: "instant" }));
+    scrolls.set(key, top || 0);
+    const page = window.location.pathname;
+    const save = () => { if (window.location.pathname === page) scrolls.set(key, scroller().scrollTop); };
+    document.addEventListener("scroll", save, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", save, { capture: true });
+  }, [key, ready]);
+}
+export function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
+  return <button type="button" className="gx-back" onClick={() => { returning = true; onBack(); }}><WorkspaceIcon name="arrow-left" size={18} />{label}</button>;
 }
 const subscribeQuery = (callback: () => void) => { window.addEventListener("popstate", callback); return () => window.removeEventListener("popstate", callback); };
 export function usePageQuery() {
@@ -128,10 +168,10 @@ export function usePins(kind: "task" | "plugin" | "skill") {
   const first = <T,>(items: readonly T[], id: (item: T) => Id) => [...items.filter((item) => has(id(item))), ...items.filter((item) => !has(id(item)))];
   return { has, toggle, first };
 }
-export function ResourceState({ loading, error, retry, empty, emptyTitle, emptyText, icon = "folder" }: { loading: boolean; error: string; retry: () => void; empty?: boolean; emptyTitle?: string; emptyText?: string; icon?: string }) {
+export function ResourceState({ loading, error, retry, empty, emptyTitle, emptyText, icon = "folder", skeleton }: { skeleton: ReactNode; loading: boolean; error: string; retry: () => void; empty?: boolean; emptyTitle?: string; emptyText?: string; icon?: string }) {
   const l = useLabels();
   if (error && isWorkspaceSignInError(error)) return <div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name="lock" size={28} /></span><h2>{l("signInTitle", "Sign in to open your workspace")}</h2><p>{l("signInText", "Your chats, files, plugins and schedules are saved to your Genyxo account.")}</p><div className="gx-state-actions"><Link className="gx-btn gx-btn-primary" href="/sign-in">{l("signIn", "Sign in")}</Link><Link className="gx-btn" href="/sign-in?mode=signup">{l("signUp", "Create account")}</Link></div></div>;
-  if (loading) return <div className="wp-skeletons" role="status" aria-label={l("loading", "Loading")}><span className="wp-sr">{l("loading", "Loading")}</span>{Array.from({ length: 4 }, (_, index) => <div className="wp-skeleton" aria-hidden="true" key={index} />)}</div>;
+  if (loading) return <>{skeleton}</>;
   if (error) return <div className="wp-state" role="alert"><p>{error}</p><button onClick={retry}>{l("retry", "Try again")}</button></div>;
   if (empty) return <div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name={icon} size={28} /></span><h2>{emptyTitle || l("empty", "Nothing here yet")}</h2><p>{emptyText || l("emptyHint", "Create something to get started.")}</p></div>;
   return null;

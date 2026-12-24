@@ -430,7 +430,7 @@ pub(crate) async fn desktop_code_terminal_open(
     if process_is_elevated()? {
         return Err("elevated");
     }
-    let root = code.trusted(&project)?.root;
+    let root = code.trusted_local(&project)?.root;
     let terminals = terminals.inner().clone();
     let label = window.label().to_owned();
     blocking(move || {

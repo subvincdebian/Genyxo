@@ -2,13 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 export type Signal =
   | "attach"
+  | "dictate"
   | "fill"
   | "folder"
   | "project"
   | "trusted"
   | "page-search"
   | "file-search"
-  | "file-tree";
+  | "file-tree"
+  | "file-open";
 type Handler = (value: string) => void;
 
 const handlers = new Map<Signal, Handler[]>();

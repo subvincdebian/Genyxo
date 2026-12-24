@@ -669,6 +669,68 @@ describe("scheduled service", () => {
     });
     await expect(service.get(2, task.id)).rejects.toThrow("Task not found");
   });
+
+  it("starts a new chat for every run in the owner's project and stays quiet when asked", async () => {
+    const { records, conversations } = fakeRepos();
+    Object.assign(records.manager, {
+      getRepository: () => ({
+        findOne: async ({ where }: any) =>
+          where.id === 7 && where.userId === 1 ? { id: 7 } : null,
+      }),
+    });
+    const chats: number[] = [];
+    let failure = "";
+    const notify = jest.fn(async () => undefined);
+    const service = new ScheduledService(
+      records as any,
+      conversations as any,
+      { deductCredits: async () => true } as any,
+      { getModelConfig: () => ({ cost: 0 }) } as any,
+      {
+        get: () => ({
+          processStreamingMessage: async (...args: any[]) => {
+            chats.push(args[3]);
+            if (failure) args[6].write(`data: {"error":"${failure}"}\n\n`);
+          },
+        }),
+      } as any,
+      { notify } as any,
+    );
+    const input = {
+      title: "Digest",
+      prompt: "News",
+      repeat: "daily",
+      time: "08:00",
+      projectId: 7,
+      newChat: true,
+      notify: "errors",
+    };
+    await expect(service.create(2, input)).rejects.toThrow("Project not found");
+    await expect(
+      service.create(1, { ...input, notify: "loud" }),
+    ).rejects.toThrow("notify must be");
+    const task = await service.create(1, input);
+    expect(task).toMatchObject({
+      projectId: 7,
+      newChat: true,
+      notify: "errors",
+      conversationId: null,
+    });
+    await service.run(records.rows[0], true);
+    await service.run(records.rows[0], true);
+    expect(new Set(chats).size).toBe(2);
+    expect(conversations.rows.at(-1)).toMatchObject({
+      projectId: 7,
+      userId: 1,
+    });
+    expect(notify).not.toHaveBeenCalled();
+    failure = "Model is busy";
+    await service.run(records.rows[0], true);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(
+      await service.update(1, task.id, { projectId: null, newChat: false }),
+    ).toMatchObject({ projectId: null, newChat: false, conversationId: null });
+  });
 });
 
 describe("shared chats", () => {

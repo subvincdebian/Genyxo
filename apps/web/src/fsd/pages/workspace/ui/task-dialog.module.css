@@ -1,0 +1,26 @@
+.dialog { width: min(560px, calc(100vw - 24px)); }
+.form { display: grid; gap: 16px; }
+.field { display: grid; gap: 7px; }
+.field > span, .field > label { color: var(--gx-text-2); font: 500 13.5px/1.3 var(--gx-font); }
+.field > input, .brief { width: 100%; border: 1px solid var(--gx-border-strong); border-radius: 12px; color: var(--gx-text); background: var(--gx-hover); transition: border-color 160ms ease; }
+.field > input { height: 44px; padding: 0 14px; font: 400 15px/1 var(--gx-font); }
+.field > input:focus, .brief:focus-within { border-color: var(--gx-accent); }
+.brief { display: grid; justify-items: start; padding: 0 6px 6px; }
+.brief textarea { width: 100%; min-height: 96px; max-height: 40vh; padding: 12px 8px 6px; border: 0; outline: 0; resize: none; field-sizing: content; color: var(--gx-text); background: transparent; font: 400 15px/1.5 var(--gx-font); }
+.field ::placeholder { color: var(--gx-muted); }
+.group { border: 1px solid var(--gx-border); border-radius: 14px; transition: opacity 180ms ease; }
+@starting-style { .group { opacity: 0; } }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; padding: 6px 8px 6px 16px; color: var(--gx-text); font: 500 14.5px/1.35 var(--gx-font); }
+.row + .row { border-top: 1px solid var(--gx-border); }
+.row > span { flex: none; max-width: 70%; }
+.row small { display: block; margin-top: 2px; color: var(--gx-muted); font-size: 12.5px; font-weight: 400; }
+.row :is(input, select) { min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; color: var(--gx-text-2); background: transparent; color-scheme: dark; font: 500 14.5px/1 var(--gx-font); text-align: right; cursor: pointer; }
+:global([data-theme="light"]) .row :is(input, select) { color-scheme: light; }
+.row select { max-width: 280px; text-align-last: right; text-overflow: ellipsis; }
+.row select option { color: var(--gx-text); background: var(--gx-surface-2); }
+.more { display: inline-flex; align-items: center; justify-self: start; gap: 6px; margin: -4px 0 -4px -8px; padding: 8px; border: 0; border-radius: 10px; color: var(--gx-text-2); background: transparent; font: 500 14px/1 var(--gx-font); cursor: pointer; }
+.more svg { transition: transform 180ms cubic-bezier(.23, 1, .32, 1); }
+.more[aria-expanded="true"] svg { transform: rotate(270deg); }
+@media (hover: hover) and (pointer: fine) { .row :is(input, select):hover, .more:hover { color: var(--gx-text); background: var(--gx-hover); } }
+@media (max-width: 480px) { .row { padding-left: 12px; } .row select { max-width: 180px; } }
+@media (prefers-reduced-motion: reduce) { .more svg { transition: none; } }

@@ -28,6 +28,7 @@ import {
   type MenuEntry,
 } from "./ui";
 import { usePins } from "./use-pins";
+import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
 function SkillEditor({
@@ -148,15 +149,99 @@ function UseSkill({ skill, onClose }: { skill: Skill; onClose: () => void }) {
   );
 }
 
+function useInstalledSkills() {
+  const { report } = useFeedback();
+  const installed = useRemote(api.installedSkills);
+
+  async function toggle(id: string, enabled: boolean) {
+    const mark = (value: boolean) =>
+      installed.change((page) => ({
+        ...page,
+        items: page.items.map((skill) =>
+          skill.id === id ? { ...skill, enabled: value } : skill,
+        ),
+      }));
+    mark(enabled);
+    try {
+      await api.enableSkill(id, enabled);
+      return true;
+    } catch (failure) {
+      mark(!enabled);
+      report(failure);
+      return false;
+    }
+  }
+
+  return { installed, toggle };
+}
+
+export function SkillsPreview({ query }: { query: string }) {
+  const { t } = usePreferences();
+  const { navigate } = useWorkspace();
+  const { installed, toggle } = useInstalledSkills();
+  const pins = usePins("skill");
+  const [opened, setOpened] = useState<SkillTarget | null>(null);
+  const [search, setSearch] = useState(query);
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const catalog = installed.data?.items ?? [];
+  const mine = pins.first(catalog, (skill) => skill.id).slice(0, 4);
+  const added = new Set(catalog.map((skill) => skill.id));
+  const more = () => navigate({ page: "plugins", tab: "skills" });
+  return (
+    <>
+      {(search.length > 1 || mine.length > 0) && <section className="px-section">
+        <SectionTitle onOpen={more}>
+          {t("Skills", "Навыки")}
+        </SectionTitle>
+        {search.length > 1 ? (
+          <SkillDirectory
+            key={search}
+            view="popular"
+            query={search}
+            added={added}
+            onOpen={setOpened}
+          />
+        ) : (
+          <InstalledSkills
+            skills={mine}
+            pins={pins}
+            onOpen={setOpened}
+            onToggle={(id, enabled) => void toggle(id, enabled)}
+          />
+        )}
+      </section>}
+      {search.length < 2 && installed.data && (
+        <RecommendedSkills
+          added={added}
+          onOpen={setOpened}
+          onMore={mine.length ? undefined : more}
+        />
+      )}
+      {opened && (
+        <SkillDialog
+          key={opened.id}
+          target={opened}
+          onClose={() => setOpened(null)}
+          onChanged={installed.reload}
+          onToggle={toggle}
+        />
+      )}
+    </>
+  );
+}
+
 export function SkillsCatalog({ scope }: { scope: SkillScope }) {
   const { t } = usePreferences();
   const { navigate } = useWorkspace();
   const { confirm, notify, report } = useFeedback();
   const { data, error, reload } = useRemote(api.skills);
-  const installed = useRemote(api.installedSkills);
+  const { installed, toggle } = useInstalledSkills();
   const pins = usePins("skill");
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
+  const [query, setQuery] = useKept("skills.query", "");
+  const [search, setSearch] = useState(query.trim());
   const [editing, setEditing] = useState<Skill | "new" | null>(null);
   const [using, setUsing] = useState<Skill | null>(null);
   const [github, setGithub] = useState(false);
@@ -165,8 +250,8 @@ export function SkillsCatalog({ scope }: { scope: SkillScope }) {
     const timer = setTimeout(() => setSearch(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const [state, setState] = useState<"all" | "on" | "off">("all");
-  const [sort, setSort] = useState<"date" | "name">("date");
+  const [state, setState] = useKept<"all" | "on" | "off">("skills.state", "all");
+  const [sort, setSort] = useKept<"date" | "name">("skills.sort", "date");
   const needle = query.trim().toLowerCase();
   const matches = (skill: { name: string; description: string }) =>
     includesText(needle, skill.name, skill.description);
@@ -204,24 +289,6 @@ export function SkillsCatalog({ scope }: { scope: SkillScope }) {
   const show = (value: SkillScope) =>
     navigate({ page: "plugins", tab: "skills", scope: value });
 
-  async function toggle(id: string, enabled: boolean) {
-    const mark = (value: boolean) =>
-      installed.change((page) => ({
-        ...page,
-        items: page.items.map((skill) =>
-          skill.id === id ? { ...skill, enabled: value } : skill,
-        ),
-      }));
-    mark(enabled);
-    try {
-      await api.enableSkill(id, enabled);
-      return true;
-    } catch (failure) {
-      mark(!enabled);
-      report(failure);
-      return false;
-    }
-  }
   async function change(work: () => Promise<unknown>, done: string) {
     try {
       await work();
@@ -289,7 +356,7 @@ export function SkillsCatalog({ scope }: { scope: SkillScope }) {
 
   return (
     <>
-      <CatalogHead skills>
+      <CatalogHead tab="skills">
         <Menu
           className="gx-button is-primary"
           label={t("Add", "Добавить")}
@@ -376,7 +443,7 @@ export function SkillsCatalog({ scope }: { scope: SkillScope }) {
         />
       ) : (
         <>
-          {!data && error === null && <Loading />}
+          {!data && error === null && <Loading rows={6} shape="plugins" />}
           {!data && error !== null && (
             <RemoteProblem
               title={t("Skills did not load", "Навыки не загрузились")}

@@ -1,0 +1,7 @@
+.bone { position: relative; display: block; flex: none; max-width: 100%; overflow: hidden; border-radius: 6px; background: var(--gx-hover, rgba(255, 255, 255, .06)); }
+.bone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--gx-active, rgba(255, 255, 255, .1)) 50%, transparent 80%); transform: translateX(-100%); animation: sweep 1.6s cubic-bezier(.77, 0, .175, 1) infinite; }
+.shell { display: contents; }
+.shell > * { animation: arrive 200ms ease 120ms both; pointer-events: none; }
+@keyframes sweep { 70%, to { transform: translateX(100%); } }
+@keyframes arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bone::after { animation: none; } }

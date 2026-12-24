@@ -80,6 +80,7 @@ export function useCommands({
   const {
     chats,
     view,
+    code,
     navigate,
     newChat,
     openConversation,
@@ -88,7 +89,6 @@ export function useCommands({
     back,
     forward,
   } = useWorkspace();
-  const code = view.page === "code";
   const [side, setSide] = useState<Side>(() => ({
     open: roomy() && localStorage.getItem(sideKey) === "open",
     tabs: [],
@@ -116,13 +116,13 @@ export function useCommands({
   const [caret, setCaret] = useCaret();
   const lastView = useRef<View | null>(null);
   useEffect(() => {
-    if (view.page !== "code") lastView.current = view;
-  }, [view]);
+    if (!code) lastView.current = view;
+  }, [code, view]);
 
   const viewKey =
     view.page === "chat"
       ? view.key
-      : code
+      : view.page === "code"
         ? (view.task ?? currentCodeTask())
         : null;
   const sideChat = side.tabs.find((tab) => tab.kind === "chat")?.chat;
@@ -136,14 +136,14 @@ export function useCommands({
 
   const goCode = useCallback(
     (toCode: boolean) => {
-      if (toCode === code) return;
+      if (toCode ? view.page === "code" : !code) return;
       const last = lastView.current;
       if (toCode) navigate({ page: "code" });
       else if (last && (last.page !== "chat" || chats.get(last.key)))
         navigate(last);
       else newChat();
     },
-    [chats, code, navigate, newChat],
+    [chats, code, navigate, newChat, view.page],
   );
   const newTask = useCallback(
     () => navigate({ page: "code", task: chats.create(null, "code-") }),
@@ -313,8 +313,17 @@ export function useCommands({
   }
 
   function findFile() {
-    if (!shows(side, "files")) addSide("files");
+    addSideFiles();
     signal("file-search");
+  }
+
+  function openFile(path: string) {
+    goCode(true);
+    addSideFiles();
+    signal("file-open", path);
+  }
+  function addSideFiles() {
+    if (!shows(side, "files")) addSide("files");
   }
 
   const run: AppCommands["run"] = (id, target = editTarget()) => {
@@ -333,16 +342,8 @@ export function useCommands({
         return;
       case "open-file":
         if (!hasSignal("attach")) {
-          if (code) {
-            notify(
-              t(
-                "Open a project folder first.",
-                "Сначала откройте папку проекта.",
-              ),
-            );
-            return;
-          }
-          newChat();
+          if (code) newTask();
+          else newChat();
         }
         signal("attach");
         return;
@@ -555,6 +556,13 @@ export function useCommands({
         if (!shows(side, "files")) addSide("files");
         else if (hasSignal("file-tree")) signal("file-tree");
         return;
+      case "dictate":
+        if (!hasSignal("dictate")) {
+          if (code) newTask();
+          else newChat();
+        }
+        signal("dictate");
+        return;
       default:
         return run(id, target);
     }
@@ -602,6 +610,7 @@ export function useCommands({
     dialog,
     closeDialog: () => setDialog(null),
     search,
+    openFile,
     openSearch: () => setSearch("all"),
     closeSearch: () => setSearch(null),
     find,

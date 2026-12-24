@@ -9,6 +9,7 @@ import {
   text,
   type Row,
 } from "./values.ts";
+import type { SidebarLayout } from "./sidebar-layout.ts";
 
 export type AccountState =
   | "loading"
@@ -200,6 +201,8 @@ export const repeats = [
   "monthly",
 ] as const;
 export type Repeat = (typeof repeats)[number];
+export const taskNotices = ["all", "errors", "none"] as const;
+export type TaskNotify = (typeof taskNotices)[number];
 export type Task = Readonly<{
   id: number;
   title: string;
@@ -213,6 +216,10 @@ export type Task = Readonly<{
   nextRunAt: string | null;
   lastError: string | null;
   running: boolean;
+  model: string;
+  projectId: number | null;
+  newChat: boolean;
+  notify: TaskNotify;
 }>;
 export function readTask(row: Row): Task | null {
   const id = identity(row.id);
@@ -233,6 +240,10 @@ export function readTask(row: Row): Task | null {
     nextRunAt: maybe(row.nextRunAt),
     lastError: maybe(row.lastError),
     running: row.running === true,
+    model: text(row.model),
+    projectId: identity(row.projectId),
+    newChat: row.newChat === true,
+    notify: taskNotices.find((item) => item === row.notify) ?? "all",
   };
 }
 
@@ -519,14 +530,17 @@ export type Preferences = Readonly<{
   responseLanguage: string;
   memory: boolean;
   timezone: string;
+  sidebar: SidebarLayout;
 }>;
 export function readServerPreferences(value: unknown): Preferences {
   const row = isRow(value) ? value : {};
+  const sidebar = isRow(row.sidebar) ? row.sidebar : {};
   return {
     customInstructions: text(row.customInstructions),
     responseLanguage: text(row.responseLanguage, "auto"),
     memory: row.memory !== false,
     timezone: text(row.timezone, "UTC"),
+    sidebar: { order: strings(sidebar.order), hidden: strings(sidebar.hidden) },
   };
 }
 

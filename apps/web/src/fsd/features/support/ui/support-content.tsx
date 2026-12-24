@@ -1,5 +1,6 @@
 "use client";
 
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
@@ -213,15 +214,18 @@ export function SupportContent() {
         </h2>
         <div id="ticketList" className={styles.list} aria-live="polite">
           {status === "loading" && (
-            <p
-              className={styles.empty}
-              role="status"
-              data-i18n="support.loading"
-              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10 }}
-            >
-              <Spinner size="sm" />
-              {t("support.loading", "Loading tickets...")}
-            </p>
+            <SkeletonShell label={t("support.loading", "Loading tickets...")}>
+              {bones(3, (index) => (
+                <div className={styles.ticket} key={index} style={{ display: "grid", gap: 14, marginBottom: 14 }}>
+                  <div className={styles.ticketHeader}>
+                    <Bone width={`${36 + index * 8}%`} height={16} />
+                    <Bone width={74} height={22} radius={999} />
+                  </div>
+                  <Bone width={150} height={11} />
+                  <Bone width={`${90 - index * 12}%`} height={13} />
+                </div>
+              ))}
+            </SkeletonShell>
           )}
           {status === "error" && (
             <p role="alert" className={styles.error}>

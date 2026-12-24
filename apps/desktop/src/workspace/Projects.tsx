@@ -36,6 +36,7 @@ import {
   type IconName,
   type MenuEntry,
 } from "./ui";
+import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
 const site = (id: number) => `https://genyxo.com/projects?id=${id}`;
@@ -435,9 +436,9 @@ export function ProjectsView() {
     changeProject,
   } = useWorkspace();
   const [editing, setEditing] = useState<Project | "new" | null>(null);
-  const [query, setQuery] = useState("");
-  const [state, setState] = useState<"active" | "archived">("active");
-  const [sort, setSort] = useState<"updated" | "created" | "name">("updated");
+  const [query, setQuery] = useKept("projects.query", "");
+  const [state, setState] = useKept<"active" | "archived">("projects.state", "active");
+  const [sort, setSort] = useKept<"updated" | "created" | "name">("projects.sort", "updated");
   const shown = (projects ?? [])
     .filter(
       (project) =>
@@ -477,6 +478,8 @@ export function ProjectsView() {
   );
   return (
     <Page
+      keep="projects"
+      ready={projects !== null}
       title={t("Projects", "Проекты")}
       action={
         <div className="gx-tools">
@@ -514,7 +517,7 @@ export function ProjectsView() {
         </div>
       }
     >
-      {projects === null && !projectsFailed && <Loading />}
+      {projects === null && !projectsFailed && <Loading rows={6} shape="cards" />}
       {projects === null && projectsFailed && (
         <Empty
           title={t("Projects did not load", "Проекты не загрузились")}
@@ -571,7 +574,7 @@ export function ProjectsView() {
 export function ProjectView({ id }: { id: number }) {
   const { t, explain } = usePreferences();
   const { notify, report, confirm } = useFeedback();
-  const {
+  const { back: goBack,
     projects,
     refreshProjects,
     navigate,
@@ -623,15 +626,19 @@ export function ProjectView({ id }: { id: number }) {
   };
   const drop = useDropZone(project?.files ?? [], add);
 
+  const back = {
+    label: t("Back", "Назад"),
+    onClick: () => (goBack ? goBack() : navigate({ page: "projects" })),
+  };
   if (projects === null)
     return (
-      <Page title="">
-        <Loading />
+      <Page title="" back={back}>
+        <Loading rows={3} shape="project" />
       </Page>
     );
   if (!project)
     return (
-      <Page title={t("Project", "Проект")}>
+      <Page title={t("Project", "Проект")} back={back}>
         <Empty
           title={t("Project not found", "Проект не найден")}
           action={
@@ -696,6 +703,7 @@ export function ProjectView({ id }: { id: number }) {
   return (
     <Page
       title={project.name}
+      back={back}
       glyph={<ProjectGlyph icon={project.icon} color={project.color} />}
       action={
         <div className="gx-actions">
@@ -758,7 +766,7 @@ export function ProjectView({ id }: { id: number }) {
         <header>
           <h2>{t("Chats", "Чаты")}</h2>
         </header>
-        {chats.loading && !chats.data && <Loading rows={3} />}
+        {chats.loading && !chats.data && <Loading rows={4} shape="tasks" />}
         {chats.error !== null && (
           <Problem
             text={explain(chats.error)}

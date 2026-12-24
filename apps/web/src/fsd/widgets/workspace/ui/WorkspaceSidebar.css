@@ -641,18 +641,9 @@
 .ws-sidebar-row.is-pending {
   opacity: 0.5;
 }
-.ws-sidebar-skeleton {
-  padding: 10px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.ws-sidebar-skeleton span {
-  height: 15px;
-  border-radius: 5px;
-  background: var(--ws-sidebar-hover);
-  animation: ws-sidebar-pulse 1.6s ease-in-out infinite alternate;
-}
+.ws-sidebar-skeleton { padding: 4px 10px; }
+.ws-skeleton-section { margin-bottom: 20px; }
+.ws-skeleton-row { display: flex; align-items: center; gap: 10px; height: 36px; }
 .ws-sidebar-load-error {
   padding: 10px;
   color: var(--ws-sidebar-muted);
@@ -760,14 +751,6 @@
 [data-theme="light"] .ws-project-create-form > textarea {
   background: var(--ws-field, #fff);
   color: var(--ws-text, #1c2923);
-}
-@keyframes ws-sidebar-pulse {
-  from {
-    opacity: 0.5;
-  }
-  to {
-    opacity: 1;
-  }
 }
 @media (hover: none) {
   .ws-row-actions {

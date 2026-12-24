@@ -110,7 +110,7 @@ export function SkillDirectory({
     };
   }, [load]);
 
-  if (!items.length && loading) return <Loading />;
+  if (!items.length && loading) return <Loading rows={10} shape="plugins" />;
   if (!items.length && error !== null)
     return readFailure(error).detail === "The skill directory is not enabled" ? (
       <Empty
@@ -199,9 +199,11 @@ const loadOfficial = () => api.skillCatalog({ view: "official", page: 0 });
 export function RecommendedSkills({
   added,
   onOpen,
+  onMore,
 }: {
   added: ReadonlySet<string>;
   onOpen: (skill: SkillTarget) => void;
+  onMore?: () => void;
 }) {
   const { t } = usePreferences();
   const { installs } = useSkillText();
@@ -210,7 +212,9 @@ export function RecommendedSkills({
   if (!shown?.length) return null;
   return (
     <section className="px-section">
-      <SectionTitle>{t("Recommended", "Рекомендуем")}</SectionTitle>
+      <SectionTitle onOpen={onMore}>
+        {t("Recommended skills", "Рекомендуемые навыки")}
+      </SectionTitle>
       <ul className="px-list">
         {shown.map((skill) => (
           <li key={skill.id} className="px-row">
@@ -406,7 +410,7 @@ export function SkillDialog({
       {(close) =>
         !skill ? (
           error === null ? (
-            <Loading rows={4} />
+            <Loading rows={6} shape="document" />
           ) : (
             <Problem text={problem(error)} onRetry={() => void reload()} />
           )

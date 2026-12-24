@@ -5,7 +5,9 @@ import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from "react";
 import { workspaceRequest, useWorkspace } from "@/features/workspace";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
-import { ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, SearchButton, tabKeys, useAction, useLabels, usePageQuery, useResource, type Id } from "./page-tools";
+import { BackButton, ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, SearchButton, tabKeys, useAction, useLabels, usePageQuery, useQueryState, useResource, useScrollReturn, type Id } from "./page-tools";
+import { LibrarySkeleton } from "./skeletons";
+import { useLanguage } from "@/shared/i18n";
 import { ProjectGlyph } from "@/shared/ui/project-icons";
 import { FilterMenu, filterGroup } from "./filter-menu";
 import { SavedPlacesBoard } from "@/widgets/maps";
@@ -28,13 +30,36 @@ const fileName = (item: LibraryItem) => {
   return `${base}.${item.type === "image" ? "png" : item.type === "video" ? "mp4" : item.type === "audio" ? "wav" : "txt"}`;
 };
 
+const textUrl = (item: LibraryItem) => item.url || `data:text/plain;charset=utf-8,${encodeURIComponent(item.content || "")}`;
+function download(item: LibraryItem) {
+  const link = document.createElement("a");
+  link.href = textUrl(item);
+  link.download = fileName(item);
+  link.click();
+}
+async function fileOf(item: LibraryItem) {
+  if (!item.url) return new File([item.content || ""], fileName(item), { type: "text/plain" });
+  const response = await fetch(item.url);
+  if (!response.ok) throw new Error(item.name);
+  const blob = await response.blob();
+  return new File([blob], fileName(item), { type: blob.type });
+}
+function useAgo() {
+  const { lang } = useLanguage();
+  return (value: string) => {
+    const days = Math.round((new Date(value).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+    return days > -7 ? new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(days, "day") : new Date(value).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
+  };
+}
+
 export function WorkspaceLibraryPage() {
   const l = useLabels(); const workspace = useWorkspace(); const [query, setQuery] = usePageQuery();
   const tab = ["recommended", "favorites", "folders", "images", "places", "all"].includes(query.get("tab") || "") ? query.get("tab")! : "recommended";
   const folderId = query.get("folderId") || ""; const sort = query.get("sort") || "date";
-  const [search, setSearch] = useState(""); const [type, setType] = useState("");
+  const [search, setSearch] = useQueryState<string>("q", ""); const [type, setType] = useQueryState<string>("type", ""); const ago = useAgo();
   const path = `library?${new URLSearchParams({ tab, search, folderId, sort, ...(type ? { type } : {}) })}`;
   const resource = useResource<LibraryResponse>(path);
+  useScrollReturn(`library:${tab}:${folderId}`, !resource.loading);
   const [extra, setExtra] = useState<{ path: string; items: LibraryItem[]; hasMore: boolean } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -43,16 +68,32 @@ export function WorkspaceLibraryPage() {
   const [menu, setMenu] = useState<{ x: number; y: number; item?: LibraryItem; folder?: Folder } | null>(null);
   const [createMenu, setCreateMenu] = useState(false);
   const [edit, setEdit] = useState<Edit | null>(null); const [viewing, setViewing] = useState<Id | null>(null);
-  const [move, setMove] = useState<LibraryItem | null>(null); const [deleting, setDeleting] = useState<{ id: Id; name: string; kind: "library" | "folders" } | null>(null);
+  const [move, setMove] = useState<LibraryItem[] | null>(null); const [deleting, setDeleting] = useState<{ id: Id; name: string; kind: "library" | "folders" } | null>(null);
   const upload = useRef<HTMLInputElement>(null); const createButton = useRef<HTMLButtonElement>(null);
   const action = useAction();
   const [selection, setSelection] = useState<{ path: string; ids: ReadonlySet<Id> }>({ path: "", ids: new Set() });
-  const [bulk, setBulk] = useState(false); const [projectMenu, setProjectMenu] = useState<HTMLElement | null>(null);
+  const [bulk, setBulk] = useState(false); const [barMenu, setBarMenu] = useState<HTMLElement | null>(null); const [projectMenu, setProjectMenu] = useState<HTMLElement | null>(null);
   const chosen = selection.path === path ? items.filter((item) => selection.ids.has(item.id)) : [];
   const choose = (id: Id) => setSelection((now) => { const ids = new Set(now.path === path ? now.ids : []); if (!ids.delete(id)) ids.add(id); return { path, ids }; });
   const clearSelection = () => setSelection({ path: "", ids: new Set() });
   const forChosen = async (work: (item: LibraryItem) => Promise<unknown>) => { try { for (const item of chosen) await work(item); } finally { refresh(); } };
   const allFavorite = chosen.every((item) => item.isFavorite);
+  const startChat = () => action.run(async () => {
+    const files = await Promise.all(chosen.map(fileOf));
+    clearSelection();
+    workspace.startNewChat();
+    requestAnimationFrame(() => document.dispatchEvent(new CustomEvent("genyxo:composer-draft", { detail: { text: "", files, send: false } })));
+  }, false);
+  const downloadChosen = async () => { for (const item of chosen) { download(item); await new Promise((done) => setTimeout(done, 250)); } };
+  useEffect(() => {
+    if (!chosen.length) return;
+    const leave = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [role=menu]")) return;
+      setSelection({ path: "", ids: new Set() });
+    };
+    document.addEventListener("keydown", leave);
+    return () => document.removeEventListener("keydown", leave);
+  }, [chosen.length]);
   const onlyDocuments = chosen.every((item) => item.type === "document");
   const projects = workspace.projects.filter((project) => !project.archivedAt);
   const refresh = () => { setExtra(null); resource.reload(); };
@@ -113,10 +154,10 @@ export function WorkspaceLibraryPage() {
       </div>
     </header>
     <div className="lb-tabs" role="tablist" onKeyDown={tabKeys} aria-label={l("librarySections", "Library sections")}>{tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => setQuery({ tab: id, folderId: null })}>{name}</button>)}</div>
-    {folderId && <button className="lb-back" aria-label={l("allFolders", "All folders")} onClick={() => setQuery({ folderId: null })}><WorkspaceIcon name="arrow-left" size={18} />{l("allFolders", "All folders")}</button>}
+    {folderId && <BackButton label={l("allFolders", "All folders")} onBack={() => setQuery({ folderId: null })} />}
     {action.error && <p className="wp-error" role="alert">{action.error}</p>}
     {uploading && <p className="wp-muted" role="status"><progress aria-label={l("uploading", "Uploading file…")} /> {l("uploading", "Uploading file…")}</p>}
-    {tab === "places" ? <SavedPlacesBoard /> : <ResourceState icon={search ? "search" : tab === "images" ? "image" : tab === "favorites" ? "heart" : tab === "folders" ? "folder" : "library"} loading={resource.loading} error={resource.error} retry={refresh} empty={!resource.loading && !resource.error && (showFolders ? folders.length === 0 : items.length === 0)} emptyTitle={search ? l("noResults", "No results found") : l("libraryEmpty", "Your library is ready for something new")} emptyText={search ? l("trySearch", "Try a different search or clear your filters.") : l("libraryEmptyHint", "Images, videos and audio you make in chat appear here. You can also save documents.")} />}
+    {tab === "places" ? <SavedPlacesBoard /> : <ResourceState skeleton={<LibrarySkeleton view={showFolders ? "folders" : view} />} icon={search ? "search" : tab === "images" ? "image" : tab === "favorites" ? "heart" : tab === "folders" ? "folder" : "library"} loading={resource.loading} error={resource.error} retry={refresh} empty={!resource.loading && !resource.error && (showFolders ? folders.length === 0 : items.length === 0)} emptyTitle={search ? l("noResults", "No results found") : l("libraryEmpty", "Your library is ready for something new")} emptyText={search ? l("trySearch", "Try a different search or clear your filters.") : l("libraryEmptyHint", "Images, videos and audio you make in chat appear here. You can also save documents.")} />}
     {!resource.loading && !resource.error && showFolders && <div className="lb-folders">{folders.map((folder) => <article className="lb-folder" key={folder.id}>
       <button className="lb-folder-open" aria-label={`${l("openFolder", "Open folder")} ${folder.name}`} onClick={() => setQuery({ folderId: String(folder.id) })}><WorkspaceIcon name="folder" size={26} /><span>{folder.name}</span></button>
       <WorkspaceTooltip label={`${l("folderActions", "Folder actions")} ${folder.name}`} side="bottom"><button className="lb-icon lb-small" aria-label={`${l("folderActions", "Folder actions")} ${folder.name}`} onClick={(event) => setMenu({ x: event.clientX, y: event.clientY, folder })}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
@@ -124,7 +165,7 @@ export function WorkspaceLibraryPage() {
     {tab !== "places" && !resource.loading && !resource.error && !showFolders && items.length > 0 && <Masonry list={view === "list"} busy={loadingMore} items={items} render={(item, index) => <article className={`lb-tile lb-kind-${item.type}`} key={item.id} data-selected={chosen.includes(item) || undefined} data-selecting={chosen.length > 0 || undefined} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}>
         <button className="lb-open" data-lb-item={item.id} aria-label={`${l("open", "Open")} ${item.name}`} onClick={() => chosen.length ? choose(item.id) : setViewing(item.id)}>
           <Thumb item={item} l={l} list={view === "list"} />
-          {view === "list" && <span className="lb-row-text"><strong>{item.name}</strong><span>{kindLabel(l, item.type)}{item.createdAt ? ` · ${new Date(item.createdAt).toLocaleDateString()}` : ""}</span></span>}
+          {view === "list" && <span className="lb-row-text"><strong>{item.name}</strong><span>{kindLabel(l, item.type)}{item.createdAt ? ` · ${ago(item.createdAt)}` : ""}</span></span>}
         </button>
         <button type="button" role="checkbox" className="lb-check" aria-checked={chosen.includes(item)} aria-label={`${l("select", "Select")} ${item.name}`} onClick={() => choose(item.id)}><WorkspaceIcon name="check" size={14} /></button>
         <div className="lb-tile-actions">
@@ -135,27 +176,34 @@ export function WorkspaceLibraryPage() {
     {tab !== "places" && !resource.loading && (extra?.path === path ? extra.hasMore : resource.data?.hasMore) && <button className="lb-more" disabled={loadingMore} aria-busy={loadingMore} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }} onClick={() => void loadMore()}>{loadingMore ? <><Spinner size="sm" />{l("loading", "Loading…")}</> : l("loadMore", "Load more")}</button>}
     {chosen.length > 0 && <div className="lb-selection" role="toolbar" aria-label={`${l("selected", "Selected")}: ${chosen.length}`}>
       <span aria-live="polite">{l("selected", "Selected")}: {chosen.length}</span>
-      <WorkspaceTooltip label={allFavorite ? l("unfavorite", "Remove from favorites") : l("favoriteAdd", "Add to favorites")} side="top"><button type="button" className="lb-icon" disabled={action.busy} aria-label={allFavorite ? l("unfavorite", "Remove from favorites") : l("favoriteAdd", "Add to favorites")} onClick={() => void action.run(() => forChosen((item) => workspaceRequest(`library/${item.id}`, jsonBody({ isFavorite: !allFavorite }, "PATCH"))))}><WorkspaceIcon name={allFavorite ? "star-filled" : "star"} size={18} /></button></WorkspaceTooltip>
-      <WorkspaceTooltip label={onlyDocuments ? l("addToProject", "Add to project") : l("documentsOnly", "Only documents can be added to a project")} side="top"><button type="button" className="lb-icon" disabled={action.busy || !onlyDocuments || !projects.length} aria-label={l("addToProject", "Add to project")} aria-haspopup="menu" aria-expanded={Boolean(projectMenu)} onClick={(event) => setProjectMenu(projectMenu ? null : event.currentTarget)}><WorkspaceIcon name="folder" size={18} /></button></WorkspaceTooltip>
-      <WorkspaceTooltip label={l("delete", "Delete")} side="top"><button type="button" className="lb-icon" disabled={action.busy} aria-label={l("delete", "Delete")} onClick={() => setBulk(true)}><WorkspaceIcon name="trash" size={18} /></button></WorkspaceTooltip>
+      <button type="button" className="lb-bar" disabled={action.busy} onClick={() => void startChat()}><WorkspaceIcon name="new" size={17} />{l("startChat", "Start chat")}</button>
+      <button type="button" className="lb-bar" onClick={() => void downloadChosen()}><WorkspaceIcon name="download" size={17} />{l("download", "Download")}</button>
+      <button type="button" className="lb-bar lb-danger" disabled={action.busy} onClick={() => setBulk(true)}><WorkspaceIcon name="trash" size={17} />{l("delete", "Delete")}</button>
+      <WorkspaceTooltip label={l("moreActions", "More actions")} side="top"><button type="button" className="lb-icon" disabled={action.busy} aria-label={l("moreActions", "More actions")} aria-haspopup="menu" aria-expanded={Boolean(barMenu)} onClick={(event) => setBarMenu(barMenu ? null : event.currentTarget)}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
       <WorkspaceTooltip label={l("clearSelection", "Clear selection")} side="top"><button type="button" className="lb-icon" aria-label={l("clearSelection", "Clear selection")} onClick={clearSelection}><WorkspaceIcon name="close" size={17} /></button></WorkspaceTooltip>
     </div>}
+    {barMenu && <WorkspaceMenu trigger={barMenu} placement="auto" className="lb-menu" onClose={() => setBarMenu(null)}>
+      <button type="button" role="menuitem" onClick={() => { setBarMenu(null); setSelection({ path, ids: new Set(items.map((item) => item.id)) }); }}><WorkspaceIcon name="check" size={17} />{l("selectAll", "Select all")}</button>
+      <button type="button" role="menuitem" onClick={() => { setBarMenu(null); void action.run(() => forChosen((item) => workspaceRequest(`library/${item.id}`, jsonBody({ isFavorite: !allFavorite }, "PATCH")))); }}><WorkspaceIcon name={allFavorite ? "star-filled" : "star"} size={17} />{allFavorite ? l("unfavorite", "Remove from favorites") : l("favoriteAdd", "Add to favorites")}</button>
+      <button type="button" role="menuitem" onClick={() => { setBarMenu(null); setMove(chosen); }}><WorkspaceIcon name="folder" size={17} />{l("moveToFolder", "Move to folder")}</button>
+      {projects.length > 0 && <button type="button" role="menuitem" disabled={!onlyDocuments} title={onlyDocuments ? undefined : l("documentsOnly", "Only documents can be added to a project")} onClick={() => { setProjectMenu(barMenu); setBarMenu(null); }}><WorkspaceIcon name="library" size={17} />{l("addToProject", "Add to project")}</button>}
+    </WorkspaceMenu>}
     {projectMenu && <WorkspaceMenu trigger={projectMenu} placement="auto" className="lb-menu" onClose={() => setProjectMenu(null)}>{projects.map((project) => <button key={project.id} type="button" role="menuitem" onClick={() => { setProjectMenu(null); void action.run(() => workspaceRequest(`projects/${project.id}`, jsonBody({ libraryIds: chosen.map((item) => Number(item.id)) }, "PATCH"))).then((done) => { if (done) { clearSelection(); void workspace.refresh(); } }); }}><ProjectGlyph icon={project.icon} color={project.color} size={17} />{project.name}</button>)}</WorkspaceMenu>}
     {bulk && <ConfirmDelete name={`${l("selected", "Selected")}: ${chosen.length}`} message={l("deleteManyConfirm", "Delete the selected items? This cannot be undone.")} onClose={() => setBulk(false)} onDelete={async () => { await forChosen((item) => workspaceRequest(`library/${item.id}`, { method: "DELETE" })); clearSelection(); }} />}
     {menu && <WorkspaceMenu anchor={menu} onClose={() => setMenu(null)}>
-      {menu.item?.url && <a role="menuitem" href={menu.item.url} download={fileName(menu.item)} onClick={() => setMenu(null)}><WorkspaceIcon name="download" size={18} />{l("download", "Download")}</a>}
+      {menu.item && <a role="menuitem" href={textUrl(menu.item)} download={fileName(menu.item)} onClick={() => setMenu(null)}><WorkspaceIcon name="download" size={18} />{l("download", "Download")}</a>}
       <button role="menuitem" onClick={() => { setEdit({ kind: menu.folder ? "folder" : "document", id: menu.folder?.id || menu.item!.id, name: menu.folder?.name || menu.item!.name, content: menu.item?.type === "document" ? menu.item.content || "" : undefined }); setMenu(null); }}><WorkspaceIcon name="edit" size={18} />{l("rename", "Rename")}</button>
-      {menu.item && <button role="menuitem" onClick={() => { setMove(menu.item!); setMenu(null); }}><WorkspaceIcon name="folder" size={18} />{l("moveToFolder", "Move to folder")}</button>}
+      {menu.item && <button role="menuitem" onClick={() => { setMove([menu.item!]); setMenu(null); }}><WorkspaceIcon name="folder" size={18} />{l("moveToFolder", "Move to folder")}</button>}
       <hr />
       <button role="menuitem" className="lb-danger" onClick={() => { setDeleting({ id: menu.folder?.id || menu.item!.id, name: menu.folder?.name || menu.item!.name, kind: menu.folder ? "folders" : "library" }); setMenu(null); }}><WorkspaceIcon name="trash" size={18} />{l("delete", "Delete")}</button>
     </WorkspaceMenu>}
     {edit && <LibraryEditor edit={edit} onClose={() => setEdit(null)} onSave={(body) => mutate(`${edit.kind === "folder" ? "folders" : "library"}${edit.id ? `/${edit.id}` : ""}`, jsonBody({ ...body, ...(!edit.id && edit.kind === "document" ? { type: "document", folderId: folderId ? Number(folderId) : null } : {}) }, edit.id ? "PATCH" : "POST"))} />}
-    {move && <MoveDialog item={move} folders={folders} onClose={() => setMove(null)} onSave={(folderId) => mutate(`library/${move.id}`, jsonBody({ folderId }, "PATCH"))} />}
+    {move && <MoveDialog items={move} folders={folders} onClose={() => setMove(null)} onSave={async (folderId) => { try { for (const item of move) await workspaceRequest(`library/${item.id}`, jsonBody({ folderId }, "PATCH")); clearSelection(); } finally { refresh(); } }} />}
     {deleting && <ConfirmDelete name={deleting.name} message={deleting.kind === "folders" ? l("deleteFolderConfirm", "Delete this folder? Materials will stay in the library.") : undefined} onClose={() => setDeleting(null)} onDelete={() => mutate(`${deleting.kind}/${deleting.id}`, { method: "DELETE" })} />}
     {viewed && <LibraryViewer item={viewed} items={items} onNavigate={setViewing} onClose={() => closeViewer(viewed.id)} onFavorite={() => void favorite(viewed)}
       onDelete={() => { setViewing(null); setDeleting({ id: viewed.id, name: viewed.name, kind: "library" }); }}
       onRename={() => { setViewing(null); setEdit({ kind: "document", id: viewed.id, name: viewed.name, content: viewed.type === "document" ? viewed.content || "" : undefined }); }}
-      onMove={() => { setViewing(null); setMove(viewed); }} />}
+      onMove={() => { setViewing(null); setMove([viewed]); }} />}
   </section>;
 }
 
@@ -248,11 +296,7 @@ function LibraryViewer({ item, items, onNavigate, onClose, onFavorite, onDelete,
   const toChat = async (text: string, send: boolean) => {
     setSending(true);
     try {
-      const files: File[] = [];
-      if (item.url) {
-        const blob = await (await fetch(item.url)).blob();
-        files.push(new File([blob], fileName(item), { type: blob.type }));
-      } else if (item.content) files.push(new File([item.content], fileName(item), { type: "text/plain" }));
+      const files = [await fileOf(item)];
       onClose();
       workspace.startNewChat();
       requestAnimationFrame(() => document.dispatchEvent(new CustomEvent("genyxo:composer-draft", { detail: { text, files, send } })));
@@ -286,7 +330,7 @@ function LibraryViewer({ item, items, onNavigate, onClose, onFavorite, onDelete,
           <button role="menuitemradio" aria-checked={zoom === "fit"} onClick={() => { setZoom("fit"); setZoomMenu(false); }}>{l("fitToScreen", "Fit")}{zoom === "fit" && <WorkspaceIcon name="check" size={16} />}</button>
           {ZOOMS.map((value) => <button key={value} role="menuitemradio" aria-checked={zoom === value} onClick={() => { setZoom(value); setZoomMenu(false); }}>{value * 100} %{zoom === value && <WorkspaceIcon name="check" size={16} />}</button>)}
         </WorkspaceMenu>}
-        {(item.url || item.content) && <WorkspaceTooltip label={l("download", "Download")} side="bottom"><a className="lb-round" aria-label={l("download", "Download")} href={item.url || `data:text/plain;charset=utf-8,${encodeURIComponent(item.content || "")}`} download={fileName(item)}><WorkspaceIcon name="download" size={19} /></a></WorkspaceTooltip>}
+        {(item.url || item.content) && <WorkspaceTooltip label={l("download", "Download")} side="bottom"><a className="lb-round" aria-label={l("download", "Download")} href={textUrl(item)} download={fileName(item)}><WorkspaceIcon name="download" size={19} /></a></WorkspaceTooltip>}
         <button className="lb-pill" onClick={() => void share()}><WorkspaceIcon name="share" size={18} /><span>{l("share", "Share")}</span></button>
         <WorkspaceTooltip label={l("closeViewer", "Close")} side="bottom"><button className="lb-round" aria-label={l("closeViewer", "Close")} autoFocus onClick={() => onClose()}><WorkspaceIcon name="close" size={19} /></button></WorkspaceTooltip>
       </div>
@@ -320,7 +364,7 @@ function LibraryEditor({ edit, onClose, onSave }: { edit: Edit; onClose: () => v
   const submit = (event: FormEvent) => { event.preventDefault(); if (name.trim()) void action.run(() => onSave({ name: name.trim(), ...(edit.content !== undefined ? { content } : {}) })); };
   return <WorkspaceDialog title={edit.id ? l("edit", "Edit") : edit.kind === "folder" ? l("newFolder", "New folder") : l("newDocument", "New document")} onClose={onClose}><Form noValidate className="wp-form" onSubmit={submit}><Field label={l("name", "Name")}><input autoFocus required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} /></Field>{edit.kind === "document" && edit.content !== undefined && <Field label={l("content", "Content")}><textarea className="resize-none" rows={10} maxLength={100000} value={content} onChange={(event) => setContent(event.target.value)} /></Field>}<FormFooter {...action} onClose={onClose} /></Form></WorkspaceDialog>;
 }
-function MoveDialog({ item, folders, onClose, onSave }: { item: LibraryItem; folders: Folder[]; onClose: () => void; onSave: (id: number | null) => Promise<unknown> }) {
-  const l = useLabels(); const [folder, setFolder] = useState(String(item.folderId || "")); const action = useAction(onClose);
+function MoveDialog({ items, folders, onClose, onSave }: { items: LibraryItem[]; folders: Folder[]; onClose: () => void; onSave: (id: number | null) => Promise<unknown> }) {
+  const l = useLabels(); const [folder, setFolder] = useState(String(items.length === 1 ? items[0].folderId || "" : "")); const action = useAction(onClose);
   return <WorkspaceDialog title={l("moveToFolder", "Move to folder")} onClose={onClose}><Form noValidate className="wp-form" onSubmit={(event) => { event.preventDefault(); void action.run(() => onSave(folder ? Number(folder) : null)); }}><Field label={l("folder", "Folder")}><select value={folder} onChange={(event) => setFolder(event.target.value)}><option value="">{l("noFolder", "No folder")}</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></Field><FormFooter {...action} onClose={onClose} /></Form></WorkspaceDialog>;
 }

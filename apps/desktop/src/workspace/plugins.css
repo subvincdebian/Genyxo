@@ -174,17 +174,17 @@
   object-fit: contain;
 }
 .px-logo.is-on-light,
-:root[data-theme="light"] .px-page .px-tile .px-logo.is-on-dark {
+:root[data-theme="light"] :is(.px-page .px-tile, .gx-quick) .px-logo.is-on-dark {
   display: none;
 }
-:root[data-theme="light"] .px-page .px-tile .px-logo.is-on-light {
+:root[data-theme="light"] :is(.px-page .px-tile, .gx-quick) .px-logo.is-on-light {
   display: block;
 }
 @media (prefers-color-scheme: light) {
-  :root[data-theme="system"] .px-page .px-tile .px-logo.is-on-dark {
+  :root[data-theme="system"] :is(.px-page .px-tile, .gx-quick) .px-logo.is-on-dark {
     display: none;
   }
-  :root[data-theme="system"] .px-page .px-tile .px-logo.is-on-light {
+  :root[data-theme="system"] :is(.px-page .px-tile, .gx-quick) .px-logo.is-on-light {
     display: block;
   }
 }
@@ -300,28 +300,6 @@
     color-mix(in srgb, var(--number) 28%, transparent);
   color: var(--soft);
   font-size: 0.875rem;
-}
-.px-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-bottom: 1.4rem;
-  color: var(--soft);
-  font-size: 0.875rem;
-}
-.px-crumbs button {
-  min-height: 1.75rem;
-  margin-left: -0.4rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: 0.5rem;
-}
-.px-crumbs .gx-icon {
-  width: 0.875rem;
-  height: 0.875rem;
-  color: var(--muted);
-}
-.px-crumbs [aria-current] {
-  color: var(--ink);
 }
 .px-targets {
   display: grid;
@@ -559,8 +537,7 @@ dl.px-card > div + div {
 
 @media (hover: hover) and (pointer: fine) {
   .px-row:hover,
-  .px-saved:hover,
-  .px-crumbs button:hover {
+  .px-saved:hover {
     background: var(--hover);
   }
   .px-tabs button:hover,

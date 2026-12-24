@@ -59,7 +59,7 @@ export const menuGroups = [
       item("palette", "Command Palette…", "Палитра команд…", "Ctrl+K"),
       item("sidebar", "Sidebar", "Боковая панель", "Ctrl+B"),
       "-",
-      item("changes", "Changes", "Изменения", "Ctrl+Shift+D"),
+      item("changes", "Changes", "Изменения", "Ctrl+Shift+G"),
       item("browser", "Browser", "Браузер", "Ctrl+Shift+B"),
       item("files", "Files", "Файлы", "Ctrl+Shift+F"),
       item("terminal", "Terminal", "Терминал", "Ctrl+`"),

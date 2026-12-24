@@ -25,8 +25,8 @@
     ],
     "security": {
       "capabilities": ["desktop-main"],
-      "csp": "default-src 'self'; connect-src ipc:; img-src 'self' data:; script-src 'self'; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
-      "devCsp": "default-src 'self'; connect-src 'self' ipc: ws://127.0.0.1:1420; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self'; connect-src ipc:; img-src 'self' data:; media-src blob:; script-src 'self'; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: ws://127.0.0.1:1420; media-src blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'"
     },
     "withGlobalTauri": false
   },

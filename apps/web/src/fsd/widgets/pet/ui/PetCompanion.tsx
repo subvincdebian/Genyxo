@@ -34,7 +34,7 @@ import {
   type PetAttachment,
   type PetMessage,
 } from "../model/pet-chat";
-import { createDictation, type DictationState, type PetDictation } from "../model/pet-dictation";
+import { createDictation, dictationCopy, type Dictation, type DictationState } from "@/features/dictation";
 import {
   IMAGE_MODEL,
   VIDEO_MODEL,
@@ -196,7 +196,9 @@ export function PetCompanion({ loadVoice }: { loadVoice: LoadVoice }) {
 }
 
 function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const dictationLang = useRef(lang);
+  useEffect(() => { dictationLang.current = lang; }, [lang]);
   const text = useCallback(
     (key: string, fallback: string) => t(`pets.${key}`, fallback),
     [t],
@@ -243,7 +245,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
   const popoverMounted = usePresence(Boolean(popover));
   const [sketch, setSketch] = useState(false);
   const [dictation, setDictation] = useState<DictationState>("idle");
-  const dictator = useRef<PetDictation | null>(null);
+  const dictator = useRef<Dictation | null>(null);
   // Elements the popovers anchor to; state so they re-render once mounted.
   const [composer, setComposer] = useState<HTMLFormElement | null>(null);
   const [plusButton, setPlusButton] = useState<HTMLButtonElement | null>(null);
@@ -576,7 +578,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
           field.style.height = `${Math.min(120, field.scrollHeight)}px`;
         });
       },
-      onError: (message) => setNotice(message),
+      onError: (failure) => setNotice(dictationCopy(failure, dictationLang.current)),
     });
     setNotice("");
     dictator.current.toggle();

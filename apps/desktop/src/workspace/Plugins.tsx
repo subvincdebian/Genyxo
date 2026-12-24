@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { useWorkspace, type PluginsLocation } from "./app-context";
 import { byName, filterGroup, includesText } from "./catalog-filters";
@@ -16,7 +16,7 @@ import {
 } from "./plugin-tools";
 import { usePreferences } from "./preferences-context";
 import { RemoteProblem } from "./RemoteProblem";
-import { SkillsCatalog } from "./Skills";
+import { SkillsCatalog, SkillsPreview } from "./Skills";
 import {
   Empty,
   FilterMenu,
@@ -29,6 +29,7 @@ import {
   Spinner,
   useFeedback,
 } from "./ui";
+import { useKept, useKeptScroll } from "./use-kept";
 import { usePins } from "./use-pins";
 import { useRemote, type Remote } from "./use-remote";
 import "./plugins.css";
@@ -270,7 +271,7 @@ function PersonalPlugins({
   return (
     <section className="px-section">
       <SectionTitle>{t("Your collection", "Ваша коллекция")}</SectionTitle>
-      {!data && error === null && <Loading rows={3} />}
+      {!data && error === null && <Loading rows={4} shape="plugins" />}
       {!data && error !== null && (
         <RemoteProblem
           title={t("Your plugins did not load", "Ваши плагины не загрузились")}
@@ -374,11 +375,19 @@ function PluginsCatalog({
 }) {
   const { t, lang } = usePreferences();
   const { navigate } = useWorkspace();
-  const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState(false);
+  const all = !view.tab && !view.personal && !view.list && !view.plugin;
+  const place = `plugins.${view.list ?? (view.personal ? "personal" : (view.tab ?? "all"))}`;
+  const [query, setQuery] = useKept(`${place}.query`, "");
+  const [creating, setCreating] = useState(view.create ?? false);
   const pins = usePins("plugin");
-  const [state, setState] = useState<PluginState | "all">("all");
-  const [sort, setSort] = useState<"popular" | "name">("popular");
+  const [state, setState] = useKept<PluginState | "all">(
+    `${place}.state`,
+    "all",
+  );
+  const [sort, setSort] = useKept<"popular" | "name">(
+    `${place}.sort`,
+    "popular",
+  );
 
   const plugin = data?.items.find((item) => item.id === view.plugin);
   if (view.plugin && plugin)
@@ -409,7 +418,7 @@ function PluginsCatalog({
   const category = data?.categories.find((item) => item.id === view.list);
   const listed =
     view.list === "installed"
-      ? t("Installed", "Установленные")
+      ? t("Your plugins", "Ваши плагины")
       : category && nameOf(category);
   const match = (list: readonly Plugin[]) =>
     list
@@ -520,8 +529,10 @@ function PluginsCatalog({
     );
     return (
       <>
-        <Crumbs current={listed ?? view.plugin ?? ""} />
-        {!data && error === null && <Loading />}
+        <Crumbs />
+        {!data && error === null && (
+          <Loading rows={view.plugin ? 5 : 8} shape={view.plugin ? "detail" : "plugins"} />
+        )}
         {problem}
         {data && listed && (
           <>
@@ -556,7 +567,7 @@ function PluginsCatalog({
   const found = flat ? match(items) : [];
   return (
     <>
-      <CatalogHead skills={false}>
+      <CatalogHead tab={all ? "all" : "connectors"}>
         <IconButton
           icon="settings"
           label={t("Manage installed", "Управление установленными")}
@@ -573,17 +584,22 @@ function PluginsCatalog({
           }
           items={[
             {
-              label: t("Browse plugins", "Каталог плагинов"),
+              label: t("Browse connectors", "Каталог коннекторов"),
               icon: "plugin",
-              onSelect: () => navigate({ page: "plugins" }),
+              onSelect: () => navigate({ page: "plugins", tab: "connectors" }),
+            },
+            {
+              label: t("Browse skills", "Каталог навыков"),
+              icon: "spark",
+              onSelect: () => navigate({ page: "plugins", tab: "skills" }),
             },
             {
               label: t("Custom API or webhook", "Свой API или вебхук"),
               icon: "code",
-              onSelect: () => {
-                navigate({ page: "plugins", personal: true });
-                setCreating(true);
-              },
+              onSelect: () =>
+                view.personal
+                  ? setCreating(true)
+                  : navigate({ page: "plugins", personal: true, create: true }),
             },
           ]}
         />
@@ -602,9 +618,10 @@ function PluginsCatalog({
         <SectionTitle
           onOpen={() => navigate({ page: "plugins", list: "installed" })}
         >
-          {t("Installed", "Установленные")}
+          {t("Your plugins", "Ваши плагины")}
         </SectionTitle>
         <div className="px-strip">
+          {!data && error === null && <Loading rows={4} shape="logos" />}
           {installed.map((item) => (
             <button
               key={item.id}
@@ -628,7 +645,7 @@ function PluginsCatalog({
           )}
         </div>
       </section>
-      <Tabs
+      {!all && <Tabs
         className="px-scope"
         label={t("Show", "Показать")}
         value={view.personal ? "personal" : "public"}
@@ -640,10 +657,10 @@ function PluginsCatalog({
           navigate(
             value === "personal"
               ? { page: "plugins", personal: true }
-              : { page: "plugins" },
+              : { page: "plugins", tab: "connectors" },
           )
         }
-      />
+      />}
       {notice}
       {view.personal ? (
         <PersonalPlugins
@@ -654,12 +671,13 @@ function PluginsCatalog({
         />
       ) : (
         <>
-          {!data && error === null && <Loading />}
+          {!data && error === null && <Loading rows={8} shape="plugins" />}
           {problem}
           {flat && data ? (
             <section className="px-section">
               <SectionTitle>{t("Results", "Результаты")}</SectionTitle>
               {found.length ? rows(found) : nothing}
+              {all && needle && <SkillsPreview query={query.trim()} />}
             </section>
           ) : (
             <>
@@ -669,6 +687,7 @@ function PluginsCatalog({
                 {rows(suggested)}
               </section>
             )}
+            {all && data && <SkillsPreview query="" />}
             {data?.categories.map((item) => {
               const list = items.filter((entry) =>
                 entry.categories.includes(item.id),
@@ -694,6 +713,23 @@ function PluginsCatalog({
   );
 }
 
+function Place({
+  id,
+  ready,
+  children,
+}: {
+  id: string;
+  ready: boolean;
+  children: ReactNode;
+}) {
+  const scroll = useKeptScroll(id, ready);
+  return (
+    <div className="gx-scroll" {...scroll}>
+      {children}
+    </div>
+  );
+}
+
 export function PluginsView({ view }: { view: PluginsLocation }) {
   const remote = useRemote(api.plugins);
   const { reload } = remote;
@@ -703,8 +739,13 @@ export function PluginsView({ view }: { view: PluginsLocation }) {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [reload]);
+  const place = `plugins/${view.personal ? "personal" : view.tab}/${view.list}/${view.plugin}`;
   return (
-    <div className="gx-scroll" key={`${view.tab}/${view.list}/${view.plugin}`}>
+    <Place
+      key={place}
+      id={place}
+      ready={view.tab === "skills" || remote.data !== null}
+    >
       <div className="gx-page px-page">
         {view.tab === "skills" ? (
           <SkillsCatalog scope={view.scope ?? "popular"} />
@@ -712,6 +753,6 @@ export function PluginsView({ view }: { view: PluginsLocation }) {
           <PluginsCatalog view={view} remote={remote} actions={actions} />
         )}
       </div>
-    </div>
+    </Place>
   );
 }

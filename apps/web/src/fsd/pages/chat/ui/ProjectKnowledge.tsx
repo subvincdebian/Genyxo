@@ -1,4 +1,5 @@
 "use client";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/features/workspace";
@@ -248,7 +249,7 @@ export function ProjectKnowledge({ projectId }: { projectId: number }) {
             <span className="gx-kb-spinner" aria-label="Processing" />
           </li>
         ))}
-        {sources === null ? <li className="ws-skeleton" style={{ height: 56 }} /> : null}
+        {sources === null ? <li><SkeletonShell label="Loading">{bones(3, (index) => <span className="gx-kb-row" key={index}><span className="gx-kb-icon"><Bone width={20} height={20} radius={6} /></span><span className="gx-kb-copy" style={{ display: "grid", gap: 8 }}><Bone width={`${44 + index * 13}%`} height={13} /><Bone width={150} height={11} /></span></span>)}</SkeletonShell></li> : null}
         {sources?.map((source) => (
           <li key={source.id} className="gx-kb-row" data-status={source.status}>
             <span className="gx-kb-icon"><KindIcon kind={source.kind} /></span>

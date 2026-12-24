@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { api } from "./api";
-import { useExplain } from "./Code";
+import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeProject } from "./code-api";
 import { onOpenedProject, openedProject, setOpenedProject } from "./code-project";
 import { usePreferences } from "./preferences-context";

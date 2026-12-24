@@ -19,12 +19,15 @@ import type { Conversation, Models, Project, SkillView } from "./contracts";
 import { linkFolder } from "./local-marks";
 import { usePreferences } from "./preferences-context";
 import { useFeedback } from "./ui";
+import { forgetKept } from "./use-kept";
+import { keepLayout } from "./local-marks";
 
 export type SkillScope = SkillView | "personal";
 export type PluginsLocation = Readonly<{
   page: "plugins";
-  tab?: "skills";
+  tab?: "connectors" | "skills";
   personal?: boolean;
+  create?: boolean;
   scope?: SkillScope;
   list?: string;
   plugin?: string;
@@ -32,9 +35,8 @@ export type PluginsLocation = Readonly<{
 export type View =
   | Readonly<{ page: "chat"; key: string }>
   | Readonly<{ page: "project"; id: number }>
-  | Readonly<{
-      page: "projects" | "library" | "scheduled";
-    }>
+  | Readonly<{ page: "projects" }>
+  | Readonly<{ page: "library" | "scheduled"; find?: string }>
   | PluginsLocation
   | Readonly<{ page: "code"; task?: string }>;
 export type ProjectPatch = Partial<
@@ -53,6 +55,7 @@ const modelKey = "genyxo.desktop.model.v1";
 type Workspace = Readonly<{
   chats: ChatStore;
   view: View;
+  code: boolean;
   navigate: (view: View) => void;
   back: (() => void) | null;
   forward: (() => void) | null;
@@ -95,6 +98,12 @@ type Workspace = Readonly<{
   signOut: () => Promise<void>;
 }>;
 const WorkspaceContext = createContext<Workspace | null>(null);
+
+const inCode = (views: readonly View[], index: number) =>
+  views
+    .slice(0, index + 1)
+    .filter(({ page }) => page === "chat" || page === "code")
+    .at(-1)?.page === "code";
 
 const byActivity = (left: Conversation, right: Conversation) =>
   Number(right.pinned) - Number(left.pinned) ||
@@ -448,6 +457,8 @@ export function WorkspaceProvider({
 
   const signOut = useCallback(async () => {
     await api.account("logout");
+    forgetKept();
+    keepLayout(null);
     onSignedOut();
   }, [onSignedOut]);
 
@@ -464,6 +475,7 @@ export function WorkspaceProvider({
     () => ({
       chats,
       view: history.views[history.index],
+      code: inCode(history.views, history.index),
       navigate,
       back:
         history.index > 0

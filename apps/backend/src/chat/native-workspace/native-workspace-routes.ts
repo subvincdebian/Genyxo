@@ -41,6 +41,7 @@ export const NATIVE_WORKSPACE_OPERATIONS = [
   "memory-save",
   "memory-delete",
   "voice-transcribe",
+  "voice-speak",
   "chat-stop",
 ] as const;
 export type NativeWorkspaceOperation =

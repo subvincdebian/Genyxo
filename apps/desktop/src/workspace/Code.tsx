@@ -10,7 +10,6 @@ import {
 } from "react";
 import { buildHunks, type PatchHunk } from "../patch-review/diff";
 import { useChat, useWorkspace } from "./app-context";
-import { byName, filterGroup, includesText } from "./catalog-filters";
 import type { Message } from "./chat-state";
 import {
   applyEdit,
@@ -22,6 +21,7 @@ import {
   RESULTS_FILE,
   visibleProse,
   type Action,
+  type AgentMode,
 } from "./code-agent";
 import {
   codeApi,
@@ -29,77 +29,30 @@ import {
   type CodeProject,
   type CodeStatus,
 } from "./code-api";
+import type { Draft } from "./chat-store";
+import { AccessPicker, CodeBar } from "./CodeBar";
 import { codeStore } from "./code-instance";
 import { savedProject, saveProject, setOpenedProject } from "./code-project";
-import { stepKey, type Step } from "./code-store";
-import { Composer, type ComposerHandle } from "./Composer";
+import { NO_FOLDER, stepKey, type Step } from "./code-store";
+import { Chip, Composer, type ComposerHandle } from "./Composer";
+import type { QuickAction } from "./ComposerMenu";
 import { Markdown } from "./Markdown";
-import { pinFolder, usePinnedFolders } from "./local-marks";
+import { pinFolder } from "./local-marks";
 import { usePreferences } from "./preferences-context";
 import {
   Button,
   CopyButton,
-  FilterMenu,
   Icon,
   IconButton,
   Loading,
-  Menu,
-  NoMatches,
   Problem,
-  SearchButton,
-  Card,
   Spinner,
   useFeedback,
   type IconName,
-  type MenuEntry,
 } from "./ui";
 import { useSignal } from "./signals";
+import { useExplain } from "./use-code-explain";
 import { useRemote } from "./use-remote";
-
-
-export function useExplain() {
-  const { t } = usePreferences();
-  return useCallback(
-    (error: unknown) => {
-      switch (error instanceof CodeFailure ? error.code : "failed") {
-        case "denied":
-          return t(
-            "This path is closed: it is outside the project or may hold secrets.",
-            "Этот путь закрыт: он вне проекта или может хранить секреты.",
-          );
-        case "missing":
-          return t("The file or folder is gone.", "Файла или папки больше нет.");
-        case "binary":
-          return t("This is not a text file.", "Это не текстовый файл.");
-        case "large":
-          return t("The file is too large.", "Файл слишком большой.");
-        case "changed":
-          return t(
-            "The file changed on disk in the meantime.",
-            "Файл за это время изменился на диске.",
-          );
-        case "limit":
-          return t(
-            "Too many terminals are open. Close one and try again.",
-            "Открыто слишком много терминалов. Закройте один и попробуйте снова.",
-          );
-        case "untrusted":
-          return t(
-            "Trust this folder first.",
-            "Сначала подтвердите доверие к папке.",
-          );
-        case "elevated":
-          return t(
-            "Restart Genyxo without administrator rights.",
-            "Перезапустите Genyxo без прав администратора.",
-          );
-        default:
-          return t("The action failed.", "Не получилось выполнить действие.");
-      }
-    },
-    [t],
-  );
-}
 
 function Hunks({ hunks }: { hunks: readonly PatchHunk[] }) {
   return (
@@ -195,7 +148,7 @@ function ChangePreview({
     }
   }, [action, project]);
   const { data, error, loading, reload } = useRemote(load);
-  if (loading) return <Loading rows={3} />;
+  if (loading) return <Loading rows={5} shape="source" />;
   if (error !== null)
     return <Problem text={explain(error)} onRetry={() => void reload()} />;
   if (!data)
@@ -221,6 +174,7 @@ const icons: Readonly<Record<Action["tool"], IconName>> = {
   edit: "pencil",
   write: "pencil",
   run: "terminal",
+  goal: "target",
   invalid: "info",
 };
 
@@ -234,7 +188,7 @@ function ActionRow({
   open,
 }: {
   chatKey: string;
-  project: string;
+  project: CodeProject | null;
   action: Action;
   id: string;
   index: number;
@@ -251,15 +205,16 @@ function ActionRow({
     edit: t("Edit", "Правка"),
     write: t("File", "Файл"),
     run: t("Command", "Команда"),
+    goal: t("Goal", "Цель"),
     invalid: t("Unclear action", "Непонятное действие"),
   };
   const state = step?.state ?? (open ? "waiting" : "past");
-  const asking = open && state === "waiting" && needsApproval(action);
+  const asking = open && state === "waiting" && needsApproval(action, project?.mode ?? "ask");
   const change = action.tool === "edit" || action.tool === "write";
   const output = step?.output ?? "";
   const body = asking ? (
     change ? (
-      <ChangePreview project={project} action={action} />
+      <ChangePreview project={project?.id ?? ""} action={action} />
     ) : (
       <pre className="gx-command">{label(action)}</pre>
     )
@@ -302,10 +257,15 @@ function ActionRow({
           <footer>
             <small>
               {action.tool === "run"
-                ? t(
-                    "Runs with your Windows rights, without isolation",
-                    "Выполнится с вашими правами Windows, без изоляции",
-                  )
+                ? project?.host
+                  ? t(
+                      `Runs on ${project.host} with your account, without isolation`,
+                      `Выполнится на ${project.host} под вашей учётной записью, без изоляции`,
+                    )
+                  : t(
+                      "Runs with your Windows rights, without isolation",
+                      "Выполнится с вашими правами Windows, без изоляции",
+                    )
                 : t("You can undo this later", "Потом можно отменить")}
             </small>
             <Button onClick={() => codeStore.reject(chatKey, index)}>
@@ -355,7 +315,7 @@ const Reply = memo(function Reply({
   steps,
 }: {
   chatKey: string;
-  project: string;
+  project: CodeProject | null;
   message: Message;
   last: boolean;
   steps: Readonly<Record<string, Step>>;
@@ -421,16 +381,22 @@ const Reply = memo(function Reply({
 
 function Workbench({
   project,
+  projects,
   chatKey,
   onTask,
-  onTrusted,
-  menu,
+  onChange,
+  onSelect,
+  onOpen,
+  onForget,
 }: {
-  project: CodeProject;
+  project: CodeProject | null;
+  projects: readonly CodeProject[];
   chatKey: string;
   onTask: (key: string) => void;
-  onTrusted: () => Promise<void>;
-  menu: readonly MenuEntry[];
+  onChange: (project: CodeProject) => void;
+  onSelect: (id: string | null) => void;
+  onOpen: () => void;
+  onForget: (project: CodeProject) => void;
 }) {
   const { t, appearance } = usePreferences();
   const { chats, model, conversations } = useWorkspace();
@@ -440,19 +406,25 @@ function Workbench({
   const session = useSyncExternalStore(codeStore.subscribe, () =>
     codeStore.get(chatKey),
   );
+  const { plan, goal, reached } = useSyncExternalStore(
+    codeStore.subscribe,
+    () => codeStore.direction(chatKey),
+  );
+  const [aiming, setAiming] = useState(false);
   const composer = useRef<ComposerHandle>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const folder = project?.trusted ? project.id : null;
   const loadStatus = useCallback(
     () =>
-      project.trusted
-        ? codeApi.status(project.id)
+      folder
+        ? codeApi.status(folder)
         : Promise.resolve<CodeStatus>({
             git: false,
             branch: null,
             changes: [],
           }),
-    [project.id, project.trusted],
+    [folder],
   );
   const status = useRemote(loadStatus);
   const { reload } = status;
@@ -476,7 +448,23 @@ function Workbench({
       element.scrollTop = element.scrollHeight;
   }, [appearance.scroll, chat?.messages, session]);
 
+  const running = Boolean(chat?.active);
+  useEffect(() => {
+    if (!running) return;
+    const stop = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector("dialog[open], :popover-open")
+      )
+        void chats.stop(chatKey);
+    };
+    window.addEventListener("keydown", stop);
+    return () => window.removeEventListener("keydown", stop);
+  }, [chatKey, chats, running]);
+
   if (!chat) return null;
+  const mode = project?.mode ?? "ask";
   const empty = !chat.conversationId && !chat.messages.length;
   const last = chat.messages.at(-1);
   const title = conversations?.find(
@@ -491,66 +479,124 @@ function Workbench({
         "waiting",
     );
   const stalled =
-    open !== null &&
+    project !== null &&
+    !chat.active &&
     (session?.paused === "limit" ||
-      (!session?.paused &&
+      (open !== null &&
+        !session?.paused &&
         session?.count === 0 &&
-        !open.actions.some(needsApproval) &&
+        !open.actions.some((action) => needsApproval(action, mode)) &&
         undecided));
+  const planned =
+    plan &&
+    project !== null &&
+    open === null &&
+    !chat.active &&
+    last?.role === "assistant" &&
+    last.status === "done";
 
-  async function send(text: string, files: Parameters<typeof codeStore.send>[1]["files"]) {
+  const fail = (error: unknown) => notify(explain(error), { tone: "error" });
+
+  async function trust(target: CodeProject): Promise<CodeProject | null> {
+    if (target.trusted) return target;
+    const accepted = await codeApi.trust(
+      target.id,
+      document.documentElement.lang === "ru",
+    );
+    if (!accepted) return null;
+    const next = { ...target, trusted: true };
+    codeStore.open(chatKey, next);
+    onChange(next);
+    return next;
+  }
+
+  async function send(draft: Omit<Draft, "mode"> & Partial<Draft>) {
+    const { text, files, skill, mode: tool } = draft;
+    const back = () => {
+      if (chats.draft(chatKey).text || chats.draft(chatKey).files.length)
+        return;
+      composer.current?.restore(draft);
+    };
     try {
-      if (!project.trusted) {
-        if (!(await codeApi.trust(
-            project.id,
-            document.documentElement.lang === "ru",
-          ))) {
-          composer.current?.fill(text);
-          return;
-        }
-        await onTrusted();
+      if (project && !(await trust(project))) return back();
+      if (aiming && text.trim()) {
+        codeStore.direct(chatKey, { goal: text.trim(), reached: null });
+        setAiming(false);
       }
       pinned.current = true;
-      await codeStore.send(chatKey, { text, files, model });
+      const sent = await codeStore.send(chatKey, {
+        text,
+        files,
+        model,
+        mode: project ? null : tool,
+        skillId: skill?.id,
+      });
+      if (sent === false) back();
     } catch (error) {
-      composer.current?.fill(text);
-      notify(explain(error), { tone: "error" });
+      back();
+      fail(error);
     }
   }
+
+  async function access(next: AgentMode) {
+    if (!project) return;
+    try {
+      const known = await trust(project);
+      if (!known) return;
+      const accepted = await codeApi.mode(
+        known.id,
+        next,
+        document.documentElement.lang === "ru",
+      );
+      if (accepted) onChange({ ...known, mode: next });
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  const actions: readonly QuickAction[] = project
+    ? [
+        {
+          id: "plan",
+          icon: "plan",
+          label: t("Plan mode", "Режим плана"),
+          hint: t(
+            "Study and propose, change nothing",
+            "Изучить и предложить, ничего не меняя",
+          ),
+          checked: plan,
+          onSelect: () => codeStore.direct(chatKey, { plan: !plan }),
+        },
+        {
+          id: "goal",
+          icon: "target",
+          label: t("Goal", "Цель"),
+          hint: t(
+            "Work on its own until it is reached",
+            "Работать самому, пока не достигнет",
+          ),
+          checked: aiming,
+          onSelect: () => setAiming(!aiming),
+        },
+      ]
+    : [];
 
   return (
     <div className="gx-code-view">
       <section className={empty ? "gx-chat is-empty" : "gx-chat"}>
-        <header className="gx-bar">
-          <Menu
-            className="gx-title"
-            label={t("Project folder", "Папка проекта")}
-            title={project.path}
-            trigger={
-              <>
-                <Icon name="folder" />
-                <span>{project.name}</span>
-                <Icon name="down" />
-              </>
-            }
-            items={menu}
-          />
-          {status.data?.branch && (
-            <span className="gx-branch" title={t("Branch", "Ветка")}>
-              <Icon name="branch" />
-              {status.data.branch}
+        {!empty && (
+          <header className="gx-bar">
+            <span className="gx-task-title">
+              {title || chat.title || t("New task", "Новая задача")}
             </span>
-          )}
-          {!empty && title && <span className="gx-task-title">{title}</span>}
-          <span className="gx-grow" />
-          {!empty && (
+            <span className="gx-grow" />
             <IconButton
               icon="compose"
               label={t("New task", "Новая задача")}
               onClick={() => onTask(chats.create(null, "code-"))}
             />
-          )}
-        </header>
+          </header>
+        )}
         {!empty && (
           <div
             ref={scroller}
@@ -567,7 +613,7 @@ function Workbench({
           >
             <div className="gx-column">
               {chat.load === "loading" && !chat.messages.length && (
-                <Loading rows={4} />
+                <Loading rows={3} shape="chat" />
               )}
               {chat.load === "failed" && (
                 <div className="gx-error" role="alert">
@@ -587,7 +633,7 @@ function Workbench({
                   <Reply
                     key={message.key}
                     chatKey={chatKey}
-                    project={project.id}
+                    project={project}
                     message={message}
                     last={message === last}
                     steps={session?.steps ?? {}}
@@ -606,13 +652,38 @@ function Workbench({
                   <p>
                     {session?.paused === "limit"
                       ? t(
-                          "The agent has taken 25 steps in a row.",
-                          "Агент сделал 25 шагов подряд.",
+                          "The agent has done a long run of steps and is waiting for you.",
+                          "Агент сделал много шагов подряд и ждёт вас.",
                         )
                       : t("The task is paused.", "Задача на паузе.")}
                   </p>
                   <Button onClick={() => codeStore.resume(chatKey)}>
                     {t("Continue", "Продолжить")}
+                  </Button>
+                </div>
+              )}
+              {planned && (
+                <div className="gx-continue">
+                  <p>
+                    {t(
+                      "The plan is ready. Nothing has been changed yet.",
+                      "План готов. Пока ничего не изменено.",
+                    )}
+                  </p>
+                  <Button
+                    tone="primary"
+                    onClick={() => {
+                      codeStore.direct(chatKey, { plan: false });
+                      void send({
+                        text: t(
+                          "Start working on the plan.",
+                          "Начинай по плану.",
+                        ),
+                        files: [],
+                      });
+                    }}
+                  >
+                    {t("Start on the plan", "Начать по плану")}
                   </Button>
                 </div>
               )}
@@ -625,28 +696,104 @@ function Workbench({
               {t("What needs to be done?", "Что нужно сделать?")}
             </h1>
           )}
+          {goal && (
+            <div className="gx-goal" data-state={reached ?? "active"}>
+              <Icon name={reached === "done" ? "check" : "target"} />
+              <p title={goal}>
+                <strong>
+                  {reached === "done"
+                    ? t("Goal reached", "Цель достигнута")
+                    : reached === "blocked"
+                      ? t("Goal needs you", "Для цели нужны вы")
+                      : t("Goal", "Цель")}
+                </strong>{" "}
+                {goal}
+              </p>
+              <IconButton
+                icon="close"
+                label={t("Clear the goal", "Убрать цель")}
+                onClick={() =>
+                  codeStore.direct(chatKey, { goal: null, reached: null })
+                }
+              />
+            </div>
+          )}
+          <CodeBar
+            projects={projects}
+            project={project}
+            status={status.data}
+            onSelect={onSelect}
+            onOpen={onOpen}
+            onForget={onForget}
+            onProject={(next) => {
+              onChange(next);
+              onSelect(next.id);
+            }}
+            onTrust={() => project && void trust(project).catch(fail)}
+            onSwitched={() => void reload()}
+          />
           <Composer
             key={chatKey}
             ref={composer}
+            chatKey={chatKey}
             draft={chats.draft(chatKey)}
-            modes={false}
+            modes={project === null}
+            actions={actions}
+            loadFiles={folder ? () => codeApi.files(folder) : undefined}
+            waiting={() => {
+              const now = codeStore.pending(chatKey);
+              const known = codeStore.get(chatKey);
+              return (
+                now !== null &&
+                now.actions.some(
+                  (action, index) =>
+                    needsApproval(action, known?.project?.mode ?? "ask") &&
+                    (known?.steps[stepKey(now.message, index)]?.state ??
+                      "waiting") === "waiting",
+                )
+              );
+            }}
+            leading={
+              <>
+                <AccessPicker
+                  mode={mode}
+                  disabled={!project}
+                  onChange={(next) => void access(next)}
+                />
+                {plan && (
+                  <Chip
+                    icon="plan"
+                    onRemove={() => codeStore.direct(chatKey, { plan: false })}
+                  >
+                    {t("Plan", "План")}
+                  </Chip>
+                )}
+                {aiming && (
+                  <Chip icon="target" onRemove={() => setAiming(false)}>
+                    {t("Goal", "Цель")}
+                  </Chip>
+                )}
+              </>
+            }
             placeholder={
-              empty
-                ? t(
-                    `Describe a task for ${project.name}`,
-                    `Опишите задачу для ${project.name}`,
-                  )
+              aiming
+                ? t("What should be achieved?", "Чего нужно достичь?")
                 : session?.paused === "rejected"
                   ? t("What should change?", "Что сделать иначе?")
-                  : t("Reply", "Продолжите диалог")
+                  : empty
+                    ? t(
+                        "Describe a task. @ for files, / for actions",
+                        "Опишите задачу. @ файлы, / действия",
+                      )
+                    : t("Reply", "Продолжите диалог")
             }
-            running={chat.active !== null}
+            running={running}
             stopping={chat.stopping}
             blocked={chat.load === "loading" || chat.load === "failed"}
             onDraft={(draft) => chats.saveDraft(chatKey, draft)}
             onStop={() => void chats.stop(chatKey)}
             onSend={(draft) => {
-              void send(draft.text, draft.files);
+              void send(draft);
               return true;
             }}
           />
@@ -666,7 +813,6 @@ export function codeTaskOf(conversationId: number): string | null {
 }
 
 export function CodeView({ initial }: { initial?: string }) {
-  const { t } = usePreferences();
   const { chats, navigate } = useWorkspace();
   const { notify } = useFeedback();
   const explain = useExplain();
@@ -676,9 +822,9 @@ export function CodeView({ initial }: { initial?: string }) {
   const task =
     [initial, lastTask, fallback].find((key) => key && chats.get(key)) ??
     fallback;
-  const conversationId = chats.get(task)?.conversationId ?? null;
+  const conversationId = useChat(task)?.conversationId ?? null;
   const owner = conversationId === null ? null : codeTaskOf(conversationId);
-  const chosen = owner ?? picked;
+  const chosen = owner === NO_FOLDER ? null : (owner ?? picked);
   const missing = !chats.get(task);
   useEffect(() => {
     lastTask = task;
@@ -686,14 +832,10 @@ export function CodeView({ initial }: { initial?: string }) {
       navigate({ page: "code", task: chats.create(null, "code-") });
   }, [chats, missing, navigate, task]);
   useEffect(() => {
-    if (!owner) return;
+    if (!owner || owner === NO_FOLDER) return;
     choose(owner);
     saveProject(owner);
   }, [owner]);
-  const [opening, setOpening] = useState(false);
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<"recent" | "name">("recent");
-  const pinned = usePinnedFolders();
   const project = data?.find((item) => item.id === chosen) ?? null;
 
   const loaded = data !== null;
@@ -701,204 +843,75 @@ export function CodeView({ initial }: { initial?: string }) {
     if (loaded) setOpenedProject(project);
   }, [loaded, project]);
   useSignal("folder", () => void pick());
-  const markTrusted = (id: string) =>
+  useSignal("trusted", (id) =>
     change((items) =>
       items.map((item) => (item.id === id ? { ...item, trusted: true } : item)),
-    );
-  useSignal("trusted", markTrusted);
+    ),
+  );
 
-  const select = (id: string) => {
-    choose(id);
-    saveProject(id);
-  };
   const openTask = (key: string) => {
     lastTask = key;
     navigate({ page: "code", task: key });
   };
+  const select = (id: string | null) => {
+    const chat = chats.get(task);
+    if (id !== chosen && chat && (chat.conversationId || chat.messages.length))
+      openTask(chats.create(null, "code-"));
+    choose(id);
+    if (id) saveProject(id);
+  };
+  const put = (next: CodeProject) =>
+    change((items) =>
+      items.some((item) => item.id === next.id)
+        ? items.map((item) => (item.id === next.id ? next : item))
+        : [next, ...items],
+    );
   const failed = (reason: unknown) =>
     notify(explain(reason), { tone: "error" });
 
   async function pick() {
-    setOpening(true);
     try {
       const next = await codeApi.open();
-      if (next) {
-        change((items) => [
-          next,
-          ...items.filter((item) => item.id !== next.id),
-        ]);
-        if (next.id !== chosen) openTask(chats.create(null, "code-"));
-        select(next.id);
-      }
+      if (!next) return;
+      put(next);
+      select(next.id);
     } catch (reason) {
       failed(reason);
-    } finally {
-      setOpening(false);
+    }
+  }
+  async function forget(gone: CodeProject) {
+    try {
+      await codeApi.forget(gone.id);
+      pinFolder(gone.id, false);
+      codeStore.forgetProject(gone.id);
+      select(null);
+      await reload();
+    } catch (reason) {
+      failed(reason);
     }
   }
 
   if (!data)
     return (
       <div className="gx-start">
-        {error === null ? <Loading rows={3} /> : <p>{explain(error)}</p>}
+        {error === null ? (
+          <Loading rows={5} shape="code" />
+        ) : (
+          <Problem text={explain(error)} onRetry={() => void reload()} />
+        )}
       </div>
     );
-  if (project)
-    return (
-      <Workbench
-        key={`${project.id}:${task}`}
-        project={project}
-        chatKey={task}
-        onTask={openTask}
-        onTrusted={async () => markTrusted(project.id)}
-        menu={[
-          ...data
-            .filter((item) => item.id !== project.id)
-            .slice(0, 6)
-            .map(
-              (item) =>
-                ({
-                  label: item.name,
-                  hint: item.path,
-                  icon: "folder",
-                  onSelect: () => {
-                    openTask(chats.create(null, "code-"));
-                    select(item.id);
-                  },
-                }) satisfies MenuEntry,
-            ),
-          {
-            label: t("Open another folder", "Открыть другую папку"),
-            icon: "plus",
-            onSelect: () => void pick(),
-          },
-          "-",
-          {
-            label: t("Remove from the list", "Убрать из списка"),
-            icon: "close",
-            onSelect: () =>
-              void codeApi
-                .forget(project.id)
-                .then(() => {
-                  codeStore.forgetProject(project.id);
-                  openTask(chats.create(null, "code-"));
-                  return reload();
-                })
-                .catch(failed),
-          },
-        ]}
-      />
-    );
-  const found = data.filter((item) =>
-    includesText(query, item.name, item.path),
-  );
-  const ordered =
-    sort === "name" ? [...found].sort(byName((item) => item.name)) : found;
-  const shown = [
-    ...ordered.filter((item) => pinned.includes(item.id)),
-    ...ordered.filter((item) => !pinned.includes(item.id)),
-  ];
-  const folderMenu = (item: CodeProject): readonly MenuEntry[] => [
-    {
-      label: t("Open in Explorer", "Открыть в Проводнике"),
-      icon: "external",
-      onSelect: () => void codeApi.reveal(item.id).catch(failed),
-    },
-    {
-      label: t("Copy path", "Скопировать путь"),
-      icon: "copy",
-      hotkey: "C",
-      onSelect: () =>
-        void navigator.clipboard.writeText(item.path).then(
-          () => notify(t("Path copied", "Путь скопирован")),
-          () =>
-            notify(t("The path was not copied.", "Путь не скопировался."), {
-              tone: "error",
-            }),
-        ),
-    },
-    {
-      label: pinned.includes(item.id)
-        ? t("Unpin", "Открепить")
-        : t("Pin", "Закрепить"),
-      icon: "pin",
-      hotkey: "P",
-      onSelect: () => pinFolder(item.id, !pinned.includes(item.id)),
-    },
-    "-",
-    {
-      label: t("Remove from the list", "Убрать из списка"),
-      icon: "close",
-      onSelect: () =>
-        void codeApi
-          .forget(item.id)
-          .then(() => {
-            pinFolder(item.id, false);
-            codeStore.forgetProject(item.id);
-            return reload();
-          })
-          .catch(failed),
-    },
-  ];
   return (
-    <div className="gx-start">
-      <h1>{t("Work with your code", "Работайте со своим кодом")}</h1>
-      <p>
-        {t(
-          "Genyxo reads the project and proposes edits. Files change and commands run only after you confirm.",
-          "Genyxo читает проект и предлагает правки. Файлы меняются и команды выполняются только после вашего подтверждения.",
-        )}
-      </p>
-      <Button
-        tone="primary"
-        icon="folder"
-        busy={opening}
-        onClick={() => void pick()}
-      >
-        {t("Open folder", "Открыть папку")}
-      </Button>
-      {data.length > 1 && (
-        <div className="gx-tools">
-          <SearchButton
-            value={query}
-            label={t("Search folders", "Поиск папок")}
-            onChange={setQuery}
-          />
-          <FilterMenu
-            groups={[
-              filterGroup(
-                t("Sort", "Сортировка"),
-                sort,
-                [
-                  ["recent", t("Recent first", "Сначала недавние")],
-                  ["name", t("Name", "По названию")],
-                ],
-                setSort,
-              ),
-            ]}
-          />
-        </div>
-      )}
-      {data.length > 0 && shown.length === 0 && (
-        <NoMatches onReset={() => setQuery("")} />
-      )}
-      {shown.length > 0 && (
-        <ul className="gx-cards">
-          {shown.map((item) => (
-            <Card
-              key={item.id}
-              glyph={<Icon name="folder" />}
-              title={item.name}
-              note={item.path}
-              hint={item.path}
-              pinned={pinned.includes(item.id)}
-              items={folderMenu(item)}
-              onOpen={() => select(item.id)}
-              onPin={() => pinFolder(item.id, !pinned.includes(item.id))}
-            />
-          ))}
-        </ul>
-      )}
-    </div>
+    <Workbench
+      key={task}
+      project={project}
+      projects={data}
+      chatKey={task}
+      onTask={openTask}
+      onChange={put}
+      onSelect={select}
+      onOpen={() => void pick()}
+      onForget={(gone) => void forget(gone)}
+    />
   );
 }

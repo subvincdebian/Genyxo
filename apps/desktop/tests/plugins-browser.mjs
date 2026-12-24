@@ -1,366 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const root = path.resolve(fileURLToPath(new URL("../dist", import.meta.url)));
-const { chromium } = createRequire(
-  new URL("../../web/package.json", import.meta.url),
-)("@playwright/test");
-const { PLUGINS } = await import(
-  "../../backend/src/integrations/plugins.ts"
-);
-const CATEGORIES = [...new Set(PLUGINS.flatMap((item) => item.categories))]
-  .sort((left, right) => (right === "popular") - (left === "popular"))
-  .map((id) => ({ id, name: id, description: "" }));
-const shots = process.argv[2];
-const types = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-};
-const server = createServer(async (req, res) => {
-  const name = new URL(req.url, "http://x").pathname;
-  const file = path.resolve(root, "." + (name === "/" ? "/index.html" : name));
-  if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
-  try {
-    const body = await readFile(file);
-    res
-      .writeHead(200, {
-        "content-type": types[path.extname(file)] ?? "application/octet-stream",
-      })
-      .end(body);
-  } catch {
-    res.writeHead(404).end();
-  }
-});
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const origin = `http://127.0.0.1:${server.address().port}`;
-
-
-function catalog() {
-  const states = {
-    notion: "connected",
-    github: "expired",
-    render: "available",
-    linear: "available",
-    superpowers: "available",
-  };
-  return {
-    categories: CATEGORIES,
-    encryptionAvailable: false,
-    plugins: PLUGINS.map(({ auth, skill: _skill, ...plugin }) => {
-      const status =
-        states[plugin.id] ??
-        (auth.type === "none" ? "available" : "unconfigured");
-      const linked = status === "connected" || status === "expired";
-      return {
-        ...plugin,
-        developer: "Genyxo",
-        auth: { ...auth, open: auth.open === true },
-        authorization: "OAuth",
-        configured: plugin.id in states || auth.type === "none",
-        unavailableReason: null,
-        status,
-        policy: "ask",
-        connection: linked
-          ? {
-              account: "qa@example.test",
-              connectedAt: "2026-12-01T10:00:00.000Z",
-              tools: [{ name: "Search pages", readOnly: true }],
-            }
-          : null,
-      };
-    }),
-  };
-}
-
-function bridge(plugins) {
-  const callbacks = new Map();
-  let next = 1;
-  const qa = {
-    calls: [],
-    links: [],
-    turns: [],
-    old: false,
-    skills: [
-      {
-        id: -1,
-        name: "Clear writing",
-        description: "Edit for clarity and a natural voice",
-        instructions: "Edit",
-        version: 1,
-        isPublic: true,
-      },
-    ],
-    connections: [],
-    installed: [],
-    off: false,
-    copied: [],
-    revealed: [],
-    pins: { task: [], plugin: [], skill: [] },
-    projects: ["Сайт", "Альфа"].map((name, index) => ({
-      id: index + 1,
-      name,
-      instructions: "",
-      icon: index ? "flask" : null,
-      color: index ? "purple" : null,
-      files: index ? [{ name: "a.txt" }] : [],
-      createdAt: `2026-11-0${index + 1}T10:00:00Z`,
-      updatedAt: `2026-12-0${2 - index}T10:00:00Z`,
-    })),
-  };
-  const listed = (view) =>
-    Array.from({ length: 24 }, (_, index) => ({
-      id: `${["anthropics", "vercel-labs", "supabase"][index % 3]}/skills/${view}-${index}`,
-      name: ["frontend-design", "web-design-guidelines", "postgres-best-practices"][index % 3],
-      source: `${["anthropics", "vercel-labs", "supabase"][index % 3]}/skills`,
-      installs: 1_289_663 - index * 50_000,
-    }));
-  const detail = (id) => {
-    const own = qa.installed.find((skill) => skill.id === id);
-    const github = id.startsWith("github:");
-    return {
-      id,
-      name: github ? id.split("/").at(-1) : "frontend-design",
-      description: "Guidance for distinctive, intentional visual design",
-      source: github ? "acme/skills" : "anthropics/skills",
-      url: "https://skills.sh/anthropics/skills/frontend-design",
-      installs: github ? null : 1_289_663,
-      hash: "f".repeat(64),
-      partial: github,
-      safety: github ? "unchecked" : id.endsWith("-1") ? "danger" : "safe",
-      audits: github
-        ? []
-        : [{ provider: "Snyk", status: "pass", summary: "No issues" }, { provider: "Socket", status: "pass" }],
-      text: `---\nname: x\n---\n# Frontend Design\n\n${"Approach this as the design lead at a studio.\n".repeat(30)}`,
-      files: [{ path: "SKILL.md" }, { path: "run.py" }],
-      installed: Boolean(own),
-      enabled: own?.enabled ?? false,
-      updateAvailable: false,
-    };
-  };
-  window.qa = qa;
-  window.isTauri = true;
-  const work = {
-    "plugins-list": () => plugins,
-    "plugins-enable": ({ id }) => {
-      const plugin = plugins.plugins.find((item) => item.id === id);
-      plugin.status = "connected";
-      plugin.connection = { account: null, connectedAt: null, tools: [] };
-    },
-    "plugins-token": ({ fields }) => {
-      if (Object.values(fields).includes("wrong"))
-        throw { code: "invalid", message: "Render rejected these credentials" };
-      const plugin = plugins.plugins.find((item) => item.id === "render");
-      plugin.status = "connected";
-      plugin.connection = { account: "QA team", connectedAt: null, tools: [] };
-    },
-    "plugins-settings": ({ id, policy }) => {
-      plugins.plugins.find((item) => item.id === id).policy = policy;
-    },
-    "plugins-disconnect": ({ id }) => {
-      const plugin = plugins.plugins.find((item) => item.id === id);
-      plugin.status = "available";
-      plugin.connection = null;
-    },
-    "skills-list": () => ({ items: qa.skills }),
-    "skills-save": (input) =>
-      void (qa.skills = [
-        ...qa.skills,
-        { ...input, id: 50 + qa.skills.length, isPublic: false, version: 1 },
-      ]),
-    "skills-delete": ({ id }) =>
-      void (qa.skills = qa.skills.filter((item) => item.id !== id)),
-    "skills-installed": () => ({ items: qa.installed }),
-    "skills-catalog": ({ view, query, page = 0 }) => {
-      if (qa.off)
-        throw { code: "server", message: "The skill directory is not enabled" };
-      return query
-        ? { items: listed("found").slice(0, 2) }
-        : { items: listed(`${view}${page}`), hasMore: page === 0 };
-    },
-    "skills-detail": ({ id, link }) =>
-      link
-        ? { choices: ["one", "two"].map((name) => ({ id: `github:acme/skills@HEAD/${name}`, name })) }
-        : detail(id),
-    "skills-install": ({ id }) =>
-      void (qa.installed = [{ ...detail(id), enabled: true }, ...qa.installed]),
-    "skills-enable": ({ id, enabled }) =>
-      void (qa.installed.find((skill) => skill.id === id).enabled = enabled),
-    "skills-remove": ({ id }) =>
-      void (qa.installed = qa.installed.filter((skill) => skill.id !== id)),
-    "connections-list": () => ({ items: qa.connections }),
-    "connections-save": ({ apiKey, ...input }) =>
-      void qa.connections.push({
-        ...input,
-        id: 5,
-        pluginId: "personal-api",
-        hasCredentials: Boolean(apiKey),
-      }),
-    "connections-delete": () => void (qa.connections = []),
-    "scheduled-list": () => ({
-      items: [
-        ["Старый отчёт", "completed", null],
-        ["Погода утром", "active", "2027-02-01T08:00:00Z"],
-        ["Дайджест", "active", "2027-01-01T08:00:00Z"],
-        ["Счета", "paused", null],
-      ].map(([title, status, nextRunAt], index) => ({
-        id: index + 1,
-        title,
-        prompt: `Задание ${index}`,
-        status,
-        nextRunAt,
-        schedule: { repeat: "daily", time: "08:00" },
-        timezone: "Europe/Kyiv",
-      })),
-    }),
-    "projects-list": () => ({
-      items: qa.projects,
-    }),
-    "projects-save": ({ id, files = [], pinned, archived, ...input }) => {
-      let project = qa.projects.find((item) => item.id === id);
-      if (!project) {
-        project = {
-          id: qa.projects.length + 1,
-          files: [],
-          createdAt: "2026-12-05T10:00:00Z",
-          updatedAt: "2026-12-05T10:00:00Z",
-        };
-        qa.projects = [project, ...qa.projects];
-      }
-      Object.assign(project, input);
-      project.files = [...project.files, ...files.map(({ name }) => ({ name }))];
-      if (pinned !== undefined) project.pinnedAt = pinned ? "2026-12-05" : null;
-      if (archived !== undefined) project.archivedAt = archived ? "2026-12-05" : null;
-      return project;
-    },
-    "projects-delete": ({ id }) =>
-      void (qa.projects = qa.projects.filter((item) => item.id !== id)),
-    "pins-list": () => qa.pins,
-    "pins-save": ({ kind, id, pinned }) => {
-      qa.pins[kind] = qa.pins[kind].filter((item) => item !== id);
-      if (pinned) qa.pins[kind].push(id);
-    },
-    "conversations-list": () => ({
-      items: [{ id: 9, title: "Идеи для сайта", lastActivityAt: "2026-12-01T10:00:00Z" }],
-      hasMore: false,
-    }),
-    "conversations-update": ({ id, ...input }) => ({ id, title: "Идеи для сайта", ...input }),
-    "library-list": () => ({
-      items: [
-        {
-          id: 1,
-          name: "Заметки",
-          type: "document",
-          content: "Текст",
-          createdAt: "2026-12-01T10:00:00Z",
-        },
-      ],
-      hasMore: false,
-    }),
-    "models-list": () => ({ auto: "auto", items: [] }),
-  };
-  window.__TAURI_INTERNALS__ = {
-    metadata: {
-      currentWindow: { label: "main" },
-      currentWebview: { label: "main", windowLabel: "main" },
-    },
-    transformCallback(callback) {
-      callbacks.set(next, callback);
-      return next++;
-    },
-    unregisterCallback: (id) => callbacks.delete(id),
-    async invoke(name, input) {
-      if (name === "desktop_account_status")
-        return { state: "signed-in", canSignIn: false, workspace: true };
-      if (name === "desktop_open_link") return void qa.links.push(input.url);
-      if (name === "desktop_workspace_stream") {
-        qa.turns.push(input.turn);
-        return new Promise(() => {});
-      }
-      if (name === "desktop_workspace_call") {
-        qa.calls.push([input.operation, input.input]);
-        if (qa.old && /^(skills|connections)-/.test(input.operation))
-          throw { code: "missing" };
-        const run = work[input.operation];
-        return run
-          ? structuredClone(run(input.input) ?? {})
-          : { items: [], hasMore: false };
-      }
-      if (name.startsWith("desktop_update_")) return { state: "current" };
-      if (name === "desktop_code_terminal_busy") return false;
-      if (name === "desktop_code_projects")
-        return ["site", "api"].map((id) => ({
-          id,
-          name: id,
-          path: `C:\\work\\${id}`,
-          trusted: false,
-        }));
-      if (name === "desktop_code_open")
-        return { id: "site", name: "site", path: "C:\\work\\site", trusted: false };
-      if (name === "desktop_code_reveal") return void qa.revealed.push(input.project);
-      if (name === "desktop_version") return { version: "0.2.0" };
-      return null;
-    },
-  };
-  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
-}
-
-const browser = await chromium.launch({
-  channel: process.env.BROWSER_CHANNEL ?? "msedge",
-  headless: true,
-});
-const problems = [];
-async function open(scheme, viewport = { width: 1440, height: 900 }) {
-  const context = await browser.newContext({
-    viewport,
-    colorScheme: scheme,
-    locale: "ru-RU",
-  });
-  const page = await context.newPage();
-  page.setDefaultTimeout(6_000);
-  page.on("pageerror", (error) => problems.push(error.message));
-  page.on("console", (message) => {
-    if (
-      message.type() === "error" &&
-      !message.location().url.endsWith("/favicon.ico")
-    )
-      problems.push(message.text());
-  });
-  await page.addInitScript(bridge, catalog());
-  await page.addInitScript(
-    (theme) =>
-      localStorage.setItem(
-        "genyxo.desktop.appearance.v1",
-        JSON.stringify({ appearance: { theme }, lang: "ru" }),
-      ),
-    scheme,
-  );
-  await page.goto(origin);
-  if (viewport.width < 760)
-    await page.getByRole("button", { name: /^Показать панель/ }).click();
-  await page.getByRole("button", { name: "Плагины", exact: true }).click();
-  await page.getByRole("heading", { name: "Популярные" }).waitFor();
-  return page;
-}
-const shot = async (page, name) => {
-  if (!shots) return;
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(shots, `${name}.png`) });
-};
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const fits = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll(".gx-scroll")].every(
-      (item) => item.scrollWidth <= item.clientWidth,
-    ),
-  );
+import { button, finish, fits, open, problems, shot } from "./browser-kit.mjs";
 
 try {
   const page = await open("dark");
@@ -388,7 +27,7 @@ try {
   await page.getByRole("heading", { level: 1, name: "Разработка" }).waitFor();
   assert.ok(await page.locator(".px-row").count());
   await shot(page, "category");
-  await page.locator(".px-crumbs button").click();
+  await page.locator(".gx-back").click();
 
   await page.locator(".px-strip").getByRole("button", { name: "Notion" }).click();
   await page.getByText("Подключён как qa@example.test").waitFor();
@@ -416,7 +55,7 @@ try {
   assert.ok(await button(page, "Скоро").isDisabled());
   assert.ok(await page.locator(".px-prompt").first().isDisabled());
   await shot(page, "soon");
-  await page.locator(".px-crumbs button").click();
+  await page.locator(".gx-back").click();
   await search.fill("render");
   await button(page, "Подключить Render").click();
   const key = page.locator('.px-token input[type="password"]').first();
@@ -432,7 +71,8 @@ try {
   await page.locator("dialog").getByRole("button", { name: "Отключить" }).click();
   await page.getByText("Подключить своим ключом").waitFor();
 
-  await page.locator(".px-crumbs button").click();
+  await page.locator(".gx-back").click();
+  await page.getByRole("tab", { name: "Коннекторы" }).click();
   await page.getByRole("tab", { name: "Личные", exact: true }).click();
   await page.getByRole("button", { name: /Свой API/ }).click();
   await page.getByLabel("Название").fill("Мой API");
@@ -640,15 +280,6 @@ try {
   await button(filters, "Отмена").click();
   await filters.locator("dialog").waitFor({ state: "detached" });
 
-  await button(filters, "Code").click();
-  await filters.locator(".gx-card", { hasText: "api" }).hover();
-  await button(filters, "Закрепить api").click();
-  await filters.waitForFunction(() => document.querySelector(".gx-card strong").innerText === "api");
-  await button(filters, "Действия: api").click();
-  await filters.getByRole("menuitem", { name: /Проводнике/ }).click();
-  assert.deepEqual(await filters.evaluate(() => window.qa.revealed), ["api"]);
-  await shot(filters, "code");
-  await button(filters, "Genyxo").click();
   await tab("Проекты");
   await filters.setViewportSize({ width: 720, height: 700 });
   assert.ok(await fits(filters));
@@ -659,17 +290,114 @@ try {
   await old.evaluate(() => (window.qa.off = true));
   await old.getByRole("tab", { name: "Навыки" }).click();
   await old.getByText("Каталог навыков пока не подключён").waitFor();
-  await old.getByRole("tab", { name: "Плагины" }).click();
+  await old.getByRole("tab", { name: "Все", exact: true }).click();
   await old.evaluate(() => (window.qa.old = true));
   await old.getByRole("tab", { name: "Навыки" }).click();
   await button(old, "Открыть на сайте").click();
   assert.deepEqual(await old.evaluate(() => window.qa.links), [
     "https://genyxo.com/plugins?tab=skills",
   ]);
-  await old.getByRole("tab", { name: "Плагины" }).click();
+  await old.getByRole("tab", { name: "Все", exact: true }).click();
   await old.locator(".px-strip").getByRole("button", { name: "GitHub" }).click();
   await old.getByText("Доступ истёк").waitFor();
   await shot(old, "plugin-light");
+
+  const shell = await open("dark");
+  const rows = () => shell.locator(".gx-nav[aria-current], .gx-nav").allInnerTexts();
+  const editor = shell.getByRole("dialog", { name: "Настройка панели" });
+  const more = async (name) => {
+    await button(shell, "Ещё").click();
+    await shell.getByRole("menuitem", { name }).click();
+  };
+  await more("Настроить панель…");
+  await editor.getByRole("checkbox", { name: "Библиотека" }).click();
+  const handle = editor.getByRole("button", { name: "Переместить: Плагины" });
+  const box = await handle.boundingBox();
+  await shell.mouse.move(box.x + 10, box.y + 10);
+  await shell.mouse.down();
+  await shell.mouse.move(box.x + 10, box.y - 60, { steps: 6 });
+  await shot(shell, "sidebar-editor");
+  await shell.mouse.move(box.x + 10, box.y - 130, { steps: 6 });
+  await shell.mouse.up();
+  await shell.waitForTimeout(300);
+  await button(shell, "Готово").click();
+  await editor.waitFor({ state: "detached" });
+  const listed = (await rows()).map((item) => item.trim());
+  assert.ok(!listed.includes("Библиотека"));
+  assert.ok(listed.indexOf("Плагины") < listed.indexOf("По расписанию"));
+  assert.deepEqual(
+    await shell.evaluate(
+      () => window.qa.calls.findLast(([name]) => name === "preferences-save")[1],
+    ),
+    {
+      sidebar: {
+        order: ["plugins", "scheduled", "projects", "library"],
+        hidden: ["library"],
+      },
+    },
+  );
+  await button(shell, "Ещё").click();
+  await shot(shell, "sidebar-more");
+  await shell.getByRole("menuitem", { name: "Библиотека" }).click();
+  await shell.getByRole("heading", { level: 1, name: "Библиотека" }).waitFor();
+
+  await shell.keyboard.press("Control+k");
+  const field = shell.getByRole("combobox");
+  await shell.getByRole("option", { name: /Идеи для сайта/ }).waitFor();
+  await shot(shell, "search");
+  await field.press("ArrowRight");
+  await field.press("ArrowRight");
+  await field.press("ArrowRight");
+  await shell.getByRole("option", { name: /Альфа/ }).waitFor();
+  await field.press("ArrowLeft");
+  await field.press("ArrowLeft");
+  await field.press("ArrowLeft");
+  await field.fill("notion");
+  await shell.locator(".gx-palette-group", { hasText: "Плагины" }).waitFor();
+  await shot(shell, "search-results");
+  await field.fill("дайджест");
+  await shell.getByRole("option", { name: /Дайджест/ }).click();
+  await shell.getByRole("heading", { level: 1, name: "По расписанию" }).waitFor();
+  assert.deepEqual(await shell.locator(".gx-list strong").allInnerTexts(), ["Дайджест"]);
+
+  await button(shell, "Новая задача").click();
+  await shell.getByLabel("Что сделать").fill("Собери новости\nкоротко");
+  await button(shell, "Дополнительно").click();
+  await shell.getByRole("switch", { name: /Новый чат/ }).click();
+  await shell.getByRole("button", { name: /^Уведомления/ }).click();
+  await shell.getByRole("menuitemradio", { name: "Только об ошибках" }).click();
+  await shot(shell, "task-dialog");
+  await shell.locator('dialog button[type="submit"]').click();
+  await shell.locator("dialog").waitFor({ state: "detached" });
+  const saved = await shell.evaluate(
+    () => window.qa.calls.findLast(([name]) => name === "scheduled-save")[1],
+  );
+  assert.deepEqual(
+    [saved.title, saved.newChat, saved.notify, saved.projectId],
+    ["Собери новости", true, "errors", null],
+  );
+
+  await shell.evaluate(() =>
+    localStorage.setItem(
+      "genyxo.desktop.code-tasks.v1",
+      JSON.stringify([{ conversationId: 9, projectId: "site" }]),
+    ),
+  );
+  await shell.reload();
+  await button(shell, "Code").click();
+  await shell.locator(".gx-history section", { hasText: "site" }).getByText("Идеи для сайта").waitFor();
+  await shot(shell, "code-tasks");
+  await button(shell, "Genyxo").click();
+  await shell.evaluate(() => (window.qa.slow = true));
+  for (const name of ["По расписанию", "Плагины"]) {
+    await button(shell, name).click();
+    await shell.locator(".gx-main .gx-bones").first().waitFor();
+    await shot(shell, `skeleton-${name === "Плагины" ? "plugins" : "scheduled"}`);
+  }
+  await more("Библиотека");
+  await shell.locator(".gx-main .gx-bones.is-grid").waitFor();
+  await shot(shell, "skeleton-library");
+  assert.ok(await fits(shell));
 
   const small = await open("dark", { width: 720, height: 700 });
   assert.ok(await fits(small));
@@ -677,6 +405,5 @@ try {
   assert.deepEqual(problems, []);
   console.log("PASS");
 } finally {
-  await browser.close();
-  server.close();
+  await finish();
 }

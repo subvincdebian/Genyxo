@@ -118,6 +118,24 @@ describe("Workspace ownership and shared context", () => {
     expect(context).toContain("Preferred response language: uk");
     expect(context).not.toContain("Do not include this memory");
   });
+  it("keeps a sidebar layout and refuses unknown or repeated sections", async () => {
+    await expect(
+      service.savePreferences(1, {
+        sidebar: { order: ["library", "projects"], hidden: ["plugins"] },
+      }),
+    ).resolves.toMatchObject({
+      sidebar: { order: ["library", "projects"], hidden: ["plugins"] },
+    });
+    for (const sidebar of [
+      null,
+      { order: ["library"] },
+      { order: ["admin"], hidden: [] },
+      { order: [], hidden: ["library", "library"] },
+    ])
+      await expect(service.savePreferences(1, { sidebar })).rejects.toThrow(
+        "Invalid sidebar",
+      );
+  });
   beforeEach(() => {
     conversations = repository([
       {

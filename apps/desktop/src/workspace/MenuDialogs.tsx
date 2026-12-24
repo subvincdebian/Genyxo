@@ -3,7 +3,7 @@ import { menuGroups } from "../native-workspace/menu-items";
 import { supportUrl } from "../native-workspace/product-help";
 import { api } from "./api";
 import { usePreferences } from "./preferences-context";
-import { fileTreeKey, goFileKey, sidePanelKey } from "./shortcuts";
+import { dictateKey, fileTreeKey, goFileKey, sidePanelKey } from "./shortcuts";
 import { Button, CopyButton, Dialog, Loading, Problem } from "./ui";
 import { checkUpdate, downloadUpdate, useUpdate } from "./update-store";
 
@@ -118,6 +118,7 @@ function Shortcuts() {
                 (
                   [
                     [t("Side panel", "Правая панель"), sidePanelKey],
+                    [t("Dictate", "Диктовка"), dictateKey],
                     [t("Go to file", "Перейти к файлу"), goFileKey],
                     [t("File tree", "Дерево файлов"), fileTreeKey],
                   ] as const
@@ -232,7 +233,7 @@ function Troubleshoot() {
       current = false;
     };
   }, [explain, t]);
-  if (!facts) return <Loading rows={5} />;
+  if (!facts) return <Loading rows={5} shape="facts" />;
   return (
     <>
       <dl className="gx-facts">

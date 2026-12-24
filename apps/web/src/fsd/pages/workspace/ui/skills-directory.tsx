@@ -5,6 +5,7 @@ import { workspaceRequest, useWorkspace } from "@/features/workspace";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { DIRECTORY_OFF, skillBody, type InstalledSkill, type SkillChoices, type SkillDetail, type SkillListing, type SkillPage, type SkillView } from "../model/skills";
+import { RowsSkeleton, SkillSkeleton } from "./skeletons";
 import { Field, Form, jsonBody, ResourceState, useLabels, usePins, useResource } from "./page-tools";
 
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -42,15 +43,16 @@ function useSkillPages(view: SkillView, query: string) {
   return { ...state, retry: () => load(request.page), more: () => load(request.page + 1) };
 }
 
-export function SkillsDirectory({ view, query, added, onOpen }: { view: SkillView; query: string; added: ReadonlySet<string>; onOpen: (skill: SkillListing) => void }) {
+export function SkillsDirectory({ view, query, added, onOpen, limit = Infinity }: { limit?: number; view: SkillView; query: string; added: ReadonlySet<string>; onOpen: (skill: SkillListing) => void }) {
   const l = useLabels();
   const { items, hasMore, loading, error, retry, more } = useSkillPages(view, query);
   if (error === DIRECTORY_OFF) return <div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name="sparkles" size={28} /></span><h2>{l("skillsOffTitle", "The skill catalog is not connected yet")}</h2><p>{l("skillsOffText", "You can still add a skill from GitHub or create your own.")}</p></div>;
-  if (!items.length) return <ResourceState icon={query ? "search" : "sparkles"} loading={loading} error={error} retry={retry} empty emptyTitle={l("noResults", "No results found")} emptyText={l("skillsSearchHint", "Try another word, or add a skill from GitHub.")} />;
+  if (!items.length) return <ResourceState skeleton={<RowsSkeleton count={Math.min(limit, 8)} />} icon={query ? "search" : "sparkles"} loading={loading} error={error} retry={retry} empty emptyTitle={l("noResults", "No results found")} emptyText={l("skillsSearchHint", "Try another word, or add a skill from GitHub.")} />;
   return <>
-    <ul className="pl-list sk-list" aria-busy={loading}>{items.map((skill) => <SkillListingRow key={skill.id} skill={skill} mine={added.has(skill.id)} onOpen={onOpen} />)}</ul>
+    <ul className="pl-list sk-list" aria-busy={loading}>{items.slice(0, limit).map((skill) => <SkillListingRow key={skill.id} skill={skill} mine={added.has(skill.id)} onOpen={onOpen} />)}</ul>
     {error && <p className="wp-error" role="alert">{error}</p>}
-    {hasMore && <button className="sk-more" disabled={loading} onClick={error ? retry : more}>{loading ? l("loading", "Loading") : l("loadMore", "Show more")}</button>}
+    {loading && <RowsSkeleton count={4} />}
+    {hasMore && limit === Infinity && <button className="sk-more" disabled={loading} onClick={error ? retry : more}>{loading ? l("loading", "Loading") : l("loadMore", "Show more")}</button>}
   </>;
 }
 
@@ -104,7 +106,7 @@ export function SkillDialog({ id, name, onClose, onChanged, onToggle }: { id: st
   };
   const toggle = async (item: SkillDetail) => { const next = !on; setEnabled(next); if (!await onToggle(item.id, next)) setEnabled(!next); };
   return <WorkspaceDialog title={skill?.name || name} onClose={onClose} wide className="sk-dialog">
-    {!skill ? <ResourceState loading={detail.loading} error={detail.error} retry={detail.reload} /> : <>
+    {!skill ? <ResourceState skeleton={<SkillSkeleton />} loading={detail.loading} error={detail.error} retry={detail.reload} /> : <>
       <p className="sk-meta"><a href={skill.url} target="_blank" rel="noopener noreferrer">{skill.source}<WorkspaceIcon name="external" size={13} /></a>{skill.installs !== null && <span>{installs(skill.installs)}</span>}</p>
       {skill.description && <p className="sk-about">{skill.description}</p>}
       <Safety skill={skill} />

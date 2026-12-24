@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 43] = [
+const OPERATIONS: [&str; 44] = [
     "models-list",
     "conversations-list",
     "conversations-messages",
@@ -61,6 +61,7 @@ const OPERATIONS: [&str; 43] = [
     "memory-save",
     "memory-delete",
     "voice-transcribe",
+    "voice-speak",
     "chat-stop",
 ];
 const MAX_REQUEST: usize = 2_000_000;
@@ -173,7 +174,10 @@ async fn call(account: &Account, operation: &str, input: &Value) -> Reply<Value>
     let response = client
         .post(format!("{BASE}{operation}"))
         .timeout(
-            if matches!(operation, "voice-transcribe" | "scheduled-run") {
+            if matches!(
+                operation,
+                "voice-transcribe" | "voice-speak" | "scheduled-run"
+            ) {
                 SLOW_CALL
             } else {
                 CALL

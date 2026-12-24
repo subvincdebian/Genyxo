@@ -18,7 +18,6 @@
 .pj-cards > li:focus-within .pj-actions, .pj-cards > li[data-menu] .pj-actions { opacity: 1; }
 .pj-menu { min-width: 236px; }
 .pj-menu kbd { margin-left: auto; padding-left: 20px; border: 0; color: var(--gx-muted); background: none; font: 400 12px/1 var(--gx-font); }
-.pj-back { margin-top: -6px; }
 .pj-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .pj-title > svg { flex: none; }
 .pj-title > span { min-width: 0; overflow-wrap: anywhere; }

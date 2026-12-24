@@ -23,6 +23,7 @@ import {
   useFeedback,
   type IconName,
 } from "./ui";
+import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
 const icons: Readonly<Record<string, IconName>> = {
@@ -75,7 +76,7 @@ function Viewer({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
             ) : data?.content ? (
               <Markdown source={data.content} />
             ) : error === null && !data ? (
-              <Loading rows={4} />
+              <Loading rows={7} shape="document" />
             ) : (
               <p className="gx-block-text">
                 {error === null
@@ -103,7 +104,7 @@ function Viewer({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
   );
 }
 
-export function LibraryView() {
+export function LibraryView({ initial }: { initial?: string }) {
   const { t, explain, locale } = usePreferences();
   const { notify, report, confirm } = useFeedback();
   const { projects, refreshProjects } = useWorkspace();
@@ -111,10 +112,10 @@ export function LibraryView() {
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [tab, setTab] = useState("all");
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<"date" | "name">("date");
+  const [tab, setTab] = useKept("library.tab", "all");
+  const [query, setQuery] = useKept("library.query", "", initial);
+  const [search, setSearch] = useState(query.trim());
+  const [sort, setSort] = useKept<"date" | "name">("library.sort", "date");
   const [opened, setOpened] = useState<LibraryItem | null>(null);
   const [renaming, setRenaming] = useState<LibraryItem | null>(null);
   const [more, setMore] = useState(false);
@@ -155,6 +156,21 @@ export function LibraryView() {
       return next;
     });
   const clear = () => setSelected(new Set());
+  const selecting = selected.size > 0;
+  useEffect(() => {
+    if (!selecting) return;
+    const leave = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        document.querySelector("dialog[open], :popover-open")
+      )
+        return;
+      event.preventDefault();
+      setSelected(new Set());
+    };
+    window.addEventListener("keydown", leave);
+    return () => window.removeEventListener("keydown", leave);
+  }, [selecting]);
   const documents = chosen.filter((item) => item.type === "document");
   const drop = (ids: ReadonlySet<number>) =>
     change((page) => ({
@@ -234,6 +250,8 @@ export function LibraryView() {
 
   return (
     <Page
+      keep="library"
+      ready={data !== null}
       title={t("Library", "Библиотека")}
       action={
         <div className="gx-tools">
@@ -300,7 +318,9 @@ export function LibraryView() {
           { id: "favorites", label: t("Favorites", "Избранное") },
         ]}
       />
-      {loading && !data && <Loading />}
+      {loading && !data && (
+        <Loading rows={layout === "grid" ? 12 : 9} shape={layout === "grid" ? "grid" : "tiles"} />
+      )}
       {error !== null && (
         <Empty
           title={t("The library did not load", "Библиотека не загрузилась")}
@@ -448,6 +468,16 @@ export function LibraryView() {
       {chosen.length > 0 && (
         <div className="gx-selection" role="toolbar">
           <span>{t(`Selected: ${chosen.length}`, `Выбрано: ${chosen.length}`)}</span>
+          {chosen.length < (data?.items.length ?? 0) && (
+            <Button
+              tone="plain"
+              onClick={() =>
+                setSelected(new Set(data?.items.map((item) => item.id)))
+              }
+            >
+              {t("Select all", "Выбрать все")}
+            </Button>
+          )}
           <IconButton
             icon="heart"
             label={

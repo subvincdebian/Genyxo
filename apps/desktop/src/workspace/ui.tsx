@@ -18,8 +18,33 @@ import type { FilterGroup } from "./catalog-filters";
 import { projectColors, projectIcons } from "./project-icons";
 import { usePreferences } from "./preferences-context";
 import { useSignal } from "./signals";
+import { useKeptScroll } from "./use-kept";
 
 const drawn = {
+  computer:
+    "M4 4h12a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 16 14H4a1.500 1.500 0 0 1-1.500-1.500v-7A1.500 1.500 0 0 1 4 4ZM7 17h6M10 14v3",
+  cloud:
+    "M6 15.500a3.500 3.500 0 0 1-.4-6.980 4.500 4.500 0 0 1 8.700-.9A4 4 0 0 1 14 15.500Z",
+  server:
+    "M4.500 3.500h11a1 1 0 0 1 1 1V8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4.500a1 1 0 0 1 1-1ZM4.500 11h11a1 1 0 0 1 1 1v3.500a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V12a1 1 0 0 1 1-1ZM6.500 6.250h.01M6.500 13.750h.01",
+  bolt: "M11 2.800 5 11h4.500L9 17.200 15 9h-4.500Z",
+  noFolder:
+    "M3 3l14 14M7 4.500h.700l2 2H15A1.500 1.500 0 0 1 16.500 8v5.500M14 15.500H5A1.500 1.500 0 0 1 3.500 14V6",
+  target:
+    "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M13.200 10a3.200 3.200 0 1 1-6.400 0 3.200 3.200 0 0 1 6.400 0M10 10h.01",
+  plan: "M4 5.500l1 1 1.800-2M4 10.500l1 1 1.800-2M4 15.500l1 1 1.800-2M10 5.500h6M10 10.500h6M10 15.500h6",
+  brush:
+    "M4 13.500c2-6 5-8.500 6-7.500s-2.500 5-1 6 3.500-3 4.700-2.300-.7 3 .4 3.800c.7.500 1.500 0 2.400-.8",
+  shield:
+    "M10 2.800 16 5v4.500c0 3.800-2.500 6.500-6 7.700-3.500-1.200-6-3.900-6-7.700V5ZM10 7v3.500M10 13h.01",
+  sound:
+    "M3.500 8v4h2.700L10 15.200V4.800L6.200 8ZM13 7.700a3.300 3.300 0 0 1 0 4.600M15.300 5.500a6.400 6.400 0 0 1 0 9",
+  soundOff: "M3.500 8v4h2.700L10 15.200V4.800L6.200 8ZM13 8l4 4M17 8l-4 4",
+  micOff:
+    "M3.500 3.500l13 13M7.500 7.500v1.800a2.500 2.500 0 0 0 3.800 2.150M12.500 9V5.300a2.500 2.500 0 0 0-4.700-1.200M4.700 9.200a5.300 5.300 0 0 0 8.300 4.400M15.300 9.200a5.300 5.300 0 0 1-.5 2.200M10 14.500v2.700",
+  voice: "M5 8.500v3M8.300 5.500v9M11.700 3.500v13M15 7.500v5",
+  speed: "M4.600 14.800a7 7 0 1 1 10.800 0M10 11l3-3.500M10 11h.01",
+  grip: "M7.500 5h.01M12.500 5h.01M7.500 10h.01M12.500 10h.01M7.500 15h.01M12.500 15h.01",
   changes:
     "M5 3.500h10A1.500 1.500 0 0 1 16.500 5v10a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 15V5A1.500 1.500 0 0 1 5 3.500ZM10 6v4.500M7.750 8.250h4.500M7.750 13.250h4.500",
   expand: "M11.500 4H16v4.500M16 4l-5 5M8.500 16H4v-4.500M4 16l5-5",
@@ -576,17 +601,25 @@ export function Page({
   glyph,
   lead,
   action,
+  back,
+  keep,
+  ready = true,
   children,
 }: {
   title: string;
   glyph?: ReactNode;
   lead?: string;
   action?: ReactNode;
+  back?: Readonly<{ label: string; onClick: () => void }>;
+  keep?: string;
+  ready?: boolean;
   children: ReactNode;
 }) {
+  const scroll = useKeptScroll(keep, ready);
   return (
-    <div className="gx-scroll">
+    <div className="gx-scroll" {...scroll}>
       <div className="gx-page">
+        {back && <BackButton {...back} />}
         <header className="gx-page-head">
           <div>
             <h1>
@@ -641,14 +674,215 @@ export function Problem({
   );
 }
 
-export function Loading({ rows = 5 }: { rows?: number }) {
+const bone = (width?: number | string, height = 12, radius?: number) => (
+  <i className="gx-bone" style={{ width, height, borderRadius: radius }} />
+);
+const widths = ["46%", "62%", "38%", "54%"];
+type Shape =
+  | "lines"
+  | "plugins"
+  | "logos"
+  | "tasks"
+  | "cards"
+  | "grid"
+  | "tiles"
+  | "chat"
+  | "nav"
+  | "picker"
+  | "project"
+  | "detail"
+  | "form"
+  | "facts"
+  | "tree"
+  | "source"
+  | "code"
+  | "results"
+  | "document";
+const pair = (index: number) => (
+  <span className="gx-bone-copy">
+    {bone(widths[index % 4], 13)}
+    {bone(widths[(index + 1) % 4], 11)}
+  </span>
+);
+const shapes: Readonly<Record<Shape, (index: number) => ReactNode>> = {
+  lines: (index) => bone(["72%", "88%", "54%"][index % 3], 13),
+  plugins: (index) => (
+    <>
+      {bone(42, 42, 11)}
+      {pair(index)}
+      {bone(20, 20, 6)}
+    </>
+  ),
+  logos: () => bone(52, 52, 14),
+  tasks: (index) => (
+    <>
+      {pair(index)}
+      {bone(34, 20, 999)}
+    </>
+  ),
+  cards: (index) => (
+    <>
+      {bone(38, 38, 10)}
+      {pair(index)}
+    </>
+  ),
+  grid: (index) => (
+    <>
+      <i className="gx-bone gx-bone-thumb" />
+      {bone(widths[index % 4], 12)}
+    </>
+  ),
+  tiles: (index) => (
+    <>
+      {bone(40, 40, 8)}
+      {bone(widths[index % 4], 13)}
+      <b />
+      {bone(52, 11)}
+    </>
+  ),
+  chat: (index) => (
+    <>
+      {bone(["42%", "56%", "34%"][index % 3], 42, 18)}
+      <span className="gx-bone-copy">
+        {bone("94%", 13)}
+        {bone("88%", 13)}
+        {bone(index % 2 ? "97%" : "61%", 13)}
+        {index % 2 === 1 && bone("38%", 13)}
+      </span>
+    </>
+  ),
+  nav: (index) => bone(["78%", "56%", "68%", "44%", "72%"][index % 5], 12),
+  picker: (index) => (
+    <>
+      {bone(18, 18, 5)}
+      {bone(widths[index % 4], 13)}
+    </>
+  ),
+  project: (index) => (
+    <>
+      {bone([104, 88, 64][index % 3], 13)}
+      {bone(["82%", "100%", "100%"][index % 3], [14, 96, 48][index % 3], 12)}
+    </>
+  ),
+  detail: (index) =>
+    index === 0 ? (
+      <>
+        {bone(72, 72, 18)}
+        {pair(2)}
+      </>
+    ) : (
+      bone(index === 1 ? "100%" : ["92%", "84%", "58%"][index % 3], index === 1 ? 150 : 13, index === 1 ? 16 : 6)
+    ),
+  form: (index) => (
+    <>
+      {pair(index)}
+      {bone(120, 32, 9)}
+    </>
+  ),
+  facts: (index) => (
+    <>
+      {bone(92, 12)}
+      <b />
+      {bone(["34%", "46%", "28%"][index % 3], 12)}
+    </>
+  ),
+  tree: (index) => (
+    <>
+      {bone(16, 16, 4)}
+      {bone(["42%", "58%", "36%", "64%", "48%"][index % 5], 12)}
+    </>
+  ),
+  source: (index) => (
+    <>
+      {bone(18, 10)}
+      {bone(["38%", "62%", "54%", "24%", "70%", "46%"][index % 6], 11)}
+    </>
+  ),
+  code: (index) => (
+    <>
+      {pair(index)}
+      {bone(64, 11)}
+    </>
+  ),
+  results: (index) => (
+    <>
+      {bone(["44%", "36%"][index % 2], 12)}
+      {bone("86%", 11)}
+      {bone("72%", 11)}
+    </>
+  ),
+  document: (index) =>
+    index === 0 ? bone("46%", 20) : bone(["96%", "90%", "98%", "64%"][index % 4], 13),
+};
+
+export function Loading({
+  rows = 5,
+  shape = "lines",
+}: {
+  rows?: number;
+  shape?: Shape;
+}) {
   const { t } = usePreferences();
   return (
-    <div className="gx-loading" role="status" aria-label={t("Loading", "Загрузка")}>
+    <div
+      className={`gx-bones is-${shape}`}
+      role="status"
+      aria-label={t("Loading", "Загрузка")}
+    >
       {Array.from({ length: rows }, (_, index) => (
-        <span key={index} />
+        <div key={index} aria-hidden="true">
+          {shapes[shape](index)}
+        </div>
       ))}
     </div>
+  );
+}
+
+export function BackButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="gx-back" onClick={onClick}>
+      <Icon name="back" />
+      {label}
+    </button>
+  );
+}
+
+export function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly Readonly<{ id: T; label: string; hint?: string }>[];
+  onChange: (value: T) => void;
+}) {
+  const current = options.find((option) => option.id === value);
+  return (
+    <Menu
+      className="gx-choice"
+      label={`${label}: ${current?.label ?? value}`}
+      title={label}
+      trigger={
+        <>
+          <span>{current?.label ?? value}</span>
+          <Icon name="down" />
+        </>
+      }
+      items={options.map((option) => ({
+        label: option.label,
+        hint: option.hint,
+        checked: option.id === value,
+        onSelect: () => onChange(option.id),
+      }))}
+    />
   );
 }
 
