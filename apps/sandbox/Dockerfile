@@ -1,5 +1,5 @@
 # Genyxo code sandbox: Python for data analysis, charts and files.
-FROM python:3.12-alpine
+FROM python:3.15-alpine
 
 # DejaVu covers Cyrillic and other scripts in exported PDFs; bubblewrap isolates user code in PID/net/mount/user namespaces.
 RUN apk upgrade --no-cache && apk add --no-cache bubblewrap font-dejavu libstdc++ tini \
