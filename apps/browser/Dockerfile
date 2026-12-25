@@ -1,11 +1,11 @@
 # Genyxo agent browser: Chromium driven by the chat agent, one session per chat.
-FROM node:24-alpine AS pruner
+FROM node:26-alpine AS pruner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
 RUN pnpm dlx turbo@2.5.4 prune genyxo-agent-browser --docker
 
-FROM node:24-alpine AS dependencies
+FROM node:26-alpine AS dependencies
 WORKDIR /srv
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 
