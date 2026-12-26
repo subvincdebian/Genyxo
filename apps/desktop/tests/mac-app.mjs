@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { serve, TOKEN } from "./mac-server.mjs";
+import { serve } from "./mac-server.mjs";
 
 const [app, manifest, archive, shots] = process.argv.slice(2);
 const NAME = "Genyxo Desktop";
@@ -87,29 +87,30 @@ writeFileSync(
   path.join(support, "desktop-settings.json"),
   JSON.stringify({ tray: true, quick: true, awake: "always" }),
 );
-run(
-  "security",
-  "add-generic-password",
-  "-U",
-  "-A",
-  "-s",
-  "Genyxo Desktop Dev",
-  "-a",
-  "Workspace",
-  "-w",
-  TOKEN,
-);
 const first = version();
 assert.notEqual(first, NEXT);
 
 run("open", app);
+await until("the first window", () => plain().length === 1);
+await sleep(4_000);
+shot("sign-in");
+await until("the sign-in button", () => choose("Sign in"), 60_000);
+await until("the sign-in", () => server.seen.signIns === 1, 90_000);
 await until("the signed-in window", () =>
   server.seen.calls.includes("models-list"),
 );
+await sleep(4_000);
+shot("home");
+passed("signing in through the browser");
+
+script(`tell application id "${BUNDLE}" to quit`);
+await until("the first quit", () => !pid());
+const before = server.seen.sessions;
+run("open", app);
+await until("the remembered sign-in", () => server.seen.sessions > before);
 await until("the main window", () => plain().length === 1);
 await sleep(3_000);
-shot("home");
-passed("sign-in is read from the keychain");
+passed("the sign-in is kept in the keychain");
 assert.ok(pid());
 await until("caffeinate", () => run("pgrep", "-f", "caffeinate -i -w"));
 passed("the computer stays awake");
@@ -177,12 +178,8 @@ await until(
   () => version() === NEXT && pid() && pid() !== old,
   90_000,
 );
-const sessions = server.seen.sessions;
-await until(
-  "the session after the update",
-  () => server.seen.sessions >= sessions && plain().length === 1,
-);
-await sleep(4_000);
+await until("the window after the update", () => plain().length === 1);
+await sleep(5_000);
 shot("updated");
 run("codesign", "--verify", "--deep", "--strict", app);
 passed(`${first} updated itself to ${NEXT}`);

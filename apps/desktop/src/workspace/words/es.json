@@ -1955,5 +1955,7 @@
   "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.": "Permite Genyxo en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad. El texto está aquí.",
   "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.": "Permite Genyxo en Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla y audio del sistema y reinicia Genyxo.",
   "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.": "Genyxo ya funciona en Mac. Es una beta: avísanos si algo falla.",
-  "Lists and headings in documents keep your place while you type.": "Las listas y los títulos de los documentos mantienen tu posición al escribir."
+  "Lists and headings in documents keep your place while you type.": "Las listas y los títulos de los documentos mantienen tu posición al escribir.",
+  "Opening your saved sign-in": "Abriendo tu sesión guardada",
+  "If macOS asks about the keychain, enter your Mac password and choose Always Allow. This can happen after an update.": "Si macOS pregunta por el llavero, escribe la contraseña de tu Mac y elige «Permitir siempre». Puede pasar después de una actualización."
 }

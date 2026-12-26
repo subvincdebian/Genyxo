@@ -1955,5 +1955,7 @@
   "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.": "Дозвольте Genyxo в «Системні параметри → Приватність і безпека → Доступність». Текст тут.",
   "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.": "Дозвольте Genyxo в «Системні параметри → Приватність і безпека → Запис екрана та системного звуку» і перезапустіть Genyxo.",
   "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.": "Genyxo тепер працює на Mac. Це бета: напишіть нам, якщо щось піде не так.",
-  "Lists and headings in documents keep your place while you type.": "Списки й заголовки в документах більше не збивають місце введення."
+  "Lists and headings in documents keep your place while you type.": "Списки й заголовки в документах більше не збивають місце введення.",
+  "Opening your saved sign-in": "Відкриваємо збережений вхід",
+  "If macOS asks about the keychain, enter your Mac password and choose Always Allow. This can happen after an update.": "Якщо macOS запитає про вʼязку ключів, введіть пароль від Mac і натисніть «Завжди дозволяти». Так буває після оновлення."
 }

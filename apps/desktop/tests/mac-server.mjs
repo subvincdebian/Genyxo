@@ -1,16 +1,20 @@
+import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { bridge, catalog } from "./workspace-double.mjs";
 
-export const TOKEN = `gx-native.${"q".repeat(43)}`;
+const ORIGIN = "http://127.0.0.1:38600";
+const CODE = "c".repeat(43);
+const TOKEN = `gx-native.${"q".repeat(43)}`;
 const API = "/api/auth/native";
 
 export async function serve({ manifest, archive }) {
   globalThis.window = globalThis;
   bridge(catalog());
   const invoke = window.__TAURI_INTERNALS__.invoke;
-  const seen = { calls: [], turns: [], sessions: 0, archives: 0 };
+  const seen = { calls: [], turns: [], sessions: 0, archives: 0, signIns: 0 };
   let reply = 100;
+  let attempt = null;
   const answer = (res, value, status = 200) =>
     res
       .writeHead(status, { "content-type": "application/json" })
@@ -35,6 +39,40 @@ export async function serve({ manifest, archive }) {
     }
     if (path === `${API}/capabilities`)
       return answer(res, { protocol: "genyxo-native-account-v1" });
+    if (path === `${API}/start`) {
+      attempt = await read(req);
+      return answer(
+        res,
+        {
+          browser_url: `${ORIGIN}${API}/browser/${"b".repeat(43)}`,
+          verification_code: "12345678",
+        },
+        201,
+      );
+    }
+    if (path.startsWith(`${API}/browser/`) && attempt)
+      return res
+        .writeHead(200, { "content-type": "text/html" })
+        .end(
+          `<title>Sign in</title><form method="post" action="${attempt.redirect_uri}"><input name="code" value="${CODE}"><input name="state" value="${attempt.state}"></form><script>setTimeout(() => document.forms[0].submit(), 1500)</script>`,
+        );
+    if (path === `${API}/wait`) return answer(res, { status: "pending" });
+    if (path === `${API}/exchange`) {
+      const { code, code_verifier: verifier, state } = await read(req);
+      const proof = createHash("sha256").update(verifier).digest("base64url");
+      if (
+        code !== CODE ||
+        state !== attempt.state ||
+        proof !== attempt.code_challenge
+      )
+        return answer(res, { detail: "refused" }, 400);
+      seen.signIns += 1;
+      return answer(res, {
+        token_type: "Bearer",
+        access_token: TOKEN,
+        expires_in: 2_592_000,
+      });
+    }
     if (req.headers.authorization !== `Bearer ${TOKEN}`)
       return answer(res, { detail: "signed out" }, 401);
     if (path === `${API}/session`) {

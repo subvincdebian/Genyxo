@@ -33,7 +33,10 @@ impl Vault {
         }
         match &self.0 {
             Place::Keychain(service) => {
-                set_generic_password(service, ACCOUNT, value.as_bytes()).map_err(|_| ())
+                let set = || set_generic_password(service, ACCOUNT, value.as_bytes());
+                set()
+                    .or_else(|_| delete_generic_password(service, ACCOUNT).and_then(|()| set()))
+                    .map_err(|_| ())
             }
             Place::Memory(kept) => {
                 *kept.lock().map_err(|_| ())? = Some(value.to_owned());
