@@ -513,6 +513,7 @@ export function HomeWorkspaceDemo() {
   const markInteraction = () => {
     if (!interacted.current) track("demo_interact");
     interacted.current = true;
+    setStory("none");
     storyMenu.current = false;
     if (typingRef.current) { typingRef.current = false; setTyping(false); setDraft(""); }
     cancelScene();

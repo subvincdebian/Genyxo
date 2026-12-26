@@ -33,6 +33,8 @@
 .gxd *:not(pre, pre *) { font-family: var(--d-font); box-sizing: border-box; }
 :where(.gxd) :where(button) { all: unset; box-sizing: border-box; cursor: pointer; font-family: var(--d-font); }
 .gxd button:focus-visible, .gxd a:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; border-radius: 10px; }
+/* Rounded wrappers already show focus via :focus-within. */
+.gx-home .gxd :is(.gxd-side-search, .gxd-composer, .gxd-model) :is(input, textarea):focus-visible { outline: none; }
 :where(.gxd) :where(input, textarea) { all: unset; box-sizing: border-box; font-family: var(--d-font); color: var(--d-text); }
 .gxd input::placeholder, .gxd textarea::placeholder { color: var(--d-muted); }
 .gxd img { display: block; max-width: none; }
@@ -60,7 +62,8 @@
 .gxd-brand { display: flex; align-items: center; gap: 10px; cursor: default; user-select: none; font: 640 19px/1 var(--d-display); letter-spacing: -.035em; white-space: nowrap; }
 .gxd-side-tools { display: flex; gap: 2px; }
 .gxd-side-search { display: flex; align-items: center; gap: 8px; margin: 0 10px 6px; padding: 0 12px; height: 36px; border: 1px solid var(--d-border-strong); border-radius: 10px; color: var(--d-muted); background: var(--d-surface); animation: gxd-drop 260ms var(--d-ease) both; }
-.gxd-side-search input { flex: 1; font-size: 13px; }
+.gxd-side-search:focus-within { border-color: var(--d-accent-strong); }
+.gxd-side-search input { flex: 1; min-width: 0; font-size: 13px; }
 .gxd-nav { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 14px; }
 .gxd-nav-item { position: relative; display: flex; align-items: center; gap: 11px; height: 40px; padding: 8px 10px; border-radius: 10px; color: var(--d-text-2); font-weight: 450; white-space: nowrap; transition: background 160ms, color 160ms; }
 .gxd-nav-item .gi { color: var(--d-muted); transition: color 160ms; }
