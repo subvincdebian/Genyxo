@@ -120,6 +120,10 @@ test("pin, move and preferences update the real API and restore section ownershi
   await page.getByRole("menuitem", {name: "Research", exact: true}).click();
   await page.getByRole("button", {name: "Expand sidebar: Research", exact: true}).click();
   await expect(page.locator("#workspace-project-chats-5").locator('[data-workspace-chat="31"]')).toBeVisible();
+  // The row is visible before the expanding grid stops moving the settings button.
+  await page.locator("#workspace-project-chats-5").evaluate(async (grid) => {
+    await Promise.allSettled(grid.getAnimations().map((animation) => animation.finished));
+  });
   await page.getByRole("button", {name: "Sidebar settings", exact: true}).click();
   await page.getByRole("menuitem", {name: "Organize sidebar", exact: true}).click();
   await page.getByRole("menuitemradio", {name: "In one list", exact: true}).click();

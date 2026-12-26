@@ -55,7 +55,9 @@ test("chat explains unavailable dictation and links to checkout", async ({ page 
   await page.goto("/chat");
   await expect(page.locator("#loginBtn")).toBeEnabled();
   await page.locator("#voiceBtn").click();
-  await expect(page.locator("#dictationStatus")).toContainText("not supported");
+  const notice = page.locator(".ws-toast-region[aria-live] .ws-toast-error");
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("Dictation is not supported in this browser.");
   await page.locator("#creditsBtn").click();
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole("radio").first()).toBeVisible();

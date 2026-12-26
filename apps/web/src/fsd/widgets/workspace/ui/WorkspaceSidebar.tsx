@@ -131,6 +131,7 @@ export function WorkspaceSidebar({
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const menuBody = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLElement | null>(null);
+  const menuScrollTop = useRef(0);
   const [rename, setRename] = useState<Rename | null>(null);
   const [renameSaving, setRenameSaving] = useState(false);
   const [createProject, setCreateProject] = useState<{
@@ -418,6 +419,7 @@ export function WorkspaceSidebar({
     event.preventDefault();
     event.stopPropagation();
     menuTrigger.current = event.currentTarget;
+    menuScrollTop.current = scroll.current?.scrollTop ?? 0;
     const rect = event.currentTarget.getBoundingClientRect();
     const context = event.type === "contextmenu";
     const pointer = event as MouseEvent<HTMLElement>;
@@ -1015,7 +1017,10 @@ export function WorkspaceSidebar({
             "data-scrolled",
             currentTarget.scrollTop > 0,
           );
-          if (menu?.kind === "entity" || menu?.kind === "overview") closeMenu();
+          // A scroll event queued before the click can arrive after the menu opens.
+          if (menu && menu.kind !== "footer" && currentTarget.scrollTop !== menuScrollTop.current) {
+            closeMenu();
+          }
         }}
         onDragOver={(event) => {
           const region = scroll.current?.getBoundingClientRect();

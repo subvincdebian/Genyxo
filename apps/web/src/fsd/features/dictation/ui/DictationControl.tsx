@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { usePlatformStore } from "@/shared/model/platform-store";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon, WorkspaceMenu } from "@/shared/ui/workspace";
 import { dictationCopy } from "../model/copy";
@@ -26,7 +25,6 @@ function Waveform({ level }: { level: () => number }) {
 
 export function DictationControl({ hidden, disabled, onText }: { hidden: boolean; disabled: boolean; onText: (text: string) => void }) {
   const { lang } = useLanguage();
-  const pushToast = usePlatformStore((store) => store.pushToast);
   const [state, setState] = useState<DictationState>("idle");
   const [progress, setProgress] = useState({ seconds: 0, quiet: false });
   const [microphones, setMicrophones] = useState<{ items: Microphone[]; active: string }>({ items: [], active: "" });
@@ -48,7 +46,12 @@ export function DictationControl({ hidden, disabled, onText }: { hidden: boolean
         if (value === "idle") { setMenu(null); requestAnimationFrame(() => trigger.current?.focus()); }
       },
       onText: (text) => latest.current.onText(text),
-      onError: (failure) => pushToast(dictationCopy(failure, latest.current.lang), "error"),
+      onError: (failure) => {
+        const message = dictationCopy(failure, latest.current.lang);
+        document.dispatchEvent(new CustomEvent("genyxo:workspace-notify", {
+          detail: { message, type: "error" },
+        }));
+      },
       onProgress: (value) => setProgress((current) => current.seconds === value.seconds && current.quiet === value.quiet ? current : value),
       onMicrophones: (items, active) => setMicrophones({ items, active }),
     });
