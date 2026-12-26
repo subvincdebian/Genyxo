@@ -340,6 +340,8 @@
   },
   "fileCard": {
     "doc": "Document",
+    "slides": "Présentation",
+    "sheet": "Feuille de calcul",
     "partial": "Inachevé",
     "download": "Télécharger"
   },

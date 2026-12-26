@@ -752,7 +752,25 @@ export function Talk({
                 : side
                   ? t("Ask a quick question", "Задайте быстрый вопрос")
                   : !empty
-                    ? t("Reply", "Продолжите диалог")
+                    ? running
+                      ? t(
+                          "Genyxo is answering. Write what comes next",
+                          "Genyxo отвечает. Напишите, что дальше",
+                        )
+                      : code || project
+                        ? t(
+                            "What next? @ for files, / for actions",
+                            "Что дальше? @ файлы, / действия",
+                          )
+                        : file
+                          ? t(
+                              "What should change in the file?",
+                              "Что изменить в файле?",
+                            )
+                          : t(
+                              "Ask a follow-up, / for actions",
+                              "Спросите ещё, / действия",
+                            )
                     : file && !project
                       ? kinds[file.kind].ask
                       : code

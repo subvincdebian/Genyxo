@@ -16,7 +16,7 @@ const MARGIN = { left: 71, right: 57, top: 62, bottom: 66 };
 const WIDTH = PAGE.width - MARGIN.left - MARGIN.right;
 const BOTTOM = PAGE.height - MARGIN.bottom;
 const TALL = BOTTOM - MARGIN.top;
-const SIZE = 11;
+export const SIZE = 11;
 const LEADING = 1.55;
 const INK = "#16201c";
 const MUTED = "#5f6e68";
@@ -49,37 +49,68 @@ const faceOf = (style: TextStyle): FontName =>
         ? "italic"
         : "regular";
 
-class Printer {
-  private y = MARGIN.top;
+export type Look = Readonly<{
+  top: number;
+  bottom: number;
+  tall: number;
+  ink: string;
+  muted: string;
+  line: string;
+  tint: string;
+  link: string;
+  leading: number;
+}>;
+const paper: Look = {
+  top: MARGIN.top,
+  bottom: BOTTOM,
+  tall: TALL,
+  ink: INK,
+  muted: MUTED,
+  line: LINE,
+  tint: TINT,
+  link: LINK,
+  leading: LEADING,
+};
+
+export class Printer {
+  y: number;
   private readonly fonts: PdfFonts;
   private readonly math: PdfMath;
 
   constructor(
     private readonly doc: PDFKit.PDFDocument,
     private readonly pictures: ReadonlyMap<string, Buffer>,
+    public look: Look = paper,
   ) {
+    this.y = look.top;
     this.fonts = new PdfFonts(doc);
     this.math = new PdfMath(this.fonts);
   }
 
   private get atTop() {
-    return this.y <= MARGIN.top + 0.5;
+    return this.y <= this.look.top + 0.5;
   }
 
   private turn() {
+    if (!Number.isFinite(this.look.bottom)) return;
     this.doc.addPage();
-    this.y = MARGIN.top;
+    this.y = this.look.top;
   }
 
   private room(height: number) {
-    if (this.y + height > BOTTOM && !this.atTop) this.turn();
+    if (this.y + height > this.look.bottom && !this.atTop) this.turn();
   }
 
   private gap(height: number) {
     if (!this.atTop) this.y += height;
   }
 
-  private words(text: string, style: TextStyle, size: number): Part[] {
+  private words(
+    text: string,
+    style: TextStyle,
+    size: number,
+    face?: FontName,
+  ): Part[] {
     const scale = style.script ? 0.68 : style.code ? 0.98 : 1;
     const own = size * scale;
     const shift =
@@ -88,8 +119,8 @@ class Printer {
         : style.script === "sub"
           ? size * 0.16
           : 0;
-    const font = faceOf(style);
-    const colour = style.link ? LINK : INK;
+    const font = face && !style.code ? face : faceOf(style);
+    const colour = style.link ? this.look.link : this.look.ink;
     return text
       .split(/([ \t\n]+)/)
       .filter(Boolean)
@@ -121,26 +152,39 @@ class Printer {
       });
   }
 
-  private split(part: string, style: TextStyle, size: number, width: number) {
+  private split(
+    part: string,
+    style: TextStyle,
+    size: number,
+    width: number,
+    face?: FontName,
+  ) {
     const out: Part[] = [];
     let chunk = "";
     for (const char of part) {
-      const next = this.words(chunk + char, style, size)[0];
+      const next = this.words(chunk + char, style, size, face)[0];
       if (next && next.width > width && chunk) {
-        out.push(...this.words(chunk, style, size));
+        out.push(...this.words(chunk, style, size, face));
         chunk = char;
       } else chunk += char;
     }
-    out.push(...this.words(chunk, style, size));
+    out.push(...this.words(chunk, style, size, face));
     return out;
   }
 
-  private lines(
+  lines(
     inlines: readonly Inline[],
     width: number,
-    options: Readonly<{ size?: number; align?: Align; bold?: boolean }> = {},
+    options: Readonly<{
+      size?: number;
+      align?: Align;
+      bold?: boolean;
+      face?: FontName;
+      leading?: number;
+    }> = {},
   ): Line[] {
-    const { size = SIZE, align = "left", bold = false } = options;
+    const { size = SIZE, align = "left", bold = false, face } = options;
+    const { leading = this.look.leading } = options;
     const rows: Part[][] = [[]];
     let used = 0;
     const put = (part: Part) => {
@@ -178,16 +222,16 @@ class Printer {
       }
       const style = bold ? { ...node.style, bold: true } : node.style;
       for (const word of node.text.split(/([ \t\n]+)/).filter(Boolean)) {
-        const [part] = this.words(word, style, size);
+        const [part] = this.words(word, style, size, face);
         if (part.width > width)
-          this.split(word, style, size, width).forEach(put);
+          this.split(word, style, size, width, face).forEach(put);
         else put(part);
       }
     }
     return rows.map((row) => {
       while (row.at(-1)?.space) row.pop();
       const full = row.reduce((sum, part) => sum + part.width, 0);
-      const extra = (size * (LEADING - 1)) / 2;
+      const extra = (size * (leading - 1)) / 2;
       const left =
         align === "center"
           ? (width - full) / 2
@@ -224,7 +268,7 @@ class Printer {
     };
   }
 
-  private print(
+  print(
     lines: readonly Line[],
     x: number,
     each?: (top: number, height: number) => void,
@@ -234,7 +278,7 @@ class Printer {
       const lonely = index === 0 && lines.length > 1;
       this.room(lonely ? height + lines[1].up + lines[1].down : height);
       each?.(this.y, height);
-      this.doc.fillColor(INK);
+      this.doc.fillColor(this.look.ink);
       line.draw(x, this.y + line.up);
       this.y += height;
     });
@@ -259,7 +303,7 @@ class Printer {
     const parts =
       starts.length +
       (last?.kind === "text" && last.align === "center" ? 0 : 1);
-    const free = Math.max(0, TALL - used - 24) / parts;
+    const free = Math.max(0, this.look.tall - used - 24) / parts;
     page.forEach((block, index) => {
       if (starts.includes(index)) this.y += free;
       this.block(block, MARGIN.left, WIDTH, false);
@@ -273,17 +317,13 @@ class Printer {
       const page = this.doc.bufferedPageRange().count;
       this.block(block, x, width, index === blocks.length - 1, side);
       if (side !== undefined && this.doc.bufferedPageRange().count === page)
-        this.doc.rect(side, from, 2, Math.max(0, this.y - from)).fill(LINE);
+        this.doc
+          .rect(side, from, 2, Math.max(0, this.y - from))
+          .fill(this.look.line);
     });
   }
 
-  private block(
-    block: Block,
-    x: number,
-    width: number,
-    last: boolean,
-    side?: number,
-  ) {
+  block(block: Block, x: number, width: number, last: boolean, side?: number) {
     const after = last && side !== undefined ? 0 : 6;
     switch (block.kind) {
       case "page":
@@ -292,7 +332,7 @@ class Printer {
       case "rule":
         this.gap(8);
         this.room(10);
-        this.doc.rect(x, this.y, width, 0.7).fill(LINE);
+        this.doc.rect(x, this.y, width, 0.7).fill(this.look.line);
         this.y += 10;
         return;
       case "heading": {
@@ -305,7 +345,7 @@ class Printer {
         this.gap(size * (block.level === 1 ? 0.7 : 0.9));
         this.room(
           lines.reduce((sum, line) => sum + line.up + line.down, 0) +
-            SIZE * LEADING * 2.4,
+            SIZE * this.look.leading * 2.4,
         );
         this.print(lines, x);
         this.y += size * 0.3;
@@ -331,7 +371,7 @@ class Printer {
         const formula = this.fit(box, width);
         this.gap(4);
         this.room(formula.up + formula.down + 6);
-        this.doc.fillColor(INK).strokeColor(INK);
+        this.doc.fillColor(this.look.ink).strokeColor(this.look.ink);
         formula.draw(x + (width - formula.width) / 2, this.y + formula.up);
         this.y += formula.up + formula.down + 10;
         return;
@@ -366,28 +406,28 @@ class Printer {
       ? Math.max(20, this.fonts.width("regular", last, SIZE) + 7)
       : 16;
     block.items.forEach((item, index) => {
-      this.room(SIZE * LEADING);
-      const base = this.y + SIZE * (0.78 + (LEADING - 1) / 2);
+      this.room(SIZE * this.look.leading);
+      const base = this.y + SIZE * (0.78 + (this.look.leading - 1) / 2);
       const { doc } = this;
       if (item.checked !== null) {
         doc
           .roundedRect(x + 1, base - 8.2, 9, 9, 2)
           .lineWidth(0.9)
-          .stroke(MUTED);
+          .stroke(this.look.muted);
         if (item.checked)
           doc
             .moveTo(x + 3, base - 3.6)
             .lineTo(x + 5, base - 1.6)
             .lineTo(x + 8.4, base - 6)
             .lineWidth(1.2)
-            .stroke(LINK);
+            .stroke(this.look.link);
       } else if (block.ordered) {
-        doc.fillColor(INK);
+        doc.fillColor(this.look.ink);
         this.fonts.draw("regular", `${block.start + index}.`, SIZE, x, base);
-      } else doc.circle(x + 5, base - SIZE * 0.27, 1.7).fill(INK);
+      } else doc.circle(x + 5, base - SIZE * 0.27, 1.7).fill(this.look.ink);
       const before = this.y;
       this.blocks(item.blocks, x + inset, width - inset);
-      if (this.y === before) this.y += SIZE * LEADING;
+      if (this.y === before) this.y += SIZE * this.look.leading;
       if (this.y > before && item.blocks.at(-1)?.kind === "text") this.y -= 3;
     });
   }
@@ -408,15 +448,15 @@ class Printer {
     this.room(Math.min(3, rows.length) * height + 14);
     const top = (first: boolean) => {
       if (first) {
-        this.doc.rect(x, this.y, width, 7).fill(TINT);
+        this.doc.rect(x, this.y, width, 7).fill(this.look.tint);
         this.y += 7;
       }
     };
     top(true);
     rows.forEach((row) => {
-      if (this.y + height > BOTTOM) this.turn();
-      this.doc.rect(x, this.y - 0.2, width, height + 0.4).fill(TINT);
-      this.doc.fillColor(INK);
+      if (this.y + height > this.look.bottom) this.turn();
+      this.doc.rect(x, this.y - 0.2, width, height + 0.4).fill(this.look.tint);
+      this.doc.fillColor(this.look.ink);
       row.forEach((char, index) => {
         if (!char.trim()) return;
         const [piece] = this.fonts.pieces("mono", char, size);
@@ -445,7 +485,7 @@ class Printer {
       const scale = Math.min(
         0.75,
         width / size.width,
-        (TALL * 0.8) / size.height,
+        (this.look.tall * 0.8) / size.height,
       );
       const wide = size.width * scale;
       const tall = size.height * scale;
@@ -538,14 +578,15 @@ class Printer {
       let left = x;
       row.forEach((lines, column) => {
         const cell = widths[column];
-        if (head) this.doc.rect(left, this.y, cell, rowHeight).fill(TINT);
+        if (head)
+          this.doc.rect(left, this.y, cell, rowHeight).fill(this.look.tint);
         this.doc
           .rect(left, this.y, cell, rowHeight)
           .lineWidth(0.6)
-          .stroke(LINE);
+          .stroke(this.look.line);
         let at = this.y + (rowHeight - height(lines)) / 2;
         for (const line of lines) {
-          this.doc.fillColor(INK);
+          this.doc.fillColor(this.look.ink);
           line.draw(left + 7, at + line.up);
           at += line.up + line.down;
         }
@@ -556,17 +597,19 @@ class Printer {
     this.gap(4);
     const [head] = rows;
     if (!head) return;
-    const headed = tall(head) < TALL / 3;
-    this.room(tall(head) + (rows[1] ? Math.min(tall(rows[1]), TALL / 2) : 0));
+    const headed = tall(head) < this.look.tall / 3;
+    this.room(
+      tall(head) + (rows[1] ? Math.min(tall(rows[1]), this.look.tall / 2) : 0),
+    );
     rows.forEach((row, index) => {
       let rest = row.map((lines) => [...lines]);
       const fresh = () => {
         this.turn();
         if (index && headed) paint(head, true);
       };
-      if (this.y + tall(rest) > BOTTOM && !this.atTop) fresh();
-      while (this.y + tall(rest) > BOTTOM) {
-        const space = BOTTOM - this.y - 6;
+      if (this.y + tall(rest) > this.look.bottom && !this.atTop) fresh();
+      while (this.y + tall(rest) > this.look.bottom) {
+        const space = this.look.bottom - this.y - 6;
         const part = rest.map((lines) => {
           let used = 0;
           const taken = lines.findIndex((line) => {

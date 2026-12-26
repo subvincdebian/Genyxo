@@ -16,6 +16,7 @@ export type Signal =
   | "folder"
   | "terminal"
   | "project"
+  | "schedule"
   | "trusted"
   | "page-search"
   | "file-search"

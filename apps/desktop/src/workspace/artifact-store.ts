@@ -148,7 +148,8 @@ export class ArtifactStore {
     if (change.title !== undefined) this.named.add(key);
     const content = change.content ?? file.content;
     const title =
-      change.title ?? (this.named.has(key) ? file.title : titleOf(content));
+      change.title ??
+      (this.named.has(key) ? file.title : titleOf(content, file.kind));
     if (content === file.content && title === file.title) return;
     this.set({
       ...file,

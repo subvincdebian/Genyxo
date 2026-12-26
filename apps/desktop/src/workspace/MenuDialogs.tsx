@@ -154,6 +154,31 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.3.0",
+      items: [
+        t(
+          "Ask for a document, a spreadsheet or slides: Genyxo makes the file, and you edit it next to the chat.",
+          "Попросите документ, таблицу или презентацию: Genyxo сделает файл, а вы правите его рядом с чатом.",
+        ),
+        t(
+          "Download files as PDF, Word, Excel and PowerPoint.",
+          "Файлы скачиваются в PDF, Word, Excel и PowerPoint.",
+        ),
+        t(
+          "All settings are now in the app, along with the pet, themes and work from your phone.",
+          "Все настройки теперь в приложении, а ещё питомец, темы и работа с телефона.",
+        ),
+        t(
+          "Create files, tasks and projects with the plus in the sidebar.",
+          "Файлы, задачи и проекты создаются плюсом в боковой панели.",
+        ),
+        t(
+          "Your name, photo and credits are in the sidebar.",
+          "Имя, фото и кредиты видны в боковой панели.",
+        ),
+      ],
+    },
+    {
       version: "0.2.0",
       items: [
         t(

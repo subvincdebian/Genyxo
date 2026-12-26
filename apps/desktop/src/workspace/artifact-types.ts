@@ -1,9 +1,11 @@
 import { identity, isRow, rows, text, type Row } from "./values.ts";
 
-export const artifactKinds = ["doc"] as const;
+export const artifactKinds = ["doc", "slides", "sheet"] as const;
 export type ArtifactKind = (typeof artifactKinds)[number];
 export const artifactFormats = {
   doc: ["pdf", "docx", "md"],
+  slides: ["pptx", "pdf"],
+  sheet: ["xlsx", "csv"],
 } as const satisfies Readonly<Record<ArtifactKind, readonly string[]>>;
 export type ArtifactFormat = (typeof artifactFormats)[ArtifactKind][number];
 export const MAX_ARTIFACT = 600_000;
@@ -76,9 +78,12 @@ export const readVersions = (value: unknown): readonly ArtifactVersion[] =>
         };
   });
 
-export function titleOf(content: string): string {
+export function titleOf(content: string, kind: ArtifactKind = "doc"): string {
+  if (kind === "sheet") return "";
   const heading = /^\s*(?:#{1,3}\s+|<h\d align="\w+">)(.+)$/m.exec(content);
-  const line = heading?.[1] ?? content.split("\n").find((row) => row.trim());
+  const line =
+    heading?.[1] ??
+    content.split("\n").find((row) => row.trim() && !row.startsWith("%%"));
   return (line ?? "")
     .replace(/<[^>]+>/g, "")
     .replace(/\\([^\w\s])/g, "$1")

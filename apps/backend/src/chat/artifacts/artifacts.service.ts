@@ -13,6 +13,8 @@ import { ChatLibraryItem } from "../library-item.entity";
 import { GeneratedMedia } from "../media/generated-media.entity";
 import { ChatArtifact, ChatArtifactVersion } from "./artifact.entity";
 import {
+  ARTIFACT_FORMATS,
+  artifactName,
   artifactUrl,
   cleanTitle,
   isArtifactFormat,
@@ -29,6 +31,11 @@ import { pictureSize } from "./render/image-size";
 import { readDocument } from "./render/document-model";
 import { renderDocx } from "./render/docx";
 import { renderPdf } from "./render/pdf";
+import { renderPptx } from "./render/pptx";
+import { renderSlidesPdf } from "./render/slides-pdf";
+import { renderCsv, renderXlsx } from "./render/xlsx";
+import { parseBook } from "@genyxo/contracts";
+import { parseDeck } from "@genyxo/contracts";
 
 const MERGE_WINDOW = 10 * 60_000;
 const MAX_VERSIONS = 60;
@@ -38,6 +45,9 @@ const MIME: Readonly<Record<ArtifactFormat, string>> = {
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   md: "text/markdown; charset=utf-8",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv; charset=utf-8",
 };
 
 export type ArtifactInput = Readonly<{
@@ -48,9 +58,6 @@ export type ArtifactInput = Readonly<{
   revision?: unknown;
   conversationId?: unknown;
 }>;
-
-const fileName = (title: string, extension: string) =>
-  `${title.replace(/[\\/:*?"<>|\s]+/g, " ").trim() || FALLBACK_TITLE}.${extension}`;
 
 @Injectable()
 export class ArtifactsService {
@@ -173,7 +180,7 @@ export class ArtifactsService {
       });
       await manager.getRepository(ChatLibraryItem).insert({
         userId,
-        name: fileName(title, "pdf"),
+        name: artifactName(input.kind, title),
         type: "document",
         url: artifactUrl(input.kind, id),
         content: null,
@@ -209,7 +216,7 @@ export class ArtifactsService {
           .getRepository(ChatLibraryItem)
           .update(
             { userId: row.userId, url: artifactUrl(row.kind, row.id) },
-            { name: fileName(title, "pdf") },
+            { name: artifactName(row.kind, title) },
           );
       return artifacts.findOneOrFail({
         where: { id: row.id, userId: row.userId },
@@ -290,7 +297,10 @@ export class ArtifactsService {
   async rename(userId: number, id: unknown, name: string) {
     const row = await this.owned(userId, id);
     await this.write(row, {
-      title: name.replace(/\.pdf$/i, ""),
+      title: name.replace(
+        new RegExp(`\\.${ARTIFACT_FORMATS[row.kind][0]}$`, "i"),
+        "",
+      ),
       content: row.content,
       author: "user",
     });
@@ -350,7 +360,7 @@ export class ArtifactsService {
     if (!isArtifactFormat(row.kind, format))
       throw new BadRequestException("Unknown file format");
     return {
-      name: fileName(row.title, format),
+      name: artifactName(row.kind, row.title).replace(/[^.]+$/, format),
       mime: MIME[format],
       data: await this.render(row, format),
     };
@@ -358,6 +368,24 @@ export class ArtifactsService {
 
   private async render(row: ChatArtifact, format: ArtifactFormat) {
     if (format === "md") return Buffer.from(row.content, "utf8");
+    if (row.kind === "sheet") {
+      const book = parseBook(row.content);
+      return format === "csv" ? renderCsv(book) : renderXlsx(row.title, book);
+    }
+    if (row.kind === "slides") {
+      const deck = parseDeck(row.content);
+      const pictures = await this.pictures(
+        row.userId,
+        deck.slides.flatMap(({ image, body, side }) => [
+          ...(image ? [image.url] : []),
+          ...readDocument(body).images,
+          ...readDocument(side).images,
+        ]),
+      );
+      return format === "pdf"
+        ? renderSlidesPdf(row.title, deck, pictures)
+        : renderPptx(row.title, deck, pictures);
+    }
     const model = readDocument(row.content);
     const input = {
       title: row.title,

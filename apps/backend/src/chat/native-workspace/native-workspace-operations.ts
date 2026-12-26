@@ -722,10 +722,21 @@ export class NativeWorkspaceOperations {
       },
       "account-avatar": async (caller, input) => {
         pick(input, []);
-        const image = await this.users.avatarImage(caller.user.id);
+        const image = await this.users.avatarPicture(caller.user.id);
         return image
           ? { mimeType: image.type, data: image.body.toString("base64") }
           : { mimeType: null, data: null };
+      },
+      "name-save": async (caller, input) => {
+        const { name } = await validated(
+          UpdateProfileDto,
+          pick(input, ["name"]),
+        );
+        if (!name || name.trim().length < 2)
+          throw new BadRequestException("invalid_request");
+        this.spend("name", caller.user.id, 10);
+        await this.users.updateUser(caller.user.id, { name: name.trim() });
+        return { success: true };
       },
       "avatar-save": async (caller, input) => {
         const { avatar } = await validated(

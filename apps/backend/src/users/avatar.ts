@@ -40,3 +40,42 @@ export function decodeAvatar(avatar?: string | null) {
     body: Buffer.from(match[2], "base64"),
   };
 }
+
+const REMOTE_HOST =
+  /^(?:[a-z0-9-]+\.googleusercontent\.com|platform-lookaside\.fbsbx\.com)$/;
+const REMOTE_TYPE = /^image\/(?:png|jpeg|webp|gif)$/;
+const REMOTE_BYTES = 2 * 1024 * 1024;
+const REMOTE_TIMEOUT_MS = 5_000;
+
+export async function remoteAvatar(avatar?: string | null) {
+  const url = avatar && URL.canParse(avatar) ? new URL(avatar) : null;
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    !REMOTE_HOST.test(url.hostname)
+  )
+    return null;
+  const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
+  });
+  const type = (response.headers.get("content-type") ?? "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (!response.ok || !response.body || !REMOTE_TYPE.test(type)) {
+    await response.body?.cancel();
+    return null;
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > REMOTE_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return { type, body: Buffer.concat(chunks) };
+}

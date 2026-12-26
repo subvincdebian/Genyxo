@@ -1,8 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  readNameAccess,
-  readNameWrite,
   readProfile,
   readUsage,
   type AccountProfile,
@@ -142,15 +140,6 @@ export const api = {
     );
     return result?.state === "ready" ? result.data : null;
   },
-  nameState: async () =>
-    readNameAccess(await command("desktop_account_name_state")),
-  saveName: async (name: string, expectedName: string | null) =>
-    readNameWrite(
-      await command("desktop_account_save_name", {
-        request: { name, expectedName },
-      }),
-      name,
-    ),
   models: async () => readModels(await call("models-list")),
   conversations: async (input: Row) => {
     const found = await page("conversations-list", input, readConversation);
@@ -308,6 +297,7 @@ export const api = {
       ? `data:${text(value.mimeType)};base64,${data}`
       : null;
   },
+  saveName: (name: string) => call("name-save", { name }),
   saveAvatar: (avatar: string) => call("avatar-save", { avatar }),
   sessions: () => page("account-sessions", {}, readSession),
   renameSession: (id: string, name: string) =>

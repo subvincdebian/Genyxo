@@ -100,17 +100,17 @@ export function putSnapshot(root: HTMLElement, { nodes, caret }: Snapshot) {
   selection?.addRange(range);
 }
 
-export class DocHistory {
-  private back: Snapshot[] = [];
-  private ahead: Snapshot[] = [];
-  private now: Snapshot | null = null;
+export class DocHistory<S extends Readonly<{ text: string }> = Snapshot> {
+  private back: S[] = [];
+  private ahead: S[] = [];
+  private now: S | null = null;
 
-  reset(snapshot: Snapshot) {
+  reset(snapshot: S) {
     this.back = [];
     this.ahead = [];
     this.now = snapshot;
   }
-  push(snapshot: Snapshot) {
+  push(snapshot: S) {
     if (this.now?.text === snapshot.text) {
       this.now = snapshot;
       return;
@@ -120,14 +120,14 @@ export class DocHistory {
     this.ahead = [];
     this.now = snapshot;
   }
-  undo(): Snapshot | null {
+  undo(): S | null {
     const previous = this.back.pop();
     if (!previous || !this.now) return null;
     this.ahead.push(this.now);
     this.now = previous;
     return previous;
   }
-  redo(): Snapshot | null {
+  redo(): S | null {
     const next = this.ahead.pop();
     if (!next || !this.now) return null;
     this.back.push(this.now);

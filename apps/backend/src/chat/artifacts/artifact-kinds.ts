@@ -1,7 +1,11 @@
-export const ARTIFACT_KINDS = ["doc"] as const;
+export const ARTIFACT_KINDS = ["doc", "slides", "sheet"] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 export type ArtifactAuthor = "user" | "agent";
-export const ARTIFACT_FORMATS = { doc: ["pdf", "docx", "md"] } as const;
+export const ARTIFACT_FORMATS = {
+  doc: ["pdf", "docx", "md"],
+  slides: ["pptx", "pdf"],
+  sheet: ["xlsx", "csv"],
+} as const;
 export type ArtifactFormat = (typeof ARTIFACT_FORMATS)[ArtifactKind][number];
 
 export const MAX_ARTIFACT_CHARS = 600_000;
@@ -27,6 +31,9 @@ export function artifactIdOf(url: string | null | undefined): string | null {
   return match?.[1] ?? null;
 }
 
+export const artifactName = (kind: ArtifactKind, title: string) =>
+  `${title.replace(/[\\/:*?"<>|\s]+/g, " ").trim() || "Untitled"}.${ARTIFACT_FORMATS[kind][0]}`;
+
 export const cleanTitle = (value: string) =>
   value
     .replace(/[\p{Cc}\p{Cf}<>]/gu, " ")
@@ -36,7 +43,9 @@ export const cleanTitle = (value: string) =>
 
 export function titleFrom(content: string): string {
   const heading = /^\s*(?:#{1,3}\s+|<h\d align="\w+">)(.+)$/m.exec(content);
-  const line = heading?.[1] ?? content.split("\n").find((row) => row.trim());
+  const line =
+    heading?.[1] ??
+    content.split("\n").find((row) => row.trim() && !row.startsWith("%%"));
   return cleanTitle(
     (line ?? "").replace(/<[^>]+>/g, "").replace(/[*_`#$]/g, ""),
   ).slice(0, 90);

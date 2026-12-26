@@ -12,6 +12,7 @@ import { useArtifactKinds } from "./artifact-kinds";
 import { kindOf } from "./artifact-types";
 import { CreateMenu } from "./CreateMenu";
 import { signal } from "./signals";
+import { Moment } from "./Moment";
 import { usePreferences } from "./preferences-context";
 import {
   Button,
@@ -134,7 +135,7 @@ export function Viewer({
 }
 
 export function LibraryView({ initial }: { initial?: string }) {
-  const { t, explain, locale } = usePreferences();
+  const { t, explain } = usePreferences();
   const { notify, report, confirm } = useFeedback();
   const { projects, refreshProjects, conversations } = useWorkspace();
   const show = (item: LibraryItem) => {
@@ -426,12 +427,7 @@ export function LibraryView({ initial }: { initial?: string }) {
                   {item.name}
                 </span>
                 {layout === "list" && (
-                  <time>
-                    {new Date(item.createdAt).toLocaleDateString(locale, {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </time>
+                  <Moment at={item.createdAt} />
                 )}
               </button>
               <button

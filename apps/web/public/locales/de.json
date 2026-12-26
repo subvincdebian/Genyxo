@@ -340,6 +340,8 @@
   },
   "fileCard": {
     "doc": "Dokument",
+    "slides": "Präsentation",
+    "sheet": "Tabelle",
     "partial": "Nicht fertig",
     "download": "Herunterladen"
   },

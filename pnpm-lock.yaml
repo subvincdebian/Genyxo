@@ -386,6 +386,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      "@genyxo/contracts":
+        specifier: workspace:*
+        version: link:../../packages/contracts
       "@tauri-apps/api":
         specifier: 2.13.0
         version: 2.13.0

@@ -38,6 +38,7 @@ import {
 } from "../src/workspace/chat-list.ts";
 import { chatSources, workSteps } from "../src/workspace/chat-summary.ts";
 import {
+  creditWord,
   countSteps,
   groupTurns,
   spentTime,
@@ -1230,4 +1231,13 @@ test("suggested replies never show up inside the answer", () => {
   );
   assert.equal(both.prose, "Go.");
   assert.equal(both.actions.length, 1);
+});
+
+test("credits are named in the form the number needs", () => {
+  assert.equal(creditWord(0, "ru"), "кредитов");
+  assert.equal(creditWord(1, "ru"), "кредит");
+  assert.equal(creditWord(22, "ru"), "кредита");
+  assert.equal(creditWord(5, "uk"), "кредитів");
+  assert.equal(creditWord(1, "en"), "credit");
+  assert.equal(creditWord(0, "en"), "credits");
 });

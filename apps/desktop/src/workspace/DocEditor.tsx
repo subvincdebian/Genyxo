@@ -41,47 +41,20 @@ import {
   imageNode,
   mathNode,
   pageNode,
-  type DocTools,
 } from "./doc-dom";
+import { DocCard, saveLink, type Card } from "./DocCard";
+import { drawMath, pasteContent, tools } from "./doc-tools";
 import { DocToolbar, type DocCommand } from "./DocToolbar";
-import { loadImage, openExternal } from "./Markdown";
-import { loadMath, mathEngine, watchMath } from "./math-engine";
+import { openExternal } from "./Markdown";
+import { loadMath, watchMath } from "./math-engine";
 import { usePreferences } from "./preferences-context";
-import { Button, Icon, useFeedback } from "./ui";
+import { useFeedback } from "./ui";
 
 export type DocHandle = Readonly<{
   undo: () => void;
   redo: () => void;
   pull: () => void;
 }>;
-type Card =
-  | Readonly<{ kind: "math"; node: HTMLElement; x: number; y: number }>
-  | Readonly<{
-      kind: "link";
-      node: HTMLAnchorElement | null;
-      range: Range | null;
-      x: number;
-      y: number;
-    }>;
-
-function drawMath(tex: string, node: HTMLElement, display: boolean) {
-  const engine = mathEngine();
-  if (!engine || engine === "failed" || !tex.trim()) {
-    node.textContent = tex || "ƒ";
-    node.dataset.state = tex.trim() ? "source" : "empty";
-    return;
-  }
-  try {
-    const draft = document.createElement("span");
-    engine.draw(tex, draft, display);
-    node.replaceChildren(...draft.childNodes);
-    delete node.dataset.state;
-  } catch {
-    node.textContent = tex;
-    node.dataset.state = "source";
-  }
-}
-const tools: DocTools = { image: loadImage, math: drawMath };
 const simple: Readonly<Partial<Record<DocCommand, string>>> = {
   bold: "bold",
   italic: "italic",
@@ -347,49 +320,7 @@ export function DocEditor({
     event.preventDefault();
     const { clipboardData: data } = event;
     if (data.files.length) return void addPictures([...data.files]);
-    const plain = data.getData("text/plain").replace(/\r\n?/g, "\n");
-    const html = data.getData("text/html");
-    if (
-      closestIn(root, range.startContainer, "pre,td,th") ||
-      (!html && !plain.includes("\n"))
-    ) {
-      document.execCommand(
-        "insertText",
-        false,
-        closestIn(root, range.startContainer, "td,th")
-          ? plain.replace(/\s*\n\s*/g, " ")
-          : plain,
-      );
-      return;
-    }
-    const source = html
-      ? documentMarkdown(
-          new DOMParser().parseFromString(html, "text/html").body,
-        )
-      : plain;
-    const nodes = documentNodes(source || plain, tools);
-    if (nodes.length === 1 && nodes[0] instanceof HTMLParagraphElement) {
-      const holder = document.createDocumentFragment();
-      const last = nodes[0].lastChild;
-      holder.append(...nodes[0].childNodes);
-      range.deleteContents();
-      range.insertNode(holder);
-      range.collapse(false);
-      if (last) range.setStartAfter(last);
-    } else {
-      range.deleteContents();
-      for (const node of nodes)
-        if (node instanceof HTMLElement) {
-          insertBlock(root, node);
-          const selection = getSelection();
-          const next = document.createRange();
-          next.selectNodeContents(node);
-          next.collapse(false);
-          selection?.removeAllRanges();
-          selection?.addRange(next);
-        }
-    }
-    settle();
+    if (pasteContent(root, range, data)) settle();
   }
 
   function press(event: KeyboardEvent<HTMLDivElement>) {
@@ -634,131 +565,6 @@ export function DocEditor({
           void addPictures(files);
         }}
       />
-    </div>
-  );
-}
-
-function saveLink(card: Extract<Card, { kind: "link" }>, value: string) {
-  const href = value.trim();
-  if (card.node) {
-    if (href) card.node.href = href;
-    else card.node.replaceWith(...card.node.childNodes);
-    return;
-  }
-  if (!href || !card.range) return;
-  const link = document.createElement("a");
-  link.href = href;
-  if (card.range.collapsed) link.textContent = href.replace(/^https:\/\//, "");
-  else link.append(card.range.extractContents());
-  card.range.insertNode(link);
-}
-
-const webLink = (value: string) => {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  const url = URL.parse(
-    /^[a-z]+:/i.test(trimmed) ? trimmed : `https://${trimmed}`,
-  );
-  if (!url || !/^https?:$/.test(url.protocol)) return null;
-  url.protocol = "https:";
-  return url.hostname.includes(".") ? url.href : null;
-};
-
-function DocCard({
-  card,
-  onMath,
-  onDone,
-}: {
-  card: Card;
-  onMath: (tex: string) => void;
-  onDone: (value: string) => void;
-}) {
-  const { t } = usePreferences();
-  const host = useRef<HTMLDivElement>(null);
-  const math = card.kind === "math";
-  const [value, setValue] = useState(
-    math
-      ? (card.node.dataset.tex ?? "")
-      : (card.node?.getAttribute("href") ?? ""),
-  );
-  const link = math ? value : webLink(value);
-  const finish = (next: string) => onDone(next);
-  useLayoutEffect(() => {
-    host.current?.style.setProperty("--x", `${card.x}px`);
-    host.current?.style.setProperty("--y", `${card.y}px`);
-  }, [card.x, card.y]);
-  const leave = useRef(() => {});
-  useEffect(() => {
-    leave.current = () => finish(math ? value : "keep");
-  });
-  useEffect(() => {
-    const press = (event: PointerEvent) => {
-      if (event.target instanceof Node && !host.current?.contains(event.target))
-        leave.current();
-    };
-    window.addEventListener("pointerdown", press, true);
-    return () => window.removeEventListener("pointerdown", press, true);
-  }, []);
-  return (
-    <div
-      ref={host}
-      className="gx-doc-card"
-      role="dialog"
-      aria-label={math ? t("Formula", "Формула") : t("Link", "Ссылка")}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          leave.current();
-        }
-        if (
-          event.key === "Enter" &&
-          (!math || event.ctrlKey) &&
-          link !== null
-        ) {
-          event.preventDefault();
-          finish(link);
-        }
-      }}
-    >
-      {math ? (
-        <textarea
-          autoFocus
-          rows={3}
-          value={value}
-          spellCheck={false}
-          aria-label="LaTeX"
-          placeholder="\frac{a}{b} = \sqrt{x}"
-          onChange={(event) => {
-            setValue(event.target.value);
-            onMath(event.target.value);
-          }}
-        />
-      ) : (
-        <input
-          autoFocus
-          value={value}
-          aria-label={t("Link address", "Адрес ссылки")}
-          placeholder="https://"
-          aria-invalid={link === null}
-          onChange={(event) => setValue(event.target.value)}
-        />
-      )}
-      <footer>
-        {(math || card.node) && (
-          <Button tone="plain" onClick={() => finish("")}>
-            <Icon name="trash" />
-            {t("Remove", "Убрать")}
-          </Button>
-        )}
-        <span className="gx-grow" />
-        <Button
-          tone="primary"
-          disabled={link === null}
-          onClick={() => link !== null && finish(link)}
-        >
-          {t("Done", "Готово")}
-        </Button>
-      </footer>
     </div>
   );
 }

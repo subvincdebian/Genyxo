@@ -34,6 +34,7 @@ import type { BillingService } from "../../billing/billing.service";
 import { InvoicesModule } from "../../invoices/invoices.module";
 import type { InvoicesService } from "../../invoices/invoices.service";
 import type { NotificationsService } from "../../notifications/notifications.service";
+import { NativeAccountProfileModule } from "../../profile/native-account-profile.module";
 import { ProfileModule } from "../../profile/profile.module";
 import { AccountDataModule } from "../../account-data/account-data.module";
 import type { AccountDataService } from "../../account-data/account-data.service";
@@ -294,6 +295,7 @@ describe("native workspace operations", () => {
     interactionSettings: jest.fn(),
     revokeDevice: jest.fn(),
     updateUser: jest.fn(),
+    avatarPicture: jest.fn(),
     getUserTransactions: jest.fn(),
   };
   const profile = {
@@ -452,6 +454,29 @@ describe("native workspace operations", () => {
         avatar: "https://example.org/track.png",
       }),
     ).rejects.toThrow("invalid_request");
+    expect(users.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("shows the picture of the caller and saves only a valid name", async () => {
+    users.avatarPicture.mockResolvedValue({
+      type: "image/png",
+      body: Buffer.from("png"),
+    });
+    await expect(operations.run(41, "account-avatar", {})).resolves.toEqual({
+      mimeType: "image/png",
+      data: "cG5n",
+    });
+    expect(users.avatarPicture).toHaveBeenCalledWith(41);
+    await operations.run(41, "name-save", { name: " Ada " });
+    expect(users.updateUser).toHaveBeenCalledWith(41, { name: "Ada" });
+    users.updateUser.mockClear();
+    for (const input of [{}, { name: "a" }, { name: "   " }])
+      await expect(operations.run(41, "name-save", input)).rejects.toThrow(
+        "invalid_request",
+      );
+    await expect(
+      operations.run(41, "name-save", { name: "Ada", role: "ADMIN" }),
+    ).rejects.toThrow("unexpected_field");
     expect(users.updateUser).not.toHaveBeenCalled();
   });
 
@@ -804,6 +829,30 @@ describe("native workspace operations", () => {
       reply,
     );
     expect(chat.streamMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("native account profile", () => {
+  const key = () => randomBytes(32).toString("base64url");
+  const env = (extra: Record<string, string>) => ({
+    GENYXO_REAL_NATIVE_ACCOUNT: "1",
+    GENYXO_REAL_NATIVE_ACCOUNT_INGRESS: "verified-canonical-site-bff",
+    FRONTEND_URL: origin,
+    JWT_SECRET: key(),
+    GENYXO_NATIVE_BFF_KEY: key(),
+    GENYXO_REAL_NATIVE_ACCOUNT_CSRF_KEY_BASE64URL: key(),
+    NODE_ENV: "production",
+    REDIS_URL: "rediss://redis.invalid",
+    ...extra,
+  });
+
+  it("is served with the workspace and needs no separate setting", () => {
+    const served = (extra: Record<string, string>) =>
+      NativeAccountProfileModule.forAccount({ module: class {} }, env(extra))
+        .controllers?.length ?? 0;
+    expect(served({})).toBe(0);
+    expect(served({ GENYXO_NATIVE_WORKSPACE: "1" })).toBe(1);
+    expect(served({ GENYXO_NATIVE_PROFILE_USAGE: "1" })).toBe(1);
   });
 });
 

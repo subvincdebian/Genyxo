@@ -49,7 +49,7 @@ $$
 - [ ] Висновок`;
 
 async function plus(page) {
-  const library = page.locator(".gx-nav-with");
+  const library = page.locator(".gx-nav-with", { hasText: "Библиотека" });
   const add = library.locator(".gx-nav-plus");
   assert.equal(
     await add.evaluate((node) => getComputedStyle(node).opacity),
@@ -58,7 +58,9 @@ async function plus(page) {
   await library.hover();
   await page.waitForFunction(
     () =>
-      getComputedStyle(document.querySelector(".gx-nav-plus")).opacity === "1",
+      getComputedStyle(
+        document.querySelector('.gx-nav-plus[aria-label="Создать файл"]'),
+      ).opacity === "1",
   );
   await add.click();
   await page.getByRole("menuitem", { name: /Документ/ }).waitFor();
@@ -287,8 +289,8 @@ async function created(page) {
 
 async function offline(page) {
   await page.evaluate(() => (window.qa.refuseSave = true));
-  await page.locator(".gx-nav-with").hover();
-  await page.locator(".gx-nav-plus").click();
+  await page.locator(".gx-nav-with", { hasText: "Библиотека" }).hover();
+  await button(page, "Создать файл").click();
   await page.getByRole("menuitem", { name: /Документ/ }).click();
   const paper = page.locator(".gx-paper:visible");
   await paper.click();

@@ -322,8 +322,7 @@ small {
 .gx-icon-button[aria-pressed="true"],
 .gx-icon-button[aria-expanded="true"],
 .gx-picker[aria-expanded="true"],
-.gx-title[aria-expanded="true"],
-.gx-account[aria-expanded="true"] {
+.gx-title[aria-expanded="true"] {
   background: var(--press);
 }
 .gx-copy .gx-icon {
@@ -1159,10 +1158,18 @@ select option {
   min-width: 0;
   min-height: 0;
 }
+.gx-stage {
+  --side-least: 20rem;
+  --side-rest: 40%;
+}
+.gx-stage:has(> .gx-side section:not([hidden]) > .gx-artifact) {
+  --side-least: min(29rem, 100% - 18rem);
+  --side-rest: 52%;
+}
 .gx-stage[data-side="panel"] {
   grid-template-columns: minmax(0, 1fr) clamp(
-      20rem,
-      var(--side-width, 40%),
+      var(--side-least),
+      var(--side-width, var(--side-rest)),
       calc(100% - 22rem)
     );
 }
@@ -1284,7 +1291,7 @@ select option {
 }
 .gx-stage[data-side="panel"] > .gx-update {
   right: calc(
-    clamp(20rem, var(--side-width, 40%), calc(100% - 22rem)) + 0.6rem
+    clamp(var(--side-least), var(--side-width, var(--side-rest)), calc(100% - 22rem)) + 0.6rem
   );
 }
 .gx-stage[data-side="split"] > .gx-update {
@@ -1316,7 +1323,7 @@ select option {
   position: absolute;
   top: 0;
   right: calc(
-    clamp(20rem, var(--side-width, 40%), calc(100% - 22rem)) - 0.25rem
+    clamp(var(--side-least), var(--side-width, var(--side-rest)), calc(100% - 22rem)) - 0.25rem
   );
   bottom: 0;
   z-index: 4;
@@ -1364,7 +1371,7 @@ select option {
   }
   .gx-stage[data-side="panel"][data-at="left"] {
     grid-template-columns:
-      clamp(20rem, var(--side-width, 40%), calc(100% - 22rem))
+      clamp(var(--side-least), var(--side-width, var(--side-rest)), calc(100% - 22rem))
       minmax(0, 1fr);
   }
   .gx-stage:is([data-at="top"], [data-at="bottom"]) {
@@ -1386,7 +1393,7 @@ select option {
   .gx-stage[data-at="left"] > .gx-side-resizer {
     right: auto;
     left: calc(
-      clamp(20rem, var(--side-width, 40%), calc(100% - 22rem)) - 0.25rem
+      clamp(var(--side-least), var(--side-width, var(--side-rest)), calc(100% - 22rem)) - 0.25rem
     );
   }
   .gx-stage:is([data-at="top"], [data-at="bottom"]) > .gx-side-resizer {
@@ -1934,45 +1941,124 @@ select option {
   animation: none;
 }
 .gx-sidebar > footer {
-  padding: 0.5rem 0.6rem 0.6rem;
+  --card: color-mix(in srgb, var(--float) 72%, var(--side));
+
+  position: relative;
+  padding: 0.35rem 0.5rem 0.5rem;
+}
+.gx-sidebar > footer::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 1.75rem;
+  background: linear-gradient(to top, var(--side), transparent);
+  content: "";
+  pointer-events: none;
 }
 .gx-account {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
   width: 100%;
-  min-height: 2.4rem;
-  padding: 0.3rem 0.55rem;
-  border-radius: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.7rem 0.5rem 0.65rem;
+  border-radius: 0.9rem;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-account:active {
+  transform: scale(0.985);
+}
+.gx-account[aria-expanded="true"] {
+  background: var(--float);
 }
 .gx-avatar {
   display: grid;
   flex: none;
   place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   background: var(--press);
-  font-size: 0.75rem;
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--accent);
+  font-size: 0.8125rem;
   font-weight: 600;
-  overflow: hidden;
 }
 .gx-avatar img {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
 }
-.gx-account-name {
+.gx-account-text {
+  display: grid;
   flex: 1;
+  gap: 0.1rem;
   min-width: 0;
+}
+.gx-account-name {
   overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.gx-account-bone {
+  width: 7rem;
+  height: 0.8rem;
+  margin: 0.15rem 0;
+}
 .gx-credits {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  overflow: hidden;
   color: var(--muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.gx-credits .gx-icon {
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--accent);
+}
+.gx-credits[data-empty] .gx-icon {
+  color: var(--tint-orange);
+}
+.gx-account-arrow {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+  transform: rotate(180deg);
+  transition: transform 200ms var(--ease-out);
+}
+.gx-account[aria-expanded="true"] .gx-account-arrow {
+  color: var(--ink);
+  transform: none;
+}
+.gx-popover.gx-account-menu {
+  width: 15.5rem;
+}
+.gx-account-mail {
+  margin: 0 0 0.3rem;
+  padding: 0.4rem 0.6rem 0.55rem;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gx-scroll {
@@ -3550,6 +3636,12 @@ pre {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .gx-account:hover {
+    background: var(--float);
+  }
+  .gx-account:hover .gx-account-arrow {
+    color: var(--ink);
+  }
   .gx-button.is-quiet:hover:not(:disabled),
   .gx-select:hover {
     background: var(--line-strong);
@@ -3575,7 +3667,6 @@ pre {
   .gx-picker:hover:not(:disabled),
   .gx-mode:hover,
   .gx-title:is(button):hover,
-  .gx-account:hover,
   .gx-item:hover:not([aria-selected]),
   .gx-list-main:hover,
   .gx-tree button:hover,

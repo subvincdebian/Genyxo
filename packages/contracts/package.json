@@ -21,7 +21,9 @@
     "./openapi": {
       "types": "./dist/openapi.d.ts",
       "default": "./dist/openapi.js"
-    }
+    },
+    "./sheet-core": "./src/sheet-core.ts",
+    "./slides-core": "./src/slides-core.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

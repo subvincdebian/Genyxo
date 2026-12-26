@@ -322,6 +322,8 @@
   },
   "fileCard": {
     "doc": "Document",
+    "slides": "Presentation",
+    "sheet": "Spreadsheet",
     "partial": "Not finished",
     "download": "Download"
   },

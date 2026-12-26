@@ -3,7 +3,6 @@ import { normalizeDisplayName } from "../../native-workspace/account-data";
 import { api } from "../api";
 import { useWorkspace } from "../app-context";
 import { forgetAvatar, useAvatar } from "../avatar";
-import { openExternal } from "../Markdown";
 import { usePreferences } from "../preferences-context";
 import { Button, Dialog, IconButton, useFeedback } from "../ui";
 import { Section, Setting, Slider } from "./parts";
@@ -21,23 +20,9 @@ function AccountName() {
     if (!next) return;
     setSaving(true);
     try {
-      const access = await api.nameState();
-      if (access?.state !== "editable") {
-        openExternal("https://genyxo.com/profile");
-        return;
-      }
-      const result = await api.saveName(next, access.data.expectedName);
-      if (result?.state === "confirmed") {
-        await refreshProfile();
-        setValue(null);
-      } else
-        notify(
-          t(
-            "The name was not saved. Try again.",
-            "Имя не сохранилось. Повторите.",
-          ),
-          { tone: "error" },
-        );
+      await api.saveName(next);
+      await refreshProfile().catch(() => {});
+      setValue(null);
     } catch (error) {
       notify(explain(error), { tone: "error" });
     } finally {
@@ -285,12 +270,38 @@ function Photo() {
 
 export function Account() {
   const { t, explain } = usePreferences();
-  const { profile, signOut, openSettings } = useWorkspace();
+  const { profile, profileFailed, refreshProfile, signOut, openSettings } =
+    useWorkspace();
+  const [loading, setLoading] = useState(false);
   const { notify } = useFeedback();
   const [leaving, setLeaving] = useState(false);
   return (
     <>
       <Section>
+        {profileFailed && (
+          <Setting
+            id="profile-failed"
+            label={t("Profile did not load", "Профиль не загрузился")}
+            note={t(
+              "Genyxo tries again by itself every 30 seconds.",
+              "Genyxo сам повторяет попытку каждые 30 секунд.",
+            )}
+          >
+            <Button
+              busy={loading}
+              onClick={() => {
+                setLoading(true);
+                void refreshProfile()
+                  .catch((error: unknown) =>
+                    notify(explain(error), { tone: "error" }),
+                  )
+                  .finally(() => setLoading(false));
+              }}
+            >
+              {t("Try again", "Повторить")}
+            </Button>
+          </Setting>
+        )}
         <Photo />
         <AccountName />
         <Setting id="email" label={t("Email", "Почта")}>

@@ -133,6 +133,7 @@ type Workspace = Readonly<{
   setModel: (id: string) => void;
   setDefaultModel: (id: string | null) => void;
   profile: AccountProfile | null;
+  profileFailed: boolean;
   refreshProfile: () => Promise<void>;
   credits: number | null;
   settings: SettingsTab | null;
@@ -185,6 +186,7 @@ export function WorkspaceProvider({
     () => localStorage.getItem(modelKey) ?? "auto",
   );
   const [profile, setProfile] = useState<AccountProfile | null>(null);
+  const [profileFailed, setProfileFailed] = useState(false);
   const [credits, setCredits] = useState<number | null>(null);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const [settingsSpot, setSettingsSpot] = useState<SettingsSpot | null>(null);
@@ -362,8 +364,25 @@ export function WorkspaceProvider({
   }, [changeProject, conversations, projects, t]);
 
   const refreshProfile = useCallback(async () => {
-    setProfile(await api.profile());
+    try {
+      const next = await api.profile();
+      if (next) setProfile(next);
+      setProfileFailed(!next);
+    } catch (error) {
+      setProfileFailed(true);
+      throw error;
+    }
   }, []);
+  useEffect(() => {
+    if (!profileFailed) return;
+    const again = () => void refreshProfile().catch(() => {});
+    const timer = setInterval(again, 30_000);
+    window.addEventListener("online", again);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", again);
+    };
+  }, [profileFailed, refreshProfile]);
 
   useEffect(() => {
     const titleTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -679,6 +698,7 @@ export function WorkspaceProvider({
       setModel,
       setDefaultModel,
       profile,
+      profileFailed,
       refreshProfile,
       credits,
       settings,
@@ -706,6 +726,7 @@ export function WorkspaceProvider({
       prepareChat,
       openConversation,
       profile,
+      profileFailed,
       projects,
       projectsFailed,
       refreshConversations,

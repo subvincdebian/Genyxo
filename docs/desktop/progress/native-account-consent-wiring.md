@@ -40,6 +40,8 @@ To disable optional personal history, disable its dedicated deployment gate and 
 
 ## Native Profile and Usage reads
 
+A deployment with `GENYXO_NATIVE_WORKSPACE=1` serves these routes without `GENYXO_NATIVE_PROFILE_USAGE`: the workspace grant already covers both reads. The separate flag still decides whether the narrower Profile and Usage choices are offered. The workspace changes the name through its own `name-save` operation, and `account-avatar` also returns a Google or Facebook picture, loaded by the server only from those hosts.
+
 The native Account deployment additionally requires `GENYXO_NATIVE_PROFILE_USAGE=1` to offer Profile or Usage consent or serve these routes. An existing native token remains at its original scope; the user must approve the separately labelled choice on a new browser sign-in. Login-only, history-only, profile-only, profile and usage, and combinations with personal history remain distinct. Each form is bound to the offered attempt and the same browser Account session. Denying or signing in alone grants no new read and never permits changes, spending, or model calls.
 
 | Exact GET                                | Data and authority                                                                                                                                                                                                                                                                                                                |

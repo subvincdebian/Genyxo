@@ -292,7 +292,7 @@ try {
   await filters.getByText("Добавлено 1 из 2.").waitFor();
   assert.equal(await filters.locator(".gx-context .gx-chips li").count(), 5);
   await shot(filters, "project-new");
-  await button(filters, "Создать проект").click();
+  await button(filters.locator("dialog"), "Создать проект").click();
   await filters.getByRole("heading", { level: 1, name: "Запуск" }).waitFor();
   await filters
     .locator(".gx-context .gx-chips li", { hasText: "план.md" })
@@ -455,6 +455,31 @@ try {
   ]);
 
   await button(shell, "Новая задача").click();
+  await shot(shell, "task-create");
+  await shell.getByRole("menuitem", { name: "Начать с шаблона" }).click();
+  await shell.getByRole("heading", { name: "Шаблоны" }).waitFor();
+  await shell.waitForFunction(() =>
+    document.activeElement?.matches(".gx-card-main"),
+  );
+  await shell.locator(".gx-nav-with", { hasText: "Проекты" }).hover();
+  await button(shell, "Создать проект").click();
+  await shell.getByRole("heading", { level: 1, name: "Проекты" }).waitFor();
+  await shell.locator("dialog").getByLabel("Название").waitFor();
+  await shell.keyboard.press("Escape");
+  await shell.locator("dialog").waitFor({ state: "detached" });
+  const tasks = shell.locator(".gx-nav-with", { hasText: "По расписанию" });
+  await tasks.hover();
+  await button(shell, "Создать задачу").click();
+  await shot(shell, "task-plus");
+  await shell.getByRole("menuitem", { name: "Создать с Genyxo" }).click();
+  await shell.waitForFunction(() =>
+    [...document.querySelectorAll("textarea")].some((area) =>
+      area.value.startsWith("Создай задачу по расписанию"),
+    ),
+  );
+  await tasks.hover();
+  await button(shell, "Создать задачу").click();
+  await shell.getByRole("menuitem", { name: "Настроить вручную" }).click();
   await shell.getByLabel("Что сделать").fill("Собери новости\nкоротко");
   await button(shell, "Дополнительно").click();
   await shell.getByRole("switch", { name: /Новый чат/ }).click();
