@@ -102,6 +102,7 @@ export function Talk({
   const scroller = useRef<HTMLDivElement>(null);
   const changedAt = useRef(-Infinity);
   const pinned = useRef(true);
+  const lastTop = useRef(0);
   const code = place === "code";
   const side = place === "side";
   const folder = project?.trusted ? project.id : null;
@@ -162,7 +163,7 @@ export function Talk({
       changedAt.current = -Infinity;
     };
     const observer = new ResizeObserver(() => {
-      if (pinned.current && performance.now() - changedAt.current < 4_000)
+      if (pinned.current && performance.now() - changedAt.current < 15_000)
         element.scrollTop = element.scrollHeight;
     });
     observer.observe(column);
@@ -454,7 +455,10 @@ export function Talk({
             const element = event.currentTarget;
             const distance =
               element.scrollHeight - element.scrollTop - element.clientHeight;
-            pinned.current = distance < 60;
+            pinned.current =
+              distance < 60 ||
+              (pinned.current && element.scrollTop >= lastTop.current);
+            lastTop.current = element.scrollTop;
             setAway(distance > 240);
           }}
         >

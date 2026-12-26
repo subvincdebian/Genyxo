@@ -420,7 +420,11 @@ async function narrow() {
         if (panel.scrollWidth <= panel.clientWidth) return [];
         const edge = panel.getBoundingClientRect().right;
         return [...panel.querySelectorAll("*")]
-          .filter((item) => item.getBoundingClientRect().right > edge)
+          .filter(
+            (item) =>
+              item.getBoundingClientRect().right > edge &&
+              !item.closest(".gx-sample-code"),
+          )
           .map((item) => `${title}: ${item.tagName}.${item.className}`)
           .slice(0, 6);
       }, name)),

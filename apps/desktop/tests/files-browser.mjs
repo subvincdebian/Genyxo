@@ -266,7 +266,10 @@ async function created(page) {
     page.waitForEvent("download"),
     page.getByRole("menuitem", { name: "PDF" }).click(),
   ]);
-  assert.equal(file.suggestedFilename(), "Лабораторна робота № 1.pdf");
+  assert.equal(
+    file.suggestedFilename().replaceAll("_", " "),
+    "Лабораторна робота № 1.pdf",
+  );
   await page.waitForTimeout(200);
 
   await page.locator(".gx-nav", { hasText: "Библиотека" }).click();

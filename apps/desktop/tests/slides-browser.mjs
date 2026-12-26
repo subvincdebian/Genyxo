@@ -57,12 +57,15 @@ async function write(page) {
   await page.keyboard.press("Control+y");
   await saved(page, "**Открыться в мае**");
   await add(page, "Картинка и подпись");
+  page.shooting = true;
+  const picture = await page.screenshot({
+    clip: { x: 0, y: 0, width: 260, height: 180 },
+  });
+  page.shooting = false;
   await page.locator('.gx-deck input[type="file"]').setInputFiles({
     name: "Зал.png",
     mimeType: "image/png",
-    buffer: await page.screenshot({
-      clip: { x: 0, y: 0, width: 260, height: 180 },
-    }),
+    buffer: picture,
   });
   await saved(page, "![Зал](");
   await page.locator('.gx-deck-stage img[data-state="ready"]').waitFor();
