@@ -54,7 +54,7 @@
     "@nestjs/core": "^11.0.1",
     "@nestjs/jwt": "^11.0.1",
     "@nestjs/passport": "^11.0.5",
-    "@nestjs/platform-fastify": "^11.2.7",
+    "@nestjs/platform-fastify": "^12.7.3",
     "@nestjs/platform-socket.io": "^11.1.13",
     "@nestjs/swagger": "^11.4.7",
     "@nestjs/throttler": "^6.5.0",
