@@ -66,6 +66,23 @@ const dot = (x: number, y: number, name = "", r = 0.9) => (
 const frame = <rect x="3" y="4.5" width="14" height="11" rx="2" />;
 
 const own = {
+  heading: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4.500 6.500v-2h11v2M10 4.500v11M8 15.500h4"
+    />
+  ),
+  layout: (
+    <>
+      <rect x="3" y="4" width="14" height="12" rx="2" />
+      <path className="gi-draw" pathLength={1} d="M3 8.500h14M10 8.500V16" />
+    </>
+  ),
+  slide: <rect x="3" y="5" width="14" height="10" rx="2" />,
+  sum: (
+    <path className="gi-draw" pathLength={1} d="M14.500 6V4h-9l5 6-5 6h9v-2" />
+  ),
   agent: (
     <>
       <path className="gi-bounce" d="M10 2.8V6" />
@@ -296,6 +313,12 @@ const own = {
       className="gi-nudge-back"
       d="M7.500 4.500 4 8l3.500 3.500M4 8h7.500a4 4 0 0 1 0 8H8"
     />
+  ),
+  leave: (
+    <>
+      <path d="M8.500 3.500h-3a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+      <path className="gi-nudge" d="M8 10h8.500M13 6.500l3.500 3.500-3.500 3.500" />
+    </>
   ),
   down: <path className="gx-dip" d="m6 8 4 4 4-4" />,
   chat: (

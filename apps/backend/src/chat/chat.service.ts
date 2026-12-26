@@ -169,7 +169,8 @@ import type { ArtifactKind } from "./artifacts/artifact-kinds";
 import {
   artifactFence,
   artifactPrompt,
-  wantsFile,
+  salvageFile,
+  wantedKind,
 } from "./artifacts/artifact-prompt";
 import { ArtifactStream } from "./artifacts/artifact-stream";
 import { ArtifactsService } from "./artifacts/artifacts.service";
@@ -3171,19 +3172,21 @@ export class ChatService {
       }
 
       await documents?.end();
+      const salvageKind = turnOptions.artifactKind ?? wantedKind(text);
+      const salvaged = salvageKind ? salvageFile(salvageKind, fullReply) : "";
       if (
         documents &&
         !savedFiles &&
         !documents.started &&
         !abortController.signal.aborted &&
-        wantsFile(text) &&
-        fullReply.length > 900
+        salvageKind &&
+        salvaged
       ) {
         const card = await this.artifacts!.fromAgent(
           userId,
           conversation.id,
-          { action: "create", kind: "doc", title: "" },
-          fullReply.replace(/```genyxo-[a-z-]+\n[\s\S]*?(?:\n```|$)/g, ""),
+          { action: "create", kind: salvageKind, title: "" },
+          salvaged,
           true,
         ).catch(() => null);
         if (card) {

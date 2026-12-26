@@ -10,6 +10,7 @@ import { codeTaskOf } from "./chat-actions";
 import { codeApi } from "./code-api";
 import { openedProject } from "./code-project";
 import type { Conversation, LibraryItem, Plugin, Task } from "./contracts";
+import { useTimeAgo } from "./Moment";
 import { usePreferences } from "./preferences-context";
 import {
   findSections,
@@ -75,7 +76,8 @@ export function Palette({
   onFile: (path: string) => void;
   run: AppCommands["run"];
 }) {
-  const { t, explain, locale } = usePreferences();
+  const { t, explain } = usePreferences();
+  const ago = useTimeAgo();
   const {
     chats: store,
     conversations,
@@ -303,10 +305,7 @@ export function Palette({
       meta:
         (item.projectId && projectNames.get(item.projectId)) ||
         (item.lastActivityAt
-          ? new Date(item.lastActivityAt).toLocaleDateString(locale, {
-              day: "numeric",
-              month: "short",
-            })
+          ? ago(item.lastActivityAt)
           : undefined),
       run: () =>
         code

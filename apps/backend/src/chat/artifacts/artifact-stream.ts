@@ -166,6 +166,6 @@ export function applyPatch(content: string, patch: string): string | null {
 
 export function unwrap(content: string): string {
   const text = content.trim();
-  const fence = /^```(?:markdown|md)?\n([\s\S]*)\n```$/.exec(text);
+  const fence = /^```(?:markdown|md|csv|tsv|text)?\n([\s\S]*)\n```$/.exec(text);
   return (fence?.[1] ?? text).trim();
 }

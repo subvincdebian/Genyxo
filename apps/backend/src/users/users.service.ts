@@ -1,4 +1,4 @@
-import { avatarReference, decodeAvatar } from "./avatar";
+import { avatarReference, decodeAvatar, remoteAvatar } from "./avatar";
 import {
   Injectable,
   NotFoundException,
@@ -522,6 +522,14 @@ export class UsersService {
       select: ["id", "avatar"],
     });
     return decodeAvatar(user?.avatar);
+  }
+
+  async avatarPicture(id: number) {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      select: ["id", "avatar"],
+    });
+    return decodeAvatar(user?.avatar) ?? (await remoteAvatar(user?.avatar));
   }
 
   async findAuthUserById(

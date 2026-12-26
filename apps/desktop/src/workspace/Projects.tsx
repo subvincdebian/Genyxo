@@ -7,6 +7,7 @@ import { saveProject } from "./code-project";
 import type { Project } from "./contracts";
 import { linkFolder, useLinkedFolder } from "./local-marks";
 import { openExternal } from "./Markdown";
+import { Moment, useTimeAgo } from "./Moment";
 import { usePreferences } from "./preferences-context";
 import {
   AddContext,
@@ -40,21 +41,6 @@ import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
 const site = (id: number) => `https://genyxo.com/projects?id=${id}`;
-
-function useDate() {
-  const { locale } = usePreferences();
-  return (value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleDateString(locale, {
-      day: "numeric",
-      month: "short",
-      ...(date.getFullYear() === new Date().getFullYear()
-        ? {}
-        : { year: "numeric" }),
-    });
-  };
-}
 
 export function useProjectMenu() {
   const { t } = usePreferences();
@@ -456,7 +442,7 @@ export function ProjectsView() {
   const pinned = shown.filter((project) => project.pinned);
   const others = shown.filter((project) => !project.pinned);
   useSignal("project", () => setEditing("new"));
-  const date = useDate();
+  const ago = useTimeAgo();
   const menu = useProjectMenu();
   const cards = (items: readonly Project[]) => (
     <ul className="gx-cards">
@@ -465,7 +451,7 @@ export function ProjectsView() {
           key={project.id}
           glyph={<ProjectGlyph icon={project.icon} color={project.color} />}
           title={project.name}
-          note={date(sort === "created" ? project.createdAt : project.updatedAt)}
+          note={ago(sort === "created" ? project.createdAt : project.updatedAt)}
           hint={project.instructions || undefined}
           unread={project.unread}
           pinned={project.pinned}
@@ -584,7 +570,6 @@ export function ProjectView({ id }: { id: number }) {
   } = useWorkspace();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const date = useDate();
   const menu = useProjectMenu();
   const apply = useApplyContext();
   const folderId = useLinkedFolder(id);
@@ -790,7 +775,7 @@ export function ProjectView({ id }: { id: number }) {
                   <span>
                     <strong>{chat.title}</strong>
                   </span>
-                  <time>{date(chat.lastActivityAt)}</time>
+                  <Moment at={chat.lastActivityAt} />
                 </button>
               </li>
             ))}

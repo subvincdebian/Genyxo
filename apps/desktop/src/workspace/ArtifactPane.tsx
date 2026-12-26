@@ -14,6 +14,8 @@ import {
   type ArtifactVersion,
 } from "./artifact-types";
 import { DocEditor, type DocHandle } from "./DocEditor";
+import { SheetEditor } from "./SheetEditor";
+import { SlidesEditor } from "./SlidesEditor";
 import { downloadArtifact } from "./download-item";
 import { usePreferences } from "./preferences-context";
 import { signal } from "./signals";
@@ -29,6 +31,12 @@ import {
   useFeedback,
 } from "./ui";
 import { useRemote } from "./use-remote";
+
+const editors = {
+  doc: DocEditor,
+  slides: SlidesEditor,
+  sheet: SheetEditor,
+} as const;
 
 type Preview = Readonly<{
   version: ArtifactVersion;
@@ -139,10 +147,14 @@ export function ArtifactPane({
     );
 
   const look = kinds[file.kind];
+  const Editor = editors[file.kind];
   const formats: Readonly<Record<ArtifactFormat, string>> = {
     pdf: "PDF",
     docx: "Word",
     md: "Markdown",
+    pptx: "PowerPoint",
+    xlsx: "Excel",
+    csv: "CSV",
   };
   const save = async (format: ArtifactFormat) => {
     setBusy(true);
@@ -150,7 +162,7 @@ export function ArtifactPane({
       await artifacts.flush(fileKey);
       const id = artifacts.get(fileKey)?.id;
       if (!id) {
-        notify(t("Write something first.", "Сначала добавьте текст."), {
+        notify(t("The file is still empty.", "Файл пока пустой."), {
           tone: "error",
         });
         return;
@@ -359,7 +371,7 @@ export function ArtifactPane({
           )}
         </div>
       )}
-      <DocEditor
+      <Editor
         key={preview ? `v${preview.version.revision}` : "now"}
         ref={editor}
         content={preview?.content ?? file.content}

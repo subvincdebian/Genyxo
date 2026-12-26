@@ -91,9 +91,15 @@ export function spentTime(milliseconds: number, lang: string): string {
     : `${minutes} ${minute}`;
 }
 
-const steps: Readonly<
+type Forms = Readonly<
   Record<string, Partial<Record<Intl.LDMLPluralRule, string>>>
-> = {
+>;
+const wordFor = (forms: Forms, count: number, lang: string) => {
+  const known = forms[lang] ? lang : "en";
+  const form = new Intl.PluralRules(known).select(count);
+  return forms[known][form] ?? forms[known].other;
+};
+const steps: Forms = {
   en: { one: "step", other: "steps" },
   ru: { one: "шаг", few: "шага", many: "шагов" },
   uk: { one: "крок", few: "кроки", many: "кроків" },
@@ -101,8 +107,15 @@ const steps: Readonly<
   de: { one: "Schritt", other: "Schritte" },
   fr: { one: "étape", other: "étapes" },
 };
-export const stepCount = (count: number, lang: string) => {
-  const known = steps[lang] ? lang : "en";
-  const form = new Intl.PluralRules(known).select(count);
-  return `${count} ${steps[known][form] ?? steps[known].other}`;
+const credits: Forms = {
+  en: { one: "credit", other: "credits" },
+  ru: { one: "кредит", few: "кредита", many: "кредитов" },
+  uk: { one: "кредит", few: "кредити", many: "кредитів" },
+  es: { one: "crédito", other: "créditos" },
+  de: { one: "Credit", other: "Credits" },
+  fr: { one: "crédit", other: "crédits" },
 };
+export const stepCount = (count: number, lang: string) =>
+  `${count} ${wordFor(steps, count, lang)}`;
+export const creditWord = (count: number, lang: string) =>
+  wordFor(credits, count, lang);

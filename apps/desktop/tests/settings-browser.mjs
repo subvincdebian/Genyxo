@@ -141,6 +141,11 @@ async function account(page) {
   await shot(page, "photo");
   await button(page, "Сохранить").last().click();
   await page.locator(".gx-face img").waitFor();
+  await button(page, "Изменить имя").click();
+  await page.getByLabel("Имя", { exact: true }).fill("Ada Lovelace");
+  await button(page, "Сохранить").click();
+  await page.locator(".gx-account-name", { hasText: "Ada Lovelace" }).waitFor();
+  assert.deepEqual(await saved(page, "name-save"), { name: "Ada Lovelace" });
   assert.match((await saved(page, "avatar-save")).avatar, /^data:image\/jpeg/);
   await tab(page, "Безопасность").click();
   await button(page, "Показать ещё").click();
@@ -211,7 +216,10 @@ async function data(page) {
   await shot(page, "files");
   await page.getByText("parser.ts").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Удалить" }).click();
-  await page.locator(".is-small").getByRole("button", { name: "Удалить" }).click();
+  await page
+    .locator(".is-small")
+    .getByRole("button", { name: "Удалить" })
+    .click();
   await page.waitForFunction(() => window.qa.files.length === 2);
   await back(page, "Данные");
   await enter(page, "Оценки");
@@ -251,10 +259,18 @@ async function work(page) {
   await panel(page, "Добавить").click();
   const site = page.getByRole("textbox", { name: "Адрес сайта" });
   await site.fill("не сайт");
-  await page.locator(".is-small").getByRole("button", { name: "Закрыть" }).last().click();
+  await page
+    .locator(".is-small")
+    .getByRole("button", { name: "Закрыть" })
+    .last()
+    .click();
   await page.getByRole("alert").waitFor();
   await site.fill("https://www.wikipedia.org/wiki");
-  await page.locator(".is-small").getByRole("button", { name: "Закрыть" }).last().click();
+  await page
+    .locator(".is-small")
+    .getByRole("button", { name: "Закрыть" })
+    .last()
+    .click();
   await page.waitForFunction(() =>
     window.qa.preferences.sites.list.some(
       ({ host, allow }) => host === "wikipedia.org" && !allow,
@@ -308,7 +324,11 @@ async function work(page) {
   await page.getByLabel("Светлая с", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Моя", exact: true }).waitFor();
   await shot(page, "own-themes");
-  await page.locator(".is-settings").getByRole("button", { name: /^Закрыть/ }).first().click();
+  await page
+    .locator(".is-settings")
+    .getByRole("button", { name: /^Закрыть/ })
+    .first()
+    .click();
   await page.locator(".is-settings").waitFor({ state: "detached" });
 }
 
@@ -317,6 +337,51 @@ async function wide() {
   page.shots = "dark-";
   for (const part of [look, find, keys, sound, account, data, work])
     await part(page);
+}
+async function card(scheme) {
+  const page = await open(scheme);
+  page.shots = `${scheme}-`;
+  const trigger = button(page, "Аккаунт и настройки");
+  await trigger.locator("strong", { hasText: "QA Tester" }).waitFor();
+  assert.match(
+    await trigger.locator(".gx-credits").innerText(),
+    /^[\d\s]+ кредит(а|ов)?$/u,
+  );
+  const inset = await trigger.evaluate((element) => {
+    const own = element.getBoundingClientRect();
+    const all = element.closest(".gx-sidebar").getBoundingClientRect();
+    return [own.left - all.left, all.right - own.right].map(Math.round);
+  });
+  assert.equal(inset[0], inset[1]);
+  assert.ok(inset[0] <= 10);
+  await shot(page, "card");
+  await trigger.click();
+  await shot(page, "card-menu");
+  await page.getByRole("menuitem", { name: "Выйти" }).click();
+  await page.getByRole("heading", { name: "Выйти из аккаунта?" }).waitFor();
+  await shot(page, "card-leave");
+  await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "detached" });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Баланс и покупки" }).click();
+  await page
+    .getByRole("heading", { level: 1, name: "Баланс и покупки" })
+    .waitFor();
+}
+async function unknown() {
+  const page = await open("dark", undefined, { noProfile: true });
+  const name = page.locator(".gx-account-name");
+  assert.equal(await name.innerText(), "Профиль не загрузился");
+  await start(page);
+  await tab(page, "Профиль").click();
+  await page.getByText("Genyxo сам повторяет попытку").waitFor();
+  await shot(page, "profile-failed");
+  await page.evaluate(() => (window.qa.noProfile = false));
+  await button(page, "Повторить").click();
+  await page.getByText("Genyxo сам повторяет попытку").waitFor({
+    state: "detached",
+  });
+  assert.equal(await name.innerText(), "QA Tester");
 }
 const wideParts = [];
 async function narrow() {
@@ -354,9 +419,15 @@ async function narrow() {
     );
   }
 }
-const failed = (await Promise.allSettled([wide(), narrow()])).flatMap(
-  (result) => (result.status === "rejected" ? [result.reason] : []),
-);
+const failed = (
+  await Promise.allSettled([
+    wide(),
+    narrow(),
+    unknown(),
+    card("dark"),
+    card("light"),
+  ])
+).flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
 for (const error of failed) console.error(error.message ?? error);
 assert.deepEqual(wideParts, []);
 assert.equal(failed.length, 0);

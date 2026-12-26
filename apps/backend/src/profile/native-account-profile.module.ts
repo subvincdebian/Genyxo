@@ -19,7 +19,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { DataSource } from "typeorm";
 import { nativeSiteBffRequest } from "../auth/native-desktop/native-http.module";
-import { nativeProfileEnabled } from "../auth/native-desktop/native-profile-gate";
+import { nativeProfileServed } from "../auth/native-desktop/native-profile-gate";
 import {
   bindVerifiedNativeBffOrigin,
   readNativeAccountAppOptions,
@@ -222,7 +222,7 @@ export class NativeAccountProfileModule {
     env: NodeJS.ProcessEnv,
   ): DynamicModule {
     const options = readNativeAccountAppOptions(env);
-    if (!options || !nativeProfileEnabled(env))
+    if (!options || !nativeProfileServed(env))
       return { module: NativeAccountProfileModule };
     return {
       module: NativeAccountProfileModule,

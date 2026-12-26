@@ -116,7 +116,9 @@ The skills directory tabs keep search only, because skills.sh sets their order. 
 
 Pinned tasks, plugins, skills and projects come first in any sort order. Pins belong to the account, so the site and the desktop app show the same ones; pinned Code folders stay on that computer. The Plugins page and **Yours** in Skills show at most four recommendations, only ones that can be added now, and hide them while a search or filter is active.
 
-Files Genyxo writes (documents) appear in the library on their own and are kept as one entry per file, whatever the number of versions. On desktop they open for editing in the side panel; the site shows a card in the answer with PDF and Word downloads. The link works only for the signed-in owner, so the site offers no **Share** for them.
+Files Genyxo writes (documents, presentations, spreadsheets) appear in the library on their own and are kept as one entry per file, whatever the number of versions. On desktop they open for editing in the side panel; the site shows a card in the answer with downloads: PDF and Word, PowerPoint and PDF, Excel and CSV. The link works only for the signed-in owner, so the site offers no **Share** for them.
+
+The spreadsheet editor keeps values, formulas, formats, column widths, the frozen header and the row order in the file. A column filter only hides rows on the screen: it is not saved and does not change the download. A formula with an error shows its code in the cell and the reason in a tooltip. The presentation editor draws slides in the same boxes the server uses for PDF and PowerPoint; long text shrinks to 40%, after that the slide says there is too much text. Saved styles (three colours and the weight of headings) stay on that computer. During the show `→`, `Space` or a click go forward, `←` or a right click go back, `N` opens the notes on the same screen, `Esc` ends the show.
 
 Library items can be selected together. The bar at the bottom adds them to favorites, adds documents to a project, or deletes them after a confirmation.
 

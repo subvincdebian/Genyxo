@@ -10,7 +10,7 @@ import { ChatLibraryItem } from "../library-item.entity";
 import type { GeneratedMedia } from "../media/generated-media.entity";
 import { ChatArtifact, ChatArtifactVersion } from "./artifact.entity";
 import { artifactIdOf, titleFrom } from "./artifact-kinds";
-import { artifactPrompt, wantsFile } from "./artifact-prompt";
+import { artifactPrompt, salvageFile, wantedKind } from "./artifact-prompt";
 import {
   applyPatch,
   ArtifactStream,
@@ -175,17 +175,74 @@ describe("files made in a chat", () => {
   });
 
   it("notices a request for a file in several languages", () => {
-    for (const text of [
-      "напиши лабораторну роботу мені",
-      "сделай PDF про китов",
-      "write me a report about bees",
-      "erstelle einen Bericht",
+    for (const [text, kind] of [
+      ["напиши лабораторну роботу мені", "doc"],
+      ["сделай PDF про китов", "doc"],
+      ["write me a report about bees", "doc"],
+      ["erstelle einen Bericht", "doc"],
+      ["зроби презентацію про море", "slides"],
+      ["create slides about bees", "slides"],
+      ["сделай таблицу excel с бюджетом", "sheet"],
+      ["make a spreadsheet of my costs", "sheet"],
+      ["що таке pdf?", null],
+      ["what is powerpoint", null],
+      ["write a function", null],
+      ["привет", null],
     ])
-      expect(wantsFile(text)).toBe(true);
-    for (const text of ["що таке pdf?", "write a function", "привет"])
-      expect(wantsFile(text)).toBe(false);
+      expect([text, wantedKind(text ?? "")]).toEqual([text, kind]);
     expect(artifactPrompt([], { text: "hi", asked: null }).length).toBeLessThan(
-      900,
+      1_000,
+    );
+    const asked = artifactPrompt([], { text: "море", asked: "slides" });
+    expect(asked).toContain('kind="slides": slides');
+    expect(asked).not.toContain('kind="sheet": the');
+  });
+
+  it("saves a table or slides that a model wrote without the tag", () => {
+    expect(
+      salvageFile(
+        "sheet",
+        "Ось:\n\n| Назва | Ціна |\n|---|--:|\n| **Сік**, 1 л | 42 |\n\nГотово",
+      ),
+    ).toBe('Назва,Ціна\n"Сік, 1 л",42');
+    expect(salvageFile("sheet", "Немає таблиці")).toBe("");
+    expect(salvageFile("slides", "Ось:\n# А\n1\n## Б\n2\n## В\n3")).toBe(
+      "# А\n1\n\n---\n\n## Б\n2\n\n---\n\n## В\n3",
+    );
+    expect(salvageFile("doc", "short")).toBe("");
+  });
+
+  it("names and exports each kind of file in its own format", async () => {
+    const { service, library } = setup();
+    const sheet = await service.save(1, {
+      kind: "sheet",
+      title: "Кошторис",
+      content: "A,B\n1,=A2*2",
+    });
+    const slides = await service.save(1, {
+      kind: "slides",
+      content: "%% theme night\n\n# Море\n\nПідзаголовок",
+    });
+    expect(slides.title).toBe("Море");
+    expect(library.rows.map(({ name }) => name)).toEqual([
+      "Кошторис.xlsx",
+      "Море.pptx",
+    ]);
+    await service.rename(1, sheet.id, "Бюджет.xlsx");
+    expect((await service.get(1, sheet.id)).title).toBe("Бюджет");
+    const xlsx = await service.export(1, sheet.id, "xlsx");
+    expect(zipText(xlsx.data, "xl/worksheets/sheet1.xml")).toContain(
+      "<f>A2*2</f><v>2</v>",
+    );
+    const csv = await service.export(1, sheet.id, "csv");
+    expect(csv.name).toBe("Бюджет.csv");
+    expect(csv.data.toString()).toBe("\ufeffA,B\r\n1,2\r\n");
+    const pptx = await service.export(1, slides.id, "pptx");
+    expect(zipText(pptx.data, "ppt/slides/slide1.xml")).toContain("Море");
+    const pdf = await service.export(1, slides.id, "pdf");
+    expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
+    await expect(service.export(1, sheet.id, "docx")).rejects.toBeInstanceOf(
+      BadRequestException,
     );
   });
 

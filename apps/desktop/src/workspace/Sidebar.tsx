@@ -12,7 +12,10 @@ import {
 import { useRunning, useWorkspace, type View } from "./app-context";
 import { useArtifactKinds } from "./artifact-kinds";
 import { artifactKinds } from "./artifact-types";
+import { AccountCard } from "./AccountCard";
 import { CreateMenu } from "./CreateMenu";
+import { TaskMenu } from "./TaskMenu";
+import { signal } from "./signals";
 import { filterGroup } from "./catalog-filters";
 import { useChatActions } from "./chat-actions";
 import {
@@ -30,9 +33,7 @@ import { codeApi, type CodeProject } from "./code-api";
 import { codeStore, waitingTasks } from "./code-instance";
 import { isTask, NO_FOLDER } from "./code-store";
 import type { ChatSection, Conversation } from "./contracts";
-import { openExternal } from "./Markdown";
 import { NameDialog } from "./NameDialog";
-import { useAvatar } from "./avatar";
 import { usePreferences } from "./preferences-context";
 import { withKey } from "./shortcuts";
 import {
@@ -284,7 +285,6 @@ export function Sidebar({
   menu: ReactNode;
 }) {
   const { t } = usePreferences();
-  const avatar = useAvatar();
   const workspace = useWorkspace();
   const {
     view,
@@ -296,9 +296,6 @@ export function Sidebar({
     loadMoreConversations,
     refreshConversations,
     chats,
-    profile,
-    credits,
-    openSettings,
     projects,
     sections,
     saveSections,
@@ -641,10 +638,28 @@ export function Sidebar({
               {pages[page].label}
             </button>
           );
-          return page === "library" ? (
+          const add =
+            page === "library" ? (
+              <CreateMenu className="gx-nav-plus" onCreate={onNavigate} />
+            ) : page === "scheduled" ? (
+              <TaskMenu className="gx-nav-plus" onCreate={onNavigate} />
+            ) : page === "projects" ? (
+              <button
+                type="button"
+                className="gx-nav-plus"
+                aria-label={t("Create project", "Создать проект")}
+                onClick={() => {
+                  go({ page });
+                  signal("project");
+                }}
+              >
+                <Icon name="plus" />
+              </button>
+            ) : null;
+          return add ? (
             <div key={page} className="gx-nav-with">
               {row}
-              <CreateMenu className="gx-nav-plus" onCreate={onNavigate} />
+              {add}
             </div>
           ) : (
             row
@@ -894,57 +909,7 @@ export function Sidebar({
         <div ref={end} />
       </div>
       <footer>
-        <Menu
-          className="gx-account"
-          label={t("Account and settings", "Аккаунт и настройки")}
-          trigger={
-            <>
-              <span className="gx-avatar gx-secret" aria-hidden="true">
-                {avatar ? (
-                  <img src={avatar} alt="" />
-                ) : (
-                  (profile?.name ?? profile?.email ?? "G")
-                    .slice(0, 1)
-                    .toUpperCase()
-                )}
-              </span>
-              <span className="gx-account-name gx-secret">
-                {profile?.name ?? profile?.email ?? "Genyxo"}
-              </span>
-              {credits !== null && (
-                <span
-                  className="gx-credits gx-secret"
-                  title={t("Credits left", "Остаток кредитов")}
-                >
-                  {Math.floor(credits).toLocaleString()}
-                </span>
-              )}
-            </>
-          }
-          items={[
-            {
-              label: t("Settings", "Настройки"),
-              icon: "settings",
-              onSelect: () => openSettings("general"),
-            },
-            {
-              label: t("Usage", "Использование"),
-              icon: "info",
-              onSelect: () => openSettings("usage"),
-            },
-            {
-              label: t("Get help", "Помощь"),
-              icon: "help",
-              onSelect: () => openExternal("https://genyxo.com/support"),
-            },
-            "-",
-            {
-              label: t("Sign out", "Выйти"),
-              icon: "person",
-              onSelect: () => openSettings("account"),
-            },
-          ]}
-        />
+        <AccountCard />
       </footer>
     </nav>
   );

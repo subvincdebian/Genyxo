@@ -114,6 +114,9 @@ test("a file made by Genyxo can be downloaded from the answer", async ({ page })
     "Готово." +
       fence({ id, kind: "doc", title: "Лабораторна робота № 1" }) +
       fence({ id, kind: "doc", title: "Чернетка", whole: false }) +
+      fence({ id, kind: "slides", title: "Захист" }) +
+      fence({ id, kind: "sheet", title: "Кошторис" }) +
+      fence({ id, kind: "constructor", title: "Невідомий вид" }) +
       fence({ id: "../admin", kind: "doc", title: "Чужий файл" }),
   );
   await expect(answer.getByText("Лабораторна робота № 1")).toBeVisible();
@@ -122,6 +125,9 @@ test("a file made by Genyxo can be downloaded from the answer", async ({ page })
     `/api/chat/artifacts/doc/${id}?format=pdf`,
   );
   await expect(answer.getByRole("link", { name: "Download Word" })).toHaveCount(2);
+  await expect(answer.getByRole("link", { name: "Download PowerPoint" })).toHaveAttribute("href", `/api/chat/artifacts/slides/${id}?format=pptx`);
+  await expect(answer.getByRole("link", { name: "Download Excel" })).toHaveAttribute("href", `/api/chat/artifacts/sheet/${id}?format=xlsx`);
+  await expect(answer.getByText("Невідомий вид")).toHaveCount(0);
   await expect(answer.getByText("Not finished")).toBeVisible();
   await expect(answer.getByText("Чужий файл")).toHaveCount(0);
   await expect(answer).not.toContainText("genyxo-file");

@@ -28,5 +28,33 @@ export function useArtifactKinds(): Readonly<Record<ArtifactKind, KindLook>> {
         "О чём должен быть этот документ?",
       ),
     },
+    slides: {
+      icon: "slides",
+      tint: "orange",
+      name: t("Presentation", "Презентация"),
+      create: t("New presentation", "Новая презентация"),
+      hint: t(
+        "Slides with themes and a show. PowerPoint and PDF",
+        "Слайды с темами и показом. PowerPoint и PDF",
+      ),
+      ask: t(
+        "What should this presentation be about?",
+        "О чём должна быть эта презентация?",
+      ),
+    },
+    sheet: {
+      icon: "table",
+      tint: "green",
+      name: t("Spreadsheet", "Таблица"),
+      create: t("New spreadsheet", "Новая таблица"),
+      hint: t(
+        "Formulas, sorting and totals. Excel and CSV",
+        "Формулы, сортировка, итоги. Excel и CSV",
+      ),
+      ask: t(
+        "What should this spreadsheet count?",
+        "Что должна считать эта таблица?",
+      ),
+    },
   };
 }

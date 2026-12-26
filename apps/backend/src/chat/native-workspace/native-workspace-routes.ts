@@ -63,6 +63,7 @@ export const NATIVE_WORKSPACE_OPERATIONS = [
   "account-overview",
   "account-avatar",
   "avatar-save",
+  "name-save",
   "account-sessions",
   "session-revoke",
   "sessions-revoke",

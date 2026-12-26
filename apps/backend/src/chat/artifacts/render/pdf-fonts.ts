@@ -3,6 +3,8 @@ export type FontName =
   | "italic"
   | "bold"
   | "boldItalic"
+  | "light"
+  | "heavy"
   | "mono"
   | "math"
   | "mathItalic"
@@ -23,6 +25,10 @@ const FILES: Readonly<Record<FontName, string>> = {
   bold: require.resolve("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"),
   boldItalic:
     require.resolve("@expo-google-fonts/inter/600SemiBold_Italic/Inter_600SemiBold_Italic.ttf"),
+  light:
+    require.resolve("@expo-google-fonts/inter/300Light/Inter_300Light.ttf"),
+  heavy:
+    require.resolve("@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf"),
   mono: require.resolve("katex/dist/fonts/KaTeX_Typewriter-Regular.ttf"),
   math: require.resolve("katex/dist/fonts/KaTeX_Main-Regular.ttf"),
   mathItalic: require.resolve("katex/dist/fonts/KaTeX_Math-Italic.ttf"),

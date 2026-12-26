@@ -269,6 +269,9 @@ function bridge(plugins) {
       providers: ["google", "github"],
     }),
     "account-avatar": () => qa.avatar ?? {},
+    "name-save": ({ name }) => {
+      qa.name = name;
+    },
     "avatar-save": ({ avatar }) => {
       const [head, data] = avatar.split(",");
       qa.avatar = data ? { mimeType: /:(.+);/.exec(head)[1], data } : null;
@@ -626,7 +629,7 @@ function bridge(plugins) {
         createdAt: new Date().toISOString(),
       });
       qa.kept.find((item) => item.artifactId === file.id).name =
-        `${file.title}.pdf`;
+        `${file.title}.${{ doc: "pdf", sheet: "xlsx", slides: "pptx" }[file.kind]}`;
       return { ...file };
     },
     "artifacts-versions": ({ id }) => {
@@ -1006,6 +1009,7 @@ function bridge(plugins) {
             height: 240,
           },
         ];
+      if (name === "desktop_workspace_image") return qa.picture ?? null;
       if (name === "desktop_screen_picture") {
         qa.shots = [...(qa.shots ?? []), input];
         const [w, h] = input.preview ? [160, 100] : [800, 500];
@@ -1024,11 +1028,33 @@ function bridge(plugins) {
         qa.pet = [...(qa.pet ?? []), [name.slice(8), input]];
         return null;
       }
-      if (name === "desktop_account_profile")
+      if (name === "desktop_account_usage")
         return {
           state: "ready",
-          data: { version: 1, name: "QA Tester", email: qa.email },
+          data: {
+            version: 1,
+            period: input.period,
+            timezone: "UTC",
+            days: Array.from({ length: input.period }, (_, index) => ({
+              date: new Date(Date.now() - (input.period - 1 - index) * 864e5)
+                .toISOString()
+                .slice(0, 10),
+              credits: 0,
+              requests: 0,
+            })),
+            totalCredits: 0,
+            requests: 0,
+            models: [],
+            creditsBalance: qa.credits ?? 1284.6,
+          },
         };
+      if (name === "desktop_account_profile") {
+        if (qa.noProfile) throw "native_profile_unavailable";
+        return {
+          state: "ready",
+          data: { version: 1, name: qa.name ?? "QA Tester", email: qa.email },
+        };
+      }
       if (name === "desktop_prefs") return desk();
       if (name === "desktop_prefs_save") {
         qa.desktop = input.prefs;
@@ -1117,6 +1143,8 @@ export async function open(
       options.label,
     );
   await page.addInitScript(bridge, catalog());
+  if (options.noProfile)
+    await page.addInitScript(() => (window.qa.noProfile = true));
   await page.addInitScript(
     ([theme, lang]) =>
       localStorage.setItem(

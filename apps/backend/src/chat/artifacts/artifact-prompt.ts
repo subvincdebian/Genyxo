@@ -1,4 +1,5 @@
 import type { ArtifactKind } from "./artifact-kinds";
+import { readInline, splitRow, textOf } from "./render/document-model";
 
 export type ArtifactCard = Readonly<{
   id: string;
@@ -37,39 +38,112 @@ export const describeArtifactFences = (content: string) =>
 const MAKING =
   /\b(?:write|make|create|prepare|draft|generate|compose|do|export|save|turn)\b|(?:напиш|зроб|створ|підготу|склад|згенеру|оформ|сдела|созда|подготов|состав|сгенерир|экспорт|збереж|сохран)|\b(?:escrib|haz|crea|prepara|redact|schreib|erstell|mach|verfass|écri|rédig|fai[st]|crée|prépar)/iu;
 const FILES =
-  /\b(?:pdf|docx?|word|document|file|report|essay|letter|contract|resume|cv|lab(?:oratory)? (?:work|report)|term paper|coursework|abstract|article|thesis|handout|proposal)\b|(?:лаборатор|реферат|курсов|доповід|доклад|документ|файл|звіт|отч[её]т|есе|эссе|договор|договір|резюме|стаття|статт|статью|конспект|дипломн|пояснювальн|пояснительн|заяв[уи]|заявлени|презентац|ворд)|\b(?:documento|informe|ensayo|contrato|carta|archivo|dokument|bericht|aufsatz|vertrag|datei|rapport|dissertation|contrat|lettre|fichier|currículum|lebenslauf)\b/iu;
+  /\b(?:pdf|docx?|word|document|file|report|essay|letter|contract|resume|cv|lab(?:oratory)? (?:work|report)|term paper|coursework|abstract|article|thesis|handout|proposal)\b|(?:лаборатор|реферат|курсов|доповід|доклад|документ|файл|звіт|отч[её]т|есе|эссе|договор|договір|резюме|стаття|статт|статью|конспект|дипломн|пояснювальн|пояснительн|заяв[уи]|заявлени|ворд)|\b(?:documento|informe|ensayo|contrato|carta|archivo|dokument|bericht|aufsatz|vertrag|datei|rapport|dissertation|contrat|lettre|fichier|currículum|lebenslauf)\b/iu;
 
-export const wantsFile = (text: string) =>
-  text.length <= 1_500 && MAKING.test(text) && FILES.test(text);
+const SHEETS =
+  /\b(?:excel|xlsx?|csv|spread ?sheets?|google sheets?|hoja de cálculo|tabellenkalkulation|tableur|feuille de calcul)\b|(?:ексел|эксел|електронн\S* таблиц|электронн\S* таблиц|таблиц\S* (?:excel|xlsx|з формул|с формул))/iu;
+const SLIDES =
+  /\b(?:power ?point|pptx?|slides?|slide ?deck|presentation|pitch deck|diapositivas?|presentación|präsentation|folien|présentation|diaporama)\b|(?:презентац|слайд)/iu;
+
+export function wantedKind(text: string): ArtifactKind | null {
+  if (text.length > 1_500 || !MAKING.test(text)) return null;
+  if (SLIDES.test(text)) return "slides";
+  if (SHEETS.test(text)) return "sheet";
+  return FILES.test(text) ? "doc" : null;
+}
+
+const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+
+function tableOf(reply: string): string {
+  const fenced = /```(?:csv|tsv)\n([\s\S]*?)\n```/.exec(reply);
+  if (fenced) return fenced[1];
+  const lines = reply.split("\n");
+  const start = lines.findIndex(
+    (line, at) =>
+      isRow(line) && /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(lines[at + 1] ?? ""),
+  );
+  if (start < 0) return "";
+  const rows = lines.slice(start);
+  const end = rows.findIndex((line) => !isRow(line));
+  return rows
+    .slice(0, end < 0 ? rows.length : end)
+    .filter((_, at) => at !== 1)
+    .map((line) =>
+      splitRow(line)
+        .map((cell) => {
+          const text = textOf(readInline(cell.trim()));
+          return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+        })
+        .join(","),
+    )
+    .join("\n");
+}
+
+function slidesOf(reply: string): string {
+  const ruled = reply.split(/^-{3,}\s*$/m).filter((part) => part.trim());
+  if (ruled.length > 2)
+    return ruled.map((part) => part.trim()).join("\n\n---\n\n");
+  const parts = reply.split(/^(?=#{1,3} )/m).filter((part) => /^#/.test(part));
+  return parts.length > 2
+    ? parts.map((part) => part.trim()).join("\n\n---\n\n")
+    : "";
+}
+
+export function salvageFile(kind: ArtifactKind, reply: string): string {
+  const text = reply.replace(/```genyxo-[a-z-]+\n[\s\S]*?(?:\n```|$)/g, "");
+  if (kind === "sheet") return tableOf(text);
+  if (kind === "slides") return slidesOf(text);
+  return text.length > 900 ? text : "";
+}
+
+const HOW: Readonly<Record<ArtifactKind, string>> = {
+  doc: `kind="doc": write the complete finished text, never an outline or placeholders you could fill. Use # for the title and ##, ### for sections, lists, Markdown tables, $…$ and $$…$$ for formulas in LaTeX, and fenced code. A centred line is <p align="center">text</p>, and a line with only \\pagebreak starts a new page. Leave blanks like ____ only for facts you cannot know (names, group, date).`,
+  sheet: `kind="sheet": the content is CSV with commas, one row per line, cells with a comma in "quotes". Start each sheet with a line "## Sheet name". Write numbers without spaces, units or currency signs and with a point (1250.5), dates as 2026-01-31. Every total, share or difference must be a formula like =SUM(B2:B9), =B2*C2 or =IF(D2>0,"yes","no"): English function names, commas between arguments, cells named as in Excel, row 1 is the first line after the settings. Settings go right under the sheet name, each on its own line: "%% freeze 1", "%% width A=220 C=120" (pixels), "%% style A1:D1 bold fill=green", "%% style C2:C9 format=uah". Formats: number, percent, uah, usd, eur, gbp, date, text; add digits as format=number:2. Colours for fill and color: red, orange, yellow, green, blue, purple, gray. Also align=left, center or right, and italic. Example:
+## Budget
+%% freeze 1
+%% width A=200
+%% style A1:D1 bold fill=green
+%% style C2:D4 format=usd
+Item,Quantity,Price,Total
+Paper,3,4.5,=B2*C2
+Pens,10,1.2,=B3*C3
+Total,,,=SUM(D2:D3)`,
+  slides: `kind="slides": slides in Markdown separated by a line with only ---. The first line is "%% theme NAME", one of paper, night, sand, ocean, forest, lilac, coral, mono: choose what fits the subject. Each slide starts with "%% layout NAME" and then has one "# Heading" and short text:
+title (cover: heading and one line), section (divider), text (heading and 3 to 5 short points, or a table or formula), columns (two parts separated by a line with only |||), number (heading is one big figure such as 42%, text explains it), quote (text is the quote, heading is the author), image (only if you have a real image address: ![what it shows](address)), blank.
+Speaker notes are lines "%% notes what to say". Vary the layouts, keep a slide under about 50 words, put details into the notes, and never invent image addresses or figures: mark example data as an example.`,
+};
 
 export function artifactPrompt(
   files: readonly OpenArtifact[],
   request: Readonly<{ text: string; asked: ArtifactKind | null }>,
 ): string {
   const { text, asked } = request;
-  const likely = Boolean(asked) || files.length > 0 || wantsFile(text);
   const [current, ...others] = files;
+  const wanted = asked ?? wantedKind(text);
+  const kinds = [...new Set([wanted, current?.kind])].filter(
+    (kind) => kind !== null && kind !== undefined,
+  );
   const shown =
     current && current.content.length > MAX_SHOWN
       ? `${current.content.slice(0, MAX_SHOWN)}\n[…the rest is not shown]`
       : current?.content;
   return [
-    `You can create files that the user sees in a side panel and downloads as PDF or Word. When the user asks for a finished piece of writing to keep, hand in or send (a lab report, essay, report, term paper, letter, contract, résumé, instructions, a PDF or Word file), put the whole document inside this tag in your answer:
+    `You can create files that the user sees in a side panel and downloads: a document (doc: PDF or Word), a presentation (slides: PowerPoint or PDF) or a spreadsheet (sheet: Excel or CSV). When the user asks for a finished piece of work to keep, hand in, show or send (a lab report, essay, letter, contract, résumé, a presentation, a table for Excel), put the whole file inside this tag in your answer:
 <genyxo-file kind="doc" title="Short title">
-the document in Markdown
+the content
 </genyxo-file>
-Do not use the tag for ordinary answers, short explanations or code.`,
-    likely &&
-      `Inside the tag write the complete finished text, never an outline or placeholders you could fill. Write it in the language of the request. Use # for the title and ##, ### for sections, lists, Markdown tables, $…$ and $$…$$ for formulas in LaTeX, and fenced code. A centred line is <p align="center">text</p>, and a line with only \\pagebreak starts a new page. Leave blanks like ____ only for facts you cannot know (names, group, date).`,
-    likely &&
+Do not use the tag for ordinary answers, short explanations, small tables in an answer or code.`,
+    kinds.length > 0 &&
+      `How to write the content, in the language of the request:\n${kinds.map((kind) => HOW[kind]).join("\n\n")}`,
+    kinds.includes("doc") &&
       /\blab|лаб/iu.test(text) &&
       `A laboratory work (лабораторна робота, лабораторная работа) needs: a title page with centred lines and \\pagebreak after it, topic, aim, equipment, short theory with formulas, step-by-step procedure, a table of results with worked calculations, answers to control questions if they fit, and conclusions. If the subject is not given, choose a common school or university topic, say so in one sentence outside the tag, and offer to change it. If measured data are not given, mark the numbers as an example.`,
     "Outside the tag write only one or two sentences about what you made. Do not repeat the document and do not mention the tag.",
     asked
-      ? "The user opened a new blank document for this message: put the result into a file."
+      ? `The user opened a new blank file for this message: put the result into a file with kind="${asked}".`
       : "",
     current
-      ? `The file open in this chat is “${current.title}”, id ${current.id}. To change it, do not create a new file. For a small change answer with
+      ? `The file open in this chat is “${current.title}”, kind ${current.kind}, id ${current.id}. To change it, do not create a new file. For a small change answer with
 <genyxo-file id="${current.id}" mode="patch">
 <<<<<<< SEARCH
 exact text from the file
@@ -87,7 +161,7 @@ ${shown}
 ----- end of file -----`
       : "",
     others.length
-      ? `Other files of this chat: ${others.map((file) => `“${file.title}” (id ${file.id})`).join(", ")}.`
+      ? `Other files of this chat: ${others.map((file) => `“${file.title}” (${file.kind}, id ${file.id})`).join(", ")}.`
       : "",
   ]
     .filter(Boolean)

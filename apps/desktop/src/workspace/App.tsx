@@ -49,6 +49,8 @@ import "./composer.css";
 import "./chat.css";
 import "./window.css";
 import "./artifact.css";
+import "./sheet.css";
+import "./slides.css";
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 

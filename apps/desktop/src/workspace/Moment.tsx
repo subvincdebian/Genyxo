@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { usePreferences } from "./preferences-context";
+import { timeAgo } from "./time-ago";
 
 const listeners = new Set<() => void>();
 let minute = Math.floor(Date.now() / 60_000);
@@ -21,31 +22,18 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function Moment({ at }: { at: string }) {
+export function useTimeAgo() {
   const { t, locale } = usePreferences();
   useSyncExternalStore(subscribe, () => minute);
+  return (value: string) =>
+    timeAgo(new Date(value), new Date(), locale, t("Just now", "Только что"));
+}
+
+export function Moment({ at }: { at: string }) {
+  const { locale } = usePreferences();
+  const ago = useTimeAgo();
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return null;
-  const now = new Date();
-  const passed = Math.floor((now.getTime() - date.getTime()) / 60_000);
-  const time = date.toLocaleTimeString(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const label =
-    passed < 1
-      ? t("Just now", "Только что")
-      : passed < 60
-        ? t(`${passed} min ago`, `${passed} мин назад`)
-        : date.toDateString() === now.toDateString()
-          ? time
-          : `${date.toLocaleDateString(locale, {
-              day: "numeric",
-              month: "short",
-              ...(date.getFullYear() === now.getFullYear()
-                ? {}
-                : { year: "numeric" }),
-            })}, ${time}`;
   return (
     <time
       dateTime={date.toISOString()}
@@ -54,7 +42,7 @@ export function Moment({ at }: { at: string }) {
         timeStyle: "short",
       })}
     >
-      {label}
+      {ago(at)}
     </time>
   );
 }

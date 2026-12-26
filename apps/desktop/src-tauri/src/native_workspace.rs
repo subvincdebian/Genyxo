@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 79] = [
+const OPERATIONS: [&str; 80] = [
     "models-list",
     "conversations-list",
     "conversations-messages",
@@ -83,6 +83,7 @@ const OPERATIONS: [&str; 79] = [
     "account-overview",
     "account-avatar",
     "avatar-save",
+    "name-save",
     "account-sessions",
     "session-revoke",
     "sessions-revoke",

@@ -21,6 +21,7 @@ flowchart LR
   n0 --> n7
   n0 --> n8
   n0 --> n9
+  n2 --> n8
   n3 --> n10
   n4 --> n11
   n6 --> n10
@@ -34,18 +35,18 @@ flowchart LR
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 342 | 959 | 4380 | 263 | 0 | 24 |
+| [apps/backend](../../apps/backend) | 346 | 986 | 4609 | 263 | 0 | 24 |
 | [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 283 | 1290 | 5860 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 297 | 1362 | 6343 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 475 | 1137 | 4956 | 0 | 43 | 0 |
+| [apps/web](../../apps/web) | 475 | 1137 | 4957 | 0 | 43 | 0 |
 | [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
-| [packages/contracts](../../packages/contracts) | 5 | 6 | 4 | 0 | 2 | 0 |
+| [packages/contracts](../../packages/contracts) | 7 | 8 | 532 | 0 | 2 | 0 |
 | [packages/db](../../packages/db) | 10 | 8 | 29 | 0 | 0 | 6 |
 | [packages/sdk](../../packages/sdk) | 5 | 8 | 30 | 0 | 2 | 0 |
 | [packages/ui](../../packages/ui) | 13 | 23 | 22 | 0 | 0 | 0 |
@@ -62,9 +63,9 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+  n8["packages/contracts"] -->|2| n0["apps/backend"]
   n10["packages/sdk"] -->|2| n12["apps/ai-gateway"]
   n4["apps/web"] -->|43| n0["apps/backend"]
-  n8["packages/contracts"] -->|2| n0["apps/backend"]
 ```
 
 ## Связи TypeORM
@@ -123,4 +124,4 @@ flowchart LR
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure 7100c898a5d9838d6996c2fff040ac1b840091f399930b73a70e495e2d1ce8cd -->
+<!-- structure 2efeab9996473d07ae21d556d500775541c70d19e9b9864824c1183befe55694 -->
