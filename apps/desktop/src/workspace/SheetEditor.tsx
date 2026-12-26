@@ -68,6 +68,7 @@ import {
   type MenuEntry,
   type PopoverHandle,
 } from "./ui";
+import { commandKey } from "./platform";
 
 type Model = Readonly<{ book: Book; sheet: number; selection: Selection }>;
 type Draft = Readonly<{ text: string; mode: "type" | "edit" }>;
@@ -744,7 +745,7 @@ export function SheetEditor({
 
   function keys(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing) return;
-    const command = event.ctrlKey || event.metaKey;
+    const command = commandKey(event);
     const stop = () => {
       event.preventDefault();
       event.stopPropagation();

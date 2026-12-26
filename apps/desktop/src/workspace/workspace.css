@@ -1425,7 +1425,7 @@ select option {
     .gx-stage:is([data-at="left"], [data-at="top"])
     > .gx-side
     .gx-side-head {
-    padding-left: 5.2rem;
+    padding-left: var(--bar-left);
   }
   .gx-shell[data-sidebar="closed"]
     .gx-stage:is([data-at="left"], [data-at="top"])
@@ -1540,7 +1540,7 @@ select option {
   border-bottom: 1px solid var(--line);
 }
 .gx-shell[data-sidebar="closed"] .gx-stage[data-side="wide"] .gx-side-head {
-  padding-left: 5.2rem;
+  padding-left: var(--bar-left);
 }
 .gx-side-body {
   position: relative;
@@ -1791,7 +1791,7 @@ select option {
 .gx-reveal {
   position: absolute;
   top: 0.6rem;
-  left: 0.6rem;
+  left: var(--bar-start);
   z-index: 5;
   display: flex;
   gap: 0.1rem;
@@ -1808,7 +1808,7 @@ select option {
 .gx-sidebar > header {
   display: flex;
   gap: 0.1rem;
-  padding: 0.6rem 0.6rem 0.35rem;
+  padding: 0.6rem 0.6rem 0.35rem var(--bar-start);
 }
 .gx-mode-switch {
   position: relative;
@@ -2637,7 +2637,7 @@ select option {
   padding: 0.6rem 0.75rem;
 }
 .gx-shell[data-sidebar="closed"] .gx-bar {
-  padding-left: 5.2rem;
+  padding-left: var(--bar-left);
 }
 .gx-title {
   display: flex;
@@ -3729,7 +3729,7 @@ pre {
     pointer-events: none;
   }
   .gx-shell .gx-bar {
-    padding-left: 5.2rem;
+    padding-left: var(--bar-left);
   }
   .gx-page {
     padding-inline: 1.1rem;

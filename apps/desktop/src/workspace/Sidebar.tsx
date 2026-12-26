@@ -66,6 +66,7 @@ import {
 import { api } from "./api";
 import { ArrangeDialog } from "./ArrangeDialog";
 import { useRemote } from "./use-remote";
+import { keyText } from "./platform";
 
 const dragType = "application/x-genyxo-chat";
 
@@ -595,7 +596,7 @@ export function Sidebar({
         <button
           type="button"
           className="gx-nav"
-          title="Ctrl+N"
+          title={keyText("Ctrl+N")}
           aria-current={
             (view.page === "chat" || view.page === "code") && openId === null
               ? "page"
@@ -614,7 +615,7 @@ export function Sidebar({
         <button
           type="button"
           className="gx-nav"
-          title="Ctrl+K"
+          title={keyText("Ctrl+K")}
           onClick={onSearch}
         >
           <Icon name="search" />

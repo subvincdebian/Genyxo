@@ -3,7 +3,7 @@ type Size = Readonly<{ width: number; height: number }>;
 type Box = Size & Readonly<{ left: number; top: number }>;
 
 const ending =
-  /^([\s\S]*?)\s*\(((?:(?:Ctrl|Alt|Shift|Win)\+)+[^\s()]+|F\d{1,2}|Esc)\)$/;
+  /^([\s\S]*?)\s*\(((?:(?:Ctrl|Alt|Shift|Win)\+)+[^\s()]+|[⌃⌥⇧⌘]+[^\s()]+|F\d{1,2}|Esc)\)$/;
 const EDGE = 8;
 const GAP = 7;
 

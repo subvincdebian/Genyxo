@@ -55,17 +55,25 @@ jobs:
             bundle: dmg
             suffix: dmg
             profile: shell
+          - runner: macos-15
+            host: aarch64-apple-darwin
+            arch: arm64
+            bundle: dmg
+            suffix: dmg
+            profile: account-compiled
+            target: universal-apple-darwin
     env:
       CARGO_INCREMENTAL: "0"
       DESKTOP: apps/desktop
       EXPECTED_HOST: ${{ matrix.host }}
       EXPECTED_ARCH: ${{ matrix.arch }}
       DESKTOP_PROFILE: ${{ matrix.profile }}
-      # Compile the real Windows integration in its own lane. CI's installed
+      BUNDLE_TARGET: ${{ matrix.target }}
+      # Compile the real system integration in its own lane. CI's installed
       # smoke must not activate real Account, remote models or credit spend.
       GENYXO_DESKTOP_ENABLE_NATIVE_ACCOUNT: "0"
       BUNDLE: ${{ matrix.bundle }}
-      INSTALLER_GLOB: apps/desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.suffix }}
+      INSTALLER_GLOB: apps/desktop/src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle/${{ matrix.bundle }}/*.${{ matrix.suffix }}
     defaults:
       run:
         shell: bash
@@ -112,9 +120,14 @@ jobs:
       - name: Bundle with the workspace CLI
         run: |
           start=$SECONDS
-          args=(--bundles "$BUNDLE" --no-sign)
+          args=(--bundles "$BUNDLE")
+          if [[ "$RUNNER_OS" != macOS ]]; then args+=(--no-sign); fi
           if [[ "$DESKTOP_PROFILE" == account-compiled ]]; then
             args+=(--features native-account)
+          fi
+          if [[ -n "$BUNDLE_TARGET" ]]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+            args+=(--target "$BUNDLE_TARGET")
           fi
           pnpm --filter @genyxo/desktop exec tauri build "${args[@]}" -- --locked
           echo "PACK_SECONDS=$((SECONDS-start))" >> "$GITHUB_ENV"
@@ -174,6 +187,7 @@ jobs:
           executable="$app/Contents/MacOS/$binary"
           test -x "$executable"
           lipo "$executable" -verify_arch arm64
+          if [[ -n "$BUNDLE_TARGET" ]]; then lipo "$executable" -verify_arch x86_64; fi
           for run in 1 2; do
             open -n "$app"
             pid=''
@@ -183,8 +197,9 @@ jobs:
             done
             test -n "$pid"
             ps -p "$pid" -o command= | grep -F -- "$executable"
-            sleep 2
+            sleep 8
             kill -0 "$pid"
+            screencapture -x "$RUNNER_TEMP/mac-window-$run.png" || true
             osascript -e 'with timeout of 15 seconds' -e 'tell application id "com.genyxo.desktop" to quit' -e 'end timeout'
             for _ in {1..20}; do
               if ! kill -0 "$pid" 2>/dev/null; then break; fi
@@ -192,6 +207,14 @@ jobs:
             done
             if kill -0 "$pid" 2>/dev/null; then echo "Did not quit on run $run"; exit 1; fi
           done
+      - name: Keep pictures of the opened window
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-window-${{ matrix.profile }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mac-window-*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Retain test installer only when explicitly requested
         if: github.event_name == 'workflow_dispatch' && inputs.keep_installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

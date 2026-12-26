@@ -12,6 +12,7 @@ import {
 } from "./shortcuts";
 import { Button, CopyButton, Dialog, Loading, Problem } from "./ui";
 import { checkUpdate, downloadUpdate, useUpdate } from "./update-store";
+import { isMac } from "./platform";
 
 export type MenuDialogId =
   | "browser"
@@ -260,7 +261,9 @@ function Troubleshoot() {
         current &&
         setFacts([
           [t("Version", "Версия"), version || "—"],
-          ["WebView2", /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"],
+          isMac
+            ? ["WebKit", /WebKit\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"]
+            : ["WebView2", /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"],
           [t("Account", "Аккаунт"), account],
           [t("Models", "Модели"), models],
           [t("Chats", "Чаты"), chats],

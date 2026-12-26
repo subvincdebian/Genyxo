@@ -1,9 +1,8 @@
 //! Single-use, memory-only move of a bounded, read-only local preview into a fresh Code window.
+use crate::os::requests::confirm_preview;
 use crate::{
     bundled_or_development_origin,
-    menu_window::{
-        BACKGROUND, CODE, MenuLease, create_code, focus, still_foreground, trusted_owner,
-    },
+    menu_window::{CODE, MenuLease, create_code, focus, native_id, trusted_owner},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -11,21 +10,10 @@ use std::{
     time::Duration,
 };
 use tauri::{AppHandle, Manager, State, WebviewWindow};
-use windows::{
-    Win32::{
-        Foundation::HWND,
-        UI::WindowsAndMessaging::{
-            IDCANCEL, IDOK, IsWindow, MB_DEFBUTTON2, MB_ICONQUESTION, MB_OKCANCEL,
-            MB_SETFOREGROUND, MessageBoxW,
-        },
-    },
-    core::{PCWSTR, w},
-};
 
 const FAILED: &str = "Local preview could not be moved";
 const SOURCE: &str = "Move preview: source unavailable";
 const INVALID: &str = "Move preview: invalid local preview";
-const DIALOG: &str = "Move preview: confirmation unavailable";
 const TIMEOUT: &str = "Move preview: Code window did not acknowledge";
 const MAX_TEXT_UNITS: usize = 48 * 1024;
 const MAX_TEXT_BYTES: usize = 3 * MAX_TEXT_UNITS;
@@ -169,41 +157,7 @@ fn target(window: &WebviewWindow) -> bool {
         return false;
     };
     // The supplied window is determined by Tauri injection, not by an IPC argument.
-    window
-        .hwnd()
-        .ok()
-        .is_some_and(|hwnd| current.hwnd().ok() == Some(hwnd))
-}
-
-fn consent(owner: isize, name: &str) -> Result<bool, &'static str> {
-    let hwnd = HWND(owner as *mut _);
-    let owner = Some(hwnd);
-    if !unsafe { IsWindow(owner) }.as_bool() {
-        return Err(DIALOG);
-    }
-    if !still_foreground(hwnd) {
-        return Err(BACKGROUND);
-    }
-    // Name is capped and cannot contain controls, path separators, or bidi overrides.
-    let message: Vec<u16> = format!(
-        "Move this read-only local preview to a new Code window?\n\n{name}\n\nThe file itself and your account will not be moved."
-    )
-    .encode_utf16()
-    .chain([0])
-    .collect();
-    let result = unsafe {
-        MessageBoxW(
-            owner,
-            PCWSTR(message.as_ptr()),
-            w!("Genyxo Desktop · Move local preview"),
-            MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND,
-        )
-    };
-    match result {
-        IDOK if unsafe { IsWindow(owner) }.as_bool() => Ok(true),
-        IDCANCEL => Ok(false),
-        _ => Err(DIALOG),
-    }
+    native_id(window).is_some_and(|id| native_id(&current) == Some(id))
 }
 
 #[tauri::command]
@@ -224,10 +178,7 @@ pub(crate) async fn desktop_menu_move_preview(
         return Err("Close the existing Code window before moving a preview");
     }
     let name = preview.name.clone();
-    if !tauri::async_runtime::spawn_blocking(move || consent(owner, &name))
-        .await
-        .map_err(|_| DIALOG)??
-    {
+    if !confirm_preview(&window, owner, &name).await? {
         return Ok(false);
     }
     let (receipt, receiver) = app
@@ -250,8 +201,7 @@ pub(crate) async fn desktop_menu_move_preview(
     // The receiver has committed the preview and explicitly acknowledged the exact receipt.
     if !app
         .get_webview_window("main")
-        .and_then(|main| main.hwnd().ok())
-        .is_some_and(|hwnd| hwnd.0 as isize == owner)
+        .is_some_and(|main| native_id(&main) == Some(owner))
     {
         return Err(FAILED);
     }

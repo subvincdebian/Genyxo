@@ -32,6 +32,7 @@ import { Security } from "./Security";
 import { UsageTab } from "./Usage";
 import { Voice } from "./Voice";
 import { Wellbeing } from "./Wellbeing";
+import { commandKey } from "../platform";
 
 const pages: Readonly<Record<SettingsTab, FC>> = {
   general: General,
@@ -160,7 +161,7 @@ export function SettingsDialog({ tab }: { tab: SettingsTab }) {
         <div
           className="gx-settings"
           onKeyDown={(event) => {
-            if (event.ctrlKey && event.code === "KeyF") {
+            if (commandKey(event) && event.code === "KeyF") {
               event.preventDefault();
               search.current?.select();
             } else if (event.altKey && event.code === "ArrowLeft" && inside) {

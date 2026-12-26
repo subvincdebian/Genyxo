@@ -32,6 +32,7 @@ import {
   type MenuEntry,
   type PopoverHandle,
 } from "../ui";
+import { commandKey } from "../platform";
 
 export type Column<T> = Readonly<{
   id: string;
@@ -139,7 +140,7 @@ function Row<T>({
       }}
       onDoubleClick={onOpen}
       onClick={(event) => {
-        if (!selectable || !(event.ctrlKey || event.shiftKey)) return;
+        if (!selectable || !(commandKey(event) || event.shiftKey)) return;
         if ((event.target as Element).closest("button, a, input")) return;
         onPick(event.shiftKey);
       }}
@@ -428,7 +429,7 @@ export function Records<T>({
   };
   function keys(event: KeyboardEvent<HTMLDivElement>) {
     if ((event.target as Element).matches("input:not([type=checkbox])")) return;
-    if (event.ctrlKey && event.code === "KeyA" && selectable) {
+    if (commandKey(event) && event.code === "KeyA" && selectable) {
       event.preventDefault();
       setMarked(new Set(order));
       return;

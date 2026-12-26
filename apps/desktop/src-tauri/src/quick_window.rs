@@ -3,63 +3,37 @@
 use crate::{
     bundled_or_development_origin,
     desktop_prefs::{self, Prefs},
+    os::keys::{self, down, front, give_back, modifiers_down, place, secret_field, type_text},
     packaged_origin, packaged_workspace_window,
 };
 use std::{
     sync::{
         Mutex,
-        atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering},
-        mpsc::{Receiver, Sender, channel},
+        atomic::{AtomicBool, AtomicIsize, Ordering},
     },
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Emitter, EventTarget, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse,
-};
-use windows::Win32::{
-    Foundation::{HWND, LPARAM, WPARAM},
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
-    System::{
-        Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
-        Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
-        Threading::GetCurrentThreadId,
-    },
-    UI::{
-        Accessibility::{CUIAutomation, IUIAutomation},
-        Input::KeyboardAndMouse::{
-            GetAsyncKeyState, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-            KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
-            RegisterHotKey, SendInput, UnregisterHotKey, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU,
-            VK_RWIN, VK_SHIFT,
-        },
-        WindowsAndMessaging::{
-            GetForegroundWindow, GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
-            WM_APP, WM_HOTKEY,
-        },
-    },
+    AppHandle, Emitter, EventTarget, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, webview::NewWindowResponse,
 };
 
 pub(crate) const QUICK: &str = "quick";
 const EVENT: &str = "desktop:quick";
-const REFUSED: &str = "quick-unavailable";
-const ASK: i32 = 1;
-const DICTATE: i32 = 2;
+pub(crate) const REFUSED: &str = "quick-unavailable";
+pub(crate) const ALT: u32 = 1;
+pub(crate) const CONTROL: u32 = 2;
+pub(crate) const SHIFT: u32 = 4;
 const LONGEST: Duration = Duration::from_secs(120);
 const MAX_TEXT: usize = 12_000;
-type Reply<T> = Result<T, &'static str>;
-
-enum Order {
-    Keys(Option<Key>, Option<Key>, Sender<Vec<&'static str>>),
-    Awake(bool),
-}
+pub(crate) type Reply<T> = Result<T, &'static str>;
 
 #[derive(Default)]
 pub(crate) struct Quick {
-    thread: AtomicU32,
-    orders: Mutex<Option<Sender<Order>>>,
+    pub(crate) keys: keys::Keys,
     refused: Mutex<Vec<&'static str>>,
     target: AtomicIsize,
+    before: AtomicIsize,
     open: AtomicBool,
     mode: Mutex<&'static str>,
     asked: Mutex<Option<String>>,
@@ -67,8 +41,8 @@ pub(crate) struct Quick {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Key {
-    code: u16,
-    held: u32,
+    pub(crate) code: u16,
+    pub(crate) held: u32,
 }
 
 pub(crate) fn key(text: &str) -> Option<Key> {
@@ -77,15 +51,15 @@ pub(crate) fn key(text: &str) -> Option<Key> {
     let mut held = 0;
     for part in parts {
         let flag = match part {
-            "Ctrl" => MOD_CONTROL,
-            "Alt" => MOD_ALT,
-            "Shift" => MOD_SHIFT,
+            "Ctrl" => CONTROL,
+            "Alt" => ALT,
+            "Shift" => SHIFT,
             _ => return None,
         };
-        if held & flag.0 != 0 {
+        if held & flag != 0 {
             return None;
         }
-        held |= flag.0;
+        held |= flag;
     }
     let single = |prefix: &str| {
         name.strip_prefix(prefix)
@@ -112,103 +86,11 @@ pub(crate) fn key(text: &str) -> Option<Key> {
             _ => return None,
         }
     };
-    let enough = held & (MOD_CONTROL.0 | MOD_ALT.0) != 0;
+    let enough = held & (CONTROL | ALT) != 0;
     (alone || enough).then_some(Key { code, held })
 }
 
-fn register(id: i32, name: &'static str, key: Option<Key>, refused: &mut Vec<&'static str>) {
-    let _ = unsafe { UnregisterHotKey(None, id) };
-    if let Some(key) = key
-        && unsafe {
-            RegisterHotKey(
-                None,
-                id,
-                HOT_KEY_MODIFIERS(key.held) | MOD_NOREPEAT,
-                u32::from(key.code),
-            )
-        }
-        .is_err()
-    {
-        refused.push(name);
-    }
-}
-
-fn serve(app: &AppHandle, orders: &Receiver<Order>) {
-    let mut hold = None;
-    let mut message = MSG::default();
-    while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
-        match message.message {
-            WM_APP => {
-                while let Ok(order) = orders.try_recv() {
-                    match order {
-                        Order::Keys(ask, dictate, reply) => {
-                            let mut refused = Vec::new();
-                            register(ASK, "quick", ask, &mut refused);
-                            register(DICTATE, "dictate", dictate, &mut refused);
-                            hold = dictate;
-                            let _ = reply.send(refused);
-                        }
-                        Order::Awake(on) => {
-                            let mut state = ES_CONTINUOUS;
-                            if on {
-                                state |= ES_SYSTEM_REQUIRED;
-                            }
-                            unsafe { SetThreadExecutionState(state) };
-                        }
-                    }
-                }
-            }
-            WM_HOTKEY if message.wParam.0 as i32 == ASK => ask(app),
-            WM_HOTKEY if message.wParam.0 as i32 == DICTATE => {
-                if let Some(key) = hold {
-                    dictate(app, key);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-fn order(app: &AppHandle, order: Order) -> Reply<()> {
-    let quick = app.try_state::<Quick>().ok_or(REFUSED)?;
-    let mut orders = quick.orders.lock().map_err(|_| REFUSED)?;
-    if orders.is_none() {
-        let (send, receive) = channel();
-        let (ready, started) = channel();
-        let handle = app.clone();
-        std::thread::Builder::new()
-            .name("genyxo-keys".into())
-            .spawn(move || {
-                let mut message = MSG::default();
-                let _ = unsafe { PeekMessageW(&mut message, None, WM_APP, WM_APP, PM_NOREMOVE) };
-                let _ = ready.send(unsafe { GetCurrentThreadId() });
-                serve(&handle, &receive);
-            })
-            .map_err(|_| REFUSED)?;
-        quick
-            .thread
-            .store(started.recv().map_err(|_| REFUSED)?, Ordering::Release);
-        *orders = Some(send);
-    }
-    orders
-        .as_ref()
-        .ok_or(REFUSED)?
-        .send(order)
-        .map_err(|_| REFUSED)?;
-    unsafe {
-        PostThreadMessageW(
-            quick.thread.load(Ordering::Acquire),
-            WM_APP,
-            WPARAM(0),
-            LPARAM(0),
-        )
-    }
-    .map_err(|_| REFUSED)
-}
-
-pub(crate) fn stay_awake(app: &AppHandle, on: bool) {
-    let _ = order(app, Order::Awake(on));
-}
+pub(crate) use crate::os::keys::stay_awake;
 
 pub(crate) fn refused(app: &AppHandle) -> Vec<&'static str> {
     app.try_state::<Quick>()
@@ -218,19 +100,12 @@ pub(crate) fn refused(app: &AppHandle) -> Vec<&'static str> {
 
 pub(crate) fn apply(app: &AppHandle, prefs: &Prefs, awake: bool) -> Reply<()> {
     let wanted = |on: bool, text: &str| on.then(|| key(text)).flatten();
-    let (reply, answer) = channel();
-    order(
+    let found = keys::listen(
         app,
-        Order::Keys(
-            wanted(prefs.quick, &prefs.quick_key),
-            wanted(prefs.dictate, &prefs.dictate_key),
-            reply,
-        ),
+        wanted(prefs.quick, &prefs.quick_key),
+        wanted(prefs.dictate, &prefs.dictate_key),
     )?;
-    order(app, Order::Awake(awake))?;
-    let found = answer
-        .recv_timeout(Duration::from_secs(2))
-        .map_err(|_| REFUSED)?;
+    stay_awake(app, awake);
     if let Some(quick) = app.try_state::<Quick>()
         && let Ok(mut refused) = quick.refused.lock()
     {
@@ -260,6 +135,7 @@ fn create(app: &AppHandle) -> Option<WebviewWindow> {
         .maximizable(false)
         .minimizable(false)
         .always_on_top(true)
+        .visible_on_all_workspaces(cfg!(target_os = "macos"))
         .skip_taskbar(true)
         .focused(false)
         .visible(false)
@@ -271,36 +147,6 @@ fn create(app: &AppHandle) -> Option<WebviewWindow> {
         .ok()
 }
 
-fn place(window: &WebviewWindow, near: HWND, low: bool) -> Option<()> {
-    let mut info = MONITORINFO {
-        cbSize: size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    unsafe { GetMonitorInfoW(MonitorFromWindow(near, MONITOR_DEFAULTTONEAREST), &mut info) }
-        .ok()
-        .ok()?;
-    let area = info.rcWork;
-    window
-        .set_position(PhysicalPosition::new(area.left, area.top))
-        .ok()?;
-    let scale = window.scale_factor().ok()?;
-    let width = ((640.0 * scale) as i32).min(area.right - area.left);
-    let height = ((220.0 * scale) as i32).min(area.bottom - area.top);
-    window
-        .set_size(PhysicalSize::new(
-            u32::try_from(width).ok()?,
-            u32::try_from(height).ok()?,
-        ))
-        .ok()?;
-    let left = area.left + (area.right - area.left - width) / 2;
-    let top = if low {
-        area.bottom - height - (24.0 * scale) as i32
-    } else {
-        area.top + (area.bottom - area.top) / 4
-    };
-    window.set_position(PhysicalPosition::new(left, top)).ok()
-}
-
 fn tell(app: &AppHandle, mode: &'static str) {
     if let Some(quick) = app.try_state::<Quick>()
         && let Ok(mut now) = quick.mode.lock()
@@ -310,7 +156,7 @@ fn tell(app: &AppHandle, mode: &'static str) {
     let _ = app.emit_to(EventTarget::webview_window(QUICK), EVENT, mode);
 }
 
-fn ask(app: &AppHandle) {
+pub(crate) fn ask(app: &AppHandle) {
     let Some(window) = app.get_webview_window(QUICK) else {
         return;
     };
@@ -319,9 +165,12 @@ fn ask(app: &AppHandle) {
     };
     if quick.open.load(Ordering::Acquire) && window.is_focused().unwrap_or(false) {
         let _ = hide(app);
+        give_back(quick.before.swap(0, Ordering::AcqRel));
         return;
     }
-    place(&window, unsafe { GetForegroundWindow() }, false);
+    let before = front();
+    quick.before.store(before, Ordering::Release);
+    place(&window, before, false);
     quick.open.store(true, Ordering::Release);
     let _ = window.set_ignore_cursor_events(false);
     let _ = window.set_focusable(true);
@@ -330,29 +179,13 @@ fn ask(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
-fn secret_field() -> bool {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        let automation: windows::core::Result<IUIAutomation> =
-            CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER);
-        automation
-            .and_then(|automation| automation.GetFocusedElement())
-            .and_then(|element| element.CurrentIsPassword())
-            .map_or(true, |secret| secret.as_bool())
-    }
-}
-
-fn down(code: u16) -> bool {
-    unsafe { GetAsyncKeyState(i32::from(code)) < 0 }
-}
-
-fn dictate(app: &AppHandle, key: Key) {
-    let target = unsafe { GetForegroundWindow() };
+pub(crate) fn dictate(app: &AppHandle, key: Key) {
+    let target = front();
     let (Some(window), Some(quick)) = (app.get_webview_window(QUICK), app.try_state::<Quick>())
     else {
         return;
     };
-    quick.target.store(target.0 as isize, Ordering::Release);
+    quick.target.store(target, Ordering::Release);
     quick.open.store(true, Ordering::Release);
     let _ = window.set_focusable(false);
     let _ = window.set_ignore_cursor_events(true);
@@ -366,7 +199,7 @@ fn dictate(app: &AppHandle, key: Key) {
     let app = app.clone();
     std::thread::spawn(move || {
         let began = Instant::now();
-        while down(key.code) && began.elapsed() < LONGEST {
+        while down(key) && began.elapsed() < LONGEST {
             std::thread::sleep(Duration::from_millis(16));
         }
         tell(
@@ -388,28 +221,6 @@ fn hide(app: &AppHandle) -> Reply<()> {
         .ok_or(REFUSED)?
         .hide()
         .map_err(|_| REFUSED)
-}
-
-fn strokes(text: &str) -> Vec<INPUT> {
-    let press = |unit: u16, up: bool| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: VIRTUAL_KEY(0),
-                wScan: unit,
-                dwFlags: if up {
-                    KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
-                } else {
-                    KEYEVENTF_UNICODE
-                },
-                time: 0,
-                dwExtraInfo: 0,
-            },
-        },
-    };
-    text.encode_utf16()
-        .flat_map(|unit| [press(unit, false), press(unit, true)])
-        .collect()
 }
 
 pub(crate) fn one_line(text: &str) -> Option<String> {
@@ -437,11 +248,21 @@ pub(crate) async fn desktop_quick_state(
 }
 
 #[tauri::command]
-pub(crate) async fn desktop_quick_hide(app: AppHandle, window: WebviewWindow) -> Reply<()> {
+pub(crate) async fn desktop_quick_hide(
+    app: AppHandle,
+    window: WebviewWindow,
+    quick: State<'_, Quick>,
+) -> Reply<()> {
     if !quick_page(&window) {
         return Err(REFUSED);
     }
-    hide(&app)
+    let focused = window.is_focused().unwrap_or(false);
+    hide(&app)?;
+    let before = quick.before.swap(0, Ordering::AcqRel);
+    if focused {
+        give_back(before);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -469,31 +290,20 @@ pub(crate) async fn desktop_quick_type(
     let target = quick.target.load(Ordering::Acquire);
     crate::code_workspace::blocking(move || {
         let began = Instant::now();
-        while [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN]
-            .iter()
-            .any(|key| down(key.0))
-        {
+        while modifiers_down() {
             if began.elapsed() > Duration::from_secs(3) {
                 return Ok("held");
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        let still = || unsafe { GetForegroundWindow() }.0 as isize == target;
+        let still = || front() == target;
         if target == 0 || !still() {
             return Ok("moved");
         }
         if secret_field() {
             return Ok("secret");
         }
-        for part in strokes(&text).chunks(64) {
-            if !still() {
-                return Ok("moved");
-            }
-            if unsafe { SendInput(part, size_of::<INPUT>() as i32) } as usize != part.len() {
-                return Ok("blocked");
-            }
-        }
-        Ok("typed")
+        Ok(type_text(&text, still))
     })
     .await
 }
@@ -536,7 +346,7 @@ mod tests {
             key("Ctrl+Alt+Space"),
             Some(Key {
                 code: 0x20,
-                held: MOD_CONTROL.0 | MOD_ALT.0
+                held: CONTROL | ALT
             })
         );
         assert_eq!(
@@ -566,11 +376,5 @@ mod tests {
         assert_eq!(one_line(" a\r\nb\tc ").as_deref(), Some("a b c"));
         assert!(one_line(" \n ").is_none());
         assert!(one_line(&"x".repeat(MAX_TEXT + 1)).is_none());
-        let sent = strokes("ё😀");
-        assert_eq!(sent.len(), 6);
-        assert!(
-            sent.iter()
-                .all(|input| unsafe { input.Anonymous.ki.wVk.0 } == 0)
-        );
     }
 }

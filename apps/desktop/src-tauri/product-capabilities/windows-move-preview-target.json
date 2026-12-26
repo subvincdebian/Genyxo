@@ -3,7 +3,7 @@
   "description": "Only the fixed Code UI may receive and acknowledge the one-time local preview move.",
   "windows": ["code-window"],
   "local": true,
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": [
     "allow-desktop-menu-receive-preview",
     "allow-desktop-menu-confirm-preview"

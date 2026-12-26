@@ -1,14 +1,19 @@
 //! Fixed settings of this computer: sign-in start, tray, sleep, downloads and disk use.
 use crate::{
-    code_workspace::{REPARSE, blocking},
+    code_workspace::blocking,
     menu_folder::{local_path, pick, pick_save},
-    menu_window, packaged_workspace_window, quick_window,
+    menu_window,
+    os::{
+        files::linked,
+        keys,
+        startup::{self, autostart, set_autostart, web_cache, web_local},
+    },
+    packaged_workspace_window, quick_window,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -20,43 +25,15 @@ use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
-use windows::{
-    Win32::{
-        Foundation::{ERROR_ALREADY_EXISTS, GetLastError},
-        System::{
-            Registry::{
-                HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
-                RegSetKeyValueW,
-            },
-            Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject},
-        },
-        UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow},
-    },
-    core::{PCWSTR, w},
-};
 
 const FILE: &str = "desktop-settings.json";
 const CLEAR: &str = "clear-cache";
-const HIDDEN: &str = "--hidden";
+pub(crate) const HIDDEN: &str = "--hidden";
 const TRAY: &str = "genyxo";
-const FAILED: &str = "failed";
-const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const VALUE: PCWSTR = w!("Genyxo Desktop");
+pub(crate) const FAILED: &str = "failed";
 const MAX_FILE: usize = 48 * 1024 * 1024;
 const MAX_WALK: usize = 400_000;
-const CACHE: [&str; 10] = [
-    "Default/Cache",
-    "Default/Code Cache",
-    "Default/GPUCache",
-    "Default/DawnGraphiteCache",
-    "Default/DawnWebGPUCache",
-    "Default/Shared Dictionary",
-    "GrShaderCache",
-    "GraphiteDawnCache",
-    "ShaderCache",
-    "component_crx_cache",
-];
-type Reply<T> = Result<T, &'static str>;
+pub(crate) type Reply<T> = Result<T, &'static str>;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -91,9 +68,9 @@ impl Default for Prefs {
             start_hidden: false,
             awake: Awake::Off,
             quick: false,
-            quick_key: "Ctrl+Alt+Space".into(),
+            quick_key: keys::ASK_KEYS.into(),
             dictate: false,
-            dictate_key: "Ctrl+Alt+KeyD".into(),
+            dictate_key: keys::DICTATE_KEYS.into(),
             downloads: None,
             ask_where: false,
             cache_limit: 0,
@@ -139,66 +116,6 @@ pub(crate) fn current(app: &AppHandle) -> Prefs {
     app.try_state::<Desk>()
         .and_then(|desk| desk.prefs.lock().ok().map(|prefs| prefs.clone()))
         .unwrap_or_default()
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain([0]).collect()
-}
-
-fn launch_line(hidden: bool) -> Option<String> {
-    let path = std::env::current_exe().ok()?;
-    let path = path.to_str()?;
-    Some(if hidden {
-        format!("\"{path}\" {HIDDEN}")
-    } else {
-        format!("\"{path}\"")
-    })
-}
-
-fn autostart() -> bool {
-    let mut buffer = [0_u16; 1024];
-    let mut size = size_of_val(&buffer) as u32;
-    let found = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            RUN,
-            VALUE,
-            RRF_RT_REG_SZ,
-            None,
-            Some(buffer.as_mut_ptr().cast()),
-            Some(&mut size),
-        )
-    };
-    if found.is_err() {
-        return false;
-    }
-    let length = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
-    let saved = String::from_utf16_lossy(&buffer[..length]).to_lowercase();
-    launch_line(false).is_some_and(|line| saved.starts_with(&line.to_lowercase()))
-}
-
-fn set_autostart(on: bool, hidden: bool) -> Reply<()> {
-    if !on {
-        if autostart() {
-            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, VALUE) }
-                .ok()
-                .map_err(|_| FAILED)?;
-        }
-        return Ok(());
-    }
-    let line = wide(&launch_line(hidden).ok_or(FAILED)?);
-    unsafe {
-        RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            RUN,
-            VALUE,
-            REG_SZ.0,
-            Some(line.as_ptr().cast()),
-            size_of_val(line.as_slice()) as u32,
-        )
-    }
-    .ok()
-    .map_err(|_| FAILED)
 }
 
 fn view(app: &AppHandle) -> View {
@@ -264,7 +181,7 @@ fn tray(app: &AppHandle, prefs: &Prefs) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "quit" => app.exit(0),
+            "quit" => crate::code_terminal::quit(app),
             id @ ("open" | "new" | "settings") => {
                 show_main(app);
                 if id != "open" {
@@ -309,40 +226,6 @@ fn awake(app: &AppHandle, prefs: &Prefs) -> bool {
     }
 }
 
-pub(crate) fn only_one() -> bool {
-    let Ok(event) = (unsafe { CreateEventW(None, false, false, w!("Local\\GenyxoDesktop.Show")) })
-    else {
-        return true;
-    };
-    if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
-        return true;
-    }
-    if !std::env::args().any(|word| word == HIDDEN) {
-        unsafe {
-            let _ = AllowSetForegroundWindow(ASFW_ANY);
-            let _ = SetEvent(event);
-        }
-    }
-    false
-}
-
-fn listen_for_second_start(app: &AppHandle) {
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let Ok(event) =
-            (unsafe { CreateEventW(None, false, false, w!("Local\\GenyxoDesktop.Show")) })
-        else {
-            return;
-        };
-        while unsafe { WaitForSingleObject(event, INFINITE) }.0 == 0 {
-            let handle = app.clone();
-            if app.run_on_main_thread(move || show_main(&handle)).is_err() {
-                return;
-            }
-        }
-    });
-}
-
 pub(crate) fn prepare(app: &AppHandle) {
     let folder = data_dir(app);
     let prefs = folder
@@ -355,8 +238,8 @@ pub(crate) fn prepare(app: &AppHandle) {
         let asked = fs::remove_file(folder.join(CLEAR)).is_ok();
         let limit = u64::from(prefs.cache_limit) * 1024 * 1024;
         if asked || (limit > 0 && cache_size(folder).0 > limit) {
-            for part in CACHE {
-                let _ = fs::remove_dir_all(folder.join("EBWebView").join(part));
+            for part in web_cache(folder) {
+                let _ = fs::remove_dir_all(part);
             }
         }
     }
@@ -372,7 +255,7 @@ pub(crate) fn hidden_start(app: &AppHandle) -> bool {
 }
 
 pub(crate) fn begin(app: &AppHandle) {
-    listen_for_second_start(app);
+    startup::listen_for_second_start(app);
     let _ = apply(app, &current(app));
 }
 
@@ -387,15 +270,30 @@ pub(crate) fn seen(app: &AppHandle) {
     }
 }
 
+pub(crate) const STAYS_OPEN: bool = cfg!(target_os = "macos");
+
+fn put_away(window: &Window) {
+    if !STAYS_OPEN || !window.is_fullscreen().unwrap_or(false) {
+        let _ = window.hide();
+        return;
+    }
+    let window = window.clone();
+    std::thread::spawn(move || {
+        let _ = window.set_fullscreen(false);
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        let _ = window.hide();
+    });
+}
+
 pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
     let WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
     let app = window.app_handle();
     let prefs = current(app);
-    if window.label() == "main" && prefs.tray && prefs.close_to_tray {
+    if window.label() == "main" && (STAYS_OPEN || (prefs.tray && prefs.close_to_tray)) {
         api.prevent_close();
-        let _ = window.hide();
+        put_away(window);
     }
 }
 
@@ -583,7 +481,7 @@ fn measure(path: &Path, left: &mut usize) -> (u64, u64) {
             let Ok(meta) = entry.metadata() else {
                 continue;
             };
-            if meta.file_attributes() & REPARSE != 0 {
+            if linked(&meta) {
                 continue;
             }
             if meta.is_dir() {
@@ -603,8 +501,8 @@ pub(crate) fn folder_size(path: &Path) -> u64 {
 
 fn cache_size(folder: &Path) -> (u64, u64) {
     let mut left = MAX_WALK;
-    CACHE.iter().fold((0, 0), |sum, part| {
-        let found = measure(&folder.join("EBWebView").join(part), &mut left);
+    web_cache(folder).iter().fold((0, 0), |sum, part| {
+        let found = measure(part, &mut left);
         (sum.0 + found.0, sum.1 + found.1)
     })
 }
@@ -626,9 +524,9 @@ fn storage(folder: &Path) -> Storage {
     let all = measure(folder, &mut left);
     let cache = cache_size(folder);
     let fonts = measure(&folder.join("fonts"), &mut left);
-    let local = ["Local Storage", "IndexedDB", "Session Storage"]
+    let local = web_local(folder)
         .iter()
-        .map(|part| measure(&folder.join("EBWebView/Default").join(part), &mut left))
+        .map(|part| measure(part, &mut left))
         .fold((0, 0), |sum, found| (sum.0 + found.0, sum.1 + found.1));
     let rest = |all: u64, parts: [u64; 3]| all.saturating_sub(parts.iter().sum());
     Storage {
@@ -714,37 +612,13 @@ pub(crate) async fn desktop_storage_open(
     }
     .filter(|folder| folder.is_dir())
     .ok_or("missing")?;
-    let path = format!("{}\\", folder.to_string_lossy().trim_end_matches('\\'));
-    crate::official_web::open_system_browser(&path).map_err(|_| FAILED)
+    crate::official_web::open_folder(&folder).map_err(|_| FAILED)
 }
 
 #[tauri::command]
 pub(crate) async fn desktop_restart(app: AppHandle, window: WebviewWindow) -> Reply<()> {
     menu_window::trusted_owner(&window)?;
-    let line = std::env::current_exe().map_err(|_| FAILED)?;
-    std::process::Command::new(line)
-        .arg("--again")
-        .spawn()
-        .map_err(|_| FAILED)?;
-    app.exit(0);
-    Ok(())
-}
-
-pub(crate) fn wait_for_previous() {
-    if !std::env::args().any(|word| word == "--again") {
-        return;
-    }
-    for _ in 0..100 {
-        let event = unsafe { CreateEventW(None, false, false, w!("Local\\GenyxoDesktop.Show")) };
-        let taken = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-        if let Ok(event) = event {
-            let _ = unsafe { windows::Win32::Foundation::CloseHandle(event) };
-        }
-        if !taken {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+    startup::restart(&app)
 }
 
 #[cfg(test)]
@@ -786,7 +660,8 @@ mod tests {
 
     #[test]
     fn sizes_are_split_by_kind_and_names_never_overwrite() {
-        let root = std::env::temp_dir().join(format!("genyxo-storage-{}", std::process::id()));
+        let root =
+            crate::os::files::scratch().join(format!("genyxo-storage-{}", std::process::id()));
         let cache = root.join("EBWebView/Default/Cache");
         fs::create_dir_all(&cache).unwrap();
         fs::create_dir_all(root.join("fonts")).unwrap();

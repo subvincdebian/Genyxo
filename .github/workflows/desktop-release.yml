@@ -62,33 +62,63 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm --filter @genyxo/desktop exec tauri build --bundles nsis --config src-tauri/tauri.release.conf.json --features native-account -- --locked
-      - name: Write the update manifest
+      - name: Collect the installer
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          NOTES: ${{ inputs.notes }}
         run: |
           mkdir out
           name="Genyxo-Desktop_${VERSION}_x64-setup.exe"
           cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo Desktop_${VERSION}_x64-setup.exe" "out/$name"
           cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo Desktop_${VERSION}_x64-setup.exe.sig" "out/$name.sig"
-          NAME="$name" node -e '
-            const { readFileSync, writeFileSync } = require("node:fs");
-            const { NAME, VERSION, NOTES, GITHUB_REPOSITORY } = process.env;
-            writeFileSync("out/latest.json", JSON.stringify({
-              version: VERSION,
-              notes: NOTES,
-              pub_date: new Date().toISOString(),
-              platforms: {
-                "windows-x86_64": {
-                  signature: readFileSync(`out/${NAME}.sig`, "utf8"),
-                  url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-v${VERSION}/${NAME}`,
-                },
-              },
-            }, null, 2));
-          '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: desktop-release
+          name: desktop-release-windows
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  mac:
+    name: Signed update and disk image for macOS
+    if: github.ref == 'refs/heads/master'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - run: pnpm --filter @genyxo/desktop... install --frozen-lockfile
+      - name: Test the native host
+        run: |
+          pnpm --filter @genyxo/desktop run build
+          cd apps/desktop/src-tauri
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo test --locked --features native-account
+      - name: Build for Apple Silicon and Intel and sign the update
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm --filter @genyxo/desktop exec tauri build --bundles app,dmg --target universal-apple-darwin --config src-tauri/tauri.release.conf.json --features native-account -- --locked
+      - name: Collect the disk image and the update
+        run: |
+          version=$(node -p 'require("./apps/desktop/package.json").version')
+          bundle=apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+          mkdir out
+          cp "$bundle/dmg/"*.dmg "out/Genyxo-Desktop_${version}_universal.dmg"
+          cp "$bundle/macos/"*.app.tar.gz "out/Genyxo-Desktop_${version}_universal.app.tar.gz"
+          cp "$bundle/macos/"*.app.tar.gz.sig "out/Genyxo-Desktop_${version}_universal.app.tar.gz.sig"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-release-mac
           path: out
           if-no-files-found: error
           retention-days: 7
@@ -96,7 +126,7 @@ jobs:
 
   publish:
     name: Publish the version, then point the app at it
-    needs: build
+    needs: [build, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -109,9 +139,31 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: desktop-release
+          pattern: desktop-release-*
+          merge-multiple: true
           path: out
+      - name: Write the update manifest
+        run: |
+          node -e '
+            const { readFileSync, writeFileSync } = require("node:fs");
+            const { VERSION, NOTES, GH_REPO } = process.env;
+            const file = (name) => ({
+              signature: readFileSync(`out/${name}.sig`, "utf8"),
+              url: `https://github.com/${GH_REPO}/releases/download/desktop-v${VERSION}/${name}`,
+            });
+            const mac = file(`Genyxo-Desktop_${VERSION}_universal.app.tar.gz`);
+            writeFileSync("out/latest.json", JSON.stringify({
+              version: VERSION,
+              notes: NOTES,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "windows-x86_64": file(`Genyxo-Desktop_${VERSION}_x64-setup.exe`),
+                "darwin-aarch64": mac,
+                "darwin-x86_64": mac,
+              },
+            }, null, 2));
+          '
       - run: |
-          gh release create "desktop-v$VERSION" out/*.exe out/*.sig --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop $VERSION" --notes "$NOTES"
+          gh release create "desktop-v$VERSION" out/*.exe out/*.dmg out/*.tar.gz out/*.sig --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop $VERSION" --notes "$NOTES"
           gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop update channel" --notes "The app reads latest.json from here."
           gh release upload desktop-latest out/latest.json --clobber

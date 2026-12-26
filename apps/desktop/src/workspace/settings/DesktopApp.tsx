@@ -37,6 +37,7 @@ import {
   useSize,
 } from "./parts";
 import { usePlace } from "./place";
+import { isMac } from "../platform";
 
 function useSaveDesktop() {
   const { t } = usePreferences();
@@ -432,7 +433,7 @@ export function DesktopApp() {
             }
           />
         </Setting>
-        {prefs.tray && (
+        {prefs.tray && !isMac && (
           <Setting
             label={close}
             note={t(

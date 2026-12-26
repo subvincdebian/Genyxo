@@ -1,14 +1,12 @@
 use crate::{
-    code_workspace::{
-        CodeState, NO_WINDOW, Reply, allowed, background, blocking, console_text, terminate,
-    },
+    code_workspace::{CodeState, Reply, allowed, background, blocking, console_text, terminate},
     menu_terminal::process_is_elevated,
+    os::process::quiet,
 };
 use serde::Serialize;
 use std::{
     collections::VecDeque,
     io::Read,
-    os::windows::process::CommandExt,
     process::{Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -117,8 +115,7 @@ impl Tasks {
         if board.tasks.iter().filter(|task| task.running()).count() >= MAX_RUNNING {
             return Err("tasks");
         }
-        let mut child = command
-            .creation_flags(NO_WINDOW)
+        let mut child = quiet(&mut command)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -302,7 +299,16 @@ pub(crate) fn desktop_code_tasks_clear(
 mod tests {
     use super::*;
     use crate::code_workspace::shell;
-    use std::{env, time::Duration};
+    use std::time::Duration;
+
+    #[cfg(windows)]
+    const READY: &str = "echo ready & exit /b 3";
+    #[cfg(windows)]
+    const LONG: &str = "ping -n 60 127.0.0.1";
+    #[cfg(not(windows))]
+    const READY: &str = "echo ready; exit 3";
+    #[cfg(not(windows))]
+    const LONG: &str = "echo began; sleep 60";
 
     fn until(check: impl Fn() -> bool) {
         for _ in 0..500 {
@@ -319,11 +325,16 @@ mod tests {
         let tasks = Tasks::default();
         let start = |line: &str| {
             tasks
-                .start("one", "Test", line, shell(&env::temp_dir(), line).unwrap())
+                .start(
+                    "one",
+                    "Test",
+                    line,
+                    shell(&crate::os::files::scratch(), line).unwrap(),
+                )
                 .unwrap()
         };
-        let quick = start("echo ready & exit /b 3");
-        let long = start("ping -n 60 127.0.0.1");
+        let quick = start(READY);
+        let long = start(LONG);
         assert_eq!((quick.id, long.id), (1, 2));
         until(|| !tasks.find("one", 1).unwrap().running());
         assert!(tasks.output("one", 1).unwrap().contains("ready"));
@@ -342,8 +353,15 @@ mod tests {
     #[test]
     fn too_many_background_commands_are_refused() {
         let tasks = Tasks::default();
-        let line = "ping -n 60 127.0.0.1";
-        let start = || tasks.start("one", "Test", line, shell(&env::temp_dir(), line).unwrap());
+        let line = LONG;
+        let start = || {
+            tasks.start(
+                "one",
+                "Test",
+                line,
+                shell(&crate::os::files::scratch(), line).unwrap(),
+            )
+        };
         for _ in 0..MAX_RUNNING {
             start().unwrap();
         }

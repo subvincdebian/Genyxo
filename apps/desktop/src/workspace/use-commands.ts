@@ -39,6 +39,7 @@ import {
   showOtherWindow,
   windowLabel,
 } from "./windows";
+import { isMac } from "./platform";
 
 const helpUrl = "https://genyxo.com/policies/faq";
 const sideKey = "genyxo.desktop.side-panel.v1";
@@ -445,7 +446,9 @@ export function useCommands({
         openSettings("general");
         return;
       case "close-window":
-        leave(t("Close", "Закрыть"), () => window_("close-window"), false);
+        if (isMac && windowLabel === "main") window_("close-window");
+        else
+          leave(t("Close", "Закрыть"), () => window_("close-window"), false);
         return;
       case "exit":
         leave(t("Exit", "Выйти"), () => window_("exit"));

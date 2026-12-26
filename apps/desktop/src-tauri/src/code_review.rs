@@ -3,13 +3,7 @@ use crate::code_workspace::{
     checkout, console_text, git, git_input, launch, repository_site, resolve_file, secret, status,
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    env, fs,
-    path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
-};
+use std::{collections::HashMap, fs, path::Path, process::Command, time::Duration};
 use tauri::{State, WebviewWindow};
 
 const MAX_LISTED: usize = 500;
@@ -225,10 +219,7 @@ fn github_tool(project: &Project, arguments: &[&str]) -> Option<Command> {
     if !project.local() {
         return None;
     }
-    let installed = env::var_os("ProgramFiles")
-        .map(|root| PathBuf::from(root).join("GitHub CLI").join("gh.exe"))
-        .filter(|path| path.is_file());
-    let mut command = Command::new(installed.unwrap_or_else(|| PathBuf::from("gh.exe")));
+    let mut command = Command::new(crate::os::process::github());
     command
         .args(arguments)
         .current_dir(&project.root)
@@ -513,7 +504,7 @@ mod tests {
     use super::*;
     use crate::native_windows_auth::random;
 
-    struct Folder(PathBuf);
+    struct Folder(std::path::PathBuf);
     impl Drop for Folder {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
@@ -542,7 +533,7 @@ mod tests {
     }
 
     fn repository() -> (Folder, Project) {
-        let home = env::temp_dir().join(format!("genyxo-review-{}", random().unwrap()));
+        let home = crate::os::files::scratch().join(format!("genyxo-review-{}", random().unwrap()));
         let work = home.join("work");
         fs::create_dir_all(&work).unwrap();
         run(&home, &["init", "-q", "--bare", "remote.git"]);

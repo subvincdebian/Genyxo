@@ -1,5 +1,6 @@
 import type { SettingsTab } from "../app-context";
 import type { IconName } from "../ui";
+import { isMac } from "../platform.ts";
 
 type Label = readonly [en: string, ru: string];
 export type Entry = Readonly<{
@@ -27,7 +28,7 @@ export const groups: readonly Readonly<{
       },
       { id: "voice", label: ["Voice and sound", "Голос и звук"], icon: "mic" },
       { id: "keyboard", label: ["Shortcuts", "Клавиши"], icon: "bolt" },
-      { id: "desktop", label: ["Windows", "Windows"], icon: "window" },
+      { id: "desktop", label: isMac ? ["macOS", "macOS"] : ["Windows", "Windows"], icon: "window" },
     ],
   },
   {

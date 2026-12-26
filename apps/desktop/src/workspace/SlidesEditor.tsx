@@ -58,6 +58,7 @@ import {
   type IconName,
   type PopoverHandle,
 } from "./ui";
+import { commandKey, keyText } from "./platform";
 
 type Model = Readonly<{ deck: Deck; at: number }>;
 type Mark =
@@ -390,7 +391,7 @@ export function SlidesEditor({
       },
       step: (forward) => calls.current.step(forward),
       keys: (event) => {
-        if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
+        if (!commandKey(event) || event.altKey) return false;
         const mark = marks[event.code];
         const undo = event.code === "KeyZ" || event.code === "KeyY";
         if (!undo && (!mark || event.shiftKey)) return false;
@@ -446,7 +447,7 @@ export function SlidesEditor({
     {
       label: t("Duplicate", "Дублировать"),
       icon: "copy" as const,
-      hint: "Ctrl+D",
+      hint: keyText("Ctrl+D"),
       onSelect: () => insert(slides[index], index),
     },
     "-" as const,
@@ -474,7 +475,7 @@ export function SlidesEditor({
   function stripKeys(event: KeyboardEvent<HTMLElement>) {
     const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
     const back = event.key === "ArrowUp" || event.key === "ArrowLeft";
-    const command = event.ctrlKey || event.metaKey;
+    const command = commandKey(event);
     if ((forward || back) && !command) {
       const to = at + (forward ? 1 : -1);
       if (!slides[to]) return;

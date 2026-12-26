@@ -14,6 +14,7 @@ import { codeApi, type CodeProject } from "./code-api";
 import { onOpenedProject, openedProject, setOpenedProject } from "./code-project";
 import { usePreferences } from "./preferences-context";
 import { signal } from "./signals";
+import { isMac } from "./platform";
 import { belongsToApp, takeChunk } from "./terminal-input";
 import { applyInjectedStyles } from "./terminal-styles";
 import { Button, Icon, Problem, useFeedback } from "./ui";
@@ -119,6 +120,7 @@ function Screen({
     });
     term.attachCustomKeyEventHandler((event) => {
       if (event.type !== "keydown") return true;
+      if (isMac) return !belongsToApp(event);
       if (event.ctrlKey && !event.altKey && event.code === "KeyC") {
         if (!term.hasSelection()) return true;
         event.preventDefault();

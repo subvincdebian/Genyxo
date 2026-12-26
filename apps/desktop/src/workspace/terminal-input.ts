@@ -1,3 +1,4 @@
+import { commandKey, isMac } from "./platform.ts";
 import { commandOf, type AppCommand, type KeyPress } from "./shortcuts.ts";
 
 const shared: readonly AppCommand[] = [
@@ -13,7 +14,7 @@ export function belongsToApp(press: KeyPress): boolean {
   const command = commandOf(press);
   return (
     command !== undefined &&
-    ((press.ctrlKey && press.shiftKey) || shared.includes(command))
+    ((commandKey(press) && (isMac || press.shiftKey)) || shared.includes(command))
   );
 }
 

@@ -1086,6 +1086,7 @@ function bridge(plugins) {
         qa.window = [...(qa.window ?? []), input.action];
         return null;
       }
+      if (name === "desktop_menu_bar") return void (qa.bar = input.bar);
       if (name === "desktop_version") return { version: "0.2.0" };
       return null;
     },
@@ -1125,6 +1126,10 @@ export async function open(
     viewport,
     colorScheme: scheme,
     locale: "ru-RU",
+    ...(options.mac && {
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    }),
   });
   const page = await context.newPage();
   page.setDefaultTimeout(6_000);

@@ -13,9 +13,9 @@ tauri-build = { version = "2", features = [] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 
-[target.'cfg(windows)'.dependencies]
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 base64 = { version = "0.23.1", optional = true }
 getrandom = { version = "0.4.4", optional = true }
 reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "json", "stream"], optional = true }
@@ -23,10 +23,24 @@ sha2 = { version = "0.11.3", optional = true }
 tauri-plugin-notification = { version = "2", optional = true }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"], optional = true }
 tokio = { version = "1", features = ["sync", "time", "macros"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+global-hotkey = { version = "0.7", optional = true }
+libc = "0.2"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "libc", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSOpenPanel", "NSPanel", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGDirectDisplay", "CGEvent", "CGEventSource", "CGEventTypes", "CGImage", "CGRemoteOperation", "CGWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSString", "NSURL"] }
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-core-graphics", "SCShareableContent", "SCStream", "SCScreenshotManager"], optional = true }
+security-framework = { version = "3", optional = true }
+
 [features]
-native-account = ["native-auth-components", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater"]
+native-account = ["native-auth-components", "dep:global-hotkey", "dep:objc2-screen-capture-kit", "dep:security-framework", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater"]
 native-account-dev = ["native-account"]
 native-account-lab = ["native-auth-components", "windows/Win32_Security_Cryptography"]
 native-auth-components = ["dep:base64", "dep:getrandom", "dep:reqwest", "dep:sha2", "dep:tokio", "windows/Win32_Security_Credentials"]

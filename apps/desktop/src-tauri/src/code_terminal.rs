@@ -1,13 +1,16 @@
 use crate::{
-    code_workspace::{CodeState, Reply, allowed, blocking, system_tool, terminate},
+    code_workspace::{CodeState, Reply, allowed, blocking, terminate},
+    desktop_prefs::STAYS_OPEN,
     menu_terminal::process_is_elevated,
     menu_window::trusted_owner,
+    os::{
+        dialogs::warn,
+        terminal::{self, Opened, Screen, parents},
+    },
 };
 use std::{
     collections::HashMap,
-    ffi::c_void,
     io::{Read, Write},
-    os::windows::io::AsRawHandle,
     path::Path,
     sync::{
         Arc, Condvar, Mutex,
@@ -17,34 +20,8 @@ use std::{
     thread,
 };
 use tauri::{
-    Manager, State, WebviewWindow, Window, WindowEvent,
+    AppHandle, Manager, State, WebviewWindow, Window, WindowEvent,
     ipc::{Channel, InvokeResponseBody},
-};
-use windows::{
-    Win32::{
-        Foundation::{CloseHandle, HANDLE, HWND},
-        System::{
-            Console::{
-                COORD, ClosePseudoConsole, CreatePseudoConsole, HPCON, ResizePseudoConsole,
-                SetConsoleCtrlHandler,
-            },
-            Diagnostics::ToolHelp::{
-                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-                TH32CS_SNAPPROCESS,
-            },
-            Threading::{
-                CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
-                GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
-                LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-                PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
-                UpdateProcThreadAttribute, WaitForSingleObject,
-            },
-        },
-        UI::WindowsAndMessaging::{
-            IDOK, MB_DEFBUTTON2, MB_ICONWARNING, MB_OKCANCEL, MB_SETFOREGROUND, MessageBoxW,
-        },
-    },
-    core::{PCWSTR, PWSTR, w},
 };
 
 const MAX_TERMINALS: usize = 12;
@@ -107,29 +84,6 @@ impl Flow {
     }
 }
 
-struct Screen(HPCON);
-
-impl Drop for Screen {
-    fn drop(&mut self) {
-        unsafe { ClosePseudoConsole(self.0) };
-    }
-}
-
-struct Shell(HANDLE);
-unsafe impl Send for Shell {}
-
-impl Shell {
-    fn wait(self) -> u32 {
-        let mut code = 1;
-        unsafe {
-            WaitForSingleObject(self.0, INFINITE);
-            let _ = GetExitCodeProcess(self.0, &mut code);
-            let _ = CloseHandle(self.0);
-        }
-        code
-    }
-}
-
 struct Session {
     window: String,
     russian: bool,
@@ -151,121 +105,33 @@ pub(crate) struct Terminals {
     asking: Arc<AtomicBool>,
 }
 
-fn size(columns: u16, rows: u16) -> COORD {
-    COORD {
-        X: columns.clamp(2, 500) as i16,
-        Y: rows.clamp(1, 300) as i16,
-    }
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain([0]).collect()
-}
-
-fn launch(screen: &Screen, root: &Path) -> Reply<(Shell, u32)> {
-    let program = system_tool(r"WindowsPowerShell\v1.0\powershell.exe")?;
-    let program = program.to_string_lossy();
-    let mut line = wide(&format!("\"{program}\" -NoLogo"));
-    let program = wide(&program);
-    let root = root.to_string_lossy();
-    let root = wide(root.strip_prefix(r"\\?\").unwrap_or(&root));
-    let mut length = 0;
-    unsafe {
-        let _ = SetConsoleCtrlHandler(None, false);
-        let _ = InitializeProcThreadAttributeList(None, 1, None, &mut length);
-        let mut storage = vec![0usize; length.div_ceil(size_of::<usize>())];
-        let attributes = LPPROC_THREAD_ATTRIBUTE_LIST(storage.as_mut_ptr().cast::<c_void>());
-        InitializeProcThreadAttributeList(Some(attributes), 1, None, &mut length)
-            .map_err(|_| "failed")?;
-        let mut startup = STARTUPINFOEXW::default();
-        startup.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
-        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-        startup.lpAttributeList = attributes;
-        let mut process = PROCESS_INFORMATION::default();
-        let started = UpdateProcThreadAttribute(
-            attributes,
-            0,
-            PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE as usize,
-            Some(screen.0.0 as *const c_void),
-            size_of::<HPCON>(),
-            None,
-            None,
-        )
-        .and_then(|()| {
-            CreateProcessW(
-                PCWSTR(program.as_ptr()),
-                Some(PWSTR(line.as_mut_ptr())),
-                None,
-                None,
-                false,
-                EXTENDED_STARTUPINFO_PRESENT,
-                None,
-                PCWSTR(root.as_ptr()),
-                &startup.StartupInfo,
-                &mut process,
-            )
-        });
-        DeleteProcThreadAttributeList(attributes);
-        started.map_err(|_| "failed")?;
-        let _ = CloseHandle(process.hThread);
-        Ok((Shell(process.hProcess), process.dwProcessId))
-    }
-}
-
-fn parents() -> Vec<u32> {
-    let mut found = Vec::new();
-    unsafe {
-        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return found;
-        };
-        let mut entry = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
-        while more {
-            found.push(entry.th32ParentProcessID);
-            more = Process32NextW(snapshot, &mut entry).is_ok();
-        }
-        let _ = CloseHandle(snapshot);
-    }
-    found
-}
-
 impl Terminals {
     fn start(
         &self,
         window: &str,
         russian: bool,
         root: &Path,
-        dimensions: COORD,
+        dimensions: (u16, u16),
         emit: impl Fn(Event) + Send + 'static,
     ) -> Reply<String> {
         if !root.is_dir() {
             return Err("missing");
         }
-        let (source, mut keyboard) = std::io::pipe().map_err(|_| "failed")?;
-        let (mut display, target) = std::io::pipe().map_err(|_| "failed")?;
-        let screen = unsafe {
-            CreatePseudoConsole(
-                dimensions,
-                HANDLE(source.as_raw_handle()),
-                HANDLE(target.as_raw_handle()),
-                0,
-            )
-        }
-        .map(Screen)
-        .map_err(|_| "failed")?;
-        drop((source, target));
         let flow = Arc::new(Flow::new());
         let id = self.next.fetch_add(1, Ordering::Relaxed).to_string();
         let (input, typed) = mpsc::channel::<Vec<u8>>();
-        let shell = {
+        let (shell, mut keyboard, mut display) = {
             let mut sessions = self.sessions.lock().map_err(|_| "failed")?;
             if sessions.len() >= MAX_TERMINALS {
                 return Err("limit");
             }
-            let (shell, pid) = launch(&screen, root)?;
+            let Opened {
+                screen,
+                shell,
+                pid,
+                keyboard,
+                display,
+            } = terminal::open(root, dimensions)?;
             sessions.insert(
                 id.clone(),
                 Session {
@@ -277,7 +143,7 @@ impl Terminals {
                     flow: flow.clone(),
                 },
             );
-            shell
+            (shell, keyboard, display)
         };
         thread::spawn(move || {
             while let Ok(data) = typed.recv() {
@@ -368,6 +234,40 @@ impl Terminals {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn quit(app: &AppHandle) {
+    let Some(terminals) = app.try_state::<Terminals>() else {
+        app.exit(0);
+        return;
+    };
+    let terminals = terminals.inner().clone();
+    if terminals.asking.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        let agreed = terminals.busy(|_, _| true).is_none_or(|russian| {
+            let text = if russian {
+                "В терминале ещё работает программа. Закрыть Genyxo и завершить её?"
+            } else {
+                "A program is still running in the terminal. Quit Genyxo and stop it?"
+            };
+            crate::desktop_prefs::show_main(&app);
+            app.get_webview_window("main")
+                .is_none_or(|window| crate::os::dialogs::ask(&window, text, true))
+        });
+        terminals.asking.store(false, Ordering::Release);
+        if agreed {
+            app.exit(0);
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn quit(app: &AppHandle) {
+    app.exit(0);
+}
+
 pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
     let Some(terminals) = window.try_state::<Terminals>() else {
         return;
@@ -379,6 +279,9 @@ pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
             thread::spawn(move || terminals.close(|_, session| session.window == label));
         }
         WindowEvent::CloseRequested { api, .. } => {
+            if STAYS_OPEN && label == "main" {
+                return;
+            }
             let Some(russian) = terminals.busy(|_, session| session.window == label) else {
                 return;
             };
@@ -387,23 +290,15 @@ pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
                 return;
             }
             let window = window.clone();
-            let owner = window.hwnd().map(|owner| owner.0 as isize).unwrap_or(0);
             thread::spawn(move || {
-                let text = wide(if russian {
+                let text = if russian {
                     "В терминале ещё работает программа. Закрыть окно и завершить её?"
                 } else {
                     "A program is still running in the terminal. Close the window and stop it?"
-                });
-                let answer = unsafe {
-                    MessageBoxW(
-                        Some(HWND(owner as *mut _)),
-                        PCWSTR(text.as_ptr()),
-                        w!("Genyxo Desktop"),
-                        MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING | MB_SETFOREGROUND,
-                    )
                 };
+                let agreed = warn(&window, text);
                 terminals.asking.store(false, Ordering::Release);
-                if answer == IDOK {
+                if agreed {
                     terminals.close(|_, session| session.window == label);
                     let _ = window.close();
                 }
@@ -434,7 +329,7 @@ pub(crate) async fn desktop_code_terminal_open(
     let terminals = terminals.inner().clone();
     let label = window.label().to_owned();
     blocking(move || {
-        terminals.start(&label, russian, &root, size(columns, rows), move |event| {
+        terminals.start(&label, russian, &root, (columns, rows), move |event| {
             let _ = output.send(match event {
                 Event::Output(bytes) => InvokeResponseBody::Raw(bytes),
                 Event::Ended(code) => InvokeResponseBody::Json(code.to_string()),
@@ -470,7 +365,7 @@ pub(crate) fn desktop_code_terminal_resize(
 ) -> Reply<()> {
     allowed(&window)?;
     let screen = terminals.with(window.label(), &terminal, |session| session.screen.clone())?;
-    unsafe { ResizePseudoConsole(screen.0, size(columns, rows)) }.map_err(|_| "failed")
+    screen.resize((columns, rows))
 }
 
 #[tauri::command]
@@ -527,10 +422,24 @@ pub(crate) async fn desktop_code_terminal_close(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        env,
-        time::{Duration, Instant},
-    };
+    use std::time::{Duration, Instant};
+
+    #[cfg(windows)]
+    const CALCULATE: &str = "'при' + 'вет' + (6*7)";
+    #[cfg(windows)]
+    const WAIT: &str = "'on' + 'line'; ping -n 30 127.0.0.1 | Out-Null";
+    #[cfg(windows)]
+    const FLOOD: &str = "while(1){'x'*90}";
+    #[cfg(windows)]
+    const PROMPT: &str = "PS ";
+    #[cfg(not(windows))]
+    const CALCULATE: &str = "echo при''вет$((6*7))";
+    #[cfg(not(windows))]
+    const WAIT: &str = "echo on''line; sleep 30";
+    #[cfg(not(windows))]
+    const FLOOD: &str = "yes xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    #[cfg(not(windows))]
+    const PROMPT: &str = "^C";
 
     fn until(received: &mpsc::Receiver<Event>, flow: &Terminals, id: &str, needle: &str) -> String {
         let deadline = Instant::now() + Duration::from_secs(30);
@@ -565,8 +474,8 @@ mod tests {
             .start(
                 "main",
                 true,
-                &env::temp_dir(),
-                size(100, 30),
+                &crate::os::files::scratch(),
+                (100, 30),
                 move |event| {
                     let _ = sender.send(event);
                 },
@@ -588,15 +497,11 @@ mod tests {
     fn a_shell_answers_reports_running_programs_and_its_exit_code() {
         let terminals = Terminals::default();
         let (id, received) = open(&terminals);
-        type_line(&terminals, &id, "'при' + 'вет' + (6*7)");
+        type_line(&terminals, &id, CALCULATE);
         until(&received, &terminals, &id, "привет42");
         assert!(terminals.busy(|_, _| true).is_none());
         assert!(terminals.with("code-window", &id, |_| ()).is_err());
-        type_line(
-            &terminals,
-            &id,
-            "'on' + 'line'; ping -n 30 127.0.0.1 | Out-Null",
-        );
+        type_line(&terminals, &id, WAIT);
         until(&received, &terminals, &id, "online");
         let deadline = Instant::now() + Duration::from_secs(10);
         while terminals.busy(|_, _| true).is_none() {
@@ -608,7 +513,7 @@ mod tests {
             .with("main", &id, |session| session.input.send(vec![3]))
             .unwrap()
             .unwrap();
-        until(&received, &terminals, &id, "PS ");
+        until(&received, &terminals, &id, PROMPT);
         type_line(&terminals, &id, "exit 7");
         assert_eq!(ended(&received), 7);
         assert!(interrupted.elapsed() < Duration::from_secs(15));
@@ -619,7 +524,7 @@ mod tests {
     fn closing_ends_the_shell_even_while_output_is_unread() {
         let terminals = Terminals::default();
         let (id, received) = open(&terminals);
-        type_line(&terminals, &id, "while(1){'x'*90}");
+        type_line(&terminals, &id, FLOOD);
         let deadline = Instant::now() + Duration::from_secs(30);
         while terminals
             .with("main", &id, |session| {

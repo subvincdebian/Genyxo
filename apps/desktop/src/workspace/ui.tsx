@@ -24,6 +24,7 @@ import { usePreferences } from "./preferences-context";
 import { copyRich } from "./rich-copy";
 import { useSignal } from "./signals";
 import { useKeptScroll } from "./use-kept";
+import { keyText } from "./platform";
 
 export { Icon, type IconName };
 
@@ -1027,7 +1028,7 @@ export function SearchButton({
         type="button"
         className="gx-icon-button gx-filter"
         aria-label={label}
-        title={`${label} (Ctrl+F)`}
+        title={keyText(`${label} (Ctrl+F)`)}
         onClick={() => setOpened("click")}
       >
         <Icon name="search" />

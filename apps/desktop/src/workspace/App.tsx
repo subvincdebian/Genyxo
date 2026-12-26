@@ -39,6 +39,7 @@ import { tellTask, useDesk } from "./use-desk";
 import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
 import { TooltipLayer } from "./Tooltip";
+import { useMenuBar } from "./use-menu-bar";
 import { WindowControls } from "./WindowControls";
 import { useCommands } from "./use-commands";
 import { isMainWindow } from "./windows";
@@ -51,6 +52,7 @@ import "./window.css";
 import "./artifact.css";
 import "./sheet.css";
 import "./slides.css";
+import { isMac } from "./platform";
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
@@ -126,7 +128,8 @@ function Shell() {
   const closeOnNarrow = useCallback(() => {
     if (narrow()) setOpen(false);
   }, []);
-  const menu = <AppMenu {...commands} />;
+  const menu = isMac ? null : <AppMenu {...commands} />;
+  useMenuBar(commands);
 
   return (
     <div className="gx-shell" data-sidebar={open ? "open" : "closed"}>

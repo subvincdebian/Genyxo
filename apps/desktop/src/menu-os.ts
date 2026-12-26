@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 export type DesktopMenuWindowAction =
-  "new-code-window" | "main-window" | "full-screen" | "minimize" | "toggle-maximize" | "close-window";
+  "new-code-window" | "main-window" | "full-screen" | "minimize" | "toggle-maximize" | "close-window" | "drag";
 export type DesktopWindowState = "normal" | "maximized" | "fullscreen";
 export type MenuFolder = {
   name: string;
@@ -46,7 +46,7 @@ export function desktopMenuError(error: unknown):
 
 export function isDesktopMenuHost(): boolean {
   return (
-    isTauri() && !import.meta.env.DEV && /Windows/i.test(navigator.userAgent)
+    isTauri() && !import.meta.env.DEV && /Windows|Macintosh/i.test(navigator.userAgent)
   );
 }
 export function isCodeMenuWindow(): boolean {

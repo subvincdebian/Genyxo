@@ -1,7 +1,17 @@
 :root {
   --win: 0rem;
+  --bar-left: 5.2rem;
+  --bar-start: 0.6rem;
 }
-:root[data-frame] {
+:root[data-frame="mac"] {
+  --bar-left: 7.5rem;
+  --bar-start: 5.1rem;
+}
+:root[data-frame="mac"][data-full] {
+  --bar-left: 3rem;
+  --bar-start: 0.6rem;
+}
+:root[data-frame="own"] {
   --win: 8.625rem;
 }
 .gx-window {
@@ -63,7 +73,7 @@
   app-region: drag;
 }
 [data-frame] .gx-shell[data-sidebar="closed"] .gx-main::before {
-  left: 5.2rem;
+  left: var(--bar-left);
 }
 [data-frame] :is(.gx-sidebar > header, .gx-side-head > .gx-grow) {
   app-region: drag;
@@ -72,8 +82,13 @@
   align-self: stretch;
 }
 [data-frame] .gx-talk-head {
-  padding-right: calc(var(--win) - 1rem);
   app-region: drag;
+}
+[data-frame="own"] .gx-talk-head {
+  padding-right: calc(var(--win) - 1rem);
+}
+[data-frame="mac"] .gx-talk-head {
+  padding-left: calc(var(--bar-start) - 1rem);
 }
 [data-frame]
   :is(

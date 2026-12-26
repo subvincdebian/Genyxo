@@ -3,6 +3,6 @@
   "description": "Request the fixed standalone Windows Command Prompt with a native confirmation. No shell input, output, arguments or environment access.",
   "windows": ["main", "code-window"],
   "local": true,
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": ["allow-desktop-menu-open-terminal"]
 }

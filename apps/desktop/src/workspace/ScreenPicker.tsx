@@ -2,6 +2,7 @@ import "./screen-picker.css";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { ScreenSource } from "./account-records";
 import { api, type TurnFile } from "./api";
+import { isMac } from "./platform";
 import { usePreferences } from "./preferences-context";
 import { Button, Dialog, Icon, Loading, Problem, Spinner } from "./ui";
 
@@ -282,7 +283,17 @@ export function ScreenPicker({
         ) : (
           <>
             {error !== null ? (
-              <Problem text={explain(error)} onRetry={refresh} />
+              <Problem
+                text={
+                  isMac
+                    ? t(
+                        "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.",
+                        "Разрешите Genyxo в «Настройки → Конфиденциальность и безопасность → Запись экрана и системного звука» и перезапустите Genyxo.",
+                      )
+                    : explain(error)
+                }
+                onRetry={refresh}
+              />
             ) : sources === null ? (
               <Loading rows={6} />
             ) : (

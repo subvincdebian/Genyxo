@@ -1945,5 +1945,13 @@
   "Download files as PDF, Word, Excel and PowerPoint.": "Файли завантажуються у PDF, Word, Excel і PowerPoint.",
   "All settings are now in the app, along with the pet, themes and work from your phone.": "Усі налаштування тепер у застосунку, а ще улюбленець, теми й робота з телефона.",
   "Create files, tasks and projects with the plus in the sidebar.": "Файли, завдання та проєкти створюються плюсом у бічній панелі.",
-  "Your name, photo and credits are in the sidebar.": "Ім’я, фото й кредити видно в бічній панелі."
+  "Your name, photo and credits are in the sidebar.": "Ім’я, фото й кредити видно в бічній панелі.",
+  "Services": "Служби",
+  "Hide Genyxo": "Сховати Genyxo",
+  "Hide Others": "Сховати інші",
+  "Show All": "Показати всі",
+  "Quit Genyxo": "Завершити Genyxo",
+  "Zoom": "Змінити масштаб",
+  "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.": "Дозвольте Genyxo в «Системні параметри → Приватність і безпека → Доступність». Текст тут.",
+  "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.": "Дозвольте Genyxo в «Системні параметри → Приватність і безпека → Запис екрана та системного звуку» і перезапустіть Genyxo."
 }

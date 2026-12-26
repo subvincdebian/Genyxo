@@ -7,6 +7,7 @@ import { usePreferences } from "./preferences-context";
 import { Button, Dialog, Loading, Problem, Segments, useFeedback } from "./ui";
 import { useExplain } from "./use-code-explain";
 import { useRemote } from "./use-remote";
+import { commandKey } from "./platform";
 
 type Tab = "folder" | "own" | "all";
 
@@ -54,7 +55,7 @@ function Sheet({
         aria-label={label}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.ctrlKey && event.code === "KeyS") {
+          if (commandKey(event) && event.code === "KeyS") {
             event.preventDefault();
             if (dirty) event.currentTarget.form?.requestSubmit();
           }

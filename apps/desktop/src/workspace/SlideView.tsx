@@ -41,6 +41,7 @@ import { openExternal } from "./Markdown";
 import { loadMath, watchMath } from "./math-engine";
 import { usePreferences } from "./preferences-context";
 import { Icon, IconButton } from "./ui";
+import { commandKey } from "./platform";
 
 export type TextPart = Exclude<SlidePart, "image">;
 export type FieldHandle = Readonly<{
@@ -161,7 +162,7 @@ function SlideField({
         ?.focus();
       return;
     }
-    if (event.key === " " && !event.shiftKey && !event.ctrlKey) {
+    if (event.key === " " && !event.shiftKey && !commandKey(event)) {
       if (!autoFormat(root)) return;
       stop();
       settle();
@@ -241,7 +242,7 @@ function SlideField({
         const link = target.closest("a");
         if (link) {
           event.preventDefault();
-          if (event.ctrlKey) openExternal(link.href);
+          if (commandKey(event)) openExternal(link.href);
         }
         const math = target.closest<HTMLElement>("[data-tex]");
         if (math && edit) edit.math(math);
