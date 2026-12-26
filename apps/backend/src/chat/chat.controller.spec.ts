@@ -9,6 +9,7 @@ import { ConfigService } from "@nestjs/config";
 
 describe("ChatController", () => {
   let controller: ChatController;
+  const getModelConfig = jest.fn();
   const updateVideoUrl = jest.fn().mockResolvedValue(undefined);
 
   beforeEach(async () => {
@@ -18,12 +19,23 @@ describe("ChatController", () => {
         { provide: ChatService, useValue: { updateVideoUrl } },
         { provide: UsersService, useValue: {} },
         { provide: FalService, useValue: {} },
-        { provide: PricingService, useValue: {} },
+        { provide: PricingService, useValue: { getModelConfig } },
         { provide: ConfigService, useValue: { get: () => "fixture-secret" } },
       ],
     }).compile();
 
     controller = module.get<ChatController>(ChatController);
+  });
+
+  it("publishes only positive standard rates without private model fields", () => {
+    getModelConfig.mockImplementation((id: string) =>
+      id === "openai/dall-e-3"
+        ? { type: "image", cost: 83, internal: true }
+        : { cost: 0 },
+    );
+    expect(controller.creditExamples()).toEqual([
+      { name: "DALL\u00b7E 3", type: "image", cost: 83 },
+    ]);
   });
 
   it("should be defined", () => {

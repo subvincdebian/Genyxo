@@ -1,4 +1,4 @@
-﻿name: genyxo-dev-stack
+name: genyxo-dev-stack
 
 services:
   app:
@@ -43,7 +43,12 @@ services:
         condition: service_healthy
       temporal:
         condition: service_healthy
-      # Temporal Server (durable execution engine + Web UI on :8233)
+    networks:
+      - dev_net
+      - sandbox_net
+      - browser_net
+
+  # Temporal Server (durable execution engine + Web UI on :8233)
   temporal:
     image: temporalio/temporal:1.25.2
     container_name: genyxo-temporal-dev

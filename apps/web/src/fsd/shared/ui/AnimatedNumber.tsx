@@ -18,12 +18,14 @@ export function AnimatedNumber({
   currency,
   countIn = true,
   animateChanges = false,
+  maximumFractionDigits = 2,
 }: {
   value: number;
   locale: string;
   currency?: string;
   countIn?: boolean;
   animateChanges?: boolean;
+  maximumFractionDigits?: number;
 }) {
   const [shown, setShown] = useState(countIn ? 0 : value);
   const [moving, setMoving] = useState(false);
@@ -68,7 +70,7 @@ export function AnimatedNumber({
   }, [value, animateChanges]);
   const formatter = new Intl.NumberFormat(
     locale,
-    currency ? { style: "currency", currency } : { maximumFractionDigits: 2 },
+    currency ? { style: "currency", currency } : { maximumFractionDigits },
   );
   const text = formatter.format(shown);
   const glyphs = Array.from(text);

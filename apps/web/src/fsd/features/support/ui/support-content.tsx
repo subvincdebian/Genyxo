@@ -1,5 +1,7 @@
 "use client";
+import { useHydrated } from "@/shared/lib/use-hydrated";
 
+import { usePlatformStore } from "@/shared/model/platform-store";
 import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -36,6 +38,8 @@ const priorityTone: Record<TicketPriority, string> = {
 };
 
 export function SupportContent() {
+  const hydrated = useHydrated();
+  const setFaqOpen = usePlatformStore((s) => s.setFaqOpen);
   const { t } = useLanguage();
   const { tickets, status, submitting, formError, createTicket } = useSupport();
   const [form, setForm] = useState<TicketForm>(emptyForm);
@@ -67,7 +71,7 @@ export function SupportContent() {
           )}
         </p>
         {/* features/support/model/support-inline1.js opens #faqWindow from it. */}
-        <button type="button" id="openFaqBtn" className={styles.faqButton}>
+        <button type="button" id="openFaqBtn" disabled={!hydrated} aria-haspopup="dialog" onClick={() => setFaqOpen(true)} className={styles.faqButton}>
           <i className="fas fa-circle-question" aria-hidden="true" />
           <span data-i18n="faq.title">{t("faq.title", "Help & FAQ")}</span>
         </button>

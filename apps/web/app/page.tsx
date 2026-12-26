@@ -7,6 +7,8 @@ import "@/shared/styles/genyxo-icons.css";
 import "@/shared/styles/genyxo-orb.css";
 import "@/shared/styles/home-workspace-demo.css";
 import "@/shared/styles/home-sections.css";
+import "@/shared/styles/home-packs.css";
+import "@/shared/styles/home-nav.css";
 import "lenis/dist/lenis.css";
 import { RouteScope } from "@/shared/ui/route-scope";
 
@@ -26,8 +28,7 @@ export default function Page() {
   return (
     <RouteScope name="home">
       {/* Touch screens, low-core or low-memory devices get the lite visual tier
-          (home-premium.css): static light instead of live blur, no backdrop
-          blur, softer shadows. Set before first paint, so nothing flips. */}
+          (home-premium.css): static lighting, blur limited to the navbar. Set before first paint, so nothing flips. */}
       <script dangerouslySetInnerHTML={{ __html: "(function(){var n=navigator,m=window.matchMedia;if(m('(pointer:coarse)').matches||m('(max-width:850px)').matches||(n.hardwareConcurrency||8)<=4||(n.deviceMemory||8)<=4)document.documentElement.classList.add('gx-lite')})()" }} />
       <DeferredStylesheet href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" idle />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(homeStructuredData()).replace(/</g, "\\u003c") }} />

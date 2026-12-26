@@ -12,6 +12,9 @@ const FUNNEL_EVENTS = {
   compare_question: ["explain", "create", "debug"],
   free_view: [],
   pricing_view: [],
+  pack_open: [],
+  pack_select: ["1", "2", "3", "4", "5", "6"],
+  pack_checkout: ["1", "2", "3", "4", "5", "6"],
   cta_click: [
     "hero_chat",
     "hero_credits",

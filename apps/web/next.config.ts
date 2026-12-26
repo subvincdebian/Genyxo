@@ -24,6 +24,7 @@ const config: NextConfig = {
   distDir: process.env.GENYXO_NEXT_DIST_DIR || ".next",
   transpilePackages: ["@genyxo/ui"],
   devIndicators: false,
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
   turbopack: {

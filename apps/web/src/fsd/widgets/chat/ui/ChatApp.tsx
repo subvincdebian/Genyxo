@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import { usePlatformStore } from "@/shared/model/platform-store";
@@ -10,39 +11,18 @@ import {
 
 const EMPTY_MESSAGES: ChatMessageItem[] = [];
 
-function getModelMeta(modelId: string): ChatModelOption {
-  const found = CHAT_MODELS.find((m) => m.id === modelId);
-  if (found) return found;
-  const lower = modelId.toLowerCase();
-  const icon = lower.includes("claude") || lower.includes("anthropic")
-    ? "/images/models/claude-ai.svg"
-    : lower.includes("gpt") || lower.includes("openai")
-      ? "/images/models/openai.svg"
-      : lower.includes("deepseek")
-        ? "/images/models/deepseek.svg"
-        : lower.includes("grok")
-          ? "/images/models/grok.svg"
-          : lower.includes("llama") || lower.includes("meta")
-            ? "/images/models/meta.svg"
-            : lower.includes("mistral")
-              ? "/images/models/mistral.svg"
-              : lower.includes("qwen")
-                ? "/images/models/qwen.svg"
-                : lower.includes("nvidia") || lower.includes("nemotron")
-                  ? "/images/models/nvidia-nemotron.svg"
-                  : "/images/models/gemini.svg";
-  const label = modelId.includes("/") ? modelId.split("/")[1] : modelId;
-  return { id: modelId, label, provider: "Models", icon, mode: "chat" };
-}
+import { CHAT_MODELS } from "@/entities/chat-model";
+import { getModelMeta } from "@/shared/lib/model-catalog";
+import { ModelMenu, ModelMark } from "@/shared/ui/ModelMenu";
+import { VirtualizedMessageList } from "./VirtualizedMessageList";
+import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
+import { formatCredits } from "@/shared/lib/format-credits";
+import { AvatarNavbar, useSessionProfile } from "@/entities/session";
 import { ChatSkeleton } from "./ChatSkeleton";
 import { ChatSync, type ChatDraft } from "./ChatSync";
 import stateStyles from "./chat-state.module.css";
 import { CHAT_FILES, sentFiles, type SentFile } from "@/features/conversation/model/chat-files";
 import { loadChat, loadOlder } from "@/features/conversation/model/chat-history";
-import { VirtualizedMessageList } from "./VirtualizedMessageList";
-import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
-import { AvatarNavbar } from "@/entities/session";
-import { CHAT_MODELS, type ChatModelOption } from "@/entities/chat-model";
 import { WelcomeGreeting } from "./WelcomeGreeting";
 import { ComposerPlusMenu } from "./ComposerPlusMenu";
 import { ChatHeaderActions } from "./ChatHeaderActions";
@@ -151,6 +131,9 @@ export function ChatApp({
   const { settings: interactionSettings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
   const copy = chatMessages[useLanguage().lang];
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
+  const router = useRouter();
+  const sessionProfile = useSessionProfile();
+  const { lang, t } = useLanguage();
   const convKey = conversationKey(activeConversationId);
   const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
   const selectedModel = useConversationStore((s) => s.selectedModel);
@@ -162,34 +145,14 @@ export function ChatApp({
   const appendThinkingDelta = useConversationStore((s) => s.appendThinkingDelta);
   const finishStream = useConversationStore((s) => s.finishStream);
 
+  const [showLatest, setShowLatest] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [modelMode, setModelMode] = useState<"chat" | "image" | "video">("chat");
-  const [modelSearch, setModelSearch] = useState("");
   const modelSelectorRef = useRef<HTMLDivElement | null>(null);
   const activeModelMeta = useMemo(() => getModelMeta(selectedModel), [selectedModel]);
-  const filteredModels = useMemo(() => {
-    const q = modelSearch.trim().toLowerCase();
-    return CHAT_MODELS.filter((m) => m.mode === modelMode && (!q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)));
-  }, [modelMode, modelSearch]);
-
-  const groupedModels = useMemo(() => {
-    const map = new Map<string, ChatModelOption[]>();
-    for (const model of filteredModels) {
-      const list = map.get(model.provider) ?? [];
-      list.push(model);
-      map.set(model.provider, list);
-    }
-    return Array.from(map.entries());
-  }, [filteredModels]);
-
-  const [collapsedProviders, setCollapsedProviders] = useState<Record<string, boolean>>({});
-  const toggleProvider = useCallback((provider: string) => {
-    setCollapsedProviders((prev) => ({ ...prev, [provider]: !prev[provider] }));
-  }, []);
-
   useEffect(() => {
     if (!modelMenuOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (modelSelectorRef.current && !modelSelectorRef.current.contains(e.target as Node)) {
         setModelMenuOpen(false);
       }
@@ -197,10 +160,10 @@ export function ChatApp({
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") setModelMenuOpen(false);
     };
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [modelMenuOpen]);
@@ -208,7 +171,7 @@ export function ChatApp({
   const handleSelectModel = useCallback((modelId: string) => {
     setSelectedModel(modelId);
     setModelMenuOpen(false);
-    setModelSearch("");
+
     const select = document.getElementById("modelSelect") as HTMLSelectElement | null;
     if (select) {
       select.value = modelId;
@@ -1062,177 +1025,20 @@ export function ChatApp({
             className="model-select-wrapper model-selector"
             id="model-selector"
           >
-            <div
-              className={`custom-select${modelMenuOpen ? " open active" : ""}`}
-              id="customModelSelect"
-              role="button"
-              tabIndex={0}
-              aria-haspopup="listbox"
-              aria-expanded={modelMenuOpen}
-              onClick={() => setModelMenuOpen((open) => !open)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setModelMenuOpen((open) => !open);
-                }
-              }}
-            >
+            <button type="button" className="custom-select" id="customModelSelect"
+              aria-label={activeModelMeta.label} aria-haspopup="dialog" aria-expanded={modelMenuOpen}
+              onClick={() => setModelMenuOpen(open => !open)}>
               <span className="current-model-name">
-                <img
-                  className="model-option-icon"
-                  src={activeModelMeta.icon}
-                  alt=""
-                  width={22}
-                  height={22}
-                  aria-hidden="true"
-                />
+                <ModelMark model={activeModelMeta} />
                 <span className="model-option-label">{activeModelMeta.label}</span>
               </span>
-              {workspace ? <span className="caret gx-caret"><WorkspaceIcon name="chevron-down" size={16} /></span> : <i className="fas fa-chevron-down caret"></i>}
-              <div
-                className={`model-picker-menu${modelMenuOpen ? " show" : ""}`}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="model-picker-tabs" data-active-mode={modelMode} role="tablist" aria-label="Creation mode">
-                  {(["chat", "image", "video"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      data-mode={mode}
-                      role="tab"
-                      aria-selected={modelMode === mode}
-                      onClick={() => setModelMode(mode)}
-                    >
-                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  className="model-picker-search"
-                  type="search"
-                  value={modelSearch}
-                  onChange={(e) => setModelSearch(e.target.value)}
-                  placeholder="Search models"
-                  aria-label="Search models"
-                />
-                <ul className="custom-options" role="listbox" aria-label="Compatible models">
-                  {groupedModels.length === 0 ? (
-                    <li className="model-picker-empty" role="option" aria-disabled="true" aria-selected="false">
-                      {modelMode === "video" ? copy.videoUnavailable : "No models found"}
-                    </li>
-                  ) : (
-                    groupedModels.map(([provider, items]) => {
-                      const isCollapsed = !modelSearch.trim() && Boolean(collapsedProviders[provider]);
-                      return (
-                        <li key={provider} className="model-provider" role="presentation">
-                          <button
-                            type="button"
-                            className="model-provider-heading"
-                            aria-expanded={!isCollapsed}
-                            onClick={() => toggleProvider(provider)}
-                          >
-                            <span>{provider}</span>
-                            <span style={{ marginLeft: "auto", opacity: 0.65, fontSize: "11px" }}>
-                              {isCollapsed ? "+" : "−"}
-                            </span>
-                          </button>
-                          <ul className="model-provider-options" hidden={isCollapsed}>
-                            {items.map((model) => (
-                              <li
-                                key={model.id}
-                                role="option"
-                                tabIndex={0}
-                                aria-selected={selectedModel === model.id}
-                                className={selectedModel === model.id ? "active" : undefined}
-                                onClick={() => handleSelectModel(model.id)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    handleSelectModel(model.id);
-                                  }
-                                }}
-                              >
-                                <img
-                                  className="model-option-icon"
-                                  src={model.icon}
-                                  alt=""
-                                  width={20}
-                                  height={20}
-                                  aria-hidden="true"
-                                />
-                                <span className="model-option-label">{model.label}</span>
-                                {model.credits ? (
-                                  <span className="model-option-credits">{model.credits} cr</span>
-                                ) : null}
-                              </li>
-                            ))}
-                          </ul>
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-              </div>
-            </div>
-            {"\n\n                        "}
-            <select
-              disabled={!ready}
-              id="modelSelect"
-              style={{ display: "none" }}
-              defaultValue="google/gemini-3.5-flash-lite"
-            >
-              {"\n                            "}
-              <option value="auto">{"Auto"}</option>
-              {/* Paid models: credits per message, as in the backend price list. */}
-              <option value="anthropic/claude-opus-5.5" data-credits="75">{"Claude Opus 5.5"}</option>
-              <option value="anthropic/claude-fable-5.2" data-credits="150">{"Claude Fable 5.2"}</option>
-              <option value="anthropic/claude-fable-5.1" data-credits="185">{"Claude Fable 5.1"}</option>
-              <option value="anthropic/claude-fable-5" data-credits="185">{"Claude Fable 5"}</option>
-              <option value="anthropic/claude-opus-5" data-credits="95">{"Claude Opus 5"}</option>
-              <option value="anthropic/claude-sonnet-5.5" data-credits="40">{"Claude Sonnet 5.5"}</option>
-              <option value="anthropic/claude-sonnet-5" data-credits="40">{"Claude Sonnet 5"}</option>
-              <option value="anthropic/claude-haiku-5.5" data-credits="5">{"Claude Haiku 5.5"}</option>
-              <option value="openai/gpt-6.2-astra" data-credits="150">{"GPT-6.2 Astra"}</option>
-              <option value="openai/gpt-6-astra" data-credits="185">{"GPT-6 Astra"}</option>
-              <option value="openai/gpt-6.2-sol" data-credits="40">{"GPT-6.2 Sol"}</option>
-              <option value="openai/gpt-6.1-sol" data-credits="40">{"GPT-6.1 Sol"}</option>
-              <option value="openai/gpt-6-sol" data-credits="40">{"GPT-6 Sol"}</option>
-              <option value="openai/gpt-6.1-terra" data-credits="20">{"GPT-6.1 Terra"}</option>
-              <option value="openai/gpt-6-luna" data-credits="5">{"GPT-6 Luna"}</option>
-              <option value="google/gemini-4-argon" data-credits="40">{"Gemini 4 Argon"}</option>
-              <option value="google/gemini-4-carbon" data-credits="40">{"Gemini 4 Carbon"}</option>
-              <option value="google/gemini-4-neon" data-credits="60">{"Gemini 4 Neon"}</option>
-              <option value="google/gemini-4-hydrogen" data-credits="30">{"Gemini 4 Hydrogen"}</option>
-              <option value="google/gemini-3.5-flash">{"Gemini 3.5 Flash"}</option>
-              <option value="google/gemini-3.5-flash-lite">{"Gemini 3.5 Flash-Lite"}</option>
-              <option value="google/gemini-2.5-flash">{"Gemini 2.5 Flash"}</option>
-              <option value="google/gemini-3.1-flash-lite">{"Gemini 3.1 Flash-Lite"}</option>
-              <option value="groq/openai/gpt-oss-120b">{"GPT-OSS 120B"}</option>
-              <option value="groq/openai/gpt-oss-20b">{"GPT-OSS 20B"}</option>
-              <option value="groq/qwen/qwen3.8-27b">{"Qwen 3.8"}</option>
-              <option value="cf/qwen/qwen2.5-coder-32b-instruct">{"Qwen 2.5 Coder"}</option>
-              <option value="cf/meta/llama-3.3-70b-instruct-fp8-fast">{"Llama 3.3 70B"}</option>
-              <option value="cf/meta/llama-4-scout-17b-16e-instruct">{"Llama 4 Scout"}</option>
-              <option value="nim/mistralai/mistral-large-4-1t-a52b">{"Mistral Large 4"}</option>
-              <option value="cf/mistralai/mistral-small-3.1-24b-instruct">{"Mistral Small 3.1"}</option>
-              <option value="nim/minimaxai/minimax-m3.1-flash">{"MiniMax M3.1 Flash"}</option>
-              <option value="nim/stepfun-ai/step-5-preview">{"Step 5"}</option>
-              <option value="cf/zai-org/glm-4.7-flash">{"GLM 4.7 Flash"}</option>
-              <option value="nvidia/nemotron-3-ultra-550b-a55b:free">{"Nemotron 3 Ultra"}</option>
-              <option value="nvidia/nemotron-3.5-super-vl:free">{"Nemotron 3.5 Super"}</option>
-              <option value="nvidia/nemotron-3.5-lightning:free">{"Nemotron 3.5 Lightning"}</option>
-              <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free">{"Nemotron 3 Nano Omni"}</option>
-              <option value="nim/nvidia/nemotron-3.5-bolt-e4b">{"Nemotron 3.5 Bolt"}</option>
-              <option value="google/gemma-4-31b-it:free">{"Gemma 4"}</option>
-              <option value="cf/ibm-granite/granite-4.0-h-micro">{"Granite 4.0 Micro"}</option>
-              <option value="recursive/flint-v1.0:free">{"Flint 1.0"}</option>
-              <option value="liquid/lfm-3-1.7b:free">{"LFM 3"}</option>
-              <option value="cf/black-forest-labs/flux-2-dev">{"FLUX.2 Dev"}</option>
-              <option value="cf/leonardo/lucid-origin">{"Lucid Origin"}</option>
-              <option value="cf/black-forest-labs/flux-2-klein-9b">{"FLUX.2 Klein 9B"}</option>
-              <option value="cf/leonardo/phoenix-1.0">{"Phoenix 1.0"}</option>
-              <option value="cf/black-forest-labs/flux-2-klein-4b">{"FLUX.2 Klein 4B"}</option>
-              <option value="nim/black-forest-labs/flux.1-schnell">{"FLUX.1 Schnell"}</option>
+              <span className="caret gx-caret"><WorkspaceIcon name="chevron-down" size={16} /></span>
+            </button>
+            <ModelMenu models={CHAT_MODELS} videoUnavailable={copy.videoUnavailable} open={modelMenuOpen} selected={selectedModel} onSelect={handleSelectModel}
+              onClose={() => setModelMenuOpen(false)} />
+            <select disabled={!ready} id="modelSelect" hidden value={selectedModel}
+              onChange={event => setSelectedModel(event.target.value)}>
+              {CHAT_MODELS.map(model => <option key={model.id} value={model.id} data-credits={model.credits}>{model.label}</option>)}
             </select>
             {"\n                "}
           </div>
@@ -1248,16 +1054,16 @@ export function ChatApp({
                   disabled={!ready}
                   id="creditsBtn"
                   className="creditsBtn primary"
-                  aria-label="Get More Credits"
-                  onClick={(event) => dispatch("chat-15", event)}
+                  aria-label={[formatCredits(sessionProfile?.credits, lang), t("checkout.credits", "credits"), t("account.add_credits", "Add credits")].join(" ")}
+                  onClick={() => router.push("/checkout")}
                 >
                   {"\n                                "}
                   <span className="credits-gem" aria-hidden="true">{workspace ? <WorkspaceIcon name="gem" size={14} /> : "✦"}</span>
                   {" \n                                "}
-                  <span id="creditBalance">{"0"}</span>
-                  <span className="credits-unit">credits</span>
+                  <span id="creditBalance">{formatCredits(sessionProfile?.credits, lang)}</span>
+                  <span className="credits-unit">{t("checkout.credits", "credits")}</span>
                   <span className="credits-cta hide-on-mobile credits-text">
-                    {"Add credits"}
+                    {t("account.add_credits", "Add credits")}
                   </span>
                   {"\n                            "}
                 </button>
@@ -1303,7 +1109,12 @@ export function ChatApp({
               </button>
             </div>}
           </div>
-          <div className="messages-container" id="chatBox">
+          <div className="messages-container" id="chatBox" ref={log} onScrollCapture={(event) => {
+            const target = event.target as HTMLElement;
+            if (target === log.current || target.getAttribute("role") === "log") {
+              setShowLatest(target.scrollHeight - target.scrollTop - target.clientHeight > 180);
+            }
+          }}>
             {workspace && messages.length === 0 && activeConversationId && history?.status === "loading" ? <ChatSkeleton /> : null}
             {workspace && messages.length === 0 && activeConversationId && history?.status === "error" ? <div className={stateStyles.problem} role="alert"><p>{copy.loadFailed}</p><button type="button" className={stateStyles.button} onClick={() => void loadChat(activeConversationId, { force: true })}>{copy.retry}</button></div> : null}
             {messages.length > 0 ? <VirtualizedMessageList key={convKey} messages={messages} olderLabel={history?.hasMore ? copy.older : undefined} onOlder={activeConversationId ? () => loadOlder(activeConversationId).catch(() => pushToast(copy.loadFailed, "error")) : undefined} /> : null}
@@ -1321,7 +1132,12 @@ export function ChatApp({
           {workspace && <ChatSync onDraft={receiveDraft} />}
           {workspace && <VoiceStage />}
           <div className="chat-input-container">
-            {workspace && <button type="button" id="scrollBottomBtn" className="gx-scroll-bottom" aria-label="Scroll to latest message" tabIndex={-1}><WorkspaceIcon name="arrow-down" size={18} /></button>}
+            {workspace && <button type="button" id="scrollBottomBtn" className={showLatest ? "gx-scroll-bottom is-visible" : "gx-scroll-bottom"} aria-label="Scroll to latest message"
+              onClick={() => {
+                const list = log.current?.querySelector<HTMLElement>('[role="log"]');
+                if (list) list.scrollTop = list.scrollHeight;
+                if (log.current) log.current.scrollTop = log.current.scrollHeight;
+              }}><WorkspaceIcon name="arrow-down" size={18} /></button>}
             {"\n                    "}
             <div className="input-wrapper" id="dropZone" onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer.files.length) return; event.preventDefault(); addFiles(Array.from(event.dataTransfer.files)); }} onPaste={(event) => { const pasted = Array.from(event.clipboardData.files); if (!pasted.length) return; event.preventDefault(); addFiles(pasted); }}>
               {"\n                        "}

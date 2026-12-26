@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function Checkout() {
   return (
-    <Suspense fallback={<div style={{ minHeight: "100dvh", background: "#050908" }} />}>
+    <Suspense fallback={<div style={{ minHeight: "100dvh", background: "#0a0c0b" }} />}>
       <CheckoutPage />
     </Suspense>
   );

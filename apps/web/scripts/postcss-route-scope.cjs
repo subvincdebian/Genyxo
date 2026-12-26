@@ -23,6 +23,8 @@ const routeStylesheets = {
     ".gx-route-policies",
   ],
   "src/fsd/shared/styles/home-premium.css": [".gx-route-home"],
+  "src/fsd/shared/styles/home-packs.css": [".gx-route-home"],
+  "src/fsd/shared/styles/home-nav.css": [".gx-route-home"],
   "src/fsd/shared/styles/home-workspace-demo.css": [".gx-route-home"],
   "src/fsd/shared/styles/home-sections.css": [".gx-route-home"],
   "node_modules/lenis/dist/lenis.css": [".gx-route-home"],

@@ -59,7 +59,7 @@ export function useSupport() {
     } catch {
       token.current = null;
     }
-    if (!token.current) router.replace("/");
+    if (!token.current) router.replace("/sign-in?next=%2Fsupport");
     else
       queueMicrotask(() => {
         if (!mounted.signal.aborted) void reload();

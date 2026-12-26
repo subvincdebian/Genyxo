@@ -112,5 +112,13 @@
   .pl-section { animation: none; }
   .pl-row-action, .pl-tile-lg, .pl-section-title button .gi { transition: none; }
 }
+
+/* The enclosing search pill paints the focus ring. Keep the native outline
+   in forced-colors mode where the pill's shadow may be suppressed. */
+@media (forced-colors: none) {
+  .workspace-shell .pl-page > .wp-search input:focus-visible {
+    outline: none !important;
+  }
+}
 .pl-section-title.pl-yours { justify-content: space-between; }
 .pl-section-title.pl-yours button { color: var(--gx-text-2); font: 500 14px/1 var(--gx-font); }

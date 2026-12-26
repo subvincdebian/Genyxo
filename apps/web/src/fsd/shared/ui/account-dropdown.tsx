@@ -1,7 +1,16 @@
 "use client";
-import { useEffect, useRef } from "react";
-import { useLanguage } from "@/shared/i18n";
-import { WorkspaceIcon, WorkspaceMenu } from "./workspace";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AccountPanel } from "./account-panel";
+import { formatCredits } from "@/shared/lib/format-credits";
+import { Spinner } from "./Spinner";
+import {
+  useLanguage,
+  detectLanguage,
+  type Language,
+  LANGUAGES,
+  LANGUAGE_NAMES,
+} from "@/shared/i18n";
+import { WorkspaceIcon } from "./workspace";
 import { Avatar } from "./Avatar";
 import styles from "./account-dropdown.module.css";
 
@@ -14,143 +23,346 @@ export type AccountDropdownProfile = {
 };
 type Props = {
   profile?: AccountDropdownProfile | null;
-  trigger?: HTMLElement | null;
-  onClose?: () => void;
+  trigger: HTMLElement;
+  keyboard: boolean;
+  onClose: () => void;
   onNavigate?: (url: string) => void;
   onSignOut?: () => void;
   unreadCount?: number;
 };
+type Choice = Language | "auto";
+
+function Email({ email }: { email: string }) {
+  const { t } = useLanguage();
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(""), 1800);
+    return () => clearTimeout(timeout);
+  }, [notice]);
+  const at = email.lastIndexOf("@");
+  return (
+    <button
+      className={styles.email}
+      role="menuitem"
+      tabIndex={-1}
+      aria-live="polite"
+      aria-label={
+        notice || t("account.copy_email", "Copy email") + " · " + email
+      }
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(email);
+          setNotice(t("account.copied", "Copied"));
+        } catch {
+          setNotice(t("account.copy_failed", "Copy failed"));
+        }
+      }}
+    >
+      {notice ? (
+        <span>{notice}</span>
+      ) : (
+        <>
+          <span>{at > 0 ? email.slice(0, at) : email}</span>
+          {at > 0 && <span>{email.slice(at)}</span>}
+        </>
+      )}
+      <WorkspaceIcon name="copy" size={13} />
+    </button>
+  );
+}
+
 /** Shared account menu used by every signed-in navbar. */
 export function AccountDropdown({
   profile,
   trigger,
-  onClose = () => {},
+  keyboard,
+  onClose,
   onNavigate,
   onSignOut,
   unreadCount,
 }: Props) {
-  const { t, lang } = useLanguage();
-  const first = useRef<HTMLAnchorElement>(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() =>
-      first.current?.focus({ preventScroll: true }),
-    );
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseRef.current();
-    };
-    document.addEventListener("keydown", escape);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("keydown", escape);
-    };
-  }, []);
-  const navigate = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    url: string,
-  ) => {
+  const { t, lang, preference, changeLanguage } = useLanguage();
+  const [page, setPage] = useState<"main" | "language" | "help">("main");
+  const [pending, setPending] = useState("");
+  const [failed, setFailed] = useState<Choice | null>(null);
+  const email = profile?.email;
+  const initials = (profile?.name || email || "G")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toLocaleUpperCase();
+  const autoName = LANGUAGE_NAMES[detectLanguage()];
+  const retry = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (failed) retry.current?.scrollIntoView({ block: "nearest" });
+  }, [failed]);
+  const view = useRef<HTMLDivElement>(null);
+  const previous = useRef(page);
+  useLayoutEffect(() => {
+    const root = view.current!;
+    const from = previous.current;
+    previous.current = page;
+    const scroller = root.closest("section")!;
+    scroller.scrollTop = 0;
+    const focus =
+      page === "main"
+        ? root.querySelector<HTMLElement>('[data-page="' + from + '"]')
+        : root.querySelector<HTMLElement>("[aria-checked=true], [data-first]");
+    focus?.focus({ preventScroll: true });
     if (
-      !onNavigate ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
+      focus &&
+      focus.getBoundingClientRect().bottom >
+        scroller.getBoundingClientRect().bottom
     )
-      return;
-    event.preventDefault();
-    onClose();
-    onNavigate(url);
+      focus.scrollIntoView({ block: "nearest" });
+  }, [page]);
+  const back = () => {
+    setFailed(null);
+    setPage("main");
   };
-  const links = [
-    ["/profile#profile", "user", t("account.profile", "Profile")],
-    ["/notifications", "bell", t("menu.notifications", "Notifications")],
-    ["/support", "help", t("account.help_support", "Help & support")],
-    ["/profile#language", "globe", t("menu.language", "Language")],
-    ["mailto:info@genyxo.com", "mail", t("menu.contact", "Contact us")],
-  ];
-  const content = (
-    <>
-      <div className={styles.identity}>
-        <Avatar
-          name={profile?.name || profile?.email || "G"}
-          src={profile?.avatar}
-          size={40}
-        />
-        <div>
-          <strong>{profile?.name || "-"}</strong>
-          <small>{profile?.email || ""}</small>
-        </div>
-      </div>
-      <div className={styles.balance}>
-        <a
-          href="/profile#billing"
-          onClick={(event) => navigate(event, "/profile#billing")}
-          className={styles.amount}
-          aria-label={t("account.billing", "Credits & billing")}
-        >
-          <WorkspaceIcon name="gem" size={20} />
-          <strong>
-            {new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(
-              Number(profile?.credits || 0),
-            )}
-          </strong>
-        </a>
-        <span>{t("account.available_credits", "Available credits")}</span>
-        <a
-          className={styles.buy}
-          href="/#products"
-          onClick={(event) => navigate(event, "/#products")}
-        >
-          {t("account.buy_credits", "Buy credits")}
-        </a>
-      </div>
-      {links.map(([url, icon, label], index) => (
-        <a
-          ref={index === 0 ? first : undefined}
-          role="menuitem"
-          key={url}
-          href={url}
-          onClick={(event) => navigate(event, url)}
-          className={styles.item}
-        >
-          <WorkspaceIcon name={icon} size={19} />
-          <span>{label}</span>
-          {icon === "bell" && Boolean(unreadCount) && (
-            <span className={styles.badge}>
-              {unreadCount! > 99 ? "99+" : unreadCount}
-            </span>
-          )}
-        </a>
-      ))}
-      {profile?.role === "admin" && (
-        <a
-          role="menuitem"
-          className={styles.item}
-          href="/admin"
-          onClick={(event) => navigate(event, "/admin")}
-        >
-          <WorkspaceIcon name="settings" size={19} />
-          {t("account.admin_dashboard", "Admin dashboard")}
-        </a>
-      )}
-      <div className={styles.divider} />
-      <button
-        type="button"
-        role="menuitem"
-        className={`${styles.item} ${styles.logout}`}
-        onClick={onSignOut}
-      >
-        <WorkspaceIcon name="logout" size={19} />
-        <span>{t("account.sign_out", "Sign out")}</span>
-      </button>
-    </>
-  );
+  const select = async (code: Choice) => {
+    if (pending) return;
+    const source = view.current;
+    setFailed(null);
+    if (code === preference) return back();
+    setPending(code);
+    const ok = await changeLanguage(code, { strict: true });
+    setPending("");
+    // The user may have left and even reopened the language screen during the fetch.
+    if (!source || view.current !== source) return;
+    if (ok) back();
+    else setFailed(code);
+  };
+  const link = (url: string) => ({
+    href: url,
+    role: "menuitem",
+    tabIndex: -1,
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      onClose();
+      if (onNavigate && url.startsWith("/")) {
+        event.preventDefault();
+        onNavigate(url);
+      }
+    },
+  });
+  const language = t("menu.language", "Language");
+  const help = t("account.help_support", "Help & support");
+  const label =
+    page === "main"
+      ? t("account.profile_menu", "Profile menu")
+      : page === "language"
+        ? language
+        : help;
+  const chevron = <WorkspaceIcon name="chevron" size={16} />;
   return (
-    <WorkspaceMenu trigger={trigger} className={styles.menu} onClose={onClose}>
-      {content}
-    </WorkspaceMenu>
+    <AccountPanel
+      trigger={trigger}
+      keyboard={keyboard}
+      onClose={onClose}
+      label={label}
+      page={page}
+      onBack={page === "main" ? undefined : back}
+    >
+      <div key={page} ref={view} className={styles.view} data-view={page}>
+        {page === "main" ? (
+          <>
+            <div className={styles.identity}>
+              <a
+                {...link("/profile#profile")}
+                className={styles.profile}
+                aria-label={
+                  t("account.profile", "Profile") +
+                  " · " +
+                  (profile?.name || email)
+                }
+              >
+                {profile?.avatar ? (
+                  <Avatar
+                    name={profile.name || profile.email || "G"}
+                    src={profile.avatar}
+                    size={38}
+                  />
+                ) : (
+                  <span aria-hidden="true" className={styles.initials}>
+                    {initials}
+                  </span>
+                )}
+                <strong>{profile?.name || email?.split("@")[0]}</strong>
+                {chevron}
+              </a>
+              {email && <Email email={email} />}
+            </div>
+            <div className={styles.balance}>
+              <a
+                {...link("/profile#usage")}
+                className={styles.amount}
+                aria-label={
+                  t("account.credit_usage", "Credit usage") +
+                  " · " +
+                  formatCredits(profile?.credits, lang)
+                }
+              >
+                <small>
+                  {t("account.available_credits", "Available credits")}
+                </small>
+                <strong key={profile?.credits}>
+                  {formatCredits(profile?.credits, lang)}
+                  {chevron}
+                </strong>
+              </a>
+              <a {...link("/checkout")} className={styles.buy}>
+                {t("account.add_credits", "Add credits")}
+              </a>
+            </div>
+            <a {...link("/notifications")} className={styles.item}>
+              <WorkspaceIcon name="bell" size={18} />
+              <span>{t("menu.notifications", "Notifications")}</span>
+              {!!unreadCount && (
+                <b className={styles.badge}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </b>
+              )}
+            </a>
+            <a {...link("/profile#general")} className={styles.item}>
+              <WorkspaceIcon name="settings" size={18} />
+              {t("account.settings", "Settings")}
+            </a>
+            <button
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.item}
+              data-page="language"
+              onClick={() => setPage("language")}
+            >
+              <WorkspaceIcon name="globe" size={18} />
+              <span>{language}</span>
+              <small lang={lang}>{LANGUAGE_NAMES[lang]}</small>
+              {chevron}
+            </button>
+            <button
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.item}
+              data-page="help"
+              onClick={() => setPage("help")}
+            >
+              <WorkspaceIcon name="help" size={18} />
+              <span>{help}</span>
+              {chevron}
+            </button>
+            {profile?.role === "admin" && (
+              <a {...link("/admin")} className={styles.item}>
+                <WorkspaceIcon name="settings" size={18} />
+                {t("account.admin_dashboard", "Admin dashboard")}
+              </a>
+            )}
+            <div className={styles.divider} role="separator" />
+            <button
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.item + " " + styles.logout}
+              onClick={onSignOut}
+            >
+              <WorkspaceIcon name="logout" size={18} />
+              {t("account.sign_out", "Sign out")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.item + " " + styles.back}
+              aria-label={t("account.back", "Back")}
+              onClick={back}
+            >
+              {chevron}
+              {label}
+            </button>
+            {page === "help" ? (
+              <>
+                <a
+                  {...link("/policies/faq")}
+                  className={styles.item}
+                  data-first
+                >
+                  <WorkspaceIcon name="help" size={18} />
+                  {t("menu.help", "Help Center")}
+                </a>
+                <a {...link("/support#ticketSubject")} className={styles.item}>
+                  <WorkspaceIcon name="edit" size={18} />
+                  {t("account.report_bug", "Report a bug")}
+                </a>
+                <a
+                  {...link("/profile#keyboard")}
+                  className={styles.item + " " + styles.desktop}
+                >
+                  <WorkspaceIcon name="list" size={18} />
+                  {t("account.keyboard_shortcuts", "Keyboard shortcuts")}
+                </a>
+                <a {...link("mailto:info@genyxo.com")} className={styles.item}>
+                  <WorkspaceIcon name="mail" size={18} />
+                  {t("menu.contact", "Contact us")}
+                </a>
+              </>
+            ) : (
+              <>
+                {(["auto", ...LANGUAGES] as const).map((code) => (
+                  <button
+                    key={code}
+                    role="menuitemradio"
+                    tabIndex={-1}
+                    aria-checked={preference === code}
+                    aria-disabled={!!pending}
+                    className={styles.item}
+                    onClick={() => void select(code)}
+                  >
+                    <span lang={code === "auto" ? lang : code}>
+                      {code === "auto"
+                        ? t("account.auto_detect", "Auto-detect")
+                        : LANGUAGE_NAMES[code]}
+                    </span>
+                    {code === "auto" && <small>{autoName}</small>}
+                    {pending === code ? (
+                      <i className={styles.pending} aria-busy="true">
+                        <Spinner size="xs" />
+                      </i>
+                    ) : preference === code ? (
+                      <WorkspaceIcon name="check" size={18} />
+                    ) : null}
+                  </button>
+                ))}
+                {failed && (
+                  <div role="alert" className={styles.error}>
+                    <span>
+                      {t(
+                        "account.language_unavailable",
+                        "Couldn’t load {name}.",
+                      ).replace(
+                        "{name}",
+                        failed === "auto" ? autoName : LANGUAGE_NAMES[failed],
+                      )}
+                    </span>
+                    <button
+                      role="menuitem"
+                      tabIndex={-1}
+                      ref={retry}
+                      onClick={() => void select(failed)}
+                    >
+                      {t("checkout.retry", "Try again")}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </AccountPanel>
   );
 }

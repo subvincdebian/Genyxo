@@ -37,11 +37,26 @@ function read(): SessionProfile {
     return null;
   }
 }
+let subscribers = 0;
+let revision = 0;
+
+function updateBalance(event: Event) {
+  const amount = (event as CustomEvent<number>).detail;
+  if (!Number.isFinite(amount) || !localStorage.getItem("authToken")) return;
+  revision++;
+  localStorage.setItem("userCredits", String(amount));
+  document.dispatchEvent(new Event("genyxo:credits"));
+}
+
 function subscribe(callback: () => void) {
+  if (++subscribers === 1)
+    document.addEventListener("genyxo:balance", updateBalance);
   document.addEventListener("genyxo:session", callback);
   document.addEventListener("genyxo:credits", callback);
   window.addEventListener("storage", callback);
   return () => {
+    if (--subscribers === 0)
+      document.removeEventListener("genyxo:balance", updateBalance);
     document.removeEventListener("genyxo:session", callback);
     document.removeEventListener("genyxo:credits", callback);
     window.removeEventListener("storage", callback);
@@ -60,6 +75,7 @@ function refreshSessionProfile(force = false): Promise<void> {
   if (!token) return Promise.resolve();
   if (inflight) return inflight;
   if (!force && Date.now() - fetchedAt < 15_000) return Promise.resolve();
+  const initialRevision = revision;
   inflight = fetch(`${API_BASE_URL}/profile`, {
     cache: "no-store",
     headers: { Authorization: `Bearer ${token}` },
@@ -68,11 +84,16 @@ function refreshSessionProfile(force = false): Promise<void> {
       if (!response.ok) return;
       const user = await response.json();
       if (!user || typeof user !== "object" || user.error) return;
+      if (token !== localStorage.getItem("authToken")) return;
       const values: Record<string, string> = {
         userName: user.name || "",
         userEmail: user.email || "",
         userAvatar: user.avatar || "",
-        userCredits: String(Number(user.credits) || 0),
+        ...(initialRevision === revision &&
+        user.credits != null &&
+        Number.isFinite(Number(user.credits))
+          ? { userCredits: String(user.credits) }
+          : {}),
         userRole: user.role || "",
       };
       for (const [key, value] of Object.entries(values))

@@ -8,7 +8,7 @@ export interface ChatModelOption {
 }
 
 export const CHAT_MODELS: readonly ChatModelOption[] = [
-  { id: "auto", label: "Auto", provider: "Recommended", icon: "/images/models/gemini.svg", mode: "chat" },
+  { id: "auto", label: "Auto", provider: "Recommended", icon: "/images/logo.svg", mode: "chat" },
   { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },
   { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },
   { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", provider: "Google", icon: "/images/models/gemini.svg", mode: "chat" },

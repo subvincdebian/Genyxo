@@ -67,6 +67,24 @@ export class ChatController {
     @Optional() private recallService?: RecallService,
   ) {}
 
+  @Get("credit-examples")
+  @ApiOperation({
+    summary: "Standard credit rates for the public pack calculator",
+  })
+  creditExamples() {
+    return [
+      ["anthropic/claude-haiku-5.5", "Claude Haiku 5.5"],
+      ["openai/gpt-6.2-sol", "GPT-6.2 Sol"],
+      ["openai/dall-e-3", "DALL·E 3"],
+      ["kling-video", "Kling Video"],
+    ].flatMap(([id, name]) => {
+      const rate = this.pricingService.getModelConfig(id);
+      return rate && rate.cost > 0
+        ? [{ name, cost: rate.cost, type: rate.type }]
+        : [];
+    });
+  }
+
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Answer a question from the user's earlier chats" })
   @Post("recall")

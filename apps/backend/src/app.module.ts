@@ -271,7 +271,8 @@ function nativeAccountModules() {
           migrationsTableName: "typeorm_migrations",
 
           // for local
-          synchronize: !isProduction,
+          synchronize:
+            !isProduction && configService.get("GENYXO_DB_SYNC") !== "false",
           logging: !isProduction && configService.get("DB_LOGGING") === "true",
 
           extra: {

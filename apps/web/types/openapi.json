@@ -552,6 +552,19 @@
         "tags": ["Canvas"]
       }
     },
+    "/chat/credit-examples": {
+      "get": {
+        "operationId": "ChatController_creditExamples",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Standard credit rates for the public pack calculator",
+        "tags": ["Chat"]
+      }
+    },
     "/chat/recall": {
       "post": {
         "operationId": "ChatController_recall",

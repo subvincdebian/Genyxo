@@ -364,12 +364,20 @@
   .workspace-chat-app .creditsBtn .credits-cta { display: none; }
   .workspace-chat-app .creditsBtn { padding: 0 12px 0 6px; }
 }
+@media (max-width: 365px) {
+  .workspace-chat-app #customModelSelect .model-option-label,
+  .workspace-chat-app #customModelSelect .gx-caret { display: none !important; }
+  .workspace-chat-app #customModelSelect { min-width: 36px; justify-content: center; }
+}
 @media (max-width: 767px) {
   .workspace-chat-app > .main-container > header { padding: 8px 10px; }
   .workspace-chat-app .model-select-wrapper { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; box-shadow: none; }
   .workspace-chat-app .custom-select { max-width: 100%; }
   .workspace-chat-app .current-model-name { max-width: 44vw; }
   .workspace-chat-app .custom-select { font-size: 15px; padding: 0 8px; }
+  .workspace-chat-app #customModelSelect { gap: 4px; padding-inline: 4px; }
+  .workspace-chat-app #customModelSelect .current-model-name { gap: 4px; min-width: 0; }
+  .workspace-chat-app #customModelSelect .model-option-label { font-size: 12px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .workspace-chat-app .creditsBtn { padding: 0 8px; }
   .workspace-shell #chatContainer:has(> #welcomeScreen:not(.hidden)) .welcome-text { font-size: 28px; }
   .workspace-chat-app #chatContainer:has(> #welcomeScreen:not(.hidden)) .gx-welcome-orb { margin-bottom: 18px; transform: scale(.82); }

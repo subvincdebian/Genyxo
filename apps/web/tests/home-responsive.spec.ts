@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockApi } from './fixtures';
-
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
+import { authenticate, mockApi } from './fixtures';
 
 test('navigation has one layout at every breakpoint and the menu remains usable', async ({ page }) => {
   await mockApi(page);
@@ -49,8 +47,56 @@ test('navigation has one layout at every breakpoint and the menu remains usable'
 test('legacy HTML URLs resolve to clean Next.js routes', async ({ page }) => {
   await mockApi(page);
   await page.goto('/index.html');
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page).toHaveURL(/(?:127\.0\.0\.1|localhost):\d+\/$/);
   await expect(page.locator('.gx-hero h1')).toBeVisible();
   await page.goto('/chat.html');
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/chat$/);
+  await expect(page).toHaveURL(/(?:127\.0\.0\.1|localhost):\d+\/chat$/);
+});
+
+test('glass follows the active section without distorting the mark or hiding links', async ({page}) => {
+  await mockApi(page);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  const nav = page.locator('.navbar');
+  await expect(nav).toHaveAttribute('data-surface','hero');
+  const glass = nav.locator('.gx-nav-glass');
+  await expect(glass).toHaveCSS('backdrop-filter',/blur/);
+  for (const y of [82,118,182]) {
+    await page.evaluate(y => window.scrollTo({top:y,behavior:'instant'}),y);
+    await expect.poll(() => nav.locator('.gx-nav-brain').evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      return Math.abs(rect.width-rect.height);
+    })).toBeLessThan(0.1);
+  }
+  await expect(nav.locator('.nav-logo')).toBeHidden();
+  for (const [section,tone] of [['#compare','dark'],['#free','dark'],['#products','packs'],['#about','light'],['.gx-footer','footer']]) {
+    await page.locator(section).first().evaluate(el=>window.scrollTo({top:el.getBoundingClientRect().top+scrollY,behavior:'instant'}));
+    await expect(nav).toHaveAttribute('data-surface',tone);
+    if(section==='#products'||section==='#about') await expect(nav.locator('[aria-current="location"]')).toHaveAttribute('href',section);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(glass).not.toHaveAttribute('data-lens','');
+  await expect(nav.locator('.gx-nav-bubble')).toHaveCSS('transition-duration','0s');
+});
+
+test('profile keeps a single round target through scroll and resize', async ({page}) => {
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto('/');
+  const trigger = page.locator('.navbar button[aria-haspopup="menu"]');
+  await expect(trigger).toBeEnabled();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width,height:844});
+    // Target the card itself so the glass is over the section, past the anchor offset.
+    await page.locator('.pack-amount').first().evaluate(el=>window.scrollTo({top:el.getBoundingClientRect().top+scrollY-25,behavior:'instant'}));
+    await expect(page.locator('.navbar')).toHaveAttribute('data-surface','packs');
+    await expect(trigger).toHaveCSS('width','44px');
+    await expect(trigger).toHaveCSS('height','44px');
+    await expect(page.locator('.navbar .right-side')).toHaveCSS('padding','0px');
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-expanded','true');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toHaveAttribute('aria-expanded','false');
+  }
 });

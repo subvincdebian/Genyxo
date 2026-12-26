@@ -58,6 +58,8 @@ COPY --from=builder /app/apps/web/public ./apps/web/public
 
 RUN mkdir -p /app/apps/web/.next/cache && chown -R nextjs:nodejs /app/apps/web/.next/cache
 
+ARG GENYXO_REVISION
+ENV GENYXO_REVISION=$GENYXO_REVISION
 USER nextjs
 EXPOSE 3001
 

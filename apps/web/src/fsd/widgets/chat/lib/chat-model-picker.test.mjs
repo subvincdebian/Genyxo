@@ -6,7 +6,7 @@ import test from "node:test";
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 const component = read("../ui/ChatApp.tsx");
 const pricing = read("../../../../../../backend/src/chat/pricing.service.ts");
-const pickerSource = component.match(
+const pickerSource = read("../../../entities/chat-model/index.ts").match(
   /const CHAT_MODELS:[^=]+?=\s*\[([\s\S]*?)\r?\n\];/u,
 )?.[1];
 assert.ok(pickerSource, "Find the entries that ChatApp renders and submits");
@@ -41,7 +41,8 @@ test("Video communicates unavailability without offering an asynchronous or paid
     entries.filter(({ kind }) => kind === "video"),
     [],
   );
-  assert.match(component, /modelMode === "video" \? copy\.videoUnavailable/u);
+  assert.match(component, /models=\{CHAT_MODELS\} videoUnavailable=\{copy\.videoUnavailable\}/u);
+  assert.match(read("../../../shared/ui/ModelMenu.tsx"), /mode === "video" && videoUnavailable/u);
   assert.equal(
     [...component.matchAll(/videoUnavailable:\s*"[^"]+"/gu)].length,
     5,

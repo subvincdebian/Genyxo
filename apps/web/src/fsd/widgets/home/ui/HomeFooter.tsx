@@ -1,5 +1,6 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
+import { Select } from "@/shared/ui/Select";
 
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { LANGUAGE_NAMES, LANGUAGES, useLanguage } from "@/shared/i18n";
@@ -45,19 +46,22 @@ export function HomeFooter({}: {
         <div className="gx-footer-identity">
           <a className="gx-footer-brand" href="#home" aria-label="Genyxo"><SafeImage src="/images/logo.svg" width="42" height="42" alt="" /><strong>Genyxo</strong></a>
           <p>{t("landing.footer_description")}</p>
-          <label className="gx-footer-language">
+          <div className="gx-footer-language">
             <span>{t("menu.language")}</span>
-            <span className="gx-footer-select">
-              <select value={lang} disabled={changingLanguage} onChange={async event => {
+            <Select
+              variant="glass"
+              aria-label={t("menu.language")}
+              value={lang}
+              disabled={changingLanguage}
+              onChange={async event => {
                 setChangingLanguage(true);
                 try { await changeLanguage(event.target.value); }
                 finally { setChangingLanguage(false); }
-              }}>
-                {LANGUAGES.map(language => <option key={language} value={language}>{LANGUAGE_NAMES[language]}</option>)}
-              </select>
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
-            </span>
-          </label>
+              }}
+            >
+              {LANGUAGES.map(language => <option key={language} value={language}>{LANGUAGE_NAMES[language]}</option>)}
+            </Select>
+          </div>
         </div>
         <nav className="gx-footer-nav" aria-label="Genyxo">
           {groups.map(group => {
