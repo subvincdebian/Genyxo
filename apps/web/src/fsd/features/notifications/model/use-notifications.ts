@@ -34,7 +34,7 @@ export function useNotifications() {
     listRequest.current?.abort();
     const request = new AbortController();
     listRequest.current = request;
-    setStatus("loading");
+    setStatus((current) => (current === "ready" ? current : "loading"));
     try {
       const list = await getNotifications(
         auth,

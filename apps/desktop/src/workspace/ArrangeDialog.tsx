@@ -5,58 +5,57 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { usePreferences } from "./preferences-context";
-import {
-  arrangeSidebar,
-  mergeSidebar,
-  type SidebarLayout,
-  type SidebarPage,
-} from "./sidebar-layout";
 import { Button, Dialog, Icon, type IconName } from "./ui";
 
 const height = 44;
-type Drag = Readonly<{
-  id: SidebarPage;
+type Drag<T extends string> = Readonly<{
+  id: T;
   from: number;
   to: number;
   offset: number;
   settling: boolean;
 }>;
 
-export function SidebarEditor({
-  layout,
-  pages,
+export function ArrangeDialog<T extends string>({
+  title,
+  note,
+  items,
   onSave,
   onClose,
+  ...initial
 }: {
-  layout: SidebarLayout | null;
-  pages: Readonly<Record<SidebarPage, Readonly<{ icon: IconName; label: string }>>>;
-  onSave: (layout: SidebarLayout) => void;
+  title: string;
+  note: string;
+  items: Readonly<Record<T, Readonly<{ icon: IconName; label: string }>>>;
+  order: readonly T[];
+  hidden: readonly T[];
+  onSave: (order: readonly T[], hidden: ReadonlySet<T>) => void;
   onClose: () => void;
 }) {
   const { t } = usePreferences();
-  const [order, setOrder] = useState(() => arrangeSidebar(layout).order);
-  const [hidden, setHidden] = useState<ReadonlySet<SidebarPage>>(
-    () => new Set(arrangeSidebar(layout).hidden),
+  const [order, setOrder] = useState(initial.order);
+  const [hidden, setHidden] = useState<ReadonlySet<T>>(
+    () => new Set(initial.hidden),
   );
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [drag, setDrag] = useState<Drag<T> | null>(null);
   const [said, setSaid] = useState("");
   const list = useRef<HTMLUListElement>(null);
 
-  const place = (id: SidebarPage, to: number) => {
+  const place = (id: T, to: number) => {
     setOrder((current) => {
       const next = current.filter((item) => item !== id);
       next.splice(to, 0, id);
       return next;
     });
-    setSaid(`${pages[id].label}: ${to + 1} / ${order.length}`);
+    setSaid(`${items[id].label}: ${to + 1} / ${order.length}`);
   };
-  const toggle = (id: SidebarPage) =>
+  const toggle = (id: T) =>
     setHidden((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const start = (event: ReactPointerEvent<HTMLButtonElement>, id: SidebarPage) => {
+  const start = (event: ReactPointerEvent<HTMLButtonElement>, id: T) => {
     if (event.button !== 0 || drag) return;
     const handle = event.currentTarget;
     const from = order.indexOf(id);
@@ -86,7 +85,7 @@ export function SidebarEditor({
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
   };
-  const key = (event: KeyboardEvent<HTMLButtonElement>, id: SidebarPage) => {
+  const key = (event: KeyboardEvent<HTMLButtonElement>, id: T) => {
     const step =
       event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     if (!step) return;
@@ -109,19 +108,10 @@ export function SidebarEditor({
   };
 
   return (
-    <Dialog
-      title={t("Edit sidebar", "Настройка панели")}
-      className="gx-sidebar-editor"
-      onClose={onClose}
-    >
+    <Dialog title={title} className="gx-sidebar-editor" onClose={onClose}>
       {(close) => (
         <>
-          <p className="gx-note">
-            {t(
-              "Choose what stays and drag to reorder. The rest is in More.",
-              "Отметьте, что оставить, и перетащите в нужном порядке. Остальное будет в «Ещё».",
-            )}
-          </p>
+          <p className="gx-note">{note}</p>
           <ul ref={list} data-dragging={drag ? "" : undefined}>
             {order.map((id, index) => (
               <li
@@ -140,16 +130,16 @@ export function SidebarEditor({
                   <span className="gx-check" aria-hidden="true">
                     <Icon name="check" />
                   </span>
-                  <Icon name={pages[id].icon} />
-                  <span>{pages[id].label}</span>
+                  <Icon name={items[id].icon} />
+                  <span>{items[id].label}</span>
                 </button>
                 <button
                   type="button"
                   data-handle={id}
                   className="gx-icon-button gx-sidebar-handle"
                   aria-label={t(
-                    `Move: ${pages[id].label}`,
-                    `Переместить: ${pages[id].label}`,
+                    `Move: ${items[id].label}`,
+                    `Переместить: ${items[id].label}`,
                   )}
                   onPointerDown={(event) => start(event, id)}
                   onKeyDown={(event) => key(event, id)}
@@ -166,7 +156,7 @@ export function SidebarEditor({
             <Button
               tone="primary"
               onClick={() => {
-                onSave(mergeSidebar(layout, order, hidden));
+                onSave(order, hidden);
                 close();
               }}
             >

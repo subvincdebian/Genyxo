@@ -22,6 +22,12 @@ describe("language detection", () => {
   it("maps countries and CDN headers", () => {
     expect(countryLanguages("UA")).toEqual(["uk", "ru"]);
     expect(countryFromHeaders({ "cf-ipcountry": "ua" })).toBe("UA");
+    expect(
+      countryFromHeaders({
+        "x-vercel-ip-country": "US",
+        "x-genyxo-country": "UA",
+      }),
+    ).toBe("UA");
     expect(countryFromHeaders({ "cf-ipcountry": "XX" })).toBe("");
   });
 });

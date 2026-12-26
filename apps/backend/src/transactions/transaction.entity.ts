@@ -103,4 +103,7 @@ export class Transaction {
 
   @Column({ nullable: true })
   description?: string;
+
+  @Column({ type: "char", length: 2, nullable: true })
+  ipCountry?: string | null;
 }

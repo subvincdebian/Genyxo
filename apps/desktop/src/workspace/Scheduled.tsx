@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { useWorkspace } from "./app-context";
 import { byName, byNextRun, filterGroup, includesText } from "./catalog-filters";
 import { repeats, type Repeat, type Task, type TaskNotify } from "./contracts";
 import { usePreferences } from "./preferences-context";
+import { useSignal } from "./signals";
+import { TaskMenu } from "./TaskMenu";
 import {
   Button,
   Choice,
@@ -395,12 +397,29 @@ export function ScheduledView({ initial }: { initial?: string }) {
   const create = (draft: Draft | null = null) =>
     setEditing({ task: null, draft });
   const templates = useTemplates();
+  const samples = useRef<HTMLElement>(null);
+  const [seeking, setSeeking] = useState(false);
   const pins = usePins("task");
   const summary = useSummary();
   const [query, setQuery] = useKept("tasks.query", "", initial);
   const [status, setStatus] = useKept<Task["status"] | "all">("tasks.status", "all");
   const [kind, setKind] = useKept<"all" | "recurring" | "once">("tasks.kind", "all");
   const [sort, setSort] = useKept<"next" | "name">("tasks.sort", "next");
+  useSignal("schedule", (way) => {
+    if (way !== "templates") return create();
+    setQuery("");
+    setStatus("all");
+    setKind("all");
+    setSeeking(true);
+  });
+  useEffect(() => {
+    if (!seeking || !samples.current) return;
+    setSeeking(false);
+    samples.current.scrollIntoView({ block: "start" });
+    samples.current
+      .querySelector<HTMLElement>("button")
+      ?.focus({ preventScroll: true });
+  }, [data, seeking, query, status, kind]);
   const found = (data?.items ?? [])
     .filter(
       (task) =>
@@ -485,9 +504,7 @@ export function ScheduledView({ initial }: { initial?: string }) {
               ),
             ]}
           />
-          <Button tone="primary" onClick={() => create()}>
-            {t("New task", "Новая задача")}
-          </Button>
+          <TaskMenu className="gx-button is-primary" named />
         </div>
       }
     >
@@ -648,7 +665,7 @@ export function ScheduledView({ initial }: { initial?: string }) {
         </ul>
       )}
       {error === null && data && query === "" && status === "all" && kind === "all" && (
-        <section className="gx-card-group">
+        <section ref={samples} className="gx-card-group">
           <h2>{t("Templates", "Шаблоны")}</h2>
           <ul className="gx-cards">
             {templates.map((item) => (

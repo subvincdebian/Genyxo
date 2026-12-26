@@ -331,7 +331,7 @@ function LibraryViewer({ item, items, onNavigate, onClose, onFavorite, onDelete,
           {ZOOMS.map((value) => <button key={value} role="menuitemradio" aria-checked={zoom === value} onClick={() => { setZoom(value); setZoomMenu(false); }}>{value * 100} %{zoom === value && <WorkspaceIcon name="check" size={16} />}</button>)}
         </WorkspaceMenu>}
         {(item.url || item.content) && <WorkspaceTooltip label={l("download", "Download")} side="bottom"><a className="lb-round" aria-label={l("download", "Download")} href={textUrl(item)} download={fileName(item)}><WorkspaceIcon name="download" size={19} /></a></WorkspaceTooltip>}
-        <button className="lb-pill" onClick={() => void share()}><WorkspaceIcon name="share" size={18} /><span>{l("share", "Share")}</span></button>
+        {!item.url?.startsWith("/api/chat/artifacts/") && <button className="lb-pill" onClick={() => void share()}><WorkspaceIcon name="share" size={18} /><span>{l("share", "Share")}</span></button>}
         <WorkspaceTooltip label={l("closeViewer", "Close")} side="bottom"><button className="lb-round" aria-label={l("closeViewer", "Close")} autoFocus onClick={() => onClose()}><WorkspaceIcon name="close" size={19} /></button></WorkspaceTooltip>
       </div>
     </div>

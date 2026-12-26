@@ -7,8 +7,16 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository } from "typeorm";
+import {
+  DataSource,
+  IsNull,
+  LessThan,
+  MoreThan,
+  Repository,
+  type EntityManager,
+} from "typeorm";
 import { Invoice } from "./invoice.entity";
+import { keepUntil } from "./invoice-retention";
 import { renderInvoicePdf, type InvoiceParty } from "./invoice-pdf";
 import { open, seal } from "../billing/field-crypto";
 import { BillingService } from "../billing/billing.service";
@@ -72,7 +80,7 @@ export class InvoicesService {
         "An invoice is issued only for a paid purchase",
       );
     const seller = this.seller();
-    const buyer = await this.buyer(order.userId);
+    const { buyer, buyerCountry, buyerType } = await this.buyer(order.userId);
     const pack = order.packId ? PACKS[order.packId] : undefined;
     const credits = Math.round(Number(order.creditsAmount));
     const total = round(Number(order.amount));
@@ -121,6 +129,9 @@ export class InvoicesService {
             seller: JSON.stringify(seller),
             buyer: seal(buyer, this.context(order.id)),
             taxNote: this.taxNote(),
+            buyerCountry,
+            buyerType,
+            ipCountry: order.ipCountry ?? null,
           });
           return manager.save(invoice);
         });
@@ -157,6 +168,79 @@ export class InvoicesService {
       });
       return null;
     }
+  }
+
+  async issueMissing(userId: number) {
+    const paid = await this.transactions.find({
+      where: {
+        userId,
+        type: TransactionType.PURCHASE,
+        status: TransactionStatus.APPROVED,
+        amount: MoreThan(0),
+      },
+      select: ["id"],
+      order: { id: "ASC" },
+    });
+    for (const { id } of paid) await this.issue(id, null);
+  }
+
+  async forgetContacts(userId: number, manager: EntityManager) {
+    const rows = await manager.find(Invoice, {
+      where: { userId, buyerErasedAt: IsNull() },
+      lock: { mode: "pessimistic_write" },
+    });
+    for (const row of rows) {
+      const context = this.context(row.transactionId);
+      const buyer = open<InvoiceParty>(row.buyer, context);
+      if (!buyer.email) continue;
+      await manager.update(
+        Invoice,
+        { id: row.id },
+        {
+          buyer: seal(
+            {
+              ...buyer,
+              name:
+                buyer.name === buyer.email ? `Customer ${userId}` : buyer.name,
+              email: null,
+            },
+            context,
+          ),
+        },
+      );
+    }
+  }
+
+  async eraseExpired(now = new Date()) {
+    if (this.config.get<string>("INVOICE_BUYER_ERASURE") !== "true") return 0;
+    const old = await this.invoices.find({
+      where: {
+        buyerErasedAt: IsNull(),
+        issuedAt: LessThan(new Date(Date.UTC(now.getUTCFullYear() - 6, 0, 1))),
+      },
+      order: { id: "ASC" },
+    });
+    let done = 0;
+    for (const row of old) {
+      if (keepUntil(row) > now) continue;
+      const user = await this.users.findOne({
+        where: { id: row.userId },
+        select: ["id", "email"],
+      });
+      if (user && !user.email.endsWith("@deleted.invalid")) continue;
+      const result = await this.invoices.update(
+        { id: row.id, buyerErasedAt: IsNull() },
+        {
+          buyer: seal(
+            { name: "Customer", lines: [], taxId: null, email: null },
+            this.context(row.transactionId),
+          ),
+          buyerErasedAt: now,
+        },
+      );
+      done += result.affected ?? 0;
+    }
+    return done;
   }
 
   /** PDF of the buyer's own invoice, issuing it first for older paid orders. */
@@ -277,7 +361,11 @@ export class InvoicesService {
   }
 
   /** Buyer from the billing profile, else the account name and email. */
-  private async buyer(userId: number): Promise<InvoiceParty> {
+  private async buyer(userId: number): Promise<{
+    buyer: InvoiceParty;
+    buyerCountry: string | null;
+    buyerType: Invoice["buyerType"];
+  }> {
     const details = await this.billing
       .details(userId)
       .then((result) => result.details)
@@ -285,17 +373,21 @@ export class InvoicesService {
     if (details) {
       const company = details.companyName?.trim();
       return {
-        name: company || details.fullName,
-        contact: company ? details.fullName : null,
-        lines: [
-          details.line1,
-          details.line2,
-          [details.postalCode, details.city].filter(Boolean).join(" "),
-          details.region,
-          countryName(details.country),
-        ].filter(Boolean),
-        taxId: details.taxId || null,
-        email: details.invoiceEmail,
+        buyer: {
+          name: company || details.fullName,
+          contact: company ? details.fullName : null,
+          lines: [
+            details.line1,
+            details.line2,
+            [details.postalCode, details.city].filter(Boolean).join(" "),
+            details.region,
+            countryName(details.country),
+          ].filter(Boolean),
+          taxId: details.taxId || null,
+          email: details.invoiceEmail,
+        },
+        buyerCountry: details.country,
+        buyerType: company || details.taxId ? "company" : "person",
       };
     }
     const user = await this.users.findOne({
@@ -303,10 +395,14 @@ export class InvoicesService {
       select: ["id", "email", "name"],
     });
     return {
-      name: user?.name || user?.email || `Customer ${userId}`,
-      lines: [],
-      taxId: null,
-      email: user?.email || null,
+      buyer: {
+        name: user?.name || user?.email || `Customer ${userId}`,
+        lines: [],
+        taxId: null,
+        email: user?.email || null,
+      },
+      buyerCountry: null,
+      buyerType: null,
     };
   }
 }

@@ -107,7 +107,7 @@ export function indexSources(sources, packages) {
       else if (dir)
         base = dir + "/src/" + (spec.slice(pkg.length + 1) || "index");
       else return;
-      if (/\.(css|scss|json|svg|png|woff2?)$/.test(base)) return;
+      if (/\.(css|scss|json|svg|png|webp|woff2?)$/.test(base)) return;
       const stem = base.replace(/\.[cm]?js$/, "");
       const target = [
         base,

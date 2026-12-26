@@ -810,7 +810,7 @@ function App({
         ) : overlay === "orders" ? (
           <OfflineOrders t={t} />
         ) : overlay === "patchReview" ? (
-          <OfflinePatch language={prefs.lang} />
+          <OfflinePatch language={prefs.lang === "ru" ? "ru" : "en"} />
         ) : overlay === "confirmNew" ? (
           <>
             <p>

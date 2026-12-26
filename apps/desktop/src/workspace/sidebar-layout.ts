@@ -10,12 +10,15 @@ export type SidebarLayout = Readonly<{
   hidden: readonly string[];
 }>;
 
-export function arrangeSidebar(layout: SidebarLayout | null) {
-  const known = (id: string): id is SidebarPage =>
-    sidebarPages.some((page) => page === id);
-  const order = [
-    ...new Set([...(layout?.order ?? []).filter(known), ...sidebarPages]),
-  ];
+export const arrangeSidebar = (layout: SidebarLayout | null) =>
+  arrange(sidebarPages, layout);
+
+export function arrange<T extends string>(
+  all: readonly T[],
+  layout: SidebarLayout | null,
+) {
+  const known = (id: string): id is T => all.some((item) => item === id);
+  const order = [...new Set([...(layout?.order ?? []).filter(known), ...all])];
   const off = new Set(layout?.hidden);
   return {
     order,

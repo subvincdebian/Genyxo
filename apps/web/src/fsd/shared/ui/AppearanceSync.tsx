@@ -19,7 +19,9 @@ export function AppearanceSync() {
     window.addEventListener("storage", sync);
     const system = matchMedia("(prefers-color-scheme: dark)");
     system.addEventListener("change", sync);
+    const timer = setInterval(sync, 30_000);
     return () => {
+      clearInterval(timer);
       observer.disconnect();
       document.removeEventListener("genyxo:appearance", sync);
       document.removeEventListener("genyxo:theme", sync);

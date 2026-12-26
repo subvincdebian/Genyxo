@@ -2,10 +2,14 @@
 use crate::bundled_or_development_origin;
 use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
+use tauri::{
+    Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    webview::NewWindowResponse,
+};
 use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::GetForegroundWindow};
 
 pub(crate) const CODE: &str = "code-window";
+pub(crate) const OWN_FRAME: bool = cfg!(not(feature = "native-account-lab")) && !tauri::is_dev();
 static MENU_BUSY: AtomicBool = AtomicBool::new(false);
 
 pub(crate) struct MenuLease;
@@ -55,6 +59,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_restored_window_stays_above_the_taskbar() {
+        assert_eq!(inside(64, 1010, 0, 1020), 10);
+        assert_eq!(inside(4, 1010, 0, 1020), 4);
+        assert_eq!(inside(-30, 1010, 0, 1020), 0);
+        assert_eq!(inside(50, 2000, 0, 1020), 0);
+    }
+
+    #[test]
     fn only_current_exact_non_null_native_window_is_foreground() {
         let main = HWND(std::ptr::without_provenance_mut(10));
         let other = HWND(std::ptr::without_provenance_mut(20));
@@ -71,6 +83,8 @@ pub(crate) enum WindowAction {
     NewCodeWindow,
     MainWindow,
     FullScreen,
+    Minimize,
+    ToggleMaximize,
     CloseWindow,
     Exit,
 }
@@ -92,10 +106,66 @@ pub(crate) fn create_code(app: &tauri::AppHandle) -> Result<WebviewWindow, &'sta
         .enable_clipboard_access()
         .disable_drag_drop_handler()
         .visible(false)
+        .decorations(!OWN_FRAME)
         .on_navigation(|url| bundled_or_development_origin(url, false))
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .build()
         .map_err(|_| "Code window could not open")
+}
+
+fn trusted_window(window: &WebviewWindow) -> Result<(), &'static str> {
+    if !matches!(window.label(), "main" | CODE)
+        || !window
+            .url()
+            .is_ok_and(|url| bundled_or_development_origin(&url, tauri::is_dev()))
+    {
+        return Err("desktop-menu-untrusted");
+    }
+    Ok(())
+}
+
+fn inside(from: i32, size: u32, start: i32, room: u32) -> i32 {
+    let last = start.saturating_add(room.saturating_sub(size) as i32);
+    from.clamp(start, last)
+}
+
+fn keep_inside(window: &WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = window.current_monitor()? else {
+        return Ok(());
+    };
+    let area = monitor.work_area();
+    let (at, size) = (window.outer_position()?, window.outer_size()?);
+    let next = PhysicalPosition::new(
+        inside(at.x, size.width, area.position.x, area.size.width),
+        inside(at.y, size.height, area.position.y, area.size.height),
+    );
+    if next == at {
+        return Ok(());
+    }
+    window.set_position(next)
+}
+
+fn toggle_size(window: &WebviewWindow) -> tauri::Result<()> {
+    if window.is_fullscreen()? {
+        window.set_fullscreen(false)
+    } else if window.is_maximized()? {
+        window.unmaximize()?;
+        keep_inside(window)
+    } else {
+        window.maximize()
+    }
+}
+
+#[tauri::command]
+pub(crate) fn desktop_window_state(window: WebviewWindow) -> Result<&'static str, &'static str> {
+    trusted_window(&window)?;
+    Ok(if window.is_fullscreen().unwrap_or(false) {
+        "fullscreen"
+    } else if window.is_maximized().unwrap_or(false) {
+        "maximized"
+    } else {
+        "normal"
+    })
 }
 
 // WebView2 window creation can deadlock in a synchronous Windows command.
@@ -104,6 +174,21 @@ pub(crate) async fn desktop_menu_window(
     window: WebviewWindow,
     action: WindowAction,
 ) -> Result<(), &'static str> {
+    trusted_window(&window)?;
+    match action {
+        WindowAction::Minimize => {
+            return window
+                .minimize()
+                .map_err(|_| "Window could not be minimized");
+        }
+        WindowAction::ToggleMaximize => {
+            return toggle_size(&window).map_err(|_| "Window could not resize");
+        }
+        WindowAction::CloseWindow => {
+            return window.close().map_err(|_| "Window could not close");
+        }
+        _ => {}
+    }
     trusted_owner(&window)?;
     let _lease = MenuLease::acquire()?;
     let app = window.app_handle();
@@ -118,7 +203,7 @@ pub(crate) async fn desktop_menu_window(
             .is_fullscreen()
             .and_then(|value| window.set_fullscreen(!value))
             .map_err(|_| "Fullscreen unavailable"),
-        WindowAction::CloseWindow => window.close().map_err(|_| "Window could not close"),
+        WindowAction::Minimize | WindowAction::ToggleMaximize | WindowAction::CloseWindow => Ok(()),
         WindowAction::Exit => {
             app.exit(0);
             Ok(())

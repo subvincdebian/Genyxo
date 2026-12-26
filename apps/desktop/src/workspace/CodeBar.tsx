@@ -1,63 +1,74 @@
-import { useCallback, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useWorkspace } from "./app-context";
 import { includesText } from "./catalog-filters";
 import type { AgentMode } from "./code-agent";
-import {
-  codeApi,
-  CodeFailure,
-  type CodeProject,
-  type CodeStatus,
-} from "./code-api";
-import { pinFolder, usePinnedFolders } from "./local-marks";
+import { codeApi, type CodeProject, type CodeStatus } from "./code-api";
+import { setWork } from "./code-project";
+import type { Project } from "./contracts";
+import { linkedFolder, pinFolder, usePinnedFolders } from "./local-marks";
+import { NewProject } from "./NewProject";
+import { PopoverView } from "./PopoverViews";
+import { ServerFolder } from "./ServerFolder";
+import { signal } from "./signals";
+import { useOwn } from "./own-settings";
 import { usePreferences } from "./preferences-context";
 import {
-  Button,
-  CopyButton,
-  Dialog,
   Icon,
   IconButton,
   Loading,
   Popover,
+  ProjectGlyph,
   useFeedback,
   type IconName,
 } from "./ui";
 import { useExplain } from "./use-code-explain";
 import { useRemote } from "./use-remote";
 
-function Row({
+export function Row({
   icon,
   label,
   hint,
   note,
   checked,
   disabled,
+  deeper,
   onSelect,
 }: {
-  icon: IconName;
+  icon: IconName | ReactNode;
   label: string;
   hint?: string;
   note?: string;
   checked?: boolean;
   disabled?: boolean;
+  deeper?: boolean;
   onSelect: () => void;
 }) {
   return (
     <button
       type="button"
       data-item
-      role={checked === undefined ? "menuitem" : "menuitemradio"}
-      aria-checked={checked}
+      role={checked === undefined || deeper ? "menuitem" : "menuitemradio"}
+      aria-checked={deeper ? undefined : checked}
       className="gx-item"
       disabled={disabled}
       title={hint}
+      aria-haspopup={deeper ? "menu" : undefined}
       onClick={onSelect}
+      onKeyDown={(event) => deeper && event.key === "ArrowRight" && onSelect()}
     >
-      <Icon name={icon} />
+      {typeof icon === "string" ? <Icon name={icon as IconName} /> : icon}
       <span className="gx-item-label">
         {label}
         {hint && <small>{hint}</small>}
       </span>
       {note && <small className="gx-tag">{note}</small>}
-      {checked && <Icon name="check" />}
+      {deeper ? <Icon name="right" /> : checked && <Icon name="check" />}
     </button>
   );
 }
@@ -113,81 +124,266 @@ function Places({
   const { t } = usePreferences();
   const { data } = useRemote(codeApi.hosts);
   const [query, setQuery] = useState("");
-  const hosts = [...new Set([...(host ? [host] : []), ...(data ?? [])])];
-  const found = hosts.filter((item) => includesText(query, item));
+  const [servers, setServers] = useState(false);
+  const known = data?.hosts ?? [];
+  const hosts =
+    host && !known.some((item) => item.name === host)
+      ? [{ name: host, address: null }, ...known]
+      : known;
+  const found = hosts.filter((item) =>
+    includesText(query, item.name, item.address ?? ""),
+  );
   const pick = (run: () => void) => () => {
     close();
     run();
   };
-  return (
-    <div className="gx-popover-list">
-      <Row
-        icon="computer"
-        label={t("This computer", "Этот компьютер")}
-        checked={host === null}
-        onSelect={pick(onLocal)}
-      />
-      <Row
-        icon="cloud"
-        label={t("Cloud", "Облако")}
-        note={t("In development", "В разработке")}
-        disabled
-        onSelect={() => {}}
-      />
-      <hr />
-      {hosts.length > 5 && (
+  if (servers)
+    return (
+      <PopoverView
+        key="servers"
+        title={t("SSH server", "SSH-сервер")}
+        back={t("Back to places", "Назад к местам")}
+        onBack={() => setServers(false)}
+      >
         <Finder
           value={query}
           label={t("Find a server", "Найти сервер")}
           onChange={setQuery}
-          onEnter={() => found[0] && pick(() => onServer(found[0]))()}
+          onEnter={() =>
+            found[0]
+              ? pick(() => onServer(found[0].name))()
+              : pick(() => onServer(null))()
+          }
         />
-      )}
-      {found.map((item) => (
+        <div className="gx-popover-list">
+          {!data && <Loading rows={2} shape="nav" />}
+          {found.map((item) => (
+            <Row
+              key={item.name}
+              icon="server"
+              label={item.name}
+              hint={item.address ?? undefined}
+              checked={item.name === host}
+              onSelect={pick(() => onServer(item.name))}
+            />
+          ))}
+          {data && !found.length && (
+            <p className="gx-popover-empty">
+              {query
+                ? t("Nothing found", "Ничего не найдено")
+                : t(
+                    "No servers in the SSH config yet",
+                    "В настройках SSH пока нет серверов",
+                  )}
+            </p>
+          )}
+          <hr />
+          <Row
+            icon="plus"
+            label={t("Connect a server…", "Подключить сервер…")}
+            onSelect={pick(() => onServer(null))}
+          />
+        </div>
+      </PopoverView>
+    );
+  return (
+    <PopoverView key="places">
+      <div className="gx-popover-list">
         <Row
-          key={item}
-          icon="server"
-          label={item}
-          checked={item === host}
-          onSelect={pick(() => onServer(item))}
+          icon="computer"
+          label={t("This computer", "Этот компьютер")}
+          hint={t("Runs on this machine", "Работает на этой машине")}
+          checked={host === null}
+          onSelect={pick(onLocal)}
         />
-      ))}
-      <Row
-        icon="plus"
-        label={t("Connect a server…", "Подключить сервер…")}
-        hint={t(
-          "Over SSH, with your own keys",
-          "По SSH, с вашими ключами",
+        <Row
+          icon="cloud"
+          label={t("Cloud", "Облако")}
+          hint={t("Runs in a cloud environment", "Работает в облачной среде")}
+          note={t("In development", "В разработке")}
+          disabled
+          onSelect={() => {}}
+        />
+        <hr />
+        <Row
+          icon="server"
+          label={t("SSH server", "SSH-сервер")}
+          hint={
+            host ??
+            t("Over SSH, with your own keys", "По SSH, с вашими ключами")
+          }
+          deeper
+          checked={host === null ? undefined : true}
+          onSelect={() => setServers(true)}
+        />
+      </div>
+    </PopoverView>
+  );
+}
+
+const siteNames: Readonly<Record<string, string>> = {
+  "github.com": "GitHub",
+  "gitlab.com": "GitLab",
+  "bitbucket.org": "Bitbucket",
+};
+
+export function FolderActions({
+  project,
+  parts,
+  close,
+  onBack,
+  onOpen,
+  onAdd,
+  onParts,
+  onForget,
+}: {
+  project: CodeProject;
+  parts: readonly CodeProject[];
+  close: () => void;
+  onBack?: () => void;
+  onOpen: () => void;
+  onAdd: () => void;
+  onParts: (parts: readonly CodeProject[]) => void;
+  onForget: (project: CodeProject) => void;
+}) {
+  const { t } = usePreferences();
+  const { notify } = useFeedback();
+  const explain = useExplain();
+  const { id, trusted } = project;
+  const look = useCallback(
+    () => (trusted ? codeApi.site(id, false) : Promise.resolve(null)),
+    [id, trusted],
+  );
+  const { data: site } = useRemote(look);
+  const fail = (error: unknown) => notify(explain(error), { tone: "error" });
+  const pick = (run: () => void) => () => {
+    close();
+    run();
+  };
+  const siteName = site ? (siteNames[new URL(site).host] ?? "Git") : null;
+  return (
+    <PopoverView
+      key="folder"
+      title={project.name}
+      hint={project.path}
+      back={t("Back to folders", "Назад к папкам")}
+      onBack={onBack}
+    >
+      <div className="gx-popover-list">
+        {!project.host && (
+          <Row
+            icon="folder"
+            label={t("Show in Explorer", "Показать в Проводнике")}
+            onSelect={pick(() => void codeApi.reveal(id).catch(fail))}
+          />
         )}
-        onSelect={pick(() => onServer(null))}
-      />
-    </div>
+        {siteName && (
+          <Row
+            icon="external"
+            label={t(
+              `Open the repository on ${siteName}`,
+              `Открыть репозиторий на ${siteName}`,
+            )}
+            onSelect={pick(() => void codeApi.site(id, true).catch(fail))}
+          />
+        )}
+        {!project.host && (
+          <Row
+            icon="terminal"
+            label={t("Open in terminal", "Открыть в терминале")}
+            onSelect={pick(() => signal("terminal"))}
+          />
+        )}
+        <Row
+          icon="copy"
+          label={t("Copy path", "Скопировать путь")}
+          onSelect={pick(
+            () =>
+              void navigator.clipboard
+                .writeText(project.path)
+                .then(() => notify(t("Path copied", "Путь скопирован")))
+                .catch(fail),
+          )}
+        />
+        <hr />
+        {parts.map((part) => (
+          <div key={part.id} className="gx-item-pair is-part">
+            <span className="gx-item" title={part.path}>
+              <Icon name="folder" />
+              <span className="gx-item-label">
+                {part.name}
+                <small>{part.path}</small>
+              </span>
+            </span>
+            <IconButton
+              icon="close"
+              label={t(
+                `Remove ${part.name} from the project`,
+                `Убрать ${part.name} из проекта`,
+              )}
+              onClick={() => onParts(parts.filter((item) => item !== part))}
+            />
+          </div>
+        ))}
+        <Row
+          icon="plus"
+          label={t("Add a folder…", "Добавить папку…")}
+          hint={t(
+            "The agent will work in both",
+            "Агент будет работать сразу в обеих",
+          )}
+          disabled={parts.length >= 5}
+          onSelect={pick(onAdd)}
+        />
+        <Row
+          icon="retry"
+          label={t("Change folder…", "Сменить папку…")}
+          onSelect={pick(onOpen)}
+        />
+        <hr />
+        <Row
+          icon="close"
+          label={t("Remove from the list", "Убрать из списка")}
+          hint={t("Files stay in place", "Файлы останутся на месте")}
+          onSelect={pick(() => onForget(project))}
+        />
+      </div>
+    </PopoverView>
   );
 }
 
 function Folders({
   projects,
   project,
+  parts,
   close,
   onSelect,
   onOpen,
+  onAdd,
+  onCreate,
+  onParts,
   onForget,
 }: {
   projects: readonly CodeProject[];
   project: CodeProject | null;
+  parts: readonly CodeProject[];
   close: () => void;
   onSelect: (id: string | null) => void;
   onOpen: () => void;
+  onAdd: () => void;
+  onCreate: () => void;
+  onParts: (parts: readonly CodeProject[]) => void;
   onForget: (project: CodeProject) => void;
 }) {
   const { t } = usePreferences();
-  const { notify } = useFeedback();
-  const explain = useExplain();
   const pinned = usePinnedFolders();
   const [query, setQuery] = useState("");
+  const [deeper, setDeeper] = useState(false);
   const host = project?.host ?? null;
   const here = projects.filter((item) => item.host === host);
-  const found = here.filter((item) => includesText(query, item.name, item.path));
+  const found = here.filter((item) =>
+    includesText(query, item.name, item.path),
+  );
   const shown = [
     ...found.filter((item) => pinned.includes(item.id)),
     ...found.filter((item) => !pinned.includes(item.id)),
@@ -196,8 +392,21 @@ function Folders({
     close();
     run();
   };
+  if (project && deeper)
+    return (
+      <FolderActions
+        project={project}
+        parts={parts}
+        close={close}
+        onBack={() => setDeeper(false)}
+        onOpen={onOpen}
+        onAdd={onAdd}
+        onParts={onParts}
+        onForget={onForget}
+      />
+    );
   return (
-    <>
+    <PopoverView key="folders">
       {here.length > 5 && (
         <Finder
           value={query}
@@ -207,6 +416,25 @@ function Folders({
         />
       )}
       <div className="gx-popover-list">
+        {project && (
+          <>
+            <Row
+              icon="folder"
+              label={project.name}
+              hint={
+                parts.length
+                  ? t(
+                      `And ${parts.map((part) => part.name).join(", ")}`,
+                      `И ещё ${parts.map((part) => part.name).join(", ")}`,
+                    )
+                  : t("Actions with the folder", "Действия с папкой")
+              }
+              deeper
+              onSelect={() => setDeeper(true)}
+            />
+            <hr />
+          </>
+        )}
         {shown.map((item) => {
           const fixed = pinned.includes(item.id);
           return (
@@ -239,7 +467,7 @@ function Folders({
         )}
         {shown.length > 0 && <hr />}
         <Row
-          icon="plus"
+          icon="folder"
           label={
             host
               ? t("Another folder on the server…", "Другая папка на сервере…")
@@ -248,40 +476,197 @@ function Folders({
           onSelect={pick(onOpen)}
         />
         <Row
+          icon="plus"
+          label={t("New project…", "Новый проект…")}
+          hint={t(
+            "From one or several folders",
+            "Из одной или нескольких папок",
+          )}
+          onSelect={pick(onCreate)}
+        />
+        <Row
           icon="noFolder"
           label={t("Work without a folder", "Работать без папки")}
           checked={project === null}
           onSelect={pick(() => onSelect(null))}
         />
-        {project && (
+      </div>
+    </PopoverView>
+  );
+}
+
+export type ChatWork = Readonly<{
+  busy: boolean;
+  space: Project | null;
+  onSpace: (id: number | null) => void;
+}>;
+
+function ChatPlaces({
+  work,
+  projects,
+  project,
+  parts,
+  close,
+  onSelect,
+  onOpen,
+  onServer,
+  onAdd,
+  onParts,
+  onForget,
+}: {
+  work: ChatWork;
+  projects: readonly CodeProject[];
+  project: CodeProject | null;
+  parts: readonly CodeProject[];
+  close: () => void;
+  onSelect: (id: string | null) => void;
+  onOpen: () => void;
+  onServer: () => void;
+  onAdd: () => void;
+  onParts: (parts: readonly CodeProject[]) => void;
+  onForget: (project: CodeProject) => void;
+}) {
+  const { t } = usePreferences();
+  const { projects: known, navigate } = useWorkspace();
+  const pinned = usePinnedFolders();
+  const [query, setQuery] = useState("");
+  const [deeper, setDeeper] = useState(false);
+  const { busy, space, onSpace } = work;
+  const spaces = (known ?? [])
+    .filter((item) => !item.archived && includesText(query, item.name))
+    .sort((left, right) => Number(right.pinned) - Number(left.pinned));
+  const folders = projects
+    .filter((item) => includesText(query, item.name, item.path))
+    .sort(
+      (left, right) =>
+        Number(pinned.includes(right.id)) - Number(pinned.includes(left.id)),
+    );
+  const pick = (run: () => void) => () => {
+    close();
+    run();
+  };
+  const chooseSpace = (item: Project) => {
+    const next = item.id === space?.id ? null : item.id;
+    onSpace(next);
+    const linked = next && !project && !busy ? linkedFolder(next) : null;
+    if (linked && projects.some((folder) => folder.id === linked))
+      onSelect(linked);
+  };
+  if (project && deeper)
+    return (
+      <FolderActions
+        project={project}
+        parts={parts}
+        close={close}
+        onBack={() => setDeeper(false)}
+        onOpen={onOpen}
+        onAdd={onAdd}
+        onParts={onParts}
+        onForget={onForget}
+      />
+    );
+  return (
+    <PopoverView key="places">
+      {(known?.length ?? 0) + projects.length > 5 && (
+        <Finder
+          value={query}
+          label={t("Find a project or folder", "Найти проект или папку")}
+          onChange={setQuery}
+          onEnter={() => {
+            if (spaces[0]) pick(() => chooseSpace(spaces[0]))();
+            else if (folders[0] && !busy) pick(() => onSelect(folders[0].id))();
+          }}
+        />
+      )}
+      <div className="gx-popover-list">
+        {project && !query && (
           <>
-            <hr />
-            {!project.host && (
-              <Row
-                icon="external"
-                label={t("Show in Explorer", "Показать в Проводнике")}
-                onSelect={pick(
-                  () =>
-                    void codeApi
-                      .reveal(project.id)
-                      .catch((error: unknown) =>
-                        notify(explain(error), { tone: "error" }),
-                      ),
-                )}
-              />
-            )}
             <Row
-              icon="close"
-              label={t(
-                `Remove ${project.name} from the list`,
-                `Убрать ${project.name} из списка`,
-              )}
-              onSelect={pick(() => onForget(project))}
+              icon="folder"
+              label={project.name}
+              hint={t("Actions with the folder", "Действия с папкой")}
+              deeper
+              disabled={busy}
+              onSelect={() => setDeeper(true)}
             />
+            <hr />
           </>
         )}
+        {spaces.length > 0 && (
+          <div role="group" aria-label={t("Projects", "Проекты")}>
+            <p className="gx-filter-label" aria-hidden="true">
+              {t("Projects", "Проекты")}
+            </p>
+            {spaces.map((item) => (
+              <Row
+                key={item.id}
+                icon={<ProjectGlyph icon={item.icon} color={item.color} />}
+                label={item.name}
+                checked={item.id === space?.id}
+                onSelect={pick(() => chooseSpace(item))}
+              />
+            ))}
+          </div>
+        )}
+        {folders.length > 0 && (
+          <div role="group" aria-label={t("Folders", "Папки")}>
+            <p className="gx-filter-label" aria-hidden="true">
+              {t("Folders", "Папки")}
+            </p>
+            {folders.map((item) => (
+              <Row
+                key={item.id}
+                icon={item.host ? "server" : "folder"}
+                label={item.name}
+                hint={item.host ? `${item.host} · ${item.path}` : item.path}
+                checked={item.id === project?.id}
+                disabled={busy}
+                onSelect={pick(() =>
+                  onSelect(item.id === project?.id ? null : item.id),
+                )}
+              />
+            ))}
+          </div>
+        )}
+        {query && !spaces.length && !folders.length && (
+          <p className="gx-popover-empty">
+            {t("Nothing found", "Ничего не найдено")}
+          </p>
+        )}
+        {(spaces.length > 0 || folders.length > 0) && <hr />}
+        <Row
+          icon="folder"
+          label={t("Add a folder…", "Добавить папку…")}
+          disabled={busy}
+          onSelect={pick(onOpen)}
+        />
+        <Row
+          icon="server"
+          label={t("Folder on a server…", "Папка на сервере…")}
+          disabled={busy}
+          onSelect={pick(onServer)}
+        />
+        <Row
+          icon="plus"
+          label={t("New project…", "Новый проект…")}
+          onSelect={pick(() => {
+            navigate({ page: "projects" });
+            signal("project");
+          })}
+        />
+        {(project || space) && (
+          <Row
+            icon="noFolder"
+            label={t("No project or folder", "Без проекта и папки")}
+            disabled={busy}
+            onSelect={pick(() => {
+              if (space) onSpace(null);
+              if (project) onSelect(null);
+            })}
+          />
+        )}
       </div>
-    </>
+    </PopoverView>
   );
 }
 
@@ -289,10 +674,11 @@ const same = (left: string, right: string) =>
   left.replaceAll("\\", "/").toLowerCase() ===
   right.replaceAll("\\", "/").toLowerCase();
 
-function Branches({
+export function Branches({
   project,
   projects,
   changed,
+  current,
   close,
   onSwitched,
   onProject,
@@ -300,6 +686,7 @@ function Branches({
   project: CodeProject;
   projects: readonly CodeProject[];
   changed: number;
+  current: string | null;
   close: () => void;
   onSwitched: () => void;
   onProject: (project: CodeProject) => void;
@@ -311,7 +698,14 @@ function Branches({
   const { data, error } = useRemote(load);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const name = query.trim().replace(/\s+/g, "-");
+  const { prefix } = useOwn();
+  const typed = query.trim().replace(/\s+/g, "-");
+  const name =
+    !typed ||
+    typed.startsWith(prefix) ||
+    data?.some((item) => item.name === typed)
+      ? typed
+      : prefix + typed;
   const found = (data ?? []).filter((item) => includesText(query, item.name));
   const fresh = name !== "" && !data?.some((item) => item.name === name);
   async function act(run: () => Promise<void>) {
@@ -354,9 +748,7 @@ function Branches({
         }}
       />
       <div className="gx-popover-list">
-        {error !== null && (
-          <p className="gx-popover-empty">{explain(error)}</p>
-        )}
+        {error !== null && <p className="gx-popover-empty">{explain(error)}</p>}
         {!data && error === null && <Loading rows={4} shape="nav" />}
         {found.map((item) => {
           const copyOf = item.worktree
@@ -418,6 +810,33 @@ function Branches({
             />
           </>
         )}
+        {!query && current && (
+          <>
+            <hr />
+            <Row
+              icon="copy"
+              label={t("Copy the branch name", "Скопировать имя ветки")}
+              onSelect={() => {
+                close();
+                navigator.clipboard.writeText(current).then(
+                  () => notify(t("Name copied", "Имя скопировано")),
+                  (reason: unknown) =>
+                    notify(explain(reason), { tone: "error" }),
+                );
+              }}
+            />
+            {!project.host && (
+              <Row
+                icon="terminal"
+                label={t("Open in terminal", "Открыть в терминале")}
+                onSelect={() => {
+                  close();
+                  signal("terminal");
+                }}
+              />
+            )}
+          </>
+        )}
         {!fresh && data && (
           <p className="gx-popover-empty">
             {t(
@@ -431,246 +850,186 @@ function Branches({
   );
 }
 
-function ServerFolder({
-  initial,
-  onProject,
-  onClose,
-}: {
-  initial: string | null;
-  onProject: (project: CodeProject) => void;
-  onClose: () => void;
-}) {
-  const { t } = usePreferences();
-  const { notify } = useFeedback();
-  const explain = useExplain();
-  const [host, setHost] = useState(initial);
-  const [address, setAddress] = useState(initial ?? "");
-  const [path, setPath] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(
-    async () => (host ? codeApi.folders(host, path) : null),
-    [host, path],
-  );
-  const { data, error, loading, reload } = useRemote(load);
-  const at = data?.path ?? "";
-  const failure = error instanceof CodeFailure ? error.code : null;
-  async function connect(close: () => void) {
-    if (!host || !at) return;
-    setBusy(true);
-    try {
-      onProject(await codeApi.connect(host, at));
-      close();
-    } catch (reason) {
-      notify(explain(reason), { tone: "error" });
-      setBusy(false);
-    }
-  }
-  return (
-    <Dialog
-      title={
-        host
-          ? t(`Folder on ${host}`, `Папка на ${host}`)
-          : t("Connect a server", "Подключить сервер")
-      }
-      className="is-server"
-      onClose={onClose}
-    >
-      {(close) =>
-        host === null ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (address.trim()) setHost(address.trim());
-            }}
-          >
-            <input
-              className="gx-input"
-              data-autofocus
-              value={address}
-              placeholder="user@server.com"
-              maxLength={200}
-              spellCheck={false}
-              aria-label={t("Server address", "Адрес сервера")}
-              onChange={(event) => setAddress(event.target.value)}
-            />
-            <p className="gx-field-note">
-              {t(
-                "A Linux server you already open with ssh. Genyxo uses your keys and never asks for a password.",
-                "Linux-сервер, к которому вы уже подключаетесь через ssh. Genyxo использует ваши ключи и не спрашивает пароль.",
-              )}
-            </p>
-            <footer className="gx-dialog-actions">
-              <Button onClick={close}>{t("Cancel", "Отмена")}</Button>
-              <Button tone="primary" type="submit" disabled={!address.trim()}>
-                {t("Connect", "Подключить")}
-              </Button>
-            </footer>
-          </form>
-        ) : (
-          <>
-            {error !== null ? (
-              <div className="gx-error" role="alert">
-                <p>{explain(error)}</p>
-                {(failure === "host-key" || failure === "auth") && (
-                  <p className="gx-shell-line">
-                    <code>ssh {host}</code>
-                    <CopyButton value={() => `ssh ${host}`} />
-                  </p>
-                )}
-                <Button icon="retry" onClick={() => void reload()}>
-                  {t("Try again", "Повторить")}
-                </Button>
-              </div>
-            ) : (
-              <>
-                <p className="gx-server-path">
-                  <IconButton
-                    icon="back"
-                    label={t("Up one level", "На уровень выше")}
-                    disabled={loading || at === "/" || !at}
-                    onClick={() =>
-                      setPath(at.slice(0, at.lastIndexOf("/")) || "/")
-                    }
-                  />
-                  <code>{at || "…"}</code>
-                </p>
-                <div className="gx-server-list">
-                  {loading ? (
-                    <Loading rows={6} shape="tree" />
-                  ) : (
-                    data?.folders.map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className="gx-item"
-                        onClick={() =>
-                          setPath(`${at === "/" ? "" : at}/${name}`)
-                        }
-                      >
-                        <Icon name="folder" />
-                        <span className="gx-item-label">{name}</span>
-                        <Icon name="right" />
-                      </button>
-                    ))
-                  )}
-                  {!loading && data?.folders.length === 0 && (
-                    <p className="gx-popover-empty">
-                      {t("No folders inside", "Внутри нет папок")}
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
-            <footer className="gx-dialog-actions">
-              <Button
-                onClick={() => {
-                  setHost(null);
-                  setPath("");
-                }}
-              >
-                {t("Another server", "Другой сервер")}
-              </Button>
-              <Button
-                tone="primary"
-                busy={busy}
-                disabled={loading || !at || error !== null}
-                onClick={() => void connect(close)}
-              >
-                {t("Work here", "Работать здесь")}
-              </Button>
-            </footer>
-          </>
-        )
-      }
-    </Dialog>
-  );
-}
-
 export function CodeBar({
   projects,
   project,
+  parts,
   status,
+  chat,
+  chatKey,
   onSelect,
   onOpen,
   onForget,
+  onParts,
+  onCreate,
   onProject,
   onTrust,
   onSwitched,
 }: {
   projects: readonly CodeProject[];
   project: CodeProject | null;
+  parts: readonly CodeProject[];
   status: CodeStatus | null;
+  chat?: ChatWork;
+  chatKey: string | null;
   onSelect: (id: string | null) => void;
   onOpen: () => void;
   onForget: (project: CodeProject) => void;
+  onParts: (parts: readonly CodeProject[]) => void;
+  onCreate: (folders: readonly CodeProject[]) => void;
   onProject: (project: CodeProject) => void;
   onTrust: () => void;
   onSwitched: () => void;
 }) {
   const { t } = usePreferences();
-  const [server, setServer] = useState<Readonly<{ host: string | null }> | null>(
-    null,
-  );
+  const { notify } = useFeedback();
+  const explain = useExplain();
+  const [server, setServer] = useState<Readonly<{
+    host: string | null;
+    part?: boolean;
+  }> | null>(null);
+  const [creating, setCreating] = useState(false);
+  const join = (next: CodeProject) => {
+    if (project && next.id !== project.id && next.host === project.host)
+      onParts([...parts.filter((part) => part.id !== next.id), next]);
+  };
+  async function add() {
+    if (!project) return;
+    if (project.host) return setServer({ host: project.host, part: true });
+    try {
+      const next = await codeApi.open();
+      if (next) join(next);
+    } catch (error) {
+      notify(explain(error), { tone: "error" });
+    }
+  }
   const host = project?.host ?? null;
+  const actions = {
+    open: () => (host ? setServer({ host }) : onOpen()),
+    add: () => void add(),
+    parts: onParts,
+    forget: onForget,
+    project: onProject,
+    switched: onSwitched,
+  };
+  const act = useRef(actions);
+  useEffect(() => {
+    act.current = actions;
+  });
+  useEffect(() => {
+    if (chatKey) setWork({ chatKey, project, parts, projects, status, act });
+  }, [chatKey, parts, project, projects, status]);
+  useEffect(() => (chatKey ? () => setWork(null) : undefined), [chatKey]);
   const changed = status?.changes.length ?? 0;
+  const chosen = [
+    chat?.space?.name,
+    project && `${project.name}${parts.length ? ` +${parts.length}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div
       className="gx-strip"
       role="group"
       aria-label={t("Where to work", "Где работать")}
     >
-      <Popover
-        className="gx-pill"
-        popupClassName="gx-place-menu"
-        label={t(
-          `Place: ${host ?? "this computer"}`,
-          `Место: ${host ?? "этот компьютер"}`,
-        )}
-        trigger={
-          <Pill
-            icon={host ? "server" : "computer"}
-            text={host ?? t("This computer", "Этот компьютер")}
-          />
-        }
-      >
-        {(close) => (
-          <Places
-            host={host}
-            close={close}
-            onLocal={() =>
-              host && onSelect(projects.find((item) => !item.host)?.id ?? null)
+      {chat ? (
+        <Popover
+          className="gx-pill"
+          popupClassName="gx-place-menu"
+          label={t(
+            `Project or folder: ${chosen || "not chosen"}`,
+            `Проект или папка: ${chosen || "не выбраны"}`,
+          )}
+          title={project?.path}
+          trigger={
+            <Pill
+              icon={project?.host ? "server" : "folder"}
+              text={chosen || t("Project or folder", "Проект или папка")}
+            />
+          }
+        >
+          {(close) => (
+            <ChatPlaces
+              work={chat}
+              projects={projects}
+              project={project}
+              parts={parts}
+              close={close}
+              onSelect={onSelect}
+              onOpen={onOpen}
+              onServer={() => setServer({ host })}
+              onAdd={() => void add()}
+              onParts={onParts}
+              onForget={onForget}
+            />
+          )}
+        </Popover>
+      ) : (
+        <>
+          <Popover
+            className="gx-pill"
+            popupClassName="gx-place-menu"
+            label={t(
+              `Place: ${host ?? "this computer"}`,
+              `Место: ${host ?? "этот компьютер"}`,
+            )}
+            trigger={
+              <Pill
+                icon={host ? "server" : "computer"}
+                text={host ?? t("This computer", "Этот компьютер")}
+              />
             }
-            onServer={(next) => setServer({ host: next })}
-          />
-        )}
-      </Popover>
-      <Popover
-        className="gx-pill"
-        popupClassName="gx-place-menu"
-        label={
-          project
-            ? t(`Folder: ${project.name}`, `Папка: ${project.name}`)
-            : t("Choose a folder", "Выбрать папку")
-        }
-        title={project?.path}
-        trigger={
-          <Pill
-            icon={project ? "folder" : "noFolder"}
-            text={project?.name ?? t("No folder", "Без папки")}
-          />
-        }
-      >
-        {(close) => (
-          <Folders
-            projects={projects}
-            project={project}
-            close={close}
-            onSelect={onSelect}
-            onOpen={() => (host ? setServer({ host }) : onOpen())}
-            onForget={onForget}
-          />
-        )}
-      </Popover>
+          >
+            {(close) => (
+              <Places
+                host={host}
+                close={close}
+                onLocal={() =>
+                  host &&
+                  onSelect(projects.find((item) => !item.host)?.id ?? null)
+                }
+                onServer={(next) => setServer({ host: next })}
+              />
+            )}
+          </Popover>
+          <Popover
+            className="gx-pill"
+            popupClassName="gx-place-menu"
+            label={
+              project
+                ? t(`Folder: ${project.name}`, `Папка: ${project.name}`)
+                : t("Choose a folder", "Выбрать папку")
+            }
+            title={project?.path}
+            trigger={
+              <Pill
+                icon={project ? "folder" : "noFolder"}
+                text={
+                  project
+                    ? `${project.name}${parts.length ? ` +${parts.length}` : ""}`
+                    : t("No folder", "Без папки")
+                }
+              />
+            }
+          >
+            {(close) => (
+              <Folders
+                projects={projects}
+                project={project}
+                parts={parts}
+                close={close}
+                onSelect={onSelect}
+                onOpen={actions.open}
+                onAdd={() => void add()}
+                onCreate={() => setCreating(true)}
+                onParts={onParts}
+                onForget={onForget}
+              />
+            )}
+          </Popover>
+        </>
+      )}
       {project && !project.trusted && (
         <button type="button" className="gx-pill is-ask" onClick={onTrust}>
           <Icon name="shield" />
@@ -710,6 +1069,7 @@ export function CodeBar({
               project={project}
               projects={projects}
               changed={changed}
+              current={status.branch}
               close={close}
               onSwitched={onSwitched}
               onProject={onProject}
@@ -720,9 +1080,12 @@ export function CodeBar({
       {server && (
         <ServerFolder
           initial={server.host}
-          onProject={onProject}
+          onProject={server.part ? join : onProject}
           onClose={() => setServer(null)}
         />
+      )}
+      {creating && (
+        <NewProject onCreate={onCreate} onClose={() => setCreating(false)} />
       )}
     </div>
   );
@@ -730,11 +1093,11 @@ export function CodeBar({
 
 export function AccessPicker({
   mode,
-  disabled,
+  folder,
   onChange,
 }: {
   mode: AgentMode;
-  disabled: boolean;
+  folder: boolean;
   onChange: (mode: AgentMode) => void;
 }): ReactNode {
   const { t } = usePreferences();
@@ -743,10 +1106,7 @@ export function AccessPicker({
       "ask",
       "shield",
       t("Always ask", "Спрашивать всегда"),
-      t(
-        "You confirm every step",
-        "Каждый шаг подтверждаете вы",
-      ),
+      t("You confirm every step", "Каждый шаг подтверждаете вы"),
     ],
     [
       "edits",
@@ -772,15 +1132,7 @@ export function AccessPicker({
     <Popover
       className={`gx-picker gx-access is-${mode}`}
       popupClassName="gx-place-menu"
-      label={
-        disabled
-          ? t(
-              "Agent permissions: choose a folder first",
-              "Права агента: сначала выберите папку",
-            )
-          : t(`Agent permissions: ${name}`, `Права агента: ${name}`)
-      }
-      disabled={disabled}
+      label={t(`Agent permissions: ${name}`, `Права агента: ${name}`)}
       trigger={
         <>
           <Icon name={icon} />
@@ -789,21 +1141,31 @@ export function AccessPicker({
         </>
       }
     >
-      {(close) =>
-        modes.map(([id, glyph, label, hint]) => (
-          <Row
-            key={id}
-            icon={glyph}
-            label={label}
-            hint={hint}
-            checked={id === mode}
-            onSelect={() => {
-              close();
-              if (id !== mode) onChange(id);
-            }}
-          />
-        ))
-      }
+      {(close) => (
+        <>
+          {!folder && (
+            <p className="gx-popover-note">
+              {t(
+                "Permissions belong to a folder. Pick a mode, then choose the folder.",
+                "Права действуют на папку. Выберите режим, затем папку.",
+              )}
+            </p>
+          )}
+          {modes.map(([id, glyph, label, hint]) => (
+            <Row
+              key={id}
+              icon={glyph}
+              label={label}
+              hint={hint}
+              checked={id === mode}
+              onSelect={() => {
+                close();
+                if (id !== mode) onChange(id);
+              }}
+            />
+          ))}
+        </>
+      )}
     </Popover>
   );
 }

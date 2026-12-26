@@ -5,7 +5,7 @@ import type { Meter, useDictation } from "./use-dictation";
 
 const bars = 48;
 
-function Waveform({ meter }: { meter: Meter }) {
+export function Waveform({ meter }: { meter: Meter }) {
   const root = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const history = Array.from({ length: bars }, () => 0);

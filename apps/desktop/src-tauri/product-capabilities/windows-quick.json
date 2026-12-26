@@ -1,0 +1,18 @@
+{
+  "identifier": "windows-quick",
+  "description": "The small helper window: a question handed to the main window and dictation typed into the program that was in front. No chats, folders, files or account changes.",
+  "windows": ["quick"],
+  "local": true,
+  "platforms": ["windows"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-desktop-workspace-call",
+    "allow-desktop-font",
+    "allow-desktop-quick-state",
+    "allow-desktop-quick-hide",
+    "allow-desktop-quick-edit",
+    "allow-desktop-quick-type",
+    "allow-desktop-quick-send"
+  ]
+}

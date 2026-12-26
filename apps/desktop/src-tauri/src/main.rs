@@ -3,13 +3,23 @@
 #[cfg(all(windows, feature = "native-account"))]
 mod app_update;
 #[cfg(all(windows, feature = "native-account"))]
+mod code_documents;
+#[cfg(all(windows, feature = "native-account"))]
 mod code_remote;
+#[cfg(all(windows, feature = "native-account"))]
+mod code_review;
+#[cfg(all(windows, feature = "native-account"))]
+mod code_tasks;
 #[cfg(all(windows, feature = "native-account"))]
 mod code_terminal;
 #[cfg(all(windows, feature = "native-account"))]
 mod code_workspace;
+#[cfg(all(windows, feature = "native-account"))]
+mod desktop_prefs;
 #[cfg(test)]
 mod execution_gate;
+#[cfg(all(windows, feature = "native-account"))]
+mod font_files;
 #[cfg(all(windows, feature = "native-account-lab"))]
 mod lab_chat;
 #[cfg(windows)]
@@ -48,10 +58,16 @@ mod native_workspace;
     any(feature = "native-account", feature = "native-account-lab")
 ))]
 mod official_web;
+#[cfg(all(windows, feature = "native-account"))]
+mod pet_window;
 #[cfg(test)]
 mod profile_store;
+#[cfg(all(windows, feature = "native-account"))]
+mod quick_window;
 #[cfg(test)]
 mod run_journal;
+#[cfg(all(windows, feature = "native-account"))]
+mod screen_view;
 #[cfg(test)]
 mod source_preview;
 mod store;
@@ -141,7 +157,7 @@ fn permits_origin(url: &Url, development: bool, windows_protocol: bool) -> bool 
     windows,
     any(feature = "native-account", feature = "native-account-lab")
 ))]
-fn packaged_origin(window: &WebviewWindow) -> bool {
+pub(crate) fn packaged_origin(window: &WebviewWindow) -> bool {
     !tauri::is_dev()
         && window
             .url()
@@ -194,7 +210,7 @@ fn desktop_version(
 
 #[cfg(any(not(windows), feature = "native-account-lab"))]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let settings = MenuItemBuilder::with_id("desktop", "Настройки…")
+    let settings = MenuItemBuilder::with_id("desktop", "Settings…")
         .accelerator("CmdOrCtrl+Comma")
         .build(app)?;
     let back_key = if cfg!(target_os = "macos") {
@@ -207,13 +223,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     } else {
         "Alt+Right"
     };
-    let back = MenuItemBuilder::with_id("back", "Назад")
+    let back = MenuItemBuilder::with_id("back", "Back")
         .accelerator(back_key)
         .build(app)?;
-    let next = MenuItemBuilder::with_id("forward", "Вперёд")
+    let next = MenuItemBuilder::with_id("forward", "Forward")
         .accelerator(next_key)
         .build(app)?;
-    let quit = MenuItemBuilder::with_id("app-quit", "Выйти из Genyxo Desktop");
+    let quit = MenuItemBuilder::with_id("app-quit", "Quit Genyxo Desktop");
     let quit = if cfg!(target_os = "macos") {
         quit.accelerator("Cmd+Q")
     } else {
@@ -225,7 +241,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .separator()
         .item(&quit)
         .build()?;
-    let edit = SubmenuBuilder::new(app, "Правка")
+    let edit = SubmenuBuilder::new(app, "Edit")
         .undo()
         .redo()
         .separator()
@@ -234,12 +250,12 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .paste()
         .select_all()
         .build()?;
-    let nav = SubmenuBuilder::new(app, "Переход")
+    let nav = SubmenuBuilder::new(app, "Go")
         .items(&[&back, &next])
         .separator()
-        .text("home", "На главную")
+        .text("home", "Home")
         .build()?;
-    let window = SubmenuBuilder::new(app, "Окно")
+    let window = SubmenuBuilder::new(app, "Window")
         .minimize()
         .maximize()
         .separator()
@@ -318,7 +334,10 @@ pub(crate) fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .iter()
         .find(|w| w.label == "main")
         .ok_or(tauri::Error::WindowNotFound)?;
-    let win = WebviewWindowBuilder::from_config(app, config)?
+    let builder = WebviewWindowBuilder::from_config(app, config)?;
+    #[cfg(windows)]
+    let builder = builder.decorations(!menu_window::OWN_FRAME);
+    let win = builder
         .enable_clipboard_access()
         .disable_drag_drop_handler()
         .on_navigation(|url| bundled_or_development_origin(url, tauri::is_dev()))
@@ -340,8 +359,14 @@ pub(crate) fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         WindowEvent::CloseRequested { .. } => flush_geometry(&handle),
         _ => {}
     });
+    #[cfg(all(windows, feature = "native-account"))]
+    if desktop_prefs::hidden_start(app) && !desktop_prefs::started(app) {
+        return Ok(win);
+    }
     win.maximize()?;
     win.show()?;
+    #[cfg(all(windows, feature = "native-account"))]
+    desktop_prefs::seen(app);
     Ok(win)
 }
 
@@ -366,9 +391,19 @@ pub(crate) fn leave(app: &AppHandle) {
 }
 
 fn main() {
+    #[cfg(all(windows, feature = "native-account"))]
+    {
+        desktop_prefs::wait_for_previous();
+        if !desktop_prefs::only_one() {
+            return;
+        }
+    }
     let builder = tauri::Builder::default();
     #[cfg(all(windows, feature = "native-account"))]
-    let builder = builder.on_window_event(code_terminal::on_window_event);
+    let builder = builder
+        .on_window_event(code_terminal::on_window_event)
+        .on_window_event(desktop_prefs::on_window_event)
+        .on_window_event(pet_window::on_window_event);
     // Windows product uses the hamburger. Keep the OS menu on the lab's separate renderer.
     #[cfg(any(not(windows), feature = "native-account-lab"))]
     let builder = builder.menu(menu).on_menu_event(|app, event| {
@@ -414,6 +449,9 @@ fn main() {
             app.manage(code_workspace::CodeState::default());
             app.manage(code_terminal::Terminals::default());
             app.manage(app_update::Updates::default());
+            app.manage(pet_window::Pet::default());
+            app.manage(quick_window::Quick::default());
+            desktop_prefs::prepare(app.handle());
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
             app.handle().plugin(tauri_plugin_notification::init())?;
@@ -423,6 +461,8 @@ fn main() {
             app.add_capability(include_str!(
                 "../product-capabilities/windows-second-window.json"
             ))?;
+            app.add_capability(include_str!("../product-capabilities/windows-pet.json"))?;
+            app.add_capability(include_str!("../product-capabilities/windows-quick.json"))?;
         }
         #[cfg(all(windows, feature = "native-account-lab"))]
         {
@@ -431,6 +471,8 @@ fn main() {
             app.add_capability(include_str!("../lab-capabilities/windows-native-lab.json"))?;
         }
         open_main(app.handle())?;
+        #[cfg(all(windows, feature = "native-account"))]
+        desktop_prefs::begin(app.handle());
         Ok(())
     });
     builder
@@ -438,6 +480,8 @@ fn main() {
             desktop_version,
             #[cfg(windows)]
             menu_window::desktop_menu_window,
+            #[cfg(windows)]
+            menu_window::desktop_window_state,
             #[cfg(windows)]
             menu_folder::desktop_menu_pick_folder,
             #[cfg(all(windows, not(feature = "native-account-lab")))]
@@ -501,6 +545,10 @@ fn main() {
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_hosts,
             #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_site,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_ssh_config,
+            #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_folders,
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_connect,
@@ -521,6 +569,26 @@ fn main() {
             #[cfg(all(windows, feature = "native-account"))]
             code_workspace::desktop_code_cancel,
             #[cfg(all(windows, feature = "native-account"))]
+            code_documents::desktop_code_documents,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_documents::desktop_code_document,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_review::desktop_code_review,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_review::desktop_code_pull,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_review::desktop_code_pull_create,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_tasks::desktop_code_tasks,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_tasks::desktop_code_tasks_clear,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_tasks::desktop_code_task_start,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_tasks::desktop_code_task_output,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_tasks::desktop_code_task_stop,
+            #[cfg(all(windows, feature = "native-account"))]
             code_terminal::desktop_code_terminal_open,
             #[cfg(all(windows, feature = "native-account"))]
             code_terminal::desktop_code_terminal_write,
@@ -532,6 +600,58 @@ fn main() {
             code_terminal::desktop_code_terminal_busy,
             #[cfg(all(windows, feature = "native-account"))]
             code_terminal::desktop_code_terminal_close,
+            #[cfg(all(windows, feature = "native-account"))]
+            font_files::desktop_font,
+            #[cfg(all(windows, feature = "native-account"))]
+            screen_view::desktop_screen_sources,
+            #[cfg(all(windows, feature = "native-account"))]
+            screen_view::desktop_screen_picture,
+            #[cfg(all(windows, feature = "native-account"))]
+            pet_window::desktop_pet_show,
+            #[cfg(all(windows, feature = "native-account"))]
+            pet_window::desktop_pet_zones,
+            #[cfg(all(windows, feature = "native-account"))]
+            pet_window::desktop_pet_typing,
+            #[cfg(all(windows, feature = "native-account"))]
+            pet_window::desktop_pet_home,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_prefs,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_prefs_save,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_prefs_folder,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_busy,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_flash,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_save_file,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_storage,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_storage_clear,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_storage_open,
+            #[cfg(all(windows, feature = "native-account"))]
+            desktop_prefs::desktop_restart,
+            #[cfg(all(windows, feature = "native-account"))]
+            quick_window::desktop_quick_state,
+            #[cfg(all(windows, feature = "native-account"))]
+            quick_window::desktop_quick_hide,
+            #[cfg(all(windows, feature = "native-account"))]
+            quick_window::desktop_quick_edit,
+            #[cfg(all(windows, feature = "native-account"))]
+            quick_window::desktop_quick_type,
+            #[cfg(all(windows, feature = "native-account"))]
+            quick_window::desktop_quick_send,
+            #[cfg(all(windows, feature = "native-account"))]
+            quick_window::desktop_quick_take,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_worktrees,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_worktree_remove,
+            #[cfg(all(windows, feature = "native-account"))]
+            code_workspace::desktop_code_move,
             #[cfg(all(windows, feature = "native-account"))]
             app_update::desktop_update_status,
             #[cfg(all(windows, feature = "native-account"))]

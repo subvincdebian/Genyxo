@@ -11,17 +11,25 @@ import {
   type Chat,
 } from "./chat-state.ts";
 import {
+  noMarks,
   readFailure,
   type Conversation,
+  type Marks,
   type StoredMessage,
 } from "./contracts.ts";
+import type { FileLink } from "./artifact-store.ts";
+import type { ContextUsage } from "./context-usage.ts";
 import type { Row } from "./values.ts";
 
 export type ChatApi = Readonly<{
   messages: (
     id: number,
     before?: number,
-  ) => Promise<{ items: readonly StoredMessage[]; hasMore: boolean }>;
+  ) => Promise<{
+    items: readonly StoredMessage[];
+    hasMore: boolean;
+    marks?: Marks;
+  }>;
   stream: (turn: TurnRequest) => Promise<unknown>;
   stop: (clientRequestId: string) => Promise<unknown>;
 }>;
@@ -30,16 +38,20 @@ export type Draft = Readonly<{
   files: readonly TurnFile[];
   mode: "search" | "research" | null;
   skill?: Readonly<{ id: number; name: string }> | null;
+  quote?: string | null;
 }>;
 export const emptyDraft: Draft = { text: "", files: [], mode: null };
 
 const FLUSH = 32;
 const KEPT = 30;
+export const HELPER = "agent-";
 
 export class ChatStore {
   onSettled: (conversationId: number | null, isNew: boolean) => void = () => {};
   onBalance: (credits: number) => void = () => {};
   onReply: (chat: Chat) => void = () => {};
+  onEnd: (chat: Chat) => void = () => {};
+  onFile: (key: string, file: unknown) => void = () => {};
   private readonly api: ChatApi;
   private readonly makeId: () => string;
   private readonly chats = new Map<string, Chat>();
@@ -64,10 +76,17 @@ export class ChatStore {
 
   readonly get = (key: string): Chat | undefined => this.chats.get(key);
   readonly runningConversations = (): ReadonlySet<number> => this.running;
+  readonly busy = () => [...this.chats.values()].some((chat) => chat.active);
   readonly draft = (key: string): Draft => this.drafts.get(key) ?? emptyDraft;
 
   saveDraft(key: string, draft: Draft) {
-    if (draft.text || draft.files.length || draft.mode || draft.skill)
+    if (
+      draft.text ||
+      draft.files.length ||
+      draft.mode ||
+      draft.skill ||
+      draft.quote
+    )
       this.drafts.set(key, draft);
     else this.drafts.delete(key);
   }
@@ -88,7 +107,7 @@ export class ChatStore {
   }
 
   create(projectId: number | null = null, scope = ""): string {
-    for (const chat of this.chats.values())
+    for (const chat of scope === HELPER ? [] : this.chats.values())
       if (
         chat.conversationId === null &&
         !chat.messages.length &&
@@ -131,7 +150,11 @@ export class ChatStore {
           : {
               ...current,
               messages: page.items.map(fromStored),
+              context:
+                [...page.items].reverse().find((item) => item.context)
+                  ?.context ?? null,
               hasMore: page.hasMore,
+              marks: page.marks ?? noMarks,
               load: "ready",
               request: null,
             },
@@ -161,9 +184,28 @@ export class ChatStore {
     });
   }
 
-  rename(conversationId: number, patch: Partial<Pick<Chat, "title" | "projectId">>) {
+  rename(
+    conversationId: number,
+    patch: Partial<Pick<Chat, "title" | "projectId">>,
+  ) {
     const key = this.find(conversationId);
     if (key) this.update(key, (current) => ({ ...current, ...patch }));
+  }
+
+  place(key: string, projectId: number | null) {
+    this.update(key, (current) => ({ ...current, projectId }));
+  }
+
+  mark(key: string, change: (marks: Marks) => Marks) {
+    this.update(key, (current) => ({
+      ...current,
+      marks: change(current.marks),
+    }));
+  }
+
+  measure(conversationId: number, context: ContextUsage) {
+    const key = this.find(conversationId);
+    if (key) this.update(key, (current) => ({ ...current, context }));
   }
 
   remove(conversationId: number) {
@@ -192,6 +234,7 @@ export class ChatStore {
       files?: readonly TurnFile[];
       mode?: "search" | "research" | null;
       skillId?: number;
+      file?: FileLink;
     }>,
   ): boolean {
     const chat = this.chats.get(key);
@@ -208,6 +251,7 @@ export class ChatStore {
         ? { presetId: input.skillId }
         : {}),
       ...(input.mode ? { mode: input.mode } : {}),
+      ...input.file,
       ...(input.files?.length ? { files: input.files } : {}),
     });
     return true;
@@ -218,11 +262,7 @@ export class ChatStore {
     if (!chat || chat.active || !chat.request) return;
     const failed = chat.messages.at(-1)?.error;
     if (!failed) return;
-    const {
-      conversationId: _previous,
-      presetId,
-      ...request
-    } = chat.request;
+    const { conversationId: _previous, presetId, ...request } = chat.request;
     const replay = canReplay(failed.code);
     this.start(dropFailedTurn(chat), {
       ...(replay ? chat.request : request),
@@ -273,24 +313,25 @@ export class ChatStore {
       this.routes.delete(id);
       return;
     }
+    if (event.status === "file") {
+      this.onFile(chat.key, event.file);
+      return;
+    }
     const balance = creditBalance(event);
     if (balance !== null) this.onBalance(balance);
     const next =
       event.status === "failed"
-        ? failTurn(
-            chat,
-            id,
-            readFailure(event).code,
-            readFailure(event).detail,
-          )
+        ? failTurn(chat, id, readFailure(event).code, readFailure(event).detail)
         : applyEvent(chat, id, event);
     this.set(next);
     if (chat.conversationId === null && next.conversationId !== null)
       this.onSettled(next.conversationId, false);
     if (chat.active && !next.active) {
       this.routes.delete(id);
+      this.onFile(chat.key, null);
       this.onSettled(next.conversationId, route.isNew);
       if (next.messages.at(-1)?.status === "done") this.onReply(next);
+      this.onEnd(next);
     }
   }
 

@@ -1,0 +1,346 @@
+.page,
+.page * {
+  box-sizing: border-box;
+}
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--gx-bg);
+  color: var(--gx-text);
+  font-family: var(--gx-font);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.page button,
+.page textarea {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.page button {
+  cursor: pointer;
+}
+.page :focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
+.gate {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+.gate h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.gate p {
+  margin: 0;
+  color: var(--gx-text-2);
+  text-wrap: pretty;
+}
+.page .gate .primary {
+  margin-top: 0.75rem;
+}
+.loader {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--gx-border);
+  border-top-color: var(--gx-text);
+  border-radius: 50%;
+  animation: turn 800ms linear infinite;
+}
+.page .primary {
+  display: inline-grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.15rem;
+  border-radius: 999px;
+  background: var(--gx-text);
+  color: var(--gx-bg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 160ms ease;
+}
+.page button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: calc(0.7rem + env(safe-area-inset-top)) 1rem 0.7rem;
+  border-bottom: 1px solid var(--gx-border);
+}
+.head > div {
+  min-width: 0;
+}
+.head h1,
+.head p {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.head h1 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.head p {
+  color: var(--gx-muted);
+  font-size: 0.8125rem;
+}
+.head p::before {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--gx-accent);
+  content: "";
+}
+.head p[data-state="offline"]::before {
+  background: var(--gx-muted);
+}
+.head p[data-state="waiting"]::before {
+  background: #f0a04b;
+}
+.head p[data-state="running"]::before {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+.page .head button {
+  flex: none;
+  min-height: 2.75rem;
+  color: var(--gx-text-2);
+  font-size: 0.875rem;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.list ol {
+  display: grid;
+  gap: 1.35rem;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+  list-style: none;
+}
+.list li {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.user > p {
+  justify-self: end;
+  max-width: 85%;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 1.15rem;
+  background: var(--gx-surface-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  transition: opacity 160ms ease;
+}
+.pending > p {
+  opacity: 0.55;
+}
+.note {
+  max-width: 26rem;
+  margin: 1.5rem auto 0;
+  padding-inline: 1rem;
+  color: var(--gx-text-2);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+.answer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.answer > :first-child {
+  margin-top: 0;
+}
+.answer > :last-child {
+  margin-bottom: 0;
+}
+.answer :is(p, ul, ol, pre, table, blockquote) {
+  margin: 0.7rem 0;
+}
+.answer :is(ul, ol) {
+  display: block;
+  padding: 0 0 0 1.35rem;
+  list-style: revert;
+}
+.answer li {
+  display: list-item;
+}
+.answer :is(h1, h2, h3, h4) {
+  margin: 1.2rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.answer a {
+  color: var(--gx-accent);
+}
+.answer table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.answer :is(td, th) {
+  padding: 0.35rem 0.7rem 0.35rem 0;
+  border-bottom: 1px solid var(--gx-border);
+  text-align: left;
+}
+.page :is(pre, code) {
+  font-family: "Cascadia Code", ui-monospace, monospace;
+  font-size: 0.8125rem;
+}
+.answer pre,
+.ask pre {
+  max-height: 20rem;
+  padding: 0.75rem;
+  overflow: auto;
+  border-radius: 0.7rem;
+  background: var(--gx-surface);
+}
+.step {
+  display: flex;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.8125rem;
+}
+.step code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step[data-state="failed"] {
+  color: #e5746b;
+}
+.step[data-state="rejected"] code {
+  text-decoration: line-through;
+}
+.step[data-state="running"] code {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+.ask {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  background: var(--gx-surface-2);
+  animation: rise 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ask header {
+  display: grid;
+  gap: 0.2rem;
+}
+.ask header strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.ask header code {
+  overflow-wrap: anywhere;
+}
+.ask pre {
+  margin: 0;
+  background: var(--gx-bg);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ask > div {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.6rem;
+}
+.ask > div p {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.875rem;
+}
+.page .ask > div button:not(.primary) {
+  min-height: 2.75rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--gx-border);
+  font-size: 0.9375rem;
+}
+.composer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: 0.6rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+}
+.composer p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #e5746b;
+  font-size: 0.8125rem;
+}
+.page .composer textarea {
+  field-sizing: content;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  max-height: 9rem;
+  padding: 0.6rem 0.95rem;
+  border-radius: 1.35rem;
+  background: var(--gx-surface-2);
+  line-height: 1.5;
+  resize: none;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask {
+    animation: none;
+  }
+  .loader {
+    animation-duration: 2.4s;
+  }
+}

@@ -1,37 +1,51 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { policyUrls, supportUrl } from "../native-workspace/product-help";
 import { choices } from "../p02/preferences";
 import { api } from "./api";
-import { useWorkspace, type View } from "./app-context";
+import { artifacts, useWorkspace, type View } from "./app-context";
+import { readCard } from "./artifact-types";
+import type { Command } from "../native-workspace/menu-items";
 import type { AppCommands } from "./AppMenu";
 import { codeApi } from "./code-api";
 import { codeStore } from "./code-instance";
 import { openedProject } from "./code-project";
-import { codeTaskOf, currentCodeTask } from "./Code";
+import { codeTaskOf } from "./chat-actions";
+import { currentCodeTask } from "./Code";
 import { edit, editTarget, type EditTarget } from "./edit-commands";
 import type { FindRequest } from "./FindBar";
 import { dropHandoff, leaveHandoff, takeHandoff } from "./handoff";
 import type { MenuDialogId } from "./MenuDialogs";
+import { ownSettings } from "./own-settings";
 import { usePreferences } from "./preferences-context";
+import { copyProse, visibleProse } from "./code-agent";
 import { commandOf, type AppCommand } from "./shortcuts";
 import {
+  keepPlace,
+  readPlace,
   closeTab,
   newTerminal,
   shows,
   showTab,
   type Side,
   type SideKind,
+  type SidePlace,
 } from "./side-tabs";
-import { hasSignal, signal } from "./signals";
+import { hasSignal, signal, useSignal } from "./signals";
 import { terminalBusy } from "./TerminalTab";
 import { useFeedback } from "./ui";
+import {
+  isMainWindow,
+  otherWindow,
+  showOtherWindow,
+  windowLabel,
+} from "./windows";
 
 const helpUrl = "https://genyxo.com/policies/faq";
-const windowLabel = isTauri() ? getCurrentWindow().label : "main";
-export const isMainWindow = windowLabel === "main";
 const sideKey = "genyxo.desktop.side-panel.v1";
+const lastCode = (prose: string) =>
+  [...prose.matchAll(/^(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^\1/gm)]
+    .at(-1)?.[2]
+    .trimEnd() ?? "";
 const roomy = () => window.innerWidth > 1_100;
 const zooms = [...choices.zoom].sort((left, right) => +left - +right);
 
@@ -68,6 +82,33 @@ function useCaret() {
   return [caret, setCaret] as const;
 }
 
+const singles: Readonly<Record<string, AppCommand>> = {
+  "/": "focus",
+  "?": "shortcuts",
+  n: "new-chat",
+  s: "sidebar",
+};
+function singleCommand(event: KeyboardEvent): AppCommand | undefined {
+  if (
+    !ownSettings().single ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    event.repeat ||
+    (event.target instanceof Element &&
+      event.target.closest(
+        "input, textarea, select, [contenteditable], [role=textbox], [popover], .xterm",
+      ))
+  )
+    return undefined;
+  return (
+    singles[event.key.toLowerCase()] ??
+    (event.code === "KeyN" || event.code === "KeyS"
+      ? singles[event.code.slice(3).toLowerCase()]
+      : undefined)
+  );
+}
+
 export function useCommands({
   sidebar,
   toggleSidebar,
@@ -86,6 +127,7 @@ export function useCommands({
     openConversation,
     conversations,
     openSettings,
+    deleteConversation,
     back,
     forward,
   } = useWorkspace();
@@ -95,6 +137,7 @@ export function useCommands({
     active: null,
     split: false,
     wide: false,
+    at: readPlace(),
   }));
   const changeSide = useCallback(
     (patch: Partial<Side>) => setSide((now) => ({ ...now, ...patch })),
@@ -152,9 +195,8 @@ export function useCommands({
 
   const current = viewKey ? chats.get(viewKey) : undefined;
   const listed =
-    conversations?.filter(
-      (item) => (codeTaskOf(item.id) !== null) === code,
-    ) ?? [];
+    conversations?.filter((item) => (codeTaskOf(item.id) !== null) === code) ??
+    [];
   const at = listed.findIndex((item) => item.id === current?.conversationId);
   const neighbour = (step: 1 | -1) =>
     at < 0 ? (step === 1 ? listed[0] : undefined) : listed[at + step];
@@ -169,8 +211,9 @@ export function useCommands({
     terminals = true,
     kept?: string,
   ) {
-    const ask = (working: boolean) => {
-      const unsaved = chats.unsaved(kept);
+    const ask = async (working: boolean) => {
+      if (artifacts.unsaved()) await artifacts.flushAll();
+      const unsaved = chats.unsaved(kept) || artifacts.unsaved();
       if (!unsaved && !working) return run();
       confirm({
         title: t("Leave now?", "Выйти сейчас?"),
@@ -192,9 +235,8 @@ export function useCommands({
         onConfirm: run,
       });
     };
-    if (terminals)
-      codeApi.terminalBusy(null).then(ask, () => ask(false));
-    else ask(false);
+    if (terminals) codeApi.terminalBusy(null).then(ask, () => ask(false));
+    else void ask(false);
   }
 
   function handOver(to: string): string {
@@ -228,21 +270,25 @@ export function useCommands({
   }
 
   function move() {
-    const draft = handOver(isMainWindow ? "code-window" : "main");
-    api.window(isMainWindow ? "new-code-window" : "main-window").then(() => {
-      if (draft) signal("fill", "");
-      if (code) newTask();
-      else newChat();
-    }, (error: unknown) => {
-      dropHandoff();
-      failed(error);
-    });
+    const draft = handOver(otherWindow);
+    showOtherWindow().then(
+      () => {
+        if (draft) signal("fill", "");
+        if (code) newTask();
+        else newChat();
+      },
+      (error: unknown) => {
+        dropHandoff();
+        failed(error);
+      },
+    );
   }
 
   useEffect(() => {
     const receive = () => {
       const value = takeHandoff(windowLabel);
       if (!value) return;
+      if (value.settings) return openSettings(value.settings);
       if (value.view) navigate(value.view);
       else if (value.code)
         navigate({
@@ -258,7 +304,7 @@ export function useCommands({
     receive();
     window.addEventListener("storage", receive);
     return () => window.removeEventListener("storage", receive);
-  }, [chats, navigate, newChat, openConversation]);
+  }, [chats, navigate, newChat, openConversation, openSettings]);
 
   function openSide(split: boolean) {
     if (shows(side, "chat") && side.split === split)
@@ -280,17 +326,55 @@ export function useCommands({
   }
 
   function addSide(kind: SideKind) {
+    if (kind === "artifact") return;
     if (kind === "chat") {
       if (!shows(side, "chat")) openSide(false);
       return;
     }
-    if (!openedProject()) goCode(true);
+    if (kind !== "activity" && kind !== "tasks" && !openedProject())
+      goCode(true);
     setSide((now) =>
       showTab(now, kind === "terminal" ? newTerminal(now) : { id: kind, kind }),
     );
   }
 
-  function toggleTab(kind: "files" | "changes" | "terminal") {
+  useSignal("artifact", (file) =>
+    setSide((now) => ({
+      ...showTab(now, { id: `file:${file}`, kind: "artifact", file }),
+      split: false,
+    })),
+  );
+  useSignal("artifact-open", (value) => {
+    const card = readCard(JSON.parse(value));
+    if (!card) return;
+    const file = artifacts.open(card.id, card.kind, card.title);
+    if (viewKey && chats.get(viewKey)) artifacts.link(viewKey, file);
+    signal("artifact", file);
+  });
+  useEffect(() => {
+    artifacts.onOpen = (file, chat) => {
+      if (chat === viewKey || chat === sideChat) signal("artifact", file);
+    };
+    return () => {
+      artifacts.onOpen = () => {};
+    };
+  }, [sideChat, viewKey]);
+  useSignal("terminal", () => addSide("terminal"));
+  useSignal("activity", () => toggleTab("activity"));
+  useSignal("changes", () => shows(side, "changes") || toggleTab("changes"));
+  useSignal("tasks", () => shows(side, "tasks") || toggleTab("tasks"));
+  useSignal("file-view", (path) => openFile(path));
+  useSignal("ask", (quote) => {
+    const chat =
+      sideChat && sideChat !== viewKey ? sideChat : chats.create(null, "side-");
+    setSide((now) => ({
+      ...showTab(now, { id: "chat", kind: "chat", chat }),
+      split: false,
+    }));
+    signal("quote", quote);
+  });
+
+  function toggleTab(kind: Exclude<SideKind, "chat">) {
     if (shows(side, kind)) return changeSide({ open: false });
     const known = side.tabs.find((tab) => tab.kind === kind);
     if (known) setSide((now) => showTab(now, known));
@@ -298,6 +382,12 @@ export function useCommands({
   }
 
   function closeSideTab(id: string) {
+    const file = side.tabs.find((tab) => tab.id === id)?.file;
+    if (file) {
+      endSideTab(id);
+      artifacts.close(file);
+      return;
+    }
     void terminalBusy(id).then((busy) => {
       if (!busy) return endSideTab(id);
       confirm({
@@ -318,7 +408,7 @@ export function useCommands({
   }
 
   function openFile(path: string) {
-    goCode(true);
+    if (!viewKey || !codeStore.get(viewKey)?.project) goCode(true);
     addSideFiles();
     signal("file-open", path);
   }
@@ -348,7 +438,7 @@ export function useCommands({
         signal("attach");
         return;
       case "open-folder":
-        goCode(true);
+        if (!hasSignal("folder")) goCode(true);
         signal("folder");
         return;
       case "settings":
@@ -395,7 +485,9 @@ export function useCommands({
       case "find-files":
         findFile();
         return;
+      case "activity":
       case "changes":
+      case "tasks":
       case "files":
         toggleTab(id);
         return;
@@ -545,11 +637,15 @@ export function useCommands({
     }
   };
 
+  const toggleWide = () =>
+    changeSide({ open: true, wide: !side.open || !side.wide });
   const toggleSide = () => changeSide({ open: !side.open });
   const act = (id: AppCommand, target?: EditTarget) => {
     switch (id) {
       case "side-panel":
         return toggleSide();
+      case "wide":
+        return toggleWide();
       case "go-file":
         return findFile();
       case "file-tree":
@@ -563,8 +659,50 @@ export function useCommands({
         }
         signal("dictate");
         return;
+      case "talk":
+      case "model":
+      case "focus":
+        if (!hasSignal(id)) {
+          if (code) newTask();
+          else newChat();
+        }
+        signal(id);
+        return;
+      case "regenerate":
+        if (hasSignal("again")) signal("again");
+        return;
+      case "copy-answer":
+      case "copy-code": {
+        const answer = current?.messages
+          .filter((message) => message.role === "assistant" && message.text)
+          .at(-1);
+        const prose = answer ? copyProse(visibleProse(answer.text)) : "";
+        const value = id === "copy-code" ? lastCode(prose) : prose;
+        if (!value) return;
+        navigator.clipboard
+          .writeText(value)
+          .then(() => notify(t("Copied", "Скопировано")), failed);
+        return;
+      }
+      case "delete-chat":
+        if (current?.conversationId)
+          deleteConversation({
+            id: current.conversationId,
+            title: current.title,
+          });
+        return;
+      case "instructions":
+        openSettings("personalization");
+        return;
       default:
-        return run(id, target);
+        if (id.startsWith("recent-")) {
+          const next = listed[Number(id.slice(7)) - 1];
+          if (!next) return;
+          if (code) navigate({ page: "code", task: chats.open(next) });
+          else openConversation(next);
+          return;
+        }
+        return run(id as Command, target);
     }
   };
   const latest = useRef(act);
@@ -574,7 +712,7 @@ export function useCommands({
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
-      const id = commandOf(event);
+      const id = commandOf(event) ?? singleCommand(event);
       if (!id) return;
       event.preventDefault();
       if (document.querySelector("dialog[open]")) return;
@@ -597,6 +735,7 @@ export function useCommands({
   return {
     commands: { run, state } satisfies AppCommands,
     goCode,
+    viewKey,
     side,
     selectSide: (id: string) => {
       const tab = side.tabs.find((item) => item.id === id);
@@ -605,7 +744,11 @@ export function useCommands({
     closeSideTab,
     endSideTab,
     addSide,
-    toggleWide: () => changeSide({ wide: !side.wide }),
+    toggleWide,
+    placeSide: (at: SidePlace) => {
+      keepPlace(at);
+      changeSide({ at, wide: false });
+    },
     toggleSide,
     dialog,
     closeDialog: () => setDialog(null),

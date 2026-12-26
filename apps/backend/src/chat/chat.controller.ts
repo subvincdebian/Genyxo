@@ -400,6 +400,8 @@ export class ChatController {
         country: countryFromHeaders(req.headers || {}),
         location: dto.location,
         pinnedPlaces: dto.pinnedPlaces,
+        artifactId: dto.artifactId,
+        artifactKind: dto.artifactKind,
         mode: dto.mode,
         route: route || undefined,
       },

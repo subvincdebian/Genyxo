@@ -1,6 +1,6 @@
 {
   "name": "@genyxo/desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,11 +13,15 @@
     "dev:native": "tauri dev"
   },
   "dependencies": {
+    "@genyxo/contracts": "workspace:*",
     "@tauri-apps/api": "2.13.0",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
+    "katex": "0.18.2",
+    "mermaid": "11.17.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "shiki": "3.23.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",

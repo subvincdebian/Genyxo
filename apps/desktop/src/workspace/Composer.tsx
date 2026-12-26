@@ -1,3 +1,5 @@
+import { isHidden } from "./chat-summary";
+import { ScreenPicker } from "./ScreenPicker";
 import {
   useEffect,
   useImperativeHandle,
@@ -7,7 +9,6 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { isSendShortcut } from "../p02/preferences";
 import type { TurnFile } from "./api";
 import { useWorkspace } from "./app-context";
 import {
@@ -23,9 +24,11 @@ import {
   type MenuHandle,
   type QuickAction,
 } from "./ComposerMenu";
+import { ContextMeter } from "./ContextMeter";
 import { usePreferences } from "./preferences-context";
 import { chooseDocuments } from "./project-documents";
-import { dictateKey } from "./shortcuts";
+import { useInteractions } from "./interactions";
+import { isKey, keyOf, withKey } from "./shortcuts";
 import { Sketch } from "./Sketch";
 import { readTrigger, type Trigger } from "./trigger";
 import { useSignal } from "./signals";
@@ -38,15 +41,20 @@ import {
   type IconName,
 } from "./ui";
 import { DictationBar } from "./DictationBar";
+import { useMicrophoneProblem } from "./microphone-problem";
 import { useDictation } from "./use-dictation";
+import { stopReading } from "./read-aloud";
+import { plain } from "./speech";
 import { savedVoice, VoiceCall } from "./voice-call";
-import { VoicePanel, VoicePicker } from "./VoiceChat";
+import { VoicePanel } from "./VoiceChat";
+import { VoicePicker } from "./VoicePicker";
 
 export type ComposerHandle = Readonly<{
   focus: () => void;
   fill: (text: string) => void;
   restore: (draft: Pick<Draft, "text" | "files" | "skill">) => void;
   addFiles: (files: Iterable<File>) => void;
+  quote: (text: string) => void;
 }>;
 
 export function ModelPicker() {
@@ -158,11 +166,13 @@ const FOLDER_FILES = 20;
 
 export function Chip({
   icon,
+  tint,
   title,
   children,
   onRemove,
 }: {
   icon: IconName;
+  tint?: string;
   title?: string;
   children: ReactNode;
   onRemove: () => void;
@@ -172,11 +182,12 @@ export function Chip({
     <button
       type="button"
       className="gx-mode"
+      data-tint={tint}
       title={title ?? t("Turn off", "Выключить")}
       onClick={onRemove}
     >
       <Icon name={icon} />
-      {children}
+      <span>{children}</span>
       <Icon name="close" />
     </button>
   );
@@ -217,8 +228,9 @@ export function Composer({
   onSend: (draft: Draft) => boolean;
   onStop: () => void;
 }) {
-  const { t, sendKey, explain } = usePreferences();
-  const { chats } = useWorkspace();
+  const { t, explain } = usePreferences();
+  const { settings } = useInteractions();
+  const { chats, newChat, navigate, code } = useWorkspace();
   const { notify } = useFeedback();
   const [draft, setDraft] = useState(initial);
   const [reading, setReading] = useState(0);
@@ -230,8 +242,12 @@ export function Composer({
   const dismissed = useRef<number | null>(null);
   const [quick, setQuick] = useState<Trigger | null>(null);
   const [sketching, setSketching] = useState(false);
+  const [shooting, setShooting] = useState(false);
   const [voice, setVoice] = useState<"pick" | "change" | null>(null);
   const [call, setCall] = useState<VoiceCall | null>(null);
+  const [callProblem, setCallProblem] = useState<string | null>(null);
+  const unmute = useRef(false);
+  const sendButton = useRef<HTMLButtonElement>(null);
   const latest = useRef(draft);
 
   function edit(change: (draft: Draft) => Draft) {
@@ -335,31 +351,7 @@ export function Composer({
     });
   }
 
-  const microphoneProblem = (reason: unknown) =>
-    reason === "denied"
-      ? t(
-          "Microphone access is off. Allow it in Windows settings.",
-          "Нет доступа к микрофону. Разрешите его в настройках Windows.",
-        )
-      : reason === "silent"
-        ? t(
-            "The microphone recorded silence. Choose another one or check that it is not muted.",
-            "Микрофон записал тишину. Выберите другой или проверьте, не выключен ли звук на нём.",
-          )
-        : reason === "no-microphone"
-          ? t("No microphone found.", "Микрофон не найден.")
-          : reason === "in-use"
-            ? t(
-                "The microphone did not start. Another app may be using it.",
-                "Микрофон не включился. Возможно, его занимает другая программа.",
-              )
-            : reason === "empty"
-              ? t(
-                  "No speech was recognized. Try again closer to the microphone.",
-                  "Речь не распознана. Попробуйте ещё раз, ближе к микрофону.",
-                )
-              : explain(reason);
-
+  const microphoneProblem = useMicrophoneProblem();
   const dictation = useDictation({
     onText: (spoken) => {
       edit((current) => ({
@@ -385,8 +377,14 @@ export function Composer({
     talk.current = { onSend, waiting };
   });
   useEffect(() => () => call?.end(), [call]);
+  useEffect(() => {
+    if (!callProblem) return;
+    const timer = setTimeout(() => setCallProblem(null), 7_000);
+    return () => clearTimeout(timer);
+  }, [callProblem]);
 
   function startCall() {
+    stopReading();
     const next = new VoiceCall({
       chats,
       key: chatKey,
@@ -401,19 +399,21 @@ export function Composer({
         "I need your confirmation. Press the button on the screen.",
         "Нужно ваше подтверждение. Нажмите кнопку на экране.",
       ),
-      fail: ({ kind, error }) =>
-        notify(
-          kind === "microphone"
-            ? microphoneProblem(error)
-            : kind === "voice"
+      fail: ({ kind, error }) => {
+        if (kind === "microphone")
+          notify(microphoneProblem(error), { tone: "error" });
+        else
+          setCallProblem(
+            kind === "voice"
               ? `${t("The voice is unavailable, replies stay as text.", "Озвучка недоступна, ответы останутся текстом.")} ${explain(error)}`
               : explain(error),
-          { tone: "error" },
-        ),
+          );
+      },
     });
     next.subscribe(() => {
       if (next.over) setCall((now) => (now === next ? null : now));
     });
+    setCallProblem(null);
     setCall(next);
     void next.start();
   }
@@ -429,11 +429,15 @@ export function Composer({
       area.current?.focus();
     },
     addFiles: (files) => void addFiles(files),
+    quote: (quote) => {
+      edit((current) => ({ ...current, quote }));
+      area.current?.focus();
+    },
   }));
 
   const claimFiles = useSignal("attach", () => picker.current?.click());
   const claimVoice = useSignal("dictate", () => {
-    if (call || !dictation.available) return;
+    if (call || !dictation.available || !settings.dictationEnabled) return;
     if (dictation.state === "recording") dictation.finish();
     else dictation.start();
   });
@@ -442,6 +446,22 @@ export function Composer({
     if (text) area.current?.focus();
   });
 
+  const claimFocus = useSignal("focus", () => area.current?.focus());
+  const claimModel = useSignal("model", () =>
+    area.current
+      ?.closest(".gx-composer")
+      ?.querySelector<HTMLButtonElement>(".gx-picker")
+      ?.click(),
+  );
+  const claimTalk = useSignal("talk", () => {
+    if (call) call.end();
+    else if (!running && dictation.available && !dictating) openVoice();
+  });
+  function openVoice() {
+    if (savedVoice()) startCall();
+    else setVoice("pick");
+  }
+
   const tooLong = draft.text.trim().length > limit;
   const ready =
     (draft.text.trim().length > 0 || draft.files.length > 0) &&
@@ -449,15 +469,31 @@ export function Composer({
     !reading &&
     !blocked;
 
-  function send() {
-    if (!ready || running) return;
+  const asked = () =>
+    chats
+      .get(chatKey)
+      ?.messages.filter(
+        (message) => message.role === "user" && !isHidden(message),
+      )
+      .at(-1)?.text ?? "";
+  function send(): boolean {
+    if (!ready || running) return false;
+    const { quote, files } = latest.current;
     const sent = onSend({
       ...latest.current,
+      quote: null,
+      files: quote
+        ? [
+            textFile(t("Quoted answer.txt", "Цитата ответа.txt"), quote),
+            ...files,
+          ]
+        : files,
       text:
         latest.current.text.trim() ||
         t("Look at the attached files.", "Посмотри вложенные файлы."),
     });
     if (sent) edit((current) => ({ ...emptyDraft, mode: current.mode }));
+    return sent;
   }
 
   const mode = (id: "search" | "research") => () =>
@@ -467,6 +503,7 @@ export function Composer({
       id: "files",
       icon: "attach",
       label: t("Files and photos", "Файлы и фото"),
+      key: keyOf("open-file"),
       onSelect: () => picker.current?.click(),
     },
     {
@@ -481,6 +518,12 @@ export function Composer({
       icon: "brush",
       label: t("Sketch", "Рисунок"),
       onSelect: () => setSketching(true),
+    },
+    {
+      id: "screen",
+      icon: "computer",
+      label: t("Picture of the screen", "Снимок экрана"),
+      onSelect: () => setShooting(true),
     },
     ...actions,
     ...(modes
@@ -508,7 +551,8 @@ export function Composer({
     if (!found) dismissed.current = null;
     setQuick(found && found.at !== dismissed.current ? found : null);
   };
-  const filled = draft.text.trim() !== "" || draft.files.length > 0 || reading > 0;
+  const filled =
+    draft.text.trim() !== "" || draft.files.length > 0 || reading > 0;
   const action = running
     ? "stop"
     : filled || call || !dictation.available
@@ -555,8 +599,11 @@ export function Composer({
       {call && (
         <VoicePanel
           call={call}
+          problem={callProblem}
+          source={sendButton}
           onVoice={() => {
             call.interrupt();
+            unmute.current = !call.snapshot().muted;
             call.mute(true);
             setVoice("change");
           }}
@@ -566,12 +613,30 @@ export function Composer({
           }}
         />
       )}
+      {draft.quote && (
+        <div className="gx-quote">
+          <Icon name="undo" />
+          <span title={draft.quote.slice(0, 600)}>
+            «{plain(draft.quote).slice(0, 200)}»
+          </span>
+          <button
+            type="button"
+            aria-label={t("Remove the quote", "Убрать цитату")}
+            onClick={() => edit((current) => ({ ...current, quote: null }))}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
       {(draft.files.length > 0 || reading > 0) && (
         <ul className="gx-attachments">
           {draft.files.map((file, index) => (
             <li key={`${file.name}-${index}`}>
               {file.mime_type.startsWith("image/") ? (
-                <img src={`data:${file.mime_type};base64,${file.data}`} alt="" />
+                <img
+                  src={`data:${file.mime_type};base64,${file.data}`}
+                  alt=""
+                />
               ) : (
                 <Icon name="file" />
               )}
@@ -608,6 +673,9 @@ export function Composer({
           claimFiles();
           claimText();
           claimVoice();
+          claimFocus();
+          claimModel();
+          claimTalk();
         }}
         onChange={(event) => {
           const { value } = event.target;
@@ -618,18 +686,18 @@ export function Composer({
         onKeyDown={(event) => {
           if (quick && menu.current?.press(event)) return;
           if (
-            isSendShortcut(
-              {
-                key: event.key,
-                ctrlKey: event.ctrlKey,
-                metaKey: event.metaKey,
-                shiftKey: event.shiftKey,
-                altKey: event.altKey,
-                isComposing: event.nativeEvent.isComposing,
-              },
-              sendKey,
-            )
+            isKey("editLast", event.nativeEvent) &&
+            !latest.current.text &&
+            asked()
           ) {
+            event.preventDefault();
+            edit((current) => ({ ...current, text: asked() }));
+          } else if (isKey("backgroundSend", event.nativeEvent)) {
+            event.preventDefault();
+            if (send() && !code) newChat();
+            else if (code)
+              navigate({ page: "code", task: chats.create(null, "code-") });
+          } else if (isKey("send", event.nativeEvent)) {
             event.preventDefault();
             send();
           }
@@ -647,7 +715,9 @@ export function Composer({
             (pasted.includes("\n") && /<[a-z!/][^>]*>/i.test(pasted))
           ) {
             event.preventDefault();
-            attach(textFile(t("Pasted text.txt", "Вставленный текст.txt"), pasted));
+            attach(
+              textFile(t("Pasted text.txt", "Вставленный текст.txt"), pasted),
+            );
           }
         }}
       />
@@ -716,33 +786,29 @@ export function Composer({
             {draft.text.trim().length} / {limit}
           </span>
         )}
+        <ContextMeter chatKey={chatKey} />
         <ModelPicker />
-        {dictation.available && !call && (
+        {dictation.available && settings.dictationEnabled && !call && (
           <IconButton
             icon="mic"
-            label={t(
-              `Dictate (${dictateKey})`,
-              `Диктовать (${dictateKey})`,
-            )}
+            label={withKey(t("Dictate", "Диктовать"), "dictate")}
             onClick={dictation.start}
           />
         )}
         <button
+          ref={sendButton}
           type="button"
           className="gx-send"
           data-action={action}
           aria-label={actionName}
           title={
-            action === "stop"
-              ? t("Stop (Esc)", "Остановить (Esc)")
-              : actionName
+            action === "stop" ? t("Stop (Esc)", "Остановить (Esc)") : actionName
           }
           disabled={action === "stop" ? stopping : action === "send" && !ready}
           onClick={() => {
             if (action === "stop") onStop();
             else if (action === "send") send();
-            else if (savedVoice()) startCall();
-            else setVoice("pick");
+            else openVoice();
           }}
         >
           <Icon name="send" />
@@ -750,6 +816,9 @@ export function Composer({
           <i />
         </button>
       </div>
+      {shooting && (
+        <ScreenPicker onSave={attach} onClose={() => setShooting(false)} />
+      )}
       {sketching && (
         <Sketch onSave={attach} onClose={() => setSketching(false)} />
       )}
@@ -757,7 +826,8 @@ export function Composer({
         <VoicePicker
           onPick={() => voice === "pick" && startCall()}
           onClose={() => {
-            call?.mute(false);
+            if (unmute.current) call?.mute(false);
+            unmute.current = false;
             setVoice(null);
           }}
         />

@@ -1,0 +1,23 @@
+{
+  "identifier": "windows-pet",
+  "description": "The see-through pet window: a short chat with a fixed list, a picture of the screen only after the person chooses it, no folders, terminal or account changes.",
+  "windows": ["pet"],
+  "local": true,
+  "platforms": ["windows"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-desktop-workspace-call",
+    "allow-desktop-workspace-stream",
+    "allow-desktop-workspace-stop",
+    "allow-desktop-workspace-image",
+    "allow-desktop-open-link",
+    "allow-desktop-font",
+    "allow-desktop-screen-sources",
+    "allow-desktop-screen-picture",
+    "allow-desktop-pet-show",
+    "allow-desktop-pet-zones",
+    "allow-desktop-pet-typing",
+    "allow-desktop-pet-home"
+  ]
+}

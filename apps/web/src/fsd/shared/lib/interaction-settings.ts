@@ -4,7 +4,9 @@ import {
   mergeNotifications,
   type NotificationPreferences,
 } from "./notification-settings";
-export type Shortcut = { binding: string; enabled: boolean };
+export type Shortcut = { binding: string; enabled: boolean; more?: string[] };
+export const bindingsOf = (shortcut?: Shortcut): string[] =>
+  shortcut?.enabled ? [shortcut.binding, ...(shortcut.more ?? [])] : [];
 export const SHORTCUTS = [
   {
     id: "focus",
@@ -169,6 +171,8 @@ export type InteractionSettings = {
   notifications: NotificationPreferences;
   shortcuts: Record<string, Shortcut>;
 };
+const BINDING_PATTERN =
+  /^(?:(?:Ctrl|Alt|Shift)\+)*(?:Key[A-Z]|Digit[1-9]|Enter|Escape|Backspace|Delete|Space|Slash|Semicolon|Comma|Period|Quote|Backquote|BracketLeft|BracketRight|Backslash|Minus|Equal|Arrow(?:Up|Down|Left|Right))$/;
 export const DEFAULT_INTERACTIONS: InteractionSettings = {
   voice: "Kore",
   callLanguage: "auto",
@@ -198,7 +202,7 @@ export const subscribeInteractions = (listener: () => void) => {
 };
 export const getInteractions = () => snapshot;
 export const getServerInteractions = () => defaults;
-function merge(value: Partial<InteractionSettings>): InteractionSettings {
+export function mergeInteractions(value: Partial<InteractionSettings>): InteractionSettings {
   const shortcuts = { ...DEFAULT_INTERACTIONS.shortcuts };
   for (const item of SHORTCUTS) {
     const shortcut = value?.shortcuts?.[item.id];
@@ -206,8 +210,16 @@ function merge(value: Partial<InteractionSettings>): InteractionSettings {
       shortcut &&
       typeof shortcut.binding === "string" &&
       typeof shortcut.enabled === "boolean"
-    )
-      shortcuts[item.id] = shortcut;
+    ) {
+      const more = (Array.isArray(shortcut.more) ? shortcut.more : [])
+        .filter((binding) => BINDING_PATTERN.test(binding))
+        .slice(0, 3);
+      shortcuts[item.id] = {
+        binding: shortcut.binding,
+        enabled: shortcut.enabled,
+        ...(more.length || shortcut.more ? { more } : {}),
+      };
+    }
   }
   return {
     voice: VOICE_OPTIONS.some((item) => item.name === value?.voice)
@@ -277,7 +289,7 @@ export async function hydrateInteractions() {
   // Preserve the voice picked in the existing chat UI on the first migration.
   if (!cached.voice)
     cached.voice = localStorage.getItem("genyxo.voice") || "Kore";
-  snapshot = { settings: merge(cached), saving: false, error: "" };
+  snapshot = { settings: mergeInteractions(cached), saving: false, error: "" };
   notify();
   if (!token) return;
   const started = revision;
@@ -286,7 +298,7 @@ export async function hydrateInteractions() {
     if (started === revision && initialized === token) {
       snapshot = {
         ...snapshot,
-        settings: merge({ ...snapshot.settings, ...remote }),
+        settings: mergeInteractions({ ...snapshot.settings, ...remote }),
       };
       cache();
       notify();
@@ -311,7 +323,7 @@ export function receiveInteractionStorage(event: StorageEvent) {
     return;
   try {
     snapshot = {
-      settings: merge(JSON.parse(event.newValue)),
+      settings: mergeInteractions(JSON.parse(event.newValue)),
       saving: false,
       error: "",
     };
@@ -330,7 +342,7 @@ export function receiveRemoteInteractions(
   if (!snapshot.saving) revision++;
   snapshot = {
     ...snapshot,
-    settings: merge({
+    settings: mergeInteractions({
       ...snapshot.settings,
       ...settings,
       ...unsynced,
@@ -366,7 +378,7 @@ export function updateInteractions(patch: Partial<InteractionSettings>) {
       : {}),
   };
   snapshot = {
-    settings: merge({
+    settings: mergeInteractions({
       ...snapshot.settings,
       ...patch,
       shortcuts: { ...snapshot.settings.shortcuts, ...patch.shortcuts },
@@ -413,11 +425,10 @@ export function shortcutBinding(
   return `${event.ctrlKey || event.metaKey ? "Ctrl+" : ""}${event.altKey ? "Alt+" : ""}${event.shiftKey ? "Shift+" : ""}${event.code === "NumpadEnter" ? "Enter" : event.code}`;
 }
 export function matchesShortcut(event: KeyboardEvent, id: string) {
-  const value = snapshot.settings.shortcuts[id];
   return (
     !event.isComposing &&
     !event.repeat &&
-    Boolean(value?.enabled && value.binding === shortcutBinding(event))
+    bindingsOf(snapshot.settings.shortcuts[id]).includes(shortcutBinding(event))
   );
 }
 const KEY_NAMES: Record<string, string> = {
@@ -445,8 +456,6 @@ export const formatBinding = (binding: string) =>
     .join("+");
 /** The keys of a binding, one per keycap: "Ctrl+Shift+KeyC" → ["Ctrl", "Shift", "C"]. */
 export const bindingKeys = (binding: string) => formatBinding(binding).split(/\+(?!$)/);
-const BINDING_PATTERN =
-  /^(?:(?:Ctrl|Alt|Shift)\+)*(?:Key[A-Z]|Digit[1-9]|Enter|Escape|Backspace|Delete|Space|Slash|Semicolon|Comma|Period|Quote|Backquote|BracketLeft|BracketRight|Backslash|Minus|Equal|Arrow(?:Up|Down|Left|Right))$/;
 /** Shortcuts that work with a single key, where it cannot mean anything else. */
 const BARE_KEYS: Record<string, string[]> = {
   send: ["Enter", "NumpadEnter"],
@@ -480,7 +489,6 @@ export function shortcutConflict(
   return SHORTCUTS.find(
     (item) =>
       item.id !== id &&
-      shortcuts[item.id]?.enabled &&
-      shortcuts[item.id].binding === binding,
+      bindingsOf(shortcuts[item.id]).includes(binding),
   );
 }

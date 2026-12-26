@@ -17,6 +17,7 @@ import { InteractionSync } from "@/shared/ui/InteractionSync";
 import { DeviceIdentity } from "@/shared/ui/DeviceIdentity";
 import { SessionCookieSync } from "@/shared/ui/SessionCookieSync";
 import { NotificationSync } from "@/shared/ui/NotificationSync";
+import { BreakReminder } from "@/shared/ui/BreakReminder";
 import { NavigationProgress } from "@/shared/ui/NavigationProgress";
 import { PetHost } from "./pet-host";
 import { CIRCLE_TRANSITION_CSS, CIRCLE_TRANSITION_SCRIPT } from "@/shared/lib/checkout-transition";
@@ -122,6 +123,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <InteractionSync />
             <AppearanceSync />
             <NotificationSync />
+            <BreakReminder />
             <NavigationProgress />
             {children}
             <PetHost />
