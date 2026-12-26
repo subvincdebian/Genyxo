@@ -75,6 +75,9 @@ message StreamChatRequest {
   repeated string fallback_models = 10;
   string idempotency_key = 11;
   string last_event_id = 12;
+  // For a new server-assigned stream only. Abort the producer if this internal
+  // RPC subscriber goes away. Resumable streams keep the default false.
+  bool cancel_on_disconnect = 13;
 }
 
 enum StreamEventType {

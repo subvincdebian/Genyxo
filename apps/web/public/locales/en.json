@@ -1,4 +1,13 @@
 {
+  "statusPage": {
+    "notFoundTitle": "This page does not exist",
+    "notFoundText": "The address may be mistyped, or the page was moved.",
+    "errorTitle": "This page did not load",
+    "errorText": "The problem is on our side. Try again, it often helps.",
+    "retry": "Try again",
+    "chat": "Open chats",
+    "home": "Go to the home page"
+  },
   "authPage": {
     "resetAgain": "If this account exists, a new reset link is on its way.",
     "oauthError": "Could not sign in with this provider. Try another method.",
@@ -740,7 +749,7 @@
     "project": "Project",
     "project_unavailable": "This project is no longer available.",
     "name_required": "Enter a name",
-    "max_files": "A project can contain up to 5 files",
+    "max_files": "A project can contain up to 20 files",
     "project_saved": "Project saved",
     "memory_saved": "Memory saved",
     "project_settings": "Project settings",
@@ -751,7 +760,7 @@
     "project_context_help": "Instructions, shared files and saved memory are available to chats in this project.",
     "remove": "Remove",
     "add_files": "Add shared files",
-    "file_limit": "PDF, DOCX or text · up to 5 files · 4 MB each",
+    "file_limit": "PDF, DOCX or text · up to 20 files · 3 MB each",
     "new_chat": "New chat",
     "saving": "Saving…",
     "save": "Save",

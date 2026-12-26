@@ -1,7 +1,8 @@
 "use client";
 
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useLanguage } from "@/shared/i18n";
-import { Spinner } from "@/shared/ui/Spinner";
+
 import { useNotifications } from "../model/use-notifications";
 
 export function NotificationsContent() {
@@ -50,21 +51,18 @@ export function NotificationsContent() {
       </div>
       <div id="notifList" aria-live="polite">
         {status === "loading" && (
-          <p
-            role="status"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 10,
-              color: "#858d8a",
-              padding: "24px 0",
-            }}
-            data-i18n="notifications.loading"
-          >
-            <Spinner size="sm" />
-            {t("notifications.loading", "Loading notifications...")}
-          </p>
+          <SkeletonShell label={t("notifications.loading", "Loading notifications...")}>
+            {bones(4, (index) => (
+              <div className="notif-card" key={index}>
+                <Bone width={44} height={44} radius={14} />
+                <div className="notif-content" style={{ display: "grid", flex: 1, gap: 10 }}>
+                  <Bone width={`${34 + index * 7}%`} height={14} />
+                  <Bone width={`${88 - index * 9}%`} height={12} />
+                  <Bone width={92} height={10} />
+                </div>
+              </div>
+            ))}
+          </SkeletonShell>
         )}
         {status === "error" && (
           <p role="alert" style={{ color: "red", textAlign: "center" }}>

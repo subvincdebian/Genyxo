@@ -4,6 +4,7 @@ import Link from "next/link";
 import { readWorkspaceTheme, setWorkspaceTheme, type WorkspaceTheme } from "@/shared/lib/theme";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -19,11 +20,15 @@ import { formatCredits } from "@/shared/lib/format-credits";
 import { useSessionProfile } from "@/entities/session";
 import { Avatar } from "@/shared/ui/Avatar";
 import {
+  CreateProjectDialog,
   ShareDialog,
   isWorkspaceSignInError,
+  parseLayout,
+  sidebarSections,
+  type SidebarLayout,
+  type SidebarSection,
   useWorkspace,
   type WorkspaceConversation,
-  type WorkspaceFile,
   type WorkspacePreferences,
   type WorkspaceProject,
 } from "@/features/workspace";
@@ -34,14 +39,22 @@ import {
   WorkspaceSubmenu,
   WorkspaceTooltip,
 } from "@/shared/ui/workspace";
-import { ProjectGlyph, ProjectIconPicker } from "@/shared/ui/project-icons";
+import { ProjectGlyph } from "@/shared/ui/project-icons";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { isChatPath } from "@/shared/lib/chat-url";
 import { useVirtualList } from "@/shared/lib/use-virtual-list";
 import { conversationKey, useConversationStore } from "@/features/conversation/model/conversation-store";
 import { groupSidebarConversations } from "../model/sidebar-groups";
 import { sidebarCopy } from "../model/sidebar-copy";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
+import { SidebarEditor } from "./SidebarEditor";
 import "./WorkspaceSidebar.css";
+
+const SECTION_ICONS: Record<SidebarSection, string> = { scheduled: "clock", projects: "folder", library: "library", plugins: "plugins", agents: "bolt" };
+
+function SidebarSkeleton() {
+  return <div aria-hidden="true">{[3, 7].map((count, section) => <div key={section} className="ws-skeleton-section"><Bone width={64 + section * 18} height={11} />{bones(count, (index) => <span key={index} className="ws-skeleton-row">{section === 0 && <Bone width={18} height={18} radius={6} />}<Bone width={`${48 + ((index * 17) % 40)}%`} height={13} /></span>)}</div>)}</div>;
+}
 
 type Entity =
   | { kind: "chat"; item: WorkspaceConversation }
@@ -163,6 +176,7 @@ export function WorkspaceSidebar({
   const [hoverProject, setHoverProject] = useState<number | null>(null);
   const [dragTarget, setDragTarget] = useState<number | null>(null);
   const dragTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [editingSidebar, setEditingSidebar] = useState(false);
   const [archive, setArchive] = useState(false);
   const [archivedChats, setArchivedChats] = useState<WorkspaceConversation[]>(
     [],
@@ -174,11 +188,22 @@ export function WorkspaceSidebar({
   const [indicator, setIndicator] = useState<CSSProperties>({ opacity: 0 });
   const [theme, setTheme] = useState<WorkspaceTheme>("your");
   const prefs = { ...preferences, ...preferencePatch };
+  const [cachedLayout, setCachedLayout] = useState<SidebarLayout | null>(null);
+  const savedLayout = preferences.sidebar;
+  useEffect(() => {
+    if (loading || userId === null || !savedLayout) return;
+    try {
+      localStorage.setItem(`genyxo:sidebar-layout:v1:${userId}`, JSON.stringify(savedLayout));
+    } catch {
+      return;
+    }
+  }, [loading, savedLayout, userId]);
   const visibleChats = conversations
     .map((chat) => ({ ...chat, ...chatPatches[chat.id] }))
     .filter((chat) => !chat.archivedAt);
   const visibleProjects = projects
     .map((project) => ({ ...project, ...projectPatches[project.id] }))
+    .filter((project) => !project.archivedAt)
     .sort(
       (a, b) =>
         Number(Boolean(b.pinnedAt)) - Number(Boolean(a.pinnedAt)) ||
@@ -265,6 +290,13 @@ export function WorkspaceSidebar({
       /* Corrupt or unavailable storage uses the mounted defaults. */
     }
     setExpandedState({ owner: userId, ids, projects: show });
+    let layout: SidebarLayout | null = null;
+    try {
+      layout = parseLayout(localStorage.getItem(`genyxo:sidebar-layout:v1:${userId}`));
+    } catch {
+      layout = null;
+    }
+    setCachedLayout(layout);
   }, [userId]);
   useEffect(() => {
     if (!loading && expandedState.owner === userId) {
@@ -909,13 +941,8 @@ export function WorkspaceSidebar({
       </Link>
     );
   }
-  const navItems = [
-    { href: "/library", key: "library" as const, icon: "library" },
-    { href: "/plugins", key: "plugins" as const, icon: "plugins" },
-    { href: "/scheduled", key: "scheduled" as const, icon: "clock" },
-    { href: "/agents", key: "agents" as const, icon: "plugins" },
-  ];
-  if (!collapsed) navItems.unshift(...navItems.splice(2, 1));
+  const layout = sidebarSections(loading ? cachedLayout : prefs.sidebar);
+  const navItems = layout.shown.map((key) => ({ href: `/${key}`, key, icon: SECTION_ICONS[key] }));
 
   return (
     <div
@@ -1051,12 +1078,7 @@ export function WorkspaceSidebar({
             aria-label={label("loading")}
             className="ws-sidebar-skeleton"
           >
-            {Array.from({ length: 8 }, (_, index) => (
-              <span
-                key={index}
-                style={{ width: `${65 + (index % 3) * 12}%` }}
-              />
-            ))}
+            <SidebarSkeleton />
           </div>
         ) : error && isWorkspaceSignInError(error) ? (
           <div className="gx-signin-card">
@@ -1251,6 +1273,13 @@ export function WorkspaceSidebar({
                               </span>
                               {project.pinnedAt && (
                                 <WorkspaceIcon name="pin" size={12} />
+                              )}
+                              {project.unread && (
+                                <span
+                                  className="ws-unread-dot"
+                                  role="img"
+                                  aria-label={label("projectUnread")}
+                                />
                               )}
                             </button>
                           )}
@@ -1463,24 +1492,26 @@ export function WorkspaceSidebar({
           <div ref={menuBody}>
             {menu.kind === "overview" && (
               <>
+                {layout.hidden.map((key) => (
+                  <Fragment key={key}>
+                    {menuLink(label(key), `/${key}`, SECTION_ICONS[key])}
+                  </Fragment>
+                ))}
+                {layout.hidden.length > 0 && (
+                  <div className="ws-menu-divider" />
+                )}
                 {menuLink(label("maps"), "/maps", "maps")}
                 {menuLink(label("images"), "/library?tab=images", "image")}
                 {menuLink(label("assistants"), "/plugins?tab=skills", "cube")}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ws-sidebar-menu-item"
-                  aria-disabled="true"
-                  aria-describedby="workspace-overview-planned"
-                  onClick={() => notify(label("planned"))}
-                >
-                  <WorkspaceIcon name="sites" />
-                  <span>{label("sites")}</span>
-                </button>
-                {menuLink(label("integrations"), "/plugins", "plugins")}
-                <span id="workspace-overview-planned" className="ws-sr-only">
-                  {label("planned")}
-                </span>
+                <div className="ws-menu-divider" />
+                {menuAction(
+                  label("editSidebar"),
+                  () => {
+                    closeMenu();
+                    setEditingSidebar(true);
+                  },
+                  "edit",
+                )}
               </>
             )}
             {menu.kind === "more" && (
@@ -1669,6 +1700,16 @@ export function WorkspaceSidebar({
                       () => openProject(menu.entity.item.id),
                       "folder",
                     )}
+                    {menuAction(
+                      label("archiveProject"),
+                      () =>
+                        void patchEntity(
+                          menu.entity,
+                          { archived: true },
+                          label("projectArchived"),
+                        ),
+                      "archive",
+                    )}
                   </>
                 )}
                 {menuAction(
@@ -1807,6 +1848,21 @@ export function WorkspaceSidebar({
           </div>
         </WorkspaceDialog>
       )}
+      {editingSidebar && (
+        <SidebarEditor
+          layout={prefs.sidebar}
+          icons={SECTION_ICONS}
+          name={(id) => label(id)}
+          copy={{
+            title: label("editSidebar").replace("…", ""),
+            hint: label("editSidebarHint"),
+            move: label("moveSection"),
+            done: label("done"),
+          }}
+          onSave={(sidebar) => void savePreference({ sidebar })}
+          onClose={() => setEditingSidebar(false)}
+        />
+      )}
       {archive && (
         <WorkspaceDialog
           title={label("archive")}
@@ -1817,7 +1873,7 @@ export function WorkspaceSidebar({
         >
           <div className="ws-sidebar-archive">
             {archivedChats.map((chat) => chatRow(chat, true))}
-            {archiveLoading && <p role="status">{label("loading")}</p>}
+            {archiveLoading && <SkeletonShell label={label("loading")}>{bones(5, (index) => <span key={index} className="ws-sidebar-row" style={{ display: "flex", alignItems: "center", padding: "0 10px" }}><Bone width={`${50 + (index % 3) * 14}%`} height={13} /></span>)}</SkeletonShell>}
             {archiveError && (
               <div role="alert">
                 <p>{archiveError}</p>
@@ -1847,248 +1903,5 @@ export function WorkspaceSidebar({
         </WorkspaceDialog>
       )}
     </div>
-  );
-}
-
-function CreateProjectDialog({
-  onClose,
-  onCreated,
-  moveChatId,
-}: {
-  onClose: () => void;
-  onCreated: (project: WorkspaceProject) => void;
-  moveChatId?: number;
-}) {
-  const { request, refresh, notify } = useWorkspace();
-  const { lang, t } = useLanguage();
-  const copy = sidebarCopy(lang);
-  const label = (key: keyof typeof copy) =>
-    t(`workspace.sidebar.${key}`, copy[key]);
-  const [name, setName] = useState("");
-  const [appearance, setAppearance] = useState<{
-    icon: string | null;
-    color: string | null;
-  }>({ icon: null, color: null });
-  const [instructions, setInstructions] = useState("");
-  const [files, setFiles] = useState<WorkspaceFile[]>([]);
-  const [error, setError] = useState("");
-  const [invalidName, setInvalidName] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [reading, setReading] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const fileGeneration = useRef(0);
-  const submitLock = useRef(false);
-  const [createdProject, setCreatedProject] = useState<WorkspaceProject | null>(
-    null,
-  );
-  useEffect(
-    () => () => {
-      fileGeneration.current += 1;
-    },
-    [],
-  );
-  async function addFiles(selected: File[]) {
-    const generation = ++fileGeneration.current;
-    if (
-      files.length + selected.length > 5 ||
-      selected.some(
-        (file) =>
-          file.size > 4_000_000 ||
-          !/\.(txt|md|csv|json|pdf|docx)$/i.test(file.name),
-      )
-    ) {
-      setError(label("fileError"));
-      return;
-    }
-    setReading(true);
-    setError("");
-    try {
-      const additions = await Promise.all(
-        selected.map(
-          (file) =>
-            new Promise<WorkspaceFile>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onerror = () => reject(new Error(label("fileError")));
-              reader.onload = () =>
-                resolve({
-                  name: file.name,
-                  size: file.size,
-                  mime_type: file.type || "text/plain",
-                  data: String(reader.result).split(",")[1],
-                });
-              reader.readAsDataURL(file);
-            }),
-        ),
-      );
-      if (generation === fileGeneration.current)
-        setFiles((previous) => [...previous, ...additions]);
-    } catch (caught) {
-      if (generation === fileGeneration.current)
-        setError(caught instanceof Error ? caught.message : label("fileError"));
-    } finally {
-      if (generation === fileGeneration.current) setReading(false);
-    }
-  }
-  async function submit() {
-    if (submitLock.current || reading) return;
-    if (!name.trim() || name.trim().length > 100) {
-      setInvalidName(true);
-      setError(label("invalidName"));
-      input.current?.focus();
-      return;
-    }
-    submitLock.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const project =
-        createdProject ||
-        (await request<WorkspaceProject>("projects", {
-          method: "POST",
-          body: JSON.stringify({
-            name: name.trim(),
-            ...appearance,
-            instructions: instructions.trim(),
-            files,
-          }),
-        }));
-      setCreatedProject(project);
-      if (moveChatId)
-        await request(`conversations/${moveChatId}`, {
-          method: "PATCH",
-          body: JSON.stringify({ projectId: project.id }),
-        });
-      await refresh();
-      notify(label("saved"), "success");
-      onCreated(project);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : label("loadError"));
-    } finally {
-      submitLock.current = false;
-      setBusy(false);
-    }
-  }
-  return (
-    <WorkspaceDialog
-      title={label("createProject")}
-      onClose={() => {
-        if (!busy && !reading) onClose();
-      }}
-    >
-      <form
-        className="ws-project-create-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <label htmlFor="workspace-project-name">{label("projectName")}</label>
-        <div className="ws-project-name-field">
-          <ProjectIconPicker
-            icon={appearance.icon}
-            color={appearance.color}
-            onChange={setAppearance}
-            label={label("projectIcon")}
-            searchLabel={label("searchIcons")}
-            clearLabel={label("clear")}
-            disabled={busy || Boolean(createdProject)}
-          />
-          <input
-            ref={input}
-            id="workspace-project-name"
-            value={name}
-            maxLength={100}
-            placeholder={label("projectNamePlaceholder")}
-            aria-invalid={invalidName}
-            aria-describedby={invalidName ? "workspace-project-error" : undefined}
-            onChange={(event) => {
-              setName(event.target.value);
-              setInvalidName(false);
-            }}
-            disabled={busy || Boolean(createdProject)}
-            autoComplete="off"
-          />
-        </div>
-        <label htmlFor="workspace-project-instructions">
-          {label("instructions")}
-        </label>
-        <textarea
-          className="resize-none"
-          id="workspace-project-instructions"
-          value={instructions}
-          maxLength={8000}
-          rows={5}
-          onChange={(event) => setInstructions(event.target.value)}
-          disabled={busy || Boolean(createdProject)}
-        />
-        <label htmlFor="workspace-project-files">{label("files")}</label>
-        <input
-          id="workspace-project-files"
-          type="file"
-          accept=".txt,.md,.csv,.json,.pdf,.docx"
-          multiple
-          disabled={busy || reading || Boolean(createdProject)}
-          onChange={(event) => {
-            void addFiles(Array.from(event.target.files || []));
-            event.target.value = "";
-          }}
-        />
-        {files.length > 0 && (
-          <ul className="ws-project-file-list">
-            {files.map((file, index) => (
-              <li key={`${file.name}-${index}`}>
-                <WorkspaceIcon name="file" size={15} />
-                <span>{file.name}</span>
-                <WorkspaceTooltip
-                  label={`${label("removeFile")}: ${file.name}`}
-                  side="bottom"
-                >
-                  <button
-                    type="button"
-                    className="ws-btn ws-sidebar-icon"
-                    aria-label={`${label("removeFile")}: ${file.name}`}
-                    disabled={busy || Boolean(createdProject)}
-                    onClick={() =>
-                      setFiles(files.filter((_, entry) => entry !== index))
-                    }
-                  >
-                    <WorkspaceIcon name="close" size={14} />
-                  </button>
-                </WorkspaceTooltip>
-              </li>
-            ))}
-          </ul>
-        )}
-        {reading && <p role="status">{label("fileReading")}</p>}
-        {error && (
-          <p
-            id="workspace-project-error"
-            role="alert"
-            className="ws-inline-error"
-          >
-            {error}
-          </p>
-        )}
-        <div className="ws-dialog-actions">
-          <button
-            type="button"
-            className="ws-btn"
-            disabled={busy || reading}
-            onClick={onClose}
-          >
-            {label("cancel")}
-          </button>
-          <button
-            type="submit"
-            className="ws-btn ws-sidebar-primary"
-            disabled={busy || reading}
-            aria-busy={busy}
-          >
-            {label(createdProject ? "retry" : "create")}
-          </button>
-        </div>
-      </form>
-    </WorkspaceDialog>
   );
 }

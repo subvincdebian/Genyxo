@@ -16,6 +16,14 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check": "pnpm run check:repository && turbo run check",
+    "docs:check": "node scripts/docs.mjs check",
+    "docs:links": "node scripts/docs.mjs links",
+    "docs:generate": "node scripts/docs.mjs generate",
+    "graph:generate": "node scripts/graph.mjs generate",
+    "graph:check": "node scripts/graph.mjs check",
+    "graph:focus": "node scripts/graph.mjs focus",
+    "graph:impact": "node scripts/graph.mjs impact",
+    "architecture:check": "pnpm --filter genyxo-frontend exec node scripts/check-architecture.mjs && node scripts/graph.mjs boundaries",
     "check:repository": "node scripts/check-repository.mjs",
     "check:compose": "node scripts/check-compose.mjs",
     "test:tooling": "node --test scripts/tests/*.test.mjs",
@@ -72,9 +80,11 @@
     "husky": "^9.1.7",
     "knip": "^6.46.1",
     "lint-staged": "^17.6.3",
+    "mdast-util-from-markdown": "2.1.0",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.1",
     "turbo": "^2.5.4",
+    "typescript": "6.0.3",
     "yaml": "2.9.1"
   },
   "pnpm": {
@@ -88,7 +98,10 @@
       "minimatch": "11.0.11",
       "css-what": ">=8.0.1",
       "ws": ">=8.22.3",
-      "@fastify/middie": "9.0.3"
+      "@fastify/middie": "9.3.2",
+      "katex": "0.18.2",
+      "@nestjs-modules/mailer>mjml": "-",
+      "@nestjs-modules/mailer>preview-email": "-"
     },
     "onlyBuiltDependencies": [
       "@nestjs/core",

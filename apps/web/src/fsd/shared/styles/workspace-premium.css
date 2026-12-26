@@ -66,7 +66,6 @@
 .ws-sidebar-scroll > *:nth-child(2) { animation-delay: 50ms; }
 .ws-sidebar-scroll > *:nth-child(3) { animation-delay: 100ms; }
 .ws-sidebar-empty { color: var(--gx-muted); font-size: 13px; padding: 6px 10px; }
-.ws-sidebar-skeleton span { background: linear-gradient(90deg, var(--gx-hover) 0%, var(--gx-active) 50%, var(--gx-hover) 100%); background-size: 200% 100%; animation: gx-shimmer 1.6s linear infinite; border-radius: 8px; }
 .ws-sidebar-footer { padding: 8px; border-top: 1px solid var(--gx-border); background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .25)); }
 [data-theme="light"] .ws-sidebar-footer { background: transparent; }
 
@@ -181,7 +180,6 @@
 .workspace-shell .input-form #plusBtn:active, .workspace-shell .input-form .voice-btn:active { transform: scale(.9); }
 .workspace-shell .input-form #plusBtn.active .gi, .workspace-shell .input-form:has(.attachment-menu.active) #plusBtn .gi { transform: rotate(45deg); transition: transform 300ms var(--gx-spring); }
 .workspace-shell .input-form #plusBtn .gi { transition: transform 300ms var(--gx-spring); }
-.workspace-shell .input-form .voice-btn.is-listening { color: var(--gx-accent); background: var(--gx-accent-soft); }
 .workspace-shell .input-form.has-content .send-btn { color: #04120e; background: var(--gx-mint); box-shadow: 0 0 0 0 var(--gx-accent-glow), 0 6px 20px -6px var(--gx-accent-glow); transition: width 240ms var(--gx-ease), min-width 240ms var(--gx-ease), opacity 200ms, transform 320ms var(--gx-spring), background 160ms, box-shadow 220ms; }
 .workspace-shell .input-form.has-content .send-btn:hover { background: color-mix(in srgb, var(--gx-mint) 80%, white); transform: scale(1.06); box-shadow: 0 0 0 5px color-mix(in srgb, var(--gx-accent) 12%, transparent), 0 8px 24px -6px var(--gx-accent-glow); }
 .workspace-shell .input-form.has-content .send-btn:active { transform: scale(.92); }
@@ -311,7 +309,6 @@
 .workspace-route-content :is(.wp-state, .wp-unavailable) > button:hover { background: var(--gx-hover); }
 .workspace-route-content :is(.wp-state, .wp-unavailable) > button:active { transform: scale(.96); }
 .workspace-route-content .gx-state-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-.workspace-route-content .wp-skeleton { border: 0; border-radius: 18px; background: linear-gradient(90deg, var(--gx-surface) 0%, var(--gx-surface-2) 40%, var(--gx-elevated) 50%, var(--gx-surface-2) 60%, var(--gx-surface) 100%); background-size: 250% 100%; animation: gx-shimmer 1.8s linear infinite; }
 
 /* ---------- Dialogs, menus, tooltips, toasts ---------- */
 .ws-dialog { border: 1px solid var(--gx-border-strong); border-radius: 22px; background: var(--gx-surface-2); box-shadow: var(--gx-shadow-lg); animation: gx-dialog-in 340ms var(--gx-ease) backwards; }
@@ -455,7 +452,7 @@
 .workspace-chat-app .model-option-price { flex: none; margin-left: auto; padding: 3px 7px; border: 1px solid var(--gx-border-strong); border-radius: 999px; color: var(--gx-muted); font: 600 10.5px/1 var(--gx-font); font-variant-numeric: tabular-nums; }
 
 /* Universal accessible keyboard focus ring across workspace, menus, and dialogs. */
-:is(.workspace-shell, .ws-menu, .ws-dialog) :is(a, button, input, textarea, select, [role="menuitem"], [role="option"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+:is(.workspace-shell, .ws-menu, .ws-dialog) :is(a, button, input, textarea, select, [role="menuitem"], [role="option"], [role="tab"], [tabindex]:not([tabindex="-1"])):not(.wp-search input):focus-visible {
   outline: 2px solid var(--gx-accent, #2dd4bf) !important;
   outline-offset: 2px;
 }

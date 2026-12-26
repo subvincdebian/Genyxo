@@ -26,20 +26,31 @@ function hasMigrationLock(result: unknown): boolean {
 export async function runMigrationsWithLock(): Promise<void> {
   let lockRunner: QueryRunner | undefined;
   let hasLock = false;
+  const postgres = dataSource.options.type === "postgres";
   try {
     logger.log("Initializing database connection...");
     await dataSource.initialize();
-    // MySQL advisory locks belong to a connection, not to the connection pool.
+    // Session advisory locks belong to a connection, not to the connection pool.
     lockRunner = dataSource.createQueryRunner("master");
     await lockRunner.connect();
-    const result: unknown = await lockRunner.query(
-      "SELECT GET_LOCK(?, ?) AS locked",
-      [LOCK_NAME, LOCK_TIMEOUT_SECONDS],
-    );
-    if (!hasMigrationLock(result)) {
-      throw new Error(
-        `Timed out waiting ${LOCK_TIMEOUT_SECONDS}s for the migration lock.`,
+    if (postgres) {
+      // The dedicated connection is destroyed at the end of this run.
+      await lockRunner.query("SELECT set_config('lock_timeout', $1, false)", [
+        `${LOCK_TIMEOUT_SECONDS}s`,
+      ]);
+      await lockRunner.query("SELECT pg_advisory_lock(hashtext($1)::bigint)", [
+        LOCK_NAME,
+      ]);
+    } else {
+      const result: unknown = await lockRunner.query(
+        "SELECT GET_LOCK(?, ?) AS locked",
+        [LOCK_NAME, LOCK_TIMEOUT_SECONDS],
       );
+      if (!hasMigrationLock(result)) {
+        throw new Error(
+          `Timed out waiting ${LOCK_TIMEOUT_SECONDS}s for the migration lock.`,
+        );
+      }
     }
     hasLock = true;
     const executed = await dataSource.runMigrations({ transaction: "each" });
@@ -49,7 +60,12 @@ export async function runMigrationsWithLock(): Promise<void> {
     try {
       if (hasLock && lockRunner) {
         await lockRunner
-          .query("SELECT RELEASE_LOCK(?)", [LOCK_NAME])
+          .query(
+            postgres
+              ? "SELECT pg_advisory_unlock(hashtext($1)::bigint)"
+              : "SELECT RELEASE_LOCK(?)",
+            [LOCK_NAME],
+          )
           .catch(() => undefined);
       }
     } finally {

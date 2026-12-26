@@ -16,6 +16,8 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
+const openTraps: object[] = [];
+
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
     (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null
@@ -39,6 +41,8 @@ export function useFocusTrap(
   useEffect(() => {
     if (!isOpen) return;
 
+    const trap = {};
+    openTraps.push(trap);
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -58,8 +62,11 @@ export function useFocusTrap(
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (openTraps.at(-1) !== trap) return;
       if (event.key === 'Escape') {
+        if (ref.current?.querySelector('[role="menu"]')) return;
         if (onCloseRef.current) {
+          event.preventDefault();
           event.stopPropagation();
           onCloseRef.current();
         }
@@ -98,6 +105,7 @@ export function useFocusTrap(
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
+      openTraps.splice(openTraps.indexOf(trap), 1);
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus({ preventScroll: true });
       }

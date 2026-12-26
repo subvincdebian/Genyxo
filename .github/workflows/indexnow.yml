@@ -1,0 +1,32 @@
+name: IndexNow
+
+on:
+  status:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  submit:
+    name: Submit sitemap URLs
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' &&
+      github.event.state == 'success' && contains(github.event.branches.*.name, 'master'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://genyxo.com
+      KEY: 2dd6d8c8dd189b55426cb10001add5dd
+    steps:
+      - name: Send URLs to IndexNow
+        run: |
+          set -euo pipefail
+          curl -fsS "$SITE/sitemap.xml" \
+            | grep -o '<loc>[^<]*' \
+            | sed 's/<loc>//' \
+            | jq -R . \
+            | jq -s --arg host "${SITE#https://}" --arg key "$KEY" --arg location "$SITE/$KEY.txt" \
+              '{host: $host, key: $key, keyLocation: $location, urlList: .}' \
+            | curl -fsS -X POST https://api.indexnow.org/indexnow \
+              -H 'Content-Type: application/json; charset=utf-8' \
+              --data-binary @- -w 'IndexNow %{http_code}\n'

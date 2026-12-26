@@ -1,4 +1,5 @@
 "use client";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { workspaceRequest } from "@/features/workspace";
@@ -24,7 +25,7 @@ type Section = { id: string; label?: string; entries: Entry[]; loading?: boolean
 type LibraryItem = { id: number; name: string; type: "document" | "image" | "video"; url?: string; content?: string };
 type Preset = { id: number; name: string; description?: string };
 type Plugin = { id: string; name: string; description: string; status: string };
-type Project = { id: number; name: string };
+type Project = { id: number; name: string; archivedAt?: string | null };
 
 const TITLES: Record<Exclude<Page, "root">, string> = {
   library: "Library",
@@ -45,7 +46,7 @@ export const modeIcon = (mode: PetMode, size = 18) =>
 export const MODE_TITLES: Record<PetMode, string> = { search: "Web search", research: "Deep research" };
 
 const loadPresets = () => workspaceRequest<{ items: Preset[] }>("presets").then((data) => data.items || []);
-const loadProjects = () => workspaceRequest<Project[]>("projects").then((data) => (Array.isArray(data) ? data : []));
+const loadProjects = () => workspaceRequest<Project[]>("projects").then((data) => (Array.isArray(data) ? data.filter((project) => !project.archivedAt) : []));
 const loadLibrary = () =>
   workspaceRequest<{ items: LibraryItem[] }>("library?tab=all&sort=date").then((data) =>
     (data.items || []).filter((item) => item.type !== "video"),
@@ -353,10 +354,7 @@ export function PetPlusMenu({
                 );
               })}
               {section.loading && !section.entries.length && (
-                <div className={styles.loading} role="status" aria-label="Loading">
-                  <span />
-                  <span />
-                </div>
+                <SkeletonShell label="Loading">{bones(3, (index) => <span key={index} style={{ display: "flex", alignItems: "center", gap: 10, height: 34, padding: "0 10px" }}><Bone width={18} height={18} radius={6} /><Bone width={`${34 + index * 13}%`} height={11} /></span>)}</SkeletonShell>
               )}
               {section.empty && !section.loading && !section.entries.length && <p className={styles.empty}>{section.empty}</p>}
             </div>

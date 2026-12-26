@@ -10,9 +10,11 @@
 .pl-hero h1 { margin: 0; color: var(--gx-text); font: 650 30px/1.15 var(--gx-display); letter-spacing: -.022em; }
 .pl-hero p { margin: 8px 0 0; color: var(--gx-text-2); font-size: 15.5px; }
 /* Beats the generic workspace search pill in workspace-premium.css. */
-.workspace-route-content .pl-page > .wp-search, .pl-page > .wp-search { height: 52px; min-height: 52px; margin-bottom: 34px; padding-inline: 18px; border-color: var(--gx-border-strong); border-radius: 999px; }
-.workspace-route-content .pl-page > .wp-search:focus-within, .pl-page > .wp-search:focus-within { border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent); box-shadow: 0 0 0 4px var(--gx-accent-soft); }
-.pl-page > .wp-search input { font-size: 15px; }
+.pl-find { display: flex; align-items: center; gap: 10px; margin-bottom: 34px; }
+.wp-page.pl-page .pl-find button.lb-filter { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 999px; }
+.workspace-route-content .pl-find > .wp-search, .pl-find > .wp-search { height: 52px; min-height: 52px; flex: 1; min-width: 0; margin: 0; padding-inline: 18px; border-color: var(--gx-border-strong); border-radius: 999px; }
+.workspace-route-content .pl-find > .wp-search:focus-within, .pl-find > .wp-search:focus-within { border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent); box-shadow: 0 0 0 4px var(--gx-accent-soft); }
+.pl-find > .wp-search input { font-size: 15px; }
 
 .pl-section-title { display: flex; align-items: center; margin: 0 0 12px; color: var(--gx-text); font: 620 19px/1.3 var(--gx-display); letter-spacing: -.012em; }
 .pl-section-title button { gap: 4px; min-height: 32px; margin-left: -6px; padding: 2px 6px; border-radius: 8px; font: inherit; }
@@ -58,14 +60,11 @@
 .pl-row-action { flex: none; width: 38px; height: 38px; min-height: 38px; margin-right: 8px; padding: 0; border-radius: 50%; color: var(--gx-text-2); transition: background 140ms, color 140ms, transform 200ms var(--gx-spring); }
 .pl-row-action:hover:not(:disabled) { color: var(--gx-text); background: var(--gx-active); }
 .pl-row-action[data-kind="connect"]:hover:not(:disabled) { color: var(--gx-accent); transform: rotate(90deg); }
-.pl-row-action[data-kind="info"] { color: var(--gx-muted); }
+.pl-row[data-status="unconfigured"] .pl-tile > * { filter: grayscale(1); opacity: .5; }
+.pl-row-action[data-kind="soon"] { color: var(--gx-muted); }
 .pl-row-add .pl-tile { border-style: dashed; color: var(--gx-muted); background: transparent; }
 .pl-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pl-spin 700ms linear infinite; }
 
-.pl-crumbs { display: flex; align-items: center; gap: 6px; margin: -6px 0 18px; color: var(--gx-muted); font-size: 14px; }
-.pl-crumbs button { min-height: 28px; padding: 2px 6px; margin-left: -6px; color: var(--gx-text-2); }
-.pl-crumbs button:hover { color: var(--gx-text); background: var(--gx-hover); }
-.pl-crumbs [aria-current] { color: var(--gx-text); font-weight: 560; }
 .pl-notice { display: flex; gap: 8px; margin: 0 0 22px; padding: 11px 14px; border: 1px solid rgba(255, 176, 92, .25); border-radius: 12px; color: var(--gx-text-2); background: rgba(255, 176, 92, .06); font-size: 13.5px; line-height: 1.5; }
 .pl-empty { padding: 36px 16px; }
 .pl-state { margin-top: 8px; }
@@ -76,6 +75,8 @@
 .pl-menu .ws-danger, .pl-menu .ws-danger svg { color: #ff7a6a; }
 
 /* Detail dialog */
+.pl-notice-soon { align-items: center; border-color: var(--gx-border-strong); background: var(--gx-hover); }
+.pl-notice-soon > .gi { flex: none; color: var(--gx-muted); }
 .pl-status { display: inline-flex; align-items: center; gap: 6px; color: var(--gx-muted); font-size: 13px; }
 .pl-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pl-status[data-status="connected"] { color: var(--gx-accent); }
@@ -99,7 +100,7 @@
 @media (max-width: 760px) {
   .pl-list { grid-template-columns: 1fr; }
   .pl-hero h1 { font-size: 26px; }
-  .pl-page > .wp-search { margin-bottom: 26px; }
+  .pl-find { margin-bottom: 26px; }
 }
 @media (max-width: 480px) {
   .pl-hero p { font-size: 14.5px; }
@@ -119,3 +120,5 @@
     outline: none !important;
   }
 }
+.pl-section-title.pl-yours { justify-content: space-between; }
+.pl-section-title.pl-yours button { color: var(--gx-text-2); font: 500 14px/1 var(--gx-font); }

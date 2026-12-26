@@ -1,3 +1,4 @@
+import { largeColumn } from "../database/column-types";
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -51,7 +52,7 @@ export class Message {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ type: "mediumtext" })
+  @Column({ type: largeColumn("mediumtext") })
   content!: string;
 
   @Column({ type: "varchar" })

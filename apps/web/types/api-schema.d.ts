@@ -1365,6 +1365,22 @@ export interface paths {
         patch: operations["WorkspaceController_updateMemory"];
         trace?: never;
     };
+    "/chat/workspace/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkspaceController_pins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WorkspaceController_updatePin"];
+        trace?: never;
+    };
     "/chat/workspace/preferences": {
         parameters: {
             query?: never;
@@ -1649,6 +1665,22 @@ export interface paths {
         };
         /** Kubernetes readiness probe */
         get: operations["HealthController_checkReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/mcp/client.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["IntegrationsController_mcpClient"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4196,6 +4228,40 @@ export interface operations {
             };
         };
     };
+    WorkspaceController_pins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkspaceController_updatePin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkspaceController_preferences: {
         parameters: {
             query?: never;
@@ -4741,6 +4807,23 @@ export interface operations {
         };
     };
     HealthController_checkReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    IntegrationsController_mcpClient: {
         parameters: {
             query?: never;
             header?: never;

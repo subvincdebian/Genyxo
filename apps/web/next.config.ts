@@ -66,13 +66,21 @@ const config: NextConfig = {
             value: "nosniff",
           },
           {
-            key: "Referrer-Policy",
-            value: "strict-origin-when-cross-origin",
-          },
-          {
             key: "Permissions-Policy",
             value:
               "camera=(self), microphone=(self), display-capture=(self), geolocation=(self), browsing-topics=()",
+          },
+        ],
+      },
+      {
+        // Node 24 inline case-sensitive group keeps the only exception canonical
+        // even though Next normally matches custom headers case-insensitively.
+        // The dedicated handler always supplies a fail-closed CSP and referrer policy.
+        source: "/:path((?!(?-i:api/auth/native/browser/[A-Za-z0-9_-]{43}/decision)$).*)",
+        headers: [
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
           },
           {
             key: "Content-Security-Policy",
@@ -101,6 +109,17 @@ const config: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.genyxo.com" }],
+        destination: "https://genyxo.com/:path*",
+        permanent: true,
+      },
+        {
+          source: "/policies/:nested(policies)+/:page([a-z-]+).html",
+          destination: "/:page.html",
+          permanent: true,
+        },
         { source: "/index.html", destination: "/", permanent: true },
         ...legacyPages.map((page) => ({
           source: `/${page}.html`,
@@ -115,6 +134,12 @@ const config: NextConfig = {
           },
           { source: `/${page}.html`, destination: `/policies/${page}`, permanent: true },
         ]),
+        {
+          source: "/desktop/latest.json",
+          destination:
+            "https://github.com/subvincdebian/Genyxo/releases/download/desktop-latest/latest.json",
+          permanent: false,
+        },
         { source: "/gate.html", destination: "/admin", permanent: true },
         { source: "/admin.html", destination: "/admin", permanent: true },
         {

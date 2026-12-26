@@ -1,0 +1,97 @@
+.native-account-data {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding-block: 0.65rem;
+}
+.native-account-data :where(h3, p, dl) {
+  margin: 0;
+}
+.native-account-data-dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+.native-account-data-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+}
+.native-account-data-dl > div {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.native-account-data-dl dt {
+  color: var(--muted);
+  font-size: 0.84em;
+}
+.native-account-data-dl dd {
+  margin: 0.3rem 0 0;
+  font-weight: 600;
+}
+.native-account-data-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.native-account-data-periods [aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 650;
+}
+.native-account-credit-total {
+  display: block;
+  font-size: 1.65rem;
+  font-weight: 650;
+}
+.native-account-data-chart {
+  display: block;
+  width: 100%;
+  max-height: 10rem;
+  color: var(--accent, currentColor);
+}
+.native-account-data-chart :where(path, polyline) {
+  fill: none;
+  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
+}
+.native-account-data-chart path {
+  opacity: 0.25;
+}
+.native-account-data-chart polyline {
+  stroke-width: 2;
+}
+.native-account-data-scroll {
+  overflow-x: auto;
+}
+.native-account-data table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.875em;
+}
+.native-account-data :where(th, td, caption) {
+  padding: 0.45rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.native-account-data :where(th, td) {
+  border-block-end: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.native-account-data summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
+
+.native-name-editor,
+.native-name-editor label {
+  display: grid;
+  gap: 0.5rem;
+}
+.native-name-editor input {
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  color: inherit;
+  background: transparent;
+  width: 100%;
+  font: inherit;
+}

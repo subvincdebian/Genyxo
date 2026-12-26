@@ -2151,6 +2151,38 @@
         "tags": ["Chat Workspace"]
       }
     },
+    "/chat/workspace/pins": {
+      "get": {
+        "operationId": "WorkspaceController_pins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "patch": {
+        "operationId": "WorkspaceController_updatePin",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
     "/chat/workspace/preferences": {
       "get": {
         "operationId": "WorkspaceController_preferences",
@@ -2787,6 +2819,18 @@
         },
         "summary": "Kubernetes readiness probe",
         "tags": ["Health"]
+      }
+    },
+    "/integrations/mcp/client.json": {
+      "get": {
+        "operationId": "IntegrationsController_mcpClient",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Integrations"]
       }
     },
     "/integrations": {

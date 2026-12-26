@@ -32,6 +32,8 @@ components:
 
 # Genyxo design context
 
+[Design system](docs/design/README.md) · [Token reference](docs/design/tokens.md) · [Interaction contract](UX-CONTRACT.md)
+
 ## Overview
 
 Genyxo joins a bright, fluid marketing world with a quiet dark workspace. The marketing page can stage the product through scroll; task pages must prioritise clear content, controls and feedback. The auth screen bridges them: a contained brand panel beside a calm form. The visual reference is an illuminated pane of sea glass next to a precise work surface, not a floating gradient template.
@@ -40,7 +42,7 @@ The audience chooses among AI models, starts conversations and buys a finite cre
 
 ## Runtime ownership
 
-The existing CSS files are authoritative runtime tokens: `apps/web/src/fsd/shared/styles/home-premium.css` for the landing page, `chat.css` for chat, and `auth-page.css` for authentication. This file records the intended relationships; it does not generate CSS. When changing a durable color, type or shape rule, update the corresponding CSS and this document together.
+Shared brand values live in [tokens.css](packages/ui/src/tokens.css). [theme.css](apps/web/src/fsd/shared/styles/theme.css) defines web roles and light overrides. Route styles including `home-premium.css`, `chat.css` and `auth-page.css` refine the result. This file records the intended relationships; it does not generate CSS. When changing a durable color, type or shape rule, update the corresponding CSS and this document together.
 
 The authenticated workspace extends chat through `workspace.css` and the shared Dialog, Menu, Tooltip and Icon in `shared/ui/workspace.tsx`. Its persistent `(workspace)` layout owns navigation, mobile scroll locking and the original mounted composer. Sidebar and catalog CSS own local geometry only. `UX-CONTRACT.md` records interaction owners and regression evidence. Project files are reference data; project instructions and explicit memory are separate editable resources.
 
@@ -140,6 +142,6 @@ Site-wide constants (URL, title, description, share image, public pages, private
 
 `shared/lib/funnel.ts` counts anonymous steps: landing visit, each story chapter, preview interaction and send, comparison and free sections seen, comparison questions, pricing seen, which call to action was used, chat opened, and sign-up started. The backend adds sign-up completed (by method) and email verified. Each step counts once per browser session; Do Not Track and Global Privacy Control turn it off. Only an event name and an allow-listed label are sent (`apps/backend/src/analytics/funnel-events.ts`); the backend stores daily totals in `funnel_daily`, with no ids, IP addresses, cookies or text, so no consent banner is needed. Admins read the funnel with conversion between steps at `GET /api/analytics/funnel?days=30`. Events are also pushed to `window.dataLayer` when a tag manager is present.
 
-Every pull request runs Lighthouse on the home page and the FAQ (`apps/web/lighthouserc.json`, a compressed production build, three runs). Accessibility, SEO, best practices and layout shift are hard budgets; the performance score, LCP and blocking time are warnings. The page's own scripts no longer run any long task on load, but lab runs that start from a blank tab still count about a second of Chrome tearing down that tab's compositor while the GPU draws the hero; real-user metrics do not include it. Reports are uploaded as a build artifact. Local measurements must use the standalone server (`npm start` after a `NEXT_COMPRESS=1` build): `next start` serves uncompressed files and roughly doubles mobile LCP.
+The [CI workflow](.github/workflows/ci-cd.yml) includes a Lighthouse job. Check the [budget configuration](apps/web/lighthouserc.json) and uploaded reports for the revision under review. For local comparison use a compressed production build with `NEXT_COMPRESS=1` and `pnpm run web:start` from the root. Record the route, browser, throttling and build settings with the measurement.
 
 The orb (`shared/ui/GenyxoOrb.tsx`) renders in a worker on an OffscreenCanvas (`orb.worker.ts`, `orb-renderer.ts`), so creating the WebGL context, compiling the shader and drawing frames never block the page; it starts once the orb is on screen and the browser is idle, compiles in the background where `KHR_parallel_shader_compile` exists, and keeps the CSS orb where WebGL would run without a GPU. On the main thread the shader compile used to block for one to two seconds.

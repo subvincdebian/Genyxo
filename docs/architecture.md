@@ -1,92 +1,40 @@
-# Архітектура репозиторію
+# Архитектура Genyxo
 
-```text
-apps/
-  backend/       NestJS API, бізнес-модулі, БД, черги, backend-тести
-  web/           Next.js App Router, FSD, assets, browser-тести
-docs/            Спільні архітектурні рішення
-scripts/         Оркестрація стека та синхронізація контрактів
-nginx/           Спільний reverse proxy
-k8s/             Kubernetes workloads та політики
-helm/            Helm chart платформи
-gitops/          Argo CD applications
-.github/         CI, security workflows, Dependabot
-.husky/          Git hooks репозиторію
-```
+[Карта документации](README.md) · [Решения](adr/README.md) · [Выпуск](../DEPLOYMENT.md)
 
-## Відповідальність пакетів
+## Владельцы кода
 
-Кореневий `package.json` містить команди оркестрації та інструменти
-репозиторію. Runtime-залежності належать відповідному застосунку.
-Кожен застосунок володіє своїми `package.json`, lockfile, TypeScript/ESLint
-конфігурацією, `.env.example`, Dockerfiles та тестами.
+| Путь                                                                                              | Ответственность                                           | Где начать                                                                               |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [apps/web](../apps/web/README.md)                                                                 | Next.js App Router, состояние интерфейса, серверный proxy | [Маршруты](../apps/web/app), [слои FSD](../apps/web/src/fsd)                             |
+| [apps/backend](../apps/backend/README.md)                                                         | NestJS, DTO, доступ, бизнес-операции, HTTP и realtime     | [Bootstrap](../apps/backend/src/main.ts), [модули](../apps/backend/src)                  |
+| [apps/workers](../apps/workers/src/worker.ts)                                                     | Отдельный Temporal worker                                 | [Workflows](../apps/workers/src/workflows), [activities](../apps/workers/src/activities) |
+| [apps/browser](../apps/browser), [apps/sandbox](../apps/sandbox)                                  | Браузерные задачи и исполнение кода в отдельных сервисах  | Проверить сетевую изоляцию, токены и лимиты до включения                                 |
+| [packages/db](../packages/db/src)                                                                 | Общие сущности, ledger, RLS                               | [Конкурентные операции](../packages/db/src/ledger/ledger.concurrency.spec.ts)            |
+| [packages/contracts](../packages/contracts/src)                                                   | Схемы и собственный генератор OpenAPI                     | [Генератор](../packages/contracts/src/generate-openapi.ts)                               |
+| [SDK](../packages/sdk/src), [CLI](../packages/cli), [VS Code](../apps/vscode-extension/README.md) | Клиенты API                                               | [Клиент](../packages/sdk/src/client.ts), [SSE](../packages/sdk/src/sse.ts)               |
+| [UI](../packages/ui), [config](../packages/config)                                                | Компоненты, токены и общая конфигурация                   | [Дизайн-система](design/README.md)                                                       |
 
-Це монорепозиторій із незалежними npm-пакетами. Спільного npm workspace
-та hoisting немає: збережено перевірені lockfiles і різні версії TypeScript
-backend/web. Docker та CI встановлюють пакети окремо через `npm ci`.
-Для нового сервісу використовують той самий принцип володіння.
+[Workspace](../pnpm-workspace.yaml) включает `apps/*` и `packages/*`. Зависимости объявляются у потребителя. Корневые [scripts](../package.json) координируют [Turbo](../turbo.json), генерацию и локальную среду. Наличие пакета в дереве не означает, что процесс запущен.
 
-## Залежності застосунків
+## Путь запроса
 
-Backend і web не імпортують вихідний код один одного. Web спілкується
-з backend через HTTP/SSE і Socket.IO. Серверний `BACKEND_URL` та публічний
-`NEXT_PUBLIC_SOCKET_URL` залишаються відповідальністю web-конфігурації.
+1. App Router выбирает страницу и layout. Слой feature инициирует действие. Web обращается к Nest через HTTP и SSE. Серверные обработчики используют `BACKEND_URL`, браузер для Socket.IO использует `NEXT_PUBLIC_SOCKET_URL` или текущий origin.
+2. На сервере найдите controller, guard, DTO и service. Сверяйте права с владельцем ресурса и текущей организацией. Клиентское состояние роли не даёт разрешения.
+3. В операции с данными проследите TypeORM manager до последней записи. Для ledger проверьте границы транзакции и обработку повтора. Для realtime при переподключении сверяйте состояние с сервером.
+4. Различайте BullMQ в backend и Temporal в отдельном процессе. У них разные механизмы доставки, подключение и жизненный цикл. Для каждой операции найдите producer, consumer и условие запуска в выбранном окружении.
 
-NestJS модулі зберігають існуючу предметну структуру: controllers — HTTP,
-services — бізнес-сценарії, DTO — валідація, entities/data source — persistence.
-`common/` містить наявні спільні backend-компоненти. Новий спільний код
-виносять лише після появи реальних користувачів і визначення його контракту.
+## Два пути генерации OpenAPI
 
-Web зберігає FSD: `app → pages → widgets → features → entities → shared`.
-Alias `@/` веде до `src/fsd/`. Наявний `check-architecture.mjs` перевіряє
-напрям імпортів під час web lint. Межі предметних областей не змінені
-самим перенесенням каталогів.
+| Команда из корня              | Вход и выход                                                                                                                                                                                                                                       | Когда нужна                            |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `pnpm run contracts:sync`     | Генератор backend создаёт `apps/backend/dist/openapi.json`. Затем openapi-typescript и [sync-openapi](../scripts/sync-openapi.mjs) обновляют [api-schema.d.ts](../apps/web/types/api-schema.d.ts) и [openapi.json](../apps/web/types/openapi.json) | Изменён описанный в Nest HTTP-контракт |
+| `pnpm run contracts:generate` | Сборка `@genyxo/contracts` и запись `packages/contracts/dist/openapi.json`                                                                                                                                                                         | Изменено описание API в общем пакете   |
 
-## API-контракт
+Проверяйте diff обоих web-файлов и коммитьте их вместе с соответствующей правкой API. Изменение общего пакета оценивайте отдельно для SDK, CLI и расширения. Генерация не подтверждает совместимость событий, авторизации или фактических ответов.
 
-Backend генерує `apps/backend/dist/openapi.json`; він не записує файли web.
-Коренева команда `npm run contracts:sync` генерує специфікацію, TypeScript
-schema та копію JSON у `apps/web/types/`. Згенеровані web-файли комітять
-разом зі зміною API. Перевірка типів web виявляє несумісне використання
-контракту; сумісність зовнішніх API-клієнтів потребує окремої оцінки.
+## Хранение и эксплуатация
 
-## Конфігурація та deployment
+[Data source](../apps/backend/src/database/data-source.ts) выбирает PostgreSQL по `DB_TYPE=postgres` или URL с префиксом `postgres`. Локальный Compose использует MySQL. [Runner](../apps/backend/src/database/runner.ts) удерживает на отдельном соединении `GET_LOCK` для MySQL или `pg_advisory_lock` для PostgreSQL. [Порядок запуска и ограничения](../apps/backend/README.md) зависят от движка. Проверяйте SQL и политики изоляции на целевом движке.
 
-Backend secrets зберігають у `apps/backend/.env`, локальні web-параметри —
-у `apps/web/.env.local`. Обидва файли ігноруються Git та Docker contexts.
-Production використовує secret management обраного середовища.
-
-Compose залишається в корені та будує незалежні contexts застосунків.
-Для interpolation параметрів MySQL/Redis потрібно передавати
-`--env-file apps/backend/.env`; launcher scripts роблять це автоматично.
-Service names, мережі та шляхи всередині контейнерів збережено,
-а contexts належать застосункам. Production Compose використовує окремий
-override і явну migration gate. GHCR repository у manifests відповідає
-lowercase image names, які публікує CI.
-
-Redis Socket.IO adapter працює у спільному backend bootstrap. Окремі
-pub/sub connections не ділять стан із cache/queue clients; shutdown звільняє
-їх і локальні BullMQ workers. Авторизаційний кеш спільний між репліками;
-локальний Map не дублює Redis. Vercel використовує native NestJS runtime з
-Fluid Compute та WebSocket transport. Після reconnect клієнт перечитує стан
-сповіщень і підтримки. BullMQ на Vercel вимкнений: SMTP виконується до відповіді,
-без фонових повторних спроб; у постійному runtime workers збережені.
-
-Міграції використовують виділене master-з'єднання для MySQL advisory lock.
-Compose, raw Kubernetes та Helm/Argo запускають їх перед rollout, із ненульовим
-exit code у разі помилки. Expand/contract сумісність схем, відновлення даних
-і staging validation залишаються вимогами до випуску.
-
-З кореня виконують `npm run check`, `npm test`, `npm run build`.
-Browser-тести: `npm run test:web` після web build та встановлення Chromium.
-Backend e2e: `npm run test:e2e` з доступними MySQL/Redis. Звичайний unit-test
-запуск не доводить працездатність production deployment чи зовнішніх API.
-
-`npm run check:repository` перевіряє ownership, lockfiles і точний регістр
-локальних Docker/CI/GitOps paths, включно на Windows. `check:compose` використовує
-публічний `.env.example` без resolution runtime secrets. `test:tooling` перевіряє
-реальний Helm rendering та сценарії помилок launcher scripts із mock commands.
-Ці команди включені в CI; generated API types також перевіряються на drift.
-
-Докладні вимоги до секретів, TLS, баз даних, одного deployment owner та
-межі offline-перевірок наведені в `DEPLOYMENT.md`.
+[Маршрутизация Vercel](../vercel.json), [nginx](../nginx), [Kubernetes](../k8s), [Helm](../helm) и [GitOps](../gitops) описывают разные варианты среды. Для конкретного выпуска определите единственного владельца rollout и миграции. Базы, постоянные процессы, сетевые политики и резервные копии требуют собственной проверки.

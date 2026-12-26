@@ -6,18 +6,9 @@ Next.js App Router, React, TypeScript та Tailwind CSS. Відтворено р
 
 ## Запуск
 
-Потрібен Node.js 22 або новіший.
+З кореня виконайте [підготовку середовища](../../docs/local-development.md) з Node.js 24 і pnpm 10.5.2. Запустіть `pnpm run start:dev` і `pnpm run web:dev` у різних терміналах.
 
-```powershell
-npm ci
-npm --prefix apps/backend ci
-npm --prefix apps/web ci
-Copy-Item apps/backend/.env.example apps/backend/.env
-Copy-Item apps/web/.env.example apps/web/.env.local
-npm run start:dev
-# В іншому терміналі:
-npm run frontend:dev
-```
+[Дизайн-система](../../docs/design/README.md) · [Токени](../../docs/design/tokens.md) · [CSS і FSD](docs/styles.md) · [UX](../../UX-CONTRACT.md)
 
 Backend працює на порту 3000, frontend — на 3001. `BACKEND_URL` задає адресу
 NestJS під час запуску (не під час build) для серверних Route Handlers `/api/*` та OAuth `/auth/*`. `NEXT_PUBLIC_SOCKET_URL`
@@ -31,9 +22,9 @@ backend для webhook. Для Google/Facebook задайте відповідн
 `NEXT_PUBLIC_SOCKET_URL` порожнім. Ця змінна вбудовується під час збірки.
 
 ```powershell
-npm run frontend:check
-npm run frontend:build
-npm --prefix apps/web run start
+pnpm run web:check
+pnpm run web:build
+pnpm run web:start
 ```
 
 `start` готує assets і запускає standalone server. За замовчуванням він слухає
@@ -50,7 +41,7 @@ npm --prefix apps/web run start
 
 Alias `@/` відповідає `src/fsd/`. Вкладений каталог `fsd` запобігає конфлікту
 FSD `pages` із зарезервованим Next.js Pages Router. Перевірка архітектури у lint
-відхиляє імпорти у вищі шари та імпорти між різними slices одного шару.
+відхиляє імпорти у вищі шари та імпорти між різними slices одного шару, крім app і shared.
 
 Мовний стан, підтримка й сповіщення реалізовані React hooks/components.
 Складні сценарії каталогу, чату, профілю та адмінки збережено в модульних
@@ -75,13 +66,10 @@ SSE та OAuth redirect routes. `/gate.html`, `/admin.html` і старий admi
 endpoint. Значення role у localStorage не надає доступу.
 
 ```powershell
-npm --prefix apps/web run typecheck
-npm --prefix apps/web run lint
-npm --prefix apps/web run build
-# Один раз встановіть браузер:
-cd apps/web
-npx playwright install chromium
-npm test
+pnpm run web:check
+pnpm run web:build
+pnpm --filter genyxo-frontend exec playwright install chromium
+pnpm run test:web
 ```
 
 Playwright використовує тестові API-відповіді для сторінок, помилок мутацій,

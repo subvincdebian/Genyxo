@@ -11,10 +11,10 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("Overview opens beside its trigger and repeated clicks close menus", async ({ page }) => {
+test("More opens beside its trigger and repeated clicks close menus", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/plugins");
-  const trigger = page.getByRole("button", { name: "Overview", exact: true });
+  const trigger = page.getByRole("button", { name: "More", exact: true });
   await trigger.click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
@@ -73,11 +73,11 @@ test.fixme("icon controls have accessible tooltips with an exit transition and h
   expect(box.x + box.width).toBeLessThanOrEqual(312);
 });
 
-test("Overview and tooltips stay inside narrow and short viewports", async ({ page }) => {
+test("More and tooltips stay inside narrow and short viewports", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/plugins");
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   const menu = page.getByRole("menu"), box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(8);
   expect(box.x + box.width).toBeLessThanOrEqual(312);

@@ -4,13 +4,13 @@
 
 Commercial AI platform built for a client, with a web interface for chat and AI-service integrations.
 
-[Website](https://genyxo.com) · [Frontend](apps/web) · [Backend](apps/backend) · [Architecture](docs/architecture.md)
+[Website](https://genyxo.com) · [Frontend](apps/web) · [Backend](apps/backend) · [Documentation](docs/README.md) · [Agent guide](AGENTS.md) · [Code graph](docs/graphs/README.md) · [Domains](docs/domains/README.md)
 
 ## Project at a glance
 
 - Responsive web interface, chat interactions, localization and account screens.
 - React, TypeScript and Next.js frontend, migrated from HTML, CSS and vanilla JavaScript.
-- NestJS/TypeScript backend with MySQL, TypeORM, Redis and external AI APIs.
+- NestJS/TypeScript backend with TypeORM, MySQL or PostgreSQL configuration, Redis and external AI APIs.
 - Existing frontend controllers are retained for some complex interactions; the migration is not fully declarative React throughout.
 
 ## My contribution
@@ -21,49 +21,28 @@ The migration to React/Next.js and complex integrations involved AI-assisted dev
 
 ## Where to start reviewing
 
-| Area | Source |
-| --- | --- |
-| Routes and layouts | [`apps/web/app`](apps/web/app) |
-| Page composition and UI | [`apps/web/src/fsd`](apps/web/src/fsd) |
+| Area                                 | Source                                  |
+| ------------------------------------ | --------------------------------------- |
+| Routes and layouts                   | [`apps/web/app`](apps/web/app)          |
+| Page composition and UI              | [`apps/web/src/fsd`](apps/web/src/fsd)  |
 | Feature behavior and API integration | [`features`](apps/web/src/fsd/features) |
-| Frontend checks | [`apps/web/tests`](apps/web/tests) |
-| API application | [`apps/backend`](apps/backend) |
+| Frontend checks                      | [`apps/web/tests`](apps/web/tests)      |
+| API application                      | [`apps/backend`](apps/backend)          |
 
-## Local development
+## Start here
 
-Requires **Node.js 22+**, npm, MySQL and Redis. Each application has its own dependencies and lockfile.
-
-From the repository root:
+Use Node.js 24.x and pnpm 10.5.2 from the repository root. Check [local setup](docs/local-development.md) before installing, especially if the lockfile or Node version differs.
 
 ```sh
-npm ci
-npm run deps:install
-cp apps/backend/.env.example apps/backend/.env
-cp apps/web/.env.example apps/web/.env.local
+pnpm install --frozen-lockfile
+pnpm run check:repository
 ```
 
-Configure the environment files and database/cache services, then start the backend and frontend in separate terminals:
+Configure the [API](apps/backend/README.md) and [web client](apps/web/README.md), then run `pnpm run start:dev` and `pnpm run web:dev` in separate terminals. Default ports are 3000 and 3001. The local guide also covers Docker and Mailpit.
 
-```sh
-npm run start:dev
-```
+## Working on Genyxo
 
-```sh
-npm run web:dev
-```
-
-Default local ports: backend **3000**, frontend **3001**. For Docker setup, proxy configuration and migration notes, see the [frontend guide](apps/web/README.md), [backend guide](apps/backend/README.md) and [deployment guide](DEPLOYMENT.md).
-
-## Checks
-
-```sh
-npm run check
-npm run test:tooling
-npm test -- --runInBand
-npm run test:web
-npm run build
-```
-
-Frontend browser tests require Playwright Chromium. External OAuth, payments and AI generation require configured services and credentials; fixture-based tests do not verify those integrations. The frontend guide documents remaining demo behavior and migration limitations.
-
-Existing `frontend:*` commands remain aliases for `web:*` commands.
+- Plan a change with the [product brief](docs/briefs/product.md) and [task template](docs/briefs/change.md).
+- Trace [runtime boundaries](docs/architecture.md) and [architecture decisions](docs/adr/README.md).
+- Review [visual rules](DESIGN.md), [interaction contracts](UX-CONTRACT.md) and the [design system](docs/design/README.md).
+- Select [checks](CONTRIBUTING.md), review [deployment](DEPLOYMENT.md) or [report a vulnerability privately](SECURITY.md).

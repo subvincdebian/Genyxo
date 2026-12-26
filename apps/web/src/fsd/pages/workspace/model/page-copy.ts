@@ -2,8 +2,121 @@ import type { Language } from "@/shared/i18n";
 
 // Page copy stays with its FSD owner; the shared language provider controls locale.
 const rows = `
+places|Місця|Lugares|Orte|Lieux
+startChat|Почати чат|Iniciar chat|Chat starten|Démarrer un chat
+moreActions|Інші дії|Más acciones|Weitere Aktionen|Autres actions
+selectAll|Вибрати все|Seleccionar todo|Alle auswählen|Tout sélectionner
+connectors|Конектори|Conectores|Konnektoren|Connecteurs
+signInTitle|Увійдіть, щоб відкрити робочий простір|Inicia sesión para abrir tu espacio|Melde dich an, um deinen Arbeitsbereich zu öffnen|Connectez-vous pour ouvrir votre espace
+signInText|Чати, файли, плагіни й розклад зберігаються у вашому акаунті Genyxo.|Tus chats, archivos, plugins y tareas se guardan en tu cuenta de Genyxo.|Chats, Dateien, Plugins und Zeitpläne werden in deinem Genyxo-Konto gespeichert.|Vos chats, fichiers, plugins et tâches sont enregistrés dans votre compte Genyxo.
+signIn|Увійти|Iniciar sesión|Anmelden|Se connecter
+signUp|Створити акаунт|Crear cuenta|Konto erstellen|Créer un compte
+deleting|Видалення…|Eliminando…|Wird gelöscht…|Suppression…
+connectedAs|Підключено як|Conectado como|Verbunden als|Connecté en tant que
+statusConnected|Підключено|Conectado|Verbunden|Connecté
+statusExpired|Доступ закінчився, підключіть знову|El acceso caducó, vuelve a conectar|Zugriff abgelaufen, bitte neu verbinden|Accès expiré, reconnectez-vous
+connectedNotice|підключено|conectado|verbunden|connecté
+connectFirst|Підключіть|Conecta|Verbinde|Connectez
+connectFirstEnd|спочатку, щоб Genyxo міг цим користуватися.|primero para que Genyxo pueda usarlo.|zuerst, damit Genyxo es nutzen kann.|d’abord pour que Genyxo puisse l’utiliser.
+reconnect|Підключити знову|Volver a conectar|Neu verbinden|Reconnecter
+tryInChat|Спробувати в чаті|Probar en el chat|Im Chat ausprobieren|Essayer dans le chat
+by|Від|De|Von|Par
+manage|Керувати|Gestionar|Verwalten|Gérer
+pluginSettings|Налаштування плагіна|Ajustes del plugin|Plugin-Einstellungen|Réglages du plugin
+website|Вебсайт|Sitio web|Website|Site web
+examplePrompts|Приклади запитів|Ejemplos de peticiones|Beispielanfragen|Exemples de demandes
+apps|Застосунки|Aplicaciones|Apps|Applications
+whatAiCanDo|Що може Genyxo|Qué puede hacer Genyxo|Was Genyxo tun kann|Ce que Genyxo peut faire
+permissionsRequested|Потрібні дозволи|Permisos solicitados|Angeforderte Berechtigungen|Autorisations demandées
+confirmSafety|Усе, що надсилає, публікує, платить або видаляє, чекає на ваше підтвердження в чаті, якщо ви не дозволили дії з низьким ризиком у налаштуваннях плагіна. Підключеним плагіном може користуватися будь-яка модель.|Todo lo que envía, publica, paga o elimina espera tu confirmación en el chat, salvo que permitas acciones de bajo riesgo en los ajustes del plugin. Cualquier modelo puede usar los plugins conectados.|Alles, was sendet, veröffentlicht, bezahlt oder löscht, wartet im Chat auf deine Bestätigung, außer du erlaubst Aktionen mit geringem Risiko in den Plugin-Einstellungen. Jedes Modell kann verbundene Plugins nutzen.|Tout ce qui envoie, publie, paie ou supprime attend votre confirmation dans le chat, sauf si vous autorisez les actions à faible risque dans les réglages du plugin. Tous les modèles peuvent utiliser les plugins connectés.
+disconnectConfirm|Відключити цей плагін? Чати більше не зможуть ним користуватися.|¿Desconectar este plugin? Los chats ya no podrán usarlo.|Dieses Plugin trennen? Chats können es dann nicht mehr nutzen.|Déconnecter ce plugin ? Les chats ne pourront plus l’utiliser.
+connectFailed|Не вдалося підключити. Спробуйте ще раз.|No se completó la conexión. Inténtalo de nuevo.|Die Verbindung wurde nicht abgeschlossen. Versuche es erneut.|La connexion n’a pas abouti. Réessayez.
+replaceKey|Замінити дані доступу|Reemplazar credenciales|Zugangsdaten ersetzen|Remplacer les identifiants
+connectWithKey|Підключити своїм ключем|Conectar con tu clave|Mit eigenem Schlüssel verbinden|Connecter avec votre clé
+howToGetKey|Де його взяти|Dónde obtenerla|Wo du ihn bekommst|Où l’obtenir
+keyStored|Зберігається зашифрованим. Genyxo спершу перевіряє ключ у сервісі.|Se guarda cifrada. Genyxo la comprueba antes con el proveedor.|Wird verschlüsselt gespeichert. Genyxo prüft ihn zuerst beim Anbieter.|Stockée chiffrée. Genyxo la vérifie d’abord auprès du fournisseur.
+checking|Перевірка…|Comprobando…|Wird geprüft…|Vérification…
+notConnected|Не підключено|Sin conectar|Nicht verbunden|Non connecté
+category|Категорія|Categoría|Kategorie|Catégorie
+developer|Розробник|Desarrollador|Entwickler|Développeur
+privacyPolicy|Політика приватності|Política de privacidad|Datenschutzerklärung|Politique de confidentialité
+viewPrivacy|Переглянути політику приватності|Ver la política de privacidad|Datenschutzerklärung ansehen|Voir la politique de confidentialité
+termsOfUse|Умови використання|Condiciones de uso|Nutzungsbedingungen|Conditions d’utilisation
+viewTerms|Переглянути умови|Ver los términos y condiciones|Bedingungen ansehen|Voir les conditions
+authSupported|Авторизація підтримується|Admite autorización|Autorisierung wird unterstützt|Autorisation prise en charge
+authUsed|Авторизація використовується|Usa autorización|Autorisierung wird verwendet|Autorisation utilisée
+viewDetails|Докладніше|Ver detalles|Details ansehen|Voir les détails
+remove|Прибрати|Quitar|Entfernen|Retirer
+connecting|Підключення…|Conectando…|Wird verbunden…|Connexion…
+allow|Дозволи|Permitir|Erlauben|Autoriser
+allowHint|Виберіть, коли Genyxo має питати дозвіл для цього плагіна|Elige cuándo Genyxo debe pedir permiso al usar este plugin|Wähle, wann Genyxo bei diesem Plugin um Erlaubnis fragen soll|Choisissez quand Genyxo doit demander l’autorisation pour ce plugin
+connectedAccounts|Підключені акаунти|Cuentas conectadas|Verbundene Konten|Comptes connectés
+primary|Основний|Principal|Primär|Principal
+accountActions|Дії з акаунтом|Acciones de la cuenta|Kontoaktionen|Actions du compte
+reconnectAccount|Підключити знову або змінити акаунт|Reconectar o cambiar de cuenta|Neu verbinden oder Konto wechseln|Reconnecter ou changer de compte
+uses|Використовує|Usa|Verwendet|Utilise
+tools|Інструменти|Herramientas|Werkzeuge|Outils
+readOnly|Лише читання|Solo lectura|Nur lesen|Lecture seule
+asksFirst|Спершу питає|Pregunta antes|Fragt zuerst|Demande d’abord
+data|Дані|Datos|Daten|Données
+skill|Навичка|Habilidad|Skill|Compétence
+connector|Конектор|Conector|Konnektor|Connecteur
+popularSkills|Популярні навички|Habilidades populares|Beliebte Skills|Compétences populaires
+results|Результати|Resultados|Ergebnisse|Résultats
+browsePlugins|Переглянути плагіни|Explorar plugins|Plugins ansehen|Parcourir les plugins
+installedHint|Підключені вами плагіни. Керуйте доступом або відключайте будь-коли.|Los plugins que has conectado. Gestiona el acceso o desconéctalos cuando quieras.|Deine verbundenen Plugins. Verwalte den Zugriff oder trenne sie jederzeit.|Vos plugins connectés. Gérez l’accès ou déconnectez-les à tout moment.
+pluginsSubtitle|Підключіть плагіни, щоб Genyxo працював із вашими інструментами|Conecta plugins para que Genyxo trabaje con tus herramientas|Verbinde Plugins, damit Genyxo mit deinen Tools arbeiten kann|Connectez des plugins pour que Genyxo travaille avec vos outils
+yourPlugins|Ваші плагіни|Tus plugins|Deine Plugins|Vos plugins
+showAll|Показати всі|Mostrar todo|Alle anzeigen|Tout afficher
+tryNow|Спробувати|Probar ahora|Jetzt testen|Essayer
+noInstalledTitle|Плагінів ще не підключено|Aún no hay plugins conectados|Noch keine Plugins verbunden|Aucun plugin connecté
+noInstalledHint|Підключіть плагін, і ним зможе користуватися кожна модель чату.|Conecta un plugin y todos los modelos del chat podrán usarlo.|Verbinde ein Plugin, und jedes Chatmodell kann es nutzen.|Connectez un plugin et tous les modèles du chat pourront l’utiliser.
+about|Про плагін|Acerca de|Info|À propos
+reconnectNeeded|Підключити знову|Volver a conectar|Neu verbinden|Reconnecter
+customApiHint|Збережіть HTTPS-адресу й ключ для власних інструментів|Guarda un endpoint HTTPS y una clave para tus herramientas|Speichere einen HTTPS-Endpunkt und Schlüssel für eigene Tools|Enregistrez un point d’accès HTTPS et une clé pour vos outils
+anySchedule|Будь-який розклад|Cualquier horario|Beliebiger Zeitplan|Toute planification
+recurring|Регулярні|Recurrentes|Wiederkehrend|Récurrentes
+oneTime|Одноразові|Una vez|Einmalig|Ponctuelles
+scheduledLead|Плануйте завдання, ставте нагадування або стежте за новинами|Programa tareas, crea recordatorios o sigue novedades|Plane Aufgaben, setze Erinnerungen oder verfolge Neuigkeiten|Planifiez des tâches, créez des rappels ou suivez des nouveautés
+describeTask|Опишіть завдання, наприклад «щоранку о 8 надсилай мені погоду»|Describe una tarea, p. ej. «cada mañana a las 8 envíame el tiempo»|Beschreibe eine Aufgabe, z. B. „schick mir jeden Morgen um 8 das Wetter“|Décrivez une tâche, par ex. « envoie-moi la météo chaque matin à 8 h »
+describeTaskLabel|Опишіть завдання|Describe una tarea|Aufgabe beschreiben|Décrire une tâche
+createInChat|Створити в чаті|Crear en el chat|Im Chat erstellen|Créer dans le chat
+tasksIntro|Передайте рутину розкладу|Automatiza tu rutina|Überlass Routine dem Zeitplan|Planifiez votre routine
+tasksIntroHint|Genyxo вчасно виконає запит, навіть коли сайт закритий, і надішле вам відповідь.|Genyxo ejecuta la petición a tiempo, incluso con el sitio cerrado, y te envía la respuesta.|Genyxo führt die Anfrage pünktlich aus, auch wenn die Seite geschlossen ist, und schickt dir die Antwort.|Genyxo exécute la demande à l’heure, même site fermé, et vous envoie la réponse.
+templates|Шаблони|Plantillas|Vorlagen|Modèles
+policy-ask|Завжди питати|Preguntar siempre|Immer fragen|Toujours demander
+policy-ask-hint|Підтверджувати кожну дію, що змінює дані.|Confirma cada acción que cambie datos.|Jede Aktion bestätigen, die Daten ändert.|Confirmer chaque action qui modifie des données.
+policy-low-risk|Дозволити дії з низьким ризиком|Permitir acciones de bajo riesgo|Aktionen mit geringem Risiko erlauben|Autoriser les actions à faible risque
+policy-low-risk-hint|Чернетки й безпечні зміни виконуються без запиту. Надсилання, оплата й видалення потребують підтвердження.|Los borradores y cambios no destructivos se hacen sin preguntar. Enviar, pagar y eliminar sí preguntan.|Entwürfe und unkritische Änderungen laufen ohne Rückfrage. Senden, Bezahlen und Löschen fragen weiterhin.|Les brouillons et modifications sans risque s’exécutent sans demander. Envoyer, payer et supprimer demandent toujours.
+pin|Закріпити|Fijar|Anheften|Épingler
+unpin|Відкріпити|Desfijar|Lösen|Désépingler
+select|Вибрати|Seleccionar|Auswählen|Sélectionner
+selected|Вибрано|Seleccionados|Ausgewählt|Sélectionnés
+clearSelection|Зняти вибір|Quitar selección|Auswahl aufheben|Effacer la sélection
+favoriteAdd|Додати в обране|Añadir a favoritos|Zu Favoriten hinzufügen|Ajouter aux favoris
+unfavorite|Прибрати з обраного|Quitar de favoritos|Aus Favoriten entfernen|Retirer des favoris
+addToProject|Додати до проєкту|Añadir a un proyecto|Zum Projekt hinzufügen|Ajouter à un projet
+documentsOnly|До проєкту можна додати лише документи|Solo se pueden añadir documentos a un proyecto|Nur Dokumente lassen sich einem Projekt hinzufügen|Seuls les documents peuvent être ajoutés à un projet
+deleteManyConfirm|Видалити вибране? Це не можна скасувати.|¿Eliminar los elementos seleccionados? No se puede deshacer.|Ausgewählte Elemente löschen? Das lässt sich nicht rückgängig machen.|Supprimer les éléments sélectionnés ? Cette action est irréversible.
+noMatchesHint|Спробуйте інше слово або фільтр.|Prueba con otra palabra o filtro.|Versuche es mit einem anderen Wort oder Filter.|Essayez un autre mot ou filtre.
+resetFilters|Скинути|Restablecer|Zurücksetzen|Réinitialiser
+taskActive|Активні|Activas|Aktiv|Actives
+taskCompleted|Завершені|Completadas|Abgeschlossen|Terminées
+nextRunFirst|За найближчим запуском|Próxima ejecución primero|Nächste Ausführung zuerst|Prochaine exécution d’abord
+searchTasks|Пошук завдань|Buscar tareas|Aufgaben durchsuchen|Rechercher des tâches
+yourTasks|Ваші завдання|Tus tareas|Deine Aufgaben|Vos tâches
+noTasksYet|Завдань ще немає. Опишіть завдання вище або додайте рекомендацію.|Aún no hay tareas. Describe una arriba o añade una recomendación.|Noch keine Aufgaben. Beschreibe oben eine oder füge eine Empfehlung hinzu.|Aucune tâche pour l’instant. Décrivez-en une ci-dessus ou ajoutez une recommandation.
+pluginConnected|Підключені|Conectados|Verbunden|Connectés
+pluginAvailable|Доступні|Disponibles|Verfügbar|Disponibles
+popularFirst|Спочатку популярні|Populares primero|Beliebte zuerst|Populaires d’abord
+skillOn|Увімкнені|Activadas|Eingeschaltet|Activées
+skillOff|Вимкнені|Desactivadas|Ausgeschaltet|Désactivées
 requiredField|Це поле обов’язкове.|Este campo es obligatorio.|Dieses Feld ist erforderlich.|Ce champ est obligatoire.
 invalidField|Введіть коректне значення.|Introduce un valor válido.|Gib einen gültigen Wert ein.|Saisissez une valeur valide.
+comingSoon|Скоро|Próximamente|Demnächst|Bientôt
+inDevelopment|У розробці|En desarrollo|In Entwicklung|En développement
+encryptionMissing|Плагіни з обліковим записом поки вимкнено на сервері Genyxo. Решту можна вмикати вже зараз.|Los plugins que necesitan una cuenta están desactivados por ahora en el servidor de Genyxo. Los demás ya funcionan.|Plugins mit Konto sind auf dem Genyxo-Server derzeit deaktiviert. Alle anderen kannst du schon nutzen.|Les plugins qui demandent un compte sont désactivés pour l’instant sur le serveur Genyxo. Les autres fonctionnent déjà.
+pluginInDevelopment|Ми ще працюємо над цим плагіном. Щойно він буде готовий, його можна буде підключити тут.|Todavía estamos trabajando en este plugin. Podrás conectarlo aquí en cuanto esté listo.|Wir arbeiten noch an diesem Plugin. Sobald es fertig ist, kannst du es hier verbinden.|Nous travaillons encore sur ce plugin. Vous pourrez le connecter ici dès qu’il sera prêt.
 yourWorkspace|Ваш робочий простір|Tu espacio de trabajo|Dein Arbeitsbereich|Votre espace de travail
 library|Бібліотека|Biblioteca|Bibliothek|Bibliothèque
 plugins|Плагіни|Plugins|Plugins|Plugins
@@ -176,6 +289,39 @@ editImageDraft|Відредагуй це зображення: |Edita esta image
 variationDraft|Створи варіацію цього зображення|Crea una variación de esta imagen|Erstelle eine Variante dieses Bildes|Crée une variante de cette image
 animateDraft|Перетвори це зображення на коротке відео|Convierte esta imagen en un vídeo corto|Mach aus diesem Bild ein kurzes Video|Transforme cette image en courte vidéo
 copyFailed|Не вдалося скопіювати.|No se pudo copiar.|Kopieren fehlgeschlagen.|Échec de la copie.
+skillsSubtitle|Готові вміння з усього світу. Genyxo сам відкриває потрібну навичку|Conocimientos listos de todo el mundo. Genyxo abre por sí mismo la habilidad adecuada|Fertiges Know-how aus aller Welt. Genyxo öffnet die passende Fähigkeit selbst|Des savoir-faire prêts à l’emploi du monde entier. Genyxo ouvre lui-même la bonne compétence
+skillTrending|У тренді|Tendencias|Im Trend|Tendances
+skillOfficial|Офіційні|Oficiales|Offiziell|Officielles
+skillYours|Мої|Mías|Meine|Les miennes
+skillInstalls|встановлень|instalaciones|Installationen|installations
+skillAdded|Додано|Añadida|Hinzugefügt|Ajoutée
+skillsFailed|Навички не завантажилися|No se pudieron cargar las habilidades|Fähigkeiten wurden nicht geladen|Les compétences n’ont pas pu être chargées
+skillsOffTitle|Каталог навичок ще не підключено|El catálogo de habilidades aún no está conectado|Der Fähigkeitenkatalog ist noch nicht verbunden|Le catalogue de compétences n’est pas encore connecté
+skillsOffText|Навичку можна додати з GitHub або створити власну.|Puedes añadir una habilidad desde GitHub o crear la tuya.|Du kannst eine Fähigkeit von GitHub hinzufügen oder eine eigene erstellen.|Vous pouvez ajouter une compétence depuis GitHub ou créer la vôtre.
+skillsSearchHint|Спробуйте інше слово або додайте навичку з GitHub.|Prueba con otra palabra o añade una habilidad desde GitHub.|Versuche ein anderes Wort oder füge eine Fähigkeit von GitHub hinzu.|Essayez un autre mot ou ajoutez une compétence depuis GitHub.
+skillUseInChats|Використовувати в чатах|Usar en los chats|In Chats verwenden|Utiliser dans les chats
+skillUpdated|оновлено|actualizada|aktualisiert|mise à jour
+skillReady|додано, Genyxo застосує її, коли буде доречно|añadida, Genyxo la usará cuando encaje|hinzugefügt, Genyxo nutzt sie, wenn sie passt|ajoutée, Genyxo l’utilisera quand elle convient
+skillDraft|Використай навичку «{name}»: |Usa la habilidad «{name}»: |Nutze die Fähigkeit „{name}“: |Utilise la compétence « {name} » : 
+skillPartial|Працює частково: Genyxo дотримується інструкцій, але не запускає скрипти.|Funciona en parte: Genyxo sigue sus instrucciones, pero no ejecuta sus scripts.|Funktioniert teilweise: Genyxo folgt den Anweisungen, führt aber keine Skripte aus.|Fonctionne en partie : Genyxo suit les instructions mais n’exécute pas les scripts.
+skillUpdateReady|Автор змінив цю навичку. Прочитайте новий текст нижче, перш ніж оновлювати.|El autor cambió esta habilidad. Lee el texto nuevo antes de actualizar.|Der Autor hat diese Fähigkeit geändert. Lies den neuen Text, bevor du aktualisierst.|L’auteur a modifié cette compétence. Lisez le nouveau texte avant de mettre à jour.
+skillFiles|Інші файли|Otros archivos|Weitere Dateien|Autres fichiers
+skillRemoved|видалено|eliminada|entfernt|supprimée
+skillRemove|Видалити|Eliminar|Entfernen|Supprimer
+skillUpdate|Оновити|Actualizar|Aktualisieren|Mettre à jour
+skillTry|Спробувати в чаті|Probar en el chat|Im Chat ausprobieren|Essayer dans le chat
+skillAddAnyway|Я довіряю, додати|Confío, añadir|Ich vertraue ihr, hinzufügen|Je lui fais confiance, ajouter
+skillSafe|Перевірки безпеки пройдено|Superó las comprobaciones de seguridad|Sicherheitsprüfungen bestanden|Contrôles de sécurité réussis
+skillCaution|Перевірки безпеки мають зауваження. Прочитайте текст, перш ніж додавати.|Las comprobaciones de seguridad tienen observaciones. Lee el texto antes de añadirla.|Die Sicherheitsprüfungen haben Anmerkungen. Lies den Text, bevor du sie hinzufügst.|Les contrôles de sécurité ont émis des remarques. Lisez le texte avant de l’ajouter.
+skillDanger|Перевірки безпеки визнали цю навичку небезпечною, тому додати її не можна.|Las comprobaciones de seguridad consideran peligrosa esta habilidad, así que no se puede añadir.|Die Sicherheitsprüfungen stufen diese Fähigkeit als gefährlich ein. Sie kann nicht hinzugefügt werden.|Les contrôles de sécurité jugent cette compétence dangereuse : elle ne peut pas être ajoutée.
+skillUnchecked|Цю навичку ще ніхто не перевіряв. Додавайте, лише якщо довіряєте автору.|Nadie ha comprobado aún esta habilidad. Añádela solo si confías en el autor.|Diese Fähigkeit wurde noch nicht geprüft. Füge sie nur hinzu, wenn du dem Autor vertraust.|Cette compétence n’a pas encore été contrôlée. Ajoutez-la seulement si vous faites confiance à l’auteur.
+skillChoose|Виберіть навичку|Elige una habilidad|Fähigkeit auswählen|Choisissez une compétence
+skillFromGithub|Додати з GitHub|Añadir desde GitHub|Von GitHub hinzufügen|Ajouter depuis GitHub
+skillLink|Посилання на публічний репозиторій або теку навички|Enlace a un repositorio público o a la carpeta de la habilidad|Link zu einem öffentlichen Repository oder Fähigkeitenordner|Lien vers un dépôt public ou un dossier de compétence
+skillFind|Знайти|Buscar|Suchen|Rechercher
+skillFromCatalog|З каталогу|Del catálogo|Aus dem Katalog|Du catalogue
+skillOwn|Створені вами|Creadas por ti|Von dir erstellt|Créées par vous
+skillByGenyxo|Від Genyxo|De Genyxo|Von Genyxo|Par Genyxo
 `;
 
 const languages = ["uk", "es", "de", "fr"] as const;

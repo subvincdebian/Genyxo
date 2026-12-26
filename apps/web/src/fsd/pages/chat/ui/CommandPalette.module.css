@@ -111,9 +111,6 @@
     transform: scale(0.9);
   }
 }
-.esc {
-  opacity: 0.8;
-}
 
 .list {
   flex: 1 1 auto;
@@ -210,23 +207,15 @@
   color: var(--pal-muted);
   text-align: center;
 }
-.loading {
-  display: grid;
-  gap: 8px;
-  padding: 8px 10px;
-}
-.loading i {
-  height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(90deg, var(--pal-line), color-mix(in srgb, var(--pal-text) 14%, transparent), var(--pal-line));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
+.tabs { display: flex; flex: 0 0 auto; gap: 2px; padding: 8px 10px 4px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; color: var(--pal-muted); background: transparent; font: 520 13px/1 var(--gx-font, inherit); cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--pal-text); background: color-mix(in srgb, var(--pal-text) 11%, transparent); }
+.clear { display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; color: var(--pal-muted); background: transparent; cursor: pointer; }
+.meta { flex: none; max-width: 38%; overflow: hidden; color: var(--pal-muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.enter { display: none; flex: none; color: var(--pal-muted); font-size: 13px; }
+.row[data-active] .enter { display: block; }
+@media (hover: hover) and (pointer: fine) { .tabs button:hover, .clear:hover { color: var(--pal-text); } }
 
 .footer {
   display: flex;
@@ -354,16 +343,6 @@
   display: grid;
   gap: 6px;
 }
-.shimmer i {
-  height: 10px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--pal-line), color-mix(in srgb, var(--pal-text) 14%, transparent), var(--pal-line));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-.shimmer i:last-child {
-  width: 60%;
-}
 
 @media (max-width: 640px) {
   .palette {
@@ -376,9 +355,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .palette,
-  .scope,
-  .loading i,
-  .shimmer i {
+  .scope {
     animation: none;
   }
 }

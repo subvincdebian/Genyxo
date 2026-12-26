@@ -1,3 +1,4 @@
+import { largeColumn } from "../database/column-types";
 import { randomUUID } from "crypto";
 import {
   BeforeInsert,
@@ -12,7 +13,7 @@ import {
   Index,
 } from "typeorm";
 import { User } from "../users/user.entity";
-import { Message } from "./message.entity";
+import type { Message } from "./message.entity";
 
 @Entity("conversation")
 @Index(["userId", "updatedAt"])
@@ -32,13 +33,13 @@ export class Conversation {
   @Column({ default: "New Chat" })
   title!: string;
 
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   pinnedAt!: Date | null;
 
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   archivedAt!: Date | null;
 
-  @Column({ type: "datetime", default: () => "CURRENT_TIMESTAMP" })
+  @Column({ type: Date, default: () => "CURRENT_TIMESTAMP" })
   lastActivityAt!: Date;
 
   @Column({ type: "varchar", length: 16, default: "fallback" })
@@ -53,13 +54,13 @@ export class Conversation {
   @Column({ default: 0 })
   titleAttempts!: number;
 
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   titleLeaseUntil!: Date | null;
 
   @Column({ type: "int", nullable: true })
   presetId!: number | null;
 
-  @Column({ type: "mediumtext", nullable: true })
+  @Column({ type: largeColumn("mediumtext"), nullable: true })
   contextSummary!: string | null;
 
   @Column({ type: "int", default: 0 })
@@ -77,7 +78,7 @@ export class Conversation {
   @JoinColumn({ name: "userId" })
   user!: User;
 
-  @OneToMany(() => Message, (message) => message.conversation)
+  @OneToMany<Message>("Message", (message) => message.conversation)
   messages!: Message[];
 
   @CreateDateColumn()

@@ -83,12 +83,16 @@ export function ModelMenu({
   selected,
   onSelect,
   onClose,
+  models = CHAT_MODELS,
+  videoUnavailable,
   preview = false,
 }: {
   open: boolean;
   selected: string;
   onSelect: (id: string) => void;
   onClose: () => void;
+  models?: readonly ChatModelOption[];
+  videoUnavailable?: string;
   preview?: boolean;
 }) {
   const { lang } = useLanguage();
@@ -163,7 +167,7 @@ export function ModelMenu({
   }
   const q = query.trim().toLowerCase();
   const groups = new Map<string, ChatModelOption[]>();
-  for (const m of CHAT_MODELS) {
+  for (const m of models) {
     if (
       m.mode !== mode ||
       ![m.label, m.provider, m.id].join(" ").toLowerCase().includes(q)
@@ -241,7 +245,7 @@ export function ModelMenu({
         />
       </label>
       <div className={styles.list} key={mode + q + open}>
-        {!groups.size && <p>{text[5]}</p>}
+        {!groups.size && <p>{mode === "video" && videoUnavailable ? videoUnavailable : text[5]}</p>}
         {Array.from(groups, ([provider, items]) => {
           const key = mode + ":" + provider;
           const expanded = !!q || !collapsed[key];

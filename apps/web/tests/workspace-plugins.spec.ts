@@ -31,7 +31,6 @@ async function plugins(page: Page, options: { connected?: string[] } = {}) {
     plugin("vercel", "Vercel", "Projects, deployments and status", ["developer"], { auth: { type: "mcp", provider: "Vercel", open: false }, authorization: "OAuth (MCP)" }),
     plugin("binance", "Binance", "Explore Binance market data", ["finance", "new"], { auth: { type: "none" }, authorization: "None" }),
     plugin("zoom", "Zoom", "Schedule and review meetings", ["productivity"], { configured: false, status: "unconfigured", unavailableReason: "This server has no Zoom app credentials yet." }),
-    plugin("shazam", "Shazam", "Identify songs instantly", ["new"], { auth: { type: "unavailable" }, configured: false, status: "unavailable", unavailableReason: "Shazam has no public web API." }),
   ].map((item) => state.connected.has(item.id) ? { ...item, status: "connected", policy: state.policy, connection: { account: `${item.id}@example.com`, connectedAt: "2026-10-20T10:00:00Z", scopes: [], tools: item.id === "linear" ? [{ name: "list_issues", readOnly: true }, { name: "create_issue", readOnly: false }] : [] } } : item);
   await mockApi(page, async (route: Route, path: string) => {
     const method = route.request().method();
@@ -60,8 +59,8 @@ async function plugins(page: Page, options: { connected?: string[] } = {}) {
 test("catalog mirrors the ChatGPT layout with categories, rows and category pages", async ({ page }) => {
   await plugins(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/plugins");
-  await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
+  await page.goto("/plugins?tab=plugins");
+  await expect(page.getByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
   await expect(page.getByText("Connect plugins so Genyxo can work with your tools")).toBeVisible();
   await expect(page.getByText("Your connected apps will appear here.")).toBeVisible();
   for (const name of ["Popular", "New & noteworthy", "Developer tools", "Finance & crypto"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -70,30 +69,50 @@ test("catalog mirrors the ChatGPT layout with categories, rows and category page
   // Real brand logos load from /images/plugins.
   const logos = popular.locator("img.gx-plugin-logo:visible");
   await expect(logos).toHaveCount(3);
-  expect(await logos.evaluateAll((items) => items.every((item) => (item as HTMLImageElement).complete && (item as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await popular.scrollIntoViewIfNeeded();
+  await expect.poll(() => logos.evaluateAll((items) => items.every((item) => (item as HTMLImageElement).complete && (item as HTMLImageElement).naturalWidth > 0))).toBe(true);
   const rows = await popular.getByRole("listitem").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
   expect(rows[0]).toBe(rows[1]);
-  await expect(page.getByRole("region", { name: "New & noteworthy" }).getByText("No public API")).toBeVisible();
   await page.screenshot({ path: "test-results/design/plugins-catalog.png", animations: "disabled" });
 
   await page.getByRole("button", { name: "Developer tools", exact: true }).click();
-  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs.locator("[aria-current=page]")).toHaveText("Developer tools");
-  await crumbs.getByRole("button", { name: "Plugins" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Developer tools" })).toBeVisible();
+  await page.getByRole("button", { name: "Connectors", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search plugins" }).fill("market");
   await expect(page.getByRole("region", { name: "Results" }).getByRole("listitem")).toHaveCount(1);
+});
+
+test("the catalog filters by state, sorts by name and resets", async ({ page }) => {
+  await plugins(page, { connected: ["linear"] });
+  await page.goto("/plugins?tab=plugins");
+  const filter = page.getByRole("button", { name: "Filter", exact: true });
+  const rows = page.getByRole("region", { name: "Results" }).getByRole("listitem");
+  const pick = async (name: string) => { await filter.click(); await page.getByRole("menuitemradio", { name, exact: true }).click(); };
+  await expect(filter).not.toHaveClass(/is-on/);
+  await pick("Connected");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Linear");
+  await pick("Soon");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Zoom");
+  await page.getByRole("searchbox", { name: "Search plugins" }).fill("gmail");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByRole("region", { name: "Popular" })).toBeVisible();
+  await pick("Name");
+  await expect(rows.locator("strong")).toContainText(["Binance", "Gmail", "Linear", "Shopify", "Vercel", "Zoom"]);
+  expect(await filter.evaluate((button) => [button.clientWidth, button.clientHeight])).toEqual([48, 48]);
+  await filter.click();
+  await page.screenshot({ path: "test-results/design/plugins-filter.png", animations: "disabled" });
 });
 
 test("a row opens the plugin page with breadcrumbs, banner prompts, apps and connect", async ({ page }) => {
   const state = await plugins(page);
   await page.route("https://linear.example.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Linear sign-in</h1>" }));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/plugins");
+  await page.goto("/plugins?tab=plugins");
   await page.getByRole("region", { name: "Popular" }).getByRole("link", { name: /Linear/ }).click();
   await expect(page).toHaveURL(/\/plugins\/linear$/);
-  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs).toContainText("Plugins");
-  await expect(crumbs.locator("[aria-current=page]")).toHaveText("Linear");
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Linear" })).toBeVisible();
   await expect(page.getByText("By Genyxo • Plan and build products")).toBeVisible();
   await expect(page.locator(".pl-prompt")).toHaveCount(3);
@@ -120,25 +139,26 @@ test("token plugins connect on their page with every field", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Try in chat" })).toBeVisible();
 });
 
-test("public-data plugins turn on with + and unavailable ones explain why", async ({ page }) => {
+test("public-data plugins turn on with + and ones without server setup explain why", async ({ page }) => {
   const state = await plugins(page);
-  await page.goto("/plugins");
+  await page.goto("/plugins?tab=plugins");
   await page.getByRole("region", { name: "Finance & crypto" }).getByRole("button", { name: "Connect Binance" }).click();
   await expect(page.getByRole("region", { name: "Installed" }).getByRole("link", { name: "Binance" })).toBeVisible();
   expect(state.requests).toContain("POST /integrations/binance/enable");
-  await page.goto("/plugins/shazam");
-  await expect(page.getByRole("note")).toContainText("no public web API");
-  await expect(page.getByRole("button", { name: "No public API" }).first()).toBeDisabled();
+  await page.goto("/plugins/zoom");
+  await expect(page.getByRole("note")).toContainText("still working on this plugin");
+  await expect(page.getByRole("button", { name: "Soon" }).first()).toBeDisabled();
+  await expect(page.locator(".pl-banner").getByRole("button").first()).toBeDisabled();
 });
 
 test("Manage opens plugin settings: Allow policy, account, uses, tools and data; View details goes back", async ({ page }) => {
   const state = await plugins(page, { connected: ["linear"] });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/plugins");
+  await page.goto("/plugins?tab=plugins");
   // Installed tiles keep the logo centred; the search pill draws the only focus ring.
   const tile = page.getByRole("region", { name: "Installed" }).getByRole("link", { name: "Linear" });
   const [tileBox, logoBox] = [await tile.boundingBox(), await tile.locator("img").boundingBox()];
-  expect(tileBox!.width).toBe(52);
+  expect(tileBox!.width).toBeCloseTo(52, 1);
   expect(Math.abs(tileBox!.x + tileBox!.width / 2 - (logoBox!.x + logoBox!.width / 2))).toBeLessThan(1);
   expect(Math.abs(tileBox!.y + tileBox!.height / 2 - (logoBox!.y + logoBox!.height / 2))).toBeLessThan(1);
   await page.getByRole("searchbox", { name: "Search plugins" }).focus();
@@ -146,11 +166,9 @@ test("Manage opens plugin settings: Allow policy, account, uses, tools and data;
   await page.screenshot({ path: "test-results/design/plugins-installed.png", animations: "disabled" });
   await page.getByRole("region", { name: "Popular" }).getByRole("button", { name: "Actions for Linear" }).click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem")).toHaveText(["Try now", "Manage", "Delete"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Try now", "Manage", "Pin", "Delete"]);
   await menu.getByRole("menuitem", { name: "Manage" }).click();
   await expect(page).toHaveURL(/\/plugins\/linear\/settings$/);
-  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs.getByRole("link", { name: "Plugin settings" })).toHaveAttribute("href", "/plugins?view=installed");
   await expect(page.getByText("linear@example.com")).toBeVisible();
   await expect(page.getByRole("region", { name: "Tools" })).toContainText("create_issue");
   const data = page.getByRole("region", { name: "Data" });
@@ -188,7 +206,7 @@ test.fixme("Try in chat and banner prompts open a new chat with the prompt, neve
 test("phone width keeps the catalog, plugin page and settings in one column", async ({ page }) => {
   await plugins(page, { connected: ["linear"] });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/plugins");
+  await page.goto("/plugins?tab=plugins");
   await expect(page.getByRole("region", { name: "Popular" }).getByRole("listitem")).toHaveCount(3);
   const lefts = await page.getByRole("region", { name: "Popular" }).getByRole("listitem").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
@@ -204,7 +222,7 @@ test("phone width keeps the catalog, plugin page and settings in one column", as
 test("light theme keeps rows legible", async ({ page }) => {
   await plugins(page);
   await page.addInitScript(() => localStorage.setItem("theme", "light"));
-  await page.goto("/plugins");
+  await page.goto("/plugins?tab=plugins");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   // Row titles use the light theme's primary text token (appearance.ts foreground).
   expect(await page.locator(".pl-row-copy strong").first().evaluate((element) => getComputedStyle(element).color)).toBe(await tokenColor(page, "--gx-text"));

@@ -271,6 +271,8 @@ export interface ScheduledTaskInput {
   userId: number;
   scheduleId: string;
   triggeredAt?: string;
+  /** Omitted for automatic and legacy workflows. */
+  triggerMode?: "manual";
 }
 
 export interface ScheduledTaskOutput {

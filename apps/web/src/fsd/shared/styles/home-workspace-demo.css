@@ -78,7 +78,7 @@
 .gxd-row:hover { background: var(--d-hover); color: var(--d-text); }
 .gxd-row.is-active { background: var(--d-active); color: var(--d-text); }
 .gxd-row-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gxd-row.is-busy .gxd-row-title { background: linear-gradient(90deg, var(--d-text-2) 0 35%, #fff 50%, var(--d-text-2) 65% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: var(--d-text-2); -webkit-text-fill-color: transparent; animation: gxd-shimmer 1.6s linear infinite; }
+.gxd-row.is-busy .gxd-row-title { color: var(--d-mint); }
 .gxd-row-more { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--d-muted); opacity: 0; transform: translateX(4px); transition: opacity 140ms, transform 180ms var(--d-ease); }
 .gxd-row:hover .gxd-row-more { opacity: 1; transform: none; }
 .gxd-spinner { width: 14px; height: 14px; margin-right: 5px; flex: none; border-radius: 50%; border: 1.6px solid rgba(94, 224, 196, .22); border-top-color: var(--d-accent); animation: gxd-spin 800ms linear infinite; }
@@ -247,7 +247,7 @@
 @keyframes gxd-fade-up { from { opacity: 0; transform: translateY(8px); } }
 @keyframes gxd-drop { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes gxd-line-in { from { opacity: 0; transform: translateX(-6px); } }
-@keyframes gxd-row-in { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes gxd-row-in { from { transform: translateX(-10px); } }
 @keyframes gxd-bubble { from { opacity: 0; transform: translateY(14px) scale(.96); transform-origin: 100% 100%; } }
 @keyframes gxd-chip-in { from { opacity: 0; transform: translateY(8px) scale(.94); } }
 @keyframes gxd-logo-in { from { opacity: 0; transform: scale(.4) rotate(-40deg); } }

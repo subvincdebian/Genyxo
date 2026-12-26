@@ -3,16 +3,22 @@
 import { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { ChatMessageItem } from "@/features/conversation/model/conversation-store";
+import { WorkspaceIcon } from "@/shared/ui/workspace";
+import styles from "./chat-state.module.css";
 import { StreamingMessageRenderer } from "./StreamingMessageRenderer";
 
 export interface VirtualizedMessageListProps {
   messages: ChatMessageItem[];
   className?: string;
+  olderLabel?: string;
+  onOlder?: () => Promise<void>;
 }
 
 export function VirtualizedMessageList({
   messages,
   className,
+  olderLabel,
+  onOlder,
 }: VirtualizedMessageListProps) {
   const parentRef = useRef<HTMLDivElement | null>(null);
 
@@ -24,19 +30,43 @@ export function VirtualizedMessageList({
     overscan: 6,
   });
 
+  const opened = useRef(false);
+  const older = olderLabel && onOlder ? <div className={styles.older}><button type="button" className={styles.button} onClick={() => {
+    const element = parentRef.current;
+    const from = element ? element.scrollHeight - element.scrollTop : 0;
+    void onOlder().then(() => requestAnimationFrame(() => { if (element) element.scrollTop = element.scrollHeight - from; }));
+  }}>{olderLabel}</button></div> : null;
+
   useEffect(() => {
     if (messages.length === 0) return;
     const el = parentRef.current;
     if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 220;
-    if (nearBottom) {
-      if (messages.length > 50) {
-        virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
-      } else {
-        el.scrollTop = el.scrollHeight;
-      }
-    }
-  }, [messages, virtualizer]);
+    const nearBottom = !opened.current || el.scrollHeight - el.scrollTop - el.clientHeight < 220;
+    if (!nearBottom) return;
+    let frame = 0;
+    let left = opened.current ? 1 : 12;
+    const pin = () => {
+      el.scrollTop = el.scrollHeight;
+      left -= 1;
+      if (left > 0) frame = requestAnimationFrame(pin);
+      else opened.current = true;
+    };
+    const release = () => {
+      cancelAnimationFrame(frame);
+    };
+    const leave = () => {
+      opened.current = true;
+      release();
+    };
+    pin();
+    el.addEventListener("wheel", leave, { passive: true, once: true });
+    el.addEventListener("touchstart", leave, { passive: true, once: true });
+    return () => {
+      release();
+      el.removeEventListener("wheel", leave);
+      el.removeEventListener("touchstart", leave);
+    };
+  }, [messages]);
 
   const renderMessageCard = (message: ChatMessageItem) => {
     const isUser = message.role === "user";
@@ -62,6 +92,7 @@ export function VirtualizedMessageList({
               }
         }
       >
+        {message.files?.length ? <div className={styles.files}>{message.files.map((name, index) => <span className={styles.file} key={index}><WorkspaceIcon name="file" size={16} /><span>{name}</span></span>)}</div> : null}
         {isUser ? (
           <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: "15px", lineHeight: 1.55 }}>
             {message.content}
@@ -103,10 +134,11 @@ export function VirtualizedMessageList({
         aria-label="Conversation messages"
         className={
           className ??
-          "gx:flex-1 gx:overflow-y-auto gx:px-4 gx:py-6 gx:scroll-smooth"
+          "gx:flex-1 gx:overflow-y-auto gx:px-4 gx:py-6"
         }
       >
         <div className="gx:mx-auto gx:flex gx:w-full gx:max-w-3xl gx:flex-col gx:gap-5">
+          {older}
           {messages.map((message) => (
             <div key={message.id} className="gx:w-full">
               {renderMessageCard(message)}
@@ -125,9 +157,10 @@ export function VirtualizedMessageList({
       aria-label="Conversation messages"
       className={
         className ??
-        "gx:flex-1 gx:overflow-y-auto gx:px-4 gx:py-6 gx:scroll-smooth"
+        "gx:flex-1 gx:overflow-y-auto gx:px-4 gx:py-6"
       }
     >
+      {older}
       <div
         className="gx:relative gx:mx-auto gx:w-full gx:max-w-3xl"
         style={{ height: `${virtualizer.getTotalSize()}px` }}

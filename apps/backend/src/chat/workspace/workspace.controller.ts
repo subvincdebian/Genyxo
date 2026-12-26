@@ -132,7 +132,8 @@ export class WorkspaceController {
     @Request() req: AuthRequest,
     @Param("id", ParseIntPipe) id: number,
   ) {
-    return this.workspace.serializeProject(
+    return this.workspace.projectWithState(
+      req.user.id,
       await this.workspace.requireProject(req.user.id, id),
     );
   }
@@ -160,12 +161,36 @@ export class WorkspaceController {
   }
   private async saveProject(userId: number, body: Input, id?: number) {
     await this.workspace.validateProjectInput(userId, body);
-    const saved = await this.chat.saveProject(userId, body, id);
+    const library = body.libraryIds?.length
+      ? await this.workspace.projectLibraryFiles(userId, body.libraryIds)
+      : [];
+    const stored = [
+      "name",
+      "instructions",
+      "files",
+      "removeFileIds",
+      "removedFileIds",
+      "pinned",
+      "icon",
+      "color",
+      "presetId",
+    ].some((key) => body[key] !== undefined);
+    const saved =
+      id && !stored && !library.length
+        ? await this.workspace.requireProject(userId, id)
+        : await this.chat.saveProject(
+            userId,
+            library.length
+              ? { ...body, files: [...(body.files || []), ...library] }
+              : body,
+            id,
+          );
+    await this.workspace.saveProjectState(userId, saved.id, body);
     if (body.presetId !== undefined)
       await this.workspace.patchProjectMetadata(userId, saved.id, {
         presetId: body.presetId,
       });
-    return this.workspace.serializeProject(saved);
+    return this.workspace.projectWithState(userId, saved);
   }
   @Delete("projects/:id") deleteProject(
     @Request() req: AuthRequest,
@@ -197,6 +222,15 @@ export class WorkspaceController {
     @Param("id", ParseIntPipe) id: number,
   ) {
     return this.workspace.deleteRecord(req.user.id, "memory", id);
+  }
+  @Get("pins") pins(@Request() req: AuthRequest) {
+    return this.workspace.listPins(req.user.id);
+  }
+  @Patch("pins") updatePin(
+    @Request() req: AuthRequest,
+    @Body(ObjectBodyPipe) body: Input,
+  ) {
+    return this.workspace.savePin(req.user.id, body);
   }
   @Get("preferences") preferences(@Request() req: AuthRequest) {
     return this.workspace.getPreferences(req.user.id);

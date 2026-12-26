@@ -6,12 +6,8 @@
 /* Installed strip: tooltip wrappers must not change tile geometry. */
 .pl-strip .ws-tooltip-owner { display: flex; flex: none; }
 .pl-page a.pl-tile-lg { width: 52px; height: 52px; padding: 0; }
-.pl-page a.pl-row-main:focus-visible, .pl-apps a:focus-visible, .pl-crumbs a:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: 1px; }
-
+.pl-page a.pl-row-main:focus-visible, .pl-apps a:focus-visible,
 .pl-detail, .pl-settings { max-width: 960px; }
-.pl-crumbs-top { margin: -10px 0 30px; }
-.pl-crumbs a { padding: 2px 6px; margin-left: -6px; border-radius: 8px; color: var(--gx-text-2); text-decoration: none; transition: background 140ms, color 140ms; }
-.pl-crumbs a:hover { color: var(--gx-text); background: var(--gx-hover); }
 .pl-detail-head, .pl-settings-head { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
 .pl-detail-title { flex: 1; min-width: 0; }
 .pl-detail-title h1 { margin: 0; color: var(--gx-text); font: 650 26px/1.2 var(--gx-display); letter-spacing: -.02em; }
@@ -44,6 +40,9 @@
 .pl-page .pl-prompt:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .18); background: rgba(8, 9, 14, .86); }
 .pl-prompt-mark { display: inline-flex; align-items: center; gap: 5px; margin-right: 2px; color: rgba(255, 255, 255, .55); vertical-align: -2px; }
 .pl-prompt-go { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 50%; transition: transform 220ms var(--gx-ease), background 160ms; }
+.pl-banner[data-soon] { filter: saturate(.35); }
+.pl-banner[data-soon] .pl-banner-glow { animation: none; }
+.pl-page .pl-prompt:disabled { opacity: 1; color: rgba(255, 255, 255, .72); pointer-events: none; }
 .pl-prompt:hover .pl-prompt-go { transform: translateX(3px); background: rgba(255, 255, 255, .12); }
 
 .pl-about { max-width: 780px; margin: 0 0 30px; color: var(--gx-text); font-size: 16px; line-height: 1.65; }

@@ -1,4 +1,13 @@
 {
+  "statusPage": {
+    "notFoundTitle": "Cette page n’existe pas",
+    "notFoundText": "L’adresse est peut-être erronée, ou la page a été déplacée.",
+    "errorTitle": "La page ne s’est pas chargée",
+    "errorText": "Le problème vient de nous. Réessayez, cela suffit souvent.",
+    "retry": "Réessayer",
+    "chat": "Ouvrir les chats",
+    "home": "Aller à l’accueil"
+  },
   "authPage": {
     "resetAgain": "Si ce compte existe, un nouveau lien est en route.",
     "oauthError": "Connexion impossible avec ce service. Essayez une autre méthode.",
@@ -754,7 +763,7 @@
     "project": "Projet",
     "project_unavailable": "Ce projet n’est plus disponible.",
     "name_required": "Saisissez un nom",
-    "max_files": "Un projet peut contenir jusqu’à 5 fichiers",
+    "max_files": "Un projet peut contenir jusqu’à 20 fichiers",
     "project_saved": "Projet enregistré",
     "memory_saved": "Mémoire enregistrée",
     "project_settings": "Paramètres du projet",
@@ -765,7 +774,7 @@
     "project_context_help": "Les chats du projet utilisent ses instructions, fichiers et souvenirs enregistrés.",
     "remove": "Retirer",
     "add_files": "Ajouter des fichiers partagés",
-    "file_limit": "PDF, DOCX ou texte · 5 fichiers max. · 4 Mo chacun",
+    "file_limit": "PDF, DOCX ou texte · 20 fichiers max. · 3 Mo chacun",
     "new_chat": "Nouveau chat",
     "saving": "Enregistrement…",
     "save": "Enregistrer",

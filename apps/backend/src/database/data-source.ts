@@ -1,3 +1,4 @@
+import { postgresMigrations } from "./postgres-migrations";
 import * as dotenv from "dotenv";
 import * as path from "path";
 import { DataSource, DataSourceOptions } from "typeorm";
@@ -15,6 +16,8 @@ function buildDataSourceOptions(): DataSourceOptions {
   ) {
     return {
       type: "postgres",
+      installExtensions: false,
+      uuidExtension: "pgcrypto",
       url: process.env.DATABASE_URL,
       host: process.env.PGHOST || "localhost",
       port: parseInt(process.env.PGPORT || "5432", 10),
@@ -26,7 +29,7 @@ function buildDataSourceOptions(): DataSourceOptions {
           ? { rejectUnauthorized: false }
           : undefined,
       entities: [path.join(__dirname, "../**/*.entity{.ts,.js}")],
-      migrations: [path.join(__dirname, "./migrations/*{.ts,.js}")],
+      migrations: postgresMigrations,
       migrationsTableName: "typeorm_migrations",
       synchronize: false,
       logging: !isProduction && process.env.DB_LOGGING === "true",

@@ -21,7 +21,7 @@ export function PoliciesLegalNavWrapper({
           {"Review"}
         </button>
         {"\n            "}
-        <a href="/policies/privacy-policy.html">
+        <a href="/policies/privacy-policy">
           <button
             disabled={!ready}
             className="tab-link"
@@ -31,7 +31,7 @@ export function PoliciesLegalNavWrapper({
           </button>
         </a>
         {"\n            "}
-        <a href="/policies/terms-of-service.html">
+        <a href="/policies/terms-of-service">
           <button
             disabled={!ready}
             className="tab-link"
@@ -47,7 +47,7 @@ export function PoliciesLegalNavWrapper({
           </button>
         </a>
         {"\n            "}
-        <a href="/policies/faq.html">
+        <a href="/policies/faq">
           <button
             disabled={!ready}
             className="tab-link"

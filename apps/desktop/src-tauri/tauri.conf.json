@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Genyxo Desktop",
+  "version": "0.2.0",
+  "identifier": "com.genyxo.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "pnpm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Genyxo Desktop",
+        "create": false,
+        "width": 1240,
+        "height": 800,
+        "minWidth": 480,
+        "minHeight": 360,
+        "visible": false,
+        "useHttpsScheme": false
+      }
+    ],
+    "security": {
+      "capabilities": ["desktop-main"],
+      "csp": "default-src 'self'; connect-src ipc:; img-src 'self' data:; media-src blob:; script-src 'self'; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: ws://127.0.0.1:1420; media-src blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'"
+    },
+    "withGlobalTauri": false
+  },
+  "bundle": {
+    "active": true,
+    "copyright": "Genyxo",
+    "targets": ["nsis", "dmg"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "uninstallerHeaderImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "installerHooks": "installer/hooks.nsh",
+        "languages": [
+          "English",
+          "Ukrainian",
+          "Russian",
+          "German",
+          "Spanish",
+          "French"
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVFOUZEN0E5OURDRjUxRjEKUldUeFVjK2RxZGVmN3Vpd0o4YU4vKzhKdjdRaEVLU2ZUc00xVFdCdWc4UmFSQmw4QXRKOXZ4d2sK",
+      "endpoints": ["https://genyxo.com/desktop/latest.json"],
+      "requireSignedVersion": true
+    }
+  }
+}

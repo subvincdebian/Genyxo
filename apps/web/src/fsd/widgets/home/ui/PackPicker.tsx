@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { bindGestures } from "@/shared/lib/sheet-gestures";
-import { CREDIT_PACKS, type CreditPack } from "@/shared/model/credit-packs";
+import { CREDIT_PACKS, type CreditPack } from "@/entities/credit-pack/model/packs";
 
 export function PackPicker({
   pack,

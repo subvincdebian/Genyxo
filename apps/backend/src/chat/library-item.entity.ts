@@ -1,3 +1,4 @@
+import { largeColumn } from "../database/column-types";
 import {
   Column,
   CreateDateColumn,
@@ -25,7 +26,7 @@ export class ChatLibraryItem {
   @Column({ type: "text", nullable: true })
   url!: string | null;
 
-  @Column({ type: "mediumtext", nullable: true })
+  @Column({ type: largeColumn("mediumtext"), nullable: true })
   content!: string | null;
 
   @Column({ type: "int", nullable: true })

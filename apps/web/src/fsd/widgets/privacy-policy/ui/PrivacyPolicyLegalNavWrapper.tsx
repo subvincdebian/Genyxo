@@ -13,7 +13,7 @@ export function PrivacyPolicyLegalNavWrapper({
       {"\n        "}
       <div className="legal-tabs-container">
         {"\n            "}
-        <a href="/policies/policies.html">
+        <a href="/policies/policies">
           <button
             disabled={!ready}
             className="tab-link"
@@ -31,7 +31,7 @@ export function PrivacyPolicyLegalNavWrapper({
           {"Privacy Policy"}
         </button>
         {"\n            "}
-        <a href="/policies/terms-of-service.html">
+        <a href="/policies/terms-of-service">
           <button
             disabled={!ready}
             className="tab-link"

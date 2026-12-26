@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import { mockApi } from "./fixtures";
 import { CHAT_MODELS } from "../src/fsd/shared/lib/model-catalog";
 
+import { CHAT_MODELS as accountModels } from "../src/fsd/entities/chat-model";
+
 for (const preview of [false, true]) {
   test(
     "model picker in " + (preview ? "preview" : "chat"),
@@ -24,7 +26,7 @@ for (const preview of [false, true]) {
       for (const mode of ["image", "video", "chat"]) {
         await panel.locator('[data-mode="' + mode + '"]').click();
         await expect(panel.locator("[data-id]")).toHaveCount(
-          CHAT_MODELS.filter((m) => m.mode === mode).length,
+          (preview ? CHAT_MODELS : accountModels).filter((m) => m.mode === mode).length,
         );
       }
       await panel.locator('[data-id="auto"]').click();

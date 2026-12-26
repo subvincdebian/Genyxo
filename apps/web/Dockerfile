@@ -1,10 +1,10 @@
 # ==========================================
 # Multi-Stage Production Dockerfile for Genyxo Frontend
 # Framework: Next.js (Standalone Mode) + React 19 + Tailwind v4 + pnpm + Turborepo
-# Runtime: Node.js 22 Alpine (Secured & Hardened)
+# Runtime: Node.js 24 Alpine (Secured & Hardened)
 # ==========================================
 
-FROM node:22.14-alpine AS pruner
+FROM node:24-alpine AS pruner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
@@ -13,7 +13,7 @@ RUN pnpm dlx turbo@2.5.4 prune genyxo-frontend --docker
 # ------------------------------------------
 # Stage 2: Dependencies and Application Builder
 # ------------------------------------------
-FROM node:22.14-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
@@ -37,7 +37,7 @@ RUN pnpm turbo run build --filter=genyxo-frontend...
 # ------------------------------------------
 # Stage 3: Minimal Production Runner
 # ------------------------------------------
-FROM node:22.14-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 RUN apk upgrade --no-cache && apk add --no-cache tini && \

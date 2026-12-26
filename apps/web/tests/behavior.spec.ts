@@ -378,7 +378,7 @@ test("notifications stay unread on failed mutation and accept safe realtime text
     return false;
   });
   await page.goto("/notifications.html");
-  await page.locator(".notif-card").click();
+  await page.locator(".notif-card", { hasText: "Welcome" }).click();
   await expect(page.locator(".notif-card")).toHaveClass(/unread/);
   await expect(page.locator("#notifList").getByRole("alert")).toContainText(
     "Failed",

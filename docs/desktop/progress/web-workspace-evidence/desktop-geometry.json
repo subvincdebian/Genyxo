@@ -1,0 +1,31 @@
+{
+  "engine": "Edge 159.0.4402.78",
+  "tuple": "x/y/width/height CSS pixels",
+  "english": {
+    ".sidebar": [0, 0, 280, 1021],
+    ".web-brand-row": [0, 0, 279, 60],
+    "main header": [280, 0, 1638, 64],
+    ".account": [0, 964, 279, 57],
+    ".web-orb": [1043, 385, 112, 112],
+    ".welcome h1": [709, 523, 780, 48],
+    ".composer": [709, 631, 780, 64]
+  },
+  "light": {
+    ".sidebar": [0, 0, 280, 768],
+    ".web-brand-row": [0, 0, 279, 60],
+    "main header": [280, 0, 1086, 64],
+    ".account": [0, 711, 279, 57],
+    ".web-orb": [767, 258, 112, 112],
+    ".welcome h1": [433, 396, 780, 48],
+    ".composer": [433, 496, 780, 64]
+  },
+  "mobile": {
+    ".sidebar": null,
+    ".web-brand-row": null,
+    "main header": [0, 0, 390, 64],
+    ".account": null,
+    ".web-orb": [139, 244, 112, 112],
+    ".welcome h1": [15, 382, 360, 30],
+    ".composer": [15, 485, 360, 64]
+  }
+}

@@ -52,7 +52,7 @@ export class Transaction {
   paymentId?: string | null;
 
   /** When reconciliation last asked NOWPayments about this order. */
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   checkedAt?: Date | null;
 
   /** NOWPayments invoice page, so an unpaid order can be resumed. */

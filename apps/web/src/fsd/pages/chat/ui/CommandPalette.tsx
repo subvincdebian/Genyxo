@@ -7,19 +7,28 @@ import { WorkspaceIcon, lockWorkspaceScroll } from "@/shared/ui/workspace";
 import { Keys } from "@/shared/ui/Keys";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
+import { useLanguage } from "@/shared/i18n";
+import { Bone, bones, SkeletonShell } from "@/shared/ui/Skeleton";
+import { paletteText, type PaletteText } from "../model/palette-copy";
 import { COMMANDS, SETTING_PAGES, matchScore, modelIcon, type CommandId } from "../model/commands";
 import styles from "./CommandPalette.module.css";
 
 type Result = WorkspaceConversation & { snippet?: string; messageId?: number };
 type RecallHit = { n: number; messageId: number; conversationId: number; title: string; sender: "user" | "bot"; createdAt: string; snippet: string };
 type Ask = { question: string; status: "loading" | "done" | "error"; answer?: string; hits?: RecallHit[]; error?: string };
-type Scope = "models" | "skills" | "projects" | "settings";
+type Scope = "models" | "skills" | "settings";
+const TABS = ["all", "chats", "projects", "library", "scheduled", "plugins", "actions"] as const;
+type Tab = (typeof TABS)[number];
+type FileHit = { id: number; name: string; type: "image" | "video" | "document"; updatedAt?: string; createdAt?: string };
+type Task = { id: number; title: string; summary: string };
+type Connector = { id: string; name: string; description: string; status: string };
 type Row = {
   key: string;
   group: string;
   title: ReactNode;
   label: string;
   hint?: ReactNode;
+  meta?: string;
   icon?: string;
   image?: string;
   binding?: string;
@@ -28,12 +37,7 @@ type Row = {
   run: () => void;
 };
 
-const SCOPES: Record<Scope, { title: string; placeholder: string; icon: string }> = {
-  models: { title: "Models", placeholder: "Find a model…", icon: "cube" },
-  skills: { title: "Skills", placeholder: "Find a skill…", icon: "sparkles" },
-  projects: { title: "Projects", placeholder: "Find a project…", icon: "folder" },
-  settings: { title: "Settings", placeholder: "Find a setting…", icon: "settings" },
-};
+const SCOPE_ICONS: Record<Scope, string> = { models: "cube", skills: "sparkles", settings: "settings" };
 
 async function askChats(question: string, signal: AbortSignal) {
   const token = localStorage.getItem("authToken");
@@ -48,7 +52,7 @@ async function askChats(question: string, signal: AbortSignal) {
   return data as { answer: string; hits: RecallHit[] };
 }
 
-const when = (iso: string) => new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+const when = (iso: string, lang: string) => new Date(iso).toLocaleDateString(lang, { month: "short", day: "numeric", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 
 function Match({ text, query }: { text: string; query: string }) {
   const term = query.trim().toLocaleLowerCase();
@@ -67,24 +71,24 @@ function Match({ text, query }: { text: string; query: string }) {
 }
 
 /** The answer from past chats, with [n] marks that open the message they cite. */
-function AskAnswer({ ask, onOpen, onRetry }: { ask: Ask; onOpen: (hit: RecallHit) => void; onRetry: () => void }) {
+function AskAnswer({ ask, copy, lang, onOpen, onRetry }: { ask: Ask; copy: PaletteText; lang: string; onOpen: (hit: RecallHit) => void; onRetry: () => void }) {
   if (ask.status === "loading")
-    return <div className={styles.ask} aria-live="polite"><div className={styles.askHead}><WorkspaceIcon name="sparkles" size={15} /><span>Looking through your chats…</span></div><div className={styles.shimmer} aria-hidden="true"><i /><i /><i /></div></div>;
+    return <div className={styles.ask} aria-live="polite"><div className={styles.askHead}><WorkspaceIcon name="sparkles" size={15} /><span>{copy("asking")}</span></div><div className={styles.shimmer} aria-hidden="true"><Bone height={11} /><Bone width="92%" height={11} /><Bone width="60%" height={11} /></div></div>;
   if (ask.status === "error")
-    return <div className={styles.ask} role="alert"><div className={styles.askHead}><WorkspaceIcon name="sparkles" size={15} /><span>{ask.error}</span></div><button type="button" className={styles.askRetry} onClick={onRetry}>Try again</button></div>;
+    return <div className={styles.ask} role="alert"><div className={styles.askHead}><WorkspaceIcon name="sparkles" size={15} /><span>{ask.error}</span></div><button type="button" className={styles.askRetry} onClick={onRetry}>{copy("retry")}</button></div>;
   const hits = ask.hits || [];
   const byNumber = new Map(hits.map((hit) => [hit.n, hit]));
   const cited = hits.filter((hit) => (ask.answer || "").includes(`[${hit.n}]`));
   const shown = (cited.length ? cited : hits).slice(0, 4);
   return <div className={styles.ask} aria-live="polite">
-    <div className={styles.askHead}><WorkspaceIcon name="sparkles" size={15} /><span>From your chats</span></div>
+    <div className={styles.askHead}><WorkspaceIcon name="sparkles" size={15} /><span>{copy("answered")}</span></div>
     <p className={styles.askAnswer}>{(ask.answer || "").split(/(\[\d+\])/g).map((part, index) => {
       const hit = /^\[(\d+)\]$/.test(part) ? byNumber.get(Number(part.slice(1, -1))) : undefined;
-      return hit ? <button key={index} type="button" className={styles.cite} title={`${hit.title} · ${when(hit.createdAt)}`} onClick={() => onOpen(hit)}>{hit.n}</button> : <span key={index}>{part}</span>;
+      return hit ? <button key={index} type="button" className={styles.cite} title={`${hit.title} · ${when(hit.createdAt, lang)}`} onClick={() => onOpen(hit)}>{hit.n}</button> : <span key={index}>{part}</span>;
     })}</p>
     {shown.length > 0 && <ul className={styles.hits}>{shown.map((hit) => <li key={hit.messageId}><button type="button" onClick={() => onOpen(hit)}>
       <span className={styles.hitN}>{hit.n}</span>
-      <span className={styles.hitCopy}><strong>{hit.title}</strong><small>{when(hit.createdAt)} · {hit.sender === "user" ? "You" : "Assistant"}</small><span>{hit.snippet}</span></span>
+      <span className={styles.hitCopy}><strong>{hit.title}</strong><small>{when(hit.createdAt, lang)} · {copy(hit.sender === "user" ? "you" : "assistant")}</small><span>{hit.snippet}</span></span>
     </button></li>)}</ul>}
   </div>;
 }
@@ -99,7 +103,13 @@ const askAbort: { current: AbortController | null } = { current: null };
  * model" and the like narrow the list to one kind; ">" shows only actions.
  */
 export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: () => void; onCommand: (id: CommandId) => void; initialScope?: Scope }) {
-  const { conversations, projects, request, selectChat, selectedChatId, openProject } = useWorkspace();
+  const { conversations, projects, request, selectChat, selectedChatId } = useWorkspace();
+  const { lang } = useLanguage();
+  const copy = useMemo(() => paletteText(lang), [lang]);
+  const [tab, setTab] = useState<Tab>("all");
+  const [files, setFiles] = useState<{ query: string; items: FileHit[]; failed?: boolean } | null>(null);
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [connectors, setConnectors] = useState<Connector[] | null>(null);
   const { settings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -133,11 +143,13 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
   useEffect(() => () => askAbort.current?.abort(), []);
 
   const text = query.trim();
-  const commandsOnly = text.startsWith(">");
-  const term = commandsOnly ? text.slice(1).trim() : text;
+  const typedCommand = text.startsWith(">");
+  const commandsOnly = typedCommand || tab === "actions";
+  const term = typedCommand ? text.slice(1).trim() : text;
+  const shows = (kind: Tab) => !scope && !commandsOnly && (tab === kind || (tab === "all" && term.length > 0));
 
   // Skills load the first time they could be shown.
-  const wantPresets = scope === "skills" || (!scope && term.length > 0);
+  const wantPresets = scope === "skills" || (!scope && tab === "all" && term.length > 0);
   useEffect(() => {
     if (!wantPresets || presets) return;
     let live = true;
@@ -146,7 +158,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
   }, [wantPresets, presets, request]);
 
   // Chats: titles and messages on the server, debounced.
-  const searchChats = !scope && !commandsOnly && term.length > 0;
+  const searchChats = shows("chats") && term.length > 0;
   useEffect(() => {
     if (!searchChats) return;
     const abort = new AbortController();
@@ -159,6 +171,38 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
     }, 220);
     return () => { clearTimeout(timer); abort.abort(); };
   }, [searchChats, term, request]);
+
+  const wantFiles = shows("library");
+  useEffect(() => {
+    if (!wantFiles) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      request<{ items: FileHit[] }>(`library?tab=all&sort=date&limit=20${term ? `&search=${encodeURIComponent(term)}` : ""}`, { signal: abort.signal })
+        .then((data) => { if (!abort.signal.aborted) setFiles({ query: term, items: data.items || [] }); })
+        .catch(() => { if (!abort.signal.aborted) setFiles({ query: term, items: [], failed: true }); });
+    }, term ? 220 : 0);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [wantFiles, term, request]);
+  const wantTasks = shows("scheduled") && !tasks;
+  useEffect(() => {
+    if (!wantTasks) return;
+    let live = true;
+    request<{ items: Task[] }>("scheduled").then((data) => { if (live) setTasks(data.items || []); }).catch(() => { if (live) setTasks([]); });
+    return () => { live = false; };
+  }, [wantTasks, request]);
+  const wantConnectors = shows("plugins") && !connectors;
+  useEffect(() => {
+    if (!wantConnectors) return;
+    let live = true;
+    let token: string | null = null;
+    try { token = localStorage.getItem("authToken"); } catch { token = null; }
+    fetch("/api/integrations", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : undefined })
+      .then((response) => (response.ok ? (response.json() as Promise<{ plugins?: Connector[] }>) : { plugins: [] }))
+      .then((data) => { if (live) setConnectors(data.plugins || []); })
+      .catch(() => { if (live) setConnectors([]); });
+    return () => { live = false; };
+  }, [wantConnectors]);
+  const pickTab = (next: Tab) => { setTab(next); setActive(0); setAsk(null); document.getElementById(`${listId}-tab-${next}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); document.getElementById(inputId)?.focus(); };
 
   /** The palette lifts away, then closes; an action runs once focus is back. */
   const dismiss = (after?: () => void) => {
@@ -195,18 +239,18 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
     const commandRow = (id: CommandId, group: string): Row | null => {
       const command = COMMANDS.find((item) => item.id === id);
       if (!command) return null;
-      const scopeFor: Partial<Record<CommandId, Scope>> = { effort: "models", settings: "settings", skills: "skills", projects: "projects" };
+      const scopeFor: Partial<Record<CommandId, Scope>> = { effort: "models", settings: "settings", skills: "skills" };
       const target = scopeFor[id];
       return {
         key: `cmd-${id}`,
         group,
-        label: command.title,
-        title: <Match text={command.title} query={term} />,
-        hint: command.hint,
+        label: copy(`c.${id}`),
+        title: <Match text={copy(`c.${id}`)} query={term} />,
+        hint: copy(`h.${id}`),
         icon: command.icon,
         binding: binding(id === "help" ? "help" : id),
-        opens: Boolean(target),
-        run: target ? () => enter(target) : () => finish(() => onCommand(id)),
+        opens: Boolean(target) || id === "projects",
+        run: target ? () => enter(target) : id === "projects" ? () => { setQuery(""); pickTab("projects"); } : () => finish(() => onCommand(id)),
       };
     };
     const modelRows = (limit: number, group: string) =>
@@ -220,7 +264,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
           group,
           label: model.label,
           title: <Match text={model.label} query={term} />,
-          hint: model.cost ? `${model.cost} credits a message` : model.value === "auto" ? "Picks the best model for each message" : "Free",
+          hint: model.cost ? copy("credits", { count: model.cost }) : copy(model.value === "auto" ? "auto" : "free"),
           image: modelIcon(model.value),
           current: model.current,
           run: () => finish(() => {
@@ -228,7 +272,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
             if (!select) return;
             select.value = model.value;
             select.dispatchEvent(new Event("change", { bubbles: true }));
-            document.dispatchEvent(new CustomEvent("genyxo:workspace-notify", { detail: { message: `Now using ${model.label}`, type: "success" } }));
+            document.dispatchEvent(new CustomEvent("genyxo:workspace-notify", { detail: { message: copy("using", { name: model.label }), type: "success" } }));
             document.getElementById("userInput")?.focus();
           }),
         }));
@@ -241,7 +285,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
           group,
           label: preset.name,
           title: <Match text={preset.name} query={term} />,
-          hint: preset.description || "Skill",
+          hint: preset.description || copy("skills"),
           icon: "sparkles",
           run: () => finish(() => {
             document.dispatchEvent(new CustomEvent("genyxo:composer-mention", { detail: { kind: "skill", id: String(preset.id), name: preset.name } }));
@@ -250,29 +294,29 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
         }));
     const projectRows = (limit: number, group: string) =>
       projects
-        .filter((project) => matchScore(term, project.name) > 0)
+        .filter((project) => !project.archivedAt && matchScore(term, project.name) > 0)
         .slice(0, limit)
         .map((project): Row => ({
           key: `project-${project.id}`,
           group,
           label: project.name,
           title: <Match text={project.name} query={term} />,
-          hint: "Project",
+          meta: copy("project"),
           icon: "folder",
-          run: () => finish(() => openProject(project.id)),
+          run: () => finish(() => router.push(`/projects?id=${project.id}`)),
         }));
     const settingRows = (limit: number, group: string) =>
       SETTING_PAGES
-        .map((page) => ({ page, score: matchScore(term, page.title, page.keywords) }))
+        .map((page) => ({ page, score: matchScore(term, copy(`s.${page.id}`), `${page.title} ${page.keywords}`) }))
         .filter((item) => item.score > 0)
         .sort((a, b) => (term ? b.score - a.score : 0))
         .slice(0, limit)
         .map(({ page }): Row => ({
           key: `setting-${page.id}`,
           group,
-          label: page.title,
-          title: <Match text={page.title} query={term} />,
-          hint: "Settings",
+          label: copy(`s.${page.id}`),
+          title: <Match text={copy(`s.${page.id}`)} query={term} />,
+          meta: copy("settings"),
           icon: page.icon,
           run: () => finish(() => router.push(`/profile#${page.id}`)),
         }));
@@ -281,7 +325,8 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
       group,
       label: chat.title,
       title: <Match text={chat.title} query={term} />,
-      hint: chat.snippet ? <Match text={chat.snippet} query={term} /> : projects.find((project) => project.id === chat.projectId)?.name || when(chat.lastActivityAt || chat.updatedAt || chat.createdAt),
+      hint: chat.snippet ? <Match text={chat.snippet} query={term} /> : undefined,
+      meta: projects.find((project) => project.id === chat.projectId)?.name || when(chat.lastActivityAt || chat.updatedAt || chat.createdAt, lang),
       icon: chat.archivedAt ? "archive" : "chat",
       current: chat.id === selectedChatId,
       run: () => finish(() => {
@@ -290,37 +335,73 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
       }),
     });
 
+    const fileRows = (limit: number): Row[] => (files && files.query === term ? files.items : []).slice(0, limit).map((file) => ({
+      key: `file-${file.id}`,
+      group: copy("library"),
+      label: file.name,
+      title: <Match text={file.name} query={term} />,
+      meta: copy(file.type),
+      icon: file.type === "image" ? "image" : file.type === "video" ? "play" : "file",
+      run: () => finish(() => router.push(`/library?q=${encodeURIComponent(file.name)}`)),
+    }));
+    const taskRows = (limit: number): Row[] => (tasks || []).filter((task) => matchScore(term, task.title, task.summary) > 0).slice(0, limit).map((task) => ({
+      key: `task-${task.id}`,
+      group: copy("scheduled"),
+      label: task.title,
+      title: <Match text={task.title} query={term} />,
+      icon: "clock",
+      run: () => finish(() => router.push(`/scheduled?q=${encodeURIComponent(task.title)}`)),
+    }));
+    const pluginRows = (limit: number): Row[] => (connectors || [])
+      .map((plugin) => ({ plugin, score: matchScore(term, plugin.name, plugin.description) + (plugin.status === "connected" ? 2 : 0) }))
+      .filter(({ plugin }) => matchScore(term, plugin.name, plugin.description) > 0)
+      .sort((a, b) => b.score - a.score || a.plugin.name.localeCompare(b.plugin.name))
+      .slice(0, limit)
+      .map(({ plugin }) => ({
+        key: `plugin-${plugin.id}`,
+        group: copy("plugins"),
+        label: plugin.name,
+        title: <Match text={plugin.name} query={term} />,
+        meta: copy(plugin.status === "connected" ? "connected" : "plugin"),
+        icon: "plugins",
+        run: () => finish(() => router.push(`/plugins/${encodeURIComponent(plugin.id)}`)),
+      }));
+
     if (scope === "models") return modelRows(80, "");
     if (scope === "skills") return skillRows(60, "");
-    if (scope === "projects") return projectRows(60, "");
     if (scope === "settings") return settingRows(20, "");
 
+    if (tab === "projects" && !typedCommand) return projectRows(60, "");
+    if (tab === "library" && !typedCommand) return fileRows(20).map((row) => ({ ...row, group: "" }));
+    if (tab === "scheduled" && !typedCommand) return taskRows(60).map((row) => ({ ...row, group: "" }));
+    if (tab === "plugins" && !typedCommand) return pluginRows(80).map((row) => ({ ...row, group: "" }));
+    if (tab === "chats" && !typedCommand && !term) return conversations.filter((chat) => !chat.archivedAt).slice(0, 40).map((chat) => chatRow(chat, ""));
+
     if (!term) {
-      const suggested = COMMANDS.filter((command) => command.suggested).map((command) => commandRow(command.id, "Suggested")).filter(Boolean) as Row[];
-      if (commandsOnly) return COMMANDS.map((command) => commandRow(command.id, "Actions")).filter(Boolean) as Row[];
+      const suggested = COMMANDS.filter((command) => command.suggested).map((command) => commandRow(command.id, copy("quick"))).filter(Boolean) as Row[];
+      if (commandsOnly) return COMMANDS.map((command) => commandRow(command.id, copy("actions"))).filter(Boolean) as Row[];
       out.push(...suggested);
-      out.push(...conversations.filter((chat) => !chat.archivedAt).slice(0, 6).map((chat) => chatRow(chat, "Recent chats")));
+      out.push(...conversations.filter((chat) => !chat.archivedAt).slice(0, 6).map((chat) => chatRow(chat, copy("recent"))));
       return out;
     }
     const actions = COMMANDS
-      .map((command) => ({ command, score: matchScore(term, command.title, `${command.keywords || ""} ${command.hint || ""}`) }))
+      .map((command) => ({ command, score: matchScore(term, copy(`c.${command.id}`), `${command.title} ${command.keywords || ""} ${copy(`h.${command.id}`)}`) }))
       .filter((item) => item.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, commandsOnly ? 20 : 5)
-      .map(({ command }) => commandRow(command.id, "Actions"))
+      .map(({ command }) => commandRow(command.id, copy("actions")))
       .filter(Boolean) as Row[];
-    out.push(...actions);
-    if (commandsOnly) return out;
-    out.push(...modelRows(4, "Models"), ...skillRows(3, "Skills"), ...projectRows(3, "Projects"), ...settingRows(3, "Settings"));
+    if (commandsOnly) return actions;
+    if (tab === "all") out.push(...actions, ...projectRows(3, copy("projects")), ...fileRows(4), ...taskRows(3), ...pluginRows(4), ...modelRows(4, copy("models")), ...skillRows(3, copy("skills")), ...settingRows(3, copy("settings")));
     // Matching actions come first; asking across all chats leads the chat results.
     const chats = found && found.query === term ? found.items : [];
     if (term.length >= 3)
-      out.push({ key: "ask", group: "Chats", label: "Ask your chats", title: "Ask your chats", hint: `Answer “${term}” from everything you've discussed`, icon: "sparkles", run: () => runAsk() });
-    out.push(...chats.slice(0, 12).map((chat) => chatRow(chat, "Chats")));
+      out.push({ key: "ask", group: copy("chats"), label: copy("ask"), title: copy("ask"), hint: copy("askHint", { name: term }), icon: "sparkles", run: () => runAsk() });
+    out.push(...chats.slice(0, 12).map((chat) => chatRow(chat, copy("chats"))));
     return out;
     // `enter`, `finish` and `runAsk` only close over refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope, term, commandsOnly, models, presets, projects, conversations, found, settings.shortcuts, selectedChatId]);
+  }, [scope, term, commandsOnly, models, presets, projects, conversations, found, settings.shortcuts, selectedChatId, tab, typedCommand, files, tasks, connectors, copy, lang]);
 
   const current = Math.min(active, Math.max(0, rows.length - 1));
   const move = (step: number) => {
@@ -329,23 +410,24 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
     setActive(next);
     document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
   };
-  const waiting = searchChats && (searching || !found || found.query !== term);
+  const waiting = (searchChats && (searching || !found || found.query !== term)) || (wantFiles && files?.query !== term) || wantTasks || wantConnectors || (scope === "skills" && !presets);
+  const failed = tab === "library" && files?.failed;
 
   return (
     <dialog
       ref={dialog}
       id={dialogId}
       className={`ws-dialog gx-own-motion ${styles.palette}`}
-      aria-label="Command palette"
+      aria-label={copy("placeholder")}
       onCancel={(event) => { event.preventDefault(); if (scope) { setScope(null); setQuery(""); } else dismiss(); }}
       onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}
     >
       <div className={styles.field}>
         <WorkspaceIcon name="search" size={18} />
         {scope && (
-          <button type="button" className={styles.scope} onClick={() => { setScope(null); setQuery(""); input.current?.focus(); }} aria-label={`Leave ${SCOPES[scope].title}`}>
-            <WorkspaceIcon name={SCOPES[scope].icon} size={13} />
-            {SCOPES[scope].title}
+          <button type="button" className={styles.scope} onClick={() => { setScope(null); setQuery(""); input.current?.focus(); }} aria-label={`${copy("clear")}: ${copy(scope)}`}>
+            <WorkspaceIcon name={SCOPE_ICONS[scope]} size={13} />
+            {copy(scope)}
             <WorkspaceIcon name="close" size={12} />
           </button>
         )}
@@ -357,8 +439,8 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
           aria-controls={listId}
           aria-activedescendant={rows.length ? `${listId}-${current}` : undefined}
           aria-autocomplete="list"
-          aria-label="Search chats, models and actions"
-          placeholder={scope ? SCOPES[scope].placeholder : "Search chats, models, settings, or type > for actions"}
+          aria-label={copy("placeholder")}
+          placeholder={scope ? copy("find", { name: copy(scope) }) : tab === "all" ? copy("placeholder") : copy("find", { name: copy(tab) })}
           value={query}
           spellCheck={false}
           autoComplete="off"
@@ -374,13 +456,21 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
             else if (event.key === "Home" && event.ctrlKey) { event.preventDefault(); setActive(0); }
             else if (event.key === "Enter") { event.preventDefault(); rows[current]?.run(); }
             else if (event.key === "Backspace" && !query && scope) { event.preventDefault(); setScope(null); }
+            else if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && !scope && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+              const field = event.currentTarget;
+              const step = event.key === "ArrowRight" ? 1 : -1;
+              if (field.selectionStart !== field.selectionEnd || field.selectionStart !== (step > 0 ? query.length : 0)) return;
+              event.preventDefault();
+              pickTab(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]);
+            }
             else if (event.key === "Tab" && rows[current]?.opens) { event.preventDefault(); rows[current].run(); }
           }}
         />
-        <Keys keys={["Esc"]} size="sm" className={styles.esc} />
+        {query && <button type="button" className={styles.clear} aria-label={copy("clear")} onClick={() => { setQuery(""); setActive(0); input.current?.focus(); }}><WorkspaceIcon name="close" size={15} /></button>}
       </div>
-      <div ref={list} className={styles.list} role="listbox" id={listId} aria-label="Results" aria-busy={waiting}>
-        {ask && <AskAnswer ask={ask} onOpen={openHit} onRetry={() => runAsk(ask.question)} />}
+      {!scope && <div className={styles.tabs} role="tablist" aria-label={copy("types")}>{TABS.map((item) => <button key={item} type="button" role="tab" id={`${listId}-tab-${item}`} tabIndex={-1} aria-selected={item === tab} aria-controls={listId} onMouseDown={(event) => event.preventDefault()} onClick={() => pickTab(item)}>{copy(item)}</button>)}</div>}
+      <div ref={list} className={styles.list} role="listbox" id={listId} aria-label={copy(tab)} aria-busy={waiting}>
+        {ask && <AskAnswer ask={ask} copy={copy} lang={lang} onOpen={openHit} onRetry={() => runAsk(ask.question)} />}
         {rows.map((row, index) => (
           <Fragment key={row.key}>
             {row.group && row.group !== rows[index - 1]?.group && <div className={styles.group} role="presentation">{row.group}</div>}
@@ -401,20 +491,23 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
                 <strong>{row.title}</strong>
                 {row.hint && <small>{row.hint}</small>}
               </span>
-              {row.current && <span className={styles.current} aria-label="Current"><WorkspaceIcon name="check" size={15} /></span>}
+              {row.meta && <span className={styles.meta}>{row.meta}</span>}
+              {row.current && <span className={styles.current} aria-hidden="true"><WorkspaceIcon name="check" size={15} /></span>}
               {row.binding && <Keys binding={row.binding} size="sm" />}
               {row.opens && <WorkspaceIcon name="chevron" size={14} />}
+              <span className={styles.enter} aria-hidden="true">↵</span>
             </button>
           </Fragment>
         ))}
-        {waiting && <div className={styles.loading} aria-hidden="true"><i /><i /></div>}
-        {!rows.length && !waiting && <div className={styles.empty}>{scope === "skills" && !presets ? "Loading skills…" : `Nothing matches “${term}”`}</div>}
+        {waiting && <SkeletonShell label={copy("loading")}>{bones(rows.length ? 2 : 6, (index) => <span key={index} className={styles.row}><Bone width={32} height={32} radius={9} /><Bone width={`${34 + ((index * 19) % 36)}%`} height={13} /><span style={{ marginLeft: "auto" }}><Bone width={58} height={11} /></span></span>)}</SkeletonShell>}
+        {!rows.length && !waiting && <div className={styles.empty}>{failed ? copy("failed") : term ? copy("none", { name: term }) : copy("nothing")}</div>}
       </div>
       <footer className={styles.footer}>
-        <span><Keys keys={["↑", "↓"]} size="sm" /> Navigate</span>
-        <span><Keys keys={["↵"]} size="sm" /> Open</span>
-        {scope ? <span><Keys keys={["⌫"]} size="sm" /> Back</span> : <span><Keys keys={[">"]} size="sm" /> Actions only</span>}
-        <span className={styles.footerEnd}><Keys keys={["Ctrl", "/"]} size="sm" /> All shortcuts</span>
+        <span><Keys keys={["↑", "↓"]} size="sm" /> {copy("move")}</span>
+        <span><Keys keys={["↵"]} size="sm" /> {copy("open")}</span>
+        {!scope && <span><Keys keys={["←", "→"]} size="sm" /> {copy("types")}</span>}
+        <span><Keys keys={["Esc"]} size="sm" /> {copy("close")}</span>
+        <span className={styles.footerEnd}><Keys keys={["Ctrl", "/"]} size="sm" /> {copy("allKeys")}</span>
       </footer>
     </dialog>
   );

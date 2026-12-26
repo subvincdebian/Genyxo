@@ -11,7 +11,7 @@ import {
   CREDIT_PACKS,
   DEFAULT_PACK_ID,
   type CreditPack,
-} from "@/shared/model/credit-packs";
+} from "@/entities/credit-pack/model/packs";
 import { centerOf, navigateWithCircle } from "@/shared/lib/checkout-transition";
 
 import { PackPicker } from "./PackPicker";

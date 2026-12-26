@@ -1,3 +1,4 @@
+import { largeColumn } from "../../database/column-types";
 import {
   Column,
   CreateDateColumn,
@@ -34,7 +35,7 @@ export class GeneratedMedia {
   /** Provider job id while a long generation (video) is running. */
   @Column({ length: 120, nullable: true, type: "varchar" })
   jobId!: string | null;
-  @Column({ type: "longblob", nullable: true, select: false })
+  @Column({ type: largeColumn("longblob"), nullable: true, select: false })
   data!: Buffer | null;
   @Column({ type: "int", default: 0 }) cost!: number;
   /** Download name for files a tool produced (sandbox output). */

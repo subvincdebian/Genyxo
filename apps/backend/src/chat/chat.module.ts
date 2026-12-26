@@ -5,6 +5,7 @@ import { Message } from "./message.entity";
 import { Conversation } from "./conversation.entity";
 import { UsersModule } from "../users/users.module";
 import { ChatController } from "./chat.controller";
+import { CHAT_RUNTIME } from "./chat-runtime";
 import { ChatService } from "./chat.service";
 import { FalService } from "./fal.service";
 import { PricingService } from "./pricing.service";
@@ -36,6 +37,8 @@ import { BrowserService } from "./agent/browser.service";
 import { CanvasService } from "./canvas/canvas.service";
 import { CanvasController } from "./canvas/canvas.controller";
 import { KnowledgeService } from "./knowledge/knowledge.service";
+import { SkillsController } from "./skills/skills.controller";
+import { SkillsService } from "./skills/skills.service";
 import { KnowledgeController } from "./knowledge/knowledge.controller";
 import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
 import { InternalWorkersController } from "../temporal/internal-workers.controller";
@@ -59,6 +62,7 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
   ],
   providers: [
     ChatService,
+    { provide: CHAT_RUNTIME, useExisting: ChatService },
     MediaService,
     MapsService,
     LiveDataService,
@@ -77,10 +81,12 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     BrowserService,
     CanvasService,
     KnowledgeService,
+    SkillsService,
     AiGatewayClient,
     WorkerTokenGuard,
   ],
   controllers: [
+    SkillsController,
     WorkspaceController,
     MediaController,
     MapsController,
@@ -91,6 +97,21 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     CanvasController,
     InternalWorkersController,
   ],
-  exports: [ChatService, AiGatewayClient],
+  exports: [
+    ChatService,
+    AiGatewayClient,
+    FalService,
+    PricingService,
+    WorkspaceService,
+    ScheduledService,
+    ShareService,
+    FactCheckService,
+    RecallService,
+    VoiceService,
+    LanguageProfileService,
+    LiveVoiceService,
+    MapsService,
+    SkillsService,
+  ],
 })
 export class ChatModule {}

@@ -1,0 +1,8 @@
+import * as path from "node:path";
+
+// The historical MySQL baseline and ALTER statements are dialect-specific.
+export const postgresMigrations = [
+  path.join(__dirname, "postgres/*{.ts,.js}"),
+  path.join(__dirname, "migrations/*-AddMissingAuditIndexes{.ts,.js}"),
+  path.join(__dirname, "migrations/*-EnterpriseMultitenancyAndRls{.ts,.js}"),
+];

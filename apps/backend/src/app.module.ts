@@ -1,3 +1,4 @@
+import { postgresMigrations } from "./database/postgres-migrations";
 import { Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { TypeOrmModule } from "@nestjs/typeorm";
@@ -9,7 +10,13 @@ import { ThrottlerStorageRedisService } from "./common/throttler-redis.storage";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 
 import { AuthModule } from "./auth/auth.module";
+import { NativeProductModelsModule } from "./chat/native-reconciliation/native-product-models.module";
+import { NativePersonalHistoryAppModule } from "./chat/native-reconciliation/native-personal-history-app.module";
+import { RealNativeAccountModule } from "./auth/native-desktop/real-native-account.module";
 import { UsersModule } from "./users/users.module";
+import { NativeAccountProfileModule } from "./profile/native-account-profile.module";
+import { NativeWorkspaceModule } from "./chat/native-workspace/native-workspace.module";
+import { NativeDisplayNameModule } from "./profile/native-display-name.module";
 import { ProfileModule } from "./profile/profile.module";
 import { ChatModule } from "./chat/chat.module";
 import { PaymentModule } from "./payment/payment.module";
@@ -33,6 +40,19 @@ import { TenantContextInterceptor } from "./organizations/tenant-context.interce
 import { EnterpriseAuthModule } from "./enterprise-auth/enterprise-auth.module";
 import { ComplianceModule } from "./compliance/compliance.module";
 import { TemporalModule } from "./temporal/temporal.module";
+
+// Keep one issuer, and read opt-in settings only after ConfigModule.forRoot
+// has run in the imports list. Optional routes do not mint credentials.
+function nativeAccountModules() {
+  const nativeAccount = RealNativeAccountModule.registerFromApp();
+  return [
+    NativePersonalHistoryAppModule.forAccount(nativeAccount, process.env),
+    NativeProductModelsModule.forAccount(nativeAccount, process.env),
+    NativeAccountProfileModule.forAccount(nativeAccount, process.env),
+    NativeDisplayNameModule.forAccount(nativeAccount, process.env),
+    NativeWorkspaceModule.forAccount(nativeAccount, process.env),
+  ];
+}
 
 @Module({
   imports: [
@@ -123,6 +143,8 @@ import { TemporalModule } from "./temporal/temporal.module";
         ) {
           return {
             type: "postgres",
+            installExtensions: false,
+            uuidExtension: "pgcrypto",
             url: databaseUrl,
             host: configService.get<string>("PGHOST") || "localhost",
             port: parseInt(configService.get<string>("PGPORT") || "5432", 10),
@@ -134,10 +156,9 @@ import { TemporalModule } from "./temporal/temporal.module";
                 ? { rejectUnauthorized: false }
                 : undefined,
             entities: [__dirname + "/**/*.entity{.ts,.js}"],
-            migrations: [__dirname + "/database/migrations/*{.ts,.js}"],
+            migrations: postgresMigrations,
             migrationsTableName: "typeorm_migrations",
-            synchronize:
-              !isProduction && configService.get("GENYXO_DB_SYNC") !== "false",
+            synchronize: false,
             logging:
               !isProduction && configService.get("DB_LOGGING") === "true",
             retryAttempts: 10,
@@ -274,6 +295,7 @@ import { TemporalModule } from "./temporal/temporal.module";
     }),
     RedisCacheModule,
     AuthModule,
+    ...nativeAccountModules(),
     UsersModule,
     ProfileModule,
     ChatModule,

@@ -1,6 +1,7 @@
 package connectrpc
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/binary"
 	"encoding/json"
@@ -86,10 +87,16 @@ func (h *Handler) handleComplete(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleStreamChat(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		providers.Request
-		LastEventID string `json:"last_event_id,omitempty"`
+		LastEventID        string `json:"last_event_id,omitempty"`
+		CancelOnDisconnect bool   `json:"cancel_on_disconnect,omitempty"`
 	}
 	if err := decodeConnectRequest(r, &req); err != nil {
 		writeConnectError(w, http.StatusBadRequest, "invalid_argument", err.Error())
+		return
+	}
+
+	if req.CancelOnDisconnect && (req.StreamID != "" || req.LastEventID != "") {
+		writeConnectError(w, http.StatusBadRequest, "invalid_argument", "owned stream must be a new server-assigned stream")
 		return
 	}
 
@@ -103,6 +110,11 @@ func (h *Handler) handleStreamChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Only opt-in, server-assigned streams belong to this RPC. Legacy streams
+	// and all ResumeStream subscribers remain independent of producer life.
+	if req.CancelOnDisconnect {
+		defer h.engine.Cancel(context.Background(), streamID)
+	}
 	h.pipeConnectStream(w, r, streamID, req.LastEventID)
 }
 

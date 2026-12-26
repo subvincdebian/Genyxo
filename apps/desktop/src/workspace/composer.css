@@ -1,0 +1,702 @@
+.gx-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  padding: 0 0.6rem 0.4rem;
+}
+.gx-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  transition:
+    transform 140ms var(--ease-out),
+    color 140ms ease,
+    background-color 140ms ease;
+}
+.gx-pill:active {
+  transform: scale(0.97);
+}
+.gx-pill > span {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-pill .gx-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.gx-pill .gx-icon:last-child:not(:first-child) {
+  width: 0.75rem;
+  height: 0.75rem;
+  transition: transform 180ms var(--ease-out);
+}
+.gx-pill[aria-expanded="true"] {
+  background: var(--press);
+  color: var(--ink);
+}
+.gx-pill[aria-expanded="true"] .gx-icon:last-child {
+  transform: rotate(180deg);
+}
+.gx-pill.is-ask {
+  color: var(--accent);
+}
+.gx-pill b {
+  min-width: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 0.6rem;
+  background: var(--press);
+  color: var(--soft);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15rem;
+  text-align: center;
+}
+.gx-pill > span,
+.gx-access > span,
+.gx-mode {
+  animation: gx-settle 200ms var(--ease-out);
+}
+@keyframes gx-settle {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.gx-popover.gx-place-menu {
+  display: none;
+  width: 19rem;
+}
+.gx-popover.gx-place-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.gx-place-menu .gx-item {
+  flex: 1;
+  min-width: 0;
+}
+.gx-place-menu .gx-item > .gx-icon:last-child:not(:first-child) {
+  width: 0.95rem;
+  color: var(--ink);
+}
+.gx-place-menu .gx-item:disabled {
+  opacity: 0.55;
+}
+.gx-tag {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.5rem;
+  background: var(--press);
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+.gx-item-pair {
+  display: flex;
+  align-items: center;
+}
+.gx-item-pair > .gx-icon-button {
+  width: 1.75rem;
+  height: 1.75rem;
+  opacity: 0;
+}
+.gx-item-pair > .gx-icon-button.is-on,
+.gx-item-pair > .gx-icon-button:focus-visible {
+  opacity: 1;
+}
+.gx-item-pair > .gx-icon-button .gx-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.gx-branches {
+  display: contents;
+}
+.gx-branches[aria-busy="true"] .gx-popover-list {
+  opacity: 0.6;
+}
+.gx-dialog.is-server {
+  width: min(28rem, calc(100vw - 32px));
+}
+.gx-field-note {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-server-path {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.gx-server-path code {
+  overflow: hidden;
+  color: var(--soft);
+  font: 0.8125rem/1.4 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-server-list {
+  height: 17rem;
+  margin-top: 0.4rem;
+  overflow: auto;
+}
+.gx-server-list .gx-item > .gx-icon:last-child {
+  width: 0.85rem;
+  color: var(--muted);
+}
+.gx-shell-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--press);
+  font-family: var(--mono);
+}
+
+.gx-access.is-full {
+  color: var(--tint-orange);
+}
+.gx-access.is-edits {
+  color: var(--accent);
+}
+:root[data-theme="light"] .gx-access.is-full {
+  color: #a8480c;
+}
+.gx-goal {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0.6rem 0.35rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.7rem;
+  border-radius: 0.8rem;
+  background: var(--raised);
+  color: var(--soft);
+  font-size: 0.8125rem;
+  animation: gx-settle 200ms var(--ease-out);
+}
+.gx-goal > .gx-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--accent);
+}
+.gx-goal[data-state="blocked"] > .gx-icon {
+  color: var(--tint-orange);
+}
+.gx-goal p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-goal strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.gx-plus .gx-icon {
+  transition: transform 200ms var(--ease-out);
+}
+.gx-plus[aria-expanded="true"] .gx-icon {
+  transform: rotate(45deg);
+}
+.gx-quick {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.45rem);
+  left: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem;
+  border-radius: 1.1rem;
+  background: var(--float);
+  box-shadow: var(--shadow);
+  transform-origin: 1.5rem 100%;
+  transition:
+    opacity 120ms ease,
+    transform 180ms var(--ease-out);
+}
+@starting-style {
+  .gx-quick {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+.gx-greeting {
+  transition: opacity 140ms ease;
+}
+.gx-dock:has(.gx-quick) .gx-greeting {
+  opacity: 0;
+}
+.gx-quick > [role="listbox"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.gx-quick [role="group"] > p {
+  padding: 0.55rem 0.6rem 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.gx-quick-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  color: var(--soft);
+}
+.gx-quick-glyph :is(img, svg) {
+  width: 100%;
+  height: 100%;
+}
+.gx-quick-label {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.gx-quick-label small {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+
+.gx-send > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 160ms ease,
+    filter 160ms ease,
+    transform 220ms var(--ease-out);
+}
+.gx-send > i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.15rem;
+  background: currentColor;
+}
+.gx-send[data-action="send"] > :not(:nth-child(1)),
+.gx-send[data-action="voice"] > :not(:nth-child(2)),
+.gx-send[data-action="stop"] > :not(:nth-child(3)) {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+}
+.gx-send[data-action="voice"] > :nth-child(1) {
+  transform: translateY(6px) scale(0.6);
+}
+
+.gx-ink {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  transition: transform 140ms var(--ease-out);
+}
+.gx-ink::before {
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--ink-color);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  content: "";
+}
+.gx-ink:active {
+  transform: scale(0.94);
+}
+.gx-ink[aria-checked="true"]::before {
+  box-shadow:
+    0 0 0 2px var(--float),
+    0 0 0 3.5px var(--ink);
+}
+.gx-ink[data-ink="0"] {
+  --ink-color: #1b1b1a;
+}
+.gx-ink[data-ink="1"] {
+  --ink-color: #e5484d;
+}
+.gx-ink[data-ink="2"] {
+  --ink-color: #e8912d;
+}
+.gx-ink[data-ink="3"] {
+  --ink-color: #2f9e63;
+}
+.gx-ink[data-ink="4"] {
+  --ink-color: #3b7de0;
+}
+.gx-dialog.is-sketch {
+  width: min(54rem, calc(100vw - 32px), calc((100vh - 13rem) * 1.6));
+}
+.gx-sketch {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: crosshair;
+  touch-action: none;
+}
+.gx-sketch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.8rem;
+}
+.gx-sketch-tools [role="radiogroup"] {
+  display: flex;
+  margin-right: 0.4rem;
+}
+
+.gx-orb {
+  --one: #6fd0bb;
+  --two: #2b8a9a;
+  --three: #d8f5ec;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.gx-orb[data-voice="Sulafat"] {
+  --one: #f2a65a;
+  --two: #c8553d;
+  --three: #ffe8c7;
+}
+.gx-orb[data-voice="Puck"] {
+  --one: #f7d154;
+  --two: #ef8e3b;
+  --three: #fff6cf;
+}
+.gx-orb[data-voice="Charon"] {
+  --one: #5b7fb8;
+  --two: #27406d;
+  --three: #cfdff5;
+}
+.gx-orb[data-voice="Aoede"] {
+  --one: #a7d8f0;
+  --two: #5a9fd4;
+  --three: #f4fbff;
+}
+.gx-orb[data-voice="Fenrir"] {
+  --one: #ee6c5f;
+  --two: #9c2f45;
+  --three: #ffd9cd;
+}
+.gx-orb[data-voice="Leda"] {
+  --one: #f3a9bd;
+  --two: #cf6b90;
+  --three: #fff0f3;
+}
+.gx-orb[data-voice="Zephyr"] {
+  --one: #a5d86e;
+  --two: #3f9b66;
+  --three: #f0fbd9;
+}
+.gx-orb > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--three), var(--one) 55%, var(--two));
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+}
+.gx-orb i {
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  animation: gx-spin 9s linear infinite;
+}
+.gx-orb i:nth-child(1) {
+  background: radial-gradient(circle at 30% 35%, var(--three), transparent 42%);
+}
+.gx-orb i:nth-child(2) {
+  background: radial-gradient(circle at 70% 60%, var(--two), transparent 46%);
+  animation-duration: 13s;
+  animation-direction: reverse;
+}
+.gx-orb i:nth-child(3) {
+  background: radial-gradient(circle at 45% 75%, var(--one), transparent 40%);
+  animation-duration: 7s;
+}
+.gx-orb {
+  transition: opacity 240ms ease;
+}
+.gx-orb[data-phase="thinking"] {
+  animation: gx-think 1.5s ease-in-out infinite;
+}
+.gx-orb[data-phase="starting"],
+.gx-orb[data-phase="waiting"] {
+  opacity: 0.5;
+}
+@keyframes gx-think {
+  50% {
+    opacity: 0.7;
+    transform: scale(0.93);
+  }
+}
+
+.gx-dialog.is-voice {
+  width: min(24rem, calc(100vw - 32px));
+  text-align: center;
+}
+.gx-voices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+}
+.gx-voice-try {
+  position: relative;
+  width: 10rem;
+  border-radius: 50%;
+  transition: transform 160ms var(--ease-out);
+}
+.gx-voice-try:active {
+  transform: scale(0.97);
+}
+.gx-voice-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: #00000059;
+  color: #fff;
+  transition: opacity 160ms ease;
+}
+.gx-voice-play .gx-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.gx-voice-name {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.75rem;
+  animation: gx-settle 220ms var(--ease-out);
+}
+.gx-voice-name strong {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.gx-voice-name span {
+  color: var(--muted);
+}
+.gx-dots {
+  display: flex;
+  justify-content: center;
+  margin: 0.6rem 0 1rem;
+}
+.gx-dots button {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.5rem;
+}
+.gx-dots button::before {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.25;
+  transition:
+    opacity 160ms ease,
+    transform 200ms var(--ease-out);
+  content: "";
+}
+.gx-dots button[aria-checked="true"]::before {
+  opacity: 1;
+  transform: scale(1.25);
+}
+.gx-voice-pick {
+  width: 100%;
+  min-height: 2.4rem;
+}
+
+.gx-voice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem 0.85rem;
+  padding: 0.8rem 0.6rem 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  transition:
+    opacity 200ms ease,
+    transform 260ms var(--ease-out);
+}
+@starting-style {
+  .gx-voice {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.gx-voice-orb {
+  width: 3.25rem;
+  border-radius: 50%;
+}
+.gx-voice-orb:disabled {
+  opacity: 1;
+}
+.gx-voice[data-small="true"] {
+  padding-block: 0.45rem;
+}
+.gx-voice[data-small="true"] .gx-voice-orb {
+  width: 1.75rem;
+}
+.gx-voice-text > p:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.gx-voice-text strong {
+  font-weight: 500;
+}
+.gx-voice-text time {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.gx-voice-caption {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 0.875rem;
+  animation: gx-settle 220ms var(--ease-out);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.gx-voice-caption[data-mine="true"] {
+  color: var(--muted);
+}
+.gx-voice-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.gx-voice-tools > .gx-button {
+  margin-left: 0.3rem;
+}
+.gx-voice-tools .is-off {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+.gx-voice-tools .is-turned .gx-icon {
+  transform: rotate(180deg);
+}
+.gx-voice-tools > .gx-icon-button .gx-icon {
+  transition: transform 200ms var(--ease-out);
+}
+.gx-popover.gx-voice-settings {
+  width: 15rem;
+  padding: 0.6rem;
+}
+.gx-voice-settings label {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem 0.6rem;
+}
+.gx-voice-settings label > span {
+  display: flex;
+  justify-content: space-between;
+}
+.gx-voice-settings output,
+.gx-voice-settings small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gx-voice-settings input {
+  width: 100%;
+  accent-color: var(--ink);
+}
+
+@container dock (max-width: 36rem) {
+  .gx-access > span,
+  .gx-access > .gx-icon:last-child {
+    display: none;
+  }
+  .gx-composer-bar .gx-picker > span {
+    max-width: 6rem;
+  }
+  .gx-voice {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .gx-voice-tools {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-pill:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .gx-pill.is-ask:hover {
+    color: var(--accent);
+  }
+  .gx-item-pair:hover > .gx-icon-button {
+    opacity: 1;
+  }
+  .gx-dots button:hover::before {
+    opacity: 0.6;
+  }
+  .gx-voice-play[data-busy="false"] {
+    opacity: 0.75;
+  }
+  .gx-voice-try:hover .gx-voice-play {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"])
+    :is(
+      .gx-pill > span,
+      .gx-access > span,
+      .gx-mode,
+      .gx-goal,
+      .gx-voice-name,
+      .gx-voice-caption,
+      .gx-orb,
+      .gx-orb i
+    ) {
+    animation: none;
+  }
+  :root:not([data-motion="full"]) .gx-send > * {
+    transform: none !important;
+  }
+}
+:root[data-motion="reduced"]
+  :is(
+    .gx-pill > span,
+    .gx-access > span,
+    .gx-mode,
+    .gx-goal,
+    .gx-voice-name,
+    .gx-voice-caption,
+    .gx-orb,
+    .gx-orb i
+  ) {
+  animation: none;
+}
+:root[data-motion="reduced"] .gx-send > * {
+  transform: none !important;
+}

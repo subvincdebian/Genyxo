@@ -20,7 +20,7 @@ export class IntegrationConnection {
   @Column({ type: "text" }) encryptedAccessToken!: string;
   @Column({ type: "text", nullable: true })
   encryptedRefreshToken!: string | null;
-  @Column({ type: "datetime", nullable: true }) expiresAt!: Date | null;
+  @Column({ type: Date, nullable: true }) expiresAt!: Date | null;
   /** Provider ids the tools need, such as the Notion workspace or GitHub login. */
   @Column({ type: "json", nullable: true }) metadata!: Record<
     string,

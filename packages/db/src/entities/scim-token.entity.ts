@@ -24,7 +24,7 @@ export class ScimToken {
   @Column({ type: "boolean", default: true })
   active!: boolean;
 
-  @Column({ name: "last_used_at", type: "datetime", nullable: true })
+  @Column({ name: "last_used_at", type: Date, nullable: true })
   lastUsedAt?: Date | null;
 
   @CreateDateColumn()

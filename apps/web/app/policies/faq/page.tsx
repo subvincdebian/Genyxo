@@ -32,7 +32,7 @@ export const metadata: Metadata = {
       "Find answers to common questions about Genyxo, our AI models, credit system, billing, and privacy policies.",
     images: ["https://genyxo.com/images/mainbanner2.png"],
   },
-  title: "Frequently Asked Questions - Genyxo",
+  title: "Frequently Asked Questions",
   description:
     "Find answers to common questions about Genyxo, our AI models, credit system, billing, and privacy policies.",
   robots: { index: true, follow: true },

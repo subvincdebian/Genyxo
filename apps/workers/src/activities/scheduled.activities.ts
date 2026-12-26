@@ -9,6 +9,7 @@ export async function executeScheduledTaskRun(input: {
   userId: number;
   scheduleId: string;
   triggeredAt: string;
+  triggerMode?: "manual";
 }): Promise<ScheduledTaskOutput> {
   Context.current().heartbeat({ taskId: input.taskId });
 

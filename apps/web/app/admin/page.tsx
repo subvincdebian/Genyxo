@@ -13,7 +13,7 @@ import { DeferredStylesheet } from "@/shared/ui/deferred-stylesheet";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Admin Panel - Genyxo",
+  title: "Admin Panel",
   description: "Admin Panel for Genyxo management.",
   robots: { index: false, follow: false },
   alternates: { canonical: "https://genyxo.com/admin" },

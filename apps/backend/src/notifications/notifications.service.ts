@@ -1,4 +1,5 @@
-import { Injectable, Inject, Optional, forwardRef } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { UnreadCountService } from "./unread-count.service";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { Notification, NotificationType } from "./notification.entity";
@@ -30,9 +31,9 @@ export class NotificationsService {
   constructor(
     @InjectRepository(Notification)
     private repo: Repository<Notification>,
-    @Inject(forwardRef(() => NotificationsGateway))
     private readonly gateway: NotificationsGateway,
     private readonly redisCache: RedisCacheService,
+    private readonly unread: UnreadCountService,
     @Optional() private readonly email?: EmailService,
   ) {}
 
@@ -143,19 +144,8 @@ export class NotificationsService {
     });
   }
 
-  async getUnreadCount(userId: number): Promise<number> {
-    const cacheKey = `unread_count:${userId}`;
-    const cached = await this.redisCache.get<number>(cacheKey);
-    if (cached !== null && typeof cached === "number") {
-      return cached;
-    }
-
-    const count = await this.repo.count({
-      where: { userId, isRead: false },
-    });
-
-    await this.redisCache.set(cacheKey, count, 60);
-    return count;
+  getUnreadCount(userId: number): Promise<number> {
+    return this.unread.getUnreadCount(userId);
   }
 
   async markAsRead(id: number, userId: number) {

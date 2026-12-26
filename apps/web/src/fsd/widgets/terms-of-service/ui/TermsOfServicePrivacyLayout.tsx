@@ -182,9 +182,9 @@ export function TermsOfServicePrivacyLayout({
             {"\n\n                    "}
             <p>
               {"We also recommend that you read our "}
-              <a href="/policies/privacy-policy.html">{"Privacy Policy"}</a>
+              <a href="/policies/privacy-policy">{"Privacy Policy"}</a>
               {". It is not part of these terms. It explains how you can "}
-              <a href="/profile.html">
+              <a href="/profile">
                 {"change, export, delete your data and manage it"}
               </a>
               {"."}

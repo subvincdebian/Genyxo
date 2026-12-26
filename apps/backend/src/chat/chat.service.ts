@@ -1,7 +1,5 @@
 import {
   BadRequestException,
-  forwardRef,
-  Inject,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -59,6 +57,7 @@ import {
   PROJECT_ICONS,
   projectAppearance,
 } from "./project-appearance";
+import { MAX_PROJECT_DATA, MAX_PROJECT_FILES } from "./workspace/project-state";
 import { randomUUID } from "crypto";
 import { IntegrationToolsService } from "../integrations/integration-tools.service";
 import { describeActionFences } from "../integrations/action-fence";
@@ -94,6 +93,15 @@ import {
   memoryOpenAiTools,
   runMemoryTool,
 } from "./web/memory-tools";
+import { SkillsService } from "./skills/skills.service";
+import {
+  isSkillTool,
+  runSkillTool,
+  skillActivity,
+  skillGeminiDeclarations,
+  skillOpenAiTools,
+  skillsPrompt,
+} from "./skills/skill-tools";
 import { deepResearch } from "./web/deep-research";
 import { RecallService } from "./recall/recall.service";
 import { BrowserService } from "./agent/browser.service";
@@ -419,18 +427,16 @@ export class ChatService {
     @Optional() private webSearch?: WebSearchService,
     // Scheduled tasks run through this service, so the two refer to each other.
     @Optional()
-    @Inject(forwardRef(() => ScheduledService))
     private scheduled?: ScheduledService,
     // Chat search answers with this service's models, so the two refer to each other.
     @Optional()
-    @Inject(forwardRef(() => RecallService))
     private recall?: RecallService,
     @Optional()
-    @Inject(forwardRef(() => KnowledgeService))
     private knowledge?: KnowledgeService,
     @Optional() private sandbox?: SandboxService,
     @Optional() private browser?: BrowserService,
     @Optional() private aiGateway?: AiGatewayClient,
+    @Optional() private skills?: SkillsService,
   ) {
     const groqKey = this.configService.get<string>("GROQ_API_KEY");
     if (groqKey)
@@ -1162,8 +1168,17 @@ export class ChatService {
         text_chunks:
           file.text_chunks || indexProjectText(file.extracted_text || ""),
       }));
-      if (project.files.length > 5)
-        throw new BadRequestException("A project supports at most 5 files");
+      if (project.files.length > MAX_PROJECT_FILES)
+        throw new BadRequestException(
+          `A project supports at most ${MAX_PROJECT_FILES} files`,
+        );
+      if (
+        project.files.reduce(
+          (total, file) => total + (file.data?.length || 0),
+          0,
+        ) > MAX_PROJECT_DATA
+      )
+        throw new BadRequestException("Project files exceed 20 MB in total");
     }
     if (input.pinned !== undefined)
       project.pinnedAt = input.pinned ? project.pinnedAt || new Date() : null;
@@ -1942,6 +1957,13 @@ export class ChatService {
               return null;
             })
           : null;
+      const skills =
+        this.skills && !turnOptions.voice
+          ? await this.skills.active(userId).catch((error) => {
+              this.logger.warn(`Skills unavailable: ${error.message}`);
+              return [];
+            })
+          : [];
       // Built-in image/video/speech/music tools for every text model.
       const media =
         this.mediaService && !turnOptions.voice
@@ -2023,6 +2045,7 @@ export class ChatService {
       const hasTools =
         agent ||
         Boolean(toolset) ||
+        skills.length > 0 ||
         media.length > 0 ||
         Boolean(mapsContext) ||
         Boolean(weather) ||
@@ -2039,6 +2062,7 @@ export class ChatService {
         toolset && this.integrationTools
           ? this.integrationTools.systemPrompt(toolset)
           : "",
+        skills.length ? skillsPrompt(skills) : "",
         media.length ? MEDIA_PROMPT : "",
         mapsContext ? mapsPrompt(mapsContext) : "",
         weather ? WEATHER_PROMPT : "",
@@ -2100,6 +2124,12 @@ export class ChatService {
         turnProgress++;
         const input =
           args && typeof args === "object" ? (args as Record<string, any>) : {};
+        if (skills.length && isSkillTool(name)) {
+          const step = skillActivity(skills, input.skill);
+          toolSteps.push(step);
+          res.write(`data: ${activityEvent(step)}\n\n`);
+          return runSkillTool(this.skills!, userId, skills, input);
+        }
         if (liveData && isLiveDataTool(name)) {
           const step = liveDataActivity(name);
           toolSteps.push(step);
@@ -2418,6 +2448,9 @@ export class ChatService {
                                 ? this.integrationTools!.geminiTools(toolset)[0]
                                     .functionDeclarations
                                 : []),
+                              ...(skills.length
+                                ? skillGeminiDeclarations()
+                                : []),
                               ...mediaGeminiDeclarations(media),
                               ...(mapsContext ? mapsGeminiDeclarations() : []),
                               ...(weather ? weatherGeminiDeclarations() : []),
@@ -2654,6 +2687,7 @@ export class ChatService {
                     ...(toolset
                       ? this.integrationTools!.openAiTools(toolset)
                       : []),
+                    ...(skills.length ? skillOpenAiTools() : []),
                     ...mediaOpenAiTools(media),
                     ...(mapsContext ? mapsOpenAiTools() : []),
                     ...(weather ? weatherOpenAiTools() : []),
@@ -3234,6 +3268,9 @@ export class ChatService {
     if (this.aiGateway?.isEnabled()) {
       for await (const ev of this.aiGateway.streamChat(
         {
+          // This Account helper never resumes the internal generation. An
+          // explicit stop/timeout must reach the producer, not just its reader.
+          cancel_on_disconnect: true,
           model,
           system_prompt: system,
           messages: [{ role: "user", content: prompt }],

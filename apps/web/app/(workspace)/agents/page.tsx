@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { WorkspaceAgentsPage } from "@/pages/workspace";
 
 export const metadata: Metadata = {
-  title: "Agents — Genyxo",
+  title: "Agents",
   robots: { index: false },
 };
 

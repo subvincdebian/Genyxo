@@ -22,8 +22,8 @@ export class AuthSession {
   @Column({ default: 0 }) sessionVersion!: number;
   @Column({ type: "varchar", length: 512, default: "" }) userAgent!: string;
   @Column({ type: "varchar", length: 64, default: "" }) ip!: string;
-  @Column({ type: "datetime" }) createdAt!: Date;
-  @Column({ type: "datetime" }) lastUsedAt!: Date;
-  @Column({ type: "datetime" }) expiresAt!: Date;
-  @Column({ type: "datetime", nullable: true }) revokedAt!: Date | null;
+  @Column({ type: Date }) createdAt!: Date;
+  @Column({ type: Date }) lastUsedAt!: Date;
+  @Column({ type: Date }) expiresAt!: Date;
+  @Column({ type: Date, nullable: true }) revokedAt!: Date | null;
 }

@@ -65,7 +65,7 @@ export class KnowledgeSource {
   @Column({ type: "int", default: 0 })
   characters!: number;
 
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   syncedAt!: Date | null;
 
   @CreateDateColumn()

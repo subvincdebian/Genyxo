@@ -122,6 +122,15 @@ export class PricingService {
     "kling-video": { cost: 500, type: ModelType.VIDEO },
   };
 
+  /** Read the current server configuration without exposing or mutating its backing table. */
+  listModels() {
+    return Object.entries(this.MODELS_CONFIG).map(([id, { cost, type }]) => ({
+      id,
+      cost,
+      type,
+    }));
+  }
+
   getModelConfig(modelId: string) {
     if (!Object.hasOwn(this.MODELS_CONFIG, modelId)) return undefined;
     return this.MODELS_CONFIG[modelId as keyof typeof this.MODELS_CONFIG];

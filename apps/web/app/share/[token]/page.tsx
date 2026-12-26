@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = plainText(answer?.content || chat.messages[0]?.content || "").slice(0, 180) || "A conversation shared from Genyxo.";
   return {
     metadataBase: new URL(SITE_URL),
-    title: `${chat.title} · Genyxo`,
+    title: `${chat.title}`,
     description,
     robots: { index: false, follow: false },
     openGraph: { type: "article", siteName: "Genyxo", title: chat.title, description, url: `/share/${token}` },

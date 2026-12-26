@@ -26,7 +26,7 @@ export function PoliciesLegalContentWrapper({
             </p>
             {"\n                "}
             <a
-              href="/policies/privacy-policy.html"
+              href="/policies/privacy-policy"
               onClick={(event) => dispatch("policies-6", event)}
             >
               {"Read more..."}
@@ -45,7 +45,7 @@ export function PoliciesLegalContentWrapper({
             </p>
             {"\n                "}
             <a
-              href="/policies/terms-of-service.html"
+              href="/policies/terms-of-service"
               onClick={(event) => dispatch("policies-7", event)}
             >
               {"Read more..."}
@@ -99,7 +99,7 @@ export function PoliciesLegalContentWrapper({
                 }
               </p>
               {"\n                "}
-              <a href="/profile.html">{"Go to my account"}</a>
+              <a href="/profile">{"Go to my account"}</a>
               {"\n                "}
             </div>
             {"\n            "}

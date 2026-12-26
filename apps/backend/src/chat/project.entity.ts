@@ -33,7 +33,7 @@ export class ChatProject {
   @Column({ type: "json", nullable: true })
   files!: IAttachedFile[] | null;
 
-  @Column({ type: "datetime", nullable: true })
+  @Column({ type: Date, nullable: true })
   pinnedAt!: Date | null;
 
   @Column({ type: "int", nullable: true })
