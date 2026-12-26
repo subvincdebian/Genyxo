@@ -97,7 +97,7 @@ export async function serve({ manifest, archive }) {
       res.writeHead(200, { "content-type": "text/event-stream" });
       const send = (value) => res.write(`data: ${JSON.stringify(value)}\n\n`);
       send({ status: "conversation", conversationId: (reply += 1) });
-      send({ token: "Hello from the test server. " });
+      send({ token: "Hello from the test server.\n\n" });
       send({ token: "```ts\nconst mac = true;\n```" });
       send({ status: "done", messageId: (reply += 1) });
       return res.end();

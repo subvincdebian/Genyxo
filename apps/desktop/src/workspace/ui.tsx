@@ -377,9 +377,10 @@ export function Menu({
   );
 }
 
-const leaving = new Set<() => void>();
+const dialogs = new Map<HTMLDialogElement, () => void>();
 export function finishClosing() {
-  if (leaving.size) flushSync(() => leaving.forEach((leave) => leave()));
+  const leaving = [...dialogs].filter(([element]) => !element.open);
+  if (leaving.length) flushSync(() => leaving.forEach(([, leave]) => leave()));
 }
 
 export function Dialog({
@@ -409,15 +410,15 @@ export function Dialog({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const leave = () => finish.current();
     const closed = () => {
-      leaving.add(leave);
       timer = setTimeout(leave, closing);
     };
     element.showModal();
+    dialogs.set(element, leave);
     element.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     element.addEventListener("close", closed);
     return () => {
       clearTimeout(timer);
-      leaving.delete(leave);
+      dialogs.delete(element);
       element.removeEventListener("close", closed);
       element.close();
     };

@@ -22,6 +22,7 @@ use std::{
 };
 use tauri::{
     AppHandle, Emitter, Manager, State, UserAttentionType, WebviewWindow, Window, WindowEvent,
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -202,12 +203,24 @@ fn tray(app: &AppHandle, prefs: &Prefs) -> tauri::Result<()> {
         });
     if let Some(icon) = app.default_window_icon() {
         builder = if cfg!(target_os = "macos") {
-            builder.icon_templated(icon.clone())
+            builder.icon_templated(framed(icon))
         } else {
             builder.icon(icon.clone())
         };
     }
     builder.build(app).map(|_| ())
+}
+
+fn framed(icon: &Image<'_>) -> Image<'static> {
+    let (width, height) = (icon.width() as usize, icon.height() as usize);
+    let edge = width.max(height) / 6;
+    let row = (width + 2 * edge) * 4;
+    let mut rgba = vec![0; row * (height + 2 * edge)];
+    for (line, pixels) in icon.rgba().chunks_exact(width * 4).enumerate() {
+        let start = (line + edge) * row + edge * 4;
+        rgba[start..start + pixels.len()].copy_from_slice(pixels);
+    }
+    Image::new_owned(rgba, (width + 2 * edge) as u32, (height + 2 * edge) as u32)
 }
 
 fn apply(app: &AppHandle, prefs: &Prefs) -> Reply<()> {
@@ -635,6 +648,21 @@ pub(crate) async fn desktop_restart(app: AppHandle, window: WebviewWindow) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_menu_bar_icon_gets_clear_edges() {
+        let icon = framed(&Image::new_owned(vec![255; 6 * 6 * 4], 6, 6));
+        assert_eq!((icon.width(), icon.height()), (8, 8));
+        let solid = icon
+            .rgba()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|dot| dot[3] == 255);
+        assert_eq!(solid.count(), 36);
+        assert_eq!(&icon.rgba()[..9 * 4], [0; 36]);
+        assert_eq!(icon.rgba()[9 * 4 + 3], 255);
+    }
 
     #[test]
     fn saved_settings_are_checked_and_old_files_still_open() {
