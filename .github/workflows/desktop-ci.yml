@@ -19,6 +19,10 @@ on:
         description: "Retain unsigned installers as CI run artifacts for 3 days"
         type: boolean
         default: false
+      safari_only:
+        description: "Run only the Safari engine scenarios, without installers"
+        type: boolean
+        default: false
 
 # No release, signing, production credentials or deployment.
 permissions:
@@ -29,8 +33,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  safari:
+    name: Interface in the Safari engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GENYXO_BROWSER: webkit
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm --filter @genyxo/desktop... --filter genyxo-frontend --filter subscription-api-backend install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @genyxo/desktop run build
+      - run: pnpm --filter genyxo-frontend exec playwright install --with-deps webkit
+      - name: Run the scenarios
+        working-directory: apps/desktop
+        run: |
+          mkdir "$RUNNER_TEMP/safari"
+          failed=0
+          printf '%s\n' mac window look languages settings chat code plugins quick format activity pet files sheet slides |
+            xargs -P 3 -I{} sh -c 'mkdir "$RUNNER_TEMP/safari/{}"; if timeout 240 node tests/{}-browser.mjs "$RUNNER_TEMP/safari/{}" > "$RUNNER_TEMP/safari/{}.log" 2>&1; then echo "ok {}"; else echo "FAILED {}"; exit 1; fi' || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: desktop-safari-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/safari
+          if-no-files-found: ignore
+          retention-days: 3
+
   verify:
     name: Desktop / ${{ matrix.host }} / ${{ matrix.profile }}
+    if: github.event_name != 'workflow_dispatch' || !inputs.safari_only
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { wav } from "../src/workspace/speech.ts";
 
 const root = path.resolve(fileURLToPath(new URL("../dist", import.meta.url)));
-const { chromium } = createRequire(
+const { [process.env.GENYXO_BROWSER ?? "chromium"]: engine } = createRequire(
   new URL("../../web/package.json", import.meta.url),
 )("@playwright/test");
 const { PLUGINS } = await import("../../backend/src/integrations/plugins.ts");
@@ -1106,16 +1106,21 @@ for (let index = rate; index < rate * 2; index += 1)
   );
 await writeFile(phrase, wav(samples, rate));
 
-export const browser = await chromium.launch({
-  channel: process.env.BROWSER_CHANNEL ?? "msedge",
-  headless: true,
-  args: [
-    "--use-fake-device-for-media-stream",
-    "--use-fake-ui-for-media-stream",
-    `--use-file-for-fake-audio-capture=${phrase}`,
-    "--autoplay-policy=no-user-gesture-required",
-  ],
-});
+export const safari = process.env.GENYXO_BROWSER === "webkit";
+export const browser = await engine.launch(
+  safari
+    ? { headless: true }
+    : {
+        channel: process.env.BROWSER_CHANNEL ?? "msedge",
+        headless: true,
+        args: [
+          "--use-fake-device-for-media-stream",
+          "--use-fake-ui-for-media-stream",
+          `--use-file-for-fake-audio-capture=${phrase}`,
+          "--autoplay-policy=no-user-gesture-required",
+        ],
+      },
+);
 export const problems = [];
 export async function open(
   scheme,
