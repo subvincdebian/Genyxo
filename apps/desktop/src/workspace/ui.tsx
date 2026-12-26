@@ -15,7 +15,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { canRetry, readFailure } from "./contracts";
 import type { FilterGroup } from "./catalog-filters";
 import { Icon, type IconName } from "./icons";
@@ -377,6 +377,11 @@ export function Menu({
   );
 }
 
+const leaving = new Set<() => void>();
+export function finishClosing() {
+  if (leaving.size) flushSync(() => leaving.forEach((leave) => leave()));
+}
+
 export function Dialog({
   title,
   onClose,
@@ -402,14 +407,17 @@ export function Dialog({
     const element = dialog.current;
     if (!element) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const leave = () => finish.current();
     const closed = () => {
-      timer = setTimeout(() => finish.current(), closing);
+      leaving.add(leave);
+      timer = setTimeout(leave, closing);
     };
     element.showModal();
     element.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     element.addEventListener("close", closed);
     return () => {
       clearTimeout(timer);
+      leaving.delete(leave);
       element.removeEventListener("close", closed);
       element.close();
     };

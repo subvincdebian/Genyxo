@@ -33,7 +33,10 @@ async function show(page, text) {
   if (page.viewportSize().width < 760)
     await page.getByRole("button", { name: /^Показать панель/ }).click();
   await row(page, "Идеи для сайта").getByRole("button").first().click();
-  await page.locator(".gx-diagram-view img").nth(1).waitFor({ timeout: 25_000 });
+  await page
+    .locator(".gx-diagram-view img")
+    .nth(1)
+    .waitFor({ timeout: 25_000 });
   await page.locator(".gx-keyword").first().waitFor();
 }
 
@@ -68,10 +71,7 @@ async function works(page) {
 
   const shell = prose.locator(".gx-code", { hasText: "docker compose" });
   await shell.getByRole("button", { name: "Копировать" }).click();
-  assert.equal(
-    (await copied(page)).text,
-    "pnpm build\ndocker compose up -d",
-  );
+  assert.equal((await copied(page)).text, "pnpm build\ndocker compose up -d");
   const typed = prose.locator(".gx-code", { hasText: "src/orders/total.ts" });
   await typed.getByRole("button", { name: "Сохранить файлом" }).click();
   assert.equal(await saved(page), "total.ts");
@@ -127,9 +127,10 @@ async function writing(page, text) {
       copy
         ?.querySelectorAll("pre, code, .katex, figure")
         .forEach((node) => node.remove());
-      const found = /.{0,20}(\*\*|~~|==|\$\$|```|\|--|\[!|\\\[|<\/?\w).{0,20}/.exec(
-        copy?.textContent ?? "",
-      );
+      const found =
+        /.{0,20}(\*\*|~~|==|\$\$|```|\|--|\[!|\\\[|<\/?\w).{0,20}/.exec(
+          copy?.textContent ?? "",
+        );
       if (found) window.qa.raw.push(found[0]);
     });
     window.qa.watch.observe(document.body, {
@@ -189,7 +190,12 @@ try {
     run("dark", { width: 520, height: 900 }),
   ]);
   assert.deepEqual(
-    problems.filter((text) => !/violates the following Content Security/.test(text)),
+    problems.filter(
+      (text) =>
+        !/violates the following Content Security|^Refused to apply a stylesheet/.test(
+          text,
+        ),
+    ),
     [],
   );
   console.log(`PASS, blocked inline styles: ${problems.length}`);

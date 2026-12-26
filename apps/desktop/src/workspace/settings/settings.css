@@ -247,7 +247,7 @@
 }
 .is-settings .gx-select {
   flex: none;
-  max-width: 15rem;
+  max-width: min(15rem, 100%);
 }
 .gx-settings-panel [data-found] {
   border-radius: 0.5rem;

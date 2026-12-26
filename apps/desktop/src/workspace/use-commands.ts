@@ -32,7 +32,7 @@ import {
 } from "./side-tabs";
 import { hasSignal, signal, useSignal } from "./signals";
 import { terminalBusy } from "./TerminalTab";
-import { useFeedback } from "./ui";
+import { finishClosing, useFeedback } from "./ui";
 import {
   isMainWindow,
   otherWindow,
@@ -447,8 +447,7 @@ export function useCommands({
         return;
       case "close-window":
         if (isMac && windowLabel === "main") window_("close-window");
-        else
-          leave(t("Close", "Закрыть"), () => window_("close-window"), false);
+        else leave(t("Close", "Закрыть"), () => window_("close-window"), false);
         return;
       case "exit":
         leave(t("Exit", "Выйти"), () => window_("exit"));
@@ -644,6 +643,7 @@ export function useCommands({
     changeSide({ open: true, wide: !side.open || !side.wide });
   const toggleSide = () => changeSide({ open: !side.open });
   const act = (id: AppCommand, target?: EditTarget) => {
+    finishClosing();
     switch (id) {
       case "side-panel":
         return toggleSide();
