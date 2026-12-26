@@ -155,6 +155,19 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.4.0",
+      items: [
+        t(
+          "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.",
+          "Genyxo теперь работает на Mac. Это бета: напишите нам, если что-то пойдёт не так.",
+        ),
+        t(
+          "Lists and headings in documents keep your place while you type.",
+          "Списки и заголовки в документах больше не сбивают место ввода.",
+        ),
+      ],
+    },
+    {
       version: "0.3.0",
       items: [
         t(
