@@ -1169,7 +1169,7 @@ export function ChatApp({
               <div className="input-form-wrapper">
                 {"\n                            "}
                 <form
-                  className={`input-form${draft.trim() || attachments.length ? " has-text" : ""}${isStreaming ? " is-generating" : ""}`}
+                  className={`input-form${draft.trim() || attachments.length ? " has-text has-content" : ""}${isStreaming ? " is-generating" : ""}`}
                   id="chatForm"
                   onSubmit={handleFormSubmit}
                 >
@@ -1259,6 +1259,7 @@ export function ChatApp({
                     type="submit"
                     className="send-btn"
                     id="sendBtn"
+                    aria-label={t("chat.send", "Send message")}
                   >
                     {"\n                                    "}
                     {workspace ? <WorkspaceIcon name="arrow-up" /> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>}

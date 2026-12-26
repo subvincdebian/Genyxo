@@ -54,16 +54,6 @@ function applyExpanded(form: HTMLFormElement, next: boolean) {
   input?.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-let measureCanvas: HTMLCanvasElement | null = null;
-function textWidth(text: string, input: HTMLTextAreaElement) {
-  measureCanvas ??= document.createElement("canvas");
-  const context = measureCanvas.getContext("2d");
-  if (!context) return 0;
-  const style = getComputedStyle(input);
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  return context.measureText(text).width;
-}
-
 /**
  * Everything the bare textarea cannot draw: "@" mentions shown inline as linked
  * names with their logo, the two-row layout for long prompts and the Expand button.
@@ -77,7 +67,7 @@ export function ComposerSurface({ form, mentions, onOpen }: { form: HTMLFormElem
   const [wrapper, setWrapper] = useState<HTMLElement | null>(null);
   // The mirror copies the textarea's box and type exactly, so its lines wrap the same way.
   const [mirror, setMirror] = useState<CSSProperties>({});
-  const singleRowWidth = useRef(0);
+  const compactChrome = useRef(0);
   const state = useRef({ multiline, expanded });
   useLayoutEffect(() => { state.current = { multiline, expanded }; });
 
@@ -85,6 +75,17 @@ export function ComposerSurface({ form, mentions, onOpen }: { form: HTMLFormElem
     const input = composerInput();
     if (!input) return;
     queueMicrotask(() => setWrapper(input.closest<HTMLElement>(".textarea-wrapper")));
+    // Measure outside the live field so a shrinking draft never resets the
+    // caret, scroll position or in-flight height transition.
+    const probe = document.createElement("textarea");
+    probe.tabIndex = -1;
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;height:0;min-height:0;overflow:hidden;box-sizing:border-box;border:0;resize:none";
+    document.body.append(probe);
+    const heightAt = (width: number) => {
+      probe.style.width = width + "px";
+      return probe.scrollHeight;
+    };
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
@@ -95,30 +96,41 @@ export function ComposerSurface({ form, mentions, onOpen }: { form: HTMLFormElem
         const box: CSSProperties = { width: input.clientWidth, padding: style.padding, fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, fontStyle: style.fontStyle, lineHeight: style.lineHeight, letterSpacing: style.letterSpacing, wordSpacing: style.wordSpacing, textIndent: style.textIndent, tabSize: style.tabSize as CSSProperties["tabSize"] };
         setMirror((current) => JSON.stringify(current) === JSON.stringify(box) ? current : box);
         const { multiline: wide, expanded: tall } = state.current;
-        const lineHeight = parseFloat(getComputedStyle(input).lineHeight) || 24;
-        let next = wide;
-        if (!input.value) next = false;
-        else if (!wide) next = input.value.includes("\n") || input.scrollHeight > lineHeight * 1.6;
-        // Back to one row only when the text would fit there again, so the layout never flickers.
-        else if (!input.value.includes("\n") && singleRowWidth.current) next = textWidth(input.value, input) > singleRowWidth.current - 16;
+        if (!input.clientWidth) return;
+        Object.assign(probe.style, box, { width: input.clientWidth + "px", overflowWrap: style.overflowWrap, wordBreak: style.wordBreak, whiteSpace: style.whiteSpace });
+        if (probe.value !== input.value) probe.value = input.value;
+        const lineHeight = parseFloat(style.lineHeight) || 24;
+        if (!wide) compactChrome.current = form.clientWidth - input.clientWidth;
+        const compactWidth = Math.max(1, form.clientWidth - compactChrome.current);
+        const next = !!input.value && (input.value.includes("\n") || heightAt(compactWidth) > lineHeight * 1.6);
         if (next !== wide) {
-          if (next) singleRowWidth.current = input.clientWidth;
           relayout(form, () => form.classList.toggle("is-multiline", next));
           state.current.multiline = next;
           setMultiline(next);
-          input.dispatchEvent(new Event("input", { bubbles: true }));
         }
         if (!next && tall) { applyExpanded(form, false); state.current.expanded = false; setExpanded(false); }
+        const limit = parseFloat(style.maxHeight) || 144;
+        const natural = next ? heightAt(input.clientWidth) : Math.round(lineHeight);
+        const height = next && tall ? "var(--gx-expanded-h)" : Math.min(natural, limit) + "px";
+        if (input.style.height !== height) input.style.height = height;
+        if (natural <= limit && input.scrollTop) input.scrollTop = 0;
       });
     };
     const onScroll = () => setScroll(input.scrollTop);
-    const observer = new ResizeObserver(measure);
+    let lastWidth = 0;
+    const observer = new ResizeObserver(([entry]) => {
+      // Ignore the height changes generated by our own transition.
+      if (entry.contentRect.width !== lastWidth) {
+        lastWidth = entry.contentRect.width;
+        measure();
+      }
+    });
     observer.observe(input);
     input.addEventListener("input", measure);
     input.addEventListener(COMPOSER_VALUE_EVENT, measure);
     input.addEventListener("scroll", onScroll, { passive: true });
     measure();
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); input.removeEventListener("input", measure); input.removeEventListener(COMPOSER_VALUE_EVENT, measure); input.removeEventListener("scroll", onScroll); };
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); probe.remove(); input.removeEventListener("input", measure); input.removeEventListener(COMPOSER_VALUE_EVENT, measure); input.removeEventListener("scroll", onScroll); };
   }, [form]);
 
   // Sending collapses an expanded composer, like ChatGPT; a resized window re-fits it.

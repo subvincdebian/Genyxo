@@ -124,12 +124,10 @@
   top: calc(100% + 8px);
   transform-origin: top center;
 }
-.menu[data-left="true"],
-.panel[data-left="true"] {
+.menu[data-left="true"] {
   right: 0;
 }
-.menu[data-left="false"],
-.panel[data-left="false"] {
+.menu[data-left="false"] {
   left: 0;
 }
 /* Specular sheen sweeping across the upper edge of the glass. */
@@ -205,9 +203,15 @@
 .panel {
   display: flex;
   flex-direction: column;
-  width: min(380px, calc(100vw - 24px));
+  --panel-width: min(380px, 100vw - 24px);
+  width: var(--panel-width);
+  box-sizing: border-box;
+  left: clamp(12px - var(--pet-x), var(--anchor, 0px), 100vw - var(--pet-x) - var(--panel-width) - 12px);
   max-height: min(520px, calc(100dvh - 180px));
   overflow: hidden;
+}
+.panel[data-left="true"] {
+  --anchor: calc(100% - var(--panel-width));
 }
 .panel header {
   display: flex;
@@ -541,6 +545,12 @@
   color: var(--pet-text);
   font: inherit;
   scrollbar-width: thin;
+}
+/* The rounded composer provides the focus indicator for the whole field. */
+@media (forced-colors: none) {
+  .root .composer textarea:focus-visible {
+    outline: none !important;
+  }
 }
 .composer textarea::placeholder {
   color: var(--pet-muted);

@@ -85,7 +85,8 @@ export function createPetEngine(options: PetEngineOptions) {
   function draw() {
     const row = PET_STATES.indexOf(state);
     sprite.style.backgroundPosition = `${-frame * width()}px ${-row * size}px`;
-    root.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    root.style.setProperty("--pet-x", `${Math.round(x)}px`);
+    root.style.transform = `translate3d(var(--pet-x), ${Math.round(y)}px, 0)`;
     sprite.style.transform = `scaleX(${facing}) rotate(${tilt.toFixed(2)}deg)`;
   }
 

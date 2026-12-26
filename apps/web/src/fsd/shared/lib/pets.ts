@@ -157,4 +157,4 @@ export function subscribePetSettings(listener: () => void) {
   };
 }
 
-export const petAtlasUrl = (id: string) => `/pets/${id}.webp`;
+export const petAtlasUrl = (id: string) => `/pets/${id}.webp?v=192x216`;

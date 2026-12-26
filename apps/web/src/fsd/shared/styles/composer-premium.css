@@ -86,6 +86,10 @@
 .workspace-shell .input-form.is-multiline > #plusBtn { margin-right: auto; }
 .workspace-shell .input-form:has(> .gx-expand-btn) > .input-content { padding-right: 40px; }
 .workspace-shell .input-form #userInput { transition: height 220ms cubic-bezier(.2, .8, .2, 1); }
+/* The rounded form already provides the focus indicator. */
+@media (forced-colors: none) {
+  .workspace-shell .input-form #userInput:focus-visible { outline: none !important; }
+}
 .workspace-shell .input-form.is-expanded #userInput { max-height: none; }
 .workspace-shell .input-form.is-resizing #userInput { transition-duration: 560ms; transition-timing-function: cubic-bezier(.22, 1, .36, 1); }
 
