@@ -207,6 +207,17 @@ jobs:
             done
             if kill -0 "$pid" 2>/dev/null; then echo "Did not quit on run $run"; exit 1; fi
           done
+      - name: Rehearse the signed update with a throwaway key
+        if: matrix.target == 'universal-apple-darwin'
+        run: |
+          key="$RUNNER_TEMP/rehearsal.key"
+          pnpm --filter @genyxo/desktop exec tauri signer generate --ci --password rehearsal --write-keys "$key" > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=rehearsal \
+            pnpm --filter @genyxo/desktop exec tauri bundle --bundles app --target "$BUNDLE_TARGET" --config src-tauri/tauri.release.conf.json --features native-account
+          bundle="$DESKTOP/src-tauri/target/$BUNDLE_TARGET/release/bundle/macos"
+          ls -la "$bundle"
+          test -s "$(echo "$bundle"/*.app.tar.gz)"
+          test -s "$(echo "$bundle"/*.app.tar.gz.sig)"
       - name: Keep pictures of the opened window
         if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
