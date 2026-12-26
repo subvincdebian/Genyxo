@@ -147,6 +147,27 @@ export type PopoverHandle = Readonly<{
   openAt: (x: number, y: number) => void;
 }>;
 
+let held = false;
+const releases = ["pointerup", "pointercancel"] as const;
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", () => (held = true), true);
+  for (const name of releases)
+    window.addEventListener(name, () => (held = false), true);
+}
+function afterPress(show: () => void) {
+  if (!held) return show();
+  const wait = new AbortController();
+  for (const name of releases)
+    window.addEventListener(
+      name,
+      () => {
+        wait.abort();
+        setTimeout(show);
+      },
+      { capture: true, signal: wait.signal },
+    );
+}
+
 export function Popover({
   trigger,
   className = "",
@@ -179,11 +200,13 @@ export function Popover({
 
   const point = useRef<DOMRect | null>(null);
   useImperativeHandle(handle, () => ({
-    openAt: (x, y) => {
-      if (popup.current?.matches(":popover-open")) popup.current.hidePopover();
-      point.current = new DOMRect(x, y, 0, 0);
-      popup.current?.showPopover();
-    },
+    openAt: (x, y) =>
+      afterPress(() => {
+        if (popup.current?.matches(":popover-open"))
+          popup.current.hidePopover();
+        point.current = new DOMRect(x, y, 0, 0);
+        popup.current?.showPopover();
+      }),
   }));
 
   function position() {

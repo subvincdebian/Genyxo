@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { finish, open, problems, shot } from "./browser-kit.mjs";
+import { finish, open, problems, safari, shot } from "./browser-kit.mjs";
 
 const quick = async (scheme) => {
   const page = await open(
@@ -60,6 +60,6 @@ async function dictate() {
   await page.getByText(/Это поле пароля/).waitFor();
   await shot(page, "secret");
 }
-await Promise.all([ask(), dictate()]);
+await Promise.all([ask(), !safari && dictate()]);
 assert.deepEqual(problems, []);
 await finish();

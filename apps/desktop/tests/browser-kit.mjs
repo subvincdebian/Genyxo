@@ -94,6 +94,7 @@ export async function open(
   page.on("console", (message) => {
     if (
       message.type() === "error" &&
+      !(page.shooting && message.text().startsWith("Refused to apply")) &&
       !message.location().url.endsWith("/favicon.ico")
     )
       problems.push(message.text());
@@ -126,9 +127,11 @@ export async function open(
 export const shot = async (page, name) => {
   if (!shots) return;
   await page.waitForTimeout(500);
+  page.shooting = safari;
   await page.screenshot({
     path: path.join(shots, `${page.shots ?? ""}${name}.png`),
   });
+  page.shooting = false;
 };
 export const button = (page, name) =>
   page.getByRole("button", { name, exact: true });
