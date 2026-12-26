@@ -126,7 +126,7 @@ jobs:
             args+=(--features native-account)
           fi
           if [[ -n "$BUNDLE_TARGET" ]]; then
-            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+            (cd "$DESKTOP/src-tauri" && rustup target add aarch64-apple-darwin x86_64-apple-darwin)
             args+=(--target "$BUNDLE_TARGET")
           fi
           pnpm --filter @genyxo/desktop exec tauri build "${args[@]}" -- --locked
