@@ -18,12 +18,19 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 44] = [
+const OPERATIONS: [&str; 79] = [
     "models-list",
     "conversations-list",
     "conversations-messages",
     "conversations-update",
+    "conversations-compact",
+    "conversations-mark",
+    "conversations-fork",
+    "conversations-share",
     "conversations-delete",
+    "remote-open",
+    "remote-sync",
+    "remote-close",
     "projects-list",
     "projects-save",
     "projects-delete",
@@ -32,6 +39,13 @@ const OPERATIONS: [&str; 44] = [
     "library-create",
     "library-update",
     "library-delete",
+    "artifacts-get",
+    "artifacts-save",
+    "artifacts-versions",
+    "artifacts-version",
+    "artifacts-export",
+    "artifacts-image",
+    "artifacts-delete",
     "pins-list",
     "pins-save",
     "scheduled-list",
@@ -63,7 +77,36 @@ const OPERATIONS: [&str; 44] = [
     "voice-transcribe",
     "voice-speak",
     "chat-stop",
+    "interactions-get",
+    "interactions-save",
+    "notifications-list",
+    "account-overview",
+    "account-avatar",
+    "avatar-save",
+    "account-sessions",
+    "session-revoke",
+    "sessions-revoke",
+    "account-history",
+    "account-transactions",
+    "account-purchases",
+    "account-receipt",
+    "account-referrals",
+    "account-shares",
+    "account-files",
+    "account-ratings",
+    "account-usage",
+    "account-export",
+    "account-deletion",
+    "session-rename",
 ];
+const PET_OPERATIONS: [&str; 5] = [
+    "models-list",
+    "scheduled-list",
+    "notifications-list",
+    "interactions-get",
+    "voice-transcribe",
+];
+const QUICK_OPERATIONS: [&str; 2] = ["interactions-get", "voice-transcribe"];
 const MAX_REQUEST: usize = 2_000_000;
 const MAX_REPLY: usize = 8 * 1024 * 1024;
 const MAX_MEDIA: usize = 12 * 1024 * 1024;
@@ -72,6 +115,7 @@ const MAX_WIRE: usize = 32 * 1024 * 1024;
 const MAX_MESSAGE: usize = 2_000;
 const MAX_FILES: usize = 20;
 const MAX_RUNS: usize = 4;
+const ARTIFACT_KINDS: [&str; 7] = ["doc", "slides", "sheet", "data", "board", "design", "model"];
 const JS_INT: u64 = 9_007_199_254_740_991;
 const CALL: Duration = Duration::from_secs(30);
 const SLOW_CALL: Duration = Duration::from_secs(90);
@@ -123,6 +167,13 @@ fn failure_code(status: StatusCode) -> &'static str {
     }
 }
 
+fn unknown_operation(status: StatusCode, problem: &Value) -> bool {
+    status == StatusCode::NOT_FOUND
+        && ["detail", "message"]
+            .iter()
+            .any(|key| problem[key] == "native_workspace_not_found")
+}
+
 fn readable(value: &Value) -> Option<String> {
     let text = value.get("detail").or_else(|| value.get("message"))?;
     let text = text.as_str()?.trim();
@@ -151,14 +202,18 @@ async fn bytes(mut response: Response, limit: usize) -> Reply<Vec<u8>> {
 async fn refusal(account: &Account, lease: &AccountReadLease, response: Response) -> Failure {
     let status = response.status();
     let _ = account.current_read(lease, status == StatusCode::UNAUTHORIZED);
-    let message = bytes(response, 65_536)
+    let problem = bytes(response, 65_536)
         .await
         .ok()
         .and_then(|body| serde_json::from_slice::<Value>(&body).ok())
-        .and_then(|value| readable(&value));
+        .unwrap_or_default();
     Failure {
-        code: failure_code(status),
-        message,
+        code: if unknown_operation(status, &problem) {
+            "outdated"
+        } else {
+            failure_code(status)
+        },
+        message: readable(&problem),
     }
 }
 
@@ -176,7 +231,11 @@ async fn call(account: &Account, operation: &str, input: &Value) -> Reply<Value>
         .timeout(
             if matches!(
                 operation,
-                "voice-transcribe" | "voice-speak" | "scheduled-run"
+                "voice-transcribe"
+                    | "voice-speak"
+                    | "scheduled-run"
+                    | "conversations-compact"
+                    | "conversations-fork"
             ) {
                 SLOW_CALL
             } else {
@@ -210,7 +269,13 @@ pub(crate) async fn desktop_workspace_call(
     operation: String,
     input: Value,
 ) -> Reply<Value> {
-    if !crate::packaged_workspace_window(&window) {
+    let quick = crate::quick_window::quick_page(&window);
+    if !quick && !crate::pet_window::companion_window(&window)
+        || quick && !QUICK_OPERATIONS.contains(&operation.as_str())
+    {
+        return Err(Failure::code("forbidden"));
+    }
+    if crate::pet_window::pet_page(&window) && !PET_OPERATIONS.contains(&operation.as_str()) {
         return Err(Failure::code("forbidden"));
     }
     call(&account, &operation, &input).await
@@ -239,6 +304,10 @@ pub(crate) struct Turn {
     preset_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    artifact_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    artifact_kind: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     files: Vec<TurnFile>,
 }
@@ -268,6 +337,11 @@ impl Turn {
                 .mode
                 .as_deref()
                 .is_none_or(|mode| matches!(mode, "search" | "research" | "agent"))
+            && self.artifact_id.as_deref().is_none_or(canonical_uuid)
+            && self
+                .artifact_kind
+                .as_deref()
+                .is_none_or(|kind| ARTIFACT_KINDS.contains(&kind))
             && self.files.len() <= MAX_FILES
             && self.files.iter().all(|file| {
                 !file.name.is_empty()
@@ -445,7 +519,7 @@ pub(crate) fn desktop_workspace_stream(
     turns: State<'_, Turns>,
     turn: Turn,
 ) -> Reply<()> {
-    if !crate::packaged_workspace_window(&window) {
+    if !crate::pet_window::companion_window(&window) {
         return Err(Failure::code("forbidden"));
     }
     if !turn.valid() {
@@ -501,7 +575,7 @@ pub(crate) async fn desktop_workspace_stop(
     turns: State<'_, Turns>,
     client_request_id: String,
 ) -> Reply<()> {
-    if !crate::packaged_workspace_window(&window) || !canonical_uuid(&client_request_id) {
+    if !crate::pet_window::companion_window(&window) || !canonical_uuid(&client_request_id) {
         return Err(Failure::code("forbidden"));
     }
     if !turns.mark(&client_request_id, true) {
@@ -533,7 +607,7 @@ pub(crate) async fn desktop_workspace_image(
     account: State<'_, Account>,
     url: String,
 ) -> Reply<String> {
-    if !crate::packaged_workspace_window(&window) {
+    if !crate::pet_window::companion_window(&window) {
         return Err(Failure::code("forbidden"));
     }
     let path = media_path(&url).ok_or_else(|| Failure::code("invalid"))?;
@@ -603,7 +677,7 @@ pub(crate) fn desktop_notify(window: WebviewWindow, title: String, body: String)
 
 #[tauri::command]
 pub(crate) fn desktop_open_link(window: WebviewWindow, url: String) -> Reply<()> {
-    if !crate::packaged_workspace_window(&window) || !window.is_focused().unwrap_or(false) {
+    if !crate::pet_window::companion_window(&window) || !window.is_focused().unwrap_or(false) {
         return Err(Failure::code("forbidden"));
     }
     let url = external_link(&url).ok_or_else(|| Failure::code("invalid"))?;
@@ -648,6 +722,12 @@ mod tests {
                 .unwrap()
                 .valid()
         );
+        for file in [
+            json!({"artifactKind":"doc"}),
+            json!({"artifactId":"00000000-0000-4000-8000-000000000001"}),
+        ] {
+            assert!(turn(file).unwrap().valid());
+        }
         assert!(turn(json!({"userId":1})).is_err());
         for bad in [
             json!({"message":" "}),
@@ -657,6 +737,8 @@ mod tests {
             json!({"clientRequestId":"x"}),
             json!({"conversationId":0}),
             json!({"mode":"shell"}),
+            json!({"artifactId":"../x"}),
+            json!({"artifactKind":"virus"}),
         ] {
             assert!(!turn(bad).unwrap().valid());
         }
@@ -707,6 +789,15 @@ mod tests {
         assert!(media_path(&format!("https://genyxo.com/api/chat/media/{ID}")).is_some());
         assert!(media_path(&format!("https://example.org/api/chat/media/{ID}")).is_none());
         assert!(media_path("/api/chat/media/../users").is_none());
+    }
+
+    #[test]
+    fn an_operation_the_server_does_not_know_is_not_a_missing_item() {
+        let missing = json!({"detail":"Chat not found"});
+        let unknown = json!({"detail":"native_workspace_not_found"});
+        assert!(unknown_operation(StatusCode::NOT_FOUND, &unknown));
+        assert!(!unknown_operation(StatusCode::NOT_FOUND, &missing));
+        assert!(!unknown_operation(StatusCode::FORBIDDEN, &unknown));
     }
 
     #[test]

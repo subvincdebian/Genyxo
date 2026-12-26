@@ -1,11 +1,24 @@
-export type SideKind = "files" | "changes" | "terminal" | "chat";
-export type SideTab = Readonly<{ id: string; kind: SideKind; chat?: string }>;
+export type SideKind =
+  "files" | "changes" | "terminal" | "chat" | "activity" | "tasks" | "artifact";
+export const sidePlaces = ["left", "right", "top", "bottom"] as const;
+export type SidePlace = (typeof sidePlaces)[number];
+const placeKey = "genyxo.desktop.side-place.v1";
+export const readPlace = (): SidePlace =>
+  sidePlaces.find((at) => at === localStorage.getItem(placeKey)) ?? "right";
+export const keepPlace = (at: SidePlace) => localStorage.setItem(placeKey, at);
+export type SideTab = Readonly<{
+  id: string;
+  kind: SideKind;
+  chat?: string;
+  file?: string;
+}>;
 export type Side = Readonly<{
   open: boolean;
   tabs: readonly SideTab[];
   active: string | null;
   split: boolean;
   wide: boolean;
+  at: SidePlace;
 }>;
 
 export const activeTab = (side: Side) =>

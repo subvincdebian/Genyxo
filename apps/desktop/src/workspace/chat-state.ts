@@ -1,13 +1,26 @@
 import type { TurnFile, TurnRequest } from "./api.ts";
-import type { FailureCode, StoredFile, StoredMessage } from "./contracts.ts";
-import { chatTitle, count, identity, isRow, maybe, strings, text, type Row } from "./values.ts";
+import {
+  noMarks,
+  type FailureCode,
+  type Marks,
+  type StoredFile,
+  type StoredMessage,
+} from "./contracts.ts";
+import { readContext, type ContextUsage } from "./context-usage.ts";
+import {
+  chatTitle,
+  count,
+  identity,
+  isRow,
+  maybe,
+  strings,
+  text,
+  type Row,
+} from "./values.ts";
 
 export type MessageStatus =
-  | "done"
-  | "waiting"
-  | "streaming"
-  | "stopped"
-  | "failed";
+  "done" | "waiting" | "streaming" | "stopped" | "failed";
+export const COMPACTING = "Summarizing earlier messages";
 export type Message = Readonly<{
   key: string;
   id: number | null;
@@ -20,6 +33,8 @@ export type Message = Readonly<{
   thought: string;
   sources: readonly string[];
   suggestions: readonly string[];
+  activity: readonly string[];
+  at: string | null;
   error: Readonly<{ code: FailureCode; detail: string | null }> | null;
 }>;
 export type Chat = Readonly<{
@@ -33,6 +48,8 @@ export type Chat = Readonly<{
   active: string | null;
   stopping: boolean;
   request: TurnRequest | null;
+  context: ContextUsage | null;
+  marks: Marks;
 }>;
 
 export const emptyChat = (
@@ -49,6 +66,8 @@ export const emptyChat = (
   active: null,
   stopping: false,
   request: null,
+  context: null,
+  marks: noMarks,
 });
 
 const blank = {
@@ -59,6 +78,8 @@ const blank = {
   thought: "",
   sources: [],
   suggestions: [],
+  activity: [],
+  at: null,
   error: null,
 } as const;
 
@@ -70,6 +91,9 @@ export const fromStored = (row: StoredMessage): Message => ({
   text: row.content,
   files: row.files,
   model: row.model,
+  sources: row.sources ?? [],
+  activity: row.activity ?? [],
+  at: row.createdAt || null,
   status: "done",
 });
 
@@ -96,6 +120,7 @@ export function beginTurn(chat: Chat, request: TurnRequest): Chat {
         role: "user",
         text: request.message,
         files: storedFiles(request.files),
+        at: new Date().toISOString(),
         status: "done",
       },
       {
@@ -188,10 +213,22 @@ export function applyEvent(chat: Chat, id: string, event: Row): Chat {
       return patchAnswer(chat, id, (message) => ({
         ...message,
         step: maybe(event.step),
+        activity:
+          typeof event.step === "string" &&
+          !message.activity.includes(event.step)
+            ? [...message.activity, event.step]
+            : message.activity,
         sources: strings(event.sources).length
           ? strings(event.sources)
           : message.sources,
       }));
+    case "context":
+      return { ...chat, context: readContext(event.context) ?? chat.context };
+    case "plugins":
+      return {
+        ...chat,
+        marks: { ...chat.marks, plugins: strings(event.plugins) },
+      };
     case "thought":
       return patchAnswer(chat, id, (message) => ({
         ...message,
@@ -214,6 +251,7 @@ export function applyEvent(chat: Chat, id: string, event: Row): Chat {
         ...patchAnswer(chat, id, (message) => ({
           ...message,
           id: identity(event.messageId),
+          at: new Date().toISOString(),
           status: "done",
           step: null,
         })),

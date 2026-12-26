@@ -81,3 +81,28 @@ test("workspace 401 recovery keeps the existing protected Account proxy and dist
     else process.env.BACKEND_URL = originalBackend;
   }
 });
+
+test("the proxy passes the visitor's country and ignores one the browser made up", async () => {
+  const { proxyBackendRequest } = await load(proxySource);
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (_input, init) => {
+    seen.push(new Headers(init.headers).get("x-genyxo-country"));
+    return Response.json({});
+  };
+  try {
+    for (const headers of [
+      { "x-vercel-ip-country": "UA", "x-genyxo-country": "DE" },
+      { "x-genyxo-country": "DE" },
+    ])
+      await proxyBackendRequest(
+        new Request("https://genyxo.com/api/payment/buy", {
+          method: "POST",
+          headers,
+        }),
+      );
+    assert.deepEqual(seen, ["UA", null]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

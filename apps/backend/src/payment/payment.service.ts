@@ -188,6 +188,7 @@ export class PaymentService {
     userId: number,
     packId: number,
     method: "crypto" | "card" = "crypto",
+    ipCountry: string | null = null,
   ) {
     const pack = PACKS[packId];
     if (!pack) throw new BadRequestException("Package not found");
@@ -218,7 +219,7 @@ export class PaymentService {
           "Too many unpaid invoices. Finish or wait for one of them first.",
           HttpStatus.TOO_MANY_REQUESTS,
         );
-      return this.openInvoice(userId, packId, method);
+      return this.openInvoice(userId, packId, method, ipCountry);
     });
   }
 
@@ -281,6 +282,7 @@ export class PaymentService {
     userId: number,
     packId: number,
     method: "crypto" | "card",
+    ipCountry: string | null,
   ) {
     const pack = PACKS[packId];
     const transaction = this.transactionRepo.create({
@@ -291,6 +293,7 @@ export class PaymentService {
       status: TransactionStatus.PENDING,
       provider: "NOWPAYMENTS",
       description: `${pack.name} · ${method === "card" ? "card" : "crypto"} checkout`,
+      ipCountry,
     });
 
     const savedTx = await this.transactionRepo.save(transaction);

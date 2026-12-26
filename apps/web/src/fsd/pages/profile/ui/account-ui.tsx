@@ -268,6 +268,21 @@ export function AccountNavIcon({ section }: { section: string }) {
         <path d="M5 8v13h14V8m-10 4h6" />
       </>
     ),
+    abilities: (
+      <path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z" />
+    ),
+    wellbeing: (
+      <>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2M9 2h6" />
+      </>
+    ),
+    data: (
+      <>
+        <ellipse cx="12" cy="6" rx="8" ry="3" />
+        <path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+      </>
+    ),
     usage: <path d="M4 3v17h17M8 15v-4m5 4V6m5 9V9" />,
     referrals: (
       <>

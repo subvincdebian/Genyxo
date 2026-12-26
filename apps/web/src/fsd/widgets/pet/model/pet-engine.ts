@@ -103,8 +103,10 @@ export function createPetEngine(options: PetEngineOptions) {
       const previousY = y;
       x += (targetX - x) * follow;
       y += (targetY - y) * follow;
-      velocityX = ((x - previousX) / delta) * 16;
-      velocityY = ((y - previousY) / delta) * 16;
+      if (delta > 0) {
+        velocityX = ((x - previousX) / delta) * 16;
+        velocityY = ((y - previousY) / delta) * 16;
+      }
       if (Math.abs(velocityX) > 0.6) facing = velocityX > 0 ? 1 : -1;
       tilt += (Math.max(-14, Math.min(14, velocityX * 0.9)) - tilt) * 0.2;
       clampToViewport();

@@ -13,7 +13,10 @@ export function useExplain() {
             "Этот путь закрыт: он вне проекта или может хранить секреты.",
           );
         case "missing":
-          return t("The file or folder is gone.", "Файла или папки больше нет.");
+          return t(
+            "The file or folder is gone.",
+            "Файла или папки больше нет.",
+          );
         case "binary":
           return t("This is not a text file.", "Это не текстовый файл.");
         case "large":
@@ -74,6 +77,66 @@ export function useExplain() {
           return t(
             "The server did not accept your SSH key. Genyxo never uses passwords.",
             "Сервер не принял ваш SSH-ключ. Пароли Genyxo не использует.",
+          );
+        case "config":
+          return t(
+            "This does not look like an SSH config file.",
+            "Это не похоже на файл настроек SSH.",
+          );
+        case "tasks":
+          return t(
+            "Too many commands run in the background. Stop one of them.",
+            "В фоне работает слишком много команд. Остановите одну из них.",
+          );
+        case "secret":
+          return t(
+            "A file with secrets is prepared for the commit. Remove it from Git first.",
+            "К коммиту подготовлен файл с секретами. Сначала уберите его из Git.",
+          );
+        case "many":
+          return t(
+            "There are too many changed files. Commit them yourself first.",
+            "Изменённых файлов слишком много. Сначала закоммитьте их сами.",
+          );
+        case "commit":
+          return t(
+            "Git did not make the commit. Check your name in Git and the project hooks.",
+            "Git не сделал коммит. Проверьте имя в Git и хуки проекта.",
+          );
+        case "no-site":
+          return t(
+            "The folder is not linked to GitHub, GitLab or Bitbucket.",
+            "Папка не связана с GitHub, GitLab или Bitbucket.",
+          );
+        case "no-base":
+          return t(
+            "Could not find the main branch on the server. Run git fetch.",
+            "Не нашлась главная ветка на сервере. Выполните git fetch.",
+          );
+        case "base":
+          return t(
+            "This is the main branch. Enter a name for a new one.",
+            "Это главная ветка. Введите имя новой.",
+          );
+        case "empty":
+          return t(
+            "There is nothing to send: the branch has no new commits.",
+            "Отправлять нечего: в ветке нет новых коммитов.",
+          );
+        case "push":
+          return t(
+            "Git could not push the branch. Try it in the terminal to see why.",
+            "Git не смог отправить ветку. Повторите в терминале, чтобы увидеть причину.",
+          );
+        case "push-auth":
+          return t(
+            "The site did not accept your Git sign-in.",
+            "Сайт не принял ваш вход в Git.",
+          );
+        case "push-behind":
+          return t(
+            "The branch on the server has newer commits. Pull them first.",
+            "В ветке на сервере есть более новые коммиты. Сначала заберите их.",
           );
         default:
           return t("The action failed.", "Не получилось выполнить действие.");

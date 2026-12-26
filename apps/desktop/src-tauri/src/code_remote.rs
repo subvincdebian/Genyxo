@@ -2,8 +2,16 @@ use crate::code_workspace::{
     Entry, Finished, Input, MAX_ENTRIES, MAX_MATCHES, MAX_OUTPUT, MAX_READ, MAX_WRITE, Match,
     RUN_LIMIT, Raw, Reply, SKIPPED, console_text, digest, launch, secret, system_tool,
 };
+use crate::menu_folder::local_path;
 use serde::Serialize;
-use std::{collections::BTreeSet, fs, path::Path, process::Command, time::Duration};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::RwLock,
+    time::Duration,
+};
 
 const CALL_LIMIT: Duration = Duration::from_secs(30);
 const MAX_CONFIG: u64 = 256 * 1024;
@@ -12,6 +20,20 @@ const GUARD: &str = r#"r=$(readlink -f -- "$1") && [ -d "$r" ] || exit 44
 p="$r"; [ -z "$2" ] || p="$r/$2"
 [ "$(readlink -m -- "$p")" = "$p" ] || exit 45
 "#;
+
+static CONFIG: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+#[derive(Serialize, Debug, PartialEq)]
+pub(crate) struct Host {
+    name: String,
+    address: Option<String>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Hosts {
+    file: Option<String>,
+    hosts: Vec<Host>,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Remote {
@@ -117,6 +139,9 @@ pub(crate) fn connect(host: &str, line: &str) -> Reply<Command> {
         "-o",
         "LogLevel=ERROR",
     ]);
+    if let Some(file) = config() {
+        command.arg("-F").arg(file);
+    }
     if let Some(port) = port {
         command.args(["-p", port]);
     }
@@ -165,27 +190,88 @@ fn ask(
     }
 }
 
-pub(crate) fn hosts(home: &Path) -> Vec<String> {
-    let file = home.join(".ssh").join("config");
-    if !fs::metadata(&file).is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_CONFIG) {
+fn config() -> Option<PathBuf> {
+    CONFIG.read().ok().and_then(|file| file.clone())
+}
+
+pub(crate) fn valid_config(file: &Path) -> bool {
+    file.parent().is_some_and(local_path)
+        && fs::symlink_metadata(file).is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_CONFIG)
+        && fs::read_to_string(file).is_ok_and(|text| !text.contains('\0'))
+}
+
+pub(crate) fn use_config(file: Option<PathBuf>) -> Reply<()> {
+    *CONFIG.write().map_err(|_| "failed")? = file;
+    Ok(())
+}
+
+pub(crate) fn known_hosts(home: &Path) -> Hosts {
+    let chosen = config();
+    let usual = home.join(".ssh").join("config");
+    Hosts {
+        hosts: hosts(chosen.as_deref().unwrap_or(&usual)),
+        file: chosen.map(|file| file.to_string_lossy().into_owned()),
+    }
+}
+
+fn hosts(file: &Path) -> Vec<Host> {
+    if !fs::metadata(file).is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_CONFIG) {
         return Vec::new();
     }
-    let found: BTreeSet<String> = fs::read_to_string(&file)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|row| {
-            let (key, names) = row.trim().split_once([' ', '\t', '='])?;
-            key.eq_ignore_ascii_case("host").then(|| names.to_owned())
+    let mut found: BTreeMap<String, [Option<String>; 3]> = BTreeMap::new();
+    let mut current: Vec<String> = Vec::new();
+    for row in fs::read_to_string(file).unwrap_or_default().lines() {
+        let Some((key, value)) = row.trim().split_once([' ', '\t', '=']) else {
+            continue;
+        };
+        let value = value.trim_matches(|c: char| c.is_whitespace() || c == '=' || c == '"');
+        let field = match key.to_ascii_lowercase().as_str() {
+            "host" => {
+                current = value
+                    .split_whitespace()
+                    .map(|name| name.trim_matches('"').to_owned())
+                    .filter(|name| valid_host(name))
+                    .collect();
+                for name in &current {
+                    found.entry(name.clone()).or_default();
+                }
+                continue;
+            }
+            "match" => {
+                current.clear();
+                continue;
+            }
+            "hostname" => 0,
+            "user" => 1,
+            "port" => 2,
+            _ => continue,
+        };
+        for name in &current {
+            if let Some(fields) = found.get_mut(name) {
+                fields[field].get_or_insert_with(|| value.to_owned());
+            }
+        }
+    }
+    found
+        .into_iter()
+        .take(MAX_HOSTS)
+        .map(|(name, [address, user, port])| {
+            let full = format!(
+                "{}{}{}",
+                user.as_ref()
+                    .map(|user| format!("{user}@"))
+                    .unwrap_or_default(),
+                address.as_deref().unwrap_or(&name),
+                port.filter(|port| port != "22")
+                    .map(|port| format!(":{port}"))
+                    .unwrap_or_default()
+            );
+            Host {
+                address: (full != name && valid_host(&full)).then_some(full),
+                name,
+            }
         })
-        .flat_map(|names| {
-            names
-                .split_whitespace()
-                .map(|name| name.trim_matches('"').to_owned())
-                .collect::<Vec<_>>()
-        })
-        .filter(|name| valid_host(name))
-        .collect();
-    found.into_iter().take(MAX_HOSTS).collect()
+        .collect()
 }
 
 pub(crate) fn folders(host: &str, path: &str) -> Reply<Folders> {
@@ -410,8 +496,8 @@ grep -rIinZF -m 20 {} -e "$2" . 2>/dev/null | cut -c1-1200 | head -n 400"#,
         Ok(named.chain(inside).take(MAX_MATCHES).collect())
     }
 
-    pub(crate) fn run(&self, command: &str, started: impl FnOnce(u32)) -> Reply<Finished> {
-        let command = connect(
+    pub(crate) fn job(&self, command: &str) -> Reply<Command> {
+        connect(
             &self.host,
             &line(
                 r#"cd -- "$1" || exit 44
@@ -428,7 +514,11 @@ kill "$watch" 2>/dev/null
 exit "$code""#,
                 &[&self.root, command],
             ),
-        )?;
+        )
+    }
+
+    pub(crate) fn run(&self, command: &str, started: impl FnOnce(u32)) -> Reply<Finished> {
+        let command = self.job(command)?;
         let result = launch(command, RUN_LIMIT, MAX_OUTPUT, Input::Held, true, started)?;
         Ok(Finished {
             exit_code: result.exit_code,
@@ -488,10 +578,25 @@ mod tests {
         fs::create_dir_all(home.join(".ssh")).unwrap();
         fs::write(
             home.join(".ssh/config"),
-            "Host web api\n  HostName 10.0.0.1\nHost *\nhost=box\nHost !no *.lan\n",
+            "Host web api\n  HostName 10.0.0.1\n\tUser = me\n  Port 2222\nHost *\n  User other\nhost=box\nHost !no *.lan\n",
         )
         .unwrap();
-        assert_eq!(hosts(&home), ["api", "box", "web"]);
+        let named = |name: &str, address: Option<&str>| Host {
+            name: name.to_owned(),
+            address: address.map(str::to_owned),
+        };
+        let file = home.join(".ssh/config");
+        assert_eq!(
+            hosts(&file),
+            [
+                named("api", Some("me@10.0.0.1:2222")),
+                named("box", None),
+                named("web", Some("me@10.0.0.1:2222")),
+            ]
+        );
+        assert!(valid_config(&file));
+        assert!(!valid_config(&home));
+        assert!(!valid_config(&home.join("missing")));
         fs::remove_dir_all(home).unwrap();
     }
 

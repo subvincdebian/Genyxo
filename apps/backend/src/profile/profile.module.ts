@@ -15,5 +15,6 @@ import { ProfileService } from "./profile.service";
   ],
   providers: [ProfileService],
   controllers: [ProfileController],
+  exports: [ProfileService],
 })
 export class ProfileModule {}

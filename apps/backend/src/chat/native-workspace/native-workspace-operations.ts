@@ -4,18 +4,27 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
 } from "@nestjs/common";
 import { plainToInstance, type ClassConstructor } from "class-transformer";
 import { validate } from "class-validator";
 import type { FastifyReply } from "fastify";
 import { IntegrationsService } from "../../integrations/integrations.service";
+import { artifactIdOf } from "../artifacts/artifact-kinds";
+import { ArtifactsService } from "../artifacts/artifacts.service";
 import { ChatController } from "../chat.controller";
+import { ChatService } from "../chat.service";
+import { contextBudget } from "../context/context-budget";
 import { StreamMessageDto } from "../dto/stream-message.dto";
 import { nativeModelCatalog } from "../native-reconciliation/native-model-catalog";
 import { PricingService } from "../pricing.service";
+import type { MessageMeta } from "../message.entity";
 import { AUTO_MODEL } from "../routing/model-router";
 import { VoiceController } from "../voice/voice.controller";
 import { SpeakVoiceDto, TranscribeVoiceDto } from "../voice/voice.dto";
+import { ShareService } from "../share/share.service";
+import { RemoteService } from "../remote/remote.service";
+import { ConversationStateService } from "../workspace/conversation-state.service";
 import { WorkspaceController } from "../workspace/workspace.controller";
 import { CANONICAL_NATIVE_ACCOUNT_ORIGIN } from "../../auth/native-desktop/real-native-account.module";
 import {
@@ -26,6 +35,20 @@ import {
   SkillDetailDto,
   SkillsController,
 } from "../skills/skills.controller";
+import {
+  ExportDto,
+  UsageReportDto,
+} from "../../account-data/account-data.controller";
+import { AccountDataService } from "../../account-data/account-data.service";
+import { AccountDeletionService } from "../../account-data/account-deletion.service";
+import { BillingService } from "../../billing/billing.service";
+import { InvoicesService } from "../../invoices/invoices.service";
+import { NotificationsService } from "../../notifications/notifications.service";
+import { InteractionSettingsDto } from "../../profile/dto/interaction-settings.dto";
+import { TransactionsQueryDto } from "../../profile/dto/transactions-query.dto";
+import { UpdateProfileDto } from "../../profile/dto/update-profile.dto";
+import { ProfileService } from "../../profile/profile.service";
+import { UsersService } from "../../users/users.service";
 import type { NativeWorkspaceOperation } from "./native-workspace-routes";
 
 type Input = Record<string, unknown>;
@@ -34,6 +57,7 @@ type Handler = (caller: Caller, input: Input) => Promise<unknown>;
 
 const MEDIA_PATH = "/api/chat/media/";
 export const NATIVE_HISTORY_PAGE = 50;
+const MAX_NATIVE_FILE = 5_500_000;
 
 function identifier(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)
@@ -96,15 +120,28 @@ const libraryFields = [
   "url",
   "isFavorite",
   "folderId",
+  "conversationId",
   "createdAt",
 ] as const;
-const memoryFields = ["id", "content", "enabled", "updatedAt"] as const;
+const memoryFields = [
+  "id",
+  "content",
+  "enabled",
+  "projectId",
+  "createdAt",
+  "updatedAt",
+] as const;
 const preferenceFields = [
   "timezone",
   "memory",
   "customInstructions",
   "responseLanguage",
   "sidebar",
+  "sections",
+  "instructionSets",
+  "tools",
+  "sites",
+  "defaultModel",
 ] as const;
 const taskInputFields = [
   "title",
@@ -128,6 +165,24 @@ const skillFields = [
   "model",
   "version",
   "isPublic",
+] as const;
+const interactionFields = [
+  "voice",
+  "callLanguage",
+  "dictationEnabled",
+  "notifications",
+  "shortcuts",
+] as const;
+const purchaseFields = [
+  "id",
+  "pack",
+  "credits",
+  "amount",
+  "currency",
+  "status",
+  "method",
+  "reference",
+  "createdAt",
 ] as const;
 const connectionFields = [
   "id",
@@ -163,6 +218,18 @@ export class NativeWorkspaceOperations {
     private readonly pricing: PricingService,
     private readonly integrations: IntegrationsService,
     private readonly skills: SkillsController,
+    private readonly chats: ChatService,
+    private readonly states: ConversationStateService,
+    private readonly shares: ShareService,
+    private readonly remote: RemoteService,
+    private readonly users: UsersService,
+    private readonly profile: ProfileService,
+    private readonly billing: BillingService,
+    private readonly invoices: InvoicesService,
+    private readonly notifications: NotificationsService,
+    private readonly data: AccountDataService,
+    private readonly deletion: AccountDeletionService,
+    private readonly artifacts: ArtifactsService,
   ) {
     this.handlers = {
       "models-list": async () => this.models(),
@@ -172,8 +239,17 @@ export class NativeWorkspaceOperations {
           ...query,
           limit: NATIVE_HISTORY_PAGE,
         });
+        const states = await this.states.ofMany(
+          caller.user.id,
+          page.items.map((row) => row.id),
+        );
         return {
-          items: page.items.map((row) => project(row, conversationFields)),
+          items: page.items.map((row) => ({
+            ...project(row, conversationFields),
+            unread: states.get(row.id)?.unread ?? false,
+            section: states.get(row.id)?.section ?? null,
+            forkedFrom: states.get(row.id)?.forkedFrom?.id ?? null,
+          })),
           hasMore: page.hasMore,
         };
       },
@@ -195,6 +271,9 @@ export class NativeWorkspaceOperations {
         return {
           items: rows.map((row) => this.message(row)),
           hasMore,
+          ...(before === undefined
+            ? { state: await this.states.of(caller.user.id, identifier(id)) }
+            : {}),
         };
       },
       "conversations-update": async (caller, input) => {
@@ -204,11 +283,102 @@ export class NativeWorkspaceOperations {
           "pinned",
           "archived",
           "projectId",
+          "unread",
+          "section",
         ]);
+        const { unread, section, ...rest } = patch;
+        const placed =
+          unread === undefined && section === undefined
+            ? await this.states.of(caller.user.id, identifier(id))
+            : await this.states.place(caller.user.id, identifier(id), {
+                unread,
+                section,
+              });
+        return {
+          ...project(
+            await this.workspace.patchConversation(
+              caller,
+              identifier(id),
+              rest,
+            ),
+            conversationFields,
+          ),
+          unread: placed.unread,
+          section: placed.section,
+        };
+      },
+      "conversations-mark": async (caller, input) => {
+        const { id, messageId, ...marks } = pick(input, [
+          "id",
+          "messageId",
+          "chapter",
+          "rating",
+        ]);
+        return this.states.mark(
+          caller.user.id,
+          identifier(id),
+          identifier(messageId),
+          marks,
+        );
+      },
+      "conversations-fork": async (caller, input) => {
+        const { id, messageId, title } = pick(input, [
+          "id",
+          "messageId",
+          "title",
+        ]);
+        const from = identifier(id);
+        const through =
+          messageId === undefined ? undefined : identifier(messageId);
+        this.spend("fork", caller.user.id, 10);
         return project(
-          await this.workspace.patchConversation(caller, identifier(id), patch),
+          await this.states.fork(caller.user.id, from, {
+            title,
+            messageId: through,
+          }),
           conversationFields,
         );
+      },
+      "conversations-share": async (caller, input) => {
+        const { id, action } = pick(input, ["id", "action"]);
+        const chat = identifier(id);
+        if (action === "status") return this.share(caller, chat, "status");
+        if (action === "link") {
+          const { publicId } = await this.workspace.conversationKey(
+            caller,
+            chat,
+          );
+          return { url: `${CANONICAL_NATIVE_ACCOUNT_ORIGIN}/c/${publicId}` };
+        }
+        if (action !== "create" && action !== "delete")
+          throw new BadRequestException("invalid_request");
+        this.spend("share", caller.user.id, 20);
+        return this.share(caller, chat, action);
+      },
+      "remote-open": async (caller, input) => {
+        const { id, title } = pick(input, ["id", "title"]);
+        this.spend("remote-open", caller.user.id, 20);
+        const { code, ...opened } = await this.remote.open(
+          caller.user.id,
+          id,
+          title,
+        );
+        return {
+          ...opened,
+          url: `${CANONICAL_NATIVE_ACCOUNT_ORIGIN}/remote/${String(id)}#${code}`,
+        };
+      },
+      "remote-sync": async (caller, input) => {
+        const { id, view } = pick(input, ["id", "view"]);
+        this.spend("remote-sync", caller.user.id, 240);
+        return this.remote.sync(caller.user.id, id, view);
+      },
+      "remote-close": async (caller, input) =>
+        this.remote.close(caller.user.id, pick(input, ["id"]).id),
+      "conversations-compact": async (caller, input) => {
+        const id = identifier(pick(input, ["id"]).id);
+        this.spend("compact", caller.user.id, 6);
+        return this.chats.compactConversation(caller.user.id, id);
       },
       "conversations-delete": async (caller, input) =>
         this.workspace.deleteConversation(
@@ -250,12 +420,13 @@ export class NativeWorkspaceOperations {
       "library-list": async (caller, input) => {
         const page = await this.workspace.library(
           caller,
-          pick(input, ["search", "tab", "sort", "offset"]),
+          pick(input, ["search", "tab", "sort", "offset", "conversationId"]),
         );
         return {
           items: page.items.map((row) => ({
             ...project(row, libraryFields),
             url: this.webUrl(row.url),
+            artifactId: artifactIdOf(row.url),
           })),
           hasMore: page.hasMore,
         };
@@ -269,16 +440,55 @@ export class NativeWorkspaceOperations {
         return {
           ...project(row, libraryFields),
           url: this.webUrl(row.url),
+          artifactId: artifactIdOf(row.url),
           content: content ?? null,
         };
       },
       "library-create": async (caller, input) => {
         const row = await this.workspace.createLibrary(
           caller,
-          pick(input, ["name", "type", "content", "data", "mime_type"]),
+          pick(input, [
+            "name",
+            "type",
+            "content",
+            "data",
+            "mime_type",
+            "conversationId",
+          ]),
         );
         return { ...project(row, libraryFields), url: this.webUrl(row.url) };
       },
+      "artifacts-get": async (caller, input) =>
+        this.artifacts.get(caller.user.id, pick(input, ["id"]).id),
+      "artifacts-save": async (caller, input) =>
+        this.artifacts.save(
+          caller.user.id,
+          pick(input, [
+            "id",
+            "kind",
+            "title",
+            "content",
+            "revision",
+            "conversationId",
+          ]),
+        ),
+      "artifacts-versions": async (caller, input) =>
+        this.artifacts.versions(caller.user.id, pick(input, ["id"]).id),
+      "artifacts-version": async (caller, input) => {
+        const { id, revision } = pick(input, ["id", "revision"]);
+        return this.artifacts.version(caller.user.id, id, revision);
+      },
+      "artifacts-export": async (caller, input) => {
+        const { id, format } = pick(input, ["id", "format"]);
+        const file = await this.artifacts.export(caller.user.id, id, format);
+        if (file.data.length > MAX_NATIVE_FILE)
+          throw new PayloadTooLargeException("The file is too large");
+        return { ...file, data: file.data.toString("base64") };
+      },
+      "artifacts-image": async (caller, input) =>
+        this.artifacts.addImage(caller.user.id, pick(input, ["data"])),
+      "artifacts-delete": async (caller, input) =>
+        this.artifacts.remove(caller.user.id, pick(input, ["id"]).id),
       "pins-list": async (caller, input) => {
         pick(input, []);
         return this.workspace.pins(caller);
@@ -433,7 +643,12 @@ export class NativeWorkspaceOperations {
         return { items: items.map((row) => project(row, memoryFields)) };
       },
       "memory-save": async (caller, input) => {
-        const { id, ...body } = pick(input, ["id", "content", "enabled"]);
+        const { id, ...body } = pick(input, [
+          "id",
+          "content",
+          "enabled",
+          "projectId",
+        ]);
         const saved =
           id === undefined
             ? await this.workspace.createMemory(caller, body)
@@ -461,7 +676,227 @@ export class NativeWorkspaceOperations {
           throw new BadRequestException("invalid_request");
         return this.workspace.stop(caller, { clientRequestId });
       },
+      "interactions-get": async (caller, input) => {
+        pick(input, []);
+        return project(
+          await this.users.interactionSettings(caller.user.id),
+          interactionFields,
+        );
+      },
+      "interactions-save": async (caller, input) => {
+        const body = await validated(
+          InteractionSettingsDto,
+          pick(input, interactionFields),
+        );
+        this.spend("interactions", caller.user.id, 60);
+        return project(
+          await this.profile.updateInteractionSettings(caller.user.id, {
+            ...body,
+          }),
+          interactionFields,
+        );
+      },
+      "notifications-list": async (caller, input) => {
+        pick(input, []);
+        const rows = await this.notifications.getUserNotifications(
+          caller.user.id,
+        );
+        return {
+          items: rows.map((row) =>
+            project(row, ["id", "title", "message", "isRead", "createdAt"]),
+          ),
+        };
+      },
+      "account-overview": async (caller, input) => {
+        pick(input, []);
+        const [user, security] = await Promise.all([
+          this.users.findOneById(caller.user.id),
+          this.profile.security(caller.user.id),
+        ]);
+        if (!user) throw new NotFoundException("account_not_found");
+        return {
+          credits: Number(user.credits),
+          hasAvatar: Boolean(user.avatar),
+          ...security,
+        };
+      },
+      "account-avatar": async (caller, input) => {
+        pick(input, []);
+        const image = await this.users.avatarImage(caller.user.id);
+        return image
+          ? { mimeType: image.type, data: image.body.toString("base64") }
+          : { mimeType: null, data: null };
+      },
+      "avatar-save": async (caller, input) => {
+        const { avatar } = await validated(
+          UpdateProfileDto,
+          pick(input, ["avatar"]),
+        );
+        if (avatar === undefined || avatar.startsWith("https://"))
+          throw new BadRequestException("invalid_request");
+        this.spend("avatar", caller.user.id, 10);
+        await this.users.updateUser(caller.user.id, { avatar });
+        return { success: true };
+      },
+      "account-sessions": async (caller, input) => {
+        pick(input, []);
+        const rows = await this.data.devices(caller.user.id);
+        return {
+          items: rows.map((row) =>
+            project(row, [
+              "id",
+              "name",
+              "userAgent",
+              "ip",
+              "createdAt",
+              "lastUsedAt",
+            ]),
+          ),
+        };
+      },
+      "session-revoke": async (caller, input) => {
+        const { id } = pick(input, ["id"]);
+        if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id))
+          throw new BadRequestException("invalid_id");
+        for (const session of await this.users.revokeDevice(caller.user.id, id))
+          this.profile.disconnectSession(session);
+        return { success: true };
+      },
+      "sessions-revoke": async (caller, input) => {
+        pick(input, []);
+        await this.profile.revokeSessions(caller.user.id);
+        return { success: true };
+      },
+      "account-history": async (caller, input) => {
+        const { cursor } = pick(input, ["cursor"]);
+        if (
+          cursor !== undefined &&
+          (typeof cursor !== "string" || cursor.length > 512)
+        )
+          throw new BadRequestException("invalid_request");
+        const { items, nextCursor } = await this.users.securityHistory(
+          caller.user.id,
+          cursor,
+        );
+        return { items, nextCursor };
+      },
+      "account-transactions": async (caller, input) => {
+        const query = await validated(
+          TransactionsQueryDto,
+          pick(input, ["page", "type"]),
+        );
+        const { items, meta } = await this.users.getUserTransactions(
+          caller.user.id,
+          { page: query.page, limit: 20 },
+          query.type,
+        );
+        return {
+          items: items.map((row) =>
+            project(row, [
+              "id",
+              "amount",
+              "creditsAmount",
+              "status",
+              "type",
+              "description",
+              "createdAt",
+            ]),
+          ),
+          hasMore: meta.currentPage < meta.totalPages,
+        };
+      },
+      "account-purchases": async (caller, input) => {
+        pick(input, []);
+        const { items } = await this.billing.purchases(caller.user.id);
+        return { items: items.map((row) => project(row, purchaseFields)) };
+      },
+      "account-receipt": async (caller, input) => {
+        const id = identifier(pick(input, ["id"]).id);
+        this.spend("receipt", caller.user.id, 20);
+        const { invoice, pdf } = await this.invoices.pdfFor(caller.user.id, id);
+        return {
+          number: invoice.number,
+          data: Buffer.from(pdf).toString("base64"),
+        };
+      },
+      "session-rename": async (caller, input) => {
+        const { id, name } = pick(input, ["id", "name"]);
+        return this.data.renameDevice(caller.user.id, id, name);
+      },
+      "account-shares": async (caller, input) => {
+        pick(input, []);
+        const { items } = await this.data.shared(caller.user.id);
+        return {
+          items: items.map(({ path, ...row }) => ({
+            ...row,
+            url: `${CANONICAL_NATIVE_ACCOUNT_ORIGIN}${path}`,
+          })),
+        };
+      },
+      "account-files": async (caller, input) => {
+        pick(input, []);
+        this.spend("files", caller.user.id, 30);
+        return this.data.files(caller.user.id);
+      },
+      "account-ratings": async (caller, input) => {
+        pick(input, []);
+        return this.data.ratings(caller.user.id);
+      },
+      "account-usage": async (caller, input) => {
+        const query = await validated(
+          UsageReportDto,
+          pick(input, ["from", "to", "model"]),
+        );
+        this.spend("usage", caller.user.id, 60);
+        return this.data.usage(caller.user.id, query);
+      },
+      "account-export": async (caller, input) => {
+        const query = await validated(
+          ExportDto,
+          pick(input, ["part", "after", "from", "to"]),
+        );
+        this.spend("export", caller.user.id, 600);
+        return this.data.export(caller.user.id, query);
+      },
+      "account-deletion": async (caller, input) => {
+        const { action, email } = pick(input, ["action", "email"]);
+        const userId = caller.user.id;
+        if (action === "status") return this.deletion.status(userId);
+        if (action === "cancel") return this.deletion.cancel(userId);
+        if (action !== "request")
+          throw new BadRequestException("invalid_request");
+        this.spend("deletion", userId, 5);
+        return this.deletion.request(userId, email);
+      },
+      "account-referrals": async (caller, input) => {
+        pick(input, []);
+        return this.users.getAffiliateStats(caller.user.id);
+      },
     };
+  }
+
+  private async share(
+    caller: Caller,
+    id: number,
+    action: "status" | "create" | "delete",
+  ) {
+    const userId = caller.user.id;
+    if (action === "delete") {
+      await this.shares.unshare(userId, id);
+      return { shared: false };
+    }
+    const state =
+      action === "create"
+        ? await this.shares.share(userId, id)
+        : await this.shares.status(userId, id);
+    return state.shared
+      ? {
+          shared: true,
+          url: `${CANONICAL_NATIVE_ACCOUNT_ORIGIN}${state.path}`,
+          sharedAt: state.sharedAt,
+          upToDate: state.upToDate,
+        }
+      : { shared: false };
   }
 
   private spend(kind: string, accountId: number, limit: number) {
@@ -500,6 +935,8 @@ export class NativeWorkspaceOperations {
       "files",
       "mode",
       "routePreference",
+      "artifactId",
+      "artifactKind",
     ]);
     if (
       typeof body.clientRequestId !== "string" ||
@@ -528,15 +965,17 @@ export class NativeWorkspaceOperations {
         id,
         label,
         creditCost,
+        contextTokens: contextBudget(id, creditCost),
       })),
     };
   }
 
   private message(row: object) {
     const base = project(row, messageFields);
-    const files = (row as { files?: unknown }).files;
+    const { files, meta } = row as { files?: unknown; meta?: MessageMeta };
     return {
       ...base,
+      ...(meta?.context ? { context: meta.context } : {}),
       files: Array.isArray(files)
         ? files.map((file: Input) => ({
             name: typeof file.name === "string" ? file.name : "",

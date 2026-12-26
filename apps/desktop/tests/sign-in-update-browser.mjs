@@ -132,6 +132,12 @@ async function open(start, scheme = "dark") {
   page.setDefaultTimeout(6_000);
   page.on("pageerror", (error) => problems.push(error.message));
   await page.addInitScript(bridge, start);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "genyxo.desktop.appearance.v1",
+      JSON.stringify({ lang: "ru", base: "en" }),
+    ),
+  );
   await page.goto(origin);
   return page;
 }

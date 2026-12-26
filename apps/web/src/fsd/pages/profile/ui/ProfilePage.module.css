@@ -440,6 +440,9 @@
 .section {
   margin-bottom: 34px;
 }
+:not(.section) + .section {
+  margin-top: 28px;
+}
 .sectionHeading {
   display: flex;
   align-items: center;

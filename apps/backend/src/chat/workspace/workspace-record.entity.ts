@@ -20,7 +20,10 @@ export type WorkspaceKind =
   | "task"
   | "share"
   | "project-state"
+  | "chat-state"
   | "pin"
+  | "device-name"
+  | "account-deletion"
   | "skill"
   | "skill-files";
 

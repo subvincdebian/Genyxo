@@ -13,18 +13,19 @@ import {
 import { api, type TurnFile } from "./api";
 import { textFile } from "./attachments";
 import { includesText } from "./catalog-filters";
-import type { Plugin, Skill } from "./contracts";
+import type { LibraryItem, Plugin, Skill } from "./contracts";
 import { useWorkspace } from "./app-context";
 import { PluginLogo } from "./PluginLogo";
 import { usePreferences } from "./preferences-context";
 import type { Trigger } from "./trigger";
-import { Icon, useFeedback, type IconName } from "./ui";
+import { Icon, Loading, useFeedback, type IconName } from "./ui";
 
 export type QuickAction = Readonly<{
   id: string;
   icon: IconName;
   label: string;
   hint?: string;
+  key?: string;
   checked?: boolean;
   onSelect: () => void;
 }>;
@@ -36,7 +37,10 @@ type Row = Readonly<{
   glyph: ReactNode;
   label: string;
   hint?: string;
+  shortcut?: string;
+  note?: string;
   checked?: boolean;
+  deeper?: boolean;
   run: () => void;
 }>;
 type Section = Readonly<{ title: string; rows: readonly Row[] }>;
@@ -89,15 +93,17 @@ export function ComposerMenu({
   onClose: () => void;
 }) {
   const { t } = usePreferences();
-  const { conversations } = useWorkspace();
+  const { conversations, navigate } = useWorkspace();
   const { report } = useFeedback();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const [plugins, setPlugins] = useState<readonly Plugin[]>([]);
+  const [plugins, setPlugins] = useState<readonly Plugin[] | null>(null);
   const [skills, setSkills] = useState<readonly Skill[]>([]);
   const [files, setFiles] = useState<readonly string[] | null>(null);
+  const [shelf, setShelf] = useState<readonly LibraryItem[] | null>(null);
+  const [view, setView] = useState<"main" | "library">("main");
   const [active, setActive] = useState(0);
   const { kind, query } = trigger;
   const filesLoader = useRef(loadFiles);
@@ -119,7 +125,24 @@ export function ComposerMenu({
       current = false;
     };
   }, [kind]);
-  useEffect(() => setActive(0), [query, kind]);
+  useEffect(() => setActive(0), [query, kind, view]);
+  useEffect(() => {
+    if (view !== "library") return;
+    let current = true;
+    api.library({}).then(
+      (page) =>
+        current &&
+        setShelf(page.items.filter((item) => item.type === "document")),
+      (error: unknown) => {
+        if (!current) return;
+        setShelf([]);
+        report(error);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [report, view]);
   useEffect(() => {
     const away = (event: PointerEvent) => {
       if (
@@ -138,20 +161,82 @@ export function ComposerMenu({
     const add = (title: string, rows: readonly Row[]) => {
       if (rows.length) found.push({ title, rows });
     };
+    if (view === "library") {
+      add(t("Library", "Библиотека"), [
+        {
+          id: "back",
+          glyph: <Icon name="back" />,
+          label: t("Back", "Назад"),
+          deeper: true,
+          run: () => setView("main"),
+        },
+        ...(shelf ?? [])
+          .filter((item) => matches(item.name))
+          .slice(0, 30)
+          .map((item) => ({
+            id: `library-${item.id}`,
+            glyph: <Icon name="file" />,
+            label: item.name,
+            run: () =>
+              void api.libraryItem(item.id).then(
+                (full) =>
+                  onAttach(
+                    textFile(
+                      /\.[a-z0-9]{1,8}$/i.test(item.name)
+                        ? item.name
+                        : `${item.name}.txt`,
+                      full.content ?? "",
+                    ),
+                  ),
+                (error: unknown) => report(error),
+              ),
+          })),
+      ]);
+      return found;
+    }
     if (kind !== "@")
-      add(
-        t("Add", "Добавить"),
-        actions
+      add(t("Add", "Добавить"), [
+        ...actions
           .filter((item) => matches(item.label, item.hint ?? ""))
           .map((item) => ({
             id: item.id,
             glyph: <Icon name={item.icon} />,
             label: item.label,
             hint: item.hint,
+            shortcut: item.key,
             checked: item.checked,
             run: item.onSelect,
           })),
-      );
+        ...(kind === "+" && matches(t("From the library", "Из библиотеки"))
+          ? [
+              {
+                id: "library",
+                glyph: <Icon name="library" />,
+                label: t("From the library", "Из библиотеки"),
+                deeper: true,
+                run: () => {
+                  onQuery("");
+                  setView("library");
+                },
+              },
+            ]
+          : []),
+        ...(kind === "+" &&
+        matches("Google Drive") &&
+        plugins !== null &&
+        !plugins.some((plugin) => plugin.id === "google-drive")
+          ? [
+              {
+                id: "drive",
+                glyph: <PluginLogo id="google-drive" />,
+                label: "Google Drive",
+                note: t("Connect", "Подключить"),
+                run: () =>
+                  navigate({ page: "plugins", plugin: "google-drive" }),
+              },
+            ]
+          : []),
+      ]);
     const named = [...(files ?? [])]
       .filter((path) => query !== "" && matches(path))
       .sort(
@@ -175,7 +260,7 @@ export function ComposerMenu({
     if (kind !== "/")
       add(
         t("Plugins", "Плагины"),
-        plugins
+        (plugins ?? [])
           .filter((plugin) => matches(plugin.name, plugin.description))
           .slice(0, query ? 12 : 8)
           .map((plugin) => ({
@@ -184,7 +269,23 @@ export function ComposerMenu({
             label: plugin.name,
             hint: plugin.description,
             run: () => onInsert(`@${plugin.name}`),
-          })),
+          }))
+          .concat(
+            kind === "+" && matches(t("All plugins", "Все плагины"))
+              ? [
+                  {
+                    id: "all-plugins",
+                    glyph: <Icon name="plugin" />,
+                    label: t("All plugins", "Все плагины"),
+                    hint: t(
+                      "Connect your accounts",
+                      "Подключите свои аккаунты",
+                    ),
+                    run: () => navigate({ page: "plugins" }),
+                  },
+                ]
+              : [],
+          ),
       );
     if (kind !== "@")
       add(
@@ -231,7 +332,25 @@ export function ComposerMenu({
           })),
       );
     return found;
-  }, [actions, conversations, files, freshChat, kind, onAttach, onInsert, onSkill, plugins, query, report, skills, t]);
+  }, [
+    actions,
+    conversations,
+    files,
+    freshChat,
+    kind,
+    navigate,
+    onAttach,
+    onInsert,
+    onQuery,
+    onSkill,
+    plugins,
+    query,
+    report,
+    shelf,
+    skills,
+    t,
+    view,
+  ]);
 
   const rows = sections.flatMap((section) => section.rows);
   const at = Math.min(active, rows.length - 1);
@@ -248,11 +367,17 @@ export function ComposerMenu({
   });
 
   const choose = (row: Row) => {
-    onClose();
+    if (!row.deeper) onClose();
     row.run();
   };
   const press: MenuHandle["press"] = (event) => {
     if (event.nativeEvent.isComposing) return false;
+    if (event.key === "Escape" && view === "library") {
+      event.preventDefault();
+      event.stopPropagation();
+      setView("main");
+      return true;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -326,12 +451,21 @@ export function ComposerMenu({
                     {row.label}
                     {row.hint && <small>{row.hint}</small>}
                   </span>
+                  {row.note && <small className="gx-tag">{row.note}</small>}
+                  {row.shortcut && <kbd>{row.shortcut}</kbd>}
                   {row.checked && <Icon name="check" />}
+                  {row.deeper && row.id !== "back" && <Icon name="right" />}
                 </button>
               );
             })}
           </div>
         ))}
+        {view === "library" && !shelf && <Loading rows={3} shape="nav" />}
+        {view === "library" && shelf && rows.length < 2 && (
+          <p className="gx-popover-empty">
+            {t("No documents here", "Документов здесь нет")}
+          </p>
+        )}
         {!rows.length && (
           <p className="gx-popover-empty">
             {t("Nothing found", "Ничего не найдено")}

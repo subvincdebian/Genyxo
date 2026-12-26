@@ -30,7 +30,7 @@ export class InteractionSettingsDto {
   @IsOptional() @IsBoolean() dictationEnabled?: boolean;
   @IsOptional() @IsObject() shortcuts?: Record<
     string,
-    { binding: string; enabled: boolean }
+    { binding: string; enabled: boolean; more?: string[] }
   >;
   @IsOptional() @IsObject() notifications?: {
     categories?: Record<string, { push?: boolean; email?: boolean }>;

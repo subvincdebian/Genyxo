@@ -11,6 +11,7 @@ type SettingEntry = {
   key: string;
   label: string;
   keywords?: string;
+  view?: string;
 };
 
 const e = (
@@ -18,7 +19,8 @@ const e = (
   key: string,
   label: string,
   keywords = "",
-): SettingEntry => ({ section, key, label, keywords });
+  view?: string,
+): SettingEntry => ({ section, key, label, keywords, view });
 
 const SETTINGS_INDEX: SettingEntry[] = [
   e("general", "interface_language", "Interface language", "language locale translate english ukrainian spanish german french auto detect"),
@@ -78,6 +80,37 @@ const SETTINGS_INDEX: SettingEntry[] = [
   e("usage", "credit_usage", "Credit usage", "usage statistics spending chart"),
   e("usage", "model_usage", "Usage by model", "models statistics"),
   e("referrals", "your_link", "Your invitation link", "referral invite affiliate friends"),
+  e("personalization", "facts", "Facts", "memory remember forget facts"),
+  e("personalization", "instruction_sets", "Instruction sets", "presets profiles work study switch"),
+  e("abilities", "default_model", "Model for new chats", "model default gemini claude gpt"),
+  e("abilities", "tool_web", "Internet search", "web search internet"),
+  e("abilities", "tool_browser", "Open pages and click", "browser agent sites"),
+  e("abilities", "tool_code", "Files, tables and charts", "code charts documents"),
+  e("abilities", "tool_media", "Pictures and video", "images generate"),
+  e("abilities", "tool_recall", "Search in past chats", "history recall"),
+  e("abilities", "tool_live", "Live information", "weather exchange rates time"),
+  e("abilities", "tool_tasks", "Create scheduled tasks", "reminders schedule"),
+  e("abilities", "sites", "Sites for the agent", "allow block domains websites"),
+  e("wellbeing", "break_reminder", "Break reminder", "rest pause eyes"),
+  e("wellbeing", "quiet_hours", "Quiet hours", "do not disturb silence night"),
+  e("wellbeing", "your_time", "Your time", "screen time report statistics"),
+  e("data", "shared_chats", "Shared chats", "public links share revoke"),
+  e("data", "files", "Files", "uploads attachments storage size"),
+  e("data", "ratings", "Ratings", "feedback good bad likes"),
+  e("data", "export_data", "Save my data", "export download gdpr json backup"),
+  e("data", "about_data", "Where data is kept", "privacy"),
+  e("data", "delete_account", "Delete the account", "remove close account"),
+  e("data", "export_what", "What to save", "export parts", "export"),
+  e("security", "devices", "Devices", "rename device sign out", "sessions"),
+  e("appearance", "own_themes", "Your themes", "save theme custom"),
+  e("appearance", "theme_schedule", "Switch by time", "schedule night day automatic"),
+  e("appearance", "code_font", "Code font", "monospace jetbrains fira"),
+  e("appearance", "code_theme", "Code colors", "syntax highlighting github dracula"),
+  e("usage", "low_credits", "Warn about a low balance", "credits alert limit"),
+  e("usage", "project_usage", "Usage by project", "projects statistics"),
+  e("general", "transfer", "Move settings", "export import settings file another computer backup"),
+  e("notifications", "quiet_hours", "Quiet hours", "do not disturb silence"),
+  e("keyboard", "shortcuts_file", "Shortcuts file", "export import keys"),
   e("referrals", "referral_rewards", "Referral rewards", "rewards bonus"),
 ];
 

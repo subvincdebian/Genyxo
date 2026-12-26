@@ -101,7 +101,7 @@
   overflow: hidden;
 }
 .list {
-  max-height: min(276px, calc(100dvh - 86px));
+  max-height: min(var(--select-list, 276px), calc(100dvh - 86px));
 }
 
 .popup[data-state="closed"] {

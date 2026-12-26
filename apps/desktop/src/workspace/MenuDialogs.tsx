@@ -3,7 +3,13 @@ import { menuGroups } from "../native-workspace/menu-items";
 import { supportUrl } from "../native-workspace/product-help";
 import { api } from "./api";
 import { usePreferences } from "./preferences-context";
-import { dictateKey, fileTreeKey, goFileKey, sidePanelKey } from "./shortcuts";
+import {
+  fileTreeKey,
+  goFileKey,
+  keyOf,
+  sidePanelKey,
+  wideKey,
+} from "./shortcuts";
 import { Button, CopyButton, Dialog, Loading, Problem } from "./ui";
 import { checkUpdate, downloadUpdate, useUpdate } from "./update-store";
 
@@ -98,7 +104,9 @@ function Shortcuts() {
   return (
     <div className="gx-shortcuts">
       {menuGroups.map((group) => {
-        const rows = group.rows.filter((row) => row !== "-" && row.key);
+        const rows = group.rows.filter(
+          (row) => row !== "-" && keyOf(row.id, row.key),
+        );
         return rows.length ? (
           <section key={group.id}>
             <h3>{t(group.en, group.ru)}</h3>
@@ -109,7 +117,7 @@ function Shortcuts() {
                     <div key={row.id}>
                       <dt>{t(row.en, row.ru)}</dt>
                       <dd>
-                        <kbd>{row.key}</kbd>
+                        <kbd>{keyOf(row.id, row.key)}</kbd>
                       </dd>
                     </div>
                   ),
@@ -117,8 +125,12 @@ function Shortcuts() {
               {group.id === "view" &&
                 (
                   [
-                    [t("Side panel", "Правая панель"), sidePanelKey],
-                    [t("Dictate", "Диктовка"), dictateKey],
+                    [t("Side panel", "Боковая панель"), sidePanelKey],
+                    [
+                      t("Expand the side panel", "Развернуть боковую панель"),
+                      wideKey,
+                    ],
+                    [t("Dictate", "Диктовка"), keyOf("dictate")],
                     [t("Go to file", "Перейти к файлу"), goFileKey],
                     [t("File tree", "Дерево файлов"), fileTreeKey],
                   ] as const
@@ -165,22 +177,22 @@ function ReleaseNotes() {
     {
       version: "0.1.0",
       items: [
-    t(
-      "Chats, projects, library, schedule and plugins in one window.",
-      "Чаты, проекты, библиотека, расписание и плагины в одном окне.",
-    ),
-    t(
-      "Code: work with a folder on this computer, with a confirmation for every edit and command.",
-      "Code: работа с папкой на компьютере, каждая правка и команда с подтверждением.",
-    ),
-    t(
-      "Switch between Genyxo and Code in the sidebar.",
-      "Переключатель Genyxo и Code в боковой панели.",
-    ),
-    t(
-      "Application menu, side chat, split view and a second window.",
-      "Меню приложения, боковой чат, разделение экрана и второе окно.",
-    ),
+        t(
+          "Chats, projects, library, schedule and plugins in one window.",
+          "Чаты, проекты, библиотека, расписание и плагины в одном окне.",
+        ),
+        t(
+          "Code: work with a folder on this computer, with a confirmation for every edit and command.",
+          "Code: работа с папкой на компьютере, каждая правка и команда с подтверждением.",
+        ),
+        t(
+          "Switch between Genyxo and Code in the sidebar.",
+          "Переключатель Genyxo и Code в боковой панели.",
+        ),
+        t(
+          "Application menu, side chat, split view and a second window.",
+          "Меню приложения, боковой чат, разделение экрана и второе окно.",
+        ),
       ],
     },
   ];
@@ -330,7 +342,10 @@ function Update({ close }: { close: () => void }) {
   return (
     <>
       <p className="gx-dialog-text" role="status">
-        {t(`Version ${version} is installed.`, `Установлена версия ${version}.`)}{" "}
+        {t(
+          `Version ${version} is installed.`,
+          `Установлена версия ${version}.`,
+        )}{" "}
         {disabled
           ? t(
               "This build does not receive updates.",

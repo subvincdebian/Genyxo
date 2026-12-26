@@ -9,7 +9,7 @@ import {
   type Security,
 } from "../model/account";
 import { Action, Row, Section, State, useAccountText } from "./account-ui";
-import { DeviceIcon, deviceDetails } from "@/shared/ui/DeviceIcon";
+import { AccountDevices } from "./AccountDevices";
 
 import styles from "./ProfilePage.module.css";
 
@@ -29,20 +29,8 @@ export function AccountSecurity({
   const [dialog, setDialog] = useState<"password" | "logout" | "all" | null>(
     null,
   );
-  const sessions = useAccountResource<
-    Array<{
-      id: string;
-      userAgent: string;
-      ip: string;
-      createdAt: string;
-      lastUsedAt: string;
-      current: boolean;
-      legacy?: boolean;
-    }>
-  >("profile/sessions");
+  const sessions = useAccountResource<readonly unknown[]>("profile/sessions");
 
-  const [revoking, setRevoking] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function revoke() {
@@ -127,144 +115,7 @@ export function AccountSecurity({
                 </Section>
               </>
             )}
-            {showSessions && (
-              <div className={styles.sessionView}>
-                {[
-                  {
-                    legacy: false,
-                    title: text("devices", "Devices"),
-                    description: text(
-                      "active_sessions_help",
-                      "Review your signed-in devices and end sessions you do not recognize.",
-                    ),
-                  },
-                  ...(sessions.data?.some(
-                    (session) =>
-                      session.legacy && !dismissed.includes(session.id),
-                  )
-                    ? [
-                        {
-                          legacy: true,
-                          title: text("earlier_signins", "Earlier sign-ins"),
-                          description: text(
-                            "earlier_signins_help",
-                            "These older sign-ins have no device ID. They stay separate so you can review and sign out of each one safely.",
-                          ),
-                        },
-                      ]
-                    : []),
-                ].map((group) => (
-                  <Section
-                    key={String(group.legacy)}
-                    title={group.title}
-                    description={group.description}
-                  >
-                    <div className={styles.group}>
-                      <State
-                        loading={sessions.loading}
-                        error={sessions.error}
-                        retry={sessions.refresh}
-                      >
-                        {sessions.data
-                          ?.filter(
-                            (session) =>
-                              Boolean(session.legacy) === group.legacy &&
-                              !dismissed.includes(session.id),
-                          )
-                          .map((session) => (
-                            <Row
-                              key={session.id}
-                              id={`session-${session.id}`}
-                              title={deviceDetails(session.userAgent).name}
-                              leading={<DeviceIcon agent={session.userAgent} />}
-                              description={`${new Date(session.lastUsedAt).toLocaleString()}${session.ip ? ` · IP ${session.ip}` : ""}`}
-                            >
-                              <div className={styles.sessionAction}>
-                                {session.current && (
-                                  <span className={styles.sessionCurrent}>
-                                    {text("current_session", "Current session")}
-                                  </span>
-                                )}
-                                <Action
-                                  disabled={
-                                    session.current || Boolean(revoking)
-                                  }
-                                  busy={revoking === session.id}
-                                  onClick={() => {
-                                    setRevoking(session.id);
-                                    setError("");
-                                    void accountRequest(
-                                      `profile/sessions/${session.id}/revoke`,
-                                      { method: "POST" },
-                                    )
-                                      .then(async () => {
-                                        const row = document.getElementById(
-                                          `session-${session.id}`,
-                                        );
-                                        const motion =
-                                          document.documentElement.dataset
-                                            .gxMotion;
-                                        const reduced =
-                                          motion === "on" ||
-                                          (motion !== "off" &&
-                                            matchMedia(
-                                              "(prefers-reduced-motion: reduce)",
-                                            ).matches);
-                                        if (row && !reduced) {
-                                          const geometry =
-                                            getComputedStyle(row);
-                                          await row
-                                            .animate(
-                                              [
-                                                {
-                                                  height: `${row.getBoundingClientRect().height}px`,
-                                                  opacity: 1,
-                                                  paddingTop:
-                                                    geometry.paddingTop,
-                                                  paddingBottom:
-                                                    geometry.paddingBottom,
-                                                  minHeight: "0",
-                                                  overflow: "hidden",
-                                                },
-                                                {
-                                                  height: "0",
-                                                  opacity: 0,
-                                                  paddingTop: "0",
-                                                  paddingBottom: "0",
-                                                  minHeight: "0",
-                                                  overflow: "hidden",
-                                                },
-                                              ],
-                                              {
-                                                duration: 180,
-                                                easing: "ease-in-out",
-                                                fill: "forwards",
-                                              },
-                                            )
-                                            .finished.catch(() => {});
-                                        }
-                                        setDismissed((previous) => [
-                                          ...previous,
-                                          session.id,
-                                        ]);
-                                      })
-                                      .catch((failure) =>
-                                        setError(failure.message),
-                                      )
-                                      .finally(() => setRevoking(null));
-                                  }}
-                                >
-                                  {text("sign_out", "Sign out")}
-                                </Action>
-                              </div>
-                            </Row>
-                          ))}
-                      </State>
-                    </div>
-                  </Section>
-                ))}
-              </div>
-            )}
+            {showSessions && <AccountDevices />}
             <Section title={text("sessions", "Sessions")}>
               <div className={styles.group}>
                 {!showSessions && (
@@ -279,9 +130,7 @@ export function AccountSecurity({
                       label={text("active_sessions", "Active sessions")}
                       onClick={() => onSessionsChange?.(true)}
                     >
-                      {sessions.data?.filter(
-                        (session) => !dismissed.includes(session.id),
-                      ).length ?? "-"}
+                      {sessions.data?.length ?? "-"}
                       <WorkspaceIcon name="chevron" size={16} />
                     </Action>
                   </Row>

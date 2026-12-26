@@ -31,6 +31,9 @@ const REFERRAL_REWARDS: Record<number, number> = {
   6: 22, // Titan Credits
 };
 
+const BINDING =
+  /^(?:(?:Ctrl|Alt|Shift)\+)*(?:Key[A-Z]|Digit[1-9]|Enter|Escape|Backspace|Delete|Space|Slash|Semicolon|Comma|Period|Quote|Backquote|BracketLeft|BracketRight|Backslash|Minus|Equal|Arrow(?:Up|Down|Left|Right))$/;
+
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
@@ -331,7 +334,13 @@ export class UsersService {
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
       throw new BadRequestException("Invalid interaction settings payload");
     }
-    const allowedTopLevel = new Set(["shortcuts", "notifications"]);
+    const allowedTopLevel = new Set([
+      "shortcuts",
+      "notifications",
+      "voice",
+      "callLanguage",
+      "dictationEnabled",
+    ]);
     const sanitized: Record<string, unknown> = {};
     for (const key of Object.keys(patch)) {
       if (!allowedTopLevel.has(key)) {
@@ -339,6 +348,18 @@ export class UsersService {
       }
       sanitized[key] = patch[key];
     }
+
+    for (const value of [sanitized.voice, sanitized.callLanguage])
+      if (
+        value !== undefined &&
+        (typeof value !== "string" || !/^[A-Za-z]{2,40}$/.test(value))
+      )
+        throw new BadRequestException("Invalid voice settings");
+    if (
+      sanitized.dictationEnabled !== undefined &&
+      typeof sanitized.dictationEnabled !== "boolean"
+    )
+      throw new BadRequestException("Invalid voice settings");
 
     const shortcuts = sanitized.shortcuts;
     if (shortcuts !== undefined) {
@@ -355,11 +376,22 @@ export class UsersService {
         "backgroundSend",
         "effort",
         "attach",
+        "editLast",
+        "dictate",
+        "voice",
+        "stop",
+        "regenerate",
+        "copyLast",
+        "copyCode",
         "delete",
         "new",
         "help",
         "search",
         "sidebar",
+        "settings",
+        "instructions",
+        "prevChat",
+        "nextChat",
         ...Array.from({ length: 9 }, (_, i) => `recent${i + 1}`),
       ];
       for (const [id, value] of Object.entries(
@@ -370,9 +402,14 @@ export class UsersService {
           !value ||
           typeof value.enabled !== "boolean" ||
           typeof value.binding !== "string" ||
-          !/^(?:(?:Ctrl|Alt|Shift)\+)*(?:Key[A-Z]|Digit[1-9]|Enter|Escape|Backspace|Delete|Space|Slash|Arrow(?:Up|Down|Left|Right))$/.test(
-            value.binding,
-          )
+          !BINDING.test(value.binding) ||
+          (value.more !== undefined &&
+            (!Array.isArray(value.more) ||
+              value.more.length > 3 ||
+              value.more.some(
+                (binding: unknown) =>
+                  typeof binding !== "string" || !BINDING.test(binding),
+              )))
         )
           throw new BadRequestException("Invalid keyboard shortcut");
       }

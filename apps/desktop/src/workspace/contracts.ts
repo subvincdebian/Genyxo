@@ -9,6 +9,7 @@ import {
   text,
   type Row,
 } from "./values.ts";
+import { readContext, type ContextUsage } from "./context-usage.ts";
 import type { SidebarLayout } from "./sidebar-layout.ts";
 
 export type AccountState =
@@ -58,7 +59,12 @@ export function readAccount(value: unknown): Account {
   };
 }
 
-export type Model = Readonly<{ id: string; label: string; creditCost: number }>;
+export type Model = Readonly<{
+  id: string;
+  label: string;
+  creditCost: number;
+  contextTokens: number | null;
+}>;
 export type Models = Readonly<{ auto: string; items: readonly Model[] }>;
 export function readModels(value: unknown): Models {
   const source = isRow(value) ? value : {};
@@ -67,7 +73,12 @@ export function readModels(value: unknown): Models {
     items: rows(source.items, (row) => {
       const id = text(row.id);
       return id
-        ? { id, label: text(row.label, id), creditCost: count(row.creditCost) }
+        ? {
+            id,
+            label: text(row.label, id),
+            creditCost: count(row.creditCost),
+            contextTokens: count(row.contextTokens) || null,
+          }
         : null;
     }),
   };
@@ -81,6 +92,9 @@ export type Conversation = Readonly<{
   archived: boolean;
   lastActivityAt: string;
   snippet: string | null;
+  unread: boolean;
+  section: string | null;
+  forkedFrom: number | null;
 }>;
 export function readConversation(row: Row): Conversation | null {
   const id = identity(row.id);
@@ -94,7 +108,59 @@ export function readConversation(row: Row): Conversation | null {
         archived: maybe(row.archivedAt) !== null,
         lastActivityAt: text(row.lastActivityAt),
         snippet: maybe(row.snippet),
+        unread: row.unread === true,
+        section: maybe(row.section),
+        forkedFrom: identity(row.forkedFrom),
       };
+}
+
+export type Rating = "up" | "down";
+export type Marks = Readonly<{
+  chapters: readonly Readonly<{ messageId: number; title: string }>[];
+  ratings: Readonly<Record<string, Rating>>;
+  forkedFrom: Readonly<{ id: number; title: string }> | null;
+  plugins: readonly string[];
+}>;
+export const noMarks: Marks = {
+  chapters: [],
+  ratings: {},
+  forkedFrom: null,
+  plugins: [],
+};
+export function readMarks(value: unknown): Marks {
+  const row = isRow(value) ? value : {};
+  const from = isRow(row.forkedFrom) ? row.forkedFrom : {};
+  const id = identity(from.id);
+  return {
+    chapters: rows(row.chapters, (item) => {
+      const messageId = identity(item.messageId);
+      const title = maybe(item.title);
+      return messageId && title ? { messageId, title } : null;
+    }),
+    ratings: Object.fromEntries(
+      Object.entries(isRow(row.ratings) ? row.ratings : {}).flatMap(
+        ([key, rating]) =>
+          rating === "up" || rating === "down" ? [[key, rating] as const] : [],
+      ),
+    ),
+    forkedFrom: id ? { id, title: chatTitle(from.title) } : null,
+    plugins: strings(row.plugins),
+  };
+}
+
+export type Share = Readonly<{
+  url: string | null;
+  sharedAt: string;
+  current: boolean;
+}>;
+export function readShare(value: unknown): Share {
+  const row = isRow(value) ? value : {};
+  const url = maybe(row.url);
+  return {
+    url: url?.startsWith("https://genyxo.com/") ? url : null,
+    sharedAt: text(row.sharedAt),
+    current: row.upToDate !== false,
+  };
 }
 
 export type StoredFile = Readonly<{ name: string; mimeType: string }>;
@@ -105,6 +171,9 @@ export type StoredMessage = Readonly<{
   model: string | null;
   createdAt: string;
   files: readonly StoredFile[];
+  context: ContextUsage | null;
+  sources?: readonly string[];
+  activity?: readonly string[];
 }>;
 export function readMessage(row: Row): StoredMessage | null {
   const id = identity(row.id);
@@ -120,6 +189,9 @@ export function readMessage(row: Row): StoredMessage | null {
           name: text(file.name),
           mimeType: text(file.mimeType),
         })),
+        context: readContext(row.context),
+        sources: strings(row.sources),
+        activity: strings(row.activity),
       };
 }
 
@@ -177,6 +249,8 @@ export type LibraryItem = Readonly<{
   favorite: boolean;
   createdAt: string;
   content: string | null;
+  conversationId: number | null;
+  artifactId: string | null;
 }>;
 export function readLibraryItem(row: Row): LibraryItem | null {
   const id = identity(row.id);
@@ -190,6 +264,8 @@ export function readLibraryItem(row: Row): LibraryItem | null {
         favorite: row.isFavorite === true,
         createdAt: text(row.createdAt),
         content: maybe(row.content),
+        conversationId: identity(row.conversationId),
+        artifactId: maybe(row.artifactId),
       };
 }
 
@@ -234,8 +310,7 @@ export function readTask(row: Row): Task | null {
     time: text(schedule.time, "09:00"),
     date: text(schedule.date),
     timezone: text(row.timezone),
-    status:
-      status === "paused" || status === "completed" ? status : "active",
+    status: status === "paused" || status === "completed" ? status : "active",
     conversationId: identity(row.conversationId),
     nextRunAt: maybe(row.nextRunAt),
     lastError: maybe(row.lastError),
@@ -248,11 +323,7 @@ export function readTask(row: Row): Task | null {
 }
 
 export type PluginStatus =
-  | "connected"
-  | "expired"
-  | "available"
-  | "unconfigured"
-  | "unavailable";
+  "connected" | "expired" | "available" | "unconfigured" | "unavailable";
 const pluginStatuses: readonly PluginStatus[] = [
   "connected",
   "expired",
@@ -525,29 +596,91 @@ export function readPlugins(value: unknown): Plugins {
 }
 
 export const answerLanguages = ["auto", "en", "uk", "es", "de", "fr"] as const;
+export type ChatSection = Readonly<{ id: string; name: string }>;
 export type Preferences = Readonly<{
   customInstructions: string;
   responseLanguage: string;
   memory: boolean;
   timezone: string;
   sidebar: SidebarLayout;
+  sections: readonly ChatSection[];
+  instructionSets: readonly InstructionSet[];
+  tools: Readonly<Record<ToolId, boolean>>;
+  sites: SiteRules;
+  defaultModel: string | null;
+  full: boolean;
 }>;
+export const toolIds = [
+  "web",
+  "code",
+  "media",
+  "recall",
+  "live",
+  "tasks",
+  "browser",
+] as const;
+export type ToolId = (typeof toolIds)[number];
+export type InstructionSet = Readonly<{
+  id: string;
+  name: string;
+  text: string;
+}>;
+export type SiteRule = Readonly<{ host: string; allow: boolean }>;
+export type SiteRules = Readonly<{ only: boolean; list: readonly SiteRule[] }>;
 export function readServerPreferences(value: unknown): Preferences {
   const row = isRow(value) ? value : {};
   const sidebar = isRow(row.sidebar) ? row.sidebar : {};
+  const tools = isRow(row.tools) ? row.tools : {};
+  const sites = isRow(row.sites) ? row.sites : {};
   return {
     customInstructions: text(row.customInstructions),
     responseLanguage: text(row.responseLanguage, "auto"),
     memory: row.memory !== false,
     timezone: text(row.timezone, "UTC"),
     sidebar: { order: strings(sidebar.order), hidden: strings(sidebar.hidden) },
+    sections: rows(row.sections, (item) => {
+      const id = maybe(item.id);
+      const name = maybe(item.name);
+      return id && name ? { id, name } : null;
+    }),
+    instructionSets: rows(row.instructionSets, (item) => {
+      const id = maybe(item.id);
+      const name = maybe(item.name);
+      return id && name ? { id, name, text: text(item.text) } : null;
+    }),
+    tools: Object.fromEntries(
+      toolIds.map((id) => [id, tools[id] !== false]),
+    ) as Record<ToolId, boolean>,
+    sites: {
+      only: sites.only === true,
+      list: rows(sites.list, (item) => {
+        const host = maybe(item.host);
+        return host ? { host, allow: item.allow === true } : null;
+      }),
+    },
+    defaultModel: maybe(row.defaultModel),
+    full: isRow(row.tools),
   };
 }
 
-export type Memory = Readonly<{ id: number; content: string }>;
+export type Memory = Readonly<{
+  id: number;
+  content: string;
+  enabled: boolean;
+  projectId: number | null;
+  createdAt: string;
+}>;
 export function readMemory(row: Row): Memory | null {
   const id = identity(row.id);
-  return id === null ? null : { id, content: text(row.content) };
+  return id === null
+    ? null
+    : {
+        id,
+        content: text(row.content),
+        enabled: row.enabled !== false,
+        projectId: identity(row.projectId),
+        createdAt: text(row.createdAt),
+      };
 }
 
 export const failureCodes = [
@@ -561,6 +694,7 @@ export const failureCodes = [
   "busy",
   "invalid",
   "interrupted",
+  "outdated",
   "server",
 ] as const;
 export type FailureCode = (typeof failureCodes)[number];

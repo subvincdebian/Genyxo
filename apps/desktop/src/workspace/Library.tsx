@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { useChatActions } from "./chat-actions";
 import { filterGroup } from "./catalog-filters";
 import { readUpload } from "./library-upload";
 import { setLibraryLayout, useLibraryLayout } from "./local-marks";
 import type { LibraryItem } from "./contracts";
 import { Markdown, openExternal, RemoteImage } from "./Markdown";
 import { NameDialog } from "./NameDialog";
-import { useWorkspace } from "./app-context";
+import { artifacts, useWorkspace } from "./app-context";
+import { useArtifactKinds } from "./artifact-kinds";
+import { kindOf } from "./artifact-types";
+import { CreateMenu } from "./CreateMenu";
+import { signal } from "./signals";
 import { usePreferences } from "./preferences-context";
 import {
   Button,
@@ -23,18 +28,20 @@ import {
   useFeedback,
   type IconName,
 } from "./ui";
+import { download } from "./download-item";
 import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
 const icons: Readonly<Record<string, IconName>> = {
   image: "image",
   video: "video",
-  audio: "play",
+  audio: "sound",
   document: "file",
 };
 
 function Preview({ item }: { item: LibraryItem }) {
   const host = useRef<HTMLSpanElement>(null);
+  const kinds = useArtifactKinds();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const element = host.current;
@@ -51,18 +58,35 @@ function Preview({ item }: { item: LibraryItem }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <span ref={host} className="gx-thumb">
+    <span
+      ref={host}
+      className="gx-thumb"
+      data-tint={item.artifactId ? kinds[kindOf(item.url)].tint : undefined}
+    >
       {item.type === "image" && item.url && visible ? (
         <RemoteImage url={item.url} alt="" />
       ) : (
-        <Icon name={icons[item.type] ?? "file"} />
+        <Icon
+          name={
+            item.artifactId
+              ? kinds[kindOf(item.url)].icon
+              : (icons[item.type] ?? "file")
+          }
+        />
       )}
     </span>
   );
 }
 
-function Viewer({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
+export function Viewer({
+  item,
+  onClose,
+}: {
+  item: LibraryItem;
+  onClose: () => void;
+}) {
   const { t, explain } = usePreferences();
+  const { report } = useFeedback();
   const load = useCallback(() => api.libraryItem(item.id), [item.id]);
   const { data, error } = useRemote(load);
   const url = data?.url ?? item.url;
@@ -94,6 +118,11 @@ function Viewer({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
                 {t("Open in the browser", "Открыть в браузере")}
               </Button>
             )}
+            {(data?.content || (item.type === "image" && url)) && (
+              <Button onClick={() => void download(data ?? item).catch(report)}>
+                {t("Download", "Скачать")}
+              </Button>
+            )}
             <Button tone="primary" onClick={close}>
               {t("Done", "Готово")}
             </Button>
@@ -107,7 +136,25 @@ function Viewer({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
 export function LibraryView({ initial }: { initial?: string }) {
   const { t, explain, locale } = usePreferences();
   const { notify, report, confirm } = useFeedback();
-  const { projects, refreshProjects } = useWorkspace();
+  const { projects, refreshProjects, conversations } = useWorkspace();
+  const show = (item: LibraryItem) => {
+    if (item.artifactId)
+      signal(
+        "artifact",
+        artifacts.open(item.artifactId, kindOf(item.url), item.name),
+      );
+    else setOpened(item);
+  };
+  const { open } = useChatActions();
+  const goToChat = (id: number | null) => {
+    if (!id) return;
+    const chat = conversations?.find((row) => row.id === id);
+    open({
+      id,
+      title: chat?.title ?? "",
+      projectId: chat?.projectId ?? null,
+    });
+  };
   const layout = useLibraryLayout();
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -229,6 +276,7 @@ export function LibraryView({ initial }: { initial?: string }) {
           try {
             for (const item of chosen) {
               await api.deleteLibrary(item.id);
+              if (item.artifactId) artifacts.forget(item.artifactId);
               gone.add(item.id);
             }
           } catch (reason) {
@@ -281,8 +329,11 @@ export function LibraryView({ initial }: { initial?: string }) {
                 ? t("Show as a list", "Показать списком")
                 : t("Show as a grid", "Показать плиткой")
             }
-            onClick={() => setLibraryLayout(layout === "grid" ? "list" : "grid")}
+            onClick={() =>
+              setLibraryLayout(layout === "grid" ? "list" : "grid")
+            }
           />
+          <CreateMenu className="gx-button" named />
           <Button
             tone="primary"
             busy={uploading}
@@ -314,12 +365,16 @@ export function LibraryView({ initial }: { initial?: string }) {
           { id: "all", label: t("All", "Все") },
           { id: "images", label: t("Images", "Изображения") },
           { id: "videos", label: t("Videos", "Видео") },
+          { id: "audio", label: t("Audio", "Аудио") },
           { id: "documents", label: t("Documents", "Документы") },
           { id: "favorites", label: t("Favorites", "Избранное") },
         ]}
       />
       {loading && !data && (
-        <Loading rows={layout === "grid" ? 12 : 9} shape={layout === "grid" ? "grid" : "tiles"} />
+        <Loading
+          rows={layout === "grid" ? 12 : 9}
+          shape={layout === "grid" ? "grid" : "tiles"}
+        />
       )}
       {error !== null && (
         <Empty
@@ -343,8 +398,8 @@ export function LibraryView({ initial }: { initial?: string }) {
             search
               ? undefined
               : t(
-                  "Images, videos and documents from your chats appear here.",
-                  "Сюда попадают изображения, видео и документы из чатов.",
+                  "Everything you make with AI appears here: images, videos, audio and documents.",
+                  "Сюда попадает всё, что вы создали с ИИ: изображения, видео, аудио и документы.",
                 )
           }
         />
@@ -356,13 +411,14 @@ export function LibraryView({ initial }: { initial?: string }) {
           aria-busy={loading}
         >
           {data.items.map((item) => (
-            <li key={item.id} data-selected={selected.has(item.id) || undefined}>
+            <li
+              key={item.id}
+              data-selected={selected.has(item.id) || undefined}
+            >
               <button
                 type="button"
                 className="gx-tile"
-                onClick={() =>
-                  chosen.length ? select(item.id) : setOpened(item)
-                }
+                onClick={() => (chosen.length ? select(item.id) : show(item))}
               >
                 <Preview item={item} />
                 <span className="gx-tile-name" title={item.name}>
@@ -411,6 +467,20 @@ export function LibraryView({ initial }: { initial?: string }) {
                     icon: "pencil",
                     onSelect: () => setRenaming(item),
                   },
+                  {
+                    label: t("Download", "Скачать"),
+                    icon: "external",
+                    onSelect: () => void download(item).catch(report),
+                  },
+                  ...(item.conversationId
+                    ? [
+                        {
+                          label: t("Go to the chat", "Перейти в чат"),
+                          icon: "chat" as const,
+                          onSelect: () => goToChat(item.conversationId),
+                        },
+                      ]
+                    : []),
                   "-",
                   {
                     label: t("Delete", "Удалить"),
@@ -427,14 +497,16 @@ export function LibraryView({ initial }: { initial?: string }) {
                         onConfirm: function remove() {
                           void api
                             .deleteLibrary(item.id)
-                            .then(() =>
+                            .then(() => {
+                              if (item.artifactId)
+                                artifacts.forget(item.artifactId);
                               change((page) => ({
                                 ...page,
                                 items: page.items.filter(
                                   (row) => row.id !== item.id,
                                 ),
-                              })),
-                            )
+                              }));
+                            })
                             .catch(failed(remove));
                         },
                       }),
@@ -467,7 +539,9 @@ export function LibraryView({ initial }: { initial?: string }) {
       )}
       {chosen.length > 0 && (
         <div className="gx-selection" role="toolbar">
-          <span>{t(`Selected: ${chosen.length}`, `Выбрано: ${chosen.length}`)}</span>
+          <span>
+            {t(`Selected: ${chosen.length}`, `Выбрано: ${chosen.length}`)}
+          </span>
           {chosen.length < (data?.items.length ?? 0) && (
             <Button
               tone="plain"
@@ -527,7 +601,12 @@ export function LibraryView({ initial }: { initial?: string }) {
           onClose={() => setRenaming(null)}
           onSave={function save(name) {
             patch(renaming, { name });
-            void api.updateLibrary(renaming.id, { name }).catch(failed(() => save(name)));
+            void api
+              .updateLibrary(renaming.id, { name })
+              .then(() => {
+                if (renaming.artifactId) artifacts.refresh(renaming.artifactId);
+              })
+              .catch(failed(() => save(name)));
           }}
         />
       )}

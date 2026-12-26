@@ -27,6 +27,8 @@ import {
   setAccountTheme as applyAccountTheme,
   type Theme,
 } from "@/shared/lib/theme";
+import { scheduledTone, usePersonal } from "@/shared/lib/personal-settings";
+import { CodeLook, OwnThemes, ThemeSchedule } from "./AppearanceExtras";
 import styles from "./ProfilePage.module.css";
 
 export function AccountAppearance() {
@@ -63,7 +65,11 @@ export function AccountAppearance() {
       window.removeEventListener("storage", preferences);
     };
   }, []);
-  const light = mode === "light" || (mode === "system" && !systemDark);
+  const { schedule } = usePersonal();
+  const nightNow = schedule.on
+    ? scheduledTone(schedule, new Date()) === "dark"
+    : systemDark;
+  const light = mode === "light" || (mode === "system" && !nightNow);
   const key = light ? "light" : "dark";
   const palette = value[key];
   // Fonts and motion live in General; they are kept by this page's reset/import.
@@ -202,6 +208,7 @@ export function AccountAppearance() {
               ))}
             </div>
           </Row>
+          {mode === "system" && <ThemeSchedule />}
         </div>
       </Section>
       <Section title={text("theme", "Color theme")}>
@@ -275,6 +282,31 @@ export function AccountAppearance() {
           ))}
         </div>
       </Section>
+      <OwnThemes
+        value={value}
+        tone={key}
+        onUse={(next) =>
+          transitionTheme(() => {
+            setValue(next);
+            saveAppearance(next);
+          })
+        }
+      />
+      <CodeLook
+        font={palette.fonts?.code ?? ""}
+        onFont={(code) =>
+          update({
+            light: {
+              ...value.light,
+              fonts: { ui: value.light.fonts?.ui ?? null, code: code || null },
+            },
+            dark: {
+              ...value.dark,
+              fonts: { ui: value.dark.fonts?.ui ?? null, code: code || null },
+            },
+          })
+        }
+      />
       <div className={styles.additionalHeading}>
         <button
           type="button"

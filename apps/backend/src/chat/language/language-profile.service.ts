@@ -13,6 +13,7 @@ export type LanguageSignals = {
 
 /** Country headers set by common CDNs and proxies; none exist on localhost. */
 const COUNTRY_HEADERS = [
+  "x-genyxo-country",
   "cf-ipcountry",
   "x-vercel-ip-country",
   "cloudfront-viewer-country",

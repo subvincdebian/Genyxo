@@ -4,5 +4,9 @@
   "windows": ["main", "code-window"],
   "local": true,
   "platforms": ["windows"],
-  "permissions": ["allow-desktop-menu-window", "allow-desktop-menu-pick-folder"]
+  "permissions": [
+    "allow-desktop-menu-window",
+    "allow-desktop-window-state",
+    "allow-desktop-menu-pick-folder"
+  ]
 }

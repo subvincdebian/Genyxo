@@ -1,0 +1,53 @@
+.gx-tip {
+  position: fixed;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.38rem 0.65rem;
+  overflow: visible;
+  border: 0;
+  border-radius: 0.55rem;
+  background: var(--tip);
+  color: var(--on-tip);
+  box-shadow: 0 8px 24px #00000059;
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  white-space: pre-line;
+  transition:
+    opacity 120ms ease,
+    transform 160ms var(--ease-out);
+}
+@starting-style {
+  .gx-tip {
+    opacity: 0;
+    transform: translateY(3px) scale(0.97);
+  }
+}
+.gx-tip[data-leaving] {
+  opacity: 0;
+  transform: translateY(2px);
+}
+.gx-tip kbd {
+  flex: none;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--on-tip) 9%, transparent);
+  color: color-mix(in srgb, var(--on-tip) 72%, transparent);
+  font: inherit;
+  font-size: 0.6875rem;
+}
+:root[data-motion="reduced"] .gx-tip {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .gx-tip {
+    transform: none;
+  }
+}

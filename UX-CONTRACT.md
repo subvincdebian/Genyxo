@@ -14,7 +14,32 @@ Password changes verify the current credential, reject bcrypt-equivalent credent
 
 Verification: `apps/web/tests/behavior.spec.ts` and the backend specs under `apps/backend/src/profile` cover the account flows; profile tables change only through migrations in `apps/backend/src/database/migrations`.
 
+### Lists, data and time in settings
+
+The site and the desktop app share these rules. Search, filters with counts, sorting, columns and grouping come from `apps/web/src/fsd/shared/lib/record-view.ts`.
+
+- Every list has search, filters with counts and one reset, sorting both ways, a choice of columns, a three-dot menu that also opens by right click, and selection with Ctrl, Shift and Ctrl+A. The view is remembered in this browser or on this computer. On a phone a row becomes a card and numbers keep their labels.
+- An action that can be reversed runs at once and offers Undo. Deleting chats or files, clearing time and signing out ask first and name the number of items.
+- Nested pages live in the hash (`#data/shared`, `#security/sessions`) and have a Back button. Settings search opens them and marks the row.
+- Data: shared chats, files, ratings, export and account deletion. Export reads the account page by page into one JSON or Markdown file; an incomplete export is an error, never a short file. Files are listed with their texts, binary contents are not included.
+- Account deletion needs the account email and waits 14 days. It can be cancelled from the site or the app. Purchase invoices stay with the name and billing details but without the email, for as long as tax law requires, and the confirmation says so. Administrators cannot delete their account this way.
+- Abilities: a tool that is off and a blocked site are refused on the server, not only hidden. The closest site rule wins.
+- Time balance is counted only on the device while the page or window is active and is never sent.
+- The settings file has no passwords, keys, drafts or chats. Unknown keys in an opened file are ignored.
+
+Verification: `apps/web/tests/settings-sections.spec.ts`, `apps/desktop/tests/settings-data.test.mjs`, `apps/desktop/tests/settings-browser.mjs`, `apps/desktop/tests/record-view.test.mjs` and the specs in `apps/backend/src/account-data`.
+
 Scope: `/chat`, `/c/[key]`, `/library`, `/maps`, `/plugins`, `/scheduled`. Existing marketing/authentication have their own maintained behavior. The shared workspace layout preserves sidebar DOM, scroll and composer drafts across section navigation.
+
+## Answer formatting
+
+The site and the desktop app read the same Markdown and draw the same blocks. The reference answer is `apps/desktop/tests/format-sample.md`; both test suites render it.
+
+- Text: headings, nested and task lists, quotes, callouts (`> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`, with an optional title), foldable `<details>`, footnotes, `==highlight==`, `H~2~O`, `m^2^` and `<kbd>`. Every other HTML tag is shown as text and never runs.
+- Formulas: KaTeX with mhchem. A formula that cannot be read shows its LaTeX. A display formula has a "Copy LaTeX" button.
+- Code: highlighting for both themes, the file name when the block has `title="…"`, copy, wrap, save, and folding of long blocks. A terminal block copies its commands without the prompt or output. Highlighting uses Shiki's JavaScript engine: the CSP does not allow WebAssembly and must not be loosened for it.
+- Data: Markdown tables and `csv`/`tsv` blocks become sortable tables. `mermaid` becomes a diagram; one that cannot be drawn shows its code.
+- While an answer is being written, unfinished marks stay hidden and a diagram is drawn once its block is closed.
 
 ## Canonical UI Map
 
@@ -91,6 +116,8 @@ The skills directory tabs keep search only, because skills.sh sets their order. 
 
 Pinned tasks, plugins, skills and projects come first in any sort order. Pins belong to the account, so the site and the desktop app show the same ones; pinned Code folders stay on that computer. The Plugins page and **Yours** in Skills show at most four recommendations, only ones that can be added now, and hide them while a search or filter is active.
 
+Files Genyxo writes (documents) appear in the library on their own and are kept as one entry per file, whatever the number of versions. On desktop they open for editing in the side panel; the site shows a card in the answer with PDF and Word downloads. The link works only for the signed-in owner, so the site offers no **Share** for them.
+
 Library items can be selected together. The bar at the bottom adds them to favorites, adds documents to a project, or deletes them after a confirmation.
 
 Going back to a list restores its search, filter, sort and scroll. Every nested page has a **Back** arrow.
@@ -99,11 +126,37 @@ Going back to a list restores its search, filter, sort and scroll. Every nested 
 
 Desktop composer: the round button on the right has one job at a time. An empty field shows Voice chat, any text or file turns it into Send, a running answer turns it into Stop. `+`, `@` and `/` open the same menu; `@` lists project files, plugins and chats, `/` lists actions and skills. `Esc` closes the menu and leaves the typed text. In Code the strip above the field sets the place, folder and branch, and the control next to `+` sets agent permissions for that folder. Full access always asks through a system warning.
 
+The ring next to the model shows how full the context is: calm below 70%, orange from 70%, red from 90%. Its popover lists what takes the space and offers **Compact now**. Compaction near the limit is automatic and keeps the goal, decisions and files. Voice chat opens full screen from the round button and shrinks into the composer on `Esc`; it also shrinks when an action waits for confirmation, because only a button can confirm it. Reduced motion keeps the sphere almost still and replaces travel with a fade.
+
+Desktop chat: a chat can work in a folder like Code does. The **Project or folder** button above the field picks a project and a folder; agent permissions appear only after a folder is chosen, and changing or removing the folder rejects the actions still waiting. The chat stays in the usual list. The header holds the title (a click renames it, `Enter` saves, `Esc` cancels), the chat menu, the device with its state, chapters, Share, summary and the side panel. The chat menu is the same in the header, in the list and on right click; one letter chooses an item. Opening a chat marks it as read.
+
+Under each answer: copy, new branch from here, chapter, read aloud, ask in the side chat, good, bad; the last answer also has retry. A rating or chapter shows at once and returns to the previous state if saving fails. A branch copies the chat up to that answer and never changes the original. **Copy link** opens the chat only for its owner; a public link is created only by a button in Share and can be turned off there.
+
+Desktop list: groups fold, chats move between sections by dragging or from the menu, and deleting a section keeps its chats. Sections belong to the account; the filter and folded groups stay on that computer. An active filter puts a dot on its button and offers **Reset filter** when nothing matches. The summary lists only steps that really ran.
+
+Desktop Activity (`Ctrl+Shift+A`) replaces the summary in chats and Code. Its sections are Environment, Connectors, Changes, Background tasks, Subagents, Results, Sources; a section with nothing to show stays out. Connectors lists only connected plugins that were loaded into this chat, and offers **Reconnect** when one broke. Results are the files made in this chat, the same ones the library keeps; Sources are attachments and sites the assistant read. A click folds a section, dragging its header or the `…` menu moves it, **Hide** removes it and **Hidden sections** brings it back; the layout stays on that computer. Instructions separate the project file, private notes for the folder and account-wide rules. Folder memory is kept on the computer and can be read, edited, deleted and switched off. **Create PR** opens a window with the branch and files; nothing is sent before the person confirms there. Finished background commands stay until cleared, and a failure says so in words.
+
+Desktop work log: thoughts, tool calls and agent steps live inside the answer, not in a panel. While the agent works the block is open and names the current step; a finished run folds into one line with time and step count, and a click opens it. A step that waits for permission keeps the block open and cannot be folded away. A plain answer without steps has no block.
+
+Desktop subagents (Code only): the agent can give up to three study tasks at a time, six in a turn, to helpers that only list, read and search. Each is a separate paid message. A row in Activity opens the report, **Stop** ends one helper. Helper chats are archived and never appear in the chat list.
+
+Desktop side panel: every tab has **Expand** (`Ctrl+Shift+\`, then **Show chat**) and a menu that puts the panel left, right, above or below the chat. Position and size are remembered. In a narrow window the panel takes the whole width.
+
+Phone control: off by default and separate for each chat. The QR code works once and for three minutes, the phone must sign in to the same account, the link ends after 12 hours, on sign-out or by either side. `/remote/<id>` shows the chat and lets the person write, allow, reject and stop; agent permissions cannot be changed there. A decision applies only to a step that still waits. An unreachable computer is named and writing is disabled.
+
 `Ctrl+K` opens one search with type tabs: All, Chats, Projects, Library, Scheduled, Plugins, Actions; desktop adds Code and Files of the open folder. `↑` `↓` choose a row, `←` `→` switch the type when the caret is at the edge of the text, `↵` opens. An empty search shows quick actions and recent chats.
 
 ## Sidebar
 
 **More** lists the sections the user removed and **Edit sidebar…**. The editor has a checkbox and a drag handle for every section; arrow keys on the handle move a row. **Done** saves `preferences.sidebar` (`order`, `hidden`) to the account, so the site and desktop match. A section unknown to a client keeps its saved place. A failed save returns the earlier layout.
+
+## Desktop settings, pet and screen pictures
+
+Settings (`Ctrl+,`) fill the window: groups App, Genyxo and Account on the left, one page on the right, search on top. Search opens the page and marks the row for a moment. Choices apply at once and are saved to the account; without a server answer they stay on the computer and the page says so. Password and cards open on the site.
+
+The pet floats above every window. A click opens a small chat, a drag moves it and a throw keeps its speed, a right click opens the menu. Everything around it stays clickable. Reminders come as a bubble with **In 10 minutes**.
+
+A picture of the screen needs three human steps: choose a screen or window, look at the picture (drag to keep a part), send. Words such as "what is on my screen" open the chooser only. Nothing is captured in the background or saved to disk.
 
 ## Loading states
 
@@ -154,7 +207,7 @@ Verification: `media.service.spec.ts` (Gemini, fal fallback, credits, PCM→WAV,
 
 ## Library
 
-`pages/workspace/ui/library-page.tsx` follows ChatGPT's library. Finished generated media (image, video, music, speech) is indexed into `chat_library_items` the first time the library is listed (`WorkspaceService.indexGeneratedMedia`). The item keeps the prompt in `content` and the source chat in `conversationId`. Deleting it hides it from the library through a `library-hidden` record, so it is not re-indexed; the chat that made it keeps the file. Library types are document, image, video and audio; uploads accept the same kinds (5 MB).
+`pages/workspace/ui/library-page.tsx` follows ChatGPT's library. Finished generated media (image, video, music, speech) is indexed into `chat_library_items` the first time the library is listed (`WorkspaceService.indexGeneratedMedia`). The item keeps the prompt in `content` and the source chat in `conversationId`. Deleting it hides it from the library through a `library-hidden` record, so it is not re-indexed; the chat that made it keeps the file. Library types are document, image, video and audio; uploads accept the same kinds (5 MB). Documents come from an allowlist (PDF, Office files, CSV, text, HTML, SVG, ZIP); code and service files stay out, also those indexed earlier. A new version of a file in the same chat replaces its entry.
 
 The header has a filter menu (type and sort), grid/list switch, search pill and a Create menu. Tabs are pills. The grid is a masonry of round-robin columns, so the newest items run along the first row. Tiles have no chrome; favorite and actions appear on hover or focus, and always on touch.
 

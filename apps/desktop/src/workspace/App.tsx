@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { chats, useWorkspace, WorkspaceProvider } from "./app-context";
+import {
+  artifacts,
+  chats,
+  useWorkspace,
+  WorkspaceProvider,
+} from "./app-context";
 import { AppMenu } from "./AppMenu";
+import { clearAvatar } from "./avatar";
 import { ChatView } from "./ChatView";
 import { CodeView } from "./Code";
 import { codeStore } from "./code-instance";
@@ -15,40 +21,84 @@ import { PluginsView } from "./Plugins";
 import { PreferencesProvider, usePreferences } from "./preferences-context";
 import { ProjectsView, ProjectView } from "./Projects";
 import { ScheduledView } from "./Scheduled";
-import { SettingsDialog } from "./Settings";
+import { SettingsDialog } from "./settings/SettingsPage";
 import { Sidebar } from "./Sidebar";
-import { sidePanelKey } from "./shortcuts";
+import { forgetDocuments } from "./chat-documents";
+import { linkPet } from "./pet-link";
+import { keepPetShown } from "./pet-settings";
+import { stopPhones } from "./phone-link";
+import { sidePanelKey, withKey } from "./shortcuts";
 import { SidePanel } from "./SidePanel";
 import { SideResizer } from "./SideResizer";
 import { SignIn } from "./SignIn";
 import { FeedbackProvider, IconButton, useFeedback } from "./ui";
+import { useTaskEnding } from "./task-board";
+import { watchNotices } from "./notices";
+import { loadInteractions } from "./interactions";
+import { tellTask, useDesk } from "./use-desk";
 import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
-import { isMainWindow, useCommands } from "./use-commands";
+import { TooltipLayer } from "./Tooltip";
+import { WindowControls } from "./WindowControls";
+import { useCommands } from "./use-commands";
+import { isMainWindow } from "./windows";
+import "./fonts.css";
 import "./workspace.css";
+import "./prose.css";
 import "./composer.css";
+import "./chat.css";
+import "./window.css";
+import "./artifact.css";
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
 function Shell() {
   const { t } = usePreferences();
   const { notify } = useFeedback();
-  const { view, settings } = useWorkspace();
+  const { view, settings, settingsSpot, profile } = useWorkspace();
+  const account = profile?.email;
+  useEffect(() => {
+    if (account) void loadInteractions(account);
+  }, [account]);
+  useEffect(() => (isMainWindow ? watchNotices() : undefined), []);
+  useEffect(linkPet, []);
+  useEffect(keepPetShown, []);
   const [open, setOpen] = useState(() => !narrow());
   const remind = useCallback(
     () => notify(t("Time for a break.", "Время сделать перерыв.")),
     [notify, t],
   );
   useBreakReminder(remind);
+  useDesk();
+  useTaskEnding(
+    useCallback(
+      (task) => {
+        tellTask(
+          task.exitCode === 0
+            ? t("Command finished", "Команда выполнена")
+            : t("Command failed", "Команда не удалась"),
+          task.title,
+        );
+        return task.exitCode === 0
+          ? notify(t(`Finished: ${task.title}`, `Готово: ${task.title}`))
+          : notify(t(`Failed: ${task.title}`, `Ошибка: ${task.title}`), {
+              tone: "error",
+            });
+      },
+      [notify, t],
+    ),
+  );
   const {
     commands,
     goCode,
+    viewKey,
     side,
     selectSide,
     closeSideTab,
     endSideTab,
     addSide,
     toggleWide,
+    placeSide,
     toggleSide,
     dialog,
     closeDialog,
@@ -105,12 +155,13 @@ function Shell() {
                 : "panel"
             : undefined
         }
+        data-at={side.open && !side.wide ? side.at : undefined}
       >
         <div className="gx-reveal" inert={open}>
           {menu}
           <IconButton
             icon="sidebar"
-            label={t("Show sidebar (Ctrl+B)", "Показать панель (Ctrl+B)")}
+            label={withKey(t("Show sidebar", "Показать панель"), "sidebar")}
             onClick={() => setOpen(true)}
           />
         </div>
@@ -129,15 +180,19 @@ function Shell() {
           {view.page === "plugins" && <PluginsView view={view} />}
           {view.page === "code" && <CodeView initial={view.task} />}
         </main>
-        {side.open && !side.wide && !side.split && <SideResizer />}
+        {side.open && !side.wide && !side.split && (
+          <SideResizer key={side.at} at={side.at} />
+        )}
         <SidePanel
           side={side}
+          chatKey={viewKey}
           onSelect={selectSide}
           onClose={closeSideTab}
           onEnd={endSideTab}
           onAdd={addSide}
           onWide={toggleWide}
-          run={commands.run}
+          onPlace={placeSide}
+          {...commands}
         />
         <IconButton
           icon="sidebar"
@@ -159,7 +214,9 @@ function Shell() {
         {isMainWindow && <UpdatePill onRestart={restart} />}
         {find && <FindBar request={find} onClose={closeFind} />}
       </div>
-      {settings && <SettingsDialog tab={settings} />}
+      {settings && (
+        <SettingsDialog key={settingsSpot?.id ?? "settings"} tab={settings} />
+      )}
       {search && (
         <Palette
           initial={search === "chats" ? "chats" : "all"}
@@ -214,8 +271,13 @@ function Gate() {
   }, [state]);
   useEffect(() => {
     if (state !== "signed-out") return;
+    void stopPhones();
+    void api.showPet(false).catch(() => {});
+    clearAvatar();
     chats.clear();
+    artifacts.clear();
     codeStore.clear();
+    forgetDocuments();
   }, [state]);
   if (state === "loading") return <main className="gx-sign-in" aria-busy />;
   if (state === "signed-in" && account.workspace)
@@ -235,6 +297,8 @@ export function WorkspaceApp() {
           <Gate />
         </FeedbackProvider>
       </CrashGuard>
+      <WindowControls />
+      <TooltipLayer />
     </PreferencesProvider>
   );
 }

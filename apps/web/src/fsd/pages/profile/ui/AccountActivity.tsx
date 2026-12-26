@@ -1,6 +1,4 @@
 "use client";
-import { ModelLogo } from "@/shared/ui/ModelLogo";
-import { AnimatedNumber } from "@/shared/ui/AnimatedNumber";
 import {
   BillingInformation,
   CreditPurchases,
@@ -13,25 +11,17 @@ import {
   useAccountResource,
   type Account,
   type Affiliate,
-  type Ledger,
-  type Usage,
 } from "../model/account";
+import { AnimatedNumber } from "@/shared/ui/AnimatedNumber";
+import type { UsageReport } from "../model/account-data";
+import { AccountTransactions } from "./AccountTransactions";
 import { Action, Section, State, useAccountText } from "./account-ui";
 import styles from "./ProfilePage.module.css";
 
 export function AccountBilling({ account }: { account: Account }) {
   const { text, lang } = useAccountText();
-  const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(1);
-  const history = useAccountResource<Ledger>(
-    `profile/transactions?page=${page}&limit=10${filter ? `&type=${filter}` : ""}`,
-  );
   const number = (value: number) =>
     new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(value);
-  const date = (value: string) =>
-    new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(
-      new Date(value),
-    );
   return (
     <>
       <div className={styles.balanceCard}>
@@ -59,173 +49,7 @@ export function AccountBilling({ account }: { account: Account }) {
         </span>
       </div>
       <CreditPurchases />
-      <Section
-        title={text("transaction_history", "Transaction history")}
-        description={text(
-          "history_help",
-          "Your credit purchases, AI usage and refunds.",
-        )}
-        action={
-          <Select
-            aria-label={text("filter_history", "Filter transactions")}
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">{text("all_activity", "All activity")}</option>
-            <option value="PURCHASE">{text("purchases", "Purchases")}</option>
-            <option value="SPEND">{text("usage", "Usage")}</option>
-            <option value="REFUND">{text("refunds", "Refunds")}</option>
-          </Select>
-        }
-      >
-        <div className={styles.group}>
-          <State
-            loading={history.loading}
-            error={history.error}
-            retry={history.refresh}
-            empty={
-              history.data?.items.length === 0
-                ? text(
-                    "no_transactions",
-                    "No transactions here yet. Your activity will appear here as you use Genyxo.",
-                  )
-                : undefined
-            }
-          >
-            {history.data && history.data.items.length > 0 && (
-              <>
-                <div className={styles.tableScroll}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>{text("activity", "Activity")}</th>
-                        <th>{text("credits", "Credits")}</th>
-                        <th>{text("status", "Status")}</th>
-                        <th>{text("date", "Date")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.data.items.map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <div className={styles.transactionName}>
-                              <span className={styles.transactionIcon}>
-                                {item.type === "SPEND" ? (
-                                  <ModelLogo model={item.description || "AI"} />
-                                ) : (
-                                  <WorkspaceIcon
-                                    name={
-                                      item.type === "PURCHASE"
-                                        ? "wallet"
-                                        : "arrow-left"
-                                    }
-                                    size={18}
-                                  />
-                                )}
-                              </span>
-                              <span>
-                                <strong>
-                                  {item.description ||
-                                    text(
-                                      item.type.toLowerCase(),
-                                      item.type === "PURCHASE"
-                                        ? "Credit purchase"
-                                        : item.type === "SPEND"
-                                          ? "AI usage"
-                                          : "Refund",
-                                    )}
-                                </strong>
-                                <small>
-                                  {item.amount > 0
-                                    ? new Intl.NumberFormat(lang, {
-                                        style: "currency",
-                                        currency: "USD",
-                                      }).format(item.amount)
-                                    : `#${item.id}`}
-                                </small>
-                              </span>
-                            </div>
-                          </td>
-                          <td
-                            className={`${styles.numeric} ${
-                              item.type === "PURCHASE" && item.status !== "APPROVED"
-                                ? item.status === "DECLINED"
-                                  ? styles.notCredited
-                                  : styles.awaiting
-                                : item.type !== "SPEND"
-                                  ? styles.positive
-                                  : ""
-                            }`}
-                            title={
-                              item.type === "PURCHASE" && item.status !== "APPROVED"
-                                ? text("not_credited", "Not added to your balance")
-                                : undefined
-                            }
-                          >
-                            {item.type === "SPEND" ? "−" : "+"}
-                            {number(Math.abs(item.creditsAmount))}
-                          </td>
-                          <td>
-                            <span
-                              className={`${styles.status} ${item.status === "APPROVED" ? styles.approved : ""}`}
-                            >
-                              {item.type === "PURCHASE" && item.status === "DECLINED"
-                                ? text("status_unpaid", "Not paid")
-                                : item.type === "PURCHASE" && item.status === "PENDING"
-                                  ? text("status_waiting", "Awaiting payment")
-                                  : text(
-                                      `status_${item.status.toLowerCase()}`,
-                                      item.status.replaceAll("_", " ").toLowerCase(),
-                                    )}
-                            </span>
-                          </td>
-                          <td className={styles.dateCell}>
-                            {date(item.createdAt)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className={styles.pagination}>
-                  <span>
-                    {number(history.data.meta.totalItems)}{" "}
-                    {text("transactions", "transactions")}
-                  </span>
-                  <div>
-                    <Action
-                      label={text("previous", "Previous page")}
-                      disabled={page <= 1}
-                      onClick={() => setPage((value) => Math.max(1, value - 1))}
-                    >
-                      <WorkspaceIcon name="arrow-left" size={16} />
-                      <span className={styles.srOnly}>
-                        {text("previous", "Previous page")}
-                      </span>
-                    </Action>
-                    <span>
-                      {page} / {Math.max(1, history.data.meta.totalPages)}
-                    </span>
-                    <Action
-                      label={text("next", "Next page")}
-                      disabled={page >= history.data.meta.totalPages}
-                      onClick={() => setPage((value) => value + 1)}
-                    >
-                      <WorkspaceIcon name="arrow" size={16} />
-                      <span className={styles.srOnly}>
-                        {text("next", "Next page")}
-                      </span>
-                    </Action>
-                  </div>
-                </div>
-              </>
-            )}
-          </State>
-        </div>
-      </Section>
+      <AccountTransactions />
       <BillingInformation account={account} />
       <PaymentMethods />
       <p className={styles.footnote}>
@@ -239,150 +63,11 @@ export function AccountBilling({ account }: { account: Account }) {
   );
 }
 
-export function AccountUsage({ account }: { account: Account }) {
-  const { text, lang } = useAccountText();
-  const [period, setPeriod] = useState(30);
-  const usage = useAccountResource<Usage>(`profile/usage?period=${period}`);
-  const number = (value: number) =>
-    new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(value);
-  function download() {
-    if (!usage.data) return;
-    const lines = [
-      "date_utc,credits,requests",
-      ...usage.data.days.map(
-        (day) => `${day.date},${day.credits},${day.requests}`,
-      ),
-    ].join("\r\n");
-    const url = URL.createObjectURL(
-      new Blob([lines], { type: "text/csv;charset=utf-8" }),
-    );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `genyxo-usage-${usage.data.days.at(-1)?.date}-${period}d.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
-  return (
-    <>
-      <div className={styles.activityToolbar}>
-        <span>{text("last_period", "Reporting period")}</span>
-        <div
-          className={styles.segmented}
-          aria-label={text("last_period", "Reporting period")}
-        >
-          {[7, 30, 90].map((days) => (
-            <button
-              key={days}
-              aria-pressed={period === days}
-              onClick={() => setPeriod(days)}
-            >
-              {days}
-              {text("day_abbr", "d")}
-            </button>
-          ))}
-        </div>
-      </div>
-      <State loading={usage.loading} error={usage.error} retry={usage.refresh}>
-        {usage.data && (
-          <>
-            <div className={styles.usageStats}>
-              <div>
-                <span>{text("credits_used", "Credits used")}</span>
-                <strong key={period}>
-                  <AnimatedNumber
-                    value={usage.data.totalCredits}
-                    locale={lang}
-                  />
-                </strong>
-              </div>
-              <div>
-                <span>{text("ai_requests", "AI requests")}</span>
-                <strong>
-                  <AnimatedNumber value={usage.data.requests} locale={lang} />
-                </strong>
-              </div>
-              <div>
-                <span>{text("remaining_balance", "Available now")}</span>
-                <strong>
-                  <AnimatedNumber
-                    value={Number(account.credits)}
-                    locale={lang}
-                  />
-                </strong>
-              </div>
-            </div>
-            <Section
-              title={text("credit_usage", "Credit usage")}
-              description={text(
-                "usage_timezone",
-                "Daily activity, shown in UTC.",
-              )}
-              action={
-                <Action onClick={download}>
-                  <WorkspaceIcon name="download" size={16} />
-                  {text("export_csv", "Export CSV")}
-                </Action>
-              }
-            >
-              <div className={styles.group}>
-                {usage.data.requests ? (
-                  <UsageChart key={period} usage={usage.data} />
-                ) : (
-                  <State
-                    empty={text(
-                      "no_usage",
-                      "No activity in this period. Start a conversation to see your activity.",
-                    )}
-                  >
-                    <a className={styles.button} href="/chat">
-                      {text("back_chat", "Back to chat")}
-                      <WorkspaceIcon name="arrow" size={16} />
-                    </a>
-                  </State>
-                )}
-              </div>
-            </Section>
-            <Section
-              title={text("model_usage", "Usage by model")}
-              description={text(
-                "model_usage_help",
-                "Based on completed charges in your credit history.",
-              )}
-            >
-              <div className={styles.group}>
-                {usage.data.models.length === 0 ? (
-                  <State
-                    empty={text(
-                      "no_model_usage",
-                      "Your model breakdown will appear after your first request.",
-                    )}
-                  />
-                ) : (
-                  usage.data.models.map((model) => (
-                    <div className={styles.modelRow} key={model.name}>
-                      <div>
-                        <span className={styles.transactionIcon}>
-                          <ModelLogo model={model.name} />
-                        </span>
-                        <strong>{model.name}</strong>
-                        <span className={styles.modelTotal}>
-                          {number(model.credits)}{" "}
-                          <small>{text("credits", "credits")}</small>
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </Section>
-          </>
-        )}
-      </State>
-    </>
-  );
-}
-
-function UsageChart({ usage }: { usage: Usage }) {
+export function UsageChart({
+  usage,
+}: {
+  usage: Pick<UsageReport, "days" | "totalCredits">;
+}) {
   const { text, lang } = useAccountText();
   const id = useId();
   const [active, setActive] = useState(usage.days.length - 1);

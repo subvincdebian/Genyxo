@@ -2772,7 +2772,7 @@ function WorkspaceContent({
             </div>
           )}
           {surface === "orders" && <OfflineOrders t={t} />}
-          {surface === "patch" && <OfflinePatch language={prefs.lang} />}
+          {surface === "patch" && <OfflinePatch language={prefs.lang === "ru" ? "ru" : "en"} />}
           {surface === "discard" && (
             <>
               <p>

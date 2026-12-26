@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -16,11 +17,15 @@ import {
   type Text,
 } from "../p02/preferences";
 import { Failure, readFailure } from "./contracts";
+import { hasLanguage, loadLanguage, locales, translate } from "./languages";
+import { onOwn } from "./own-settings";
+import { applyTheme, readTheme, saveTheme, type Theme } from "./theme";
 
 type Stored = Readonly<{
   appearance: Appearance;
   lang: Lang;
   sendKey: SendKey;
+  theme: Theme;
 }>;
 type Preferences = Stored &
   Readonly<{
@@ -50,6 +55,11 @@ function explainFailure(failure: Failure, t: Text): string {
         "This action is not allowed.",
         failure.detail ?? "Это действие недоступно.",
       );
+    case "outdated":
+      return t(
+        "The Genyxo server does not know this feature yet. It will work after the server is updated.",
+        "Сервер Genyxo ещё не обновлён. Эта функция заработает после его обновления.",
+      );
     case "missing":
       return t("This item no longer exists.", "Этого объекта больше нет.");
     case "conflict":
@@ -74,40 +84,76 @@ function explainFailure(failure: Failure, t: Text): string {
         "Связь прервалась. Ответ мог уже сохраниться.",
       );
     default:
-      return (
-        t(
-          "Genyxo could not complete the request.",
-          "Genyxo не удалось выполнить запрос.",
-        )
+      return t(
+        "Genyxo could not complete the request.",
+        "Genyxo не удалось выполнить запрос.",
       );
   }
 }
 
+const readStored = (): Stored => ({ ...readPreferences(), theme: readTheme() });
+
 export function PreferencesProvider({ children }: { children: ReactNode }) {
-  const [stored, setStored] = useState<Stored>(readPreferences);
+  const [stored, setStored] = useState<Stored>(readStored);
+  const [ready, setReady] = useState(() => hasLanguage(stored.lang));
+  const { lang } = stored;
   useEffect(() => {
+    if (hasLanguage(lang)) return;
+    let current = true;
+    void loadLanguage(lang)
+      .catch(() => {})
+      .then(() => {
+        if (!current) return;
+        setReady(true);
+        setStored((now) => ({ ...now }));
+      });
+    return () => {
+      current = false;
+    };
+  }, [lang]);
+  useLayoutEffect(() => {
     present(stored.appearance);
+    applyTheme(stored.theme, stored.appearance.theme);
     document.documentElement.lang = stored.lang;
-    savePreferences(stored.appearance, stored.lang, stored.sendKey);
+    const system = matchMedia("(prefers-color-scheme: light)");
+    const follow = () => applyTheme(stored.theme, stored.appearance.theme);
+    system.addEventListener("change", follow);
+    const leave = onOwn(follow);
+    const timer = setInterval(follow, 30_000);
+    return () => {
+      system.removeEventListener("change", follow);
+      leave();
+      clearInterval(timer);
+    };
   }, [stored]);
   useEffect(() => {
-    const sync = () => setStored(readPreferences());
+    savePreferences(stored.appearance, stored.lang, stored.sendKey);
+    saveTheme(stored.theme);
+  }, [stored]);
+  useEffect(() => {
+    const sync = () => setStored(readStored());
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
   const value = useMemo<Preferences>(() => {
-    const t: Text = (en, ru) => (stored.lang === "ru" ? ru : en);
+    const t: Text = (en, ru) =>
+      stored.lang === "ru" ? ru : translate(stored.lang, en);
     return {
       ...stored,
       t,
-      locale: stored.lang === "ru" ? "ru-RU" : "en-US",
-      change: (patch) => setStored((current) => ({ ...current, ...patch })),
+      locale: locales[stored.lang],
+      change: (patch) => {
+        const apply = () => setStored((current) => ({ ...current, ...patch }));
+        if (patch.lang && !hasLanguage(patch.lang))
+          void loadLanguage(patch.lang).then(apply, () => {});
+        else apply();
+      },
       explain: (error) => explainFailure(readFailure(error), t),
     };
   }, [stored]);
   return (
     <PreferencesContext.Provider value={value}>
-      {children}
+      {ready && children}
     </PreferencesContext.Provider>
   );
 }

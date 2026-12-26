@@ -21,20 +21,37 @@ import { AccountGeneral } from "./AccountGeneral";
 import { AccountNotifications } from "./AccountNotifications";
 import { AccountPets } from "./AccountPets";
 import { AccountAppearance, AccountPreferences } from "./AccountPreferences";
-import { AccountCollection } from "./AccountCollections";
+import { ArchivedChats, SignInHistory } from "./AccountCollections";
+import { AccountAbilities, AgentSites } from "./AccountAbilities";
+import {
+  AboutData,
+  AccountData,
+  AccountFiles,
+  AnswerRatings,
+  DataExport,
+  DeleteAccount,
+  SharedChats,
+} from "./AccountData";
+import { AccountFeedback } from "./AccountFeedback";
+import { MemoryFacts } from "./AccountMemory";
+import { AccountUsage } from "./AccountUsage";
+import { AccountWellbeing } from "./AccountWellbeing";
 import { AccountVoice } from "./AccountVoice";
 import { AccountKeyboard } from "./AccountKeyboard";
 import { AccountSecurity } from "./AccountSecurity";
-import {
-  AccountBilling,
-  AccountReferrals,
-  AccountUsage,
-} from "./AccountActivity";
+import { AccountBilling, AccountReferrals } from "./AccountActivity";
 import { Action, AccountNavIcon, State, useAccountText } from "./account-ui";
 import styles from "./ProfilePage.module.css";
 
 /** App pages the settings page can hand off to (account menu and Back to chat). */
-const EXTERNAL_PAGES = ["/", "/chat", "/#products", "/notifications", "/support", "/admin"] as const;
+const EXTERNAL_PAGES = [
+  "/",
+  "/chat",
+  "/#products",
+  "/notifications",
+  "/support",
+  "/admin",
+] as const;
 
 const sections = [
   {
@@ -56,6 +73,12 @@ const sections = [
     description: "A little more you in every conversation.",
   },
   {
+    id: "abilities",
+    icon: "sparkles",
+    title: "Abilities",
+    description: "What Genyxo may use to help you.",
+  },
+  {
     id: "pets",
     icon: "sparkles",
     title: "Pets",
@@ -74,6 +97,12 @@ const sections = [
     description: "Choose what reaches you, and where.",
   },
   {
+    id: "wellbeing",
+    icon: "clock",
+    title: "Time balance",
+    description: "Breaks, quiet hours and your time in Genyxo.",
+  },
+  {
     id: "security",
     icon: "lock",
     title: "Security",
@@ -90,6 +119,12 @@ const sections = [
     icon: "keyboard",
     title: "Keyboard",
     description: "Make every action feel familiar.",
+  },
+  {
+    id: "data",
+    icon: "archive",
+    title: "Data",
+    description: "Everything you keep in Genyxo, under your control.",
   },
   {
     id: "archive",
@@ -117,17 +152,91 @@ const sections = [
   },
 ] as const;
 type SectionId = (typeof sections)[number]["id"];
-const sectionFromHash = () =>
-  location.hash === "#language"
-    ? "general"
-    : sections.find((item) => item.id === location.hash.slice(1))?.id ||
-      "profile";
+type Place = Readonly<{ section: SectionId; view: string | null }>;
+type View = Readonly<{ title: string; description: string }>;
+const views: Readonly<Partial<Record<SectionId, Record<string, View>>>> = {
+  personalization: {
+    facts: {
+      title: "Facts",
+      description: "What Genyxo remembers about you and your projects.",
+    },
+  },
+  abilities: {
+    sites: {
+      title: "Sites for the agent",
+      description: "Which ones it may open.",
+    },
+  },
+  security: {
+    sessions: {
+      title: "Active sessions",
+      description:
+        "Review your signed-in devices and end sessions you do not recognize.",
+    },
+    history: {
+      title: "Security history",
+      description: "Review when and where you signed in.",
+    },
+  },
+  data: {
+    shared: {
+      title: "Shared chats",
+      description: "Links that others can open.",
+    },
+    files: {
+      title: "Files",
+      description: "Everything uploaded and created in chats.",
+    },
+    ratings: {
+      title: "Ratings",
+      description: "Answers you marked as good or bad.",
+    },
+    export: {
+      title: "Save my data",
+      description: "One file with chats, projects and settings.",
+    },
+    about: { title: "Where data is kept", description: "" },
+    delete: {
+      title: "Delete the account",
+      description: "With 14 days to change your mind.",
+    },
+  },
+};
+const viewKeys: Readonly<Record<string, readonly [string, string]>> = {
+  facts: ["facts", "facts_help"],
+  sites: ["sites", "sites_help"],
+  sessions: ["active_sessions", "active_sessions_help"],
+  history: ["security_history", "security_history_help"],
+  shared: ["shared_chats", "shared_chats_help"],
+  files: ["files", "files_help"],
+  ratings: ["ratings", "ratings_help"],
+  export: ["export_data", "export_data_help"],
+  about: ["about_data", ""],
+  delete: ["delete_account", "delete_account_help"],
+};
+const placeOf = (hash: string): Place => {
+  const [name, view = ""] = hash.replace(/^#/, "").split("/");
+  const section =
+    name === "language"
+      ? "general"
+      : (sections.find((item) => item.id === name)?.id ?? "profile");
+  return {
+    section,
+    view: Object.hasOwn(views[section] ?? {}, view) ? view : null,
+  };
+};
+const hashOf = ({ section, view }: Place) =>
+  `#${section}${view ? `/${view}` : ""}`;
 
 export function ProfilePage() {
   useLocalizedMetadata("profile.title", "profile.description");
   const { text, lang } = useAccountText();
   const account = useAccountResource<Account>("profile");
-  const [active, setActive] = useState<SectionId>("profile");
+  const [place, setPlace] = useState<Place>({
+    section: "profile",
+    view: null,
+  });
+  const { section: active, view } = place;
   const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   const sidebarSize = useSettingsSidebar(collapsed, setCollapsed);
@@ -135,17 +244,21 @@ export function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [securityView, setSecurityView] = useState<
-    "sessions" | "history" | null
-  >(null);
-  const securityTransition = useRef<Animation | null>(null);
-  const securityRevision = useRef(0);
-  function changeSecurityView(view: "sessions" | "history" | null) {
-    const revision = ++securityRevision.current;
-    securityTransition.current?.cancel();
+  const transition = useRef<Animation | null>(null);
+  const revision = useRef(0);
+  function openView(next: string | null) {
+    if (saving) return;
+    if (dirty) {
+      setPending(next ? `${active}/${next}` : active);
+      return;
+    }
+    const mine = ++revision.current;
+    transition.current?.cancel();
+    const target = { section: active, view: next };
+    history.pushState(null, "", hashOf(target));
     const commit = () => {
-      if (revision !== securityRevision.current) return;
-      setSecurityView(view);
+      if (mine !== revision.current) return;
+      setPlace(target);
       window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(() =>
         heading.current?.focus({ preventScroll: true }),
@@ -163,21 +276,21 @@ export function ProfilePage() {
       commit();
       return;
     }
-    securityTransition.current = content.animate(
+    transition.current = content.animate(
       [
         { opacity: 1, transform: "translateY(0)" },
         { opacity: 0, transform: "translateY(-4px)" },
       ],
       { duration: 120, easing: "ease-out" },
     );
-    void securityTransition.current.finished.then(commit).catch(() => {});
+    void transition.current.finished.then(commit).catch(() => {});
   }
   const heading = useRef<HTMLHeadingElement>(null);
   const revealTarget = useRef<SearchHit | null>(null);
   // A setting picked from search is revealed once its section has rendered.
   useEffect(() => {
     const hit = revealTarget.current;
-    if (!hit || hit.section !== active) return;
+    if (!hit || hit.section !== active || (hit.view ?? null) !== view) return;
     revealTarget.current = null;
     let attempts = 0;
     const tryReveal = async () => {
@@ -186,6 +299,18 @@ export function ProfilePage() {
     };
     let timer = setTimeout(() => void tryReveal(), 120);
     return () => clearTimeout(timer);
+  }, [active, view]);
+  useEffect(() => {
+    const link = document.querySelector<HTMLElement>(
+      '#settings-sections [aria-current="page"]',
+    );
+    const rail = link?.closest("aside");
+    if (!link || !rail || rail.scrollHeight <= rail.clientHeight) return;
+    const box = link.getBoundingClientRect();
+    const frame = rail.getBoundingClientRect();
+    if (box.bottom > frame.bottom)
+      rail.scrollTop += box.bottom - frame.bottom + 12;
+    else if (box.top < frame.top) rail.scrollTop -= frame.top - box.top + 12;
   }, [active]);
   const layout = useRef<HTMLDivElement>(null);
   // The collapsed rail slides to the window edge. Measure the real distance:
@@ -207,10 +332,12 @@ export function ProfilePage() {
   }, []);
   const searchInput = useRef<HTMLInputElement>(null);
   const current = sections.find((item) => item.id === active)!;
+  const inner = view ? views[active]?.[view] : undefined;
+  const shown = view && inner ? { id: view, ...inner } : null;
   const labels = (id: string, fallback: string) => text(id, fallback);
   useEffect(() => {
     queueMicrotask(() => {
-      setActive(sectionFromHash());
+      setPlace(placeOf(location.hash));
       setCollapsed(
         localStorage.getItem("genyxo.settings.sidebarCollapsed") === "true",
       );
@@ -218,15 +345,20 @@ export function ProfilePage() {
   }, []);
   useEffect(() => {
     const sync = () => {
-      const next = sectionFromHash();
+      const next = placeOf(location.hash);
+      const moved = hashOf(next) !== hashOf({ section: active, view });
       if (saving) {
-        history.replaceState(null, "", `#${active}`);
+        history.replaceState(null, "", hashOf({ section: active, view }));
         return;
       }
-      if (dirty && next !== active) {
-        setPending(next);
-        history.replaceState(null, "", `#${active}`);
-      } else setActive(next);
+      if (dirty && moved) {
+        setPending(hashOf(next).slice(1));
+        history.replaceState(null, "", hashOf({ section: active, view }));
+      } else if (moved) {
+        revision.current++;
+        transition.current?.cancel();
+        setPlace(next);
+      }
     };
     const unload = (event: BeforeUnloadEvent) => {
       if (dirty) event.preventDefault();
@@ -237,7 +369,7 @@ export function ProfilePage() {
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("beforeunload", unload);
     };
-  }, [active, dirty, saving]);
+  }, [active, view, dirty, saving]);
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -251,10 +383,18 @@ export function ProfilePage() {
     return () => document.removeEventListener("keydown", keyboard);
   }, []);
   function navigate(destination: string, discard = false) {
-    securityRevision.current++;
-    securityTransition.current?.cancel();
     if (saving) return;
-    if (destination === active) return;
+    const next = placeOf(destination);
+    if (
+      destination !== "signout" &&
+      !destination.startsWith("/") &&
+      destination !== "language" &&
+      next.section === active &&
+      next.view === view
+    )
+      return;
+    revision.current++;
+    transition.current?.cancel();
     if (dirty && !discard) {
       setPending(destination);
       return;
@@ -262,7 +402,6 @@ export function ProfilePage() {
     setDirty(false);
     setPending(null);
     setSaved(false);
-    setSecurityView(null);
     if (destination === "signout") {
       signOut();
       return;
@@ -274,16 +413,12 @@ export function ProfilePage() {
       if (page) location.assign(page);
       return;
     }
-    const next =
-      destination === "language"
-        ? "general"
-        : sections.find((item) => item.id === destination)?.id || "profile";
     history.pushState(
       null,
       "",
-      `#${destination === "language" ? "language" : next}`,
+      destination === "language" ? "#language" : hashOf(next),
     );
-    setActive(next);
+    setPlace(next);
     if (destination === "language") {
       document.dispatchEvent(new Event("genyxo:focus-language"));
       return;
@@ -310,10 +445,10 @@ export function ProfilePage() {
     : [];
   function openSetting(hit: SearchHit) {
     revealTarget.current = hit;
-    if (hit.section === active) {
+    if (hit.section === active && (hit.view ?? null) === view) {
       revealTarget.current = null;
       void revealSetting(hit.title);
-    } else navigate(hit.section);
+    } else navigate(hit.view ? `${hit.section}/${hit.view}` : hit.section);
   }
   return (
     <div className={`${styles.page} account-appearance-scope`}>
@@ -491,9 +626,9 @@ export function ProfilePage() {
                 </p>
               )}
               {hits.map((hit) => (
-                <div key={`${hit.section}:${hit.key}`}>
+                <div key={`${hit.section}:${hit.view}:${hit.key}`}>
                   <a
-                    href={`#${hit.section}`}
+                    href={`#${hit.section}${hit.view ? `/${hit.view}` : ""}`}
                     className={styles.searchHit}
                     onClick={(event) => {
                       event.preventDefault();
@@ -509,7 +644,8 @@ export function ProfilePage() {
                         ),
                       );
                       const index = links.indexOf(event.currentTarget);
-                      const next = links[index + (event.key === "ArrowDown" ? 1 : -1)];
+                      const next =
+                        links[index + (event.key === "ArrowDown" ? 1 : -1)];
                       (next || searchInput.current)?.focus();
                     }}
                   >
@@ -581,37 +717,31 @@ export function ProfilePage() {
         </div>
         <main id="account-content" className={styles.main} tabIndex={-1}>
           <div className={styles.pageHeading}>
-            {active === "security" && securityView && (
-              <div className={styles.sessionBack}>
-                <Action onClick={() => changeSecurityView(null)}>
+            {shown && (
+              <nav
+                className={styles.sessionBack}
+                aria-label={text("breadcrumbs", "Path")}
+              >
+                <Action onClick={() => openView(null)}>
                   <WorkspaceIcon name="arrow-left" size={17} />
-                  {text("back", "Back")}
+                  {labels(current.id, current.title)}
                 </Action>
-              </div>
+              </nav>
             )}
             <h1 tabIndex={-1} ref={heading}>
-              {active === "security" && securityView
-                ? securityView === "history"
-                  ? text("security_history", "Security history")
-                  : text("active_sessions", "Active sessions")
+              {shown
+                ? text(viewKeys[shown.id][0], shown.title)
                 : labels(current.id, current.title)}
             </h1>
             <p>
-              {active === "security" && securityView
-                ? securityView === "history"
-                  ? text(
-                      "security_history_description",
-                      "Your sign-in history, grouped by date.",
-                    )
-                  : text(
-                      "active_sessions_help",
-                      "Review your signed-in devices and end sessions you do not recognize.",
-                    )
+              {shown
+                ? shown.description &&
+                  text(viewKeys[shown.id][1], shown.description)
                 : text(`${current.id}_description`, current.description)}
             </p>
           </div>
           <div
-            key={`${active}:${securityView}`}
+            key={`${active}:${view}`}
             data-settings-content
             className={styles.content}
           >
@@ -621,7 +751,7 @@ export function ProfilePage() {
               retry={account.refresh}
             >
               {account.data && (
-                <>
+                <AccountFeedback>
                   {active === "general" && <AccountGeneral />}
                   {active === "profile" && (
                     <AccountOverview
@@ -633,26 +763,51 @@ export function ProfilePage() {
                       }}
                     />
                   )}
-                  {active === "personalization" && (
-                    <AccountPreferences onDirty={setDirty} onBusy={setSaving} />
-                  )}
+                  {active === "personalization" &&
+                    (view === "facts" ? (
+                      <MemoryFacts />
+                    ) : (
+                      <AccountPreferences
+                        onDirty={setDirty}
+                        onBusy={setSaving}
+                        open={openView}
+                      />
+                    ))}
                   {active === "pets" && <AccountPets />}
                   {active === "appearance" && <AccountAppearance />}
                   {active === "notifications" && <AccountNotifications />}
                   {active === "voice" && <AccountVoice />}
                   {active === "keyboard" && <AccountKeyboard />}
-                  {active === "archive" && <AccountCollection kind="archive" />}
-                  {active === "security" && securityView === "history" && (
-                    <AccountCollection kind="history" />
+                  {active === "archive" && <ArchivedChats />}
+                  {active === "abilities" &&
+                    (view === "sites" ? (
+                      <AgentSites />
+                    ) : (
+                      <AccountAbilities open={openView} />
+                    ))}
+                  {active === "wellbeing" && <AccountWellbeing />}
+                  {active === "data" && !view && (
+                    <AccountData open={openView} />
                   )}
-                  {active === "security" && securityView !== "history" && (
+                  {active === "data" && view === "shared" && <SharedChats />}
+                  {active === "data" && view === "files" && <AccountFiles />}
+                  {active === "data" && view === "ratings" && <AnswerRatings />}
+                  {active === "data" && view === "export" && <DataExport />}
+                  {active === "data" && view === "about" && <AboutData />}
+                  {active === "data" && view === "delete" && (
+                    <DeleteAccount account={account.data} open={openView} />
+                  )}
+                  {active === "security" && view === "history" && (
+                    <SignInHistory />
+                  )}
+                  {active === "security" && view !== "history" && (
                     <AccountSecurity
                       account={account.data}
-                      showSessions={securityView === "sessions"}
+                      showSessions={view === "sessions"}
                       onSessionsChange={(value) =>
-                        changeSecurityView(value ? "sessions" : null)
+                        openView(value ? "sessions" : null)
                       }
-                      onHistory={() => changeSecurityView("history")}
+                      onHistory={() => openView("history")}
                     />
                   )}
                   {active === "billing" && (
@@ -662,7 +817,7 @@ export function ProfilePage() {
                     <AccountUsage account={account.data} />
                   )}
                   {active === "referrals" && <AccountReferrals />}
-                </>
+                </AccountFeedback>
               )}
             </State>
           </div>

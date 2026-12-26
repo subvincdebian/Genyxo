@@ -1,6 +1,7 @@
 use crate::{
-    code_remote::{self, Folders, Remote},
-    menu_folder::{local_path, pick},
+    code_remote::{self, Folders, Hosts, Remote},
+    code_tasks::Tasks,
+    menu_folder::{local_path, pick, pick_file},
     menu_terminal::process_is_elevated,
     menu_window::trusted_owner,
 };
@@ -29,6 +30,7 @@ use windows::{
 };
 
 const STORE: &str = "code-projects.json";
+const SSH_FILE: &str = "code-ssh.txt";
 const MAX_PROJECTS: usize = 24;
 const MAX_BRANCHES: usize = 300;
 const MAX_FILES: usize = 5_000;
@@ -43,10 +45,10 @@ pub(crate) const MAX_OUTPUT: usize = 64 * 1024;
 const MAX_DIFF: usize = 512 * 1024;
 const MAX_COMMAND: usize = 2_000;
 const GIT_LIMIT: Duration = Duration::from_secs(15);
-const CHECKOUT_LIMIT: Duration = Duration::from_secs(180);
+pub(crate) const CHECKOUT_LIMIT: Duration = Duration::from_secs(180);
 pub(crate) const RUN_LIMIT: Duration = Duration::from_secs(10 * 60);
-const REPARSE: u32 = 0x400;
-const NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const REPARSE: u32 = 0x400;
+pub(crate) const NO_WINDOW: u32 = 0x0800_0000;
 pub(crate) const SKIPPED: [&str; 12] = [
     ".git",
     "node_modules",
@@ -87,6 +89,20 @@ impl Project {
             host: host.clone(),
             root: self.root.to_string_lossy().into_owned(),
         })
+    }
+
+    pub(crate) fn local(&self) -> bool {
+        self.host.is_none()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fixture(root: PathBuf) -> Self {
+        Self {
+            root,
+            trusted: true,
+            mode: Mode::Ask,
+            host: None,
+        }
     }
 
     fn place(&self) -> String {
@@ -139,6 +155,7 @@ struct Projects {
 pub(crate) struct CodeState {
     projects: Arc<Mutex<Projects>>,
     running: Arc<Mutex<HashMap<String, u32>>>,
+    pub(crate) tasks: Tasks,
 }
 
 #[derive(Serialize)]
@@ -160,15 +177,15 @@ pub(crate) struct Branch {
 
 #[derive(Serialize)]
 pub(crate) struct Change {
-    path: String,
-    status: String,
+    pub(crate) path: String,
+    pub(crate) status: String,
 }
 
 #[derive(Serialize)]
 pub(crate) struct Status {
-    git: bool,
-    branch: Option<String>,
-    changes: Vec<Change>,
+    pub(crate) git: bool,
+    pub(crate) branch: Option<String>,
+    pub(crate) changes: Vec<Change>,
 }
 
 #[derive(Serialize)]
@@ -253,6 +270,12 @@ impl CodeState {
             return Ok(());
         }
         state.loaded = true;
+        if let Ok(path) = fs::read_to_string(file.with_file_name(SSH_FILE)) {
+            let path = PathBuf::from(path);
+            if code_remote::valid_config(&path) {
+                code_remote::use_config(Some(path))?;
+            }
+        }
         let saved: Vec<Stored> = fs::read(file)
             .ok()
             .and_then(|raw| serde_json::from_slice(&raw).ok())
@@ -420,7 +443,7 @@ fn resolve(root: &Path, relative: &str) -> Reply<PathBuf> {
     Ok(path)
 }
 
-fn resolve_file(root: &Path, relative: &str) -> Reply<PathBuf> {
+pub(crate) fn resolve_file(root: &Path, relative: &str) -> Reply<PathBuf> {
     let path = resolve(root, relative)?;
     let name = path
         .file_name()
@@ -732,7 +755,7 @@ fn execute(
     })
 }
 
-fn git_raw(project: &Project, arguments: &[&str], capacity: usize, limit: Duration) -> Reply<Raw> {
+fn git_command(project: &Project, arguments: &[&str]) -> Reply<Command> {
     let command = match project.remote() {
         Some(remote) => remote.git(arguments)?,
         None => {
@@ -747,10 +770,32 @@ fn git_raw(project: &Project, arguments: &[&str], capacity: usize, limit: Durati
             command
         }
     };
+    Ok(command)
+}
+
+pub(crate) fn git_raw(
+    project: &Project,
+    arguments: &[&str],
+    capacity: usize,
+    limit: Duration,
+) -> Reply<Raw> {
+    let command = git_command(project, arguments)?;
     launch(command, limit, capacity, Input::Closed, false, |_| ())
 }
 
-fn git(project: &Project, arguments: &[&str], capacity: usize) -> Reply<String> {
+pub(crate) fn git_input(project: &Project, arguments: &[&str], input: Vec<u8>) -> Reply<Raw> {
+    let command = git_command(project, arguments)?;
+    launch(
+        command,
+        CHECKOUT_LIMIT,
+        64 * 1024,
+        Input::Bytes(input),
+        false,
+        |_| (),
+    )
+}
+
+pub(crate) fn git(project: &Project, arguments: &[&str], capacity: usize) -> Reply<String> {
     let result = git_raw(project, arguments, capacity, GIT_LIMIT)?;
     if result.exit_code == Some(0) {
         Ok(console_text(&result.output))
@@ -759,7 +804,34 @@ fn git(project: &Project, arguments: &[&str], capacity: usize) -> Reply<String> 
     }
 }
 
-fn branch_name(project: &Project, name: &str) -> Reply<()> {
+pub(crate) fn repository_site(address: &str) -> Option<String> {
+    let rest = address
+        .strip_prefix("https://")
+        .or_else(|| address.strip_prefix("ssh://"))
+        .unwrap_or(address);
+    let rest = rest
+        .split_once('@')
+        .filter(|(user, _)| !user.contains('/'))
+        .map_or(rest, |(_, rest)| rest);
+    let split = rest.find(['/', ':'])?;
+    let (host, path) = (&rest[..split], &rest[split + 1..]);
+    let path = path.trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let plain = |part: &str| {
+        !part.is_empty()
+            && !part.starts_with('.')
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    };
+    let parts = path.split('/').count();
+    (["github.com", "gitlab.com", "bitbucket.org"].contains(&host)
+        && (2..=6).contains(&parts)
+        && path.split('/').all(plain))
+    .then(|| format!("https://{host}/{path}"))
+}
+
+pub(crate) fn branch_name(project: &Project, name: &str) -> Reply<()> {
     if name.is_empty() || name.len() > 200 || name.starts_with('-') || name.contains("@{") {
         return Err("invalid");
     }
@@ -783,7 +855,7 @@ fn checkout_failure(result: &Raw) -> &'static str {
     }
 }
 
-fn checkout(project: &Project, arguments: &[&str]) -> Reply<()> {
+pub(crate) fn checkout(project: &Project, arguments: &[&str]) -> Reply<()> {
     let result = git_raw(project, arguments, 64 * 1024, CHECKOUT_LIMIT)?;
     if result.exit_code == Some(0) {
         Ok(())
@@ -887,6 +959,109 @@ fn worktree(project: &Project, name: &str, home: &Path) -> Reply<PathBuf> {
         .fold(path, |path, part| path.join(part)))
 }
 
+#[derive(Serialize)]
+pub(crate) struct Copy {
+    name: String,
+    path: String,
+    source: String,
+    branch: Option<String>,
+    bytes: u64,
+    changed: u64,
+    edits: Option<usize>,
+}
+
+fn copies_home(window: &WebviewWindow) -> Reply<PathBuf> {
+    window
+        .path()
+        .home_dir()
+        .map(|home| home.join(".genyxo").join("worktrees"))
+        .map_err(|_| "failed")
+}
+
+fn copy_source(path: &Path) -> Option<PathBuf> {
+    let link = fs::read_to_string(path.join(".git")).ok()?;
+    let mark = PathBuf::from(link.trim().strip_prefix("gitdir: ")?);
+    let folder = mark.parent()?;
+    let git = folder.parent()?;
+    (folder.file_name()? == "worktrees" && git.file_name()? == ".git")
+        .then(|| git.parent().map(Path::to_path_buf))
+        .flatten()
+}
+
+fn copy_project(home: &Path, name: &str) -> Reply<Project> {
+    let mut parts = Path::new(name).components();
+    if !matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    ) {
+        return Err("invalid");
+    }
+    let root = home.join(name);
+    if !local_path(&root) || copy_source(&root).is_none() {
+        return Err("missing");
+    }
+    Ok(Project {
+        root,
+        trusted: true,
+        mode: Mode::Ask,
+        host: None,
+    })
+}
+
+fn copies(home: &Path) -> Vec<Copy> {
+    fs::read_dir(home)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .take(MAX_BRANCHES)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_str()?.to_owned();
+            let project = copy_project(home, &name).ok()?;
+            let changed = entry
+                .metadata()
+                .ok()?
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?;
+            let branch = git(&project, &["branch", "--show-current"], 4_096).ok();
+            let edits = git(&project, &["status", "--porcelain"], 256 * 1024)
+                .ok()
+                .map(|text| text.lines().count());
+            Some(Copy {
+                source: copy_source(&project.root)?.to_string_lossy().into_owned(),
+                path: project.root.to_string_lossy().into_owned(),
+                bytes: crate::desktop_prefs::folder_size(&project.root),
+                branch: branch
+                    .map(|name| name.trim().to_owned())
+                    .filter(|name| !name.is_empty()),
+                changed: u64::try_from(changed.as_millis()).unwrap_or(u64::MAX),
+                edits,
+                name,
+            })
+        })
+        .collect()
+}
+
+fn remove_copy(home: &Path, name: &str) -> Reply<PathBuf> {
+    let project = copy_project(home, name)?;
+    if !git(&project, &["status", "--porcelain"], 256 * 1024)?
+        .trim()
+        .is_empty()
+    {
+        return Err("dirty");
+    }
+    let source = Project {
+        root: copy_source(&project.root).ok_or("missing")?,
+        ..project.clone()
+    };
+    checkout(
+        &source,
+        &["worktree", "remove", project.root.to_str().ok_or("failed")?],
+    )?;
+    Ok(project.root)
+}
+
 fn files(project: &Project) -> Reply<Vec<String>> {
     let tracked = if project.trusted {
         git(
@@ -926,7 +1101,7 @@ fn files(project: &Project) -> Reply<Vec<String>> {
     Ok(found)
 }
 
-fn status(project: &Project) -> Status {
+pub(crate) fn status(project: &Project) -> Status {
     let Ok(raw) = git(
         project,
         &[
@@ -1180,6 +1355,52 @@ pub(crate) async fn desktop_code_worktree(
 }
 
 #[tauri::command]
+pub(crate) async fn desktop_code_worktrees(window: WebviewWindow) -> Reply<Vec<Copy>> {
+    allowed(&window)?;
+    let home = copies_home(&window)?;
+    blocking(move || Ok(copies(&home))).await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_worktree_remove(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    name: String,
+) -> Reply<()> {
+    allowed(&window)?;
+    let home = copies_home(&window)?;
+    let gone = blocking(move || remove_copy(&home, &name)).await?;
+    let mut state = code.projects.lock().map_err(|_| "failed")?;
+    let old: Vec<String> = state
+        .known
+        .iter()
+        .filter(|(_, project)| project.host.is_none() && project.root.starts_with(&gone))
+        .map(|(id, _)| id.clone())
+        .collect();
+    state.known.retain(|id, _| !old.contains(id));
+    state.order.retain(|id| !old.contains(id));
+    CodeState::persist(&state, &store_path(&window)?)
+}
+
+#[tauri::command]
+pub(crate) fn desktop_code_move(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    order: Vec<String>,
+) -> Reply<()> {
+    allowed(&window)?;
+    let mut state = code.projects.lock().map_err(|_| "failed")?;
+    let mut next: Vec<String> = Vec::new();
+    for id in order.into_iter().chain(state.order.clone()) {
+        if state.known.contains_key(&id) && !next.contains(&id) {
+            next.push(id);
+        }
+    }
+    state.order = next;
+    CodeState::persist(&state, &store_path(&window)?)
+}
+
+#[tauri::command]
 pub(crate) async fn desktop_code_files(
     window: WebviewWindow,
     code: State<'_, CodeState>,
@@ -1191,10 +1412,52 @@ pub(crate) async fn desktop_code_files(
 }
 
 #[tauri::command]
-pub(crate) fn desktop_code_hosts(window: WebviewWindow) -> Reply<Vec<String>> {
+pub(crate) fn desktop_code_hosts(window: WebviewWindow) -> Reply<Hosts> {
     allowed(&window)?;
     let home = window.path().home_dir().map_err(|_| "failed")?;
-    Ok(code_remote::hosts(&home))
+    Ok(code_remote::known_hosts(&home))
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_ssh_config(window: WebviewWindow, usual: bool) -> Reply<Hosts> {
+    allowed(&window)?;
+    let saved = store_path(&window)?.with_file_name(SSH_FILE);
+    if usual {
+        if saved.exists() {
+            fs::remove_file(&saved).map_err(|_| "failed")?;
+        }
+        code_remote::use_config(None)?;
+    } else if let Some(file) = pick_file(&window).await? {
+        if !code_remote::valid_config(&file) {
+            return Err("config");
+        }
+        fs::write(&saved, file.to_str().ok_or("config")?).map_err(|_| "failed")?;
+        code_remote::use_config(Some(file))?;
+    }
+    desktop_code_hosts(window)
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_site(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+    open: bool,
+) -> Reply<Option<String>> {
+    allowed(&window)?;
+    let project = code.trusted(&project)?;
+    let site = blocking(move || {
+        Ok(
+            git(&project, &["config", "--get", "remote.origin.url"], 4_096)
+                .ok()
+                .and_then(|address| repository_site(address.trim())),
+        )
+    })
+    .await?;
+    if let Some(address) = site.as_deref().filter(|_| open) {
+        crate::official_web::open_system_browser(address).map_err(|_| "failed")?;
+    }
+    Ok(site)
 }
 
 #[tauri::command]
@@ -1390,7 +1653,7 @@ fn valid_command(line: &str) -> Reply<()> {
     }
 }
 
-fn shell(root: &Path, line: &str) -> Reply<Command> {
+pub(crate) fn shell(root: &Path, line: &str) -> Reply<Command> {
     valid_command(line)?;
     let program = system_tool("cmd.exe")?;
     let mut command = Command::new(&program);
@@ -1402,6 +1665,14 @@ fn shell(root: &Path, line: &str) -> Reply<Command> {
         .env("GENYXO_COMMAND", line)
         .current_dir(root);
     Ok(command)
+}
+
+pub(crate) fn background(project: &Project, line: &str) -> Reply<Command> {
+    valid_command(line)?;
+    match project.remote() {
+        Some(remote) => remote.job(line),
+        None => shell(&project.root, line),
+    }
 }
 
 #[tauri::command]
@@ -1468,6 +1739,7 @@ impl CodeState {
             .map(|running| running.values().copied().collect())
             .unwrap_or_default();
         pids.into_iter().for_each(terminate);
+        self.tasks.close();
     }
 }
 
@@ -1489,6 +1761,36 @@ mod tests {
     impl Drop for Fixture {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_repository_page_opens_only_on_known_sites() {
+        for (address, site) in [
+            ("https://github.com/me/app.git", "https://github.com/me/app"),
+            (
+                "https://user:pass@github.com/me/app",
+                "https://github.com/me/app",
+            ),
+            ("git@github.com:me/app.git", "https://github.com/me/app"),
+            (
+                "ssh://git@gitlab.com/team/sub/app",
+                "https://gitlab.com/team/sub/app",
+            ),
+        ] {
+            assert_eq!(repository_site(address).as_deref(), Some(site));
+        }
+        for bad in [
+            "",
+            "file:///C:/x",
+            "C:/work/app",
+            "https://evil.com/me/app",
+            "https://github.com.evil.com/me/app",
+            "git@github.com:me/../app",
+            "git@github.com:me/app?x=1",
+            "https://github.com/me",
+        ] {
+            assert_eq!(repository_site(bad), None, "{bad}");
         }
     }
 

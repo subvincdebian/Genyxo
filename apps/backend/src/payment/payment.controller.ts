@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
+import { countryFromHeaders } from "../chat/language/language-profile.service";
 import { PaymentService } from "./payment.service";
 import { BuyPackDto } from "./dto/payment.dto";
 import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
@@ -50,6 +51,7 @@ export class PaymentController {
       req.user.id,
       buyPackDto.packId,
       buyPackDto.method,
+      countryFromHeaders(req.headers ?? {}) || null,
     );
   }
 

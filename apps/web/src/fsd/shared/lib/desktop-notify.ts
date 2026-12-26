@@ -1,6 +1,7 @@
 "use client";
 import { getInteractions } from "./interaction-settings";
 import type { NotificationCategory } from "./notification-settings";
+import { isQuiet } from "./personal-settings";
 
 export type PermissionState = NotificationPermission | "unsupported";
 
@@ -108,6 +109,7 @@ export function deliverNotification(notice: DesktopNotice) {
     notice.category === "test" ||
     preferences.categories[notice.category]?.push;
   if (!wanted || notificationPermission() !== "granted") return false;
+  if (isQuiet(notice.category)) return false;
   if (!claim(notice.tag)) return false;
   try {
     const notification = new Notification(notice.title, {

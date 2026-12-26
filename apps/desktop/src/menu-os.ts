@@ -2,7 +2,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 export type DesktopMenuWindowAction =
-  "new-code-window" | "main-window" | "full-screen" | "close-window";
+  "new-code-window" | "main-window" | "full-screen" | "minimize" | "toggle-maximize" | "close-window";
+export type DesktopWindowState = "normal" | "maximized" | "fullscreen";
 export type MenuFolder = {
   name: string;
   entries: string[];
@@ -59,6 +60,11 @@ export async function desktopMenuWindow(
   if (!isDesktopMenuHost())
     throw new Error("Desktop window actions unavailable");
   await invoke("desktop_menu_window", { action });
+}
+export async function desktopWindowState(): Promise<DesktopWindowState> {
+  if (!isDesktopMenuHost()) return "normal";
+  const state = await invoke<unknown>("desktop_window_state");
+  return state === "maximized" || state === "fullscreen" ? state : "normal";
 }
 export async function openManualTerminal(): Promise<boolean> {
   if (!isDesktopMenuHost())

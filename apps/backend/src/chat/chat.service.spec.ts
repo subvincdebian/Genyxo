@@ -207,6 +207,79 @@ describe("ChatService", () => {
     expect(result.summary).toContain("Turn 1 about invoices");
   });
 
+  it("keeps a long free chat whole and folds the same chat for a paid model", async () => {
+    const messages = Array.from({ length: 10 }, (_, index) => ({
+      id: index + 1,
+      content: `Turn ${index + 1} ` + "word ".repeat(1_800),
+      sender: index % 2 ? "bot" : "user",
+      files: null,
+    }));
+    (service as any).messageRepository.find = jest
+      .fn()
+      .mockResolvedValue(messages);
+    (service as any).conversationRepository.update = jest
+      .fn()
+      .mockResolvedValue({ affected: 1 });
+    jest
+      .spyOn(service, "completeText")
+      .mockResolvedValue("Goal: a long discussion that must be continued.");
+    const prepare = (limit: number) =>
+      (service as any).prepareConversationContext(
+        {
+          id: 1,
+          userId: 7,
+          contextSummary: null,
+          summaryThroughMessageId: 0,
+        },
+        messages[9],
+        undefined,
+        limit,
+      );
+    const free = await prepare(100_000);
+    expect(free.messages).toHaveLength(10);
+    expect(free.usage).toMatchObject({ limit: 100_000, compacted: false });
+    const paid = await prepare(20_000);
+    expect(paid.usage.compacted).toBe(true);
+    expect(paid.usage.used).toBeLessThanOrEqual(20_000);
+    expect(paid.messages.at(-1).id).toBe(10);
+    expect(paid.summary).toContain("must be continued");
+  });
+
+  it("compacts a chat on request, only for its owner", async () => {
+    const messages = Array.from({ length: 5 }, (_, index) => ({
+      id: index + 1,
+      content: `Turn ${index + 1}`,
+      sender: index % 2 ? "bot" : "user",
+      files: null,
+    }));
+    const conversations = (service as any).conversationRepository;
+    const stored = (service as any).messageRepository;
+    conversations.findOne = jest.fn().mockResolvedValue(null);
+    await expect(service.compactConversation(8, 1)).rejects.toThrow(
+      "Chat not found",
+    );
+    conversations.findOne = jest.fn().mockResolvedValue({
+      id: 1,
+      userId: 7,
+      contextSummary: null,
+      summaryThroughMessageId: 0,
+    });
+    conversations.update = jest.fn().mockResolvedValue({ affected: 1 });
+    stored.find = jest.fn().mockResolvedValue(messages);
+    stored.findOne = jest.fn().mockResolvedValue({ id: 4, meta: {} });
+    stored.update = jest.fn().mockResolvedValue({ affected: 1 });
+    jest
+      .spyOn(service, "completeText")
+      .mockResolvedValue("Goal: the user counts turns, now at three of five.");
+    await expect(service.compactConversation(7, 1)).resolves.toMatchObject({
+      compacted: true,
+    });
+    expect(conversations.update).toHaveBeenCalledWith(
+      { id: 1, userId: 7 },
+      expect.objectContaining({ summaryThroughMessageId: 3 }),
+    );
+  });
+
   it("stores an alternative answer linked to the original without replacing it", async () => {
     const context = jest
       .spyOn(service as any, "getProjectContext")

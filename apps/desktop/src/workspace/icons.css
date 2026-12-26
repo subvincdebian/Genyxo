@@ -1,0 +1,104 @@
+.gi .gx-needle {
+  transform-box: view-box;
+  transform-origin: 10px 11px;
+}
+.gi .gx-thumb-up {
+  transform-origin: 10% 100%;
+}
+.gi .gx-thumb-down {
+  transform-origin: 90% 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a, label, [role="menuitem"], [role="tab"], [role="option"]):hover
+    .gi {
+    .gx-blink {
+      animation: gi-rec 900ms ease-in-out;
+    }
+    .gx-float {
+      animation: gi-lift 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gx-wave {
+      animation: gi-bar 640ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gx-wave-2 {
+      animation-delay: 70ms;
+    }
+    .gx-wave-3 {
+      animation-delay: 140ms;
+    }
+    .gx-wave-4 {
+      animation-delay: 210ms;
+    }
+    .gx-needle {
+      animation: gx-needle 760ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gx-turn {
+      animation: gi-spin-full 720ms cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    .gx-dip {
+      animation: gx-dip 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gx-nudge-corner {
+      animation: gx-nudge-corner 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gx-late {
+      animation-delay: 90ms;
+    }
+    .gx-later {
+      animation-delay: 180ms;
+    }
+    .gx-thumb-up {
+      animation: gi-tilt 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gx-thumb-down {
+      animation: gx-thumb-down 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+  }
+}
+@keyframes gx-needle {
+  0%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: rotate(-70deg);
+  }
+}
+@keyframes gx-dip {
+  0%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(2px);
+  }
+}
+@keyframes gx-nudge-corner {
+  0%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: translate(-1.6px, 1.6px);
+  }
+}
+@keyframes gx-thumb-down {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: rotate(-12deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+:root[data-motion="reduced"] .gi * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .gi * {
+    animation: none !important;
+  }
+}

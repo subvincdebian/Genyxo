@@ -47,7 +47,7 @@ function repository(initial: any[] = []) {
         if (!row.id) {
           row.id = Math.max(0, ...rows.map((old) => Number(old.id) || 0)) + 1;
           rows.push(row);
-        }
+        } else if (!rows.some((old) => old.id === row.id)) rows.push(row);
         return row;
       };
       return Array.isArray(input) ? input.map(saveOne) : saveOne(input);
@@ -330,6 +330,82 @@ describe("Workspace ownership and shared context", () => {
       library.rows.filter((row) => String(row.url).startsWith("/api/")),
     ).toHaveLength(0);
     expect(await service.hiddenLibrarySources(1)).toEqual([]);
+  });
+  it("indexes only the newest version of a tool file and leaves code out", async () => {
+    const file = (id: string, prompt: string, at: number, extra = {}) => ({
+      id,
+      userId: 1,
+      kind: "file",
+      status: "ready",
+      provider: "sandbox",
+      prompt,
+      conversationId: 4,
+      createdAt: new Date(at),
+      ...extra,
+    });
+    media.rows.splice(
+      0,
+      media.rows.length,
+      file("new", "Report.pdf", 9),
+      file("old", "Report.pdf", 5),
+      file("code", "main.ts", 8),
+      file("mine", "Local.pdf", 7, { provider: "desktop" }),
+    );
+    const files = () =>
+      library.rows.filter((row) => row.type === "document" && row.url);
+    await service.indexGeneratedMedia(1);
+    expect(files()).toMatchObject([
+      { name: "Report.pdf", url: "/api/chat/media/new" },
+    ]);
+    media.rows.unshift(file("newest", "Report.pdf", 12));
+    await service.indexGeneratedMedia(1);
+    expect(files()).toMatchObject([
+      { name: "Report.pdf", url: "/api/chat/media/newest" },
+    ]);
+    await service.deleteLibrary(1, files()[0].id);
+    media.rows.unshift(file("later", "Report.pdf", 15));
+    await service.indexGeneratedMedia(1);
+    expect(files()).toEqual([]);
+  });
+  it("keeps one library entry per chat document and never returns a deleted one", async () => {
+    const pdf = Buffer.from("%PDF-1.7 body").toString("base64");
+    const input = {
+      conversationId: 4,
+      name: "Resume.pdf",
+      type: "document",
+      data: pdf,
+    };
+    const first = await service.saveLibrary(1, input);
+    const second = await service.saveLibrary(1, input);
+    expect(second.id).toBe(first.id);
+    expect(second.url).not.toBe(first.url);
+    const stored = () => media.rows.filter((row) => row.provider === "desktop");
+    expect(stored()).toHaveLength(1);
+    expect(stored()[0].mimeType).toBe("application/pdf");
+    await service.deleteLibrary(1, first.id);
+    expect(stored()).toHaveLength(0);
+    await expect(service.saveLibrary(1, input)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+  it("refuses chat documents that are foreign, code or not what they claim", async () => {
+    const save = (userId: number, patch: object) =>
+      service.saveLibrary(userId, {
+        conversationId: 4,
+        name: "Plan.md",
+        type: "document",
+        content: "# Plan",
+        ...patch,
+      });
+    await expect(save(1, {})).resolves.toMatchObject({ content: "# Plan" });
+    await expect(save(2, {})).rejects.toBeInstanceOf(NotFoundException);
+    await expect(save(1, { name: "main.ts" })).rejects.toThrow("Unsupported");
+    await expect(
+      save(1, {
+        name: "Fake.pdf",
+        data: Buffer.from("MZ program").toString("base64"),
+      }),
+    ).rejects.toThrow("Invalid document");
   });
   it("deduplicates concurrent first sends before charging or creating chats", async () => {
     expect(

@@ -1,16 +1,37 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { allCommands, type Command } from "../native-workspace/menu-items";
+import { Activity } from "./Activity";
+import { artifacts, useWorkspace } from "./app-context";
+import { useArtifactKinds } from "./artifact-kinds";
+import { ArtifactPane } from "./ArtifactPane";
+import { artifactKinds } from "./artifact-types";
 import type { AppCommands } from "./AppMenu";
+import { BackgroundTasks } from "./BackgroundTasks";
 import { ChatView } from "./ChatView";
 import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeProject, type CodeStatus } from "./code-api";
 import { onOpenedProject, openedProject } from "./code-project";
 import { FilesTab, FileView, useFinishedSteps } from "./Files";
 import { usePreferences } from "./preferences-context";
-import type { Side, SideKind, SideTab } from "./side-tabs";
+import { wideKey } from "./shortcuts";
+import {
+  sidePlaces,
+  type Side,
+  type SideKind,
+  type SidePlace,
+  type SideTab,
+} from "./side-tabs";
 import { Tabs } from "./Tabs";
 import { TerminalTab } from "./TerminalTab";
-import { Button, Icon, IconButton, type IconName, Menu, Problem } from "./ui";
+import {
+  Button,
+  Icon,
+  IconButton,
+  type IconName,
+  Menu,
+  Popover,
+  Problem,
+} from "./ui";
 import { useRemote } from "./use-remote";
 
 function ChangesTab({ project }: { project: CodeProject }) {
@@ -78,7 +99,10 @@ function ChangesTab({ project }: { project: CodeProject }) {
           </p>
         ) : status && !status.git ? (
           <p className="gx-block-text">
-            {t("There is no Git repository here.", "Здесь нет репозитория Git.")}
+            {t(
+              "There is no Git repository here.",
+              "Здесь нет репозитория Git.",
+            )}
           </p>
         ) : changes.length ? (
           <ul className="gx-tree">
@@ -104,7 +128,9 @@ function ChangesTab({ project }: { project: CodeProject }) {
 }
 
 const launchers: readonly (readonly [Command, IconName])[] = [
+  ["activity", "activity"],
   ["changes", "changes"],
+  ["tasks", "tasks"],
   ["browser", "globe"],
   ["files", "folder"],
   ["terminal", "terminal"],
@@ -127,9 +153,7 @@ function Home({ run }: { run: AppCommands["run"] }) {
               onClick={() => run(id)}
             >
               <Icon name={icon} />
-              <span className="gx-item-label">
-                {t(command.en, command.ru)}
-              </span>
+              <span className="gx-item-label">{t(command.en, command.ru)}</span>
               <kbd>{command.key}</kbd>
             </button>
           )
@@ -144,34 +168,168 @@ const icons: Readonly<Record<SideKind, IconName>> = {
   changes: "changes",
   terminal: "terminal",
   chat: "chat",
+  activity: "activity",
+  tasks: "tasks",
+  artifact: "doc",
 };
+const placeIcons: Readonly<Record<SidePlace, IconName>> = {
+  left: "atLeft",
+  right: "atRight",
+  top: "atTop",
+  bottom: "atBottom",
+};
+
+function PanelPlace({
+  side,
+  onWide,
+  onPlace,
+  run,
+  state,
+}: {
+  side: Side;
+  onWide: () => void;
+  onPlace: (at: SidePlace) => void;
+} & AppCommands) {
+  const { t } = usePreferences();
+  const names: Readonly<Record<SidePlace, string>> = {
+    left: t("Left", "Слева"),
+    right: t("Right", "Справа"),
+    top: t("Top", "Сверху"),
+    bottom: t("Bottom", "Снизу"),
+  };
+  const wide = side.wide
+    ? t("Show chat", "Показать чат")
+    : t("Expand", "Развернуть");
+  return (
+    <span className="gx-side-place" data-wide={side.wide || undefined}>
+      <button
+        type="button"
+        className="gx-side-wide"
+        aria-pressed={side.wide}
+        aria-label={side.wide ? wide : t("Expand panel", "Развернуть панель")}
+        title={`${wide} (${wideKey})`}
+        onClick={onWide}
+      >
+        <Icon name={side.wide ? "shrink" : "expand"} />
+        {side.wide && <span>{wide}</span>}
+      </button>
+      <Popover
+        className="gx-side-chevron"
+        popupClassName="gx-place-popup"
+        label={t("Move the panel", "Переместить панель")}
+        trigger={<Icon name="down" />}
+      >
+        {(close) => (
+          <>
+            <p className="gx-filter-label">{t("Move", "Переместить")}</p>
+            <div
+              className="gx-places"
+              role="radiogroup"
+              aria-label={t("Panel position", "Положение панели")}
+            >
+              {sidePlaces.map((at) => (
+                <button
+                  key={at}
+                  type="button"
+                  role="radio"
+                  data-item
+                  aria-checked={at === side.at}
+                  aria-label={names[at]}
+                  title={names[at]}
+                  onClick={() => {
+                    close();
+                    onPlace(at);
+                  }}
+                >
+                  <Icon name={placeIcons[at]} />
+                </button>
+              ))}
+            </div>
+            <hr />
+            <button
+              type="button"
+              className="gx-item"
+              data-item
+              role="menuitem"
+              onClick={() => {
+                close();
+                onWide();
+              }}
+            >
+              <Icon name={side.wide ? "shrink" : "expand"} />
+              <span className="gx-item-label">{wide}</span>
+              <kbd>{wideKey}</kbd>
+            </button>
+            <button
+              type="button"
+              className="gx-item"
+              data-item
+              role="menuitem"
+              disabled={
+                state("move", { field: null, range: null, selected: false })
+                  .disabled
+              }
+              onClick={() => {
+                close();
+                run("move");
+              }}
+            >
+              <Icon name="external" />
+              <span className="gx-item-label">
+                {t("Chat in another window", "Чат в другом окне")}
+              </span>
+            </button>
+          </>
+        )}
+      </Popover>
+    </span>
+  );
+}
 
 export function SidePanel({
   side,
+  chatKey,
   onSelect,
   onClose,
   onEnd,
   onAdd,
   onWide,
+  onPlace,
   run,
+  state,
 }: {
   side: Side;
+  chatKey: string | null;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onEnd: (id: string) => void;
   onAdd: (kind: SideKind) => void;
   onWide: () => void;
-  run: AppCommands["run"];
-}) {
+  onPlace: (at: SidePlace) => void;
+} & AppCommands) {
   const { t } = usePreferences();
+  const { createFile } = useWorkspace();
   const project = useSyncExternalStore(onOpenedProject, openedProject);
   const names: Readonly<Record<SideKind, string>> = {
     files: t("Files", "Файлы"),
     changes: t("Changes", "Изменения"),
     terminal: t("Terminal", "Терминал"),
     chat: t("Side chat", "Боковой чат"),
+    activity: t("Activity", "Активность"),
+    tasks: t("Tasks", "Задачи"),
+    artifact: t("File", "Файл"),
   };
+  const kinds = useArtifactKinds();
+  useSyncExternalStore(artifacts.subscribe, () =>
+    side.tabs
+      .map((tab) => (tab.file ? artifacts.get(tab.file)?.title : ""))
+      .join("\n"),
+  );
   const label = (tab: SideTab) => {
+    if (tab.kind === "artifact")
+      return (
+        artifacts.get(tab.file ?? "")?.title || t("Untitled", "Без названия")
+      );
     const number = tab.id.split(":")[1];
     return number && number !== "1"
       ? `${names[tab.kind]} ${number}`
@@ -191,9 +349,22 @@ export function SidePanel({
       return (
         shown &&
         tab.chat && (
-          <ChatView chatKey={tab.chat} onMissing={() => onEnd(tab.id)} />
+          <ChatView side chatKey={tab.chat} onMissing={() => onEnd(tab.id)} />
         )
       );
+    if (tab.kind === "activity") return shown && <Activity chatKey={chatKey} />;
+    if (tab.kind === "artifact")
+      return (
+        tab.file && (
+          <ArtifactPane
+            fileKey={tab.file}
+            chatKey={chatKey}
+            shown={shown}
+            onEnd={() => onEnd(tab.id)}
+          />
+        )
+      );
+    if (tab.kind === "tasks") return shown && <BackgroundTasks />;
     if (!project)
       return (
         <div className="gx-side-empty">
@@ -229,7 +400,10 @@ export function SidePanel({
               items={side.tabs.map((tab) => ({
                 id: tab.id,
                 label: label(tab),
-                icon: icons[tab.kind],
+                icon:
+                  tab.kind === "artifact"
+                    ? kinds[artifacts.get(tab.file ?? "")?.kind ?? "doc"].icon
+                    : icons[tab.kind],
               }))}
               active={side.active}
               onSelect={onSelect}
@@ -240,16 +414,30 @@ export function SidePanel({
               className="gx-icon-button"
               label={t("Open another", "Открыть другое")}
               items={[
-                ...(["files", "changes", "terminal", "chat"] as const).map(
-                  (kind) => ({
-                    label:
-                      kind === "terminal"
-                        ? t("New terminal", "Новый терминал")
-                        : names[kind],
-                    icon: icons[kind],
-                    onSelect: () => onAdd(kind),
-                  }),
-                ),
+                ...artifactKinds.map((kind) => ({
+                  label: kinds[kind].name,
+                  icon: kinds[kind].icon,
+                  tint: kinds[kind].tint,
+                  onSelect: () => createFile(kind),
+                })),
+                "-",
+                ...(
+                  [
+                    "activity",
+                    "changes",
+                    "tasks",
+                    "files",
+                    "terminal",
+                    "chat",
+                  ] as const
+                ).map((kind) => ({
+                  label:
+                    kind === "terminal"
+                      ? t("New terminal", "Новый терминал")
+                      : names[kind],
+                  icon: icons[kind],
+                  onSelect: () => onAdd(kind),
+                })),
                 "-",
                 {
                   label: t("Browser", "Браузер"),
@@ -261,16 +449,12 @@ export function SidePanel({
           </>
         )}
         <span className="gx-grow" />
-        <IconButton
-          icon={side.wide ? "shrink" : "expand"}
-          className="gx-side-wide"
-          label={
-            side.wide
-              ? t("Restore panel size", "Вернуть размер панели")
-              : t("Expand panel", "Развернуть панель")
-          }
-          aria-pressed={side.wide}
-          onClick={onWide}
+        <PanelPlace
+          side={side}
+          onWide={onWide}
+          onPlace={onPlace}
+          run={run}
+          state={state}
         />
       </header>
       <div className="gx-side-body">

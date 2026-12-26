@@ -177,7 +177,7 @@ const escapeHtml = (value: string) =>
 /** Rendered formulas, kept while an answer streams and re-renders. */
 const rendered = new Map<string, string>();
 
-function renderTex(tex: string, display: boolean) {
+export function renderTex(tex: string, display: boolean) {
   if (!katex) return null;
   const key = `${display ? "D" : "I"}${tex}`;
   const hit = rendered.get(key);

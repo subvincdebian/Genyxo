@@ -1,7 +1,8 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { InvoicesService } from "./invoices.service";
 import { Invoice } from "./invoice.entity";
-import { open } from "../billing/field-crypto";
+import { keepUntil } from "./invoice-retention";
+import { open, seal } from "../billing/field-crypto";
 import {
   TransactionStatus,
   TransactionType,
@@ -104,6 +105,11 @@ function setup(env: Record<string, string> = {}) {
         null,
     ),
   };
+  const history = {
+    find: jest.fn().mockResolvedValue([]),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
+  };
+  Object.assign(invoices, history);
   const transactions = {
     findOne: jest.fn(
       async ({ where }: { where: { id: number; userId?: number } }) => {
@@ -133,8 +139,115 @@ function setup(env: Record<string, string> = {}) {
     billing as never,
     alerts as never,
   );
-  return { service, db, orders, billing, alerts };
+  return {
+    service,
+    db,
+    orders,
+    billing,
+    alerts,
+    users,
+    invoices: history,
+  };
 }
+
+describe("buyer data after the account is gone", () => {
+  const secret = process.env.JWT_SECRET;
+  beforeAll(() => {
+    process.env.JWT_SECRET = "test-secret-for-invoice-encryption";
+  });
+  afterAll(() => {
+    process.env.JWT_SECRET = secret;
+  });
+  const company = {
+    invoiceEmail: "bills@example.test",
+    fullName: "Ana Buyer",
+    companyName: "Example GmbH",
+    country: "DE",
+    line1: "Main 1",
+    line2: "",
+    city: "Berlin",
+    region: "",
+    postalCode: "10115",
+    taxId: "DE123",
+  };
+
+  it("keeps the country and type, drops the email and leaves the tax details", async () => {
+    const { service, orders, billing } = setup();
+    billing.details.mockResolvedValue({ details: company });
+    orders.set(40, order(40, { ipCountry: "AT" }));
+    const invoice = await service.issue(40, null);
+    expect(invoice).toMatchObject({
+      buyerCountry: "DE",
+      buyerType: "company",
+      ipCountry: "AT",
+    });
+    const update = jest.fn();
+    await service.forgetContacts(7, {
+      find: jest.fn().mockResolvedValue([invoice]),
+      update,
+    } as never);
+    const [, where, change] = update.mock.calls[0];
+    expect(where).toEqual({ id: invoice.id });
+    expect(open(change.buyer, "invoice:40")).toMatchObject({
+      name: "Example GmbH",
+      taxId: "DE123",
+      email: null,
+    });
+  });
+
+  it("does not leave the email in place of a name", async () => {
+    const buyer = seal(
+      { name: "a@b.test", lines: [], taxId: null, email: "a@b.test" },
+      "invoice:41",
+    );
+    const update = jest.fn();
+    await setup().service.forgetContacts(7, {
+      find: jest.fn().mockResolvedValue([{ id: 1, transactionId: 41, buyer }]),
+      update,
+    } as never);
+    expect(
+      JSON.stringify(open(update.mock.calls[0][2].buyer, "invoice:41")),
+    ).not.toContain("a@b.test");
+  });
+
+  it("keeps EU and unknown buyers ten years, others six", () => {
+    const issuedAt = new Date("2026-05-01T00:00:00Z");
+    const year = (buyerCountry: string | null, ipCountry: string | null) =>
+      keepUntil({ issuedAt, buyerCountry, ipCountry }).toISOString();
+    expect(year("DE", null)).toBe("2037-01-01T00:00:00.000Z");
+    expect(year("UA", "PL")).toBe("2037-01-01T00:00:00.000Z");
+    expect(year(null, "UA")).toBe("2037-01-01T00:00:00.000Z");
+    expect(year("UA", "UA")).toBe("2033-01-01T00:00:00.000Z");
+  });
+
+  it("erases nothing until it is switched on, and never for a live account", async () => {
+    const row = {
+      id: 1,
+      transactionId: 40,
+      userId: 7,
+      issuedAt: new Date("2026-05-01T00:00:00Z"),
+      buyerCountry: "UA",
+      ipCountry: null,
+    };
+    const later = new Date("2033-01-02T00:00:00Z");
+    const off = setup();
+    expect(await off.service.eraseExpired(later)).toBe(0);
+    expect(off.invoices.find).not.toHaveBeenCalled();
+
+    const on = setup({ INVOICE_BUYER_ERASURE: "true" });
+    on.invoices.find.mockResolvedValue([row]);
+    expect(await on.service.eraseExpired(later)).toBe(0);
+    on.users.findOne.mockResolvedValue({
+      id: 7,
+      email: "deleted-7@deleted.invalid",
+    });
+    expect(await on.service.eraseExpired(new Date("2032-12-31"))).toBe(0);
+    expect(await on.service.eraseExpired(later)).toBe(1);
+    expect(on.invoices.update.mock.calls[0][1]).toMatchObject({
+      buyerErasedAt: later,
+    });
+  });
+});
 
 describe("InvoicesService", () => {
   const secret = process.env.JWT_SECRET;

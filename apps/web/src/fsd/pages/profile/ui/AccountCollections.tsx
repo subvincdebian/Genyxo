@@ -1,194 +1,239 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { accountRequest } from "../model/account";
-import { Action, State, useAccountText } from "./account-ui";
 import { DeviceIcon, deviceDetails } from "@/shared/ui/DeviceIcon";
-import { WorkspaceIcon } from "@/shared/ui/workspace";
-import styles from "./AccountExtensions.module.css";
+import { accountRequest } from "../model/account";
+import { runAll, send } from "../model/account-data";
+import { fill } from "../model/files";
+import { useFeed } from "../model/use-feed";
+import { useFeedback } from "./AccountFeedback";
+import { Action, State, useAccountText } from "./account-ui";
+import { Cell, useAgeFilter, useMoments } from "./list-parts";
+import { RecordList } from "./RecordList";
+import styles from "./RecordList.module.css";
 
-type Entry = {
+type SignIn = Readonly<{
   id: string | number;
   userAgent?: string;
   ip?: string;
   createdAt: string;
+}>;
+type Chat = Readonly<{
+  id: number;
   title?: string;
   publicId?: string;
+  createdAt: string;
+}>;
+const SIZE = 50;
+const loadHistory = async (cursor: string) => {
+  const data = await accountRequest<{
+    items: SignIn[];
+    nextCursor?: string | null;
+  }>(
+    `profile/security-history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+  );
+  return { items: data.items, next: data.nextCursor || null };
+};
+const loadArchive = async (cursor: string) => {
+  const offset = Number(cursor || 0);
+  const data = await accountRequest<{ items: Chat[]; hasMore?: boolean }>(
+    `chat/workspace/conversations?archived=true&limit=${SIZE}&offset=${offset}`,
+  );
+  return {
+    items: data.items,
+    next: data.hasMore ? String(offset + data.items.length) : null,
+  };
 };
 
-export function AccountCollection({ kind }: { kind: "history" | "archive" }) {
-  const { text, lang } = useAccountText();
-  const [items, setItems] = useState<Entry[]>([]);
-  const [cursor, setCursor] = useState<string | null>("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState<string | number | null>(null);
-  const anchor = useRef<HTMLDivElement>(null);
-  const lock = useRef(false);
-  const offset = useRef(0);
-  const load = useCallback(
-    async (next: string) => {
-      if (lock.current) return;
-      lock.current = true;
-      setLoading(true);
-      setError("");
-      try {
-        const path =
-          kind === "history"
-            ? `profile/security-history${next ? `?cursor=${encodeURIComponent(next)}` : ""}`
-            : `chat/workspace/conversations?archived=true&limit=15&offset=${offset.current}`;
-        const result = await accountRequest<{
-          items: Entry[];
-          nextCursor?: string | null;
-          hasMore?: boolean;
-        }>(path);
-        offset.current += result.items.length;
-        setItems((previous) => [
-          ...previous,
-          ...result.items.filter(
-            (item) => !previous.some((old) => old.id === item.id),
-          ),
-        ]);
-        setCursor(
-          kind === "history"
-            ? result.nextCursor || null
-            : result.hasMore
-              ? String(offset.current)
-              : null,
-        );
-      } catch (failure) {
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Could not load this page.",
-        );
-      } finally {
-        lock.current = false;
-        setLoading(false);
-      }
-    },
-    [kind],
-  );
-  useEffect(() => {
-    void load("");
-  }, [load]);
-  useEffect(() => {
-    if (!anchor.current || loading || error || cursor === null) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) void load(cursor);
-      },
-      { rootMargin: "160px" },
-    );
-    observer.observe(anchor.current);
-    return () => observer.disconnect();
-  }, [cursor, loading, error, load]);
-  const groups = new Map<string, Entry[]>();
-  for (const item of items) {
-    const date = new Date(item.createdAt).toLocaleDateString(lang, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-    const key = kind === "history" ? date : "";
-    groups.set(key, [...(groups.get(key) || []), item]);
-  }
-  async function restore(item: Entry) {
-    setBusy(item.id);
-    setError("");
-    try {
-      await accountRequest(`chat/workspace/conversations/${item.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ archived: false }),
-      });
-      setItems((previous) => previous.filter((row) => row.id !== item.id));
-      offset.current = Math.max(0, offset.current - 1);
-      document.dispatchEvent(new CustomEvent("genyxo:workspace-refresh"));
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Could not restore this chat.",
-      );
-    } finally {
-      setBusy(null);
-    }
-  }
+function More({
+  feed,
+}: {
+  feed: {
+    next: string | null;
+    loading: boolean;
+    error: Error | null;
+    more: () => void;
+  };
+}) {
+  const { text } = useAccountText();
+  if (!feed.next) return null;
   return (
-    <div className={styles.collections}>
-      {[...groups].map(([date, entries]) => (
-        <section key={date}>
-          {date && <h2 className={styles.date}>{date}</h2>}
-          <div className={styles.list}>
-            {entries.map((item) => (
-              <div className={styles.entry} key={item.id}>
-                <span className={styles.device}>
-                  {kind === "history" ? (
-                    <DeviceIcon agent={item.userAgent || ""} />
-                  ) : (
-                    <WorkspaceIcon name="chat" size={22} />
-                  )}
-                </span>
-                <div className={styles.entryText}>
-                  {kind === "history" ? (
-                    <>
-                      <strong>
-                        {text("signed_in", "Signed in to Genyxo")}
-                      </strong>
-                      <p>
-                        {deviceDetails(item.userAgent || "").name} ·{" "}
-                        {new Date(item.createdAt).toLocaleTimeString(lang, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                        {item.ip ? ` · IP ${item.ip}` : ""}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <a
-                        className={styles.chatLink}
-                        href={`/c/${item.publicId}`}
-                      >
-                        {item.title || text("untitled_chat", "Untitled chat")}
-                      </a>
-                      <p>{new Date(item.createdAt).toLocaleDateString(lang)}</p>
-                    </>
-                  )}
-                </div>
-                {kind === "archive" && (
-                  <Action
-                    label={text("restore_chat", "Restore chat")}
-                    disabled={busy !== null}
-                    busy={busy === item.id}
-                    onClick={() => void restore(item)}
-                  >
-                    <WorkspaceIcon name="restore" size={18} />
-                  </Action>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
-      {!loading && !error && items.length === 0 && (
-        <div className={styles.empty}>
-          <WorkspaceIcon
-            name={kind === "history" ? "clock" : "archive"}
-            size={30}
-          />
-          <p>
-            {kind === "history"
-              ? text("no_security_history", "No sign-in history yet.")
-              : text("no_archived_chats", "No archived chats.")}
-          </p>
-        </div>
-      )}
-      <State
-        loading={loading}
-        error={error ? new Error(error) : null}
-        retry={() => void load(cursor || "")}
+    <Action busy={feed.loading} onClick={feed.more}>
+      {feed.error
+        ? text("try_again", "Try again")
+        : text("load_older", "Load older")}
+    </Action>
+  );
+}
+
+export function SignInHistory() {
+  const { text } = useAccountText();
+  const { moment } = useMoments();
+  const feed = useFeed<SignIn>(loadHistory);
+  const age = useAgeFilter<SignIn>((item) => item.createdAt);
+  const deviceOf = (item: SignIn) => deviceDetails(item.userAgent || "").name;
+  const devices = [...new Set(feed.items.map(deviceOf))].sort();
+  return (
+    <State
+      loading={feed.loading && !feed.items.length}
+      error={feed.items.length ? null : feed.error}
+      retry={feed.refresh}
+    >
+      <RecordList
+        id="sign-ins"
+        label={text("security_history", "Security history")}
+        items={feed.items}
+        keyOf={(item) => String(item.id)}
+        nameOf={deviceOf}
+        textOf={(item) => `${deviceOf(item)} ${item.ip ?? ""}`}
+        columns={[
+          {
+            id: "device",
+            label: text("device", "Device"),
+            value: deviceOf,
+            show: (item) => (
+              <span className={styles.cell}>
+                <DeviceIcon agent={item.userAgent || ""} />
+                <span>{deviceOf(item)}</span>
+              </span>
+            ),
+            fixed: true,
+          },
+          { id: "ip", label: "IP", value: (item) => item.ip ?? "" },
+          {
+            id: "date",
+            label: text("date", "Date"),
+            value: (item) => item.createdAt,
+            show: (item) => moment(item.createdAt),
+          },
+        ]}
+        filters={[
+          {
+            id: "device",
+            label: text("device", "Device"),
+            options: devices.map((name) => ({
+              id: name,
+              label: name,
+              match: (item: SignIn) => deviceOf(item) === name,
+            })),
+          },
+          age,
+        ]}
+        initial={{ sort: "date", down: true }}
+        exportName="genyxo-sign-ins"
+        empty={<p>{text("no_security_history", "No sign-in history yet.")}</p>}
+        more={<More feed={feed} />}
       />
-      <div ref={anchor} aria-hidden="true" />
-    </div>
+    </State>
+  );
+}
+
+export function ArchivedChats() {
+  const { text } = useAccountText();
+  const { moment } = useMoments();
+  const { notify, report, confirm } = useFeedback();
+  const feed = useFeed<Chat>(loadArchive);
+  const age = useAgeFilter<Chat>((item) => item.createdAt);
+  const nameOf = (item: Chat) =>
+    item.title || text("untitled_chat", "Untitled chat");
+  const open = (item: Chat) => location.assign(`/c/${item.publicId}`);
+  const archive = (items: readonly Chat[], archived: boolean) =>
+    runAll(items, ({ id }) =>
+      send(`chat/workspace/conversations/${id}`, "PATCH", { archived }),
+    ).finally(() =>
+      document.dispatchEvent(new CustomEvent("genyxo:workspace-refresh")),
+    );
+  const hide = (items: readonly Chat[]) => {
+    const gone = new Set(items.map(({ id }) => id));
+    feed.change((rows) => rows.filter(({ id }) => !gone.has(id)));
+  };
+  const failed = (error: unknown) => {
+    report(error);
+    feed.reload();
+  };
+  const restore = (items: readonly Chat[]) => {
+    hide(items);
+    void archive(items, false).then(() => {
+      feed.reload();
+      notify(text("chats_restored", "Back in your chats"), {
+        label: text("undo", "Undo"),
+        run: () => void archive(items, true).then(feed.reload, failed),
+      });
+    }, failed);
+  };
+  const remove = (items: readonly Chat[]) =>
+    confirm({
+      title: text("chats_delete_question", "Delete chats?"),
+      body: fill(
+        text("chats_delete_help", "Chats: {count}. They cannot be restored."),
+        { count: items.length },
+      ),
+      action: text("delete", "Delete"),
+      onConfirm: () => {
+        hide(items);
+        void runAll(items, ({ id }) =>
+          send(`chat/workspace/conversations/${id}`, "DELETE"),
+        ).then(() => {
+          feed.reload();
+          notify(text("deleted", "Deleted"));
+        }, failed);
+      },
+    });
+  const back = text("restore_chat", "Restore chat");
+  return (
+    <State
+      loading={feed.loading && !feed.items.length}
+      error={feed.items.length ? null : feed.error}
+      retry={feed.refresh}
+    >
+      <RecordList
+        id="archive"
+        label={text("archive", "Archived chats")}
+        items={feed.items}
+        keyOf={(item) => String(item.id)}
+        nameOf={nameOf}
+        columns={[
+          {
+            id: "name",
+            label: text("list_chat", "Chat"),
+            value: nameOf,
+            show: (item) => <Cell icon="chat">{nameOf(item)}</Cell>,
+            fixed: true,
+          },
+          {
+            id: "date",
+            label: text("date", "Date"),
+            value: (item) => item.createdAt,
+            show: (item) => moment(item.createdAt),
+          },
+        ]}
+        filters={[age]}
+        initial={{ sort: "date", down: true }}
+        onOpen={open}
+        menu={(item) => [
+          {
+            label: text("open_chat", "Open the chat"),
+            icon: "chat",
+            run: () => open(item),
+          },
+          { label: back, icon: "restore", run: () => restore([item]) },
+          {
+            label: text("delete", "Delete"),
+            icon: "trash",
+            danger: true,
+            run: () => remove([item]),
+          },
+        ]}
+        bulk={[
+          { label: back, icon: "restore", run: restore },
+          {
+            label: text("delete", "Delete"),
+            icon: "trash",
+            danger: true,
+            run: remove,
+          },
+        ]}
+        empty={<p>{text("no_archived_chats", "No archived chats.")}</p>}
+        more={<More feed={feed} />}
+      />
+    </State>
   );
 }

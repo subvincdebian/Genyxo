@@ -65,6 +65,10 @@ const WHISPER_LANGUAGES: Record<string, string> = {
   croatian: "hr",
 };
 
+const HEAR_TRY = 12_000;
+const HEAR_SPARES = ["gemini-3.1-flash-lite", "gemini-3.6-flash"];
+const SPEAK_TIME = 26_000;
+
 @Injectable()
 export class VoiceService {
   private readonly logger = new Logger(VoiceService.name);
@@ -113,7 +117,11 @@ export class VoiceService {
     };
   }
 
-  private async gemini(model: string, body: unknown): Promise<GeminiResponse> {
+  private async gemini(
+    model: string,
+    body: unknown,
+    timeout = 45_000,
+  ): Promise<GeminiResponse> {
     const key = this.config.get<string>("GOOGLE_API_KEY");
     if (!key || key.startsWith("your_"))
       throw new ServiceUnavailableException(
@@ -125,7 +133,7 @@ export class VoiceService {
         method: "POST",
         headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(timeout),
       },
     );
     const data = (await response.json().catch(() => ({}))) as GeminiResponse;
@@ -170,42 +178,61 @@ export class VoiceService {
       "gemini-3.5-flash-lite";
     // Gemini first (it tells close languages apart best); Groq's Whisper
     // takes over when Gemini's small free speech quota runs out or it fails.
-    let raw: string;
-    try {
-      const data = await this.gemini(model, {
-        contents: [
-          {
-            parts: [
-              { inlineData: { mimeType: mimeType.split(";")[0], data: audio } },
-              {
-                text: `Transcribe the speech exactly, in the language it is spoken (never translate). ${context} Reply with JSON only: {"text": string, "language": BCP-47 code}. If there is no intelligible speech, return {"text": "", "language": ""}.`,
-              },
-            ],
+    const ask = async (name: string) => {
+      const data = await this.gemini(
+        name,
+        {
+          contents: [
+            {
+              parts: [
+                {
+                  inlineData: { mimeType: mimeType.split(";")[0], data: audio },
+                },
+                {
+                  text: `Transcribe the speech exactly, in the language it is spoken (never translate). ${context} Reply with JSON only: {"text": string, "language": BCP-47 code}. If there is no intelligible speech, return {"text": "", "language": ""}.`,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 1024,
+            temperature: 0,
+            // Transcription needs no reasoning; skipping it saves about half a second.
+            ...(name.startsWith("gemini-3")
+              ? { thinkingConfig: { thinkingLevel: "minimal" } }
+              : {}),
           },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-          maxOutputTokens: 1024,
-          temperature: 0,
-          // Transcription needs no reasoning; skipping it saves about half a second.
-          ...(model.startsWith("gemini-3")
-            ? { thinkingConfig: { thinkingLevel: "minimal" } }
-            : {}),
         },
-      });
-      raw =
+        HEAR_TRY,
+      );
+      return (
         data.candidates?.[0]?.content?.parts
           ?.map((part) => part.text || "")
-          .join("") || "{}";
+          .join("") || "{}"
+      );
+    };
+    let raw: string;
+    try {
+      raw = await ask(model);
     } catch (error) {
       const whisper = await this.whisper(audio, mimeType, session).catch(
         () => null,
       );
-      if (!whisper) throw error;
-      this.logger.warn(
-        `Transcription moved to Groq Whisper: ${(error as Error)?.message?.slice(0, 120)}`,
-      );
-      raw = JSON.stringify(whisper);
+      if (whisper) {
+        this.logger.warn(
+          `Transcription moved to Groq Whisper: ${(error as Error)?.message?.slice(0, 120)}`,
+        );
+        raw = JSON.stringify(whisper);
+      } else {
+        const spares = HEAR_SPARES.filter((name) => name !== model);
+        raw = await spares.reduce<Promise<string>>(
+          (attempt, name) => attempt.catch(() => ask(name)),
+          Promise.reject(
+            error instanceof Error ? error : new Error("unavailable"),
+          ),
+        );
+      }
     }
 
     try {
@@ -251,18 +278,26 @@ export class VoiceService {
     ].filter((model) => (this.exhausted.get(model) || 0) < Date.now());
     const voiceName =
       voice || this.config.get<string>("VOICE_TTS_VOICE") || "Kore";
+    const started = Date.now();
+    let failure: unknown;
     for (const model of models) {
+      const left = SPEAK_TIME - (Date.now() - started);
+      if (left < 3_000) break;
       try {
-        const data = await this.gemini(model, {
-          contents: [{ parts: [{ text }] }],
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              ...(language ? { languageCode: language } : {}),
-              voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+        const data = await this.gemini(
+          model,
+          {
+            contents: [{ parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                ...(language ? { languageCode: language } : {}),
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+              },
             },
           },
-        });
+          Math.min(left, 14_000),
+        );
         const audio = data.candidates?.[0]?.content?.parts?.find(
           (part) => part.inlineData,
         )?.inlineData;
@@ -270,14 +305,17 @@ export class VoiceService {
           throw new BadGatewayException("The voice service returned no audio.");
         return { audio: audio.data, mimeType: audio.mimeType };
       } catch (error) {
-        if (
-          !(error instanceof HttpException) ||
-          error.getStatus() !== Number(HttpStatus.TOO_MANY_REQUESTS)
-        )
-          throw error;
-        this.exhausted.set(model, Date.now() + 60 * 60_000);
+        const status = error instanceof HttpException ? error.getStatus() : 0;
+        if (status === Number(HttpStatus.SERVICE_UNAVAILABLE)) throw error;
+        const spent = status === Number(HttpStatus.TOO_MANY_REQUESTS);
+        if (!spent) failure = error;
+        this.exhausted.set(model, Date.now() + (spent ? 60 : 5) * 60_000);
       }
     }
+    if (failure)
+      throw new BadGatewayException(
+        "The voice service could not process this request.",
+      );
     throw new HttpException(
       "The voice quota for today is used up.",
       HttpStatus.TOO_MANY_REQUESTS,

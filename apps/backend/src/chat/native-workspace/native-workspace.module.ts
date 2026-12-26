@@ -33,7 +33,11 @@ import {
 } from "../../auth/native-desktop/real-native-ingress";
 import { nativeWorkspaceEnabled } from "../../auth/native-desktop/native-workspace-gate";
 import { IntegrationsModule } from "../../integrations/integrations.module";
+import { BillingModule } from "../../billing/billing.module";
+import { InvoicesModule } from "../../invoices/invoices.module";
+import { ProfileModule } from "../../profile/profile.module";
 import { UsersModule } from "../../users/users.module";
+import { AccountDataModule } from "../../account-data/account-data.module";
 import { ChatController } from "../chat.controller";
 import { ChatModule } from "../chat.module";
 import { SkillsController } from "../skills/skills.controller";
@@ -147,7 +151,16 @@ export class NativeWorkspaceModule {
       return { module: NativeWorkspaceModule };
     return {
       module: NativeWorkspaceModule,
-      imports: [account, ChatModule, IntegrationsModule, UsersModule],
+      imports: [
+        account,
+        ChatModule,
+        IntegrationsModule,
+        UsersModule,
+        ProfileModule,
+        AccountDataModule,
+        BillingModule,
+        InvoicesModule,
+      ],
       controllers: [NativeWorkspaceController],
       providers: [
         NativeWorkspaceGuard,

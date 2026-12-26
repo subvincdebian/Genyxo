@@ -15,6 +15,7 @@ test("both menu windows have only fixed local operations and separate scopes", (
   assert.deepEqual([...cap.permissions].sort(), [
     "allow-desktop-menu-pick-folder",
     "allow-desktop-menu-window",
+    "allow-desktop-window-state",
   ]);
   for (const file of [
     "src-tauri/capabilities/desktop-main.json",
@@ -41,7 +42,9 @@ test("the second window gets exactly the main window's fixed commands and nothin
   assert.deepEqual(
     [...second.permissions].sort(),
     [
-      ...main.permissions,
+      ...main.permissions.filter(
+        (name) => name !== "allow-desktop-quick-take",
+      ),
       "allow-desktop-version",
       "core:event:allow-listen",
       "core:event:allow-unlisten",
@@ -56,6 +59,69 @@ test("the second window gets exactly the main window's fixed commands and nothin
     rust,
     /fn lab_main_window[^}]+window\.label\(\) == "main" && packaged_origin\(window\)/,
   );
+});
+test("the pet window has a short fixed list without folders, terminal or account", () => {
+  const pet = JSON.parse(
+    source("src-tauri/product-capabilities/windows-pet.json"),
+  );
+  assert.deepEqual(pet.windows, ["pet"]);
+  assert.deepEqual(pet.platforms, ["windows"]);
+  assert.equal(pet.local, true);
+  assert.equal(pet.remote, undefined);
+  assert.deepEqual(
+    pet.permissions.filter((name) =>
+      /code|terminal|account|update|notify|menu/.test(name),
+    ),
+    [],
+  );
+  const rust = source("src-tauri/src/pet_window.rs");
+  assert.match(rust, /window\.label\(\) == PET && packaged_origin\(window\)/);
+  assert.match(rust, /on_new_window\(\|_, _\| NewWindowResponse::Deny\)/);
+  assert.match(rust, /bundled_or_development_origin\(url, false\)/);
+  const list = /const PET_OPERATIONS[^=]*=\s*&?\[([^\]]+)\]/.exec(
+    source("src-tauri/src/native_workspace.rs"),
+  )[1];
+  assert.deepEqual(list.match(/"[^"]+"/g).sort(), [
+    '"interactions-get"',
+    '"models-list"',
+    '"notifications-list"',
+    '"scheduled-list"',
+    '"voice-transcribe"',
+  ]);
+});
+test("the quick window only hands over a question and types dictated words", () => {
+  const quick = JSON.parse(
+    source("src-tauri/product-capabilities/windows-quick.json"),
+  );
+  assert.deepEqual(quick.windows, ["quick"]);
+  assert.equal(quick.local, true);
+  assert.equal(quick.remote, undefined);
+  assert.deepEqual(
+    quick.permissions.filter((name) => name.startsWith("allow-")).sort(),
+    [
+      "allow-desktop-font",
+      "allow-desktop-quick-edit",
+      "allow-desktop-quick-hide",
+      "allow-desktop-quick-send",
+      "allow-desktop-quick-state",
+      "allow-desktop-quick-type",
+      "allow-desktop-workspace-call",
+    ],
+  );
+  const rust = source("src-tauri/src/quick_window.rs");
+  assert.match(rust, /window\.label\(\) == QUICK && packaged_origin\(window\)/);
+  assert.match(rust, /on_new_window\(\|_, _\| NewWindowResponse::Deny\)/);
+  const type = rust.slice(rust.indexOf("async fn desktop_quick_type"));
+  assert.ok(
+    type.indexOf("secret_field()") > 0 &&
+      type.indexOf("secret_field()") < type.indexOf("SendInput"),
+  );
+  assert.doesNotMatch(source("src/workspace/quick/QuickApp.tsx"), /localStorage/);
+});
+test("pictures of the screen are never written to disk or taken without a chosen source", () => {
+  const rust = source("src-tauri/src/screen_view.rs");
+  assert.doesNotMatch(rust, /std::fs|File::create|fs::write/);
+  assert.match(rust, /companion_window/);
 });
 test("native Code has a single fixed bundled URL, same navigation restrictions and no browser popups", () => {
   const rust = source("src-tauri/src/menu_window.rs");

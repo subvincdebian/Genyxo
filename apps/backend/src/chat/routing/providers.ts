@@ -84,6 +84,9 @@ export function maxOutputFor(model: string, fallback: number) {
   return fallback;
 }
 
+export const reportsUsage = (model: string) =>
+  ["openrouter", "groq", "nvidia"].includes(providerOf(model));
+
 /**
  * Provider-specific request options. Qwen on Groq thinks out loud by default;
  * the answer should only hold the reply.

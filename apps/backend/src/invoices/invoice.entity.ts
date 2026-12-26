@@ -10,7 +10,9 @@ import { ColumnNumericTransformer } from "../transactions/transaction.entity";
 
 /**
  * A tax invoice for one paid credit purchase. Rows are written once and never
- * updated or deleted: a correction is a new document, not an edit. The seller
+ * deleted, and a correction is a new document, not an edit. Only the buyer
+ * shrinks: the email goes with a deleted account and the rest after the
+ * retention period. The seller
  * and buyer are frozen at issue time, so later changes to the billing profile
  * or company details never rewrite an issued invoice. There is deliberately
  * no foreign key to users or transactions: invoices must outlive a deleted
@@ -97,6 +99,18 @@ export class Invoice {
   /** Tax wording printed under the totals (exemption or reverse-charge note). */
   @Column({ type: "varchar", length: 300, nullable: true })
   taxNote!: string | null;
+
+  @Column({ type: "char", length: 2, nullable: true })
+  buyerCountry!: string | null;
+
+  @Column({ type: "char", length: 2, nullable: true })
+  ipCountry!: string | null;
+
+  @Column({ type: "varchar", length: 10, nullable: true })
+  buyerType!: "person" | "company" | null;
+
+  @Column({ type: Date, nullable: true })
+  buyerErasedAt!: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

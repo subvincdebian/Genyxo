@@ -35,7 +35,9 @@ export function takeSpeech(
       continue;
     }
     const region = fence ? rest.slice(0, fence.index) : rest;
-    const sentence = /^[\s\S]*?(?:[.!?…]+["»”)]*(?=\s)|\S[ \t]*\n+)/.exec(region);
+    const sentence = /^[\s\S]*?(?:[.!?…]+["»”)]*(?=\s)|\S[ \t]*\n+)/.exec(
+      region,
+    );
     const piece = sentence?.[0] ?? (final || fence ? region : "");
     if (!piece) break;
     next += piece.length;
@@ -82,9 +84,28 @@ export function wav(pcm: Uint8Array, rate: number): Uint8Array {
   return file;
 }
 
+const containers: readonly (readonly [string, number, string])[] = [
+  ["RIFF", 0, "audio/wav"],
+  ["OggS", 0, "audio/ogg"],
+  ["fLaC", 0, "audio/flac"],
+  ["ID3", 0, "audio/mpeg"],
+  ["ftyp", 4, "audio/mp4"],
+  ["\x1aE\xdf\xa3", 0, "audio/webm"],
+];
+
+function container(bytes: Uint8Array): string | null {
+  const head = String.fromCharCode(...bytes.subarray(0, 12));
+  return (
+    containers.find(([mark, at]) => head.startsWith(mark, at))?.[2] ?? null
+  );
+}
+
 export function decodeSpeech(audio: string, mimeType: string) {
   const bytes = Uint8Array.from(atob(audio), (char) => char.charCodeAt(0));
-  if (!/^audio\/(?:l16|pcm)/i.test(mimeType)) return { bytes, type: mimeType };
+  const known = container(bytes);
+  if (known) return { bytes, type: known };
+  if (/^audio\/(?:mpeg|mp3|aac)/i.test(mimeType))
+    return { bytes, type: mimeType };
   const rate = Number(/rate=(\d+)/.exec(mimeType)?.[1] ?? 24_000);
   return { bytes: wav(bytes, rate), type: "audio/wav" };
 }
@@ -95,7 +116,12 @@ export type Hearing = Readonly<{
   loud: number;
   still: number;
 }>;
-export const quiet: Hearing = { floor: 0.004, speaking: false, loud: 0, still: 0 };
+export const quiet: Hearing = {
+  floor: 0.004,
+  speaking: false,
+  loud: 0,
+  still: 0,
+};
 
 export function hear(
   now: Hearing,

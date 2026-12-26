@@ -21,6 +21,7 @@ const untrustedProxyHeaders = [
   "x-original-url",
   "x-rewrite-url",
   "x-genyxo-native-ingress",
+  "x-genyxo-country",
 ];
 
 const blockedPrefixes = [
@@ -149,6 +150,9 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
     for (const name of untrustedProxyHeaders) {
       headers.delete(name);
     }
+
+    const country = request.headers.get("x-vercel-ip-country");
+    if (country) headers.set("x-genyxo-country", country);
 
     const candidateHost = request.headers.get("host") || incoming.host;
     if (isAllowedHost(candidateHost)) {

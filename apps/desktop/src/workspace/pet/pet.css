@@ -1,0 +1,260 @@
+:root[data-pet],
+:root[data-pet] body {
+  overflow: hidden;
+  background: transparent;
+}
+:root[data-pet] .gx-dialog::backdrop {
+  background: none;
+}
+:root[data-pet] .gx-dialog,
+.gx-pet-card {
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 16px 40px #00000059;
+}
+.gx-pet {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  will-change: transform;
+}
+.gx-pet-body {
+  background-repeat: no-repeat;
+  outline: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.gx-pet-body:focus-visible {
+  border-radius: 1rem;
+  box-shadow: 0 0 0 2px var(--by);
+}
+.gx-pet[data-dragging] .gx-pet-body {
+  cursor: grabbing;
+}
+.gx-pet-card {
+  --from: 0 0;
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: 23rem;
+  border-radius: 1.1rem;
+  background: var(--bg);
+  color: var(--ink);
+  transform-origin: var(--from);
+  transition:
+    opacity 160ms ease,
+    transform 220ms var(--ease-out);
+}
+.gx-pet-card[data-left] {
+  --from: 100% 0;
+  right: 0;
+  left: auto;
+}
+.gx-pet-card[data-above] {
+  --from: 0 100%;
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+.gx-pet-card[data-above][data-left] {
+  --from: 100% 100%;
+}
+.gx-pet-card.is-menu {
+  width: 15rem;
+  padding: 0.35rem;
+}
+.gx-pet-card.is-nudge {
+  width: 19rem;
+  padding: 0.6rem 0.75rem 0.75rem;
+}
+@starting-style {
+  .gx-pet-card:not(.is-chat) {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.gx-pet-card > header {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.gx-pet-card > header strong {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-nudge > p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.is-nudge > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.gx-pet-card.is-chat {
+  display: flex;
+  flex-direction: column;
+  height: var(--room);
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.94);
+  transition:
+    opacity 140ms ease,
+    transform 180ms var(--ease-out),
+    visibility 0s 180ms;
+}
+.gx-pet-card.is-chat[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 160ms ease,
+    transform 260ms var(--ease-out),
+    visibility 0s;
+}
+.is-chat > header {
+  padding: 0.45rem 0.45rem 0.3rem 0.95rem;
+}
+.gx-pet-feed {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-height: 0;
+  padding: 0.4rem 0.95rem 0.9rem;
+  overflow: auto;
+  user-select: text;
+}
+.gx-pet-hello {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  max-width: 15rem;
+  margin: auto;
+  color: var(--soft);
+  text-align: center;
+}
+.gx-pet-ask {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 0.5rem 0.8rem;
+  border-radius: 1rem;
+  background: var(--raised);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.gx-pet-ask small {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+}
+.gx-pet-reply {
+  min-width: 0;
+}
+.gx-pet-error {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  color: var(--danger);
+}
+.gx-pet-dots {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.5rem 0;
+}
+.gx-pet-dots i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--by);
+  animation: gx-pet-dot 1.1s ease-in-out infinite;
+}
+.gx-pet-dots i:nth-child(3) {
+  animation-delay: 140ms;
+}
+.gx-pet-dots i:nth-child(4) {
+  animation-delay: 280ms;
+}
+@keyframes gx-pet-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.gx-pet-composer {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0.6rem 0.6rem;
+  padding: 0.6rem 0.5rem 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 1rem;
+  transition: border-color 140ms ease;
+}
+.gx-pet-composer:focus-within {
+  border-color: var(--accent);
+}
+.gx-pet-composer textarea {
+  width: 100%;
+  padding: 0 0.35rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  resize: none;
+}
+.gx-pet-composer > div {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.gx-pet-composer > div > span:empty {
+  flex: 1;
+}
+.gx-pet-composer .gx-select {
+  max-width: 9.5rem;
+  background: none;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.gx-pet-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  transition:
+    opacity 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-pet-send:disabled {
+  opacity: 0.3;
+}
+.gx-pet-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+:root[data-motion="reduced"] .gx-pet-card {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .gx-pet-card {
+    transform: none;
+  }
+}

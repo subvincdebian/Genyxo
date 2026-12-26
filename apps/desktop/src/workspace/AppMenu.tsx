@@ -13,6 +13,7 @@ import {
 } from "../native-workspace/menu-items";
 import { editTarget, type EditTarget } from "./edit-commands";
 import { usePreferences } from "./preferences-context";
+import { keyOf } from "./shortcuts";
 import { Icon } from "./ui";
 
 export type CommandState = Readonly<{ disabled?: boolean; checked?: boolean }>;
@@ -185,7 +186,9 @@ export function AppMenu({ state, run }: AppCommands) {
                     {checked && <Icon name="check" />}
                   </span>
                   <span className="gx-item-label">{t(row.en, row.ru)}</span>
-                  {row.key && <kbd>{row.key}</kbd>}
+                  {keyOf(row.id, row.key) && (
+                    <kbd>{keyOf(row.id, row.key)}</kbd>
+                  )}
                 </button>
               );
             })}

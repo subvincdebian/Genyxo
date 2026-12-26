@@ -1,3 +1,4 @@
+export { AnswerCode } from "./ui/AnswerCode";
 export { ChatApp } from "./ui/ChatApp";
 export { ThinkingOrbs } from "./ui/ThinkingOrbs";
 export { ReplyNotifier } from "./ui/ReplyNotifier";

@@ -336,7 +336,9 @@ function PersonalPlugins({
               </span>
               <span className="px-copy">
                 <strong>
-                  <span>{t("Custom API or webhook", "Свой API или вебхук")}</span>
+                  <span>
+                    {t("Custom API or webhook", "Свой API или вебхук")}
+                  </span>
                 </strong>
                 <small>
                   {t(
@@ -373,7 +375,7 @@ function PluginsCatalog({
   remote: Remote<Plugins>;
   actions: Actions;
 }) {
-  const { t, lang } = usePreferences();
+  const { t } = usePreferences();
   const { navigate } = useWorkspace();
   const all = !view.tab && !view.personal && !view.list && !view.plugin;
   const place = `plugins.${view.list ?? (view.personal ? "personal" : (view.tab ?? "all"))}`;
@@ -412,9 +414,7 @@ function PluginsCatalog({
     )
     .slice(0, 4);
   const nameOf = (category: { id: string; name: string }) =>
-    lang === "ru"
-      ? (russian[category.id]?.[0] ?? category.name)
-      : category.name;
+    t(category.name, russian[category.id]?.[0] ?? category.name);
   const category = data?.categories.find((item) => item.id === view.list);
   const listed =
     view.list === "installed"
@@ -488,30 +488,31 @@ function PluginsCatalog({
       onRetry={reload}
     />
   );
-  const nothing = needle || state !== "all" ? (
-    <NoMatches
-      onReset={() => {
-        setQuery("");
-        setState("all");
-      }}
-    />
-  ) : (
-    <Empty
-      title={
-        view.list === "installed" && !needle
-          ? t("No plugins connected yet", "Плагины пока не подключены")
-          : t("Nothing found", "Ничего не найдено")
-      }
-      text={
-        view.list === "installed" && !needle
-          ? t(
-              "Connect a plugin and every chat can use it.",
-              "Подключите плагин, и он станет доступен во всех чатах.",
-            )
-          : t("Try another name.", "Попробуйте другое название.")
-      }
-    />
-  );
+  const nothing =
+    needle || state !== "all" ? (
+      <NoMatches
+        onReset={() => {
+          setQuery("");
+          setState("all");
+        }}
+      />
+    ) : (
+      <Empty
+        title={
+          view.list === "installed" && !needle
+            ? t("No plugins connected yet", "Плагины пока не подключены")
+            : t("Nothing found", "Ничего не найдено")
+        }
+        text={
+          view.list === "installed" && !needle
+            ? t(
+                "Connect a plugin and every chat can use it.",
+                "Подключите плагин, и он станет доступен во всех чатах.",
+              )
+            : t("Try another name.", "Попробуйте другое название.")
+        }
+      />
+    );
   const notice = data && !data.available && (
     <p className="px-notice" role="note">
       {t(
@@ -531,7 +532,10 @@ function PluginsCatalog({
       <>
         <Crumbs />
         {!data && error === null && (
-          <Loading rows={view.plugin ? 5 : 8} shape={view.plugin ? "detail" : "plugins"} />
+          <Loading
+            rows={view.plugin ? 5 : 8}
+            shape={view.plugin ? "detail" : "plugins"}
+          />
         )}
         {problem}
         {data && listed && (
@@ -540,9 +544,10 @@ function PluginsCatalog({
               <h1>{listed}</h1>
               <p>
                 {category
-                  ? lang === "ru"
-                    ? (russian[category.id]?.[1] ?? category.description)
-                    : category.description
+                  ? t(
+                      category.description,
+                      russian[category.id]?.[1] ?? category.description,
+                    )
                   : t(
                       "Manage access or disconnect at any time.",
                       "Настройте доступ или отключите в любой момент.",
@@ -552,9 +557,7 @@ function PluginsCatalog({
             {search}
             {notice}
             {list.length
-              ? rows(
-                  category ? list : pins.first(list, (item) => item.id),
-                )
+              ? rows(category ? list : pins.first(list, (item) => item.id))
               : nothing}
           </>
         )}
@@ -645,22 +648,24 @@ function PluginsCatalog({
           )}
         </div>
       </section>
-      {!all && <Tabs
-        className="px-scope"
-        label={t("Show", "Показать")}
-        value={view.personal ? "personal" : "public"}
-        options={[
-          { id: "public", label: t("Public", "Публичные") },
-          { id: "personal", label: t("Personal", "Личные") },
-        ]}
-        onChange={(value) =>
-          navigate(
-            value === "personal"
-              ? { page: "plugins", personal: true }
-              : { page: "plugins", tab: "connectors" },
-          )
-        }
-      />}
+      {!all && (
+        <Tabs
+          className="px-scope"
+          label={t("Show", "Показать")}
+          value={view.personal ? "personal" : "public"}
+          options={[
+            { id: "public", label: t("Public", "Публичные") },
+            { id: "personal", label: t("Personal", "Личные") },
+          ]}
+          onChange={(value) =>
+            navigate(
+              value === "personal"
+                ? { page: "plugins", personal: true }
+                : { page: "plugins", tab: "connectors" },
+            )
+          }
+        />
+      )}
       {notice}
       {view.personal ? (
         <PersonalPlugins
@@ -681,30 +686,32 @@ function PluginsCatalog({
             </section>
           ) : (
             <>
-            {suggested.length > 0 && (
-              <section className="px-section">
-                <SectionTitle>{t("Recommended", "Рекомендуем")}</SectionTitle>
-                {rows(suggested)}
-              </section>
-            )}
-            {all && data && <SkillsPreview query="" />}
-            {data?.categories.map((item) => {
-              const list = items.filter((entry) =>
-                entry.categories.includes(item.id),
-              );
-              return (
-                list.length > 0 && (
-                  <section key={item.id} className="px-section">
-                    <SectionTitle
-                      onOpen={() => navigate({ page: "plugins", list: item.id })}
-                    >
-                      {nameOf(item)}
-                    </SectionTitle>
-                    {rows(list.slice(0, sectionSize))}
-                  </section>
-                )
-              );
-            })}
+              {suggested.length > 0 && (
+                <section className="px-section">
+                  <SectionTitle>{t("Recommended", "Рекомендуем")}</SectionTitle>
+                  {rows(suggested)}
+                </section>
+              )}
+              {all && data && <SkillsPreview query="" />}
+              {data?.categories.map((item) => {
+                const list = items.filter((entry) =>
+                  entry.categories.includes(item.id),
+                );
+                return (
+                  list.length > 0 && (
+                    <section key={item.id} className="px-section">
+                      <SectionTitle
+                        onOpen={() =>
+                          navigate({ page: "plugins", list: item.id })
+                        }
+                      >
+                        {nameOf(item)}
+                      </SectionTitle>
+                      {rows(list.slice(0, sectionSize))}
+                    </section>
+                  )
+                );
+              })}
             </>
           )}
         </>

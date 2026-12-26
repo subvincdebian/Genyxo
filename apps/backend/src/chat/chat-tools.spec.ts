@@ -165,6 +165,93 @@ describe("ChatService plugin tools", () => {
     expect(JSON.stringify(events)).toContain("Using skill pdf");
   });
 
+  it("turns a written file into a card and a live preview, not chat text", async () => {
+    const { service, res, events, saved } = setup();
+    const card = {
+      id: "5f1c6f53-7c6a-4d1e-9a51-2b8f5d0c9e11",
+      kind: "doc",
+      title: "Lab",
+      revision: 1,
+      whole: true,
+    };
+    const artifacts = {
+      open: jest.fn(async () => []),
+      fromAgent: jest.fn(async () => card),
+    };
+    const getGenerativeModel = jest.fn(() => ({
+      generateContentStream: jest.fn(async () => ({
+        stream: stream([
+          gemini([{ text: "Готово. <genyxo-" }]),
+          gemini([{ text: 'file kind="doc" title="Lab"># Мета\n' }]),
+          gemini([{ text: "Текст</genyxo" }]),
+          gemini([{ text: "-file>" }]),
+        ]),
+      })),
+    }));
+    Object.assign(service as any, {
+      artifacts,
+      googleAI: { getGenerativeModel },
+    });
+    await service.processStreamingMessage(
+      9,
+      "напиши лабораторну роботу мені",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      1,
+      [],
+      res as any,
+    );
+    const [[options]] = getGenerativeModel.mock.calls as any;
+    expect(options.systemInstruction).toContain("<genyxo-file");
+    expect(options.systemInstruction).toContain("title page");
+    expect(artifacts.fromAgent).toHaveBeenCalledWith(
+      9,
+      5,
+      { action: "create", kind: "doc", title: "Lab" },
+      "# Мета\nТекст",
+      true,
+    );
+    const answer = saved.find((row) => row.sender === "bot").content;
+    expect(answer).toContain("Готово.");
+    expect(answer).toContain("```genyxo-file\n");
+    expect(answer).not.toContain("Текст");
+    const files = events.flatMap((event) =>
+      event.status === "file" ? [event.file] : [],
+    );
+    expect(files[0]).toMatchObject({ phase: "start", action: "create" });
+    expect(files.at(-1)).toEqual({ phase: "done", card });
+  });
+
+  it("saves a long plain answer as a file when a file was asked for", async () => {
+    const { service, res, saved } = setup();
+    const artifacts = {
+      open: jest.fn(async () => []),
+      fromAgent: jest.fn(async () => null),
+    };
+    const text = `# Звіт\n\n${"Речення звіту. ".repeat(80)}`;
+    Object.assign(service as any, {
+      artifacts,
+      googleAI: {
+        getGenerativeModel: () => ({
+          generateContentStream: async () => ({
+            stream: stream([gemini([{ text }])]),
+          }),
+        }),
+      },
+    });
+    await service.processStreamingMessage(
+      9,
+      "зроби мені звіт у pdf",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      1,
+      [],
+      res as any,
+    );
+    expect(artifacts.fromAgent).toHaveBeenCalledTimes(1);
+    expect(saved.at(-1).content).toContain("Речення звіту.");
+  });
+
   it("runs a Gemini function call, streams its activity and answers with the result", async () => {
     const { service, res, events, saved, providerCalls } = setup();
     const generateContentStream = jest

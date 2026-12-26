@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { ownSettings, withinSpans } from "./own-settings";
+import { addActive, addBreak } from "./time-log";
 import {
   decodeFocus,
   encodeFocus,
   FOCUS_KEY,
   newClock,
-  quietAt,
   tickFocus,
   type FocusSettings,
 } from "../native-workspace/wellbeing";
@@ -31,20 +32,25 @@ export function useFocusSettings() {
 export function useBreakReminder(remind: () => void) {
   const [settings] = useFocusSettings();
   useEffect(() => {
-    if (!settings.minutes) return;
+    const awake = { ...settings, quiet: false };
     const clock = newClock();
     const timer = setInterval(() => {
       const visible =
         document.visibilityState === "visible" && document.hasFocus();
       const now = Date.now();
-      if (!visible || quietAt(settings, new Date(now))) {
+      if (visible) addActive(5, new Date(now));
+      if (
+        !visible ||
+        (settings.quiet && withinSpans(ownSettings().quietSpans, new Date(now)))
+      ) {
         clock.elapsed = 0;
         clock.last = null;
         return;
       }
-      if (tickFocus(clock, settings, now, visible)) {
+      if (tickFocus(clock, awake, now, visible)) {
         clock.elapsed = 0;
         clock.last = null;
+        addBreak(new Date(now));
         remind();
       }
     }, 5_000);

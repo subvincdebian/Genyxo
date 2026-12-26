@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -13,6 +14,7 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
+import { ARTIFACT_KINDS, type ArtifactKind } from "../artifacts/artifact-kinds";
 import { SendMessageDto } from "./send-message.dto";
 
 const LANGUAGE_TAG = /^[a-zA-Z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
@@ -88,6 +90,16 @@ export class StreamMessageDto extends SendMessageDto {
   @IsOptional()
   @IsIn(["search", "research", "agent"])
   mode?: "search" | "research" | "agent";
+
+  /** The file open beside this chat. */
+  @IsOptional()
+  @IsUUID()
+  artifactId?: string;
+
+  /** A new blank file is open beside this chat. */
+  @IsOptional()
+  @IsIn(ARTIFACT_KINDS)
+  artifactKind?: ArtifactKind;
 
   /** Auto mode: cheaper, balanced or best quality. */
   @IsOptional()

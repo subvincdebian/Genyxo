@@ -7,22 +7,23 @@
 
 ## 1. Переменные окружения backend
 
-| Переменная                                               | Зачем                                                                                                | Обязательна          |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
-| `NOWPAYMENTS_API_URL`                                    | `https://api.nowpayments.io/v1/invoice` (песочница: `https://api-sandbox.nowpayments.io/v1/invoice`) | да                   |
-| `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`          | ключ API и секрет подписи IPN из кабинета                                                            | да                   |
-| `NOWPAYMENTS_IPN_URL`                                    | публичный адрес `…/payment/webhook`; до localhost NOWPayments не достучится                          | да                   |
-| `NOWPAYMENTS_EMAIL`, `NOWPAYMENTS_PASSWORD`              | вход в кабинет для сверки заказов, по которым не пришло ни одного IPN                                | желательно           |
-| `CRON_SECRET`                                            | ≥ 16 символов; Vercel Cron вызывает `GET /payment/reconcile` с `Authorization: Bearer …`             | на Vercel            |
-| `NOWPAYMENTS_RECONCILE`, `NOWPAYMENTS_RECONCILE_MINUTES` | таймер сверки в постоянном backend (`off` — выключить), по умолчанию 5 минут                         | нет                  |
-| `ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`     | бот (через @BotFather) и чат команды для оповещений                                                  | хотя бы один канал   |
-| `ALERT_EMAIL`                                            | адрес для оповещений (через уже настроенный SMTP)                                                    | хотя бы один канал   |
-| `SENTRY_DSN`                                             | оповещения также уходят в Sentry как события `error`/`warning`                                       | нет                  |
-| `ALERT_DEDUPE_MINUTES`, `ALERT_ENVIRONMENT`              | окно склейки повторов (15 мин) и подпись окружения                                                   | нет                  |
-| `INVOICE_SELLER_NAME`, `INVOICE_SELLER_ADDRESS`          | юридическое лицо-продавец и адрес (строки через `\|`) в счёте-фактуре                                | да, до запуска       |
-| `INVOICE_SELLER_TAX_ID`, `INVOICE_SELLER_REGISTRATION`   | налоговый и регистрационный номер продавца                                                           | если есть            |
-| `INVOICE_SELLER_EMAIL`, `INVOICE_PREFIX`                 | адрес для вопросов по счетам и префикс серии (`GX` → `GX-2026-000001`)                               | нет                  |
-| `INVOICE_TAX_NOTE`                                       | налоговая оговорка под итогами (освобождение от НДС, reverse charge) — текст даёт бухгалтер          | по совету бухгалтера |
+| Переменная                                               | Зачем                                                                                                                                                                                | Обязательна          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `NOWPAYMENTS_API_URL`                                    | `https://api.nowpayments.io/v1/invoice` (песочница: `https://api-sandbox.nowpayments.io/v1/invoice`)                                                                                 | да                   |
+| `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`          | ключ API и секрет подписи IPN из кабинета                                                                                                                                            | да                   |
+| `NOWPAYMENTS_IPN_URL`                                    | публичный адрес `…/payment/webhook`; до localhost NOWPayments не достучится                                                                                                          | да                   |
+| `NOWPAYMENTS_EMAIL`, `NOWPAYMENTS_PASSWORD`              | вход в кабинет для сверки заказов, по которым не пришло ни одного IPN                                                                                                                | желательно           |
+| `CRON_SECRET`                                            | ≥ 16 символов; Vercel Cron вызывает `GET /payment/reconcile` с `Authorization: Bearer …`                                                                                             | на Vercel            |
+| `NOWPAYMENTS_RECONCILE`, `NOWPAYMENTS_RECONCILE_MINUTES` | таймер сверки в постоянном backend (`off` — выключить), по умолчанию 5 минут                                                                                                         | нет                  |
+| `ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`     | бот (через @BotFather) и чат команды для оповещений                                                                                                                                  | хотя бы один канал   |
+| `ALERT_EMAIL`                                            | адрес для оповещений (через уже настроенный SMTP)                                                                                                                                    | хотя бы один канал   |
+| `SENTRY_DSN`                                             | оповещения также уходят в Sentry как события `error`/`warning`                                                                                                                       | нет                  |
+| `ALERT_DEDUPE_MINUTES`, `ALERT_ENVIRONMENT`              | окно склейки повторов (15 мин) и подпись окружения                                                                                                                                   | нет                  |
+| `INVOICE_SELLER_NAME`, `INVOICE_SELLER_ADDRESS`          | юридическое лицо-продавец и адрес (строки через `\|`) в счёте-фактуре                                                                                                                | да, до запуска       |
+| `INVOICE_SELLER_TAX_ID`, `INVOICE_SELLER_REGISTRATION`   | налоговый и регистрационный номер продавца                                                                                                                                           | если есть            |
+| `INVOICE_SELLER_EMAIL`, `INVOICE_PREFIX`                 | адрес для вопросов по счетам и префикс серии (`GX` → `GX-2026-000001`)                                                                                                               | нет                  |
+| `INVOICE_BUYER_ERASURE`                                  | `true` включает стирание данных покупателя из счетов удалённых аккаунтов: 10 лет для ЕС и неизвестной страны, 6 лет для остальных. Включайте только после ответа бухгалтера о сроках | нет                  |
+| `INVOICE_TAX_NOTE`                                       | налоговая оговорка под итогами (освобождение от НДС, reverse charge) — текст даёт бухгалтер                                                                                          | по совету бухгалтера |
 
 Vercel Cron сверяет платежи раз в сутки (`0 4 * * *`): на тарифе Hobby чаще нельзя,
 иначе деплой не проходит. Частую сверку (каждые 5 минут) делает таймер

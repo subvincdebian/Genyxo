@@ -28,6 +28,7 @@ export interface MessageMeta {
   plan?: import("./agent/agent-tools").PlanStep[];
   /** How the model reached the answer: timed steps and its own reasoning summary. */
   reasoning?: MessageReasoning;
+  context?: import("./context/context-budget").ContextUsage;
   /** The answer rewritten in plain language (Reading mode), made once on request. */
   simplified?: { markdown: string; model: string; at: string };
   /** What the user will likely send next, offered in the composer (1–3). */
