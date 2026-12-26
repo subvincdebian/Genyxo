@@ -512,7 +512,7 @@ mod tests {
     }
 
     fn run(root: &Path, arguments: &[&str]) {
-        let done = Command::new("git")
+        let done = crate::os::process::quiet(&mut Command::new("git"))
             .args([
                 "-c",
                 "user.name=Test",
