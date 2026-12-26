@@ -201,7 +201,11 @@ fn tray(app: &AppHandle, prefs: &Prefs) -> tauri::Result<()> {
             }
         });
     if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+        builder = if cfg!(target_os = "macos") {
+            builder.icon_templated(icon.clone())
+        } else {
+            builder.icon(icon.clone())
+        };
     }
     builder.build(app).map(|_| ())
 }
@@ -496,7 +500,7 @@ fn measure(path: &Path, left: &mut usize) -> (u64, u64) {
 }
 
 pub(crate) fn folder_size(path: &Path) -> u64 {
-    measure(path, &mut MAX_WALK.clone()).0
+    measure(path, &mut { MAX_WALK }).0
 }
 
 fn cache_size(folder: &Path) -> (u64, u64) {
@@ -521,7 +525,14 @@ pub(crate) struct Storage {
 
 fn storage(folder: &Path) -> Storage {
     let mut left = MAX_WALK;
-    let all = measure(folder, &mut left);
+    let all = web_cache(folder)
+        .iter()
+        .chain(&web_local(folder))
+        .filter(|part| !part.starts_with(folder))
+        .map(|part| measure(part, &mut left))
+        .fold(measure(folder, &mut { MAX_WALK }), |sum, found| {
+            (sum.0 + found.0, sum.1 + found.1)
+        });
     let cache = cache_size(folder);
     let fonts = measure(&folder.join("fonts"), &mut left);
     let local = web_local(folder)
@@ -629,11 +640,11 @@ mod tests {
     fn saved_settings_are_checked_and_old_files_still_open() {
         let old: Prefs = serde_json::from_str(r#"{"tray":true}"#).unwrap();
         assert!(old.tray && old.valid());
-        assert_eq!(old.quick_key, "Ctrl+Alt+Space");
+        assert_eq!(old.quick_key, keys::ASK_KEYS);
         let same = Prefs {
             quick: true,
             dictate: true,
-            dictate_key: "Ctrl+Alt+Space".into(),
+            dictate_key: keys::ASK_KEYS.into(),
             ..Prefs::default()
         };
         assert!(!same.valid());
@@ -660,9 +671,10 @@ mod tests {
 
     #[test]
     fn sizes_are_split_by_kind_and_names_never_overwrite() {
-        let root =
+        let home =
             crate::os::files::scratch().join(format!("genyxo-storage-{}", std::process::id()));
-        let cache = root.join("EBWebView/Default/Cache");
+        let root = home.join("Library/Application Support/com.genyxo.desktop");
+        let cache = web_cache(&root).remove(0);
         fs::create_dir_all(&cache).unwrap();
         fs::create_dir_all(root.join("fonts")).unwrap();
         fs::write(cache.join("a"), [0; 10]).unwrap();
@@ -672,6 +684,6 @@ mod tests {
         let bytes: Vec<u64> = found.parts.iter().map(|part| part.bytes).collect();
         assert_eq!(bytes, [10, 5, 0, 2]);
         assert_eq!(free_path(&root, "c.json").unwrap(), root.join("c (1).json"));
-        fs::remove_dir_all(root).unwrap();
+        fs::remove_dir_all(home).unwrap();
     }
 }
