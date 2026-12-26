@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import { useWorkspace } from "./app-context";
+import { signal } from "./signals";
+import { artifacts, useWorkspace } from "./app-context";
+import { useArtifactKinds } from "./artifact-kinds";
+import { artifactKinds, kindOf } from "./artifact-types";
 import type { AppCommands } from "./AppMenu";
 import { includesText } from "./catalog-filters";
-import { codeTaskOf } from "./Code";
+import { codeTaskOf } from "./chat-actions";
 import { codeApi } from "./code-api";
 import { openedProject } from "./code-project";
-import type {
-  Conversation,
-  LibraryItem,
-  Plugin,
-  Task,
-} from "./contracts";
+import type { Conversation, LibraryItem, Plugin, Task } from "./contracts";
 import { usePreferences } from "./preferences-context";
+import {
+  findSections,
+  findSettings,
+  tabs as sections,
+} from "./settings/catalog";
 import {
   Dialog,
   Icon,
@@ -31,6 +34,7 @@ const tabs = [
   "scheduled",
   "plugins",
   "files",
+  "settings",
   "actions",
 ] as const;
 type Tab = (typeof tabs)[number];
@@ -78,6 +82,7 @@ export function Palette({
     projects,
     openConversation,
     newChat,
+    createFile,
     navigate,
     openSettings,
   } = useWorkspace();
@@ -90,8 +95,7 @@ export function Palette({
   const [attempt, setAttempt] = useState(0);
   const needle = query.trim();
   const folder = openedProject();
-  const shows = (kind: Tab) =>
-    tab === kind || (tab === "all" && needle !== "");
+  const shows = (kind: Tab) => tab === kind || (tab === "all" && needle !== "");
   const wanted = {
     chats: (shows("chats") || shows("code")) && needle !== "",
     library: shows("library"),
@@ -184,6 +188,7 @@ export function Palette({
     scheduled: t("Scheduled", "Расписание"),
     plugins: t("Plugins", "Плагины"),
     files: t("Files", "Файлы"),
+    settings: t("Settings", "Настройки"),
     actions: t("Actions", "Действия"),
     recent: t("Recents", "Недавние"),
     quick: t("Quick actions", "Быстрые действия"),
@@ -201,6 +206,7 @@ export function Palette({
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 
+  const kinds = useArtifactKinds();
   const actions: readonly Entry[] = (
     [
       ["new", "compose", t("New chat", "Новый чат"), "Ctrl N", () => newChat()],
@@ -232,6 +238,16 @@ export function Palette({
         "",
         () => navigate({ page: "library" }),
       ],
+      ...artifactKinds.map(
+        (kind) =>
+          [
+            `new-${kind}`,
+            kinds[kind].icon,
+            kinds[kind].create,
+            "",
+            () => createFile(kind),
+          ] as const,
+      ),
       [
         "scheduled",
         "clock",
@@ -260,13 +276,6 @@ export function Palette({
         "Ctrl ,",
         () => openSettings("general"),
       ],
-      [
-        "usage",
-        "info",
-        t("Usage", "Использование"),
-        "",
-        () => openSettings("usage"),
-      ],
     ] satisfies readonly (readonly [
       string,
       IconName,
@@ -283,10 +292,7 @@ export function Palette({
     run: action,
   }));
 
-  const conversation = (
-    item: Conversation,
-    group: Entry["group"],
-  ): Entry => {
+  const conversation = (item: Conversation, group: Entry["group"]): Entry => {
     const code = codeTaskOf(item.id) !== null;
     return {
       id: `chat-${item.id}`,
@@ -341,7 +347,13 @@ export function Palette({
             ? "video"
             : "file",
       label: item.name,
-      run: () => navigate({ page: "library", find: item.name }),
+      run: () =>
+        item.artifactId
+          ? signal(
+              "artifact",
+              artifacts.open(item.artifactId, kindOf(item.url), item.name),
+            )
+          : navigate({ page: "library", find: item.name }),
     })),
     scheduled: (tasks ?? [])
       .filter((item) => includesText(needle, item.title, item.prompt))
@@ -361,9 +373,7 @@ export function Palette({
         icon: "plugin",
         label: item.name,
         meta:
-          item.status === "connected"
-            ? t("Connected", "Подключён")
-            : undefined,
+          item.status === "connected" ? t("Connected", "Подключён") : undefined,
         run: () => navigate({ page: "plugins", plugin: item.id }),
       })),
     files: (fresh ? found.files : []).slice(0, 40).map((path) => ({
@@ -374,6 +384,26 @@ export function Palette({
       note: path,
       run: () => onFile(path),
     })),
+    settings: [
+      ...findSections(needle, t).map((item): Entry => ({
+        id: `settings-${item.id}`,
+        group: "settings",
+        icon: item.icon,
+        label: t(...item.label),
+        run: () => openSettings(item.id),
+      })),
+      ...findSettings(needle, t).map((item): Entry => {
+        const section = sections.find(({ id }) => id === item.tab);
+        return {
+          id: `settings-${item.tab}-${item.id}`,
+          group: "settings",
+          icon: section?.icon ?? "settings",
+          label: t(...item.label),
+          meta: section && t(...section.label),
+          run: () => openSettings(item.tab, { id: item.id, sub: item.sub }),
+        };
+      }),
+    ],
     actions: actions.filter((item) => includesText(needle, item.label)),
   };
   const entries: readonly Entry[] =
@@ -382,6 +412,7 @@ export function Palette({
       : needle
         ? [
             ...lists.actions.slice(0, 4),
+            ...lists.settings.slice(0, 5),
             ...lists.chats.slice(0, 6),
             ...lists.code.slice(0, 5),
             ...lists.projects.slice(0, 4),
@@ -407,8 +438,8 @@ export function Palette({
   const hint =
     tab === "all"
       ? t(
-          "Search chats, projects, files and actions",
-          "Поиск чатов, проектов, файлов и действий",
+          "Search chats, projects, files and settings",
+          "Поиск чатов, проектов, файлов и настроек",
         )
       : t(`Search in “${names[tab]}”`, `Поиск: ${names[tab].toLowerCase()}`);
   const empty =
@@ -474,7 +505,9 @@ export function Palette({
                   event.preventDefault();
                   const step = event.key === "ArrowRight" ? 1 : -1;
                   pick(
-                    tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length],
+                    tabs[
+                      (tabs.indexOf(tab) + step + tabs.length) % tabs.length
+                    ],
                   );
                 } else if (
                   event.key === "Enter" &&
@@ -563,7 +596,9 @@ export function Palette({
                   {entry.keys
                     ?.split(" ")
                     .filter(Boolean)
-                    .map((part) => <kbd key={part}>{part}</kbd>)}
+                    .map((part) => (
+                      <kbd key={part}>{part}</kbd>
+                    ))}
                   <span className="gx-palette-enter" aria-hidden="true">
                     ↵
                   </span>

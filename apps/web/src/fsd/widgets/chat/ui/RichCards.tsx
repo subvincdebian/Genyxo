@@ -1,6 +1,6 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { TaskCard } from "./TaskPanel";
@@ -11,6 +11,7 @@ import { MarketCard, type MarketData } from "./MarketCard";
 import { WorldTimeCard, type WorldTimeData } from "./WorldTimeCard";
 import { DataTable } from "./DataTable";
 import { MermaidDiagram } from "./MermaidDiagram";
+import { FileCard, readFileCard } from "./FileCard";
 import type { TableData } from "../lib/table-data";
 
 type Source = CitedSource;
@@ -37,7 +38,7 @@ function Favicon({ url, size = 16 }: { url: string; size?: number }) {
  */
 function SourcesCard({ sources, element }: { sources: Source[]; element: HTMLElement }) {
   const [open, setOpen] = useState(false);
-  const message = (element.closest(".message-content") as HTMLElement | null) || element.parentElement;
+  const message = (element.closest(".message-content, [data-answer]") as HTMLElement | null) || element.parentElement;
   useEffect(() => {
     message?.querySelectorAll<HTMLAnchorElement>("a[href^='http']").forEach((link) => {
       if (link.classList.contains("gx-cite") || !/^\[?\d{1,2}\]?$/.test(link.textContent?.trim() || "")) return;
@@ -92,8 +93,23 @@ function renderCard({ kind, element, data }: Card) {
   if (kind === "market" && Number.isFinite((data as unknown as MarketData).rate)) return <MarketCard data={data as unknown as MarketData} />;
   if (kind === "time" && Array.isArray((data as unknown as WorldTimeData).places)) return <WorldTimeCard data={data as unknown as WorldTimeData} />;
   if (kind === "table" && Array.isArray((data as unknown as TableData).head) && Array.isArray((data as unknown as TableData).rows)) return <DataTable table={data as unknown as TableData} />;
+  const file = kind === "file" ? readFileCard(data) : null;
+  if (file) return <FileCard file={file} />;
   if (kind === "mermaid" && typeof (data as { source?: unknown }).source === "string") return <MermaidDiagram source={(data as { source: string }).source} />;
   return null;
+}
+
+/** A card written into an answer as a ```genyxo-… block; a kind this chat has no card for shows nothing. */
+export function AnswerCard({ kind, source }: { kind: string; source: string }) {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const data = useMemo(() => {
+    try {
+      return JSON.parse(source) as CardData | null;
+    } catch {
+      return null;
+    }
+  }, [source]);
+  return <div ref={setElement}>{element && data ? renderCard({ id: 0, kind, element, data }) : null}</div>;
 }
 
 /**

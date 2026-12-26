@@ -46,6 +46,7 @@ import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { useLanguageFocus } from "../model/use-language-focus";
 import { Action, Row, Section, useAccountText } from "./account-ui";
+import { SettingsTransfer } from "./SettingsTransfer";
 import page from "./ProfilePage.module.css";
 import styles from "./AccountGeneral.module.css";
 
@@ -530,6 +531,8 @@ export function AccountGeneral() {
           </Row>
         </div>
       </Section>
+
+      <SettingsTransfer />
 
       <div className={styles.footer}>
         <span>

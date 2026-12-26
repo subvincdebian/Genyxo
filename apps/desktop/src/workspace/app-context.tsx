@@ -13,10 +13,22 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AccountProfile } from "../native-workspace/account-data";
 import { api } from "./api";
-import { ChatStore, type Draft } from "./chat-store";
+import { ArtifactStore } from "./artifact-store";
+import type { ArtifactKind } from "./artifact-types";
+import { ChatStore, HELPER, type Draft } from "./chat-store";
+import { helpersOf } from "./helper-chats";
 import type { Chat } from "./chat-state";
-import type { Conversation, Models, Project, SkillView } from "./contracts";
+import type {
+  ChatSection,
+  Conversation,
+  Models,
+  Project,
+  Rating,
+  SkillView,
+} from "./contracts";
 import { linkFolder } from "./local-marks";
+import { announce } from "./notices";
+import { signal } from "./signals";
 import { usePreferences } from "./preferences-context";
 import { useFeedback } from "./ui";
 import { forgetKept } from "./use-kept";
@@ -42,14 +54,30 @@ export type View =
 export type ProjectPatch = Partial<
   Pick<Project, "pinned" | "archived" | "unread" | "muted" | "repository">
 >;
+export type SettingsSpot = Readonly<{ id: string; sub?: string }>;
 export type SettingsTab =
   | "general"
+  | "appearance"
+  | "pets"
   | "personalization"
+  | "notifications"
+  | "voice"
+  | "keyboard"
+  | "desktop"
+  | "code"
+  | "capabilities"
+  | "data"
+  | "wellbeing"
   | "account"
+  | "security"
+  | "archive"
+  | "billing"
   | "usage"
+  | "referrals"
   | "about";
 
 export const chats = new ChatStore(api);
+export const artifacts = new ArtifactStore(api);
 const modelKey = "genyxo.desktop.model.v1";
 
 type Workspace = Readonly<{
@@ -60,6 +88,7 @@ type Workspace = Readonly<{
   back: (() => void) | null;
   forward: (() => void) | null;
   newChat: (projectId?: number | null) => void;
+  createFile: (kind: ArtifactKind) => void;
   prepareChat: (
     input: Readonly<{
       text?: string;
@@ -78,10 +107,22 @@ type Workspace = Readonly<{
   changeConversation: (
     id: number,
     patch: Partial<
-      Pick<Conversation, "title" | "pinned" | "archived" | "projectId">
+      Pick<
+        Conversation,
+        "title" | "pinned" | "archived" | "projectId" | "unread" | "section"
+      >
     >,
   ) => Promise<void>;
-  deleteConversation: (conversation: Pick<Conversation, "id" | "title">) => void;
+  deleteConversation: (
+    conversation: Pick<Conversation, "id" | "title">,
+  ) => void;
+  sections: readonly ChatSection[];
+  saveSections: (sections: readonly ChatSection[]) => Promise<void>;
+  markMessage: (
+    key: string,
+    messageId: number,
+    patch: Readonly<{ chapter?: string | null; rating?: Rating | null }>,
+  ) => void;
   projects: readonly Project[] | null;
   projectsFailed: boolean;
   refreshProjects: () => Promise<void>;
@@ -90,11 +131,13 @@ type Workspace = Readonly<{
   models: Models | null;
   model: string;
   setModel: (id: string) => void;
+  setDefaultModel: (id: string | null) => void;
   profile: AccountProfile | null;
   refreshProfile: () => Promise<void>;
   credits: number | null;
   settings: SettingsTab | null;
-  openSettings: (tab: SettingsTab | null) => void;
+  settingsSpot: SettingsSpot | null;
+  openSettings: (tab: SettingsTab | null, spot?: SettingsSpot) => void;
   signOut: () => Promise<void>;
 }>;
 const WorkspaceContext = createContext<Workspace | null>(null);
@@ -136,15 +179,25 @@ export function WorkspaceProvider({
   const [hasMoreConversations, setHasMore] = useState(false);
   const [projects, setProjects] = useState<readonly Project[] | null>(null);
   const [projectsFailed, setProjectsFailed] = useState(false);
+  const [sections, setSections] = useState<readonly ChatSection[]>([]);
   const [models, setModels] = useState<Models | null>(null);
   const [model, chooseModel] = useState(
     () => localStorage.getItem(modelKey) ?? "auto",
   );
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [credits, setCredits] = useState<number | null>(null);
-  const [settings, openSettings] = useState<SettingsTab | null>(null);
+  const [settings, setSettings] = useState<SettingsTab | null>(null);
+  const [settingsSpot, setSettingsSpot] = useState<SettingsSpot | null>(null);
+  const openSettings = useCallback(
+    (tab: SettingsTab | null, spot?: SettingsSpot) => {
+      setSettings(tab);
+      if (spot || !tab) setSettingsSpot(spot ?? null);
+    },
+    [],
+  );
   const loaded = useRef(0);
   const shareChange = useRef<() => void>(() => {});
+  const usual = useRef<string | null>(null);
 
   const navigate = useCallback((view: View) => {
     setHistory((current) => {
@@ -163,7 +216,10 @@ export function WorkspaceProvider({
       if (nameId) {
         const chat = chats.find(nameId);
         const title = chat && chats.get(chat)?.title;
-        if (title && page.items.some((item) => item.id === nameId && !item.title))
+        if (
+          title &&
+          page.items.some((item) => item.id === nameId && !item.title)
+        )
           void api.updateConversation(nameId, { title }).catch(() => {});
       }
       loaded.current = page.items.length;
@@ -274,20 +330,34 @@ export function WorkspaceProvider({
   const replied = useRef<(chat: Chat) => void>(() => {});
   useEffect(() => {
     replied.current = (chat) => {
+      if (chat.key.startsWith(HELPER)) return;
       const project = projects?.find((item) => item.id === chat.projectId);
-      if (!project || project.muted || document.hasFocus()) return;
+      if (project?.muted || document.hasFocus()) return;
       const title =
         conversations?.find((item) => item.id === chat.conversationId)?.title ||
         chat.title;
-      void api
-        .notify(
-          project.name,
-          title
-            ? t(`Reply ready: ${title}`, `Ответ готов: ${title}`)
-            : t("Reply ready", "Ответ готов"),
-        )
+      void import("./code-instance")
+        .then(({ asksFor, codeStore }) => {
+          if (asksFor(chat.key))
+            return announce(
+              "asks",
+              project?.name ?? "Genyxo",
+              title
+                ? t(`Waiting for you: ${title}`, `Ждёт вас: ${title}`)
+                : t("Waiting for your answer", "Ждёт вашего ответа"),
+            );
+          if (codeStore.pending(chat.key)) return;
+          return announce(
+            "responses",
+            project?.name ?? "Genyxo",
+            title
+              ? t(`Reply ready: ${title}`, `Ответ готов: ${title}`)
+              : t("Reply ready", "Ответ готов"),
+          );
+        })
         .catch(() => {});
-      if (!project.unread) void changeProject(project, { unread: true });
+      if (project && !project.unread)
+        void changeProject(project, { unread: true });
     };
   }, [changeProject, conversations, projects, t]);
 
@@ -301,6 +371,7 @@ export function WorkspaceProvider({
     let disposed = false;
     chats.onBalance = setCredits;
     chats.onReply = (chat) => replied.current(chat);
+    chats.onFile = artifacts.receive;
     chats.onSettled = (id, isNew) => {
       void refreshConversations();
       shareChange.current();
@@ -319,13 +390,28 @@ export function WorkspaceProvider({
     void refreshProjects().catch(() => {});
     void refreshProfile().catch(() => {});
     void api.models().then(setModels, () => {});
+    const loadSections = () =>
+      void api.preferences().then(
+        (value) => {
+          usual.current = value.defaultModel;
+          if (value.defaultModel && !localStorage.getItem(modelKey))
+            chooseModel(value.defaultModel);
+          setSections(value.sections);
+          if (value.sidebar.order.length) keepLayout(value.sidebar);
+        },
+        () => {},
+      );
+    loadSections();
     void api
       .usage(7)
       .then((usage) => usage && setCredits(usage.creditsBalance))
       .catch(() => {});
     const online = () => void refreshConversations();
     const windows = new BroadcastChannel("genyxo.desktop.conversations");
-    windows.onmessage = online;
+    windows.onmessage = () => {
+      online();
+      loadSections();
+    };
     shareChange.current = () => windows.postMessage(null);
     window.addEventListener("online", online);
     return () => {
@@ -338,9 +424,77 @@ export function WorkspaceProvider({
     };
   }, [refreshConversations, refreshProfile, refreshProjects]);
 
+  const saveSections = useCallback<Workspace["saveSections"]>(
+    async (next) => {
+      let before: readonly ChatSection[] = [];
+      setSections((current) => {
+        before = current;
+        return next;
+      });
+      try {
+        await api.savePreferences({ sections: next });
+        shareChange.current();
+      } catch (error) {
+        setSections(before);
+        report(error, () => void saveSections(next));
+        throw error;
+      }
+    },
+    [report],
+  );
+
+  const markMessage = useCallback<Workspace["markMessage"]>(
+    (key, messageId, patch) => {
+      const chat = chats.get(key);
+      if (!chat?.conversationId) return;
+      const before = chat.marks;
+      const { chapter, rating } = patch;
+      chats.mark(key, (marks) => {
+        const ratings = { ...marks.ratings };
+        if (rating) ratings[messageId] = rating;
+        else if (rating === null) delete ratings[messageId];
+        const others = marks.chapters.filter(
+          (item) => item.messageId !== messageId,
+        );
+        return {
+          ...marks,
+          ratings,
+          chapters:
+            chapter === undefined
+              ? marks.chapters
+              : chapter === null
+                ? others
+                : [...others, { messageId, title: chapter }].sort(
+                    (left, right) => left.messageId - right.messageId,
+                  ),
+        };
+      });
+      void api.markMessage(chat.conversationId, messageId, patch).then(
+        (marks) => chats.mark(key, () => marks),
+        (error: unknown) => {
+          chats.mark(key, () => before);
+          report(error, () => markMessage(key, messageId, patch));
+        },
+      );
+    },
+    [report],
+  );
+
   const newChat = useCallback(
-    (projectId: number | null = null) =>
-      navigate({ page: "chat", key: chats.create(projectId) }),
+    (projectId: number | null = null) => {
+      if (usual.current) chooseModel(usual.current);
+      navigate({ page: "chat", key: chats.create(projectId) });
+    },
+    [navigate],
+  );
+  const createFile = useCallback(
+    (kind: ArtifactKind) => {
+      if (usual.current) chooseModel(usual.current);
+      const key = chats.create(null);
+      const file = artifacts.create(kind, key);
+      navigate({ page: "chat", key });
+      signal("artifact", file);
+    },
     [navigate],
   );
   const prepareChat = useCallback<Workspace["prepareChat"]>(
@@ -358,11 +512,13 @@ export function WorkspaceProvider({
     },
     [navigate],
   );
-  const openConversation = useCallback<Workspace["openConversation"]>(
-    (conversation) =>
-      navigate({ page: "chat", key: chats.open(conversation) }),
-    [navigate],
-  );
+
+  const unread = useRef<ReadonlySet<number>>(new Set());
+  useEffect(() => {
+    unread.current = new Set(
+      conversations?.flatMap((item) => (item.unread ? item.id : [])),
+    );
+  }, [conversations]);
 
   const changeConversation = useCallback<Workspace["changeConversation"]>(
     async (id, patch) => {
@@ -407,6 +563,15 @@ export function WorkspaceProvider({
     [notify, refreshConversations, report, t],
   );
 
+  const openConversation = useCallback<Workspace["openConversation"]>(
+    (conversation) => {
+      navigate({ page: "chat", key: chats.open(conversation) });
+      if (unread.current.has(conversation.id))
+        void changeConversation(conversation.id, { unread: false });
+    },
+    [changeConversation, navigate],
+  );
+
   const deleteConversation = useCallback<Workspace["deleteConversation"]>(
     (conversation) => {
       const open = chats.find(conversation.id);
@@ -424,32 +589,34 @@ export function WorkspaceProvider({
         onConfirm: remove,
       });
       function remove() {
+        const helpers = helpersOf(conversation.id);
         void api.deleteConversation(conversation.id).then(
-            () => {
-              shareChange.current();
-              setConversations(
-                (current) =>
-                  current?.filter((item) => item.id !== conversation.id) ??
-                  null,
+          () => {
+            for (const id of helpers)
+              void api.deleteConversation(id).catch(() => {});
+            shareChange.current();
+            setConversations(
+              (current) =>
+                current?.filter((item) => item.id !== conversation.id) ?? null,
+            );
+            const opened = chats.find(conversation.id);
+            if (!opened) return;
+            chats.remove(conversation.id);
+            setHistory((current) => {
+              const now = current.views[current.index];
+              const views = current.views.filter(
+                (view) => view.page !== "chat" || view.key !== opened,
               );
-              const opened = chats.find(conversation.id);
-              if (!opened) return;
-              chats.remove(conversation.id);
-              setHistory((current) => {
-                const now = current.views[current.index];
-                const views = current.views.filter(
-                  (view) => view.page !== "chat" || view.key !== opened,
-                );
-                if (now.page === "chat" && now.key === opened)
-                  return {
-                    views: [...views, { page: "chat", key: chats.create() }],
-                    index: views.length,
-                  };
-                return { views, index: views.indexOf(now) };
-              });
-            },
-            (error: unknown) => report(error, remove),
-          );
+              if (now.page === "chat" && now.key === opened)
+                return {
+                  views: [...views, { page: "chat", key: chats.create() }],
+                  index: views.length,
+                };
+              return { views, index: views.indexOf(now) };
+            });
+          },
+          (error: unknown) => report(error, remove),
+        );
       }
     },
     [confirm, report, t],
@@ -462,6 +629,9 @@ export function WorkspaceProvider({
     onSignedOut();
   }, [onSignedOut]);
 
+  const setDefaultModel = useCallback((id: string | null) => {
+    usual.current = id;
+  }, []);
   const setModel = useCallback((id: string) => {
     chooseModel(id);
     localStorage.setItem(modelKey, id);
@@ -486,6 +656,7 @@ export function WorkspaceProvider({
           ? () => setHistory((now) => ({ ...now, index: now.index + 1 }))
           : null,
       newChat,
+      createFile,
       prepareChat,
       openConversation,
       conversations,
@@ -495,6 +666,9 @@ export function WorkspaceProvider({
       refreshConversations,
       changeConversation,
       deleteConversation,
+      sections,
+      saveSections,
+      markMessage,
       projects,
       projectsFailed,
       refreshProjects,
@@ -503,10 +677,12 @@ export function WorkspaceProvider({
       models,
       model: current,
       setModel,
+      setDefaultModel,
       profile,
       refreshProfile,
       credits,
       settings,
+      settingsSpot,
       openSettings,
       signOut,
     }),
@@ -522,9 +698,11 @@ export function WorkspaceProvider({
       hasMoreConversations,
       history,
       loadMoreConversations,
+      markMessage,
       models,
       navigate,
       newChat,
+      createFile,
       prepareChat,
       openConversation,
       profile,
@@ -533,8 +711,13 @@ export function WorkspaceProvider({
       refreshConversations,
       refreshProfile,
       refreshProjects,
+      saveSections,
+      sections,
       setModel,
+      setDefaultModel,
       settings,
+      settingsSpot,
+      openSettings,
       signOut,
     ],
   );

@@ -257,6 +257,12 @@ export function PrivacyPolicyPrivacyLayout({}: {
               "Your payment data is securely processed by third-party payment gateways complying with strict PCI-DSS standards. We strictly track your credit usage to ensure accurate billing and deductions. You can review your transaction history and credit deductions at any time within your profile dashboard."
             }
           </p>
+          {"\n                "}
+          <p>
+            {
+              "When you buy credits, we record the amount, any tax, the date, the country of the purchase, and the billing details shown on your invoice. We keep these records after your account is deleted for as long as the applicable tax and accounting law requires. The invoice keeps the buyer's name, address, and tax number if you provided them, stored encrypted and separately from your profile. The email address is removed from it."
+            }
+          </p>
           {"\n            "}
         </section>
         {"\n\n            "}
@@ -325,7 +331,7 @@ export function PrivacyPolicyPrivacyLayout({}: {
             <li>
               <strong>{"Delete your account:"}</strong>
               {
-                " If you choose to close your account, we will permanently delete your profile, chat history, and remaining credits from our active servers."
+                " If you choose to close your account, we will permanently delete your profile, chat history, and remaining credits from our active servers. Purchase and invoice records stay, as described in Credits & Payments."
               }
             </li>
             {"\n                "}

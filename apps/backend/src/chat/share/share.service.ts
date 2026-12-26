@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomBytes } from "crypto";
-import { IsNull, LessThanOrEqual, Repository } from "typeorm";
+import { In, IsNull, LessThanOrEqual, Repository } from "typeorm";
 import { Conversation } from "../conversation.entity";
 import { Message } from "../message.entity";
 import { WorkspaceRecord } from "../workspace/workspace-record.entity";
@@ -92,6 +92,53 @@ export class ShareService {
       await this.record(userId, conversation.id),
       await this.latestMessageId(conversation.id),
     );
+  }
+
+  async list(userId: number) {
+    const rows = await this.records.find({
+      where: { userId, kind: "share" },
+      order: { id: "DESC" },
+    });
+    const ids = rows.map((row) => (row.data as ShareData).conversationId);
+    if (!ids.length) return { items: [] };
+    const [chats, latest] = await Promise.all([
+      this.conversations.find({
+        where: { userId, id: In(ids) },
+        select: { id: true, title: true },
+      }),
+      this.messages
+        .createQueryBuilder("m")
+        .select("m.conversationId", "id")
+        .addSelect("MAX(m.id)", "latest")
+        .where("m.userId = :userId AND m.conversationId IN (:...ids)", {
+          userId,
+          ids,
+        })
+        .groupBy("m.conversationId")
+        .getRawMany<{ id: unknown; latest: unknown }>(),
+    ]);
+    const titles = new Map(chats.map((chat) => [chat.id, chat.title]));
+    const ends = new Map(
+      latest.map((row) => [Number(row.id), Number(row.latest)]),
+    );
+    return {
+      items: rows.flatMap((row) => {
+        const data = row.data as ShareData;
+        const title = titles.get(data.conversationId);
+        return title === undefined
+          ? []
+          : [
+              {
+                conversationId: data.conversationId,
+                title,
+                path: `/share/${row.recordKey}`,
+                sharedAt: data.sharedAt,
+                upToDate:
+                  data.throughMessageId >= (ends.get(data.conversationId) ?? 0),
+              },
+            ];
+      }),
+    };
   }
 
   /** Creates the link, or moves an existing one up to the latest message. */

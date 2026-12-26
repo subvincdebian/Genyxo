@@ -1,49 +1,68 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePreferences } from "./preferences-context";
+import type { SidePlace } from "./side-tabs";
 
-const key = "genyxo.desktop.side-width.v1";
-const smallest = 320;
 const step = 32;
+const axes = {
+  width: { key: "genyxo.desktop.side-width.v1", least: 320, rest: 352 },
+  height: { key: "genyxo.desktop.side-height.v1", least: 192, rest: 256 },
+} as const;
 
 const stageOf = (element: HTMLElement | null) => element?.parentElement ?? null;
 
-function apply(stage: HTMLElement | null, width: number | null) {
-  if (width === null) stage?.style.removeProperty("--side-width");
-  else stage?.style.setProperty("--side-width", `${width}px`);
-}
-
-export function SideResizer() {
+export function SideResizer({ at }: { at: SidePlace }) {
   const { t } = usePreferences();
   const handle = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [width, setWidth] = useState<number | null>(() => {
+  const upright = at === "left" || at === "right";
+  const axis = upright ? "width" : "height";
+  const { key, least, rest } = axes[axis];
+  const [size, setSize] = useState<number | null>(() => {
     const saved = Number(localStorage.getItem(key));
-    return saved >= smallest ? saved : null;
+    return saved >= least ? saved : null;
   });
-  useEffect(() => apply(stageOf(handle.current), width), [width]);
+  useEffect(() => {
+    const style = stageOf(handle.current)?.style;
+    if (size === null) style?.removeProperty(`--side-${axis}`);
+    else style?.setProperty(`--side-${axis}`, `${size}px`);
+  }, [axis, size]);
 
-  const resize = useCallback((next: number) => {
-    const stage = stageOf(handle.current);
-    if (!stage) return;
-    const largest = Math.max(smallest, stage.clientWidth - 352);
-    const value = Math.round(Math.min(largest, Math.max(smallest, next)));
-    setWidth(value);
-    localStorage.setItem(key, String(value));
-  }, []);
+  const resize = useCallback(
+    (next: number) => {
+      const stage = stageOf(handle.current);
+      if (!stage) return;
+      const room = axis === "width" ? stage.clientWidth : stage.clientHeight;
+      const largest = Math.max(least, room - rest);
+      const value = Math.round(Math.min(largest, Math.max(least, next)));
+      setSize(value);
+      localStorage.setItem(key, String(value));
+    },
+    [axis, key, least, rest],
+  );
   const shown = () => {
-    const stage = stageOf(handle.current);
-    return stage?.querySelector(".gx-side")?.clientWidth ?? smallest;
+    const panel = stageOf(handle.current)?.querySelector(".gx-side");
+    return (upright ? panel?.clientWidth : panel?.clientHeight) ?? least;
   };
+  const [grow, shrink] = {
+    right: ["ArrowLeft", "ArrowRight"],
+    left: ["ArrowRight", "ArrowLeft"],
+    bottom: ["ArrowUp", "ArrowDown"],
+    top: ["ArrowDown", "ArrowUp"],
+  }[at];
 
   return (
     <div
       ref={handle}
       className="gx-side-resizer"
       role="separator"
-      aria-orientation="vertical"
-      aria-label={t("Panel width", "Ширина панели")}
-      aria-valuemin={smallest}
-      aria-valuenow={width ?? undefined}
+      aria-orientation={upright ? "vertical" : "horizontal"}
+      aria-label={
+        upright
+          ? t("Panel width", "Ширина панели")
+          : t("Panel height", "Высота панели")
+      }
+      aria-valuemin={least}
+      aria-valuenow={size ?? undefined}
       tabIndex={0}
       data-dragging={dragging || undefined}
       onPointerDown={(event) => {
@@ -53,19 +72,26 @@ export function SideResizer() {
         setDragging(true);
       }}
       onPointerMove={(event) => {
-        const stage = stageOf(event.currentTarget);
-        if (dragging && stage)
-          resize(stage.getBoundingClientRect().right - event.clientX);
+        const stage = stageOf(event.currentTarget)?.getBoundingClientRect();
+        if (!dragging || !stage) return;
+        resize(
+          {
+            right: stage.right - event.clientX,
+            left: event.clientX - stage.left,
+            bottom: stage.bottom - event.clientY,
+            top: event.clientY - stage.top,
+          }[at],
+        );
       }}
       onLostPointerCapture={() => setDragging(false)}
       onDoubleClick={() => {
         localStorage.removeItem(key);
-        setWidth(null);
+        setSize(null);
       }}
       onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        if (event.key !== grow && event.key !== shrink) return;
         event.preventDefault();
-        resize(shown() + (event.key === "ArrowLeft" ? step : -step));
+        resize(shown() + (event.key === grow ? step : -step));
       }}
     />
   );

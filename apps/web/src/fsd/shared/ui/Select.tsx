@@ -117,8 +117,14 @@ export function Select({
         return;
       }
       const width = Math.min(Math.max(box.width, 220), innerWidth - 16);
-      const height = menu.current.offsetHeight;
       const bounds = floatingBounds();
+      const list = menu.current.querySelector<HTMLElement>("[data-select-list]");
+      const frame = menu.current.offsetHeight - (list?.offsetHeight ?? 0);
+      const natural = frame + Math.min(276, list?.scrollHeight ?? 0);
+      const room =
+        Math.max(box.top - bounds.top, bounds.bottom - box.bottom) - 14;
+      const height = Math.min(natural, Math.max(room, frame + 80));
+      menu.current.style.setProperty("--select-list", `${height - frame}px`);
       const above =
         box.bottom + height + 6 > bounds.bottom - 8 &&
         box.top - bounds.top > bounds.bottom - box.bottom;
@@ -269,7 +275,7 @@ export function Select({
                 }}
               />
             )}
-            <div className={styles.list}>
+            <div className={styles.list} data-select-list="">
               {visible.map((option, index) => (
                 <button
                   key={option.value}

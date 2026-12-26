@@ -13,6 +13,7 @@ import {
   NOTIFICATION_CATEGORIES,
   type NotificationCategory,
 } from "@/shared/lib/notification-settings";
+import { isQuiet } from "@/shared/lib/personal-settings";
 
 type AnswerDone = {
   ok?: boolean;
@@ -80,7 +81,8 @@ export function NotificationSync() {
           tag: `gx-notice-${notice.id ?? Date.now()}`,
           url: notice.link || "/notifications",
         });
-      } else if (preferences.sound) playNotificationSound();
+      } else if (preferences.sound && !isQuiet(notice.category))
+        playNotificationSound();
     };
     document.addEventListener("genyxo:answer-done", answer);
     document.addEventListener("genyxo:media-ready", answer);

@@ -11,9 +11,7 @@ const root = path.resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 const { chromium } = createRequire(
   new URL("../../web/package.json", import.meta.url),
 )("@playwright/test");
-const { PLUGINS } = await import(
-  "../../backend/src/integrations/plugins.ts"
-);
+const { PLUGINS } = await import("../../backend/src/integrations/plugins.ts");
 const CATEGORIES = [...new Set(PLUGINS.flatMap((item) => item.categories))]
   .sort((left, right) => (right === "popular") - (left === "popular"))
   .map((id) => ({ id, name: id, description: "" }));
@@ -24,8 +22,15 @@ const types = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".woff2": "font/woff2",
 };
+const { csp } = JSON.parse(
+  await readFile(
+    new URL("../src-tauri/tauri.windows.conf.json", import.meta.url),
+    "utf8",
+  ),
+).app.security;
 const server = createServer(async (req, res) => {
   const name = new URL(req.url, "http://x").pathname;
   const file = path.resolve(root, "." + (name === "/" ? "/index.html" : name));
@@ -35,6 +40,7 @@ const server = createServer(async (req, res) => {
     res
       .writeHead(200, {
         "content-type": types[path.extname(file)] ?? "application/octet-stream",
+        "content-security-policy": csp,
       })
       .end(body);
   } catch {
@@ -43,7 +49,6 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
-
 
 function catalog() {
   const states = {
@@ -101,6 +106,7 @@ function bridge(plugins) {
       },
     ],
     connections: [],
+    artifacts: [],
     installed: [],
     off: false,
     copied: [],
@@ -120,7 +126,11 @@ function bridge(plugins) {
   const listed = (view) =>
     Array.from({ length: 24 }, (_, index) => ({
       id: `${["anthropics", "vercel-labs", "supabase"][index % 3]}/skills/${view}-${index}`,
-      name: ["frontend-design", "web-design-guidelines", "postgres-best-practices"][index % 3],
+      name: [
+        "frontend-design",
+        "web-design-guidelines",
+        "postgres-best-practices",
+      ][index % 3],
       source: `${["anthropics", "vercel-labs", "supabase"][index % 3]}/skills`,
       installs: 1_289_663 - index * 50_000,
     }));
@@ -139,7 +149,10 @@ function bridge(plugins) {
       safety: github ? "unchecked" : id.endsWith("-1") ? "danger" : "safe",
       audits: github
         ? []
-        : [{ provider: "Snyk", status: "pass", summary: "No issues" }, { provider: "Socket", status: "pass" }],
+        : [
+            { provider: "Snyk", status: "pass", summary: "No issues" },
+            { provider: "Socket", status: "pass" },
+          ],
       text: `---\nname: x\n---\n# Frontend Design\n\n${"Approach this as the design lead at a studio.\n".repeat(30)}`,
       files: [{ path: "SKILL.md" }, { path: "run.py" }],
       installed: Boolean(own),
@@ -149,7 +162,256 @@ function bridge(plugins) {
   };
   window.qa = qa;
   window.isTauri = true;
+  const day = (number) =>
+    `2026-12-${String(number).padStart(2, "0")}T10:00:00Z`;
+  const signIn = (id, agent) => ({
+    id: String(id),
+    userAgent: agent,
+    ip: `10.0.0.${id}`,
+    createdAt: day(id),
+    lastUsedAt: day(id + 10),
+  });
+  const agents = [
+    "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile Safari/604.1",
+  ];
+  qa.sessions = agents.map((agent, index) => signIn(index + 1, agent));
+  qa.notices = [];
+  qa.email = "qa@example.test";
+  qa.leaving = false;
+  qa.shares = [9, 8].map((id, index) => ({
+    conversationId: id,
+    title: ["Идеи для сайта", "План запуска"][index],
+    url: `https://genyxo.com/share/qa-${id}`,
+    sharedAt: day(id),
+    upToDate: index === 0,
+  }));
+  qa.files = [
+    ["обложка.png", "image", 2_400_000],
+    ["отчёт.pdf", "document", 180_000],
+    ["parser.ts", "code", 4_200],
+  ].map(([name, type, bytes], index) => ({
+    id: index + 1,
+    name,
+    type,
+    url: null,
+    favorite: false,
+    conversationId: index ? 9 : null,
+    conversation: index ? "Идеи для сайта" : null,
+    bytes,
+    createdAt: day(index + 2),
+  }));
+  qa.facts = [
+    ["Пишет на TypeScript", null],
+    ["Любит короткие ответы", 1],
+  ].map(([content, projectId], index) => ({
+    id: index + 1,
+    content,
+    enabled: true,
+    projectId,
+    createdAt: day(index + 1),
+  }));
+  qa.preferences = {
+    customInstructions: "Отвечай коротко",
+    responseLanguage: "auto",
+    memory: true,
+    instructionSets: [
+      { id: "work", name: "Работа", text: "Отвечай коротко" },
+      { id: "study", name: "Учёба", text: "Объясняй по шагам" },
+    ],
+    tools: {},
+    sites: {
+      only: false,
+      list: [
+        { host: "github.com", allow: true },
+        { host: "ads.example.com", allow: false },
+      ],
+    },
+    defaultModel: null,
+  };
+  qa.desktop = {
+    tray: false,
+    closeToTray: false,
+    startHidden: false,
+    awake: "off",
+    quick: true,
+    quickKey: "Ctrl+Alt+Space",
+    dictate: false,
+    dictateKey: "Ctrl+Alt+KeyD",
+    downloads: null,
+    askWhere: false,
+    cacheLimit: 0,
+    words: [],
+  };
+  qa.autostart = false;
+  qa.quick = [];
+  const desk = () => ({
+    ...qa.desktop,
+    autostart: qa.autostart,
+    downloadsFolder: "C:\\Users\\qa\\Downloads",
+    refused: [],
+  });
+  qa.avatar = null;
+  qa.interactions = {};
+  const account = {
+    "interactions-get": () => qa.interactions,
+    "interactions-save": (patch) => {
+      if (qa.outdated) throw { code: "missing" };
+      qa.interactions = { ...qa.interactions, ...patch };
+      return qa.interactions;
+    },
+    "notifications-list": () => ({ items: qa.notices, hasMore: false }),
+    "account-overview": () => ({
+      credits: 48.5,
+      hasAvatar: Boolean(qa.avatar),
+      hasPassword: true,
+      emailVerified: true,
+      providers: ["google", "github"],
+    }),
+    "account-avatar": () => qa.avatar ?? {},
+    "avatar-save": ({ avatar }) => {
+      const [head, data] = avatar.split(",");
+      qa.avatar = data ? { mimeType: /:(.+);/.exec(head)[1], data } : null;
+    },
+    "account-sessions": () => ({ items: qa.sessions, hasMore: false }),
+    "session-revoke": ({ id }) => {
+      qa.sessions = qa.sessions.filter((item) => item.id !== id);
+    },
+    "account-history": ({ cursor }) => ({
+      items: cursor
+        ? [signIn(9, agents[0])]
+        : [signIn(3, agents[1]), signIn(4, agents[0])],
+      nextCursor: cursor ? null : "next",
+    }),
+    "account-transactions": ({ page = 1, type }) => ({
+      items: [
+        ["PURCHASE", 100, "Pack 100"],
+        ["SPEND", -1.25, "GPT request"],
+        ["REFUND", 2, "Failed request"],
+      ]
+        .filter(([kind]) => !type || kind === type)
+        .map(([kind, credits, description], index) => ({
+          id: page * 10 + index,
+          type: kind,
+          amount: credits,
+          creditsAmount: credits,
+          description,
+          createdAt: day(20 - page),
+        })),
+      hasMore: page < 2,
+    }),
+    "account-purchases": () => ({
+      items: [
+        {
+          id: 5,
+          packName: "100 credits",
+          pack: "100 credits",
+          credits: 100,
+          amount: 10,
+          currency: "USD",
+          status: "paid",
+          createdAt: day(12),
+        },
+      ],
+      hasMore: false,
+    }),
+    "account-receipt": () => ({ number: "GX-5", data: btoa("%PDF-1.7") }),
+    "session-rename": ({ id, name }) =>
+      void (qa.sessions.find((item) => item.id === id).name = name),
+    "account-shares": () => ({ items: qa.shares }),
+    "account-files": () => ({ items: qa.files }),
+    "library-delete": ({ id }) =>
+      void (qa.files = qa.files.filter((item) => item.id !== id)),
+    "account-ratings": () => ({
+      items: [
+        ["up", "Берите простой шрифт и две краски", "auto"],
+        ["down", "Начните с логотипа", "gpt"],
+      ].map(([rating, text, model], index) => ({
+        conversationId: 9 - index,
+        messageId: 2 + index,
+        rating,
+        title: "Идеи для сайта",
+        model,
+        text,
+        createdAt: day(4 + index),
+      })),
+    }),
+    "account-usage": ({ from, to }) => {
+      if (qa.oldServer) throw { code: "outdated" };
+      const length = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+      return {
+        totalCredits: 84.5,
+        requests: 212,
+        previousCredits: 60,
+        previousRequests: 240,
+        days: Array.from({ length }, (_, index) => ({
+          date: new Date(Date.parse(from) + index * 86_400_000)
+            .toISOString()
+            .slice(0, 10),
+          credits: index % 6 === 5 ? 0 : 1 + ((index * 7) % 9) / 2,
+        })),
+        models: [
+          { name: "auto", credits: 60, requests: 160 },
+          { name: "gpt", credits: 24.5, requests: 52 },
+        ],
+        projects: [
+          { id: 1, name: "Сайт", answers: 90 },
+          { id: null, name: null, answers: 122 },
+        ],
+      };
+    },
+    "account-export": ({ part, after }) => ({
+      items: after
+        ? []
+        : part === "chats"
+          ? [{ id: 9, title: "Идеи для сайта", createdAt: day(1) }]
+          : part === "messages"
+            ? [
+                { id: 1, conversationId: 9, sender: "user", content: "Привет" },
+                { id: 2, conversationId: 9, sender: "bot", content: "Да" },
+              ]
+            : [],
+      next: null,
+    }),
+    "account-deletion": ({ action, email }) => {
+      if (action === "request") {
+        if (email !== qa.email) throw { code: "invalid" };
+        qa.leaving = true;
+      }
+      if (action === "cancel") qa.leaving = false;
+      return {
+        pending: qa.leaving,
+        dueAt: qa.leaving ? "2027-01-08T10:00:00Z" : null,
+        days: 14,
+      };
+    },
+    "preferences-get": () => qa.preferences,
+    "preferences-save": (patch) =>
+      (qa.preferences = { ...qa.preferences, ...patch }),
+    "memory-list": () => ({ items: qa.facts }),
+    "memory-save": ({ id, ...patch }) => {
+      const known = qa.facts.find((item) => item.id === id);
+      const fact = {
+        id: known?.id ?? 90 + qa.facts.length,
+        enabled: true,
+        projectId: null,
+        createdAt: day(20),
+        ...known,
+        ...patch,
+      };
+      qa.facts = [fact, ...qa.facts.filter((item) => item !== known)];
+      return fact;
+    },
+    "memory-delete": ({ id }) =>
+      void (qa.facts = qa.facts.filter((item) => item.id !== id)),
+    "account-referrals": () => ({
+      balance: 12,
+      invitedCount: 3,
+      referralLink: "https://genyxo.com/?ref=qa",
+    }),
+  };
   const work = {
+    ...account,
     "plugins-list": () => plugins,
     "plugins-enable": ({ id }) => {
       const plugin = plugins.plugins.find((item) => item.id === id);
@@ -189,7 +451,12 @@ function bridge(plugins) {
     },
     "skills-detail": ({ id, link }) =>
       link
-        ? { choices: ["one", "two"].map((name) => ({ id: `github:acme/skills@HEAD/${name}`, name })) }
+        ? {
+            choices: ["one", "two"].map((name) => ({
+              id: `github:acme/skills@HEAD/${name}`,
+              name,
+            })),
+          }
         : detail(id),
     "skills-install": ({ id }) =>
       void (qa.installed = [{ ...detail(id), enabled: true }, ...qa.installed]),
@@ -238,9 +505,13 @@ function bridge(plugins) {
         qa.projects = [project, ...qa.projects];
       }
       Object.assign(project, input);
-      project.files = [...project.files, ...files.map(({ name }) => ({ name }))];
+      project.files = [
+        ...project.files,
+        ...files.map(({ name }) => ({ name })),
+      ];
       if (pinned !== undefined) project.pinnedAt = pinned ? "2026-12-05" : null;
-      if (archived !== undefined) project.archivedAt = archived ? "2026-12-05" : null;
+      if (archived !== undefined)
+        project.archivedAt = archived ? "2026-12-05" : null;
       return project;
     },
     "projects-delete": ({ id }) =>
@@ -250,27 +521,188 @@ function bridge(plugins) {
       qa.pins[kind] = qa.pins[kind].filter((item) => item !== id);
       if (pinned) qa.pins[kind].push(id);
     },
-    "conversations-list": () => ({
-      items: [{ id: 9, title: "Идеи для сайта", lastActivityAt: "2026-12-01T10:00:00Z" }],
+    "conversations-list": ({ archived }) => ({
+      items: qa.chats.filter(
+        (item) => Boolean(item.archivedAt) === (archived === true),
+      ),
       hasMore: false,
     }),
-    "conversations-update": ({ id, ...input }) => ({ id, title: "Идеи для сайта", ...input }),
-    "library-list": () => ({
-      items: [
-        {
-          id: 1,
-          name: "Заметки",
-          type: "document",
-          content: "Текст",
-          createdAt: "2026-12-01T10:00:00Z",
+    "conversations-update": ({ id, pinned, archived, ...input }) => {
+      const chat = qa.chats.find((item) => item.id === id);
+      Object.assign(chat, input);
+      if (pinned !== undefined) chat.pinnedAt = pinned ? "2026-12-01" : null;
+      if (archived !== undefined)
+        chat.archivedAt = archived ? "2026-12-01" : null;
+      return chat;
+    },
+    "conversations-messages": ({ id }) => ({
+      items: qa.messages[id] ?? [],
+      hasMore: false,
+      state: qa.states[id] ?? {},
+    }),
+    "conversations-mark": ({ id, messageId, chapter, rating }) => {
+      const state = (qa.states[id] ??= { chapters: [], ratings: {} });
+      if (qa.refuseMark) throw { code: "server" };
+      if (rating !== undefined)
+        state.ratings = rating ? { [messageId]: rating } : {};
+      if (chapter !== undefined)
+        state.chapters = chapter ? [{ messageId, title: chapter }] : [];
+      return state;
+    },
+    "conversations-fork": ({ id, title }) => {
+      const copy = {
+        ...qa.chats.find((item) => item.id === id),
+        id: 40,
+        title,
+        forkedFrom: id,
+        pinnedAt: null,
+      };
+      qa.chats.unshift(copy);
+      qa.messages[40] = qa.messages[id];
+      qa.states[40] = {
+        forkedFrom: {
+          id,
+          title: qa.chats.find((item) => item.id === id).title,
         },
-      ],
+      };
+      return copy;
+    },
+    "conversations-share": ({ id, action }) => {
+      if (action === "link") return { url: "https://genyxo.com/c/key" };
+      if (action === "create") qa.shared = id;
+      if (action === "delete") qa.shared = null;
+      return qa.shared === id
+        ? {
+            shared: true,
+            url: "https://genyxo.com/share/abc",
+            sharedAt: "2026-12-01",
+            upToDate: true,
+          }
+        : { shared: false };
+    },
+    "library-create": (input) => {
+      const known = qa.kept.find((item) => item.name === input.name);
+      const item = {
+        id: known?.id ?? 50 + qa.kept.length,
+        createdAt: new Date().toISOString(),
+        ...input,
+      };
+      qa.kept = [item, ...qa.kept.filter((row) => row !== known)];
+      return item;
+    },
+    "artifacts-get": ({ id }) => {
+      const file = qa.artifacts.find((item) => item.id === id);
+      if (!file) throw { code: "missing" };
+      return { ...file };
+    },
+    "artifacts-save": (input) => {
+      if (qa.refuseSave) throw { code: "offline" };
+      let file = qa.artifacts.find((item) => item.id === input.id);
+      if (!file) {
+        file = {
+          id: `00000000-0000-4000-8000-${String(qa.artifacts.length + 1).padStart(12, "0")}`,
+          kind: input.kind,
+          revision: 0,
+          conversationId: null,
+          history: [],
+        };
+        qa.artifacts.push(file);
+        qa.kept.unshift({
+          id: 900 + qa.artifacts.length,
+          type: "document",
+          artifactId: file.id,
+          url: `https://genyxo.com/api/chat/artifacts/${file.kind}/${file.id}`,
+          createdAt: new Date().toISOString(),
+        });
+      } else if (file.revision !== input.revision) throw { code: "conflict" };
+      file.title = input.title || "Untitled";
+      file.content = input.content;
+      file.revision += 1;
+      file.history.unshift({
+        revision: file.revision,
+        title: file.title,
+        content: file.content,
+        author: input.author ?? "user",
+        createdAt: new Date().toISOString(),
+      });
+      qa.kept.find((item) => item.artifactId === file.id).name =
+        `${file.title}.pdf`;
+      return { ...file };
+    },
+    "artifacts-versions": ({ id }) => {
+      const file = qa.artifacts.find((item) => item.id === id);
+      return { revision: file.revision, items: file.history };
+    },
+    "artifacts-version": ({ id, revision }) =>
+      qa.artifacts
+        .find((item) => item.id === id)
+        .history.find((item) => item.revision === revision),
+    "artifacts-export": ({ id, format }) => ({
+      name: `${qa.artifacts.find((item) => item.id === id).title}.${format}`,
+      mime: "application/octet-stream",
+      data: btoa("file"),
+    }),
+    "artifacts-image": ({ data }) => {
+      qa.picture = `data:image/png;base64,${data}`;
+      return { url: "/api/chat/media/00000000-0000-4000-8000-0000000000aa" };
+    },
+    "artifacts-delete": ({ id }) => {
+      qa.artifacts = qa.artifacts.filter((item) => item.id !== id);
+      qa.kept = qa.kept.filter((item) => item.artifactId !== id);
+      return { success: true };
+    },
+    "library-get": ({ id }) => qa.kept.find((item) => item.id === id),
+    "library-list": ({ conversationId }) => ({
+      items: conversationId
+        ? qa.kept
+        : [
+            ...qa.kept,
+            {
+              id: 1,
+              name: "Заметки",
+              type: "document",
+              content: "Текст",
+              createdAt: "2026-12-01T10:00:00Z",
+            },
+          ],
       hasMore: false,
     }),
-    "voice-transcribe": () => ({ text: "Проверь меню", language: "ru" }),
+    "voice-transcribe": async () => {
+      const first = qa.pause;
+      qa.pause = 0;
+      if (first) await new Promise((resolve) => setTimeout(resolve, first));
+      return { text: first ? "И ещё" : "Проверь меню", language: "ru" };
+    },
     "voice-speak": () => ({
-      audio: btoa("\0".repeat(24_000 * 2)),
+      audio: btoa(
+        Array.from({ length: 48_000 }, (_, index) => {
+          const time = index / 24_000;
+          const wave = Math.round(
+            Math.sin(time * 900) * Math.abs(Math.sin(time * 9)) * 9_000,
+          );
+          return String.fromCharCode(wave & 255, (wave >> 8) & 255);
+        }).join(""),
+      ),
       mimeType: "audio/L16;codec=pcm;rate=24000",
+    }),
+    "conversations-compact": () => ({
+      used: 6_200,
+      limit: 100_000,
+      parts: { messages: 4_100, files: 0, project: 0, summary: 2_100 },
+      compacted: true,
+    }),
+    "remote-open": ({ id }) => {
+      if (qa.old) throw { code: "outdated" };
+      return {
+        url: `https://genyxo.com/remote/${id}#abcdefghijklmnopqrstuvwxyz012345`,
+        codeUntil: Date.now() + 180_000,
+        until: Date.now() + 43_200_000,
+      };
+    },
+    "remote-sync": () => ({
+      until: Date.now() + 43_200_000,
+      paired: qa.paired,
+      commands: qa.phone.splice(0),
     }),
     "models-list": () => ({ auto: "auto", items: [] }),
   };
@@ -284,18 +716,103 @@ function bridge(plugins) {
     ...extra,
   });
   qa.folders = [folder("site"), folder("api")];
+  const chat = (id, title, days, extra = {}) => ({
+    id,
+    title,
+    lastActivityAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+    ...extra,
+  });
+  qa.chats = [
+    chat(9, "Идеи для сайта", 0),
+    chat(8, "План запуска", 1, { unread: true }),
+    chat(7, "Отчёт за месяц", 12),
+    chat(6, "Старый черновик", 90, { archivedAt: "2026-09-01" }),
+  ];
+  qa.kept = [];
+  qa.states = { 9: { plugins: ["notion", "github", "linear"] } };
+  qa.paired = false;
+  qa.phone = [];
+  qa.guide = { content: "Use pnpm", digest: "1" };
+  qa.pull = null;
+  const minutes = (count) => Date.now() - count * 60_000;
+  const job = (id, title, extra = {}) => ({
+    id,
+    project: "site",
+    title,
+    command: `npm run ${title}`,
+    startedAt: minutes(3),
+    finishedAt: minutes(2),
+    exitCode: 0,
+    stopped: false,
+    ...extra,
+  });
+  qa.tasks = [];
+  qa.made = [];
+  qa.fillTasks = () => {
+    qa.tasks = [
+      job(13, "Запуск сайта", { finishedAt: null, exitCode: null }),
+      job(12, "Проверка типов", { exitCode: 2 }),
+      ...Array.from({ length: 11 }, (_, at) => job(11 - at, `Сборка ${at}`)),
+    ];
+  };
+  qa.shared = null;
+  qa.messages = {
+    9: [
+      {
+        id: 1,
+        sender: "user",
+        content: "С чего начать сайт?",
+        createdAt: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: 2,
+        sender: "bot",
+        content: "## Первые шаги\n\nОпределите цель сайта и соберите примеры.",
+        createdAt: "2026-12-01T10:01:00Z",
+        sources: ["https://www.example.com/guide"],
+        activity: ["Loading conversation context", "Searching the web"],
+      },
+      {
+        id: 3,
+        sender: "user",
+        content: "А дальше?",
+        files: [
+          {
+            name: "бриф.pdf",
+            mime_type: "application/pdf",
+            mimeType: "application/pdf",
+          },
+        ],
+        createdAt: "2026-12-01T10:02:00Z",
+      },
+      {
+        id: 4,
+        sender: "bot",
+        content: "Сделайте прототип и покажите его пяти людям.",
+        createdAt: "2026-12-01T10:03:00Z",
+      },
+    ],
+  };
   qa.code = [];
   qa.heard = {};
   qa.branch = "main";
   qa.branches = ["main", "feature/menu"];
-  qa.emit = (value) => {
-    const turn = qa.turns.at(-1);
+  qa.emit = (value, at = -1) => {
+    const turn = qa.turns.at(at);
     callbacks.get(qa.heard["desktop:workspace-chat"])({
       event: "desktop:workspace-chat",
       id: 1,
       payload: { clientRequestId: turn.clientRequestId, event: value },
     });
   };
+  qa.tell = (event, payload) =>
+    callbacks.get(qa.heard[event])({ event, id: 1, payload });
+  qa.petAway = () =>
+    callbacks.get(qa.heard["desktop:pet-away"])({
+      event: "desktop:pet-away",
+      id: 1,
+      payload: null,
+    });
   const known = (id) => qa.folders.find((item) => item.id === id);
   const code = {
     desktop_code_trust: ({ project }) => (known(project).trusted = true),
@@ -311,6 +828,25 @@ function bridge(plugins) {
     }),
     desktop_code_list: () => [{ name: "src", path: "src", directory: true }],
     desktop_code_files: () => ["src/app.ts", "src/menu/Menu.tsx", "README.md"],
+    desktop_code_worktrees: () =>
+      [
+        ["site-menu", 48_000_000, 0],
+        ["site-cart", 51_000_000, 3],
+      ].map(([name, bytes, edits]) => ({
+        name,
+        path: `C:\\copies\\${name}`,
+        source: "site",
+        branch: name.replace("site-", "feature/"),
+        bytes,
+        changed: 0,
+        edits,
+      })),
+    desktop_code_move: ({ order }) =>
+      void qa.folders.sort(
+        (left, right) => order.indexOf(left.id) - order.indexOf(right.id),
+      ),
+    desktop_code_forget: ({ project }) =>
+      void (qa.folders = qa.folders.filter((item) => item.id !== project)),
     desktop_code_branches: () =>
       qa.branches.map((name) => ({
         name,
@@ -326,7 +862,18 @@ function bridge(plugins) {
       qa.folders.unshift(copy);
       return copy;
     },
-    desktop_code_hosts: () => ["build-server"],
+    desktop_code_hosts: () => ({
+      file: null,
+      hosts: [
+        { name: "build-server", address: "deploy@10.0.0.4:2222" },
+        { name: "staging", address: null },
+      ],
+    }),
+    desktop_code_ssh_config: ({ usual }) => ({
+      file: usual ? null : "D:\\keys\\config",
+      hosts: usual ? [] : [{ name: "other", address: null }],
+    }),
+    desktop_code_site: () => "https://github.com/qa/site",
     desktop_code_folders: ({ host, path }) => {
       if (host === "new-server") throw "host-key";
       return {
@@ -339,6 +886,54 @@ function bridge(plugins) {
       qa.folders.unshift(remote);
       return remote;
     },
+    desktop_code_read: ({ path }) => {
+      if (path !== "AGENTS.md") throw "missing";
+      return qa.guide;
+    },
+    desktop_code_write: ({ content }) => {
+      qa.guide = { content, digest: `${Number(qa.guide.digest) + 1}` };
+      return qa.guide.digest;
+    },
+    desktop_code_documents: () =>
+      qa.made.map((path) => ({ path, size: 10, changed: Date.now() })),
+    desktop_code_document: ({ path }) => {
+      if (path === "big.pdf") throw "large";
+      return btoa("%PDF-1.7");
+    },
+    desktop_code_tasks: () => qa.tasks,
+    desktop_code_task_output: ({ task }) => `ready on port 300${task}\n`,
+    desktop_code_task_stop: ({ task }) => {
+      const found = qa.tasks.find((item) => item.id === task);
+      Object.assign(found, { finishedAt: Date.now(), stopped: true });
+    },
+    desktop_code_tasks_clear: () => {
+      qa.tasks = qa.tasks.filter((item) => item.finishedAt === null);
+    },
+    desktop_code_review: () => ({
+      git: true,
+      branch: qa.branch,
+      base: "main",
+      site: "https://github.com/qa/site",
+      added: 128,
+      removed: 14,
+      files: [
+        { path: "src/app.ts", status: "M", added: 120, removed: 14 },
+        { path: "src/menu/Menu.tsx", status: "A", added: 8, removed: 0 },
+      ],
+      commits: [],
+    }),
+    desktop_code_pull: () => qa.pull,
+    desktop_code_pull_create: ({ request }) => {
+      qa.branch = request.branch;
+      qa.pull = {
+        number: 7,
+        title: request.title,
+        url: "https://github.com/qa/site/pull/7",
+        state: "OPEN",
+        isDraft: request.way === "draft",
+      };
+      return { url: qa.pull.url, created: true };
+    },
     desktop_code_run: () => ({
       exitCode: 0,
       output: "ok",
@@ -348,8 +943,11 @@ function bridge(plugins) {
   };
   window.__TAURI_INTERNALS__ = {
     metadata: {
-      currentWindow: { label: "main" },
-      currentWebview: { label: "main", windowLabel: "main" },
+      currentWindow: { label: window.qaLabel ?? "main" },
+      currentWebview: {
+        label: window.qaLabel ?? "main",
+        windowLabel: window.qaLabel ?? "main",
+      },
     },
     transformCallback(callback) {
       callbacks.set(next, callback);
@@ -371,14 +969,16 @@ function bridge(plugins) {
           throw { code: "missing" };
         const run = work[input.operation];
         return run
-          ? structuredClone(run(input.input) ?? {})
+          ? structuredClone((await run(input.input)) ?? {})
           : { items: [], hasMore: false };
       }
       if (name.startsWith("desktop_update_")) return { state: "current" };
       if (name === "desktop_code_terminal_busy") return false;
-      if (name === "desktop_code_projects")
-        return structuredClone(qa.folders);
-      if (name === "desktop_code_open") return structuredClone(qa.folders[0]);
+      if (name === "desktop_code_projects") return structuredClone(qa.folders);
+      if (name === "desktop_code_open")
+        return structuredClone(
+          qa.folders.find((item) => item.id === qa.choice) ?? qa.folders[0],
+        );
       if (name in code) {
         qa.code.push([name.slice(13), input]);
         return structuredClone(await code[name](input));
@@ -387,7 +987,79 @@ function bridge(plugins) {
         qa.heard[input.event] = input.handler;
         return next++;
       }
-      if (name === "desktop_code_reveal") return void qa.revealed.push(input.project);
+      if (name === "desktop_code_reveal")
+        return void qa.revealed.push(input.project);
+      if (name === "desktop_screen_sources")
+        return [
+          {
+            id: "screen:1",
+            kind: "screen",
+            title: "1",
+            width: 320,
+            height: 200,
+          },
+          {
+            id: "window:7",
+            kind: "window",
+            title: "Отчёт.docx",
+            width: 300,
+            height: 240,
+          },
+        ];
+      if (name === "desktop_screen_picture") {
+        qa.shots = [...(qa.shots ?? []), input];
+        const [w, h] = input.preview ? [160, 100] : [800, 500];
+        const bytes = new Uint8Array(8 + w * h * 4);
+        new DataView(bytes.buffer).setUint32(0, w, true);
+        new DataView(bytes.buffer).setUint32(4, h, true);
+        for (let at = 0; at < w * h; at += 1)
+          bytes.set([at % w, 120, Math.floor(at / w), 255], 8 + at * 4);
+        return bytes.buffer;
+      }
+      if (name === "desktop_font") {
+        qa.fonts = [...(qa.fonts ?? []), input.id];
+        throw { code: "offline" };
+      }
+      if (name.startsWith("desktop_pet_") || name === "desktop_notify") {
+        qa.pet = [...(qa.pet ?? []), [name.slice(8), input]];
+        return null;
+      }
+      if (name === "desktop_account_profile")
+        return {
+          state: "ready",
+          data: { version: 1, name: "QA Tester", email: qa.email },
+        };
+      if (name === "desktop_prefs") return desk();
+      if (name === "desktop_prefs_save") {
+        qa.desktop = input.prefs;
+        qa.autostart = input.autostart;
+        return desk();
+      }
+      if (name === "desktop_prefs_folder") return desk();
+      if (name === "desktop_storage")
+        return {
+          parts: [
+            { id: "cache", bytes: 212_000_000, files: 900 },
+            { id: "engine", bytes: 96_000_000, files: 120 },
+            { id: "local", bytes: 9_000_000, files: 12 },
+            { id: "fonts", bytes: 1_400_000, files: 3 },
+          ],
+          clearing: Boolean(qa.clearing),
+        };
+      if (name === "desktop_storage_clear")
+        return void (qa.clearing = input.part === "cache" && !input.undo);
+      if (name === "desktop_quick_state") return qa.mode ?? "";
+      if (name === "desktop_quick_type") {
+        qa.quick.push(["type", input.text]);
+        return qa.typed ?? "typed";
+      }
+      if (name.startsWith("desktop_quick_") && name !== "desktop_quick_take")
+        return void qa.quick.push([name.slice(14), input?.text]);
+      if (name === "desktop_window_state") return qa.frame ?? "normal";
+      if (name === "desktop_menu_window") {
+        qa.window = [...(qa.window ?? []), input.action];
+        return null;
+      }
       if (name === "desktop_version") return { version: "0.2.0" };
       return null;
     },
@@ -439,17 +1111,22 @@ export async function open(
       problems.push(message.text());
   });
   if (options.live) await page.addInitScript(() => (window.isTauri = true));
+  if (options.label)
+    await page.addInitScript(
+      (label) => (window.qaLabel = label),
+      options.label,
+    );
   await page.addInitScript(bridge, catalog());
   await page.addInitScript(
-    (theme) =>
+    ([theme, lang]) =>
       localStorage.setItem(
         "genyxo.desktop.appearance.v1",
-        JSON.stringify({ appearance: { theme }, lang: "ru" }),
+        JSON.stringify({ appearance: { theme }, lang, base: "en" }),
       ),
-    scheme,
+    [scheme, options.lang ?? "ru"],
   );
   await page.goto(origin);
-  if (options.live) return page;
+  if (options.live || options.lang) return page;
   if (viewport.width < 760)
     await page.getByRole("button", { name: /^Показать панель/ }).click();
   await page.getByRole("button", { name: "Плагины", exact: true }).click();
@@ -459,9 +1136,12 @@ export async function open(
 export const shot = async (page, name) => {
   if (!shots) return;
   await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(shots, `${page.shots ?? ""}${name}.png`) });
+  await page.screenshot({
+    path: path.join(shots, `${page.shots ?? ""}${name}.png`),
+  });
 };
-export const button = (page, name) => page.getByRole("button", { name, exact: true });
+export const button = (page, name) =>
+  page.getByRole("button", { name, exact: true });
 export const fits = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll(".gx-scroll")].every(

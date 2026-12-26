@@ -1,6 +1,219 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/profile/data/shares": {
+      "get": {
+        "operationId": "AccountDataController_shares",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/devices": {
+      "get": {
+        "operationId": "AccountDataController_devices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/devices/name": {
+      "post": {
+        "operationId": "AccountDataController_rename",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/files": {
+      "get": {
+        "operationId": "AccountDataController_files",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/ratings": {
+      "get": {
+        "operationId": "AccountDataController_ratings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      },
+      "post": {
+        "operationId": "AccountDataController_rate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/usage": {
+      "get": {
+        "operationId": "AccountDataController_usage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/export": {
+      "get": {
+        "operationId": "AccountDataController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/deletion": {
+      "get": {
+        "operationId": "AccountDataController_deletionStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      },
+      "post": {
+        "operationId": "AccountDataController_requestDeletion",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
+    "/profile/data/deletion/cancel": {
+      "post": {
+        "operationId": "AccountDataController_cancelDeletion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Account data"]
+      }
+    },
     "/analytics/events": {
       "post": {
         "operationId": "AnalyticsController_events",
@@ -496,6 +709,40 @@
           }
         ],
         "tags": ["billing"]
+      }
+    },
+    "/chat/artifacts/{kind}/{id}": {
+      "get": {
+        "operationId": "ArtifactsController_file",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["Chat files"]
       }
     },
     "/chat/canvas/edit": {
@@ -1512,6 +1759,132 @@
           }
         },
         "tags": ["Chat media"]
+      }
+    },
+    "/chat/remote/{id}/pair": {
+      "post": {
+        "operationId": "RemoteController_pair",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemotePairDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Connect this phone with a one-time code",
+        "tags": ["Desktop remote control"]
+      }
+    },
+    "/chat/remote/{id}": {
+      "get": {
+        "operationId": "RemoteController_view",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What the connected computer shows now",
+        "tags": ["Desktop remote control"]
+      },
+      "delete": {
+        "operationId": "RemoteController_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disconnect this phone",
+        "tags": ["Desktop remote control"]
+      }
+    },
+    "/chat/remote/{id}/commands": {
+      "post": {
+        "operationId": "RemoteController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteCommandDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a message or a decision to the computer",
+        "tags": ["Desktop remote control"]
       }
     },
     "/share/{token}": {
@@ -3735,6 +4108,18 @@
       }
     },
     "schemas": {
+      "RenameDeviceDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RateAnswerDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "DeleteAccountDto": {
+        "type": "object",
+        "properties": {}
+      },
       "CreateUserDto": {
         "type": "object",
         "properties": {}
@@ -3820,6 +4205,14 @@
         "properties": {}
       },
       "KnowledgeDriveDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RemotePairDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RemoteCommandDto": {
         "type": "object",
         "properties": {}
       },

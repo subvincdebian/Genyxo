@@ -1,19 +1,40 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api } from "./api";
-import { highlight } from "./highlight";
 import {
+  createContext,
+  memo,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { api } from "./api";
+import { useArtifactKinds } from "./artifact-kinds";
+import { readCard, type ArtifactCard } from "./artifact-types";
+import { CodeBlock } from "./CodeView";
+import { languageId } from "./code-info";
+import { DataTable } from "./DataTable";
+import { Diagram } from "./Diagram";
+import { Formula, InlineFormula } from "./Formula";
+import {
+  parseInline,
   parseMarkdown,
+  plainText,
   safeLink,
+  settle,
   splitBlocks,
   type Block,
+  type Callout,
   type Inline,
 } from "./markdown-parser";
 import { usePreferences } from "./preferences-context";
-import { CopyButton, Icon, type IconName } from "./ui";
+import { signal } from "./signals";
+import { readCsv } from "./table-data";
+import { Icon, type IconName } from "./ui";
 import { isRow, rows, text } from "./values";
 
 const images = new Map<string, Promise<string>>();
-function loadImage(url: string) {
+export function loadImage(url: string) {
   let image = images.get(url);
   if (!image) {
     image = api.image(url);
@@ -57,9 +78,74 @@ export function openExternal(url: string) {
   if (safe) void api.openLink(safe).catch(() => {});
 }
 
-function Link({ href, children }: { href: string; children: ReactNode }) {
+type Notes = ReadonlyMap<string, Readonly<{ number: number; text: string }>>;
+const NotesContext = createContext<Notes>(new Map());
+
+const jump = (event: MouseEvent<HTMLElement>, selector: string) => {
+  const target = event.currentTarget
+    .closest(".gx-prose.is-root")
+    ?.querySelector<HTMLElement>(selector);
+  target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  target?.focus({ preventScroll: true });
+};
+
+function NoteLink({ id }: { id: string }) {
+  const { t } = usePreferences();
+  const note = useContext(NotesContext).get(id);
+  if (!note) return null;
+  return (
+    <sup>
+      <button
+        type="button"
+        className="gx-note-link"
+        data-note-link={note.number}
+        aria-label={`${t("Footnote", "Сноска")} ${note.number}`}
+        title={note.text}
+        onClick={(event) => jump(event, `[data-note="${note.number}"]`)}
+      >
+        {note.number}
+      </button>
+    </sup>
+  );
+}
+
+function SmartLink({
+  href,
+  nodes,
+}: {
+  href: string;
+  nodes: readonly Inline[];
+}) {
+  const label = plainText(nodes);
+  if (/^\d{1,3}$/.test(label))
+    return (
+      <Link href={href} className="gx-cite">
+        {hostOf(href)}
+      </Link>
+    );
+  return (
+    <Link href={href}>
+      {label === href ? (
+        href.replace(/^https:\/\/(?:www\.)?|\/$/g, "")
+      ) : (
+        <Inlines nodes={nodes} />
+      )}
+    </Link>
+  );
+}
+
+function Link({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <a
+      className={className}
       href={href}
       title={href}
       onClick={(event) => {
@@ -80,78 +166,92 @@ function Inlines({ nodes }: { nodes: readonly Inline[] }): ReactNode {
         return node.text;
       case "code":
         return <code key={index}>{node.text}</code>;
-      case "strong":
-        return (
-          <strong key={index}>
-            <Inlines nodes={node.children} />
-          </strong>
+      case "math":
+        return node.display ? (
+          <Formula key={index} tex={node.tex} />
+        ) : (
+          <InlineFormula key={index} tex={node.tex} />
         );
-      case "em":
-        return (
-          <em key={index}>
-            <Inlines nodes={node.children} />
-          </em>
-        );
-      case "strike":
-        return (
-          <s key={index}>
-            <Inlines nodes={node.children} />
-          </s>
-        );
+      case "note":
+        return <NoteLink key={index} id={node.id} />;
       case "link":
-        return (
-          <Link key={index} href={node.href}>
-            <Inlines nodes={node.children} />
-          </Link>
-        );
+        return <SmartLink key={index} href={node.href} nodes={node.children} />;
       case "image":
         return <RemoteImage key={index} url={node.href} alt={node.alt} />;
       case "break":
         return <br key={index} />;
+      default: {
+        const Tag = node.kind === "strike" ? "s" : node.kind;
+        return (
+          <Tag key={index}>
+            <Inlines nodes={node.children} />
+          </Tag>
+        );
+      }
     }
   });
 }
 
-export const CodeText = memo(function CodeText({
-  source,
-  language,
-}: {
-  source: string;
-  language: string;
-}) {
-  const tokens = useMemo(() => highlight(source, language), [source, language]);
-  return tokens.map((token, index) =>
-    token.kind === "plain" ? (
-      token.text
-    ) : (
-      <span key={index} className={`gx-${token.kind}`}>
-        {token.text}
-      </span>
-    ),
-  );
-});
+const toneIcons: Readonly<Record<Callout, IconName>> = {
+  note: "info",
+  tip: "bulb",
+  important: "star",
+  warning: "warning",
+  caution: "danger",
+};
 
-export function CodeBlock({
-  source,
-  language,
+function CalloutBlock({
+  tone,
+  title,
+  children,
 }: {
-  source: string;
-  language: string;
+  tone: Callout;
+  title: readonly Inline[];
+  children: ReactNode;
 }) {
+  const { t } = usePreferences();
+  const names: Readonly<Record<Callout, string>> = {
+    note: t("Note", "Заметка"),
+    tip: t("Tip", "Совет"),
+    important: t("Important", "Важно"),
+    warning: t("Warning", "Внимание"),
+    caution: t("Caution", "Опасно"),
+  };
   return (
-    <figure className="gx-code">
-      <figcaption>
-        <span>{language}</span>
-        <CopyButton value={() => source} />
-      </figcaption>
-      <pre tabIndex={0}>
-        <code>
-          <CodeText source={source} language={language} />
-        </code>
-      </pre>
-    </figure>
+    <aside className="gx-callout" data-tone={tone}>
+      <p className="gx-callout-title">
+        <Icon name={toneIcons[tone]} />
+        <span>{title.length ? <Inlines nodes={title} /> : names[tone]}</span>
+      </p>
+      {children}
+    </aside>
   );
 }
+
+function Csv({ source, language }: { source: string; language: string }) {
+  const rows = useMemo(
+    () => readCsv(source, language === "tsv" ? "\t" : undefined),
+    [language, source],
+  );
+  const cells = useMemo(
+    () =>
+      rows?.map((row) =>
+        row.map((cell): readonly Inline[] => [{ kind: "text", text: cell }]),
+      ),
+    [rows],
+  );
+  return cells ? (
+    <DataTable
+      head={cells[0]}
+      rows={cells.slice(1)}
+      render={(cell) => plainText(cell)}
+    />
+  ) : (
+    <CodeBlock source={source} language="text" />
+  );
+}
+
+const renderCell = (cell: readonly Inline[]) => <Inlines nodes={cell} />;
 
 function parse(source: string): unknown {
   try {
@@ -196,6 +296,32 @@ function Sources({
   );
 }
 
+function ArtifactLink({ card }: { card: ArtifactCard }) {
+  const { t } = usePreferences();
+  const kinds = useArtifactKinds();
+  const { icon, tint, name } = kinds[card.kind];
+  return (
+    <button
+      type="button"
+      className="gx-file-card"
+      onClick={() => signal("artifact-open", JSON.stringify(card))}
+    >
+      <span className="gx-file-badge" data-tint={tint}>
+        <Icon name={icon} />
+      </span>
+      <span className="gx-file-name">
+        <strong>{card.title || t("Untitled", "Без названия")}</strong>
+        <small>
+          {card.whole
+            ? name
+            : t(`${name}, not finished`, `${name}, не дописан`)}
+        </small>
+      </span>
+      <span className="gx-file-open">{t("Open", "Открыть")}</span>
+    </button>
+  );
+}
+
 function Card({ kind, source }: { kind: string; source: string }) {
   const { t } = usePreferences();
   const value = parse(source);
@@ -219,6 +345,10 @@ function Card({ kind, source }: { kind: string; source: string }) {
         )}
       </>
     );
+  if (kind === "genyxo-file") {
+    const card = readCard(value);
+    return card ? <ArtifactLink card={card} /> : null;
+  }
   const known: Readonly<Record<string, readonly [IconName, string]>> = {
     "genyxo-memory": [
       "check",
@@ -241,8 +371,11 @@ function Card({ kind, source }: { kind: string; source: string }) {
       ? ` · ${Math.round(value.temperature)}°`
       : "";
   const detail =
-    (text(value.title) || text(value.fact) || text(value.name) || text(value.path) || place) +
-    temperature;
+    (text(value.title) ||
+      text(value.fact) ||
+      text(value.name) ||
+      text(value.path) ||
+      place) + temperature;
   return (
     <div className="gx-card-line">
       <Icon name={icon} />
@@ -252,7 +385,40 @@ function Card({ kind, source }: { kind: string; source: string }) {
   );
 }
 
-function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
+function Fence({
+  block,
+  live,
+}: {
+  block: Extract<Block, { kind: "code" }>;
+  live: boolean;
+}) {
+  const writing = live && !block.closed;
+  const id = languageId(block.language);
+  if (block.language.startsWith("genyxo-"))
+    return block.closed ? (
+      <Card kind={block.language} source={block.text} />
+    ) : null;
+  if (id === "mermaid") return <Diagram source={block.text} live={writing} />;
+  if (!writing && (id === "csv" || id === "tsv"))
+    return <Csv source={block.text} language={id} />;
+  if (id === "math") return <Formula tex={block.text} live={writing} />;
+  return (
+    <CodeBlock
+      source={block.text}
+      language={block.language}
+      name={block.name}
+      live={writing}
+    />
+  );
+}
+
+function Blocks({
+  blocks,
+  live = false,
+}: {
+  blocks: readonly Block[];
+  live?: boolean;
+}): ReactNode {
   return blocks.map((block, index) => {
     switch (block.kind) {
       case "paragraph":
@@ -266,27 +432,43 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
           block.level - 1
         ];
         return (
-          <Tag key={index}>
+          <Tag key={index} data-level={block.level}>
             <Inlines nodes={block.children} />
           </Tag>
         );
       }
       case "code":
-        return block.language.startsWith("genyxo-") ? (
-          block.closed && (
-            <Card key={index} kind={block.language} source={block.text} />
-          )
-        ) : (
-          <CodeBlock
-            key={index}
-            source={block.text}
-            language={block.language}
-          />
+        return <Fence key={index} block={block} live={live} />;
+      case "math":
+        return (
+          <Formula key={index} tex={block.tex} live={live && !block.closed} />
         );
+      case "callout":
+        return (
+          <CalloutBlock key={index} tone={block.tone} title={block.title}>
+            <Blocks blocks={block.blocks} live={live} />
+          </CalloutBlock>
+        );
+      case "details":
+        return (
+          <details key={index} className="gx-spoiler" open={block.open}>
+            <summary>
+              <Icon name="right" />
+              <span>
+                <Inlines nodes={block.summary} />
+              </span>
+            </summary>
+            <div>
+              <Blocks blocks={block.blocks} live={live} />
+            </div>
+          </details>
+        );
+      case "note":
+        return null;
       case "quote":
         return (
           <blockquote key={index}>
-            <Blocks blocks={block.blocks} />
+            <Blocks blocks={block.blocks} live={live} />
           </blockquote>
         );
       case "list": {
@@ -296,7 +478,7 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
             className={item.checked === null ? undefined : "is-task"}
           >
             {item.checked !== null && (
-              <span className="gx-check" data-checked={item.checked}>
+              <span className="gx-task-mark" data-checked={item.checked}>
                 {item.checked && <Icon name="check" />}
               </span>
             )}
@@ -304,7 +486,7 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
               <Inlines nodes={item.blocks[0].children} />
             ) : (
               <div>
-                <Blocks blocks={item.blocks} />
+                <Blocks blocks={item.blocks} live={live} />
               </div>
             )}
           </li>
@@ -319,30 +501,14 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
       }
       case "table":
         return (
-          <div key={index} className="gx-table" tabIndex={0}>
-            <table>
-              <thead>
-                <tr>
-                  {block.head.map((cell, column) => (
-                    <th key={column}>
-                      <Inlines nodes={cell} />
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row, line) => (
-                  <tr key={line}>
-                    {row.map((cell, column) => (
-                      <td key={column}>
-                        <Inlines nodes={cell} />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            key={index}
+            head={block.head}
+            rows={block.rows}
+            align={block.align}
+            live={live}
+            render={renderCell}
+          />
         );
       case "rule":
         return <hr key={index} />;
@@ -350,17 +516,93 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): ReactNode {
   });
 }
 
-const Part = memo(function Part({ source }: { source: string }) {
-  return <Blocks blocks={parseMarkdown(source)} />;
+const Part = memo(function Part({
+  source,
+  live,
+}: {
+  source: string;
+  live: boolean;
+}) {
+  const blocks = useMemo(
+    () => parseMarkdown(live ? settle(source) : source),
+    [live, source],
+  );
+  return <Blocks blocks={blocks} live={live} />;
 });
 
-export const Markdown = memo(function Markdown({ source }: { source: string }) {
-  const parts = useMemo(() => splitBlocks(source), [source]);
+const noteStart = /^ {0,3}\[\^([^\]\s]+)\]:/;
+
+function numberNotes(parts: readonly string[]): Notes {
+  const texts = new Map(
+    parts.flatMap((part) => {
+      const [note] = noteStart.test(part) ? parseMarkdown(part) : [];
+      return note?.kind === "note"
+        ? [[note.id, part.replace(noteStart, "").trim()] as const]
+        : [];
+    }),
+  );
+  const notes = new Map<string, { number: number; text: string }>();
+  if (!texts.size) return notes;
+  for (const part of parts)
+    if (!noteStart.test(part))
+      for (const [, id] of part.matchAll(/\[\^([^\]\s]+)\]/g)) {
+        const text = texts.get(id);
+        if (text !== undefined && !notes.has(id))
+          notes.set(id, { number: notes.size + 1, text });
+      }
+  return notes;
+}
+
+function NoteList({ notes }: { notes: Notes }) {
+  const { t } = usePreferences();
   return (
-    <div className="gx-prose">
-      {parts.map((part, index) => (
-        <Part key={index} source={part} />
+    <ol className="gx-notes" aria-label={t("Footnotes", "Сноски")}>
+      {[...notes.values()].map(({ number, text: note }) => (
+        <li key={number} data-note={number} tabIndex={-1}>
+          <Inlines nodes={parseInline(note)} />
+          <button
+            type="button"
+            className="gx-note-back"
+            aria-label={t("Back to the text", "Вернуться к тексту")}
+            onClick={(event) => jump(event, `[data-note-link="${number}"]`)}
+          >
+            <Icon name="undo" />
+          </button>
+        </li>
       ))}
-    </div>
+    </ol>
+  );
+}
+
+export const Markdown = memo(function Markdown({
+  source,
+  live = false,
+}: {
+  source: string;
+  live?: boolean;
+}) {
+  const parts = useMemo(() => splitBlocks(source), [source]);
+  const next = numberNotes(parts);
+  const signature = JSON.stringify([...next]);
+  const notes = useMemo<Notes>(
+    () =>
+      new Map(
+        JSON.parse(signature) as [string, { number: number; text: string }][],
+      ),
+    [signature],
+  );
+  return (
+    <NotesContext value={notes}>
+      <div className="gx-prose is-root">
+        {parts.map((part, index) => (
+          <Part
+            key={index}
+            source={part}
+            live={live && index === parts.length - 1}
+          />
+        ))}
+        {notes.size > 0 && <NoteList notes={notes} />}
+      </div>
+    </NotesContext>
   );
 });

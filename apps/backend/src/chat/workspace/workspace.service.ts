@@ -1,4 +1,11 @@
 import {
+  checkedSets,
+  checkedSites,
+  checkedTools,
+  readSites,
+  readTools,
+} from "./account-choices";
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -13,11 +20,22 @@ import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { createCipheriv, createHash, randomBytes, randomUUID } from "crypto";
 import { isIP } from "net";
-import { In, IsNull, LessThan, Like, Repository } from "typeorm";
+import { Brackets, In, IsNull, LessThan, Like, Repository } from "typeorm";
 import OpenAI from "openai";
 import { Conversation } from "../conversation.entity";
 import { ChatProject } from "../project.entity";
+import { artifactIdOf } from "../artifacts/artifact-kinds";
+import { ArtifactsService } from "../artifacts/artifacts.service";
 import { ChatLibraryItem } from "../library-item.entity";
+import {
+  DESKTOP_FILE,
+  documentExtensions,
+  documentMime,
+  isLibraryDocument,
+  looksLikeDocument,
+  MAX_DOCUMENT_BYTES,
+  MEDIA_URL_PREFIX,
+} from "../library-files";
 import { Message } from "../message.entity";
 import { GeneratedMedia } from "../media/generated-media.entity";
 import { WorkspaceKind, WorkspaceRecord } from "./workspace-record.entity";
@@ -102,7 +120,7 @@ const SIDEBAR_SECTIONS: readonly unknown[] = [
 ];
 const LIBRARY_TYPES = ["document", "image", "video", "audio", "place"];
 /** Generated media is served here; the random id is the capability. */
-const MEDIA_URL = "/api/chat/media/";
+const MEDIA_URL = MEDIA_URL_PREFIX;
 
 /** Match only the owner/kind/key index shared by the MySQL and PostgreSQL schemas. */
 function isWorkspaceRequestKeyDuplicate(error: unknown): boolean {
@@ -153,6 +171,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @InjectRepository(GeneratedMedia)
     private readonly media?: Repository<GeneratedMedia>,
+    @Optional() private readonly artifacts?: ArtifactsService,
   ) {
     this.openRouter = new OpenAI({
       baseURL: "https://openrouter.ai/api/v1",
@@ -492,8 +511,13 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         .createQueryBuilder()
         .delete()
         .where(
-          "userId = :userId AND ((kind = 'preset-selection' AND recordKey = :presetKey) OR (kind IN ('task', 'share') AND JSON_EXTRACT(data, '$.conversationId') = :id))",
-          { userId, presetKey: `conversation-${id}`, id },
+          "userId = :userId AND ((kind = 'preset-selection' AND recordKey = :presetKey) OR (kind = 'chat-state' AND recordKey = :stateKey) OR (kind IN ('task', 'share') AND JSON_EXTRACT(data, '$.conversationId') = :id))",
+          {
+            userId,
+            presetKey: `conversation-${id}`,
+            stateKey: String(id),
+            id,
+          },
         )
         .execute();
       await manager.getRepository(Conversation).delete({ id, userId });
@@ -967,7 +991,12 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       memory: true,
       customInstructions: "",
       sidebar: { order: [], hidden: [] },
+      sections: [],
+      instructionSets: [],
+      defaultModel: null,
       ...(row?.data || {}),
+      tools: readTools(row?.data.tools),
+      sites: readSites(row?.data.sites),
       responseLanguage:
         row?.data.responseLanguage === "ru"
           ? "auto"
@@ -988,6 +1017,17 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     };
     return { order: sections(layout?.order), hidden: sections(layout?.hidden) };
   }
+  private chatSections(value: unknown) {
+    if (!Array.isArray(value) || value.length > 30)
+      throw new BadRequestException("Invalid sections");
+    const sections = value.map((item: Input) => ({
+      id: this.text(item?.id, "section id", 40),
+      name: this.text(item?.name, "section name", 60),
+    }));
+    if (new Set(sections.map(({ id }) => id)).size !== sections.length)
+      throw new BadRequestException("Invalid sections");
+    return sections;
+  }
   async savePreferences(userId: number, input: Input) {
     const data = await this.getPreferences(userId);
     for (const [key, options] of Object.entries({
@@ -1002,6 +1042,8 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       }
     if (input.sidebar !== undefined)
       data.sidebar = this.sidebarLayout(input.sidebar);
+    if (input.sections !== undefined)
+      data.sections = this.chatSections(input.sections);
     if (input.showProjects !== undefined)
       data.showProjects = this.boolean(input.showProjects, "showProjects");
     if (input.memory !== undefined)
@@ -1016,6 +1058,16 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         );
       data.customInstructions = input.customInstructions.trim();
     }
+    if (input.instructionSets !== undefined)
+      data.instructionSets = checkedSets(input.instructionSets);
+    if (input.tools !== undefined)
+      data.tools = checkedTools(input.tools, data.tools);
+    if (input.sites !== undefined) data.sites = checkedSites(input.sites);
+    if (input.defaultModel !== undefined)
+      data.defaultModel =
+        input.defaultModel === null
+          ? null
+          : this.text(input.defaultModel, "default model", 120);
     if (input.responseLanguage !== undefined) {
       if (
         !["auto", "en", "uk", "es", "de", "fr"].includes(input.responseLanguage)
@@ -1062,6 +1114,25 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       qb.andWhere("l.type = :filterType", { filterType: query.type });
     if (["favorites", "favourites", "favorite"].includes(query.tab))
       qb.andWhere("l.isFavorite = :favorite", { favorite: true });
+    qb.andWhere(
+      new Brackets((shown) => {
+        shown
+          .where("l.type != :documentType", { documentType: "document" })
+          .orWhere("l.url IS NULL")
+          .orWhere("l.url NOT LIKE :generated", {
+            generated: `${MEDIA_URL}%`,
+          });
+        documentExtensions.forEach((extension, index) =>
+          shown.orWhere(`LOWER(l.name) LIKE :extension${index}`, {
+            [`extension${index}`]: `%.${extension}`,
+          }),
+        );
+      }),
+    );
+    if (query.conversationId)
+      qb.andWhere("l.conversationId = :conversationId", {
+        conversationId: this.id(query.conversationId, "conversationId"),
+      });
     if (query.folderId) {
       await this.record(userId, "folder", this.id(query.folderId));
       qb.andWhere("l.folderId = :folderId", {
@@ -1110,7 +1181,92 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     if (!row) throw new NotFoundException("Library item not found");
     return this.serializeLibrary(row);
   }
+  private hiddenFileKey(conversationId: number, name: string) {
+    const digest = createHash("sha256").update(name).digest("hex").slice(0, 32);
+    return `file-${conversationId}-${digest}`;
+  }
+  async keepChatFile(userId: number, input: Input) {
+    const { id: conversationId } = await this.conversation(
+      userId,
+      input.conversationId,
+    );
+    const name = this.text(input.name, "name", 255);
+    if (input.type !== "document" || !isLibraryDocument(name))
+      throw new BadRequestException("Unsupported document format");
+    let bytes: Buffer | null = null;
+    let content: string | null = null;
+    if (input.data !== undefined) {
+      if (
+        typeof input.data !== "string" ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(input.data)
+      )
+        throw new BadRequestException("Invalid document");
+      bytes = Buffer.from(input.data, "base64");
+      if (bytes.length > MAX_DOCUMENT_BYTES || !looksLikeDocument(name, bytes))
+        throw new BadRequestException("Invalid document");
+    } else content = this.text(input.content, "content", 100000);
+    const removed = await this.records.findOne({
+      where: {
+        userId,
+        kind: "library-hidden",
+        recordKey: this.hiddenFileKey(conversationId, name),
+      },
+    });
+    if (removed) throw new ConflictException("The file was removed");
+    const known = await this.library.findOne({
+      where: { userId, conversationId, name, type: "document" },
+    });
+    const previous = known?.url ?? null;
+    let url: string | null = null;
+    if (bytes) {
+      if (!this.media) throw new ServiceUnavailableException();
+      const stored = await this.media.save(
+        this.media.create({
+          id: randomUUID(),
+          userId,
+          conversationId,
+          kind: "file",
+          prompt: name.slice(0, 200),
+          provider: DESKTOP_FILE,
+          status: "ready",
+          mimeType: documentMime(name),
+          fileName: name.slice(0, 200),
+          data: bytes,
+          jobId: null,
+          error: null,
+        }),
+      );
+      url = `${MEDIA_URL}${stored.id}`;
+    }
+    const saved = await this.library.save(
+      Object.assign(
+        known ??
+          this.library.create({
+            userId,
+            conversationId,
+            name,
+            type: "document",
+            isFavorite: false,
+            folderId: null,
+            sourceMessageId: null,
+          }),
+        { url, content, createdAt: new Date() },
+      ),
+    );
+    await this.dropDesktopFile(userId, previous);
+    return this.serializeLibrary(saved);
+  }
+  private async dropDesktopFile(userId: number, url: string | null) {
+    if (url?.startsWith(MEDIA_URL))
+      await this.media?.delete({
+        id: url.slice(MEDIA_URL.length),
+        userId,
+        provider: DESKTOP_FILE,
+      });
+  }
   async saveLibrary(userId: number, input: Input, id?: number) {
+    if (!id && input.conversationId !== undefined)
+      return this.keepChatFile(userId, input);
     const row = id
       ? await this.library.findOne({ where: { userId, id: this.id(id) } })
       : this.library.create({
@@ -1122,6 +1278,16 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           sourceMessageId: null,
         });
     if (!row) throw new NotFoundException("Library item not found");
+    const artifactId = artifactIdOf(row.url);
+    if (artifactId && input.name !== undefined) {
+      await this.artifacts?.rename(
+        userId,
+        artifactId,
+        this.text(input.name, "name", 255),
+      );
+      const { name: _name, ...rest } = input;
+      return this.saveLibrary(userId, rest, row.id);
+    }
     const patch: Partial<ChatLibraryItem> = {};
     if (!id || input.name !== undefined)
       patch.name = this.text(input.name, "name", 255);
@@ -1200,6 +1366,9 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
   }
   async deleteLibrary(userId: number, id: number) {
     const item = await this.getLibraryItem(userId, id);
+    const artifactId = artifactIdOf(item.url);
+    if (artifactId && this.artifacts)
+      return this.artifacts.remove(userId, artifactId);
     const mediaId = item.url?.startsWith(MEDIA_URL)
       ? item.url.slice(MEDIA_URL.length)
       : null;
@@ -1226,7 +1395,18 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           }),
         );
     }
+    if (item.type === "document" && item.conversationId)
+      await this.records.upsert(
+        {
+          userId,
+          kind: "library-hidden",
+          recordKey: this.hiddenFileKey(item.conversationId, item.name),
+          data: {},
+        },
+        ["userId", "kind", "recordKey"],
+      );
     await this.library.delete({ userId, id });
+    await this.dropDesktopFile(userId, item.url ?? null);
     return { success: true };
   }
   async hiddenLibrarySources(userId: number): Promise<number[]> {
@@ -1242,26 +1422,69 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     if (!this.media) return;
     const ready = await this.media.find({
       where: { userId, status: "ready" },
-      select: ["id", "kind", "prompt", "conversationId", "createdAt"],
+      select: [
+        "id",
+        "kind",
+        "prompt",
+        "provider",
+        "conversationId",
+        "createdAt",
+      ],
       order: { createdAt: "DESC" },
       take: 200,
     });
     if (!ready.length) return;
+    const items = await this.library.find({
+      where: { userId },
+      select: ["id", "url", "name", "type", "conversationId"],
+    });
     const known = new Set(
-      (await this.library.find({ where: { userId }, select: ["url"] }))
+      items
         .map((row) => row.url)
         .filter((url): url is string => !!url?.startsWith(MEDIA_URL)),
     );
+    const removed = new Set<string>();
     for (const row of await this.records.find({
       where: { userId, kind: "library-hidden" },
-    }))
+    })) {
+      removed.add(row.recordKey);
       if (row.data.mediaId)
         known.add(`${MEDIA_URL}${String(row.data.mediaId)}`);
+    }
+    const versions = new Set<string>();
+    const latest = ready.filter((media) => {
+      if (media.kind !== "file") return true;
+      const name = media.prompt.replace(/\s+/g, " ").trim().slice(0, 120);
+      if (media.provider === DESKTOP_FILE || !isLibraryDocument(name))
+        return false;
+      if (!media.conversationId) return true;
+      const key = this.hiddenFileKey(media.conversationId, name);
+      if (removed.has(key) || versions.has(key)) return false;
+      versions.add(key);
+      return true;
+    });
     const toCreate: ChatLibraryItem[] = [];
-    for (const media of ready.reverse()) {
+    for (const media of latest.reverse()) {
       const url = `${MEDIA_URL}${media.id}`;
       if (known.has(url)) continue;
       const prompt = media.prompt.replace(/\s+/g, " ").trim();
+      const older =
+        media.kind === "file" && media.conversationId
+          ? items.find(
+              (row) =>
+                row.type === "document" &&
+                row.conversationId === media.conversationId &&
+                row.name === prompt.slice(0, 120),
+            )
+          : undefined;
+      if (older) {
+        await this.library.update(
+          { id: older.id, userId },
+          { url, content: null, createdAt: media.createdAt },
+        );
+        known.add(url);
+        continue;
+      }
       const type =
         media.kind === "image"
           ? "image"

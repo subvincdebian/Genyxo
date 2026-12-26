@@ -5,4 +5,6 @@ export const postgresMigrations = [
   path.join(__dirname, "postgres/*{.ts,.js}"),
   path.join(__dirname, "migrations/*-AddMissingAuditIndexes{.ts,.js}"),
   path.join(__dirname, "migrations/*-EnterpriseMultitenancyAndRls{.ts,.js}"),
+  path.join(__dirname, "migrations/*-BuyerTaxFields{.ts,.js}"),
+  path.join(__dirname, "migrations/*-ChatArtifacts{.ts,.js}"),
 ];

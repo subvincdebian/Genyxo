@@ -1,0 +1,94 @@
+import {
+  count,
+  isRow,
+  maybe,
+  rows,
+  strings,
+  text,
+  type Row,
+} from "./values.ts";
+
+export const awakeModes = ["off", "working", "always"] as const;
+export type Awake = (typeof awakeModes)[number];
+export const cacheLimits = [0, 256, 512, 1_024, 2_048] as const;
+export type DesktopPrefs = Readonly<{
+  tray: boolean;
+  closeToTray: boolean;
+  startHidden: boolean;
+  awake: Awake;
+  quick: boolean;
+  quickKey: string;
+  dictate: boolean;
+  dictateKey: string;
+  downloads: string | null;
+  askWhere: boolean;
+  cacheLimit: number;
+  words: readonly string[];
+}>;
+export type DesktopState = Readonly<{
+  prefs: DesktopPrefs;
+  autostart: boolean;
+  folder: string | null;
+  refused: readonly string[];
+}>;
+export const desktopDefaults: DesktopPrefs = {
+  tray: false,
+  closeToTray: false,
+  startHidden: false,
+  awake: "off",
+  quick: false,
+  quickKey: "Ctrl+Alt+Space",
+  dictate: false,
+  dictateKey: "Ctrl+Alt+KeyD",
+  downloads: null,
+  askWhere: false,
+  cacheLimit: 0,
+  words: [],
+};
+
+export function readDesktop(value: unknown): DesktopState {
+  const row = isRow(value) ? value : {};
+  return {
+    prefs: {
+      tray: row.tray === true,
+      closeToTray: row.closeToTray === true,
+      startHidden: row.startHidden === true,
+      awake: awakeModes.find((mode) => mode === row.awake) ?? "off",
+      quick: row.quick === true,
+      quickKey: text(row.quickKey, desktopDefaults.quickKey),
+      dictate: row.dictate === true,
+      dictateKey: text(row.dictateKey, desktopDefaults.dictateKey),
+      downloads: maybe(row.downloads),
+      askWhere: row.askWhere === true,
+      cacheLimit: cacheLimits.find((size) => size === row.cacheLimit) ?? 0,
+      words: strings(row.words),
+    },
+    autostart: row.autostart === true,
+    folder: maybe(row.downloadsFolder),
+    refused: strings(row.refused),
+  };
+}
+
+export type StoragePart = Readonly<{
+  id: string;
+  bytes: number;
+  files: number;
+}>;
+export function readStorage(value: unknown) {
+  const row = isRow(value) ? value : {};
+  return {
+    parts: rows(row.parts, (part: Row): StoragePart | null => {
+      const id = text(part.id);
+      return id
+        ? { id, bytes: count(part.bytes), files: count(part.files) }
+        : null;
+    }),
+    clearing: row.clearing === true,
+  };
+}
+
+const alone = /^(?:Shift\+)?(?:F(?:[1-9]|1\d|2[0-4])|Insert|Pause|ScrollLock)$/;
+const held =
+  /^(?=.*(?:Ctrl|Alt)\+)(?:(?:Ctrl|Alt|Shift)\+){1,3}(?:Key[A-Z]|Digit\d|F(?:[1-9]|1\d|2[0-4])|Space|Backquote|Insert|Pause|ScrollLock)$/;
+export const globalBinding = (binding: string) =>
+  alone.test(binding) || held.test(binding);

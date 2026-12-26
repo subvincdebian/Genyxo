@@ -1,0 +1,115 @@
+.gx-dialog.is-shots {
+  width: min(52rem, calc(100vw - 32px));
+}
+.gx-shots {
+  display: grid;
+  gap: 1.1rem;
+  max-height: min(34rem, calc(100vh - 14rem));
+  margin: 0 -0.4rem;
+  padding: 0 0.4rem;
+  overflow: auto;
+}
+.gx-shots h3 {
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.gx-shots section > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 0.75rem;
+}
+.gx-shots[aria-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.gx-shots {
+  transition: opacity 160ms ease;
+}
+.gx-shot {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  text-align: left;
+  transition: transform 140ms var(--ease-out);
+}
+.gx-shot:active {
+  transform: scale(0.98);
+}
+.gx-shot > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: var(--press);
+  box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow 140ms ease;
+}
+.gx-shot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.gx-shot [data-state="ready"] canvas {
+  opacity: 1;
+}
+.gx-shot [data-state="failed"] canvas {
+  display: none;
+}
+.gx-shot b {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-shot-note {
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+}
+.gx-shot-stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: var(--press);
+}
+.gx-shot-frame {
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.gx-shot-frame canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 17rem);
+}
+.gx-shot-frame i {
+  position: absolute;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 200vmax #0009;
+  pointer-events: none;
+}
+.is-shots .gx-dialog-actions > p {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-shot:hover > span {
+    box-shadow: 0 0 0 2px var(--line-strong);
+  }
+}

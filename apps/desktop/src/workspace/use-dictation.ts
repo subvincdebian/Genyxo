@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { getAudioSettings, setAudioSettings, shaped } from "./audio";
+import { interactions } from "./interactions";
 import { encode } from "./attachments";
 
 const format = "audio/webm;codecs=opus";
@@ -7,7 +9,6 @@ export const recordingFormat = format;
 const longest = 120_000;
 const audible = 0.01;
 const silence = 0.003;
-const microphoneKey = "genyxo-microphone";
 
 export type Microphone = Readonly<{ id: string; label: string }>;
 export type Meter = () => number;
@@ -43,12 +44,15 @@ async function open(id: string): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({ audio: quality });
 }
 
-export const openMicrophone = () =>
-  open(localStorage.getItem(microphoneKey) ?? "");
+const chosen = () => {
+  const { input } = getAudioSettings();
+  return input === "default" ? "" : input;
+};
+export const openMicrophone = () => open(chosen());
 export const startFailure = (reason: unknown) =>
   denied(reason) ? "denied" : absent(reason) ? "no-microphone" : "in-use";
 
-async function microphones(): Promise<readonly Microphone[]> {
+export async function microphones(): Promise<readonly Microphone[]> {
   const devices = await navigator.mediaDevices.enumerateDevices();
   return devices
     .filter(
@@ -59,6 +63,17 @@ async function microphones(): Promise<readonly Microphone[]> {
         device.deviceId !== "default",
     )
     .map((device) => ({ id: device.deviceId, label: device.label }));
+}
+
+export const saveMicrophone = (id: string) => setAudioSettings({ input: id });
+export function usesMicrophone(stream: MediaStream | null, item: Microphone) {
+  const track = stream?.getAudioTracks()[0];
+  const device = track?.getSettings().deviceId;
+  return (
+    item.id === device ||
+    (device === "default" &&
+      item.label === track?.label.replace(/^[^-]+ - /, ""))
+  );
 }
 
 export function useDictation({
@@ -98,7 +113,7 @@ export function useDictation({
     if (current.recorder.state !== "inactive") current.recorder.stop();
   }
 
-  async function start(id = localStorage.getItem(microphoneKey) ?? "") {
+  async function start(id = chosen()) {
     const turn = ++attempt.current;
     const stale = () => attempt.current !== turn;
     setState("starting");
@@ -122,7 +137,7 @@ export function useDictation({
     analyser.fftSize = 1024;
     context.createMediaStreamSource(stream).connect(analyser);
     await context.resume().catch(() => undefined);
-    const recorder = new MediaRecorder(stream, {
+    const recorder = new MediaRecorder(shaped(stream, context), {
       mimeType: format,
       audioBitsPerSecond: 32_000,
     });
@@ -169,9 +184,12 @@ export function useDictation({
     recorder.start();
     setDevice(stream.getAudioTracks()[0]?.getSettings().deviceId ?? "");
     setState("recording");
-    void microphones().then((found) => {
-      if (!stale()) setDevices(found);
-    }, () => undefined);
+    void microphones().then(
+      (found) => {
+        if (!stale()) setDevices(found);
+      },
+      () => undefined,
+    );
   }
 
   async function finish(current: Session, turn: number) {
@@ -185,7 +203,11 @@ export function useDictation({
     setState("working");
     try {
       const audio = await new Blob(current.chunks).arrayBuffer();
-      const text = await api.transcribe(encode(new Uint8Array(audio)), format);
+      const text = await api.transcribe(
+        encode(new Uint8Array(audio)),
+        format,
+        interactions().callLanguage,
+      );
       if (stale()) return;
       if (text) callbacks.current.onText(text);
       else callbacks.current.onError("empty");
@@ -204,12 +226,7 @@ export function useDictation({
       ...item,
       active:
         item.id === device ||
-        (device === "default" &&
-          item.label ===
-            session.current?.stream.getAudioTracks()[0]?.label.replace(
-              /^[^-]+ - /,
-              "",
-            )),
+        usesMicrophone(session.current?.stream ?? null, item),
     })),
     meter,
     available:
@@ -228,7 +245,7 @@ export function useDictation({
       setState("idle");
     },
     choose: (id: string) => {
-      localStorage.setItem(microphoneKey, id);
+      saveMicrophone(id);
       drop();
       void start(id);
     },

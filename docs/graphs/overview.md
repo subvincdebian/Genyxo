@@ -34,14 +34,14 @@ flowchart LR
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 313 | 821 | 3604 | 247 | 0 | 22 |
+| [apps/backend](../../apps/backend) | 342 | 959 | 4380 | 263 | 0 | 24 |
 | [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 152 | 548 | 2954 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 283 | 1290 | 5858 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 440 | 963 | 3983 | 0 | 41 | 0 |
+| [apps/web](../../apps/web) | 475 | 1137 | 4956 | 0 | 43 | 0 |
 | [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -50,7 +50,11 @@ flowchart LR
 | [packages/sdk](../../packages/sdk) | 5 | 8 | 30 | 0 | 2 | 0 |
 | [packages/ui](../../packages/ui) | 13 | 23 | 22 | 0 | 0 | 0 |
 
-Групп циклических импортов с учётом типов — 4, без явных type-only связей — 0. Неразрешённых локальных импортов — 0.
+Групп циклических импортов с учётом типов — 6, без явных type-only связей — 1. Неразрешённых локальных импортов — 0.
+
+### Группы после исключения явных импортов типов
+
+- [app-context.tsx](../../apps/desktop/src/workspace/app-context.tsx), [code-instance.ts](../../apps/desktop/src/workspace/code-instance.ts)
 
 ## Статические совпадения HTTP
 
@@ -59,7 +63,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   n10["packages/sdk"] -->|2| n12["apps/ai-gateway"]
-  n4["apps/web"] -->|41| n0["apps/backend"]
+  n4["apps/web"] -->|43| n0["apps/backend"]
   n8["packages/contracts"] -->|2| n0["apps/backend"]
 ```
 
@@ -67,54 +71,56 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  n13["conversation"]
-  n14["organizations"]
-  n15["org_memberships"]
-  n16["workspaces"]
-  n17["api_keys"]
-  n18["sso_connections"]
-  n19["scim_tokens"]
-  n20["integration_actions"]
-  n21["integration_clients"]
-  n22["integration_connections"]
-  n23["messages"]
+  n13["organizations"]
+  n14["org_memberships"]
+  n15["workspaces"]
+  n16["api_keys"]
+  n17["sso_connections"]
+  n18["scim_tokens"]
+  n19["integration_actions"]
+  n20["integration_clients"]
+  n21["integration_connections"]
+  n22["messages"]
+  n23["transactions"]
   n24["notifications"]
   n25["support_tickets"]
   n26["users"]
-  n27["transactions"]
-  n28["auth_sessions"]
-  n29["audit_logs"]
-  n30["payment_events"]
-  n31["billing_profiles"]
-  n32["invoices"]
-  n33["invoice_sequences"]
-  n34["funnel_daily"]
-  n35["chat_projects"]
-  n36["chat_library_items"]
-  n37["generated_media"]
-  n38["chat_workspace_records"]
-  n39["knowledge_sources"]
-  n40["knowledge_chunks"]
-  n13 -->|user| n26
-  n13 -->|messages| n23
-  n23 -->|conversation| n13
+  n27["conversation"]
+  n28["chat_workspace_records"]
+  n29["chat_library_items"]
+  n30["generated_media"]
+  n31["chat_artifacts"]
+  n32["chat_artifact_versions"]
+  n33["chat_projects"]
+  n34["auth_sessions"]
+  n35["billing_profiles"]
+  n36["knowledge_sources"]
+  n37["knowledge_chunks"]
+  n38["invoices"]
+  n39["invoice_sequences"]
+  n40["audit_logs"]
+  n41["payment_events"]
+  n42["funnel_daily"]
+  n22 -->|conversation| n27
+  n22 -->|user| n26
   n23 -->|user| n26
   n24 -->|user| n26
   n25 -->|user| n26
-  n26 -->|transactions| n27
+  n26 -->|transactions| n23
   n26 -->|tickets| n25
-  n26 -->|messages| n23
+  n26 -->|messages| n22
   n26 -->|notifications| n24
-  n26 -->|conversations| n13
+  n26 -->|conversations| n27
   n26 -->|referrer| n26
   n26 -->|referrals| n26
   n27 -->|user| n26
-  n28 -->|user| n26
-  n31 -->|user| n26
-  n39 -->|project| n35
-  n40 -->|source| n39
+  n27 -->|messages| n22
+  n34 -->|user| n26
+  n35 -->|user| n26
+  n36 -->|project| n33
+  n37 -->|source| n36
 ```
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure c3c7f9c4d2d5a7b66a2b6aa73ec2f25868a89b956fea554916e567eb93519ff7 -->
+<!-- structure 3bac199c0e8a167e988ee1568417950164bf55925d0e2c2551d67dc1650a7994 -->

@@ -28,10 +28,42 @@ import {
   readSkill,
   readSkillLookup,
   readTask,
+  readMarks,
+  readShare,
   type PluginPolicy,
+  type Rating,
   type PinKind,
   type Preferences,
 } from "./contracts";
+import {
+  readNotice,
+  readOverview,
+  readPurchase,
+  readReferrals,
+  readSession,
+  readSource,
+  readTransaction,
+  readAccountFile,
+  readDeletion,
+  readRated,
+  readSharedChat,
+  readUsageReport,
+  type TransactionKind,
+} from "./account-records";
+import {
+  readArtifact,
+  readVersions,
+  type ArtifactFormat,
+  type ArtifactKind,
+} from "./artifact-types.ts";
+import {
+  readDesktop,
+  readStorage,
+  type DesktopPrefs,
+} from "./desktop-state.ts";
+import { helperChats } from "./helper-chats.ts";
+import type { PhoneView } from "./phone-view.ts";
+import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
 import { isRow, rows, text, type Row } from "./values";
 
@@ -88,6 +120,8 @@ export type TurnRequest = Readonly<{
   projectId?: number;
   presetId?: number;
   mode?: "search" | "research";
+  artifactId?: string;
+  artifactKind?: ArtifactKind;
   files?: readonly TurnFile[];
 }>;
 export type TurnEvent = Readonly<{ clientRequestId: string; event: Row }>;
@@ -118,16 +152,56 @@ export const api = {
       name,
     ),
   models: async () => readModels(await call("models-list")),
-  conversations: (input: Row) =>
-    page("conversations-list", input, readConversation),
-  messages: (id: number, before?: number) =>
-    page(
+  conversations: async (input: Row) => {
+    const found = await page("conversations-list", input, readConversation);
+    const helpers = helperChats();
+    return {
+      ...found,
+      items: found.items.filter((item) => !helpers.has(item.id)),
+    };
+  },
+  messages: async (id: number, before?: number) => {
+    const value = await call(
       "conversations-messages",
       before === undefined ? { id } : { id, before },
-      readMessage,
+    );
+    const source = isRow(value) ? value : {};
+    return {
+      items: rows(source.items, readMessage),
+      hasMore: source.hasMore === true,
+      marks: readMarks(source.state),
+    };
+  },
+  markMessage: async (
+    id: number,
+    messageId: number,
+    patch: Readonly<{ chapter?: string | null; rating?: Rating | null }>,
+  ) => readMarks(await call("conversations-mark", { id, messageId, ...patch })),
+  forkConversation: (id: number, title: string, messageId?: number) =>
+    one(
+      "conversations-fork",
+      { id, title, ...(messageId ? { messageId } : {}) },
+      readConversation,
     ),
+  shareConversation: async (
+    id: number,
+    action: "status" | "create" | "delete" | "link",
+  ) => readShare(await call("conversations-share", { id, action })),
   updateConversation: (id: number, patch: Row) =>
     one("conversations-update", { id, ...patch }, readConversation),
+  compact: async (id: number) =>
+    readContext(await call("conversations-compact", { id })),
+  openPhone: (id: string, title: string) =>
+    call("remote-open", { id, title: title.slice(0, 120) }),
+  syncPhone: async (id: string, view?: PhoneView) => {
+    const value = await call("remote-sync", view ? { id, view } : { id });
+    const row = isRow(value) ? value : {};
+    return {
+      paired: row.paired === true,
+      commands: Array.isArray(row.commands) ? row.commands : [],
+    };
+  },
+  closePhone: (id: string) => call("remote-close", { id }),
   deleteConversation: (id: number) => call("conversations-delete", { id }),
   projects: () => page("projects-list", {}, readProject),
   saveProject: (input: Row) => one("projects-save", input, readProject),
@@ -143,6 +217,29 @@ export const api = {
   updateLibrary: (id: number, patch: Row) =>
     one("library-update", { id, ...patch }, readLibraryItem),
   deleteLibrary: (id: number) => call("library-delete", { id }),
+  artifact: (id: string) => one("artifacts-get", { id }, readArtifact),
+  saveArtifact: (input: Row) => one("artifacts-save", input, readArtifact),
+  artifactVersions: async (id: string) =>
+    readVersions(await call("artifacts-versions", { id })),
+  artifactVersion: async (id: string, revision: number) => {
+    const value = await call("artifacts-version", { id, revision });
+    if (!isRow(value) || typeof value.content !== "string")
+      throw new Failure("server");
+    return { title: text(value.title), content: value.content };
+  },
+  exportArtifact: async (id: string, format: ArtifactFormat) => {
+    const value = await call("artifacts-export", { id, format });
+    const data = isRow(value) ? text(value.data) : "";
+    if (!isRow(value) || !data) throw new Failure("server");
+    return { name: text(value.name), mime: text(value.mime), data };
+  },
+  addArtifactImage: async (data: string) => {
+    const value = await call("artifacts-image", { data });
+    const url = isRow(value) ? text(value.url) : "";
+    if (!url) throw new Failure("server");
+    return url;
+  },
+  deleteArtifact: (id: string) => call("artifacts-delete", { id }),
   tasks: () => page("scheduled-list", {}, readTask),
   saveTask: (input: Row) => one("scheduled-save", input, readTask),
   runTask: (id: number) => call("scheduled-run", { id }),
@@ -174,16 +271,17 @@ export const api = {
     call("skills-enable", { id, enabled }),
   removeSkill: (id: string) => call("skills-remove", { id }),
   preferences: async () => readServerPreferences(await call("preferences-get")),
-  savePreferences: async (patch: Partial<Preferences>) =>
+  savePreferences: async (patch: Partial<Omit<Preferences, "full">>) =>
     readServerPreferences(await call("preferences-save", patch)),
   memories: () => page("memory-list", {}, readMemory),
-  saveMemory: (content: string) => one("memory-save", { content }, readMemory),
+  saveMemory: (input: Row) => one("memory-save", input, readMemory),
   deleteMemory: (id: number) => call("memory-delete", { id }),
-  transcribe: async (audio: string, mimeType: string) => {
+  transcribe: async (audio: string, mimeType: string, language = "auto") => {
     const value = await call("voice-transcribe", {
       audio,
       mimeType,
-      locales: navigator.languages.slice(0, 6),
+      locales:
+        language === "auto" ? navigator.languages.slice(0, 6) : [language],
     });
     return isRow(value) ? text(value.text).trim() : "";
   },
@@ -196,6 +294,149 @@ export const api = {
   stream: (turn: TurnRequest) => command("desktop_workspace_stream", { turn }),
   stop: (clientRequestId: string) =>
     command("desktop_workspace_stop", { clientRequestId }),
+  interactions: async (): Promise<Row> => {
+    const value = await call("interactions-get");
+    return isRow(value) ? value : {};
+  },
+  saveInteractions: (patch: Row) => call("interactions-save", patch),
+  notices: () => page("notifications-list", {}, readNotice),
+  overview: () => one("account-overview", {}, readOverview),
+  avatar: async () => {
+    const value = await call("account-avatar");
+    const data = isRow(value) ? text(value.data) : "";
+    return isRow(value) && data
+      ? `data:${text(value.mimeType)};base64,${data}`
+      : null;
+  },
+  saveAvatar: (avatar: string) => call("avatar-save", { avatar }),
+  sessions: () => page("account-sessions", {}, readSession),
+  renameSession: (id: string, name: string) =>
+    call("session-rename", { id, name }),
+  sharedChats: () => page("account-shares", {}, readSharedChat),
+  accountFiles: () => page("account-files", {}, readAccountFile),
+  ratings: () => page("account-ratings", {}, readRated),
+  usageReport: (from: string, to: string, model?: string) =>
+    one(
+      "account-usage",
+      { from, to, ...(model ? { model } : {}) },
+      readUsageReport,
+    ),
+  exportPart: async (
+    part: string,
+    range: Readonly<{ from?: string; to?: string }>,
+    after: number,
+  ) => {
+    const value = await call("account-export", { part, after, ...range });
+    if (!isRow(value) || !Array.isArray(value.items))
+      throw new Failure("server");
+    return {
+      items: value.items.filter(isRow),
+      next: typeof value.next === "number" ? value.next : null,
+    };
+  },
+  deletion: (action: "status" | "request" | "cancel", email?: string) =>
+    one(
+      "account-deletion",
+      { action, ...(email ? { email } : {}) },
+      readDeletion,
+    ),
+  desktop: async () => readDesktop(await command("desktop_prefs")),
+  saveDesktop: async (prefs: DesktopPrefs, autostart: boolean) =>
+    readDesktop(await command("desktop_prefs_save", { prefs, autostart })),
+  desktopFolder: async (usual: boolean) =>
+    readDesktop(await command("desktop_prefs_folder", { usual })),
+  busy: (busy: boolean) => command("desktop_busy", { busy }),
+  flash: () => command("desktop_flash"),
+  saveBytes: async (name: string, data: string) => {
+    const saved = await command("desktop_save_file", { name, data });
+    return typeof saved === "string" ? saved : null;
+  },
+  storage: async () => readStorage(await command("desktop_storage")),
+  clearStorage: (part: "cache" | "fonts", undo = false) =>
+    command("desktop_storage_clear", { part, undo }),
+  openStorage: (downloads: boolean) =>
+    command("desktop_storage_open", { downloads }),
+  restart: () => command("desktop_restart"),
+  onTray: async (handle: (id: string) => void) => {
+    if (!isTauri()) return () => {};
+    return listen<unknown>("desktop:tray", ({ payload }) =>
+      handle(text(payload)),
+    );
+  },
+  onAsked: async (handle: () => void) => {
+    if (!isTauri()) return () => {};
+    return listen("desktop:asked", handle);
+  },
+  quickTake: async () => {
+    const asked = await command("desktop_quick_take");
+    return typeof asked === "string" ? asked : null;
+  },
+  quickState: async () => text(await command("desktop_quick_state")),
+  quickHide: () => command("desktop_quick_hide"),
+  quickEdit: () => command("desktop_quick_edit"),
+  quickType: async (words: string) =>
+    text(await command("desktop_quick_type", { text: words })),
+  quickSend: (words: string) => command("desktop_quick_send", { text: words }),
+  onQuick: async (handle: (mode: string) => void) => {
+    if (!isTauri()) return () => {};
+    return listen<unknown>("desktop:quick", ({ payload }) =>
+      handle(text(payload)),
+    );
+  },
+  endSession: (id: string) => call("session-revoke", { id }),
+  endAllSessions: () => call("sessions-revoke"),
+  signIns: async (cursor?: string) => {
+    const value = await call("account-history", cursor ? { cursor } : {});
+    const source = isRow(value) ? value : {};
+    return {
+      items: rows(source.items, readSession),
+      next: text(source.nextCursor) || null,
+    };
+  },
+  transactions: (number: number, type?: TransactionKind) =>
+    page(
+      "account-transactions",
+      { page: number, ...(type ? { type } : {}) },
+      readTransaction,
+    ),
+  purchases: () => page("account-purchases", {}, readPurchase),
+  receipt: async (id: number) => {
+    const value = await call("account-receipt", { id });
+    const data = isRow(value) ? text(value.data) : "";
+    if (!isRow(value) || !data) throw new Failure("server");
+    return { number: text(value.number, "receipt"), data };
+  },
+  referrals: () => one("account-referrals", {}, readReferrals),
+  font: async (id: string) =>
+    rows(await command("desktop_font", { id }), (row) => ({
+      weight: text(row.weight),
+      range: text(row.range),
+      data: text(row.data),
+    })),
+  screenSources: async () =>
+    rows(await command("desktop_screen_sources"), readSource),
+  screenPicture: async (id: string, preview: boolean) => {
+    const value = await command("desktop_screen_picture", { id, preview });
+    if (!(value instanceof ArrayBuffer) || value.byteLength < 12)
+      throw new Failure("server");
+    const size = new DataView(value);
+    const width = size.getUint32(0, true);
+    const height = size.getUint32(4, true);
+    if (value.byteLength !== 8 + width * height * 4)
+      throw new Failure("server");
+    return new ImageData(new Uint8ClampedArray(value, 8), width, height);
+  },
+  showPet: (shown: boolean) => command("desktop_pet_show", { shown }),
+  petZones: (
+    list: readonly (readonly [number, number, number, number])[],
+    holding: boolean,
+  ) => command("desktop_pet_zones", { list, holding }),
+  petTyping: (typing: boolean) => command("desktop_pet_typing", { typing }),
+  petHome: () => command("desktop_pet_home"),
+  onPetAway: async (handle: () => void) => {
+    if (!isTauri()) return () => {};
+    return listen("desktop:pet-away", handle);
+  },
   image: async (url: string) =>
     text(await command("desktop_workspace_image", { url })),
   openLink: (url: string) => command("desktop_open_link", { url }),

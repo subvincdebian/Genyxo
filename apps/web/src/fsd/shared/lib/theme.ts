@@ -4,6 +4,7 @@ import {
   defaultAppearance,
   readAppearance,
 } from "./appearance";
+import { personalSettings, scheduledTone } from "./personal-settings";
 
 export type Theme = "system" | "light" | "dark";
 export type WorkspaceTheme = "your" | "light" | "dark";
@@ -55,7 +56,9 @@ export function syncSiteTheme() {
     : "your";
   const mode = selected === "your" ? readAccountTheme() : selected;
   const resolved =
-    mode === "system"
+    mode === "system" && personalSettings().schedule.on
+      ? scheduledTone(personalSettings().schedule, new Date())
+      : mode === "system"
       ? matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light"

@@ -18,6 +18,7 @@ import { NativeAccountProfileModule } from "./profile/native-account-profile.mod
 import { NativeWorkspaceModule } from "./chat/native-workspace/native-workspace.module";
 import { NativeDisplayNameModule } from "./profile/native-display-name.module";
 import { ProfileModule } from "./profile/profile.module";
+import { AccountDataModule } from "./account-data/account-data.module";
 import { ChatModule } from "./chat/chat.module";
 import { PaymentModule } from "./payment/payment.module";
 import { BillingModule } from "./billing/billing.module";
@@ -297,6 +298,7 @@ function nativeAccountModules() {
     ...nativeAccountModules(),
     UsersModule,
     ProfileModule,
+    AccountDataModule,
     ChatModule,
     PaymentModule,
     BillingModule,

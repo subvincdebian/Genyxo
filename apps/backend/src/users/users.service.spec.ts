@@ -10,7 +10,12 @@ import { Role } from "./role.enum";
 describe("UsersService", () => {
   let service: UsersService;
   let otherReplica: UsersService;
-  const repository = { findOne: jest.fn(), save: jest.fn() };
+  const query = jest.fn();
+  const repository = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+    manager: { query },
+  };
   const sharedCache = new Map<string, unknown>();
   const redisCache = {
     get: jest.fn((key: string) =>
@@ -56,6 +61,30 @@ describe("UsersService", () => {
 
   it("should be defined", () => {
     expect(service).toBeDefined();
+  });
+
+  it("saves the voice, dictation and every shortcut the settings page offers", async () => {
+    query.mockResolvedValue([{ settings: { voice: "Puck" } }]);
+    await expect(
+      service.updateInteractionSettings(7, {
+        voice: "Puck",
+        callLanguage: "uk",
+        dictationEnabled: false,
+        shortcuts: {
+          copyCode: { binding: "Ctrl+Shift+Semicolon", enabled: true },
+          settings: { binding: "Ctrl+Comma", enabled: true },
+        },
+      }),
+    ).resolves.toEqual({ voice: "Puck" });
+    for (const patch of [
+      { voice: "<b>" },
+      { dictationEnabled: "yes" },
+      { shortcuts: { unknown: { binding: "Ctrl+KeyA", enabled: true } } },
+      { role: "ADMIN" },
+    ])
+      await expect(
+        service.updateInteractionSettings(7, patch),
+      ).rejects.toThrow();
   });
 
   it("observes role revocation invalidated by another replica immediately", async () => {

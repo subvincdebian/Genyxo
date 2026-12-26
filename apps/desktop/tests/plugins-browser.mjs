@@ -6,12 +6,10 @@ try {
   await shot(page, "catalog");
   assert.ok(await fits(page));
   assert.equal(await page.locator(".px-strip .px-tile").count(), 2);
-  assert.ok(
-    await page
-      .locator(".px-row .px-logo:visible")
-      .evaluateAll((all) =>
-        all.every((image) => image.complete && image.naturalWidth > 0),
-      ),
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".px-row .px-logo")]
+      .filter((image) => image.checkVisibility())
+      .every((image) => image.complete && image.naturalWidth > 0),
   );
   assert.ok(!(await page.locator("body").innerText()).includes("_KEY"));
 
@@ -29,13 +27,18 @@ try {
   await shot(page, "category");
   await page.locator(".gx-back").click();
 
-  await page.locator(".px-strip").getByRole("button", { name: "Notion" }).click();
+  await page
+    .locator(".px-strip")
+    .getByRole("button", { name: "Notion" })
+    .click();
   await page.getByText("Подключён как qa@example.test").waitFor();
   await shot(page, "plugin");
   assert.ok(await fits(page));
   await page.locator(".px-allow button").first().click();
   await page.getByRole("menuitemradio", { name: /безопасные/ }).click();
-  await page.locator(".px-allow", { hasText: "Разрешить безопасные" }).waitFor();
+  await page
+    .locator(".px-allow", { hasText: "Разрешить безопасные" })
+    .waitFor();
   const prompt = await page.locator(".px-prompt").nth(1).innerText();
   await page.locator(".px-prompt").nth(1).click();
   const draft = await page.locator("textarea").inputValue();
@@ -68,7 +71,10 @@ try {
   assert.equal(await key.inputValue(), "");
   await button(page, "Ещё действия").click();
   await page.getByRole("menuitem", { name: "Отключить" }).click();
-  await page.locator("dialog").getByRole("button", { name: "Отключить" }).click();
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Отключить" })
+    .click();
   await page.getByText("Подключить своим ключом").waitFor();
 
   await page.locator(".gx-back").click();
@@ -90,16 +96,31 @@ try {
   await page.locator(".px-row").nth(47).waitFor();
   await page.locator(".px-row-main").nth(1).click();
   await page.getByText("признали навык опасным").waitFor();
-  assert.equal(await page.locator("dialog").getByRole("button", { name: /обавить/ }).count(), 0);
-  await page.locator("dialog").getByRole("button", { name: "Закрыть" }).last().click();
+  assert.equal(
+    await page
+      .locator("dialog")
+      .getByRole("button", { name: /обавить/ })
+      .count(),
+    0,
+  );
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Закрыть" })
+    .last()
+    .click();
   await page.locator("dialog").waitFor({ state: "detached" });
   await page.locator(".px-row-main").first().click();
   await page.getByText("Проверки безопасности пройдены").waitFor();
   await shot(page, "skill");
-  await page.locator("dialog").getByRole("button", { name: "Добавить" }).click();
-  await page.locator('.px-skill-state[data-added]').waitFor();
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Добавить" })
+    .click();
+  await page.locator(".px-skill-state[data-added]").waitFor();
   await page.getByRole("searchbox").fill("design");
-  await page.waitForFunction(() => document.querySelectorAll(".px-row").length === 2);
+  await page.waitForFunction(
+    () => document.querySelectorAll(".px-row").length === 2,
+  );
   await page.getByRole("searchbox").fill("");
   await button(page, "Добавить").first().click();
   await page.getByRole("menuitem", { name: "Добавить с GitHub" }).click();
@@ -126,7 +147,10 @@ try {
   await page.locator(".px-row-main", { hasText: "Редактор" }).waitFor();
   await shot(page, "skills-mine");
   await page.locator(".px-row-main", { hasText: "Редактор" }).click();
-  await page.locator("dialog").getByRole("button", { name: "Новый чат" }).click();
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Новый чат" })
+    .click();
   await page.locator(".gx-mode", { hasText: "Редактор" }).waitFor();
   await shot(page, "skill-chat");
   await page.locator("textarea").fill("Привет");
@@ -145,22 +169,38 @@ try {
   };
   const names = () => filters.locator(".gx-list strong").allInnerTexts();
   await pick("Подключённые");
-  await filters.waitForFunction(() => document.querySelectorAll(".px-row").length === 2);
+  await filters.waitForFunction(
+    () => document.querySelectorAll(".px-row").length === 2,
+  );
   await pick("Все");
   await pick("По названию");
   const sorted = await filters.locator(".px-row strong > span").allInnerTexts();
   assert.equal(sorted.length, 69);
-  assert.deepEqual(sorted, [...sorted].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })));
+  assert.deepEqual(
+    sorted,
+    [...sorted].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
+    ),
+  );
   await button(filters, "Фильтр и сортировка").click();
   await shot(filters, "filter-plugins");
   await filters.keyboard.press("Escape");
 
   await tab("По расписанию");
-  assert.deepEqual(await names(), ["Дайджест", "Погода утром", "Старый отчёт", "Счета"]);
+  assert.deepEqual(await names(), [
+    "Дайджест",
+    "Погода утром",
+    "Старый отчёт",
+    "Счета",
+  ]);
   await pick("На паузе");
   assert.deepEqual(await names(), ["Счета"]);
   await filters.keyboard.press("Control+f");
-  assert.ok(await filters.getByRole("searchbox").evaluate((item) => item === document.activeElement));
+  assert.ok(
+    await filters
+      .getByRole("searchbox")
+      .evaluate((item) => item === document.activeElement),
+  );
   await filters.getByRole("searchbox").fill("zzz");
   await button(filters, "Сбросить").click();
   assert.equal((await names()).length, 4);
@@ -175,7 +215,9 @@ try {
   const actions = async (name) => {
     await filters.locator(".gx-card", { hasText: name }).hover();
     await button(filters, `Действия: ${name}`).click();
-    await filters.getByRole("menuitem", { name: /Скопировать ссылку/ }).waitFor();
+    await filters
+      .getByRole("menuitem", { name: /Скопировать ссылку/ })
+      .waitFor();
   };
   await actions("Сайт");
   await shot(filters, "project-menu");
@@ -195,7 +237,10 @@ try {
   assert.deepEqual(await cards(), ["Альфа"]);
   await actions("Альфа");
   await filters.keyboard.press("Backspace");
-  await filters.locator("dialog").getByRole("button", { name: "Отмена" }).click();
+  await filters
+    .locator("dialog")
+    .getByRole("button", { name: "Отмена" })
+    .click();
   assert.deepEqual(await cards(), ["Альфа"]);
   await pick("Активные");
 
@@ -215,7 +260,11 @@ try {
   await filters.keyboard.press("Escape");
   await context(/репозиторий/);
   await filters.getByLabel("Ссылка").fill("https://github.com/acme/site.git");
-  await filters.locator("dialog").last().getByRole("button", { name: "Добавить", exact: true }).click();
+  await filters
+    .locator("dialog")
+    .last()
+    .getByRole("button", { name: "Добавить", exact: true })
+    .click();
   await filters.getByText("acme/site").waitFor();
   await context(/Добавить чаты/);
   await filters.getByRole("checkbox", { name: "Идеи для сайта" }).click();
@@ -225,27 +274,54 @@ try {
   await context(/из библиотеки/);
   await filters.getByRole("checkbox", { name: "Заметки" }).click();
   await button(filters, "Добавить · 1").click();
-  await filters.locator('input[type="file"]').first().setInputFiles([
-    { name: "план.md", mimeType: "text/markdown", buffer: Buffer.from("# План") },
-    { name: ".env", mimeType: "text/plain", buffer: Buffer.from("KEY=synthetic") },
-  ]);
+  await filters
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles([
+      {
+        name: "план.md",
+        mimeType: "text/markdown",
+        buffer: Buffer.from("# План"),
+      },
+      {
+        name: ".env",
+        mimeType: "text/plain",
+        buffer: Buffer.from("KEY=synthetic"),
+      },
+    ]);
   await filters.getByText("Добавлено 1 из 2.").waitFor();
   assert.equal(await filters.locator(".gx-context .gx-chips li").count(), 5);
   await shot(filters, "project-new");
   await button(filters, "Создать проект").click();
   await filters.getByRole("heading", { level: 1, name: "Запуск" }).waitFor();
-  await filters.locator(".gx-context .gx-chips li", { hasText: "план.md" }).waitFor();
-  await filters.locator(".gx-context .gx-chips li", { hasText: "site" }).first().waitFor();
+  await filters
+    .locator(".gx-context .gx-chips li", { hasText: "план.md" })
+    .waitFor();
+  await filters
+    .locator(".gx-context .gx-chips li", { hasText: "site" })
+    .first()
+    .waitFor();
   await shot(filters, "project");
   const saves = await filters.evaluate(() =>
     window.qa.calls
-      .filter(([name]) => name === "projects-save" || name === "conversations-update")
+      .filter(
+        ([name]) => name === "projects-save" || name === "conversations-update",
+      )
       .slice(-4)
       .map(([, input]) => input),
   );
-  assert.deepEqual([saves[0].icon, saves[0].color, saves[0].id], ["bulb", "blue", undefined]);
-  assert.deepEqual([saves[1].repository, saves[1].libraryIds], ["acme/site", [1]]);
-  assert.deepEqual(saves[2].files.map((file) => file.name), ["план.md"]);
+  assert.deepEqual(
+    [saves[0].icon, saves[0].color, saves[0].id],
+    ["bulb", "blue", undefined],
+  );
+  assert.deepEqual(
+    [saves[1].repository, saves[1].libraryIds],
+    ["acme/site", [1]],
+  );
+  assert.deepEqual(
+    saves[2].files.map((file) => file.name),
+    ["план.md"],
+  );
   assert.deepEqual(saves[3], { id: 9, projectId: 3 });
   assert.ok(!JSON.stringify(saves).includes("C:\\"));
   await tab("Библиотека");
@@ -269,11 +345,20 @@ try {
   await tab("По расписанию");
   await button(filters, "Действия: Счета").click();
   await filters.getByRole("menuitem", { name: "Закрепить" }).click();
-  await filters.waitForFunction(() => document.querySelector(".gx-list strong").innerText.trim() === "Счета");
+  await filters.waitForFunction(
+    () =>
+      document.querySelector(".gx-list strong").innerText.trim() === "Счета",
+  );
   await shot(filters, "scheduled");
   await button(filters, "Действия: Дайджест").click();
-  await filters.getByRole("menuitem", { name: "Дублировать" }).click();
-  assert.equal(await filters.getByLabel("Название").inputValue(), "Дайджест копия");
+  await filters
+    .getByRole("menu", { name: "Действия: Дайджест" })
+    .getByRole("menuitem", { name: "Дублировать", exact: true })
+    .click();
+  assert.equal(
+    await filters.getByLabel("Название").inputValue(),
+    "Дайджест копия",
+  );
   await button(filters, "Отмена").click();
   await filters.locator(".gx-card", { hasText: "Обзор ИИ" }).click();
   assert.equal(await filters.getByLabel("Время").inputValue(), "09:00");
@@ -298,12 +383,16 @@ try {
     "https://genyxo.com/plugins?tab=skills",
   ]);
   await old.getByRole("tab", { name: "Все", exact: true }).click();
-  await old.locator(".px-strip").getByRole("button", { name: "GitHub" }).click();
+  await old
+    .locator(".px-strip")
+    .getByRole("button", { name: "GitHub" })
+    .click();
   await old.getByText("Доступ истёк").waitFor();
   await shot(old, "plugin-light");
 
   const shell = await open("dark");
-  const rows = () => shell.locator(".gx-nav[aria-current], .gx-nav").allInnerTexts();
+  const rows = () =>
+    shell.locator(".gx-nav[aria-current], .gx-nav").allInnerTexts();
   const editor = shell.getByRole("dialog", { name: "Настройка панели" });
   const more = async (name) => {
     await button(shell, "Ещё").click();
@@ -327,7 +416,8 @@ try {
   assert.ok(listed.indexOf("Плагины") < listed.indexOf("По расписанию"));
   assert.deepEqual(
     await shell.evaluate(
-      () => window.qa.calls.findLast(([name]) => name === "preferences-save")[1],
+      () =>
+        window.qa.calls.findLast(([name]) => name === "preferences-save")[1],
     ),
     {
       sidebar: {
@@ -357,8 +447,12 @@ try {
   await shot(shell, "search-results");
   await field.fill("дайджест");
   await shell.getByRole("option", { name: /Дайджест/ }).click();
-  await shell.getByRole("heading", { level: 1, name: "По расписанию" }).waitFor();
-  assert.deepEqual(await shell.locator(".gx-list strong").allInnerTexts(), ["Дайджест"]);
+  await shell
+    .getByRole("heading", { level: 1, name: "По расписанию" })
+    .waitFor();
+  assert.deepEqual(await shell.locator(".gx-list strong").allInnerTexts(), [
+    "Дайджест",
+  ]);
 
   await button(shell, "Новая задача").click();
   await shell.getByLabel("Что сделать").fill("Собери новости\nкоротко");
@@ -385,14 +479,20 @@ try {
   );
   await shell.reload();
   await button(shell, "Code").click();
-  await shell.locator(".gx-history section", { hasText: "site" }).getByText("Идеи для сайта").waitFor();
+  await shell
+    .locator(".gx-history section", { hasText: "site" })
+    .getByText("Идеи для сайта")
+    .waitFor();
   await shot(shell, "code-tasks");
   await button(shell, "Genyxo").click();
   await shell.evaluate(() => (window.qa.slow = true));
   for (const name of ["По расписанию", "Плагины"]) {
     await button(shell, name).click();
     await shell.locator(".gx-main .gx-bones").first().waitFor();
-    await shot(shell, `skeleton-${name === "Плагины" ? "plugins" : "scheduled"}`);
+    await shot(
+      shell,
+      `skeleton-${name === "Плагины" ? "plugins" : "scheduled"}`,
+    );
   }
   await more("Библиотека");
   await shell.locator(".gx-main .gx-bones.is-grid").waitFor();

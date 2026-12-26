@@ -14,7 +14,14 @@ export type Preferences = {
   timezone: string;
   customInstructions: string;
   responseLanguage: string;
+  instructionSets?: InstructionSet[];
+  tools?: Record<string, boolean>;
+  sites?: SiteRules;
+  defaultModel?: string | null;
 };
+export type InstructionSet = { id: string; name: string; text: string };
+export type SiteRule = { host: string; allow: boolean };
+export type SiteRules = { only: boolean; list: SiteRule[] };
 export type Security = {
   hasPassword: boolean;
   emailVerified: boolean;
@@ -159,6 +166,11 @@ export function useAccountResource<T>(path: string) {
       setState((old) => ({ ...old, loading: true, error: null }));
       setRevision((old) => old + 1);
     },
+    reload: () => setRevision((old) => old + 1),
+    change: (next: (data: T) => T) =>
+      setState((old) =>
+        old.data === null ? old : { ...old, data: next(old.data) },
+      ),
   };
 }
 

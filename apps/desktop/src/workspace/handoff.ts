@@ -11,6 +11,7 @@ export type Handoff = Readonly<{
   conversation: Pick<Conversation, "id" | "title" | "projectId"> | null;
   view: Exclude<View, { page: "chat" | "code" }> | null;
   draft: string;
+  settings?: "pets" | null;
 }>;
 
 export function readHandoff(raw: string | null, label: string): Handoff | null {
@@ -40,6 +41,7 @@ export function readHandoff(raw: string | null, label: string): Handoff | null {
           ? { page: "project", id: viewId }
           : null,
       draft: text(row.draft),
+      ...(row.settings === "pets" ? { settings: "pets" as const } : {}),
     };
   } catch {
     return null;

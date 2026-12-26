@@ -50,14 +50,7 @@
         "uninstallerHeaderImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp",
         "installerHooks": "installer/hooks.nsh",
-        "languages": [
-          "English",
-          "Ukrainian",
-          "Russian",
-          "German",
-          "Spanish",
-          "French"
-        ]
+        "languages": ["English"]
       }
     }
   },

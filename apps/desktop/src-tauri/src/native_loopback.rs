@@ -155,7 +155,7 @@ impl Loopback {
                     if stream.set_nonblocking(true).is_err() {
                         continue;
                     }
-                    if let Some((code, language)) = self.read_peer(&mut stream, peer)? {
+                    if let Some(code) = self.read_peer(&mut stream, peer)? {
                         self.check_pending()?;
                         self.status
                             .0
@@ -169,10 +169,10 @@ impl Loopback {
                         // Close acceptance before acknowledging. An existing
                         // backlog connection cannot yield another callback.
                         drop(self);
-                        respond(stream, Some(language));
+                        respond(stream, true);
                         return Ok(code);
                     }
-                    respond(stream, None);
+                    respond(stream, false);
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => thread::sleep(POLL),
                 Err(e)
@@ -194,7 +194,7 @@ impl Loopback {
         &self,
         stream: &mut TcpStream,
         peer: SocketAddr,
-    ) -> Result<Option<(ReplyCode, Language)>, TransportError> {
+    ) -> Result<Option<ReplyCode>, TransportError> {
         let deadline = self.deadline.min(Instant::now() + PEER_LIMIT);
         let mut frame = [0; MAX_HEAD + MAX_BODY];
         let mut used = 0;
@@ -224,10 +224,7 @@ impl Loopback {
                     if callback.state != self.expected_state {
                         return Ok(None);
                     }
-                    return Ok(Some((
-                        ReplyCode(callback.code.to_owned()),
-                        Language::accepted(env.language),
-                    )));
+                    return Ok(Some(ReplyCode(callback.code.to_owned())));
                 }
                 Ok(None) if used < frame.len() => {}
                 _ => return Ok(None),
@@ -249,7 +246,6 @@ struct Envelope<'a> {
     host: &'a str,
     origin: &'a str,
     content_type: &'a str,
-    language: &'a str,
     body: &'a [u8],
 }
 
@@ -276,7 +272,6 @@ fn envelope(buffer: &[u8]) -> Result<Option<Envelope<'_>>, ()> {
     let mut origin = None;
     let mut content_type = None;
     let mut length = None;
-    let mut language = "";
     for line in lines {
         let (name, val) = line.split_once(':').ok_or(())?;
         if name.is_empty()
@@ -295,10 +290,6 @@ fn envelope(buffer: &[u8]) -> Result<Option<Envelope<'_>>, ()> {
             "origin" => &mut origin,
             "content-type" => &mut content_type,
             "content-length" => &mut length,
-            "accept-language" => {
-                language = val;
-                continue;
-            }
             // Fixed-length, non-proxied POST only. Browser cookies are not needed.
             "transfer-encoding" | "content-encoding" | "expect" | "forwarded"
             | "x-forwarded-host" | "x-forwarded-for" | "x-forwarded-proto" | "cookie"
@@ -332,93 +323,21 @@ fn envelope(buffer: &[u8]) -> Result<Option<Envelope<'_>>, ()> {
             host,
             origin,
             content_type,
-            language,
             body,
         })),
     }
 }
 
-#[derive(Clone, Copy)]
-enum Language {
-    En,
-    Uk,
-    De,
-    Es,
-    Fr,
-    Ru,
-}
-
-impl Language {
-    fn accepted(header: &str) -> Self {
-        header
-            .split(',')
-            .find_map(|part| {
-                let tag = part.split(';').next()?.trim();
-                let code = tag.split('-').next()?.to_ascii_lowercase();
-                match code.as_str() {
-                    "en" => Some(Self::En),
-                    "uk" => Some(Self::Uk),
-                    "de" => Some(Self::De),
-                    "es" => Some(Self::Es),
-                    "fr" => Some(Self::Fr),
-                    "ru" | "be" | "kk" => Some(Self::Ru),
-                    _ => None,
-                }
-            })
-            .unwrap_or(Self::En)
-    }
-
-    fn page(self) -> String {
-        let (lang, title, text) = match self {
-            Self::En => (
-                "en",
-                "Done",
-                "Return to Genyxo Desktop. You can close this tab.",
-            ),
-            Self::Uk => (
-                "uk",
-                "Готово",
-                "Поверніться в Genyxo Desktop. Вкладку можна закрити.",
-            ),
-            Self::De => (
-                "de",
-                "Fertig",
-                "Geh zurück zu Genyxo Desktop. Du kannst diesen Tab schließen.",
-            ),
-            Self::Es => (
-                "es",
-                "Listo",
-                "Vuelve a Genyxo Desktop. Puedes cerrar esta pestaña.",
-            ),
-            Self::Fr => (
-                "fr",
-                "C’est fait",
-                "Revenez dans Genyxo Desktop. Vous pouvez fermer cet onglet.",
-            ),
-            Self::Ru => (
-                "ru",
-                "Готово",
-                "Вернитесь в Genyxo Desktop. Вкладку можно закрыть.",
-            ),
-        };
-        RETURN_PAGE
-            .trim_end()
-            .replace("{lang}", lang)
-            .replace("{title}", title)
-            .replace("{text}", text)
-    }
-}
-
-fn respond(mut stream: TcpStream, accepted: Option<Language>) {
+fn respond(mut stream: TcpStream, accepted: bool) {
     let reply = match accepted {
-        Some(language) => {
-            let page = language.page();
+        true => {
+            let page = RETURN_PAGE.trim_end();
             format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{page}",
                 page.len()
             )
         }
-        None => "HTTP/1.1 400 Bad Request\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".to_owned(),
+        false => "HTTP/1.1 400 Bad Request\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".to_owned(),
     };
     let mut bytes = reply.as_bytes();
     let deadline = Instant::now() + REPLY_LIMIT;
@@ -495,22 +414,6 @@ mod tests {
                 .unwrap()
                 .is_ok_and(|response| response.0 == CODE)
         );
-    }
-
-    #[test]
-    fn return_page_follows_the_browser_language() {
-        for (header, lang) in [
-            ("uk-UA,uk;q=0.9,en;q=0.8", "uk"),
-            ("pl,de;q=0.5", "de"),
-            ("be", "ru"),
-            ("", "en"),
-        ] {
-            let page = Language::accepted(header).page();
-            assert!(page.contains(&format!("<html lang=\"{lang}\">")));
-            for placeholder in ["{lang}", "{title}", "{text}"] {
-                assert!(!page.contains(placeholder));
-            }
-        }
     }
 
     #[test]

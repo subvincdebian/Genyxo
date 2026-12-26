@@ -5,10 +5,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { currentCodeTask, GitDiff } from "./Code";
+import { GitDiff } from "./AgentSteps";
 import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeEntry, type CodeProject } from "./code-api";
 import { codeStore } from "./code-instance";
+import { shownTask } from "./code-project";
 import {
   places,
   readFilesOptions,
@@ -16,7 +17,7 @@ import {
   type FilesOptions,
 } from "./files-options";
 import { languageOf } from "./highlight";
-import { CodeText } from "./Markdown";
+import { CodeText } from "./CodeView";
 import { usePreferences } from "./preferences-context";
 import { fileTreeKey, goFileKey } from "./shortcuts";
 import { afterClose } from "./side-tabs";
@@ -36,7 +37,7 @@ import { useRemote } from "./use-remote";
 const optionsKey = "genyxo.desktop.files-view.v1";
 
 const finishedSteps = (): number => {
-  const task = currentCodeTask();
+  const task = shownTask();
   return Object.values((task && codeStore.get(task)?.steps) || {}).filter(
     (step) => step.state === "done" || step.state === "failed",
   ).length;
@@ -192,8 +193,7 @@ function FileSearch({
     let current = true;
     const timer = setTimeout(() => {
       codeApi.search(project, needle).then(
-        (items) =>
-          current && setFound({ query: needle, items, error: null }),
+        (items) => current && setFound({ query: needle, items, error: null }),
         (error: unknown) =>
           current && setFound({ query: needle, items: [], error }),
       );

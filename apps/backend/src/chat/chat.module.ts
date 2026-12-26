@@ -29,6 +29,9 @@ import { WebSearchService } from "./web/web-search.service";
 import { MapsController } from "./maps/maps.controller";
 import { ScheduledService } from "./scheduled/scheduled.service";
 import { ShareService } from "./share/share.service";
+import { ConversationStateService } from "./workspace/conversation-state.service";
+import { RemoteService } from "./remote/remote.service";
+import { RemoteController } from "./remote/remote.controller";
 import { ShareController } from "./share/share.controller";
 import { FactCheckService } from "./fact-check/fact-check.service";
 import { RecallService } from "./recall/recall.service";
@@ -44,6 +47,9 @@ import { KnowledgeChunk, KnowledgeSource } from "./knowledge/knowledge.entity";
 import { InternalWorkersController } from "../temporal/internal-workers.controller";
 import { WorkerTokenGuard } from "../temporal/worker-token.guard";
 import { AiGatewayClient } from "./gateway/ai-gateway.client";
+import { ChatArtifact, ChatArtifactVersion } from "./artifacts/artifact.entity";
+import { ArtifactsController } from "./artifacts/artifacts.controller";
+import { ArtifactsService } from "./artifacts/artifacts.service";
 @Module({
   imports: [
     ConfigModule,
@@ -54,6 +60,8 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
       Conversation,
       ChatProject,
       ChatLibraryItem,
+      ChatArtifact,
+      ChatArtifactVersion,
       WorkspaceRecord,
       GeneratedMedia,
       KnowledgeSource,
@@ -64,6 +72,7 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     ChatService,
     { provide: CHAT_RUNTIME, useExisting: ChatService },
     MediaService,
+    ArtifactsService,
     MapsService,
     LiveDataService,
     WebSearchService,
@@ -75,6 +84,8 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     LiveVoiceService,
     ScheduledService,
     ShareService,
+    RemoteService,
+    ConversationStateService,
     FactCheckService,
     RecallService,
     SandboxService,
@@ -89,15 +100,18 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     SkillsController,
     WorkspaceController,
     MediaController,
+    ArtifactsController,
     MapsController,
     ChatController,
     VoiceController,
     ShareController,
+    RemoteController,
     KnowledgeController,
     CanvasController,
     InternalWorkersController,
   ],
   exports: [
+    ArtifactsService,
     ChatService,
     AiGatewayClient,
     FalService,
@@ -105,6 +119,8 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
     WorkspaceService,
     ScheduledService,
     ShareService,
+    RemoteService,
+    ConversationStateService,
     FactCheckService,
     RecallService,
     VoiceService,

@@ -1,4 +1,4 @@
-import { ensureFont, findFont, isFontId } from "./fonts";
+import { ensureCodeFont, ensureFont, findFont, isFontId } from "./fonts";
 export type Palette = {
   preset: string;
   accent: string;
@@ -153,6 +153,7 @@ export function applyAppearance(value: Appearance) {
   const replyFont = findFont(value.replyFont);
   ensureFont(uiFont?.id);
   ensureFont(replyFont?.id);
+  ensureCodeFont(chosen.fonts?.code);
   if (uiFont?.stack) {
     root.dataset.gxUiFont = uiFont.id;
     root.style.setProperty("--gx-ui-font", uiFont.stack);
@@ -298,7 +299,7 @@ export function contrastRatio(a: string, b: string) {
     y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
-function mixColor(a: string, b: string, fraction: number) {
+export function mixColor(a: string, b: string, fraction: number) {
   const x = channels(a),
     y = channels(b);
   return (
@@ -312,7 +313,7 @@ function mixColor(a: string, b: string, fraction: number) {
       .join("")
   );
 }
-function readableColor(color: string, background: string, minimum: number) {
+export function readableColor(color: string, background: string, minimum: number) {
   if (contrastRatio(color, background) >= minimum) return color;
   const target =
     contrastRatio("#ffffff", background) > contrastRatio("#000000", background)

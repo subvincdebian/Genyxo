@@ -23,6 +23,13 @@ export function encode(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+export function blobOf(url: string): Blob {
+  const [head, data] = url.split(",", 2);
+  return new Blob(
+    [Uint8Array.from(atob(data ?? ""), (char) => char.charCodeAt(0))],
+    { type: /^data:([^;,]+)/.exec(head)?.[1] ?? "application/octet-stream" },
+  );
+}
 export function textFile(name: string, content: string): TurnFile {
   const bytes = new TextEncoder().encode(content);
   return {
@@ -66,8 +73,19 @@ async function shrink(file: File): Promise<Uint8Array | null> {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+  const blob = await canvas.convertToBlob({
+    type: "image/jpeg",
+    quality: 0.85,
+  });
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+export async function pictureData(file: File): Promise<string | null> {
+  const ready =
+    file.size <= 400_000 && /^image\/(?:png|jpeg)$/.test(file.type)
+      ? new Uint8Array(await file.arrayBuffer())
+      : await shrink(file);
+  return ready && ready.length <= TOTAL_LIMIT ? encode(ready) : null;
 }
 
 export async function readAttachment(

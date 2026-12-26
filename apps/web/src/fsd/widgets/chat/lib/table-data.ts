@@ -99,6 +99,35 @@ export function toCsv(table: Pick<TableData, "head" | "rows">) {
   return [table.head, ...table.rows].map((row) => row.map((cell) => csvField(cell.text.trim())).join(",")).join("\r\n");
 }
 
+/** A CSV or TSV block as a table; null when its rows do not line up. */
+export function readCsv(source: string, given?: string): TableData | null {
+  const first = source.trimStart().split("\n", 1)[0];
+  const separator = given ?? [",", ";", "\t"].reduce((best, item) => (first.split(item).length > first.split(best).length ? item : best));
+  const rows: string[][] = [[""]];
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const character = source[index];
+    const row = rows[rows.length - 1];
+    if (quoted) {
+      if (character !== '"') row[row.length - 1] += character;
+      else if (source[index + 1] === '"') row[row.length - 1] += source[index++];
+      else quoted = false;
+    } else if (character === '"' && !row[row.length - 1]) quoted = true;
+    else if (character === separator) row.push("");
+    else if (character === "\n") rows.push([""]);
+    else if (character !== "\r") row[row.length - 1] += character;
+  }
+  const filled = rows.filter((row) => row.some((value) => value.trim()));
+  const width = filled[0]?.length ?? 0;
+  if (quoted || width < 2 || filled.length < 2 || filled.some((row) => row.length !== width)) return null;
+  const cell = (value: string): Cell => {
+    const text = value.trim();
+    return { text, html: text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") };
+  };
+  const [head, ...body] = filled.map((row) => row.map(cell));
+  return { head, rows: body, align: head.map((_, column) => (isNumericColumn(body, column) ? "right" : null)) };
+}
+
 export type ChartKind = "bar" | "line" | "pie";
 export type ChartPlan = {
   labelColumn: number | null;

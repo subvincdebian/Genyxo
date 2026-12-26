@@ -11,117 +11,21 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
+  useImperativeHandle,
+  useLayoutEffect,
 } from "react";
-import sprite from "../../../web/public/images/workspace-icons.svg";
+import { createPortal } from "react-dom";
 import { canRetry, readFailure } from "./contracts";
 import type { FilterGroup } from "./catalog-filters";
+import { Icon, type IconName } from "./icons";
 import { projectColors, projectIcons } from "./project-icons";
 import { usePreferences } from "./preferences-context";
+import { copyRich } from "./rich-copy";
 import { useSignal } from "./signals";
 import { useKeptScroll } from "./use-kept";
 
-const drawn = {
-  computer:
-    "M4 4h12a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 16 14H4a1.500 1.500 0 0 1-1.500-1.500v-7A1.500 1.500 0 0 1 4 4ZM7 17h6M10 14v3",
-  cloud:
-    "M6 15.500a3.500 3.500 0 0 1-.4-6.980 4.500 4.500 0 0 1 8.700-.9A4 4 0 0 1 14 15.500Z",
-  server:
-    "M4.500 3.500h11a1 1 0 0 1 1 1V8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4.500a1 1 0 0 1 1-1ZM4.500 11h11a1 1 0 0 1 1 1v3.500a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V12a1 1 0 0 1 1-1ZM6.500 6.250h.01M6.500 13.750h.01",
-  bolt: "M11 2.800 5 11h4.500L9 17.200 15 9h-4.500Z",
-  noFolder:
-    "M3 3l14 14M7 4.500h.700l2 2H15A1.500 1.500 0 0 1 16.500 8v5.500M14 15.500H5A1.500 1.500 0 0 1 3.500 14V6",
-  target:
-    "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M13.200 10a3.200 3.200 0 1 1-6.400 0 3.200 3.200 0 0 1 6.400 0M10 10h.01",
-  plan: "M4 5.500l1 1 1.800-2M4 10.500l1 1 1.800-2M4 15.500l1 1 1.800-2M10 5.500h6M10 10.500h6M10 15.500h6",
-  brush:
-    "M4 13.500c2-6 5-8.500 6-7.500s-2.500 5-1 6 3.500-3 4.700-2.300-.7 3 .4 3.800c.7.500 1.500 0 2.400-.8",
-  shield:
-    "M10 2.800 16 5v4.500c0 3.800-2.500 6.500-6 7.700-3.500-1.200-6-3.900-6-7.700V5ZM10 7v3.500M10 13h.01",
-  sound:
-    "M3.500 8v4h2.700L10 15.200V4.800L6.200 8ZM13 7.700a3.300 3.300 0 0 1 0 4.600M15.300 5.500a6.400 6.400 0 0 1 0 9",
-  soundOff: "M3.500 8v4h2.700L10 15.200V4.800L6.200 8ZM13 8l4 4M17 8l-4 4",
-  micOff:
-    "M3.500 3.500l13 13M7.500 7.500v1.800a2.500 2.500 0 0 0 3.800 2.150M12.500 9V5.300a2.500 2.500 0 0 0-4.700-1.200M4.700 9.200a5.300 5.300 0 0 0 8.300 4.400M15.300 9.200a5.300 5.300 0 0 1-.5 2.200M10 14.500v2.700",
-  voice: "M5 8.500v3M8.300 5.500v9M11.700 3.500v13M15 7.500v5",
-  speed: "M4.600 14.800a7 7 0 1 1 10.800 0M10 11l3-3.500M10 11h.01",
-  grip: "M7.500 5h.01M12.500 5h.01M7.500 10h.01M12.500 10h.01M7.500 15h.01M12.500 15h.01",
-  changes:
-    "M5 3.500h10A1.500 1.500 0 0 1 16.500 5v10a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 15V5A1.500 1.500 0 0 1 5 3.500ZM10 6v4.500M7.750 8.250h4.500M7.750 13.250h4.500",
-  expand: "M11.500 4H16v4.500M16 4l-5 5M8.500 16H4v-4.500M4 16l5-5",
-  shrink: "M16 8.500h-4.500V4M11.500 8.500 16 4M4 11.500h4.500V16M8.500 11.500 4 16",
-  tree: "M4 5.500h.01M7.500 5.500H16M4 10h.01M7.500 10H16M4 14.500h.01M7.500 14.500H16",
-  filter: "M3.500 6h13M6 10h8M8.500 14h3",
-  unread:
-    "M10 4H5.500A1.500 1.500 0 0 0 4 5.500v9A1.500 1.500 0 0 0 5.500 16h9a1.500 1.500 0 0 0 1.500-1.500V10M17 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
-  bell: "M10 3a4.500 4.500 0 0 0-4.500 4.500c0 4-1.500 5-1.500 6h12c0-1-1.500-2-1.500-6A4.500 4.500 0 0 0 10 3M8.300 16.200a1.800 1.800 0 0 0 3.400 0",
-  menu: "M3.500 6h13M3.500 10h13M3.500 14h8.500",
-  mic: "M10 2.8a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0v-4A2.5 2.5 0 0 0 10 2.8M4.7 9.2a5.3 5.3 0 0 0 10.6 0M10 14.5v2.7",
-  send: "M10 16V4.5M5 9.3l5-5 5 5",
-  code: "m7 5.5-4.2 4.5L7 14.5m6-9 4.2 4.5-4.2 4.5",
-  branch:
-    "M6 6.5v7M6 6.5a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5m0 7a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5m8-5a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5m0 0c0 3-3.5 3-8 5",
-  copy: "M7.5 7.5h8.3v8.3H7.5zM12.5 7.5V4.2H4.2v8.3h3.3",
-  retry: "M15.8 10a5.8 5.8 0 1 1-1.7-4.1l1.7 1.7m0-3.6v3.6h-3.6",
-  globe:
-    "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M3 10h14M10 3c2.2 2 3 4.500 3 7s-.8 5-3 7c-2.200-2-3-4.500-3-7s.8-5 3-7",
-  down: "m6 8 4 4 4-4",
-  arrowDown: "M10 4v11.500M5 10.700l5 5 5-5",
-  chat: "M4 4.500h12a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H9.500L6 17.500v-3H4A1.500 1.500 0 0 1 2.500 13V6A1.500 1.500 0 0 1 4 4.500Z",
-  terminal: "m4 6 4 4-4 4m6 .5h6",
-  lock: "M6.5 9V6.500a3.500 3.500 0 0 1 7 0V9M5.500 9h9A1.500 1.500 0 0 1 16 10.500v5a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 4 15.500v-5A1.500 1.500 0 0 1 5.500 9Z",
-  undo: "M7.500 4.500 4 8l3.500 3.500M4 8h7.500a4 4 0 0 1 0 8H8",
-  attach:
-    "m15.800 9.300-6 6a3.700 3.700 0 0 1-5.200-5.200l6.300-6.300a2.500 2.500 0 0 1 3.500 3.500l-6.200 6.200a1.200 1.200 0 0 1-1.700-1.700l5.600-5.600",
-} as const;
-const symbols = {
-  search: "magnifying-glass-lg",
-  sidebar: "sidebar",
-  compose: "square-and-pencil",
-  folder: "folder",
-  library: "books",
-  plugin: "plugin",
-  clock: "clock",
-  plus: "plus-lg",
-  more: "ellipsis-horizontal",
-  pin: "pin",
-  link: "link",
-  grid: "square-grid-2x2",
-  list: "list-bullet",
-  archive: "archive",
-  trash: "trash",
-  pencil: "pencil",
-  check: "checkmark-lg",
-  close: "xmark-lg",
-  settings: "gear",
-  help: "questionmark-circle",
-  forward: "arrow-right-lg",
-  back: "arrow-left-lg",
-  file: "document-text",
-  image: "photo-on-square",
-  video: "video",
-  spark: "sparkles",
-  external: "open-link",
-  person: "person",
-  info: "info-circle",
-  heart: "heart",
-  play: "play",
-  right: "chevron-right-md",
-} as const;
-export type IconName = keyof typeof drawn | keyof typeof symbols;
-
-export function Icon({ name }: { name: IconName }) {
-  return name in drawn ? (
-    <svg className="gx-icon is-drawn" viewBox="0 0 20 20" aria-hidden="true">
-      <path d={drawn[name as keyof typeof drawn]} />
-    </svg>
-  ) : (
-    <svg className="gx-icon" viewBox="0 0 20 20" aria-hidden="true">
-      <use
-        href={`${sprite}#${symbols[name as keyof typeof symbols]}-light-20`}
-      />
-    </svg>
-  );
-}
+export { Icon, type IconName };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: "primary" | "quiet" | "plain" | "danger";
@@ -155,17 +59,20 @@ export function IconButton({
   icon,
   label,
   className = "",
+  tip,
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   icon: IconName;
   label: string;
+  tip?: string;
 }) {
   return (
     <button
       type="button"
       className={`gx-icon-button ${className}`}
       aria-label={label}
-      title={label}
+      title={tip === undefined ? label : undefined}
+      data-tip={tip}
       {...rest}
     >
       <Icon name={icon} />
@@ -175,8 +82,19 @@ export function IconButton({
 
 export const Spinner = () => <span className="gx-spinner" aria-hidden="true" />;
 
-export function CopyButton({ value }: { value: () => string }) {
+export function CopyButton({
+  value,
+  rich,
+  label,
+  tip = false,
+}: {
+  value: () => string;
+  rich?: () => string;
+  label?: string;
+  tip?: boolean;
+}) {
   const { t } = usePreferences();
+  const name = label ?? t("Copy", "Копировать");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -187,11 +105,16 @@ export function CopyButton({ value }: { value: () => string }) {
     <button
       type="button"
       className="gx-icon-button gx-copy"
-      aria-label={copied ? t("Copied", "Скопировано") : t("Copy", "Копировать")}
-      title={t("Copy", "Копировать")}
+      aria-label={copied ? t("Copied", "Скопировано") : name}
+      title={tip ? undefined : name}
+      data-tip={tip ? (copied ? t("Copied", "Скопировано") : name) : undefined}
       data-copied={copied || undefined}
       onClick={() => {
-        void navigator.clipboard.writeText(value()).then(
+        void (
+          rich
+            ? copyRich(value(), rich())
+            : navigator.clipboard.writeText(value())
+        ).then(
           () => setCopied(true),
           () => setCopied(false),
         );
@@ -208,8 +131,10 @@ export type MenuEntry =
   | Readonly<{
       label: string;
       icon?: IconName;
+      tint?: string;
       hint?: string;
-      hotkey?: "P" | "U" | "C" | "S" | "A" | "Backspace";
+      hotkey?: "O" | "P" | "U" | "R" | "D" | "C" | "S" | "A" | "Backspace";
+      deeper?: boolean;
       checked?: boolean;
       danger?: boolean;
       disabled?: boolean;
@@ -217,6 +142,9 @@ export type MenuEntry =
     }>;
 
 const closing = 180;
+export type PopoverHandle = Readonly<{
+  openAt: (x: number, y: number) => void;
+}>;
 
 export function Popover({
   trigger,
@@ -227,7 +155,9 @@ export function Popover({
   popupClassName = "",
   role,
   disabled,
+  handle,
 }: {
+  handle?: Ref<PopoverHandle>;
   trigger: ReactNode;
   className?: string;
   label?: string;
@@ -246,8 +176,18 @@ export function Popover({
   const [place, setPlace] = useState<CSSProperties>({});
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const point = useRef<DOMRect | null>(null);
+  useImperativeHandle(handle, () => ({
+    openAt: (x, y) => {
+      if (popup.current?.matches(":popover-open")) popup.current.hidePopover();
+      point.current = new DOMRect(x, y, 0, 0);
+      popup.current?.showPopover();
+    },
+  }));
+
   function position() {
-    const rect = button.current?.getBoundingClientRect();
+    const rect = point.current ?? button.current?.getBoundingClientRect();
+    point.current = null;
     if (!rect) return;
     const below = window.innerHeight - rect.bottom - 14;
     const above = rect.top - 14;
@@ -368,8 +308,13 @@ export function MenuItems({
         className={item.danger ? "gx-item is-danger" : "gx-item"}
         disabled={item.disabled}
         data-hotkey={item.hotkey}
+        data-tint={item.tint}
+        aria-haspopup={item.deeper ? "menu" : undefined}
+        onKeyDown={(event) =>
+          item.deeper && event.key === "ArrowRight" && item.onSelect()
+        }
         onClick={() => {
-          close();
+          if (!item.deeper) close();
           item.onSelect();
         }}
       >
@@ -384,6 +329,7 @@ export function MenuItems({
           </kbd>
         )}
         {item.checked && <Icon name="check" />}
+        {item.deeper && <Icon name="right" />}
       </button>
     ),
   );
@@ -498,10 +444,33 @@ type Feedback = Readonly<{
 const FeedbackContext = createContext<Feedback | null>(null);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const { t, explain } = usePreferences();
+  const { t, explain, appearance } = usePreferences();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [host, setHost] = useState<Element | null>(null);
+  const board = useRef<HTMLDivElement>(null);
   const counter = useRef(0);
+  useLayoutEffect(() => {
+    const place = () =>
+      setHost([...document.querySelectorAll("dialog:modal")].at(-1) ?? null);
+    place();
+    if (!notice) return;
+    document.addEventListener("close", place, true);
+    const removed = new MutationObserver(() => {
+      if (host && !host.isConnected) place();
+    });
+    removed.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      document.removeEventListener("close", place, true);
+      removed.disconnect();
+    };
+  }, [host, notice]);
+  useLayoutEffect(() => {
+    const element = board.current;
+    if (!notice || !element?.isConnected) return;
+    if (element.matches(":popover-open")) element.hidePopover();
+    element.showPopover();
+  }, [notice, host]);
   const value = useMemo<Feedback>(() => {
     const notify: Feedback["notify"] = (text, options) => {
       counter.current += 1;
@@ -526,39 +495,48 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     };
   }, [explain, t]);
   useEffect(() => {
-    if (!notice) return;
+    if (!notice || appearance.popups === "keep") return;
     const timer = setTimeout(
       () => setNotice(null),
       notice.action || notice.tone === "error" ? 7_000 : 3_200,
     );
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [appearance.popups, notice]);
   return (
     <FeedbackContext.Provider value={value}>
       {children}
-      <div className="gx-notices" role="status" aria-live="polite">
-        {notice && (
-          <div key={notice.id} className={`gx-notice is-${notice.tone}`}>
-            <span>{notice.text}</span>
-            {notice.action && (
-              <button
-                type="button"
-                onClick={() => {
-                  notice.action?.run();
-                  setNotice(null);
-                }}
-              >
-                {notice.action.label}
-              </button>
-            )}
-            <IconButton
-              icon="close"
-              label={t("Close", "Закрыть")}
-              onClick={() => setNotice(null)}
-            />
-          </div>
-        )}
-      </div>
+      {createPortal(
+        <div
+          ref={board}
+          className="gx-notices"
+          popover="manual"
+          role="status"
+          aria-live="polite"
+        >
+          {notice && (
+            <div key={notice.id} className={`gx-notice is-${notice.tone}`}>
+              <span>{notice.text}</span>
+              {notice.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    notice.action?.run();
+                    setNotice(null);
+                  }}
+                >
+                  {notice.action.label}
+                </button>
+              )}
+              <IconButton
+                icon="close"
+                label={t("Close", "Закрыть")}
+                onClick={() => setNotice(null)}
+              />
+            </div>
+          )}
+        </div>,
+        host ?? document.body,
+      )}
       {confirmation && (
         <Dialog
           title={confirmation.title}
@@ -771,7 +749,11 @@ const shapes: Readonly<Record<Shape, (index: number) => ReactNode>> = {
         {pair(2)}
       </>
     ) : (
-      bone(index === 1 ? "100%" : ["92%", "84%", "58%"][index % 3], index === 1 ? 150 : 13, index === 1 ? 16 : 6)
+      bone(
+        index === 1 ? "100%" : ["92%", "84%", "58%"][index % 3],
+        index === 1 ? 150 : 13,
+        index === 1 ? 16 : 6,
+      )
     ),
   form: (index) => (
     <>
@@ -812,7 +794,9 @@ const shapes: Readonly<Record<Shape, (index: number) => ReactNode>> = {
     </>
   ),
   document: (index) =>
-    index === 0 ? bone("46%", 20) : bone(["96%", "90%", "98%", "64%"][index % 4], 13),
+    index === 0
+      ? bone("46%", 20)
+      : bone(["96%", "90%", "98%", "64%"][index % 4], 13),
 };
 
 export function Loading({
@@ -912,9 +896,15 @@ export function Switch({
   );
 }
 
-export function FilterMenu({ groups }: { groups: readonly FilterGroup[] }) {
+export function FilterMenu({
+  groups,
+  name,
+}: {
+  groups: readonly FilterGroup[];
+  name?: string;
+}) {
   const { t } = usePreferences();
-  const label = t("Filter and sort", "Фильтр и сортировка");
+  const label = name ?? t("Filter and sort", "Фильтр и сортировка");
   return (
     <Popover
       className={`gx-icon-button gx-filter${groups.some((group) => group.changed) ? " is-on" : ""}`}

@@ -1,0 +1,101 @@
+:root {
+  --win: 0rem;
+}
+:root[data-frame] {
+  --win: 8.625rem;
+}
+.gx-window {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  height: 3.2rem;
+  app-region: no-drag;
+}
+.gx-window button {
+  display: grid;
+  place-items: center;
+  width: 2.875rem;
+  height: 100%;
+  border-radius: 0;
+  color: var(--soft);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.gx-window svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.gx-window button:active {
+  background: var(--press);
+}
+.gx-window button[data-hover] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.gx-window button[data-action="close-window"]:is(:active, [data-hover]) {
+  background: #c42b1c;
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-window button:hover:not(:active) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .gx-window button[data-action="close-window"]:hover {
+    background: #c42b1c;
+    color: #fff;
+  }
+}
+[data-frame] .gx-main::before,
+[data-frame] .gx-sign-in::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3.2rem;
+  app-region: drag;
+}
+[data-frame] .gx-shell[data-sidebar="closed"] .gx-main::before {
+  left: 5.2rem;
+}
+[data-frame] :is(.gx-sidebar > header, .gx-side-head > .gx-grow) {
+  app-region: drag;
+}
+[data-frame] .gx-side-head > .gx-grow {
+  align-self: stretch;
+}
+[data-frame] .gx-talk-head {
+  padding-right: calc(var(--win) - 1rem);
+  app-region: drag;
+}
+[data-frame]
+  :is(
+    dialog,
+    [popover],
+    .gx-sidebar > header > *,
+    .gx-bar > :not(.gx-grow, span.gx-title),
+    .gx-talk-head > button,
+    .gx-side-toggle,
+    .gx-update
+  ) {
+  app-region: no-drag;
+}
+[data-frame] .gx-main > .gx-scroll {
+  height: calc(100% - 3.2rem);
+  margin-top: 3.2rem;
+}
+[data-frame] .gx-main > .gx-scroll > .gx-page {
+  padding-top: 0.75rem;
+}
+@media (max-width: 760px) {
+  [data-frame] .gx-shell[data-sidebar="open"] .gx-main::before {
+    app-region: none;
+  }
+}

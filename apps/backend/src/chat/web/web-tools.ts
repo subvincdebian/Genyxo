@@ -95,12 +95,16 @@ export const activityFor = (name: string, args: Record<string, any>) =>
       : TOOLS.find((tool) => tool.name === name)?.label || "Using the web";
 
 /** Runs a web tool; pages read and results found are added to `sources`. */
+export const SITE_BLOCKED =
+  "The user does not allow this site. Use other sources, or tell the user it is blocked in Settings, Capabilities.";
+
 export async function runWebTool(
   service: WebSearchService,
   name: string,
   args: Record<string, any>,
   sources: Source[],
   language?: string,
+  allowed: (url: string) => boolean = () => true,
 ) {
   /** Registers a page once and returns its number. */
   const add = (source: Omit<Source, "n">) => {
@@ -120,7 +124,9 @@ export async function runWebTool(
     if (name === "genyxo_web_search") {
       const query = String(args.query || "").trim();
       if (!query) return { error: "Invalid arguments: query is required" };
-      const results = await service.search(query, 6, language);
+      const results = (await service.search(query, 6, language)).filter(
+        (result: WebResult) => allowed(result.url),
+      );
       return results.length
         ? {
             results: results.map((result: WebResult) => ({
@@ -135,7 +141,9 @@ export async function runWebTool(
         : { results: [], note: "No results. Try different words." };
     }
     if (name === "genyxo_read_page") {
+      if (!allowed(String(args.url || ""))) return { error: SITE_BLOCKED };
       const page = await service.read(String(args.url || ""));
+      if (!allowed(page.url)) return { error: SITE_BLOCKED };
       const n = add({
         title: page.title,
         url: page.url,

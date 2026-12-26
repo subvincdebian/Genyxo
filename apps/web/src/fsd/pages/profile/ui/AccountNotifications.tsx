@@ -23,6 +23,7 @@ import {
 import { MultiSelect } from "@/shared/ui/MultiSelect";
 import { WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { Action, Row, Section, useAccountText } from "./account-ui";
+import { QuietHours } from "./AccountWellbeing";
 import page from "./ProfilePage.module.css";
 import styles from "./AccountNotifications.module.css";
 
@@ -293,6 +294,8 @@ export function AccountNotifications() {
           </Row>
         </div>
       </Section>
+
+      <QuietHours />
 
       <div className={styles.footer}>
         <span role="status" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>

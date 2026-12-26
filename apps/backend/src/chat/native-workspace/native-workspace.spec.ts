@@ -15,11 +15,32 @@ import {
 import { RealNativeRedisState } from "../../auth/native-desktop/real-native-redis";
 import { nativeConsentPage } from "../../auth/native-desktop/native-workspace-consent";
 import type { IntegrationsService } from "../../integrations/integrations.service";
+import { BadRequestException } from "@nestjs/common";
+import type { ArtifactsService } from "../artifacts/artifacts.service";
 import type { ChatController } from "../chat.controller";
 import { PricingService } from "../pricing.service";
+import type { ChatService } from "../chat.service";
 import type { VoiceController } from "../voice/voice.controller";
 import type { WorkspaceController } from "../workspace/workspace.controller";
 import type { SkillsController } from "../skills/skills.controller";
+import type { ShareService } from "../share/share.service";
+import type { RemoteService } from "../remote/remote.service";
+import {
+  emptyConversationState,
+  type ConversationStateService,
+} from "../workspace/conversation-state.service";
+import { BillingModule } from "../../billing/billing.module";
+import type { BillingService } from "../../billing/billing.service";
+import { InvoicesModule } from "../../invoices/invoices.module";
+import type { InvoicesService } from "../../invoices/invoices.service";
+import type { NotificationsService } from "../../notifications/notifications.service";
+import { ProfileModule } from "../../profile/profile.module";
+import { AccountDataModule } from "../../account-data/account-data.module";
+import type { AccountDataService } from "../../account-data/account-data.service";
+import type { AccountDeletionService } from "../../account-data/account-deletion.service";
+import type { ProfileService } from "../../profile/profile.service";
+import { UsersModule } from "../../users/users.module";
+import type { UsersService } from "../../users/users.service";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
 import { NATIVE_WORKSPACE_OPERATIONS } from "./native-workspace-routes";
 import { ChatModule } from "../chat.module";
@@ -234,6 +255,7 @@ describe("native workspace operations", () => {
   const chat = { streamMessage: jest.fn(), getChatHistory: jest.fn() };
   const workspace = {
     patchConversation: jest.fn(),
+    conversationKey: jest.fn(),
     conversations: jest.fn(),
     library: jest.fn(),
     createLibrary: jest.fn(),
@@ -257,6 +279,50 @@ describe("native workspace operations", () => {
     remove: jest.fn(),
   };
   const voice = { speak: jest.fn() };
+  const chats = { compactConversation: jest.fn() };
+  const states = {
+    of: jest.fn(),
+    ofMany: jest.fn(),
+    place: jest.fn(),
+    mark: jest.fn(),
+    fork: jest.fn(),
+  };
+  const shares = { status: jest.fn(), share: jest.fn(), unshare: jest.fn() };
+  const remote = { open: jest.fn(), sync: jest.fn(), close: jest.fn() };
+  const users = {
+    findOneById: jest.fn(),
+    interactionSettings: jest.fn(),
+    revokeDevice: jest.fn(),
+    updateUser: jest.fn(),
+    getUserTransactions: jest.fn(),
+  };
+  const profile = {
+    security: jest.fn(),
+    updateInteractionSettings: jest.fn(),
+    disconnectSession: jest.fn(),
+    revokeSessions: jest.fn(),
+  };
+  const billing = { purchases: jest.fn() };
+  const invoices = { pdfFor: jest.fn() };
+  const data = {
+    devices: jest.fn(),
+    renameDevice: jest.fn(),
+    shared: jest.fn(),
+    files: jest.fn(),
+    ratings: jest.fn(),
+    usage: jest.fn(),
+    export: jest.fn(),
+  };
+  const deletion = { status: jest.fn(), request: jest.fn(), cancel: jest.fn() };
+  const artifacts = {
+    get: jest.fn(),
+    save: jest.fn(),
+    versions: jest.fn(),
+    version: jest.fn(),
+    export: jest.fn(),
+    addImage: jest.fn(),
+    remove: jest.fn(),
+  };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
@@ -264,8 +330,217 @@ describe("native workspace operations", () => {
     new PricingService(),
     integrations as unknown as IntegrationsService,
     skills as unknown as SkillsController,
+    chats as unknown as ChatService,
+    states as unknown as ConversationStateService,
+    shares as unknown as ShareService,
+    remote as unknown as RemoteService,
+    users as unknown as UsersService,
+    profile as unknown as ProfileService,
+    billing as unknown as BillingService,
+    invoices as unknown as InvoicesService,
+    { getUserNotifications: jest.fn() } as unknown as NotificationsService,
+    data as unknown as AccountDataService,
+    deletion as unknown as AccountDeletionService,
+    artifacts as unknown as ArtifactsService,
   );
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    states.ofMany.mockResolvedValue(new Map());
+    states.of.mockResolvedValue(emptyConversationState);
+  });
+
+  it("scopes files to the signed-in person and returns bytes as text", async () => {
+    artifacts.export.mockResolvedValue({
+      name: "Lab.pdf",
+      mime: "application/pdf",
+      data: Buffer.from("%PDF"),
+    });
+    await expect(
+      operations.run(41, "artifacts-export", { id: "a", format: "pdf" }),
+    ).resolves.toEqual({
+      name: "Lab.pdf",
+      mime: "application/pdf",
+      data: Buffer.from("%PDF").toString("base64"),
+    });
+    expect(artifacts.export).toHaveBeenCalledWith(41, "a", "pdf");
+    await operations.run(41, "artifacts-save", { id: "a", content: "x" });
+    expect(artifacts.save).toHaveBeenCalledWith(41, { id: "a", content: "x" });
+    await expect(
+      operations.run(41, "artifacts-save", { id: "a", userId: 2 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("scopes account data to the signed-in person and checks every field", async () => {
+    data.shared.mockResolvedValue({
+      items: [{ conversationId: 3, title: "A", path: "/share/tok" }],
+    });
+    await expect(operations.run(41, "account-shares", {})).resolves.toEqual({
+      items: [
+        { conversationId: 3, title: "A", url: "https://genyxo.com/share/tok" },
+      ],
+    });
+    data.export.mockResolvedValue({ items: [], next: null });
+    await operations.run(41, "account-export", { part: "chats", after: 5 });
+    expect(data.export).toHaveBeenCalledWith(
+      41,
+      expect.objectContaining({ part: "chats", after: 5 }),
+    );
+    for (const [operation, input] of [
+      ["account-export", { part: "passwords" }],
+      ["account-export", { part: "chats", userId: 2 }],
+      ["account-usage", { from: "today", to: "today" }],
+      ["account-deletion", { action: "now" }],
+      ["account-deletion", { action: "status", userId: 2 }],
+    ] as const)
+      await expect(operations.run(41, operation, input)).rejects.toMatchObject({
+        status: 400,
+      });
+    await operations.run(41, "account-deletion", {
+      action: "request",
+      email: "a@example.test",
+    });
+    expect(deletion.request).toHaveBeenCalledWith(41, "a@example.test");
+    expect(deletion.cancel).not.toHaveBeenCalled();
+  });
+
+  it("shows the account without the password hash, tokens or the picture itself", async () => {
+    users.findOneById.mockResolvedValue({
+      id: 41,
+      credits: "12.5",
+      avatar: "data:image/png;base64,AA==",
+      password: "hash",
+    });
+    profile.security.mockResolvedValue({
+      hasPassword: true,
+      emailVerified: true,
+      providers: ["Google"],
+    });
+    await expect(operations.run(41, "account-overview", {})).resolves.toEqual({
+      credits: 12.5,
+      hasAvatar: true,
+      hasPassword: true,
+      emailVerified: true,
+      providers: ["Google"],
+    });
+  });
+
+  it("closes only the caller's session and disconnects its live sockets", async () => {
+    const id = "b".repeat(64);
+    users.revokeDevice.mockResolvedValue([id]);
+    await operations.run(41, "session-revoke", { id });
+    expect(users.revokeDevice).toHaveBeenCalledWith(41, id);
+    expect(profile.disconnectSession).toHaveBeenCalledWith(id);
+    await expect(
+      operations.run(41, "session-revoke", { id: "../42" }),
+    ).rejects.toThrow("invalid_id");
+    expect(users.revokeDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves only known interaction settings and an uploaded picture", async () => {
+    profile.updateInteractionSettings.mockResolvedValue({ voice: "Puck" });
+    await expect(
+      operations.run(41, "interactions-save", { voice: "Puck" }),
+    ).resolves.toMatchObject({ voice: "Puck", shortcuts: null });
+    await expect(
+      operations.run(41, "interactions-save", { voice: "Nobody" }),
+    ).rejects.toThrow("invalid_request");
+    await expect(
+      operations.run(41, "interactions-save", { role: "ADMIN" }),
+    ).rejects.toThrow("unexpected_field");
+    await expect(
+      operations.run(41, "avatar-save", {
+        avatar: "https://example.org/track.png",
+      }),
+    ).rejects.toThrow("invalid_request");
+    expect(users.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("returns purchases without payment internals and a receipt of the caller", async () => {
+    billing.purchases.mockResolvedValue({
+      items: [{ id: 7, pack: "Pro", credits: 10, packId: 2, externalId: "x" }],
+    });
+    const { items } = (await operations.run(41, "account-purchases", {})) as {
+      items: Record<string, unknown>[];
+    };
+    expect(items[0]).not.toHaveProperty("externalId");
+    invoices.pdfFor.mockResolvedValue({
+      invoice: { number: "GX-1" },
+      pdf: Buffer.from("pdf"),
+    });
+    await expect(
+      operations.run(41, "account-receipt", { id: 7 }),
+    ).resolves.toEqual({ number: "GX-1", data: "cGRm" });
+    expect(invoices.pdfFor).toHaveBeenCalledWith(41, 7);
+  });
+
+  it("shares a snapshot link on the public site and never a token alone", async () => {
+    shares.share.mockResolvedValue({
+      shared: true,
+      token: "secret",
+      path: "/share/abc",
+      sharedAt: "now",
+      upToDate: true,
+    });
+    await expect(
+      operations.run(41, "conversations-share", { id: 5, action: "create" }),
+    ).resolves.toEqual({
+      shared: true,
+      url: "https://genyxo.com/share/abc",
+      sharedAt: "now",
+      upToDate: true,
+    });
+    expect(shares.share).toHaveBeenCalledWith(41, 5);
+    await expect(
+      operations.run(41, "conversations-share", { id: 5, action: "publish" }),
+    ).rejects.toThrow();
+  });
+
+  it("copies a private chat link without making the chat public", async () => {
+    workspace.conversationKey.mockResolvedValue({ publicId: "abc" });
+    await expect(
+      operations.run(41, "conversations-share", { id: 5, action: "link" }),
+    ).resolves.toEqual({ url: "https://genyxo.com/c/abc" });
+    expect(workspace.conversationKey).toHaveBeenCalledWith(
+      expect.objectContaining({ user: expect.objectContaining({ id: 41 }) }),
+      5,
+    );
+    expect(shares.share).not.toHaveBeenCalled();
+  });
+
+  it("hands the one-time code only in the part of the link that stays local", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    remote.open.mockResolvedValue({ code: "abc", codeUntil: 1, until: 2 });
+    await expect(
+      operations.run(41, "remote-open", { id, title: "Chat" }),
+    ).resolves.toEqual({
+      codeUntil: 1,
+      until: 2,
+      url: `https://genyxo.com/remote/${id}#abc`,
+    });
+    expect(remote.open).toHaveBeenCalledWith(41, id, "Chat");
+    await expect(
+      operations.run(41, "remote-sync", { id, mode: "full" }),
+    ).rejects.toThrow();
+  });
+
+  it("forks and marks only as the caller, with checked ids", async () => {
+    states.fork.mockResolvedValue({ id: 9, title: "Copy", userId: 41 });
+    await expect(
+      operations.run(41, "conversations-fork", {
+        id: 5,
+        messageId: 7,
+        title: "Copy",
+      }),
+    ).resolves.toEqual(expect.objectContaining({ id: 9, title: "Copy" }));
+    expect(states.fork).toHaveBeenCalledWith(41, 5, {
+      title: "Copy",
+      messageId: 7,
+    });
+    await expect(
+      operations.run(41, "conversations-mark", { id: 5, messageId: "7" }),
+    ).rejects.toThrow();
+    expect(states.mark).not.toHaveBeenCalled();
+  });
 
   it("speaks validated text only and limits each account", async () => {
     voice.speak.mockResolvedValue({ audio: "AA==", mimeType: "audio/L16" });
@@ -283,6 +558,18 @@ describe("native workspace operations", () => {
       audio: "AA==",
       mimeType: "audio/L16",
     });
+  });
+
+  it("compacts only the caller's chat and limits repeats", async () => {
+    const usage = { used: 900, limit: 100_000, compacted: true };
+    chats.compactConversation.mockResolvedValue(usage);
+    const compact = (id: unknown) =>
+      operations.run(41, "conversations-compact", { id });
+    await expect(compact("5")).rejects.toThrow();
+    for (let index = 0; index < 6; index += 1)
+      await expect(compact(5)).resolves.toEqual(usage);
+    expect(chats.compactConversation).toHaveBeenCalledWith(41, 5);
+    await expect(compact(5)).rejects.toMatchObject({ status: 429 });
   });
 
   it("passes only the authenticated account and drops private columns", async () => {
@@ -367,6 +654,28 @@ describe("native workspace operations", () => {
     ).rejects.toThrow("unexpected_field");
     expect(workspace.updatePin).toHaveBeenCalledTimes(1);
     expect(workspace.createLibrary).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists and saves the documents of one chat", async () => {
+    const caller = { user: { id: 41 }, headers: {} };
+    const row = { id: 9, userId: 41, name: "a.md", conversationId: 5 };
+    workspace.createLibrary.mockResolvedValue(row);
+    workspace.library.mockResolvedValue({ items: [row], hasMore: false });
+    const page = await operations.run(41, "library-list", {
+      conversationId: 5,
+    });
+    expect(workspace.library).toHaveBeenCalledWith(caller, {
+      conversationId: 5,
+    });
+    expect(page).toMatchObject({ items: [{ conversationId: 5 }] });
+    const input = {
+      name: "a.md",
+      type: "document",
+      content: "text",
+      conversationId: 5,
+    };
+    await operations.run(41, "library-create", input);
+    expect(workspace.createLibrary).toHaveBeenCalledWith(caller, input);
   });
 
   it("rejects foreign fields before any service call", async () => {
@@ -517,14 +826,23 @@ describe("native workspace module", () => {
     );
     const available = new Set<unknown>([
       ...(module.providers ?? []),
-      ...Reflect.getMetadata("exports", ChatModule),
+      ...[
+        ChatModule,
+        UsersModule,
+        ProfileModule,
+        AccountDataModule,
+        BillingModule,
+        InvoicesModule,
+      ].flatMap((item) => Reflect.getMetadata("exports", item)),
     ]);
     const missing = Reflect.getMetadata(
       "design:paramtypes",
       NativeWorkspaceOperations,
     )
       .filter((item: { name: string }) =>
-        /^(Skills|Voice|Chat|Workspace)/.test(item.name),
+        /^(Skills|Voice|Chat|Workspace|Users|Profile|Billing|Invoices)/.test(
+          item.name,
+        ),
       )
       .filter((item: unknown) => !available.has(item))
       .map((item: { name: string }) => item.name);

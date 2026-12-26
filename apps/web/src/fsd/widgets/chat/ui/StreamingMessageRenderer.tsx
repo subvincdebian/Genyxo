@@ -1,124 +1,177 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useId, useMemo, useState, useSyncExternalStore, type ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
-import { codeToTokens, type ThemedToken } from "shiki";
-import { Check, Copy, PanelRightOpen } from "lucide-react";
-import { Button } from "@genyxo/ui";
-import { usePlatformStore } from "@/shared/model/platform-store";
+import { answerFormat, cellHtml, nodeText, settleAnswer, type CalloutTone, type HastNode } from "@/features/conversation/model/answer-format";
+import { extractMath, loadMath, renderTex, type MathSegment } from "@/features/conversation/model/math";
+import { withoutNext } from "@/features/conversation/model/next";
+import { useLanguage } from "@/shared/i18n";
+import { readCsv, type TableData } from "../lib/table-data";
+import { AnswerCode, AnswerIcon } from "./AnswerCode";
+import styles from "./AnswerContent.module.css";
+import { DataTable } from "./DataTable";
+import { MermaidDiagram } from "./MermaidDiagram";
+import { AnswerCard } from "./RichCards";
 
-const PREVIEWABLE_LANGS = new Set(["html", "svg", "jsx", "tsx", "mermaid"]);
-
-interface ShikiCodeBlockProps {
-  language: string;
-  code: string;
+let mathReady = false;
+const mathListeners = new Set<() => void>();
+const watchMath = (listener: () => void) => {
+  mathListeners.add(listener);
+  return () => void mathListeners.delete(listener);
+};
+function useMath(needed: boolean) {
+  useEffect(() => {
+    if (!needed || mathReady) return;
+    void loadMath().then(
+      () => {
+        mathReady = true;
+        mathListeners.forEach((listener) => listener());
+      },
+      () => undefined,
+    );
+  }, [needed]);
+  return useSyncExternalStore(watchMath, () => mathReady, () => false);
 }
 
-const ShikiCodeBlock = memo(function ShikiCodeBlock({
-  language,
-  code,
-}: ShikiCodeBlockProps) {
-  const [tokens, setTokens] = useState<ThemedToken[][] | null>(null);
+function Formula({ segment }: { segment: MathSegment }) {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
-  const openCanvasArtifact = usePlatformStore((s) => s.openCanvasArtifact);
-
   useEffect(() => {
-    let cancelled = false;
-    const lang = language.toLowerCase() || "text";
-    codeToTokens(code, {
-      lang: lang as Parameters<typeof codeToTokens>[1]["lang"],
-      theme: "github-dark-default",
-    })
-      .then((result) => {
-        if (!cancelled) setTokens(result.tokens);
-      })
-      .catch(() => {
-        if (!cancelled) setTokens(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [code, language]);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable in restricted context
-    }
-  };
-
-  const canPreview = PREVIEWABLE_LANGS.has(language.toLowerCase());
-
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const html = segment.pending ? null : renderTex(segment.tex, segment.display);
+  const drawn = html === null ? <code>{segment.pending ? "" : segment.tex}</code> : <span dangerouslySetInnerHTML={{ __html: html }} />;
+  if (!segment.display) return <span className={styles.math}>{drawn}</span>;
+  const label = copied ? t("chat.code.copied", "Copied") : t("chat.math.copy", "Copy LaTeX");
   return (
-    <div className="gx:my-3 gx:overflow-hidden gx:rounded-[var(--radius-gx-sm)] gx:border gx:border-gx-border gx:bg-gx-ink/90">
-      <div className="gx:flex gx:items-center gx:justify-between gx:border-b gx:border-gx-border gx:bg-gx-surface/80 gx:px-3 gx:py-1.5 gx:text-xs gx:text-gx-text-2">
-        <span className="gx:font-mono gx:uppercase gx:tracking-wider">
-          {language || "text"}
-        </span>
-        <div className="gx:flex gx:items-center gx:gap-1.5">
-          {canPreview ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                openCanvasArtifact({
-                  id: `artifact-${Date.now()}`,
-                  title: `${language.toUpperCase()} Artifact`,
-                  language,
-                  code,
-                })
-              }
-              aria-label="Open in Artifacts sandbox"
-            >
-              <PanelRightOpen className="gx:h-3.5 gx:w-3.5" aria-hidden="true" />
-              <span>Preview</span>
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleCopy}
-            aria-label={copied ? "Copied code" : "Copy code"}
-          >
-            {copied ? (
-              <Check className="gx:h-3.5 gx:w-3.5 gx:text-gx-mint" aria-hidden="true" />
-            ) : (
-              <Copy className="gx:h-3.5 gx:w-3.5" aria-hidden="true" />
-            )}
-            <span>{copied ? "Copied" : "Copy"}</span>
-          </Button>
-        </div>
-      </div>
-      <pre className="gx:overflow-x-auto gx:p-3.5 gx:font-mono gx:text-[13px] gx:leading-relaxed">
-        <code>
-          {tokens
-            ? tokens.map((line, lineIdx) => (
-                <span key={lineIdx} className="gx:block">
-                  {line.length === 0 ? "\n" : null}
-                  {line.map((token, tokenIdx) => (
-                    <span
-                      key={tokenIdx}
-                      style={{ color: token.color }}
-                    >
-                      {token.content}
-                    </span>
-                  ))}
-                </span>
-              ))
-            : code}
-        </code>
-      </pre>
-    </div>
+    <span className={styles.formula} aria-busy={segment.pending || undefined}>
+      <span className={styles.formulaScroll} tabIndex={0}>{drawn}</span>
+      {!segment.pending && (
+        <button
+          type="button"
+          className={styles.tool}
+          aria-label={label}
+          title={label}
+          data-copied={copied || undefined}
+          onClick={() => void navigator.clipboard.writeText(segment.tex).then(() => setCopied(true), () => undefined)}
+        >
+          <AnswerIcon name={copied ? "check" : "copy"} />
+        </button>
+      )}
+    </span>
   );
-});
+}
+
+const TONE_ICONS: Readonly<Record<CalloutTone, string>> = {
+  note: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14 M10 9.2v4 M10 6.7h.01",
+  tip: "M7.5 13.5c0-1.5-2-2.5-2-5.2a4.5 4.5 0 0 1 9 0c0 2.7-2 3.7-2 5.2z M8.3 16.5h3.4",
+  important: "M10 3.5l2 4.2 4.5.6-3.3 3.2.8 4.5-4-2.2-4 2.2.8-4.5L3.5 8.3l4.5-.6z",
+  warning: "M10 3.8L17 16H3z M10 8.5V12 M10 14h.01",
+  caution: "M7.2 3.5h5.6l3.7 3.7v5.6l-3.7 3.7H7.2l-3.7-3.7V7.2z M10 7v3.7 M10 13h.01",
+};
+
+function Callout({ tone, title, children }: { tone: CalloutTone; title: string; children: React.ReactNode }) {
+  const { t } = useLanguage();
+  const names: Readonly<Record<CalloutTone, string>> = {
+    note: t("chat.callout.note", "Note"),
+    tip: t("chat.callout.tip", "Tip"),
+    important: t("chat.callout.important", "Important"),
+    warning: t("chat.callout.warning", "Warning"),
+    caution: t("chat.callout.caution", "Caution"),
+  };
+  return (
+    <aside className={styles.callout} data-tone={tone}>
+      <p className={styles.calloutTitle}>
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+          <path d={TONE_ICONS[tone]} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {title || names[tone]}
+      </p>
+      {children}
+    </aside>
+  );
+}
+
+const elements = (node: HastNode | undefined, tag: string): HastNode[] =>
+  (node?.children ?? []).flatMap((child) => (child.tagName === tag ? [child] : elements(child, tag)));
+
+function readTable(node: HastNode, segments: readonly MathSegment[]): TableData {
+  const cell = (item: HastNode) => ({
+    text: nodeText(item).trim(),
+    html: (item.children ?? [])
+      .map((child) => cellHtml(child, (index) => renderTex(segments[index]?.tex ?? "", false) ?? ""))
+      .join(""),
+  });
+  const [head, ...rows] = elements(node, "tr");
+  const cells = [...elements(head, "th")];
+  return {
+    head: cells.map(cell),
+    rows: rows.map((row) => elements(row, "td").map(cell)),
+    align: cells.map((item) => {
+      const align = item.properties?.align;
+      return align === "left" || align === "right" || align === "center" ? align : null;
+    }),
+  };
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+type Components = ComponentProps<typeof ReactMarkdown>["components"];
+
+function componentsFor(segments: readonly MathSegment[], streaming: boolean, length: number): Components {
+  return {
+    span({ node }) {
+      const segment = segments[Number((node as HastNode | undefined)?.properties?.dataMath)];
+      return segment ? <Formula segment={segment} /> : null;
+    },
+    aside({ node, children }) {
+      const { dataTone, dataTitle } = (node as HastNode).properties ?? {};
+      return <Callout tone={dataTone as CalloutTone} title={String(dataTitle ?? "")}>{children}</Callout>;
+    },
+    details({ children, node }) {
+      return <details className={styles.fold} open={Boolean((node as HastNode).properties?.open)}>{children}</details>;
+    },
+    table({ node }) {
+      return <DataTable table={readTable(node as HastNode, segments)} />;
+    },
+    pre({ node }) {
+      const code = (node as HastNode | undefined)?.children?.[0];
+      const classes = code?.properties?.className;
+      const info = Array.isArray(classes) ? String(classes[0] ?? "").replace(/^language-/, "") : "";
+      const source = code ? nodeText(code).replace(/\n$/, "") : "";
+      const end = (node as { position?: { end?: { offset?: number } } } | undefined)?.position?.end?.offset ?? 0;
+      const writing = streaming && end >= length;
+      if (info.startsWith("genyxo-")) return writing ? null : <AnswerCard kind={info.slice(7)} source={source} />;
+      if (info === "mermaid" && !writing) return <MermaidDiagram source={source} />;
+      const sheet = writing || !/^(?:csv|tsv)$/.test(info) ? null : readCsv(source, info === "tsv" ? "\t" : undefined);
+      if (sheet) return <DataTable table={sheet} />;
+      const named = /^(?:([\w+#-]+):)?([\w./\\-]*[\w-]\.(\w+))$/.exec(info);
+      const meta = (code as { data?: { meta?: string } } | undefined)?.data?.meta ?? "";
+      const title = /(?:title|file(?:name)?)="?([^"\s]+)/.exec(meta)?.[1];
+      return <AnswerCode language={named ? (named[1] ?? named[3]) : info} name={named?.[2] ?? title} code={source} writing={writing} />;
+    },
+    a({ href, children, node, ...props }) {
+      const safe = href && /^(https?:|mailto:|\/|#)/i.test(href) ? href : undefined;
+      const outside = safe?.startsWith("http");
+      const label = node ? nodeText(node as HastNode) : "";
+      const cite = outside && /^\[?\d{1,3}\]?$/.test(label);
+      return (
+        <a {...props} href={safe} target={outside ? "_blank" : undefined} rel={outside ? "noopener noreferrer" : undefined} className={cite ? "gx-cite" : undefined} data-index={cite ? label.replace(/\D/g, "") : undefined}>
+          {cite ? hostOf(safe!) : children}
+        </a>
+      );
+    },
+  };
+}
 
 export interface StreamingMessageRendererProps {
   content: string;
@@ -126,70 +179,38 @@ export interface StreamingMessageRendererProps {
   isStreaming?: boolean;
 }
 
-export const StreamingMessageRenderer = memo(function StreamingMessageRenderer({
-  content,
-  thinking,
-  isStreaming = false,
-}: StreamingMessageRendererProps) {
-  const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);
-  const rehypePlugins = useMemo(() => [rehypeKatex], []);
+export const StreamingMessageRenderer = memo(function StreamingMessageRenderer({ content, thinking, isStreaming = false }: StreamingMessageRendererProps) {
+  const { t } = useLanguage();
+  const math = useMemo(() => {
+    const clean = withoutNext(content, isStreaming);
+    return extractMath(isStreaming ? settleAnswer(clean) : clean, { streaming: isStreaming });
+  }, [content, isStreaming]);
+  const ready = useMath(math.segments.length > 0);
+  const prefix = useId();
+  const footnotes = useMemo(
+    () => ({ clobberPrefix: `${prefix}-`, footnoteLabel: t("chat.footnotes.label", "Footnotes"), footnoteBackLabel: t("chat.footnotes.back", "Back to the text") }),
+    [prefix, t],
+  );
+  const rehype = useMemo(() => [answerFormat(math.segments)], [math]);
+  const components = useMemo(
+    () => componentsFor(math.segments, isStreaming, math.text.trimEnd().length),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [math, isStreaming, ready],
+  );
 
   return (
-    <div className="gx:space-y-2 gx:text-[15px] gx:leading-7 gx:text-gx-text">
+    <div className={styles.answer}>
       {thinking ? (
-        <details className="gx:rounded-[var(--radius-gx-sm)] gx:border gx:border-gx-border gx:bg-gx-surface/60 gx:px-3.5 gx:py-2 gx:text-xs gx:text-gx-text-2">
-          <summary className="gx:cursor-pointer gx:select-none gx:font-medium gx:text-gx-text-2">
-            {isStreaming ? "Thinking…" : "Thought process"}
-          </summary>
-          <p className="gx:mt-2 gx:whitespace-pre-wrap gx:leading-relaxed">{thinking}</p>
+        <details className={styles.thinking}>
+          <summary>{isStreaming ? t("chat.thinking.now", "Thinking…") : t("chat.thinking.done", "Thought process")}</summary>
+          <p>{thinking}</p>
         </details>
       ) : null}
-
-      <div className="gx:prose gx:prose-invert gx:max-w-none gx:break-words">
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
-          rehypePlugins={rehypePlugins}
-          components={{
-            code({ className, children, ...props }) {
-              const match = /language-([\w-]+)/.exec(className || "");
-              const raw = String(children).replace(/\n$/, "");
-              if (match) {
-                return <ShikiCodeBlock language={match[1]} code={raw} />;
-              }
-              return (
-                <code
-                  className="gx:rounded gx:bg-gx-elevated gx:px-1.5 gx:py-0.5 gx:font-mono gx:text-[0.875em] gx:text-gx-mint"
-                  {...props}
-                >
-                  {children}
-                </code>
-              );
-            },
-            a({ href, children, ...props }) {
-              const safeHref =
-                href && /^(https?:|mailto:|\/)/i.test(href) ? href : undefined;
-              return (
-                <a
-                  href={safeHref}
-                  target={safeHref?.startsWith("http") ? "_blank" : undefined}
-                  rel={safeHref?.startsWith("http") ? "noopener noreferrer" : undefined}
-                  className="gx:text-gx-teal gx:underline gx:underline-offset-2 gx:hover:text-gx-mint"
-                  {...props}
-                >
-                  {children}
-                </a>
-              );
-            },
-          }}
-        >
-          {content}
+      <div className={styles.text} data-answer>
+        <ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }]]} remarkRehypeOptions={footnotes} rehypePlugins={rehype} components={components}>
+          {math.text}
         </ReactMarkdown>
-        {isStreaming ? (
-          <span
-            aria-hidden="true"
-            className="gx:ml-1 gx:inline-block gx:h-4 gx:w-2 gx:animate-pulse gx:rounded-xs gx:bg-gx-teal gx:align-middle"
-          />
-        ) : null}
+        {isStreaming ? <span aria-hidden="true" className={styles.caret} /> : null}
       </div>
     </div>
   );

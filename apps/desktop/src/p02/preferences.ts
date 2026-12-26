@@ -21,7 +21,8 @@ export type Appearance = Record<Key, string>;
 export const defaults = Object.fromEntries(
   Object.entries(choices).map(([k, v]) => [k, v[0]]),
 ) as Appearance;
-export type Lang = "ru" | "en";
+export const langs = ["en", "uk", "es", "de", "fr", "ru"] as const;
+export type Lang = (typeof langs)[number];
 export type Text = (en: string, ru: string) => string;
 export const sendKeys = [
   "enter",
@@ -73,6 +74,11 @@ export function validateAppearance(raw: unknown): Appearance {
   ) as Appearance;
 }
 const storageKey = "genyxo.desktop.appearance.v1";
+const BASE = "en";
+export function readLang(value: unknown, base: unknown = BASE): Lang {
+  const lang = langs.find((id) => id === value) ?? BASE;
+  return lang === "ru" && base !== BASE ? BASE : lang;
+}
 export function readPreferences(): {
   appearance: Appearance;
   lang: Lang;
@@ -82,11 +88,11 @@ export function readPreferences(): {
     const v = JSON.parse(localStorage.getItem(storageKey) || "{}");
     return {
       appearance: validateAppearance(v?.appearance),
-      lang: v?.lang === "en" ? "en" : "ru",
+      lang: readLang(v?.lang, v?.base ?? null),
       sendKey: readSendKey(v?.sendKey),
     };
   } catch {
-    return { appearance: { ...defaults }, lang: "ru", sendKey: "enter" };
+    return { appearance: { ...defaults }, lang: BASE, sendKey: "enter" };
   }
 }
 export function savePreferences(
@@ -100,6 +106,7 @@ export function savePreferences(
       JSON.stringify({
         appearance: validateAppearance(appearance),
         lang,
+        base: BASE,
         sendKey: readSendKey(sendKey),
       }),
     );

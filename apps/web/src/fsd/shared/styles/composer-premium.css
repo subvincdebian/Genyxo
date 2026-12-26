@@ -343,6 +343,14 @@
 #chatBox a.gx-cite:hover { color: var(--gx-text); background: var(--gx-active); }
 
 /* ---------- Memory ---------- */
+.gx-file-card { display: flex; align-items: center; gap: 12px; width: min(420px, 100%); margin: 6px 0; padding: 10px 12px; border: 1px solid var(--gx-border-strong); border-radius: 14px; }
+.gx-file-card > svg { flex: none; color: var(--gx-muted); }
+.gx-file-card > span { display: grid; flex: 1; min-width: 0; }
+.gx-file-card strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.gx-file-card small { color: var(--gx-muted); }
+.gx-file-card > a { flex: none; padding: 6px 10px; border-radius: 9px; color: var(--gx-text); font: 500 13px/1.2 var(--gx-font); text-decoration: none; transition: background-color 140ms, transform 140ms; }
+.gx-file-card > a:active { transform: scale(.97); }
+@media (hover: hover) { .gx-file-card > a:hover { background: var(--gx-hover); } }
 .gx-memory-pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 9px; border: 0; border-radius: 999px; color: var(--gx-muted); background: transparent; font: 500 13px/1 var(--gx-font); cursor: pointer; animation: gx-src-in 360ms var(--gx-spring) both; transition: background-color 140ms, color 140ms; }
 .gx-memory-pill:hover { color: var(--gx-text); background: var(--gx-hover); }
 .gx-memory-pill > svg:last-child { opacity: .6; }

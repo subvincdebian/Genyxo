@@ -1,0 +1,252 @@
+import assert from "node:assert/strict";
+import { button, finish, open, problems, shot } from "./browser-kit.mjs";
+
+const block = (value) =>
+  `\`\`\`genyxo-action\n${JSON.stringify(value)}\n\`\`\``;
+const calls = (page, name) =>
+  page.evaluate(
+    (operation) =>
+      window.qa.calls
+        .filter(([id]) => id === operation)
+        .map(([, input]) => input),
+    name,
+  );
+const emit = (page, value) =>
+  page.evaluate((item) => window.qa.emit(item), value);
+const answer = (page, text) => page.locator(".is-answer", { hasText: text });
+const row = (page, title) => page.locator(".gx-row", { hasText: title });
+
+async function buttons(page) {
+  await row(page, "Идеи для сайта").getByRole("button").first().click();
+  const first = answer(page, "Определите цель");
+  await first.waitFor();
+  await button(first, "Закрепить главу").click();
+  await button(first, "Открепить главу").waitFor();
+  await button(page, "Главы").click();
+  await page.getByRole("menuitem", { name: "Первые шаги" }).waitFor();
+  await shot(page, "chapters");
+  await page.getByRole("menuitem", { name: "Первые шаги" }).click();
+  await button(first, "Хороший ответ").click();
+  assert.deepEqual((await calls(page, "conversations-mark")).at(-1), {
+    id: 9,
+    messageId: 2,
+    rating: "up",
+  });
+  await page.evaluate(() => (window.qa.refuseMark = true));
+  await button(first, "Плохой ответ").click();
+  await page.waitForFunction(
+    () =>
+      window.qa.calls.filter(([id]) => id === "conversations-mark").length ===
+      3,
+  );
+  await first
+    .getByRole("button", { name: "Хороший ответ", pressed: true })
+    .waitFor();
+  await page.evaluate(() => (window.qa.refuseMark = false));
+  await button(first, "Новая ветка отсюда").hover();
+  await shot(page, "answer-buttons");
+  await button(first, "Прочитать вслух").click();
+  await button(first, "Остановить чтение").click();
+  await button(first, "Прочитать вслух").waitFor();
+  await button(first, "Спросить в боковом чате").click();
+  const side = page.getByRole("complementary", { name: "Боковая панель" });
+  await side.locator(".gx-quote", { hasText: "Первые шаги" }).waitFor();
+  await shot(page, "side-quote");
+  await side.getByPlaceholder("Задайте быстрый вопрос").fill("Почему пяти?");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.qa.turns.length === 1);
+  const turn = await page.evaluate(() => window.qa.turns[0]);
+  assert.equal(turn.files[0].name, "Цитата ответа.txt");
+  assert.equal(turn.conversationId, undefined);
+  await emit(page, { status: "conversation", conversationId: 30 });
+  await emit(page, { token: "Пять человек находят почти все ошибки." });
+  await emit(page, { status: "done", messageId: 31 });
+  await button(page, "Активность (Ctrl+Shift+A)").click();
+  await side.getByText("бриф.pdf").waitFor();
+  await side.getByText("example.com").waitFor();
+  const log = page.locator(".gx-main .gx-work").first();
+  await log.getByRole("button", { name: /1 шаг/ }).click();
+  await log.getByText("Поиск в интернете").waitFor();
+  assert.equal(await log.getByText("Чтение истории чата").count(), 0);
+  assert.equal(await side.getByText("Поиск в интернете").count(), 0);
+  await shot(page, "summary");
+  await button(page, "Активность (Ctrl+Shift+A)").click();
+
+  await button(first, "Новая ветка отсюда").click();
+  await page.getByText("Ветка чата").waitFor();
+  assert.deepEqual((await calls(page, "conversations-fork")).at(-1), {
+    id: 9,
+    title: "Идеи для сайта (ветка)",
+    messageId: 2,
+  });
+  await page.locator(".gx-row.is-fork").waitFor();
+  await shot(page, "forked");
+  await page
+    .locator(".gx-notice")
+    .first()
+    .waitFor({ state: "hidden", timeout: 15_000 });
+  await page.locator(".gx-forked button").click();
+  await page.locator(".gx-title", { hasText: /^Идеи для сайта$/ }).waitFor();
+}
+
+async function header(page) {
+  await page.locator(".gx-title").click();
+  await page.getByLabel("Название чата").fill("Сайт кофейни");
+  await shot(page, "rename");
+  await page.keyboard.press("Enter");
+  await row(page, "Сайт кофейни").first().waitFor();
+  await page.locator(".gx-title").click();
+  await page.getByLabel("Название чата").fill("Не то");
+  await page.keyboard.press("Escape");
+  await page.locator(".gx-title", { hasText: "Сайт кофейни" }).waitFor();
+  await button(page, "Устройство: Без доступа к компьютеру").click();
+  await page.getByText("Чат не видит ваши файлы").waitFor();
+  await shot(page, "device-off");
+  await page.keyboard.press("Escape");
+  await button(page, "Поделиться чатом").click();
+  await button(page, "Создать публичную ссылку").click();
+  await page.getByLabel("Публичная ссылка").waitFor();
+  await shot(page, "share");
+  await button(page, "Отключить ссылку").click();
+  await button(page, "Создать публичную ссылку").waitFor();
+  await page.keyboard.press("Escape");
+  await button(page, "Действия с чатом").click();
+  await shot(page, "chat-menu");
+  await page.keyboard.press("u");
+  assert.deepEqual((await calls(page, "conversations-update")).at(-1), {
+    id: 9,
+    unread: true,
+  });
+  await button(page, "Действия с чатом").click();
+  await page.getByRole("menuitem", { name: "В проект" }).click();
+  await page.getByRole("menuitemradio").first().waitFor();
+  await shot(page, "chat-menu-project");
+  await page.keyboard.press("Escape");
+}
+
+async function folder(page) {
+  await button(page, "Проект или папка: не выбраны").click();
+  await shot(page, "places");
+  await page.getByRole("menuitemradio", { name: /site/ }).click();
+  await button(page, "Права агента: Спрашивать всегда").waitFor();
+  await button(page, "Устройство: Этот компьютер").waitFor();
+  await page.locator(".gx-main textarea").fill("Проверь тесты");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.qa.turns.length === 2);
+  assert.deepEqual(
+    await page.evaluate(() => window.qa.turns[1].files.map(({ name }) => name)),
+    ["genyxo-code.txt"],
+  );
+  await emit(page, {
+    token: `Запускаю.\n\n${block({ tool: "run", command: "npm test" })}`,
+  });
+  await emit(page, { status: "done", messageId: 50 });
+  await button(page, "Выполнить").waitFor();
+  await shot(page, "chat-agent");
+  assert.equal(
+    await page.evaluate(
+      () => window.qa.code.filter(([name]) => name === "run").length,
+    ),
+    0,
+  );
+  await button(page, "Выполнить").click();
+  await page.waitForFunction(() => window.qa.turns.length === 3);
+  await emit(page, { token: "Тесты прошли." });
+  await emit(page, { status: "done", messageId: 52 });
+  await answer(page, "Тесты прошли").waitFor();
+  await button(page, "Genyxo").waitFor();
+  await row(page, "Сайт кофейни").first().waitFor();
+  await button(page, "Устройство: Этот компьютер").click();
+  await shot(page, "device-on");
+  await page.getByRole("menuitem", { name: "Отключить папку" }).click();
+  await button(page, "Устройство: Без доступа к компьютеру").waitFor();
+  assert.equal(
+    await button(page, "Права агента: Спрашивать всегда").count(),
+    0,
+  );
+}
+
+async function groups(page) {
+  await page
+    .locator(".gx-row[data-unread]", { hasText: "План запуска" })
+    .waitFor();
+  await row(page, "План запуска").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "В раздел" }).click();
+  await page.getByRole("menuitem", { name: "Новый раздел…" }).click();
+  await page.getByRole("textbox", { name: "Название" }).fill("Работа");
+  await page.keyboard.press("Enter");
+  const work = page.locator(".gx-group", { hasText: "Работа" });
+  await work.locator(".gx-row", { hasText: "План запуска" }).waitFor();
+  await row(page, "Отчёт за месяц").dragTo(work.locator("header"));
+  await work.locator(".gx-row", { hasText: "Отчёт за месяц" }).waitFor();
+  await shot(page, "sections");
+  await work.locator("header").hover();
+  await button(page, "Действия раздела: Работа").click();
+  await page.getByRole("menuitem", { name: "Свернуть остальные" }).click();
+  await page
+    .locator(".gx-group[data-folded]", { hasText: "Недавние" })
+    .waitFor();
+  await shot(page, "folded");
+  await page.getByRole("button", { name: "Недавние", exact: true }).click();
+  await page
+    .locator(".gx-group", { hasText: "Недавние" })
+    .locator("header")
+    .hover();
+  await button(page, "Фильтр чатов").click();
+  await shot(page, "filter");
+  await page.getByRole("menuitemradio", { name: "В архиве" }).click();
+  await row(page, "Старый черновик").waitFor();
+  assert.equal(await row(page, "План запуска").count(), 0);
+  await button(page, "Фильтр чатов").click();
+  await page.getByRole("menuitemradio", { name: "За сутки" }).click();
+  await button(page, "Сбросить фильтр").click();
+  await row(page, "План запуска").waitFor();
+}
+
+async function plus(page) {
+  await button(page.locator(".gx-main"), "Добавить").click();
+  await page.getByRole("option", { name: /Google Drive/ }).waitFor();
+  await shot(page, "plus");
+  await page.getByRole("option", { name: "Из библиотеки" }).click();
+  await page.getByRole("option", { name: "Заметки" }).waitFor();
+  await shot(page, "plus-library");
+  await page.keyboard.press("Escape");
+  await page.getByRole("option", { name: /Файлы и фото/ }).waitFor();
+  await page.keyboard.press("Escape");
+}
+
+try {
+  await Promise.all(
+    ["dark", "light"].map(async (scheme) => {
+      const page = await open(
+        scheme,
+        { width: 1440, height: 900 },
+        { live: true },
+      );
+      page.shots = `${scheme}-`;
+      try {
+        await buttons(page);
+        await header(page);
+        await folder(page);
+        await groups(page);
+        await plus(page);
+      } catch (error) {
+        await shot(page, "failed");
+        throw error;
+      }
+    }),
+  );
+  const small = await open("dark", { width: 620, height: 760 }, { live: true });
+  await small.getByRole("button", { name: /^Показать панель/ }).click();
+  await row(small, "Идеи для сайта").getByRole("button").first().click();
+  await answer(small, "Определите цель").waitFor();
+  await shot(small, "small");
+  const bar = await small
+    .locator(".gx-bar")
+    .evaluate((item) => [item.scrollWidth, item.clientWidth]);
+  assert.ok(bar[0] <= bar[1], "header does not fit");
+  assert.deepEqual(problems, []);
+  console.log("PASS");
+} finally {
+  await finish();
+}

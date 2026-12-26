@@ -215,6 +215,20 @@ export function ChatApp({
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }, [setSelectedModel]);
+  const [usualModel, setUsualModel] = useState("");
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const model = (event as CustomEvent<{ preferences?: { defaultModel?: string | null } }>).detail?.preferences?.defaultModel ?? "";
+      setUsualModel(CHAT_MODELS.some(({ id }) => id === model) ? model : "");
+    };
+    document.addEventListener("genyxo:workspace-data", receive);
+    return () => document.removeEventListener("genyxo:workspace-data", receive);
+  }, []);
+  useEffect(() => {
+    if (activeConversationId || !usualModel) return;
+    const frame = requestAnimationFrame(() => handleSelectModel(usualModel));
+    return () => cancelAnimationFrame(frame);
+  }, [activeConversationId, handleSelectModel, usualModel]);
 
   const draft = usePlatformStore((s) => s.draftsByConversation[convKey] ?? "");
   const setDraft = usePlatformStore((s) => s.setDraft);

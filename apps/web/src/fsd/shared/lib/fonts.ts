@@ -106,6 +106,24 @@ export function ensureFont(id: string | undefined) {
   attach(`gx-font-${font.id}`, `${FONT_HOST}?family=${font.google}&display=swap`);
 }
 
+export const CODE_FONTS = [
+  { name: "JetBrains Mono", google: true },
+  { name: "Fira Code", google: true },
+  { name: "Source Code Pro", google: true },
+  { name: "IBM Plex Mono", google: true },
+  { name: "Cascadia Code", google: false },
+  { name: "Consolas", google: false },
+  { name: "Menlo", google: false },
+] as const;
+export function ensureCodeFont(name: string | null | undefined) {
+  const font = CODE_FONTS.find((item) => item.name === name);
+  if (!font?.google) return;
+  attach(
+    `gx-code-font-${font.name.toLowerCase().replaceAll(" ", "-")}`,
+    `${FONT_HOST}?family=${font.name.replaceAll(" ", "+")}:wght@400;600&display=swap`,
+  );
+}
+
 /** Load only the glyphs needed to render every option name in its own face. */
 export function loadFontPreviews() {
   const fonts = FONT_OPTIONS.filter((font) => font.google);
