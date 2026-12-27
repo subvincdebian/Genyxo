@@ -1,4 +1,4 @@
-use crate::quick_window::{Key, Quick, REFUSED, Reply, ask, dictate};
+use crate::quick_window::{Key, Quick, REFUSED, Reply, ask, dictate, talk};
 use std::{
     sync::{
         Mutex,
@@ -32,14 +32,16 @@ use windows::Win32::{
 
 const ASK: i32 = 1;
 const DICTATE: i32 = 2;
+const TALK: i32 = 3;
 
 enum Order {
-    Keys(Option<Key>, Option<Key>, Sender<Vec<&'static str>>),
+    Keys([Option<Key>; 3], Sender<Vec<&'static str>>),
     Awake(bool),
 }
 
 pub(crate) const ASK_KEYS: &str = "Ctrl+Alt+Space";
 pub(crate) const DICTATE_KEYS: &str = "Ctrl+Alt+KeyD";
+pub(crate) const TALK_KEYS: &str = "Ctrl+Alt+KeyG";
 
 #[derive(Default)]
 pub(crate) struct Keys {
@@ -66,17 +68,20 @@ fn register(id: i32, name: &'static str, key: Option<Key>, refused: &mut Vec<&'s
 
 fn serve(app: &AppHandle, orders: &Receiver<Order>) {
     let mut hold = None;
+    let mut speak = None;
     let mut message = MSG::default();
     while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
         match message.message {
             WM_APP => {
                 while let Ok(order) = orders.try_recv() {
                     match order {
-                        Order::Keys(ask, dictate, reply) => {
+                        Order::Keys([ask, dictate, talk], reply) => {
                             let mut refused = Vec::new();
                             register(ASK, "quick", ask, &mut refused);
                             register(DICTATE, "dictate", dictate, &mut refused);
+                            register(TALK, "talk", talk, &mut refused);
                             hold = dictate;
+                            speak = talk;
                             let _ = reply.send(refused);
                         }
                         Order::Awake(on) => {
@@ -93,6 +98,11 @@ fn serve(app: &AppHandle, orders: &Receiver<Order>) {
             WM_HOTKEY if message.wParam.0 as i32 == DICTATE => {
                 if let Some(key) = hold {
                     dictate(app, key);
+                }
+            }
+            WM_HOTKEY if message.wParam.0 as i32 == TALK => {
+                if let Some(key) = speak {
+                    talk(app, key);
                 }
             }
             _ => {}
@@ -146,9 +156,10 @@ pub(crate) fn listen(
     app: &AppHandle,
     ask: Option<Key>,
     dictate: Option<Key>,
+    talk: Option<Key>,
 ) -> Reply<Vec<&'static str>> {
     let (reply, answer) = channel();
-    order(app, Order::Keys(ask, dictate, reply))?;
+    order(app, Order::Keys([ask, dictate, talk], reply))?;
     answer
         .recv_timeout(Duration::from_secs(2))
         .map_err(|_| REFUSED)

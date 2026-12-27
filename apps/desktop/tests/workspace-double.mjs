@@ -191,6 +191,8 @@ export function bridge(plugins) {
     quickKey: "Ctrl+Alt+Space",
     dictate: false,
     dictateKey: "Ctrl+Alt+KeyD",
+    talk: false,
+    talkKey: "Ctrl+Alt+KeyG",
     downloads: null,
     askWhere: false,
     cacheLimit: 0,
@@ -982,6 +984,21 @@ export function bridge(plugins) {
         qa.hands = [...(qa.hands ?? []), [kind, input]];
         if (kind === "allowed") return qa.handsOff !== true;
         if (kind === "allow") return input.on;
+        if (kind === "places")
+          return {
+            only: qa.handsOnly ?? null,
+            running: ["chrome.exe", "excel.exe", "Telegram.exe"],
+          };
+        if (kind === "only") {
+          qa.handsOnly = input.only;
+          return null;
+        }
+        if (kind === "clicked") {
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          const clicked = qa.userClicks === true;
+          qa.userClicks = false;
+          return clicked;
+        }
         if (kind === "picture") {
           const picture = new Uint8Array(8 + 160 * 90 * 4).fill(200);
           new DataView(picture.buffer).setUint32(0, 160, true);

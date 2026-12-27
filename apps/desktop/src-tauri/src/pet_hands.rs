@@ -5,6 +5,7 @@ use crate::{
     os::{
         dialogs::consent,
         hands::{self, Place},
+        pointer::{inside_window, pressed},
     },
     packaged_workspace_window,
     pet_window::{PET, Pet, companion_window, pet_page},
@@ -24,16 +25,22 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, ipc::Response};
 pub(crate) const REFUSED: &str = "hands-unavailable";
 const STOPPED: &str = "stopped";
 const FILE: &str = "pet-hands.on";
+const PLACES: &str = "pet-hands.only";
+const MAX_PLACES: usize = 40;
 const TAKEN: &str = "desktop:hands-taken";
 const STEPS: u32 = 30;
 const PICTURE: i32 = 1_600;
 const MAX_TEXT: usize = 4_000;
 const GRACE: u64 = 900;
+const LISTEN: Duration = Duration::from_millis(1_000);
 const NUDGE: u64 = 60;
 pub(crate) type Reply<T> = Result<T, &'static str>;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static HELD: AtomicBool = AtomicBool::new(false);
+static GUIDE: AtomicBool = AtomicBool::new(false);
+static WAS_DOWN: AtomicBool = AtomicBool::new(false);
+static ONLY: Mutex<Option<Vec<String>>> = Mutex::new(None);
 static QUIET_UNTIL: AtomicU64 = AtomicU64::new(0);
 static TRAVEL: AtomicU64 = AtomicU64::new(0);
 static LEFT: AtomicU32 = AtomicU32::new(0);
@@ -78,6 +85,8 @@ pub(crate) struct Seen {
     offset: (f64, f64),
     items: Vec<Item>,
     windows: Vec<String>,
+    hidden: bool,
+    allowed: Vec<String>,
     left: u32,
 }
 
@@ -609,11 +618,113 @@ fn pressing(keys: &Combo, around: &Around<'_>) -> Option<Done> {
     }
 }
 
+fn closed_place(place: &Place) -> bool {
+    place.own || place.elevated || closed_app(&place.program)
+}
+
+fn listed(only: Option<&[String]>, program: &str) -> bool {
+    only.is_none_or(|only| {
+        only.iter()
+            .any(|name| name.to_lowercase() == program.to_lowercase())
+    })
+}
+
+fn chosen() -> Option<Vec<String>> {
+    ONLY.lock()
+        .map_or_else(|_| Some(Vec::new()), |only| only.clone())
+}
+
+pub(crate) fn within(program: &str) -> bool {
+    listed(chosen().as_deref(), program)
+}
+
+fn opened_by(only: &[String], name: &str, id: &str) -> bool {
+    let plain = |text: &str| {
+        text.to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect::<String>()
+    };
+    let (name, id) = (plain(name), plain(id));
+    only.iter().any(|program| {
+        let program = program.to_lowercase();
+        let stem = plain(program.trim_end_matches(".exe"));
+        stem == name || (stem.chars().count() >= 3 && id.contains(&stem))
+    })
+}
+
+pub(crate) fn may_open(name: &str, id: &str) -> bool {
+    chosen().is_none_or(|only| opened_by(&only, name, id))
+}
+
+const BROWSERS: [&str; 12] = [
+    "chrome", "msedge", "edge", "firefox", "brave", "opera", "vivaldi", "arc", "safari",
+    "chromium", "browser", "zen",
+];
+fn has_browser(only: &[String]) -> bool {
+    only.iter().any(|program| {
+        program
+            .to_lowercase()
+            .trim_end_matches(".exe")
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| BROWSERS.contains(&word))
+    })
+}
+
 fn place_allowed(place: &Place) -> Result<(), Done> {
-    if place.own || place.elevated || closed_app(&place.program) {
+    if closed_place(place) {
         return Err(done("refused", format!("closed: {}", place.program)));
     }
+    if !within(&place.program) {
+        return Err(done("refused", "outside the list of allowed programs"));
+    }
     Ok(())
+}
+
+fn proper_places(only: &[String]) -> bool {
+    only.len() <= MAX_PLACES
+        && only.iter().all(|name| {
+            !name.trim().is_empty()
+                && name.len() <= 120
+                && !closed_app(name)
+                && !name
+                    .chars()
+                    .any(|c| c.is_control() || matches!(c, '/' | '\\'))
+        })
+}
+
+fn read_places(text: &str) -> Vec<String> {
+    serde_json::from_str::<Vec<String>>(text)
+        .ok()
+        .filter(|only| proper_places(only))
+        .unwrap_or_default()
+}
+
+fn mask(picture: &mut [u8], frame: &Frame, shown: [f64; 4]) -> Option<()> {
+    let side = |at: usize| {
+        let bytes: [u8; 4] = picture.get(at..at + 4)?.try_into().ok()?;
+        usize::try_from(u32::from_le_bytes(bytes)).ok()
+    };
+    let (width, height) = (side(0)?, side(4)?);
+    let pixels = picture.get_mut(8..)?;
+    if width == 0 || height == 0 || pixels.len() != width * height * 4 {
+        return None;
+    }
+    let [left, top, wide, high] = shown;
+    let across = width as f64 / (frame.width * frame.scale);
+    let down = height as f64 / (frame.height * frame.scale);
+    let (from_x, to_x) = (
+        (left - frame.left) * across,
+        (left + wide - frame.left) * across,
+    );
+    let (from_y, to_y) = ((top - frame.top) * down, (top + high - frame.top) * down);
+    for (index, dot) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = ((index % width) as f64, (index / width) as f64);
+        if x < from_x || x + 1.0 > to_x || y < from_y || y + 1.0 > to_y {
+            *dot = [24, 24, 24, 255];
+        }
+    }
+    Some(())
 }
 
 fn act(action: &Action, approved: bool) -> Reply<Done> {
@@ -702,6 +813,12 @@ fn act(action: &Action, approved: bool) -> Reply<Done> {
                 Err(near) => Ok(done("missing", near.join(", "))),
             };
         }
+        Action::Site { .. } if chosen().is_some_and(|only| !has_browser(&only)) => {
+            return Ok(done(
+                "refused",
+                "no browser in the list of allowed programs",
+            ));
+        }
         Action::Site { url } => {
             let Some(url) = external_link(url) else {
                 return Ok(done("refused", "only https addresses"));
@@ -732,11 +849,24 @@ fn allowed(app: &AppHandle) -> bool {
     mark(app).is_ok_and(|file| file.is_file())
 }
 
+fn load_places(app: &AppHandle) -> Reply<Option<Vec<String>>> {
+    let file = mark(app)?.with_file_name(PLACES);
+    if !file.exists() {
+        return Ok(None);
+    }
+    Ok(Some(
+        fs::read_to_string(file)
+            .map(|text| read_places(&text))
+            .unwrap_or_default(),
+    ))
+}
+
 fn finish() {
     if RUNNING.swap(false, Ordering::AcqRel) {
         hands::unwatch();
     }
     HELD.store(false, Ordering::Release);
+    GUIDE.store(false, Ordering::Release);
 }
 
 fn task_window(window: &WebviewWindow) -> Reply<()> {
@@ -791,7 +921,11 @@ pub(crate) async fn desktop_hands_allow(
 }
 
 #[tauri::command]
-pub(crate) async fn desktop_hands_begin(app: AppHandle, window: WebviewWindow) -> Reply<()> {
+pub(crate) async fn desktop_hands_begin(
+    app: AppHandle,
+    window: WebviewWindow,
+    guide: bool,
+) -> Reply<()> {
     if !pet_page(&window) {
         return Err(REFUSED);
     }
@@ -801,11 +935,19 @@ pub(crate) async fn desktop_hands_begin(app: AppHandle, window: WebviewWindow) -
     if !hands::ready(true) {
         return Err("access");
     }
+    let only = load_places(&app)?;
     let _ = APP.set(app);
     finish();
+    *ONLY.lock().map_err(|_| REFUSED)? = only;
+    *FRAME.lock().map_err(|_| REFUSED)? = None;
     rest();
     LEFT.store(STEPS, Ordering::Release);
+    GUIDE.store(guide, Ordering::Release);
     RUNNING.store(true, Ordering::Release);
+    if guide {
+        WAS_DOWN.store(pressed(), Ordering::Release);
+        return Ok(());
+    }
     blocking(|| {
         hands::watch().inspect_err(|_| RUNNING.store(false, Ordering::Release))?;
         Ok(())
@@ -849,9 +991,10 @@ pub(crate) async fn desktop_hands_look(window: WebviewWindow) -> Reply<Seen> {
         - 1;
     blocking(move || {
         let view = hands::look(&window)?;
-        if place_allowed(&view.place).is_err() {
+        if closed_place(&view.place) {
             return Err("closed");
         }
+        let hidden = !within(&view.place.program);
         let scale = window.scale_factor().map_err(|_| REFUSED)?;
         let corner = window.outer_position().map_err(|_| REFUSED)?;
         let unit = if cfg!(target_os = "macos") {
@@ -869,16 +1012,26 @@ pub(crate) async fn desktop_hands_look(window: WebviewWindow) -> Reply<Seen> {
         } = view.frame;
         *FRAME.lock().map_err(|_| REFUSED)? = Some(view.frame);
         Ok(Seen {
-            app: view.place.program,
-            title: view.place.title,
+            app: if hidden {
+                String::new()
+            } else {
+                view.place.program
+            },
+            title: if hidden {
+                String::new()
+            } else {
+                view.place.title
+            },
             width,
             height,
             offset: (
                 (f64::from(corner.x) / unit - x) / size,
                 (f64::from(corner.y) / unit - y) / size,
             ),
-            items: view.items,
+            items: if hidden { Vec::new() } else { view.items },
             windows: view.windows,
+            hidden,
+            allowed: chosen().unwrap_or_default(),
             left,
         })
     })
@@ -895,10 +1048,29 @@ pub(crate) async fn desktop_hands_picture(
         if hands::secrets_shown() {
             return Err("closed");
         }
-        let screen = FRAME.lock().map_err(|_| REFUSED)?.ok_or(REFUSED)?.screen;
-        crate::os::screen::take(&app, &format!("screen:{screen}"), PICTURE)
-            .map(Response::new)
-            .ok_or("access")
+        let frame = FRAME.lock().map_err(|_| REFUSED)?.ok_or(REFUSED)?;
+        let limited = chosen().is_some();
+        let front = || {
+            let place = hands::front_place();
+            (!closed_place(&place) && within(&place.program))
+                .then(hands::front_area)
+                .flatten()
+        };
+        let before = if limited {
+            Some(front().ok_or("closed")?)
+        } else {
+            None
+        };
+        let mut picture =
+            crate::os::screen::take(&app, &format!("screen:{}", frame.screen), PICTURE)
+                .ok_or("access")?;
+        if let Some(shown) = before {
+            if front() != Some(shown) {
+                return Err("moved");
+            }
+            mask(&mut picture, &frame, shown).ok_or(REFUSED)?;
+        }
+        Ok(Response::new(picture))
     })
     .await
 }
@@ -911,6 +1083,9 @@ pub(crate) async fn desktop_hands_act(
     approved: bool,
 ) -> Reply<Done> {
     task_window(&window)?;
+    if GUIDE.load(Ordering::Acquire) {
+        return Err(REFUSED);
+    }
     let pet = pet.inner().clone();
     blocking(move || {
         let _through = pet.see_through(&window);
@@ -927,9 +1102,141 @@ pub(crate) async fn desktop_hands_act(
     .await
 }
 
+#[derive(Serialize)]
+pub(crate) struct Places {
+    only: Option<Vec<String>>,
+    running: Vec<String>,
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_hands_places(app: AppHandle, window: WebviewWindow) -> Reply<Places> {
+    if !packaged_workspace_window(&window) {
+        return Err(REFUSED);
+    }
+    blocking(move || {
+        let mut running: Vec<String> = hands::running()
+            .into_iter()
+            .filter(|name| !name.is_empty() && !closed_app(name))
+            .collect();
+        running.sort_by_key(|name| name.to_lowercase());
+        running.dedup();
+        Ok(Places {
+            only: load_places(&app)?,
+            running,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_hands_only(
+    app: AppHandle,
+    window: WebviewWindow,
+    only: Option<Vec<String>>,
+) -> Reply<()> {
+    if !packaged_workspace_window(&window) {
+        return Err(REFUSED);
+    }
+    let file = mark(&app)?.with_file_name(PLACES);
+    match &only {
+        Some(list) if !proper_places(list) => return Err("invalid"),
+        Some(list) => {
+            let text = serde_json::to_vec(list).map_err(|_| REFUSED)?;
+            fs::write(file, text).map_err(|_| REFUSED)?;
+        }
+        None if file.exists() => fs::remove_file(file).map_err(|_| REFUSED)?,
+        None => {}
+    }
+    *ONLY.lock().map_err(|_| REFUSED)? = only;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_hands_clicked(window: WebviewWindow, area: [f64; 4]) -> Reply<bool> {
+    task_window(&window)?;
+    if !GUIDE.load(Ordering::Acquire) || area.iter().any(|side| !side.is_finite()) {
+        return Err(REFUSED);
+    }
+    blocking(move || {
+        let [left, top, width, height] = area;
+        let began = Instant::now();
+        while began.elapsed() < LISTEN {
+            std::thread::sleep(Duration::from_millis(12));
+            if !alive() {
+                return Err(STOPPED);
+            }
+            let down = pressed();
+            if down
+                && !WAS_DOWN.swap(down, Ordering::AcqRel)
+                && inside_window(&window).is_some_and(|(x, y)| {
+                    x >= left && y >= top && x < left + width && y < top + height
+                })
+            {
+                let since = Instant::now();
+                while pressed() && since.elapsed() < LISTEN {
+                    std::thread::sleep(Duration::from_millis(12));
+                }
+                WAS_DOWN.store(pressed(), Ordering::Release);
+                return Ok(true);
+            }
+            WAS_DOWN.store(down, Ordering::Release);
+        }
+        Ok(false)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_of_programs_closes_everything_else() {
+        let only = ["chrome.exe".to_owned()];
+        assert!(listed(None, "game.exe"));
+        assert!(listed(Some(&only), "Chrome.exe"));
+        assert!(!listed(Some(&only), "chrome"));
+        assert!(!listed(Some(&[]), "chrome.exe"));
+        let work = ["EXCEL.EXE".to_owned(), "ms-teams.exe".to_owned()];
+        assert!(opened_by(&work, "Excel", "Microsoft.Office.EXCEL.EXE.15"));
+        assert!(opened_by(&work, "Teams", "MSTeams_8wekyb3d8bbwe!MSTeams"));
+        assert!(!opened_by(&work, "Word", "Microsoft.Office.WINWORD.EXE.15"));
+        assert!(!opened_by(&[], "Excel", "Microsoft.Office.EXCEL.EXE.15"));
+        assert!(has_browser(&only) && !has_browser(&work));
+        assert!(has_browser(&["Google Chrome".to_owned()]));
+        assert_eq!(read_places(r#"["chrome.exe"]"#), only);
+        for broken in [
+            "",
+            "{}",
+            r#"["powershell.exe"]"#,
+            r#"["C:\\\\a.exe"]"#,
+            r#"[" "]"#,
+        ] {
+            assert!(read_places(broken).is_empty(), "{broken}");
+        }
+    }
+
+    #[test]
+    fn a_picture_shows_only_the_allowed_window() {
+        let frame = Frame {
+            screen: 0,
+            left: 100.0,
+            top: 0.0,
+            width: 20.0,
+            height: 10.0,
+            scale: 2.0,
+        };
+        let mut picture = Vec::new();
+        for side in [20_u32, 10] {
+            picture.extend_from_slice(&side.to_le_bytes());
+        }
+        picture.extend_from_slice(&[200; 20 * 10 * 4]);
+        mask(&mut picture, &frame, [110.0, 4.0, 20.0, 8.0]).unwrap();
+        let seen = |x: usize, y: usize| picture[8 + (y * 20 + x) * 4] == 200;
+        assert!(seen(5, 2) && seen(14, 5));
+        assert!(!seen(4, 2) && !seen(15, 2) && !seen(5, 1) && !seen(5, 6));
+        assert!(mask(&mut picture[..40], &frame, [0.0; 4]).is_none());
+    }
 
     #[test]
     fn weighty_buttons_are_recognised_by_whole_words() {

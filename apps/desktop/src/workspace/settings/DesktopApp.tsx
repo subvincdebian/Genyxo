@@ -39,7 +39,7 @@ import {
 import { usePlace } from "./place";
 import { isMac } from "../platform";
 
-function useSaveDesktop() {
+export function useSaveDesktop() {
   const { t } = usePreferences();
   const { notify, report } = useFeedback();
   const save = (patch: Partial<DesktopPrefs>, autostart?: boolean): void => {
@@ -61,17 +61,31 @@ function useSaveDesktop() {
   return save;
 }
 
-function GlobalKey({
+type Bound = "quickKey" | "dictateKey" | "talkKey";
+const switches = {
+  quickKey: "quick",
+  dictateKey: "dictate",
+  talkKey: "talk",
+} as const satisfies Record<Bound, keyof DesktopPrefs>;
+const taken = (prefs: DesktopPrefs, field: Bound, binding: string) =>
+  (Object.keys(switches) as Bound[]).some(
+    (other) =>
+      other !== field &&
+      (other === "talkKey" || field === "talkKey"
+        ? prefs[switches[other]]
+        : true) &&
+      prefs[other] === binding,
+  );
+
+export function GlobalKey({
   label,
   field,
-  other,
   prefs,
   refused,
   onSave,
 }: {
   label: string;
-  field: "quickKey" | "dictateKey";
-  other: "quickKey" | "dictateKey";
+  field: Bound;
   prefs: DesktopPrefs;
   refused: boolean;
   onSave: (patch: Partial<DesktopPrefs>) => void;
@@ -117,10 +131,10 @@ function GlobalKey({
                   "Use Ctrl or Alt with a letter, digit or space, or an F key",
                   "Нужны Ctrl или Alt с буквой, цифрой или пробелом, либо клавиша F",
                 )
-              : binding === prefs[other]
+              : taken(prefs, field, binding)
                 ? t(
-                    "These keys are taken by the other action here",
-                    "Эти клавиши уже заняты соседним действием",
+                    "These keys are taken by another action in Genyxo",
+                    "Эти клавиши уже заняты другим действием в Genyxo",
                   )
                 : "";
             setProblem(wrong);
@@ -468,7 +482,6 @@ export function DesktopApp() {
           <GlobalKey
             label={quick}
             field="quickKey"
-            other="dictateKey"
             prefs={prefs}
             refused={refused.includes("quick")}
             onSave={save}
@@ -492,7 +505,6 @@ export function DesktopApp() {
           <GlobalKey
             label={dictate}
             field="dictateKey"
-            other="quickKey"
             prefs={prefs}
             refused={refused.includes("dictate")}
             onSave={save}

@@ -31,8 +31,10 @@ import { calm } from "../theme";
 import {
   Button,
   FeedbackProvider,
+  Icon,
   IconButton,
   MenuItems,
+  Spinner,
   useFeedback,
 } from "../ui";
 import { useMicrophoneProblem } from "../microphone-problem";
@@ -41,10 +43,21 @@ import { pictureFile } from "../ScreenPicker";
 import { visibleProse } from "../code-agent";
 import { VoiceCall } from "../voice-call";
 import type { TurnFile } from "../api";
-import { PetCall } from "./PetCall";
+import { useDictation } from "../use-dictation";
+import { PetCall, Waves } from "./PetCall";
 import { PetChat } from "./PetChat";
 import { HandsCard, HandsStage, usePaw } from "./PetHands";
-import { PetTask } from "./pet-task";
+import type { PetMode } from "./PetModeSelect";
+import { PlanCard } from "./PlanCard";
+import { PetTask, type DoneStep } from "./pet-task";
+import {
+  changeSavedTasks,
+  sameTask,
+  taskName,
+  useSavedTasks,
+  withSavedTask,
+  type SavedTask,
+} from "./saved-tasks";
 import {
   dueReminder,
   fromNotice,
@@ -179,8 +192,21 @@ function Companion() {
   const [shooting, setShooting] = useState(false);
   const [call, setCall] = useState<VoiceCall | null>(null);
   const [callProblem, setCallProblem] = useState<string | null>(null);
-  const [hands, setHands] = useState(false);
-  const [result, setResult] = useState("");
+  const [mode, setMode] = useState<PetMode>("talk");
+  const [result, setResult] = useState<Readonly<{
+    text: string;
+    log: readonly DoneStep[];
+    task: Pick<SavedTask, "message" | "mode" | "plan"> | null;
+  }> | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [awaiting, setAwaiting] = useState(false);
+  const asked = useRef<string | null>(null);
+  const expect = useCallback((key: string | null) => {
+    asked.current = key;
+    setAwaiting(key !== null);
+  }, []);
+  const [cost, setCost] = useState<number | null>(null);
+  const saved = useSavedTasks();
   const [offset, setOffset] = useState<readonly [number, number]>([0, 0]);
   const aim = useRef<(goal: Readonly<{ x: number; y: number }>) => void>(
     () => {},
@@ -245,7 +271,7 @@ function Companion() {
     toggle.current = () => {
       settle();
       if (task.running()) return;
-      setResult("");
+      setResult(null);
       setPanel((now) => (now ? null : "chat"));
     };
   });
@@ -348,10 +374,16 @@ function Companion() {
   useEffect(() => {
     let dispose: (() => void) | undefined;
     let current = true;
-    store.onEnd = (ended) =>
-      engine.current?.play(
-        ended.messages.at(-1)?.status === "failed" ? "failed" : "happy",
-      );
+    store.onEnd = (ended) => {
+      const last = ended.messages.at(-1);
+      const failed = last?.status === "failed";
+      if (!task.running()) engine.current?.play(failed ? "failed" : "happy");
+      if (asked.current !== ended.key) return;
+      expect(null);
+      if (failed) setPanel("chat");
+      else if (last?.status === "done")
+        setResult({ text: visibleProse(last.text), log: [], task: null });
+    };
     void api.listen(store.receive).then((stop) => {
       if (current) dispose = stop;
       else stop();
@@ -416,7 +448,7 @@ function Companion() {
   }, [task]);
   useEffect(() => () => call?.end(), [call]);
   useEffect(() => {
-    if (hand.phase === "asking") call?.refresh();
+    if (hand.phase === "asking" || hand.phase === "planning") call?.refresh();
   }, [call, hand.phase]);
   useEffect(() => {
     if (!callProblem) return;
@@ -425,22 +457,42 @@ function Companion() {
   }, [callProblem]);
 
   const spoken = useRef(false);
+  const lastTask = useRef<Pick<SavedTask, "message" | "mode"> | null>(null);
   useEffect(() => {
     spoken.current = call !== null;
     task.onDone = () => {
-      const last = store.get(chatKey)?.messages.at(-1);
-      if (!spoken.current) setResult(visibleProse(last?.text ?? ""));
+      const { log, plan } = task.snapshot();
+      const last = store.get(task.chat)?.messages.at(-1);
+      engine.current?.play("happy");
+      if (!spoken.current)
+        setResult({
+          text: visibleProse(last?.text ?? ""),
+          log,
+          task:
+            log.length && lastTask.current
+              ? { ...lastTask.current, plan }
+              : null,
+        });
     };
-  }, [call, chatKey, task]);
-  const startTask = (message: string, files: readonly TurnFile[]) => {
-    setResult("");
+  }, [call, task]);
+  const startTask = (
+    message: string,
+    files: readonly TurnFile[],
+    known?: Readonly<{ key: string; saved: SavedTask }>,
+  ) => {
+    const how = known?.saved.mode ?? (mode === "show" ? "show" : "do");
+    lastTask.current = { message, mode: how };
+    setResult(null);
     setPanel(null);
+    setPlanning(false);
     void task.start({
-      key: chatKey,
+      key: known?.key ?? chatKey,
       message,
       model: petModel(),
       files,
       spoken: spoken.current,
+      mode: how,
+      plan: known?.saved.plan,
     });
   };
   const speech = useRef<(words: string) => boolean>(() => false);
@@ -450,7 +502,7 @@ function Companion() {
         task.stop();
         return true;
       }
-      if (hands) {
+      if (mode !== "talk") {
         startTask(words, []);
         return true;
       }
@@ -459,16 +511,16 @@ function Companion() {
   });
   const startCall = () => {
     setPanel(null);
-    setResult("");
+    setResult(null);
     settle();
     const next = new VoiceCall({
       chats: store,
       key: chatKey,
       say: (words) => speech.current(words),
-      waiting: () => task.snapshot().phase === "asking",
+      waiting: () => ["asking", "planning"].includes(task.snapshot().phase),
       ask: t(
-        "May I do this? Press the button.",
-        "Можно это сделать? Нажмите кнопку.",
+        "Look at the card and choose.",
+        "Посмотрите на карточку и выберите.",
       ),
       fail: ({ kind, error }) => {
         if (kind === "microphone")
@@ -495,25 +547,115 @@ function Companion() {
     if (task.snapshot().phase !== "off") task.stop();
     call?.end();
   };
-  const toggleHands = async () => {
-    if (hands) {
-      setHands(false);
-      if (task.snapshot().phase !== "off") task.stop();
-      return;
-    }
-    if (await api.handsAllowed().catch(() => false)) setHands(true);
-    else {
-      notify(
-        t(
-          "First allow computer control in the pet settings.",
-          "Сначала разрешите управление компьютером в настройках питомца.",
-        ),
-      );
-      void home({ settings: "pets" });
-    }
+  const mayControl = async () => {
+    if (await api.handsAllowed().catch(() => false)) return true;
+    notify(
+      t(
+        "First allow computer control in the pet settings.",
+        "Сначала разрешите управление компьютером в настройках питомца.",
+      ),
+    );
+    void home({ settings: "pets" });
+    return false;
+  };
+  const chooseMode = async (next: PetMode) => {
+    if (task.snapshot().phase !== "off") task.stop();
+    if (next === "talk" || (await mayControl())) setMode(next);
+  };
+  const runSaved = async (item: SavedTask) => {
+    if (!(await mayControl())) return;
+    const key = store.create();
+    setChatKey(key);
+    setMode(item.mode);
+    startTask(item.message, [], { key, saved: item });
+  };
+  const keep = result?.task ?? null;
+  const kept = keep !== null && saved.some((item) => sameTask(item, keep));
+  const toggleSaved = () => {
+    if (!keep) return;
+    changeSavedTasks((list) =>
+      kept
+        ? list.filter((item) => !sameTask(item, keep))
+        : withSavedTask(list, {
+            ...keep,
+            id: crypto.randomUUID(),
+            name: taskName(keep.message),
+          }),
+    );
   };
 
-  const typing = panel !== null || shooting;
+  const released = useRef(false);
+  const ear = useDictation({
+    onText: (words) => {
+      if (mode === "talk") expect(chatKey);
+      if (!speech.current(words)) {
+        expect(null);
+        setPanel("chat");
+      }
+    },
+    onError: (reason) => {
+      if (reason === "silent" || reason === "empty")
+        notify(t("I did not catch that.", "Не расслышал."));
+      else if (typeof reason === "string")
+        notify(microphoneProblem(reason), { tone: "error" });
+      else report(reason);
+    },
+  });
+  const byKey = useRef<(step: "start" | "finish" | "short") => void>(() => {});
+  useEffect(() => {
+    byKey.current = (step) => {
+      if (step === "start") {
+        if (call || ear.state !== "idle") return;
+        released.current = false;
+        if (task.snapshot().phase !== "off") task.stop();
+        if (chat?.active) void store.stop(chatKey);
+        settle();
+        setPanel(null);
+        setResult(null);
+        expect(null);
+        ear.start();
+      } else if (step === "short") ear.cancel();
+      else {
+        released.current = true;
+        ear.finish();
+      }
+    };
+    if (ear.state === "recording" && released.current) ear.finish();
+  });
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    let current = true;
+    void api
+      .onPetTalk((step) => byKey.current(step))
+      .then((stop) => {
+        if (current) dispose = stop;
+        else stop();
+      });
+    return () => {
+      current = false;
+      dispose?.();
+    };
+  }, []);
+  const hearing = ear.state === "recording" || ear.state === "starting";
+  const waiting = !hearing && (ear.state === "working" || awaiting);
+  useEffect(() => {
+    if (hand.phase !== "planning") return;
+    let current = true;
+    void api.models().then(
+      ({ items }) => {
+        const id = petModel();
+        if (current)
+          setCost(items.find((item) => item.id === id)?.creditCost ?? null);
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [hand.phase]);
+
+  const typing =
+    panel !== null || shooting || (planning && hand.phase === "planning");
   useEffect(() => {
     void api.petTyping(typing).catch(() => {});
   }, [typing]);
@@ -547,9 +689,10 @@ function Companion() {
     }
   };
   const fresh = () => {
+    expect(null);
     task.stop();
     call?.end();
-    setResult("");
+    setResult(null);
     setChatKey(store.create());
   };
   const { due } = reminders;
@@ -594,12 +737,21 @@ function Companion() {
             setPanel("menu");
           }}
         />
-        {!panel && !(call && hand.phase === "off") && (
+        {!panel && !hearing && !waiting && !(call && hand.phase === "off") && (
           <HandsCard
             state={hand}
-            result={result}
+            result={
+              result && {
+                text: result.text,
+                log: result.log,
+                saved: result.task ? kept : null,
+              }
+            }
+            name={info.name}
             flags={flags}
             onReply={(yes) => task.reply(yes)}
+            onNext={() => task.next()}
+            onSave={toggleSaved}
             onResume={() =>
               void task.resume(t("Go on, please.", "Продолжай, пожалуйста."))
             }
@@ -608,22 +760,45 @@ function Companion() {
               void home({ settings: "pets" });
             }}
             onChat={() => {
-              setResult("");
+              setResult(null);
               setPanel("chat");
             }}
             onClose={() => {
               task.stop();
-              setResult("");
+              setResult(null);
             }}
           />
+        )}
+        {hand.phase === "planning" && !panel && (
+          <PlanCard
+            steps={hand.plan}
+            cost={cost}
+            flags={flags}
+            onEditing={setPlanning}
+            onChoose={(plan) => {
+              setPlanning(false);
+              task.choose(plan);
+            }}
+          />
+        )}
+        {(hearing || waiting) && (
+          <>
+            {hearing && <Waves meter={ear.meter} phase="hearing" />}
+            <p className="gx-pet-say" role="status" {...flags}>
+              {hearing ? <Icon name="mic" /> : <Spinner />}
+              <span key={String(hearing)}>
+                {hearing ? t("Listening", "Слушаю") : t("Thinking", "Думаю")}
+              </span>
+            </p>
+          </>
         )}
         {call && !panel && hand.phase === "off" && (
           <PetCall
             call={call}
             problem={callProblem}
-            hands={hands}
+            mode={mode}
             flags={flags}
-            onHands={() => void toggleHands()}
+            onMode={(next) => void chooseMode(next)}
             onEnd={endCall}
           />
         )}
@@ -703,7 +878,15 @@ function Companion() {
                   icon: "cursor",
                   label: t("Do it for me", "Сделать за меня"),
                   onSelect: () => {
-                    if (!hands) void toggleHands();
+                    void chooseMode("do");
+                    setPanel("chat");
+                  },
+                },
+                {
+                  icon: "target",
+                  label: t("Show me how", "Показать, как"),
+                  onSelect: () => {
+                    void chooseMode("show");
                     setPanel("chat");
                   },
                 },
@@ -723,6 +906,16 @@ function Companion() {
                     setPanel("chat");
                   },
                 },
+                ...(saved.length
+                  ? [
+                      "-" as const,
+                      ...saved.slice(0, 3).map((item) => ({
+                        icon: "bookmark" as const,
+                        label: item.name,
+                        onSelect: () => void runSaved(item),
+                      })),
+                    ]
+                  : []),
                 "-",
                 {
                   icon: "settings",
@@ -792,9 +985,10 @@ function Companion() {
               shooting={shooting}
               onShooting={setShooting}
               explain={explain}
-              hands={hands}
-              onHands={() => void toggleHands()}
-              onTask={startTask}
+              mode={mode}
+              onMode={(next) => void chooseMode(next)}
+              onTask={(message, files) => startTask(message, files)}
+              onSaved={(item) => void runSaved(item)}
               onTalk={startCall}
             />
           )}

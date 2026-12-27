@@ -99,6 +99,7 @@ test("computer control is allowed in a main window and used only by the pet", ()
     "allow-desktop-hands-act",
     "allow-desktop-hands-allowed",
     "allow-desktop-hands-begin",
+    "allow-desktop-hands-clicked",
     "allow-desktop-hands-end",
     "allow-desktop-hands-hold",
     "allow-desktop-hands-look",
@@ -108,6 +109,8 @@ test("computer control is allowed in a main window and used only by the pet", ()
     assert.deepEqual(permissions(name).sort(), [
       "allow-desktop-hands-allow",
       "allow-desktop-hands-allowed",
+      "allow-desktop-hands-only",
+      "allow-desktop-hands-places",
     ]);
   assert.deepEqual(permissions("windows-quick"), []);
   const rust = source("src-tauri/src/pet_hands.rs");
@@ -116,8 +119,13 @@ test("computer control is allowed in a main window and used only by the pet", ()
   assert.match(body("allow"), /packaged_workspace_window\(&window\)/);
   assert.match(body("allow"), /consent\(&window, text, true\)/);
   assert.match(body("begin"), /pet_page\(&window\)[\s\S]*allowed\(&app\)/);
-  for (const name of ["look", "picture", "act"])
+  for (const name of ["look", "picture", "act", "clicked"])
     assert.match(body(name), /task_window\(&window\)\?/);
+  for (const name of ["places", "only"])
+    assert.match(body(name), /packaged_workspace_window\(&window\)/);
+  assert.match(body("act"), /if GUIDE\.load/);
+  assert.match(body("clicked"), /if !GUIDE\.load/);
+  assert.match(body("picture"), /mask\(&mut picture/);
   const agent = source("src/workspace/code-agent.ts");
   assert.doesNotMatch(agent, /desktop_hands|pet-task/);
 });

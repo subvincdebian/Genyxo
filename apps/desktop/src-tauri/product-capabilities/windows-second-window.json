@@ -85,6 +85,8 @@
     "allow-desktop-screen-picture",
     "allow-desktop-hands-allowed",
     "allow-desktop-hands-allow",
+    "allow-desktop-hands-places",
+    "allow-desktop-hands-only",
     "allow-desktop-pet-show"
   ]
 }

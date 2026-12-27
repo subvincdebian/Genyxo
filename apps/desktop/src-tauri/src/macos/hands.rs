@@ -3,8 +3,8 @@ use super::{
     pointer::{cover_near, cursor},
 };
 use crate::pet_hands::{
-    Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, person_moved,
-    person_pressed,
+    Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, may_open,
+    person_moved, person_pressed, within,
 };
 use objc2_app_kit::{
     NSApplicationActivationOptions, NSApplicationActivationPolicy, NSRunningApplication,
@@ -304,7 +304,7 @@ fn items(app: &CFType, frame: &Frame) -> Vec<Item> {
     found
 }
 
-fn others() -> Vec<(i32, String)> {
+fn open_now() -> Vec<(i32, String)> {
     NSWorkspace::sharedWorkspace()
         .runningApplications()
         .iter()
@@ -312,6 +312,21 @@ fn others() -> Vec<(i32, String)> {
         .filter_map(|app| Some((app.processIdentifier(), app.localizedName()?.to_string())))
         .filter(|(pid, name)| !mine(*pid) && !closed_app(name))
         .collect()
+}
+
+fn others() -> Vec<(i32, String)> {
+    open_now()
+        .into_iter()
+        .filter(|(_, name)| within(name))
+        .collect()
+}
+
+pub(crate) fn running() -> Vec<String> {
+    open_now().into_iter().map(|(_, name)| name).collect()
+}
+
+pub(crate) fn front_area() -> Option<[f64; 4]> {
+    area(&*read(&*application(front_pid())?, "AXFocusedWindow")?)
 }
 
 pub(crate) fn secrets_shown() -> bool {
@@ -682,7 +697,10 @@ fn programs() -> Vec<(String, PathBuf)> {
 }
 
 pub(crate) fn open_app(name: &str) -> Reply<Result<String, Vec<String>>> {
-    let list = programs();
+    let list: Vec<(String, PathBuf)> = programs()
+        .into_iter()
+        .filter(|(name, _)| may_open(name, ""))
+        .collect();
     let names: Vec<String> = list.iter().map(|(name, _)| name.clone()).collect();
     let Some(found) = closest(name, &names) else {
         let first = name

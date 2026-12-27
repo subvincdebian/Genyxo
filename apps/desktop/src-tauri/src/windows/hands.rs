@@ -1,7 +1,7 @@
 use super::{pointer::cover_near, screen};
 use crate::pet_hands::{
-    Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, person_moved,
-    person_pressed,
+    Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, may_open,
+    person_moved, person_pressed, within,
 };
 use std::{
     sync::{
@@ -162,7 +162,8 @@ fn place(hwnd: HWND) -> Place {
             )
             .is_ok()
             {
-                found.elevated = state.TokenIsElevated != 0;
+                found.elevated = state.TokenIsElevated != 0
+                    && !(cfg!(test) && std::env::var_os("GENYXO_HANDS_LAB").is_some());
             }
         }
     }
@@ -365,9 +366,22 @@ fn others() -> Vec<(isize, String)> {
         .into_iter()
         .filter(|(hwnd, _)| {
             let place = place(HWND(*hwnd as *mut _));
-            !place.own && !place.elevated && !closed_app(&place.program)
+            !place.own && !place.elevated && !closed_app(&place.program) && within(&place.program)
         })
         .collect()
+}
+
+pub(crate) fn running() -> Vec<String> {
+    screen::shown_windows()
+        .into_iter()
+        .map(|(hwnd, _)| place(HWND(hwnd as *mut _)))
+        .filter(|place| !place.own && !place.elevated)
+        .map(|place| place.program)
+        .collect()
+}
+
+pub(crate) fn front_area() -> Option<[f64; 4]> {
+    screen::frame_of(unsafe { GetForegroundWindow() })
 }
 
 pub(crate) fn secrets_shown() -> bool {
@@ -686,7 +700,11 @@ pub(crate) fn open_app(name: &str) -> Reply<Result<String, Vec<String>>> {
         .into_iter()
         .filter(|(name, id)| {
             let file = id.rsplit(['\\', '!']).next().unwrap_or(id);
-            !closed_app(name) && !closed_app(file) && !closed_app(id) && !id.contains("://")
+            !closed_app(name)
+                && !closed_app(file)
+                && !closed_app(id)
+                && !id.contains("://")
+                && may_open(name, id)
         })
         .collect();
     let names: Vec<String> = list.iter().map(|(name, _)| name.clone()).collect();

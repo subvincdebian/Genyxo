@@ -25,6 +25,7 @@
     "allow-desktop-hands-end",
     "allow-desktop-hands-look",
     "allow-desktop-hands-picture",
-    "allow-desktop-hands-act"
+    "allow-desktop-hands-act",
+    "allow-desktop-hands-clicked"
   ]
 }

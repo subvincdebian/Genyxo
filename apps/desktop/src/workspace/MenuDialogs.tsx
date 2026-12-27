@@ -165,6 +165,14 @@ function ReleaseNotes() {
           "The pet can do things on the computer for you. Turn it on in the pet settings.",
           "Питомец может делать дела на компьютере за вас. Включите это в настройках питомца.",
         ),
+        t(
+          "It can also show you how: it points at the right button and you click.",
+          "Он может и показать, как: укажет нужную кнопку, а нажмёте вы.",
+        ),
+        t(
+          "Long tasks start with a plan, and good ones can be saved.",
+          "Длинные задачи начинаются с плана, а удачные можно сохранить.",
+        ),
       ],
     },
     {

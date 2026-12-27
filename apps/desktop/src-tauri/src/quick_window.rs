@@ -5,6 +5,7 @@ use crate::{
     desktop_prefs::{self, Prefs},
     os::keys::{self, down, front, give_back, modifiers_down, place, secret_field, type_text},
     packaged_origin, packaged_workspace_window,
+    pet_window::PET,
 };
 use std::{
     sync::{
@@ -20,6 +21,7 @@ use tauri::{
 
 pub(crate) const QUICK: &str = "quick";
 const EVENT: &str = "desktop:quick";
+const TALK: &str = "desktop:pet-talk";
 pub(crate) const REFUSED: &str = "quick-unavailable";
 pub(crate) const ALT: u32 = 1;
 pub(crate) const CONTROL: u32 = 2;
@@ -104,6 +106,7 @@ pub(crate) fn apply(app: &AppHandle, prefs: &Prefs, awake: bool) -> Reply<()> {
         app,
         wanted(prefs.quick, &prefs.quick_key),
         wanted(prefs.dictate, &prefs.dictate_key),
+        wanted(prefs.talk, &prefs.talk_key),
     )?;
     stay_awake(app, awake);
     if let Some(quick) = app.try_state::<Quick>()
@@ -197,20 +200,33 @@ pub(crate) fn dictate(app: &AppHandle, key: Key) {
         return;
     }
     let app = app.clone();
+    until_released(key, move |end| tell(&app, end));
+}
+
+fn until_released(key: Key, then: impl FnOnce(&'static str) + Send + 'static) {
     std::thread::spawn(move || {
         let began = Instant::now();
         while down(key) && began.elapsed() < LONGEST {
             std::thread::sleep(Duration::from_millis(16));
         }
-        tell(
-            &app,
-            if began.elapsed() < Duration::from_millis(300) {
-                "short"
-            } else {
-                "finish"
-            },
-        );
+        then(if began.elapsed() < Duration::from_millis(300) {
+            "short"
+        } else {
+            "finish"
+        });
     });
+}
+
+pub(crate) fn talk(app: &AppHandle, key: Key) {
+    if app.get_webview_window(PET).is_none() {
+        return;
+    }
+    let app = app.clone();
+    let tell = move |mode: &'static str| {
+        let _ = app.emit_to(EventTarget::webview_window(PET), TALK, mode);
+    };
+    tell("start");
+    until_released(key, tell);
 }
 
 fn hide(app: &AppHandle) -> Reply<()> {

@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { button, finish, open, problems, shot } from "./browser-kit.mjs";
+import {
+  button,
+  finish,
+  open,
+  problems,
+  safari,
+  shot,
+} from "./browser-kit.mjs";
 
 const size = { width: 1280, height: 800 };
 const enter = async (scheme) => {
@@ -165,7 +172,9 @@ async function control() {
   await pet(page).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Сделать за меня" }).click();
   const field = page.getByRole("textbox", { name: "Сообщение" });
-  await page.locator('.gx-pet-composer .is-on[aria-pressed="true"]').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector(".gx-pet-mode")?.value === "do",
+  );
   await shot(page, "hands-composer");
   await field.fill("Найди билеты и отправь");
   await field.press("Enter");
@@ -225,6 +234,11 @@ async function control() {
   await answer(page, "Готово, заявка отправлена.");
   await page.getByText("Готово, заявка отправлена.").first().waitFor();
   await shot(page, "hands-done");
+  await page.getByText("Шаги: 3").click();
+  await page.locator(".gx-pet-log li").nth(2).waitFor();
+  await button(page, "Сохранить задачу").click();
+  await button(page, "Убрать из сохранённых").waitFor();
+  await shot(page, "hands-log");
   assert.equal(await page.locator(".gx-hands").count(), 0);
 }
 
@@ -234,19 +248,149 @@ async function voice() {
   await page.getByRole("menuitem", { name: "Поговорить" }).click();
   const card = page.getByRole("dialog", { name: "Голосовой чат" });
   await card.waitFor();
-  await page.locator(".gx-pet-waves i").first().waitFor({ state: "attached" });
-  await page.waitForTimeout(500);
+  if (!safari) {
+    await page
+      .locator(".gx-pet-waves i")
+      .first()
+      .waitFor({ state: "attached" });
+    await page.waitForTimeout(500);
+  }
   await shot(page, "voice");
   await card.getByRole("button", { name: "Выключить микрофон" }).click();
   await card.getByText("Микрофон выключен").waitFor();
-  await card.getByRole("button", { name: "Делать на компьютере" }).click();
-  await card.locator('.is-on[aria-pressed="true"]').waitFor();
+  await card.getByLabel("Что делает питомец").selectOption("do");
+  await card.getByText("Скажите, что сделать на компьютере.").waitFor();
   await card.getByRole("button", { name: "Завершить" }).click();
   await card.waitFor({ state: "detached" });
 }
 
+async function show() {
+  const page = await enter("light");
+  await pet(page).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Показать, как" }).click();
+  const field = page.getByRole("textbox", { name: "Сообщение" });
+  await page.waitForFunction(
+    () => document.querySelector(".gx-pet-mode")?.value === "show",
+  );
+  await field.fill("Как поменять шрифт?");
+  await field.press("Enter");
+  await turns(page, 1);
+  await answer(
+    page,
+    block({ tool: "show", item: 4, note: "Откройте меню «Шрифт»" }),
+  );
+  await page.locator(".is-show").waitFor();
+  await page.locator(".gx-hands-ring[data-wait]").waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "show");
+  await page.evaluate(() => {
+    window.qa.userClicks = true;
+  });
+  await turns(page, 2);
+  await answer(page, block({ tool: "show", note: "Нажмите Ctrl+S" }));
+  await page.getByText("Нажмите Ctrl+S").waitFor();
+  await button(page, "Дальше").click();
+  await turns(page, 3);
+  await answer(page, "Готово, шрифт изменён.");
+  await page.getByText("Готово, шрифт изменён.").first().waitFor();
+  const hands = await page.evaluate(() => window.qa.hands);
+  assert.equal(hands.find(([kind]) => kind === "begin")[1].guide, true);
+  assert.ok(!hands.some(([kind]) => kind === "act"));
+}
+
+async function plan() {
+  const page = await enter("dark");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "genyxo.desktop.pet-tasks.v1",
+      JSON.stringify([
+        {
+          id: "a",
+          name: "Собрать недельный отчёт",
+          message: "Собери отчёт",
+          mode: "do",
+          plan: ["Открыть таблицу"],
+        },
+      ]),
+    ),
+  );
+  await pet(page).click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Собрать недельный отчёт" })
+    .waitFor();
+  await shot(page, "saved-menu");
+  await page.getByRole("menuitem", { name: "Сделать за меня" }).click();
+  await page.locator(".gx-pet-saved button").waitFor();
+  await shot(page, "saved-list");
+  const field = page.getByRole("textbox", { name: "Сообщение" });
+  await field.fill("Сравни цены в трёх магазинах");
+  await field.press("Enter");
+  await turns(page, 1);
+  await answer(
+    page,
+    block({
+      tool: "plan",
+      steps: [
+        "Открыть три магазина",
+        "Найти в каждом одну и ту же модель",
+        "Записать цены в таблицу",
+      ],
+    }),
+  );
+  const card = page.getByRole("alertdialog", { name: "План" });
+  await card.waitFor();
+  await card.getByText("≈ 4 запроса").waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "plan");
+  await button(card, "Изменить").click();
+  await card.getByRole("textbox").fill("Открыть два магазина\nСравнить цены");
+  await shot(page, "plan-edit");
+  await button(card, "Начать").click();
+  await turns(page, 2);
+  const report = await page.evaluate(() => {
+    const { data } = window.qa.turns[1].files[0];
+    return new TextDecoder().decode(
+      Uint8Array.from(atob(data), (char) => char.charCodeAt(0)),
+    );
+  });
+  assert.match(report, /2\. Сравнить цены/);
+  await page.locator(".gx-hands button").click();
+  await pet(page).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Собрать недельный отчёт" }).click();
+  await turns(page, 3);
+  assert.equal(
+    await page.evaluate(() => window.qa.turns[2].message),
+    "Собери отчёт",
+  );
+}
+
+async function hold() {
+  const page = await enter("dark");
+  await page.waitForFunction(() => window.qa.heard["desktop:pet-talk"]);
+  await page.evaluate(() => window.qa.tell("desktop:pet-talk", "start"));
+  await page.getByText("Слушаю").waitFor();
+  await page.locator(".gx-pet-waves i").first().waitFor({ state: "attached" });
+  await page.waitForTimeout(2_600);
+  await shot(page, "hold");
+  await page.evaluate(() => window.qa.tell("desktop:pet-talk", "finish"));
+  await turns(page, 1);
+  await page.locator(".gx-pet-say", { hasText: "Думаю" }).waitFor();
+  await answer(page, "Сегодня суббота.");
+  await page.getByText("Сегодня суббота.").first().waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "hold-answer");
+}
+
 const only = process.argv[3];
-const scenes = { talk, move, control, voice };
+const scenes = {
+  talk,
+  move,
+  control,
+  voice,
+  show,
+  plan,
+  ...(safari ? {} : { hold }),
+};
 await Promise.all(
   only ? [scenes[only]()] : Object.values(scenes).map((scene) => scene()),
 );

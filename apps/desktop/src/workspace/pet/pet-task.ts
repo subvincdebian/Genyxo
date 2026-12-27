@@ -9,17 +9,33 @@ import {
   readHands,
   reportHands,
   type HandAction,
+  type HandMode,
   type HandResult,
   type HandStep,
   type Seen,
 } from "./control.ts";
 
 export type TaskPhase =
-  "off" | "looking" | "thinking" | "acting" | "asking" | "paused";
+  | "off"
+  | "looking"
+  | "thinking"
+  | "planning"
+  | "showing"
+  | "acting"
+  | "asking"
+  | "paused";
 export type Pause =
   "taken" | "limit" | "closed" | "access" | "off" | "reply" | "failed";
+export type DoneStep = Readonly<{
+  tool: HandAction["tool"] | "show";
+  text: string;
+  state: "done" | "declined" | "failed";
+}>;
 export type TaskState = Readonly<{
   phase: TaskPhase;
+  mode: HandMode;
+  plan: readonly string[];
+  log: readonly DoneStep[];
   step: number;
   note: string;
   target: HandStep["spot"];
@@ -28,16 +44,22 @@ export type TaskState = Readonly<{
   pause: Pause | null;
 }>;
 export type HandsApi = Readonly<{
-  begin: () => Promise<unknown>;
+  begin: (guide: boolean) => Promise<unknown>;
   hold: (on: boolean) => Promise<unknown>;
   end: () => Promise<unknown>;
   look: () => Promise<Seen>;
   picture: () => Promise<TurnFile>;
   act: (action: HandAction, approved: boolean) => Promise<HandResult>;
+  clicked: (
+    area: readonly [number, number, number, number],
+  ) => Promise<boolean>;
 }>;
 
 const idle: TaskState = {
   phase: "off",
+  mode: "do",
+  plan: [],
+  log: [],
   step: 0,
   note: "",
   target: null,
@@ -46,6 +68,30 @@ const idle: TaskState = {
   pause: null,
 };
 const REMIND = 10;
+const NEAR = 6;
+const DECLINED = "declined by the user";
+const numbered = (steps: readonly string[]) =>
+  steps.map((step, index) => `${index + 1}. ${step}`).join("\n");
+
+function describeStep(action: HandAction, note: string): string {
+  switch (action.tool) {
+    case "click":
+      return action.name || note;
+    case "type":
+      return action.text;
+    case "press":
+      return action.keys;
+    case "open":
+      return action.name;
+    case "site":
+      return action.url;
+    case "window":
+      return action.title;
+    case "drag":
+    case "scroll":
+      return note;
+  }
+}
 const pauses: readonly Pause[] = ["limit", "closed", "access", "off"];
 
 export class PetTask {
@@ -65,6 +111,8 @@ export class PetTask {
   private spoken = false;
   private seen: Seen | null = null;
   private answer: ((yes: boolean) => void) | null = null;
+  private choice: ((plan: readonly string[] | null) => void) | null = null;
+  private forward: (() => void) | null = null;
   onDone: () => void = () => {};
 
   constructor(input: {
@@ -91,6 +139,9 @@ export class PetTask {
   readonly snapshot = () => this.state;
   readonly running = () =>
     this.state.phase !== "off" && this.state.phase !== "paused";
+  get chat() {
+    return this.key;
+  }
 
   private set(patch: Partial<TaskState>) {
     this.state = { ...this.state, ...patch };
@@ -103,22 +154,37 @@ export class PetTask {
     model: string;
     files?: readonly TurnFile[];
     spoken: boolean;
+    mode?: HandMode;
+    plan?: readonly string[];
   }) {
     const run = this.renew();
     this.key = input.key;
     this.model = input.model;
     this.spoken = input.spoken;
     this.seen = null;
-    this.set({ ...idle, phase: "looking" });
+    const plan = input.plan ?? [];
+    this.set({
+      ...idle,
+      phase: "looking",
+      mode: input.mode ?? "do",
+      plan,
+    });
     await this.idle(run);
-    await this.work(run, input.message, input.files ?? [], "");
+    await this.work(
+      run,
+      input.message,
+      input.files ?? [],
+      plan.length
+        ? `The user has already approved this plan:\n${numbered(plan)}`
+        : "",
+    );
   }
 
   async resume(message: string) {
     if (this.state.phase !== "paused") return;
     const run = this.renew();
     this.seen = null;
-    this.set({ ...idle, phase: "looking" });
+    this.set({ ...idle, ...this.kept(), phase: "looking" });
     await this.idle(run);
     await this.work(run, message, [], "The user asked to go on.");
   }
@@ -133,16 +199,37 @@ export class PetTask {
     this.renew();
     if (thinking) void this.chats.stop(this.key);
     void this.hands.end().catch(() => {});
-    this.set({ ...idle, ...(pause ? { phase: "paused", pause } : {}) });
+    this.set({
+      ...idle,
+      ...this.kept(),
+      ...(pause ? { phase: "paused", pause } : {}),
+    });
+  }
+
+  private kept() {
+    const { mode, plan, log } = this.state;
+    return { mode, plan, log };
   }
 
   reply(yes: boolean) {
     this.answer?.(yes);
   }
 
+  choose(plan: readonly string[] | null) {
+    this.choice?.(plan);
+  }
+
+  next() {
+    this.forward?.();
+  }
+
   private renew() {
     this.answer?.(false);
     this.answer = null;
+    this.choice?.(null);
+    this.choice = null;
+    this.forward?.();
+    this.forward = null;
     this.run += 1;
     return this.run;
   }
@@ -167,7 +254,7 @@ export class PetTask {
   ) {
     const gone = () => this.run !== run;
     try {
-      await this.hands.begin();
+      await this.hands.begin(this.state.mode === "show");
       let [words, extra, report, asked] = [message, files, news, false];
       for (let step = 1; !gone(); step += 1) {
         this.set({ phase: "looking", target: null, press: false, step });
@@ -180,7 +267,17 @@ export class PetTask {
         this.seen = seen;
         const guide =
           step % REMIND === 1
-            ? [textFile(PROTOCOL_FILE, handsGuide(this.system, this.spoken))]
+            ? [
+                textFile(
+                  PROTOCOL_FILE,
+                  handsGuide({
+                    system: this.system,
+                    mode: this.state.mode,
+                    spoken: this.spoken,
+                    planned: this.state.plan.length > 0,
+                  }),
+                ),
+              ]
             : [];
         this.set({ phase: "thinking" });
         const sent = this.chats.send(this.key, {
@@ -244,11 +341,23 @@ export class PetTask {
         results.push({ state: "invalid", note: problem });
         return results;
       }
+      if (action.tool === "plan") {
+        const result = await this.agree(run, action.steps);
+        return this.run === run ? [...results, result] : results;
+      }
+      if (action.tool === "show") {
+        results.push(await this.point(run, note, spot, seen));
+        return results;
+      }
       if (action.tool === "wait" || action.tool === "look") {
         this.set({ phase: "acting", note, target: null, press: false });
         await this.wait(action.tool === "wait" ? 1_500 : 200);
         results.push({ state: "done", note: "" });
         continue;
+      }
+      if (this.state.mode === "show") {
+        results.push({ state: "refused", note: "you can only show steps" });
+        return results;
       }
       this.set({ phase: "acting", note, target: spot, press: false });
       await this.travel(spot, seen);
@@ -263,15 +372,97 @@ export class PetTask {
         if (yes) this.set({ press: true });
         result = yes
           ? await this.hands.act(action, true)
-          : { state: "declined by the user", note: "" };
+          : { state: DECLINED, note: "" };
       }
       results.push(result);
+      if (this.run !== run) return results;
+      this.record({
+        tool: action.tool,
+        text: describeStep(action, note),
+        state:
+          result.state === "done"
+            ? "done"
+            : result.state === DECLINED
+              ? "declined"
+              : "failed",
+      });
       if (result.state !== "done") return results;
       await this.wait(
         action.tool === "open" || action.tool === "site" ? 1_800 : 450,
       );
     }
     return results;
+  }
+
+  private record(step: DoneStep) {
+    this.set({ log: [...this.state.log, step] });
+  }
+
+  private async agree(
+    run: number,
+    steps: readonly string[],
+  ): Promise<HandResult> {
+    await this.hands.hold(true);
+    if (this.run !== run) return { state: "stopped", note: "" };
+    const choice = new Promise<readonly string[] | null>((resolve) => {
+      this.choice = resolve;
+    });
+    this.set({ phase: "planning", plan: steps, target: null, press: false });
+    const plan = await choice;
+    if (this.run !== run) return { state: "stopped", note: "" };
+    this.choice = null;
+    if (!plan?.length) {
+      this.set({ plan: [] });
+      this.stop();
+      return { state: "stopped", note: "" };
+    }
+    this.set({ phase: "acting", plan });
+    await this.hands.hold(false);
+    return numbered(plan) === numbered(steps)
+      ? { state: "accepted, go on", note: "" }
+      : {
+          state: "changed by the user, follow this plan",
+          note: numbered(plan),
+        };
+  }
+
+  private async point(
+    run: number,
+    note: string,
+    spot: HandStep["spot"],
+    seen: Seen,
+  ): Promise<HandResult> {
+    let moved = false;
+    const button = new Promise<false>((resolve) => {
+      this.forward = () => {
+        moved = true;
+        resolve(false);
+      };
+    });
+    this.set({ phase: "showing", note, target: spot, press: false });
+    await this.travel(spot, seen);
+    const area = spot && [
+      spot.x - seen.offset[0] - NEAR,
+      spot.y - seen.offset[1] - NEAR,
+      spot.width + NEAR * 2,
+      spot.height + NEAR * 2,
+    ];
+    const click = async () => {
+      while (area && !moved && this.run === run)
+        if (await this.hands.clicked([area[0], area[1], area[2], area[3]]))
+          return true;
+      return button;
+    };
+    const clicked = await Promise.race([button, click()]);
+    if (this.run !== run) return { state: "stopped", note: "" };
+    this.forward = null;
+    if (clicked) this.set({ press: true });
+    this.record({ tool: "show", text: note, state: "done" });
+    await this.wait(clicked ? 900 : 300);
+    return {
+      state: clicked ? "the user clicked it" : "the user says it is done",
+      note: "",
+    };
   }
 
   private async confirm(run: number, ask: string) {

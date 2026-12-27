@@ -1,7 +1,13 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { usePreferences } from "../preferences-context";
-import { Button, Spinner } from "../ui";
-import type { Pause, TaskState } from "./pet-task";
+import { Button, Icon, IconButton, Spinner, type IconName } from "../ui";
+import type { DoneStep, Pause, TaskState } from "./pet-task";
+
+export type PetResult = Readonly<{
+  text: string;
+  log: readonly DoneStep[];
+  saved: boolean | null;
+}>;
 
 export type Flags = Readonly<{
   "data-above"?: boolean;
@@ -27,12 +33,16 @@ export function HandsStage({
   if (!on) return null;
   return (
     <div className="gx-hands" style={{ "--by": accent } as CSSProperties}>
-      <i className="gx-hands-edge" data-busy={phase === "thinking"} />
+      <i
+        className="gx-hands-edge"
+        data-busy={phase === "thinking" || state.mode === "show"}
+      />
       {target && (
         <i
           key={`${step}-${target.x}-${target.y}`}
           className="gx-hands-ring"
           data-press={press || undefined}
+          data-wait={phase === "showing" || undefined}
           style={{
             left: target.x - offset[0] - 4,
             top: target.y - offset[1] - 4,
@@ -44,18 +54,78 @@ export function HandsStage({
       <div className="gx-hands-bar" data-zone="" role="status">
         <i />
         <span>
-          {phase === "asking"
+          {phase === "asking" || phase === "planning"
             ? t(`${name} is waiting for you`, `${name} ждёт вас`)
-            : t(
-                `${name} is in control · step ${step}`,
-                `${name} управляет · шаг ${step}`,
-              )}
+            : state.mode === "show"
+              ? t(
+                  `${name} shows how · step ${step}`,
+                  `${name} показывает · шаг ${step}`,
+                )
+              : t(
+                  `${name} is in control · step ${step}`,
+                  `${name} управляет · шаг ${step}`,
+                )}
         </span>
         <Button onClick={onStop}>
-          {t("Stop", "Остановить")} <kbd>Esc</kbd>
+          {t("Stop", "Остановить")}
+          {state.mode === "do" && <kbd>Esc</kbd>}
         </Button>
       </div>
     </div>
+  );
+}
+
+const signs: Readonly<Record<DoneStep["tool"], IconName>> = {
+  click: "cursor",
+  type: "pencil",
+  press: "bolt",
+  open: "window",
+  site: "globe",
+  window: "window",
+  drag: "grip",
+  scroll: "down",
+  show: "target",
+};
+
+function StepLog({ log }: { log: readonly DoneStep[] }) {
+  const { t } = usePreferences();
+  const names: Readonly<Record<DoneStep["tool"], string>> = {
+    click: t("Click", "Нажатие"),
+    type: t("Text", "Текст"),
+    press: t("Keys", "Клавиши"),
+    open: t("Program", "Программа"),
+    site: t("Site", "Сайт"),
+    window: t("Window", "Окно"),
+    drag: t("Drag", "Перенос"),
+    scroll: t("Scroll", "Прокрутка"),
+    show: t("Step", "Шаг"),
+  };
+  if (!log.length) return null;
+  return (
+    <details className="gx-pet-log">
+      <summary>
+        {t(`Steps: ${log.length}`, `Шаги: ${log.length}`)}
+        <Icon name="right" />
+      </summary>
+      <ol tabIndex={0}>
+        {log.map(({ tool, text, state }, index) => (
+          <li key={index} data-state={state}>
+            <Icon name={signs[tool]} />
+            <span>
+              <small>{names[tool]}</small>
+              {text}
+            </span>
+            {state !== "done" && (
+              <em>
+                {state === "declined"
+                  ? t("you said no", "вы отказались")
+                  : t("did not work", "не вышло")}
+              </em>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
@@ -120,17 +190,23 @@ function usePauseText() {
 export function HandsCard({
   state,
   result,
+  name,
   flags,
   onReply,
+  onNext,
+  onSave,
   onResume,
   onSettings,
   onChat,
   onClose,
 }: {
   state: TaskState;
-  result: string;
+  result: PetResult | null;
+  name: string;
   flags: Flags;
   onReply: (yes: boolean) => void;
+  onNext: () => void;
+  onSave: () => void;
   onResume: () => void;
   onSettings: () => void;
   onChat: () => void;
@@ -138,7 +214,7 @@ export function HandsCard({
 }) {
   const { t } = usePreferences();
   const pauseText = usePauseText();
-  const { phase, pause, ask, note } = state;
+  const { phase, pause, ask, note, step, log } = state;
   if (phase === "asking")
     return (
       <section
@@ -175,6 +251,7 @@ export function HandsCard({
           <strong>{title}</strong>
         </header>
         <p>{text}</p>
+        <StepLog log={log} />
         <footer>
           <Button onClick={onClose}>{t("Finish", "Закончить")}</Button>
           <Button
@@ -189,6 +266,24 @@ export function HandsCard({
       </section>
     );
   }
+  if (phase === "showing")
+    return (
+      <section
+        key="show"
+        className="gx-pet-card is-nudge is-show"
+        data-zone=""
+        role="status"
+        {...flags}
+      >
+        <p key={`${step}-${note}`}>{note}</p>
+        <footer>
+          <Button tone="primary" onClick={onNext}>
+            {t("Next", "Дальше")}
+          </Button>
+        </footer>
+      </section>
+    );
+  if (phase === "planning") return null;
   if (phase === "off")
     return result ? (
       <section
@@ -199,9 +294,23 @@ export function HandsCard({
         {...flags}
       >
         <header>
-          <strong>{t("Done", "Готово")}</strong>
+          <strong>{result.saved === null ? name : t("Done", "Готово")}</strong>
+          {result.saved !== null && (
+            <IconButton
+              icon="bookmark"
+              aria-pressed={result.saved}
+              className={result.saved ? "is-on" : ""}
+              label={
+                result.saved
+                  ? t("Forget this task", "Убрать из сохранённых")
+                  : t("Save this task", "Сохранить задачу")
+              }
+              onClick={onSave}
+            />
+          )}
         </header>
-        <p>{result}</p>
+        <p>{result.text}</p>
+        <StepLog log={result.log} />
         <footer>
           <Button onClick={onClose}>{t("Close", "Закрыть")}</Button>
           <Button tone="primary" onClick={onChat}>
@@ -229,7 +338,7 @@ export function HandsCard({
 }
 
 export function usePaw(
-  sprite: React.RefObject<HTMLElement | null>,
+  sprite: RefObject<HTMLElement | null>,
   press: boolean,
   still: () => boolean,
 ) {

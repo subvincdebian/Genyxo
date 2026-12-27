@@ -15,6 +15,8 @@ import {
   savePetModel,
 } from "../pet-settings";
 import { usePreferences } from "../preferences-context";
+import { PetModeSelect, type PetMode } from "./PetModeSelect";
+import { useSavedTasks, type SavedTask } from "./saved-tasks";
 import { ScreenPicker } from "../ScreenPicker";
 import { mentionsScreen } from "../screen-words";
 import { Button, Icon, IconButton, Spinner, useFeedback } from "../ui";
@@ -28,9 +30,10 @@ export function PetChat({
   shooting,
   onShooting,
   explain,
-  hands,
-  onHands,
+  mode,
+  onMode,
   onTask,
+  onSaved,
   onTalk,
 }: {
   store: ChatStore;
@@ -40,9 +43,10 @@ export function PetChat({
   shooting: boolean;
   onShooting: (value: boolean) => void;
   explain: (error: unknown) => string;
-  hands: boolean;
-  onHands: () => void;
+  mode: PetMode;
+  onMode: (mode: PetMode) => void;
   onTask: (message: string, files: readonly TurnFile[]) => void;
+  onSaved: (task: SavedTask) => void;
   onTalk: () => void;
 }) {
   const { t } = usePreferences();
@@ -53,6 +57,8 @@ export function PetChat({
   const [asking, setAsking] = useState(false);
   const [models, setModels] = useState<Models | null>(null);
   const [model, setModel] = useState(petModel);
+  const saved = useSavedTasks();
+  const hands = mode !== "talk";
   const input = useRef<HTMLTextAreaElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const near = useRef(true);
@@ -162,19 +168,37 @@ export function PetChat({
         {!chat.messages.length && (
           <div className="gx-pet-hello">
             <p>
-              {hands
+              {mode === "do"
                 ? t(
                     "Tell me what to do on the computer.",
                     "Скажите, что сделать на компьютере.",
                   )
-                : t(
-                    `I am ${name}. Ask me anything or show me a window.`,
-                    `Я ${name}. Спросите о чём угодно или покажите окно.`,
-                  )}
+                : mode === "show"
+                  ? t(
+                      "Tell me what to show you on the computer.",
+                      "Скажите, что показать на компьютере.",
+                    )
+                  : t(
+                      `I am ${name}. Ask me anything or show me a window.`,
+                      `Я ${name}. Спросите о чём угодно или покажите окно.`,
+                    )}
             </p>
-            <Button icon="computer" onClick={() => onShooting(true)}>
-              {t("Show the screen", "Показать экран")}
-            </Button>
+            {hands && saved.length > 0 ? (
+              <ul className="gx-pet-saved">
+                {saved.slice(0, 5).map((task) => (
+                  <li key={task.id}>
+                    <button type="button" onClick={() => onSaved(task)}>
+                      <Icon name={task.mode === "show" ? "target" : "cursor"} />
+                      <span>{task.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Button icon="computer" onClick={() => onShooting(true)}>
+                {t("Show the screen", "Показать экран")}
+              </Button>
+            )}
           </div>
         )}
         {shown.map((message) =>
@@ -270,7 +294,9 @@ export function PetChat({
             recording
               ? t("Listening", "Слушаю")
               : hands
-                ? t("What should I do?", "Что сделать?")
+                ? mode === "do"
+                  ? t("What should I do?", "Что сделать?")
+                  : t("What should I show?", "Что показать?")
                 : t("Ask anything", "Спросите")
           }
           onChange={(event) => setText(event.target.value)}
@@ -291,13 +317,7 @@ export function PetChat({
             label={t("Show the screen", "Показать экран")}
             onClick={() => onShooting(true)}
           />
-          <IconButton
-            icon="cursor"
-            aria-pressed={hands}
-            className={hands ? "is-on" : ""}
-            label={t("Do it on the computer", "Делать на компьютере")}
-            onClick={onHands}
-          />
+          <PetModeSelect mode={mode} onMode={onMode} />
           <select
             className="gx-select"
             aria-label={t("Model", "Модель")}

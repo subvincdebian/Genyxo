@@ -64,7 +64,7 @@ import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
 import { readSeen, type HandAction } from "./pet/control.ts";
-import { isRow, rows, text, type Row } from "./values";
+import { isRow, rows, strings, text, type Row } from "./values";
 
 async function command(
   name: string,
@@ -449,7 +449,7 @@ export const api = {
   allowHands: async (on: boolean, russian: boolean) =>
     (await hands("allow", { on, russian })) === true,
   hands: {
-    begin: () => hands("begin"),
+    begin: (guide: boolean) => hands("begin", { guide }),
     hold: (on: boolean) => hands("hold", { on }),
     end: () => hands("end"),
     look: async () => readSeen(await hands("look")),
@@ -460,6 +460,25 @@ export const api = {
         ? { state: text(result.state), note: text(result.note) }
         : { state: "failed", note: "" };
     },
+    clicked: async (area: readonly [number, number, number, number]) =>
+      (await hands("clicked", { area })) === true,
+  },
+  handsPlaces: async () => {
+    const row = await hands("places");
+    return isRow(row)
+      ? {
+          only: Array.isArray(row.only) ? strings(row.only) : null,
+          running: strings(row.running),
+        }
+      : { only: null, running: [] };
+  },
+  keepHandsTo: (only: readonly string[] | null) => hands("only", { only }),
+  onPetTalk: async (handle: (mode: "start" | "finish" | "short") => void) => {
+    if (!isTauri()) return () => {};
+    return listen<unknown>("desktop:pet-talk", ({ payload }) => {
+      if (payload === "start" || payload === "finish" || payload === "short")
+        handle(payload);
+    });
   },
   onHandsTaken: async (handle: () => void) => {
     if (!isTauri()) return () => {};

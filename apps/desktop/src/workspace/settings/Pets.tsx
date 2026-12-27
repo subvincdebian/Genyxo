@@ -16,7 +16,11 @@ import {
   usePetSettings,
 } from "../pet-settings";
 import { usePreferences } from "../preferences-context";
-import { Button, Icon, Switch, useFeedback } from "../ui";
+import { NameDialog } from "../NameDialog";
+import { changeSavedTasks, useSavedTasks } from "../pet/saved-tasks";
+import { useDesktop } from "../desktop-store";
+import { Button, Icon, IconButton, Menu, Switch, useFeedback } from "../ui";
+import { GlobalKey, useSaveDesktop } from "./DesktopApp";
 import { Section, Select, Setting, Slider } from "./parts";
 
 const HIGH = 88;
@@ -28,6 +32,210 @@ const about: Readonly<Record<string, string>> = {
   orbit: "Маленькая планета, на которой работа не стоит",
   axo: "Любопытный аксолотль, рад каждой новой мысли",
 };
+
+const programName = (program: string) => {
+  const name = program.replace(/\.exe$/i, "");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+type Places = Awaited<ReturnType<typeof api.handsPlaces>>;
+function WorkPlaces() {
+  const { t } = usePreferences();
+  const { report } = useFeedback();
+  const [places, setPlaces] = useState<Places | null>(null);
+  useEffect(() => {
+    let current = true;
+    const load = () =>
+      void api.handsPlaces().then(
+        (found) => {
+          if (current) setPlaces(found);
+        },
+        () => {},
+      );
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", load);
+    };
+  }, []);
+  if (!places) return null;
+  const { only, running } = places;
+  const keep = (next: readonly string[] | null) => {
+    setPlaces({ ...places, only: next });
+    api.keepHandsTo(next).catch((error: unknown) => {
+      setPlaces(places);
+      report(error);
+    });
+  };
+  const where = t("Where it can work", "Где может работать");
+  const free = running.filter((name) => !only?.includes(name));
+  return (
+    <>
+      <Setting
+        id="pet-where"
+        label={where}
+        note={
+          only &&
+          t(
+            "Other windows stay hidden from the pet, on pictures too",
+            "Остальные окна питомец не видит, на снимках тоже",
+          )
+        }
+      >
+        <Select
+          label={where}
+          value={only ? "chosen" : "all"}
+          options={[
+            { id: "all", label: t("In any program", "В любой программе") },
+            {
+              id: "chosen",
+              label: t("Only in chosen ones", "Только в выбранных"),
+            },
+          ]}
+          onChange={(value) => keep(value === "all" ? null : [])}
+        />
+      </Setting>
+      {only?.map((name) => (
+        <Setting key={name} label={programName(name)}>
+          <IconButton
+            icon="close"
+            label={t(
+              `Remove ${programName(name)}`,
+              `Убрать ${programName(name)}`,
+            )}
+            onClick={() => keep(only.filter((item) => item !== name))}
+          />
+        </Setting>
+      ))}
+      {only && (
+        <Setting
+          label={
+            only.length
+              ? t("One more program", "Ещё программа")
+              : t("No programs chosen yet", "Программы пока не выбраны")
+          }
+          note={t(
+            "Open the program first, then it appears in the list",
+            "Сначала откройте программу, и она появится в списке",
+          )}
+        >
+          <Menu
+            className="gx-button"
+            label={t("Add a program", "Добавить программу")}
+            disabled={!free.length}
+            trigger={t("Add", "Добавить")}
+            items={free.map((name) => ({
+              label: programName(name),
+              onSelect: () => keep([...only, name]),
+            }))}
+          />
+        </Setting>
+      )}
+    </>
+  );
+}
+
+function SavedTasks() {
+  const { t } = usePreferences();
+  const { notify } = useFeedback();
+  const saved = useSavedTasks();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const item = saved.find(({ id }) => id === renaming);
+  if (!saved.length) return null;
+  return (
+    <Section
+      title={t("Saved tasks", "Сохранённые задачи")}
+      note={t(
+        "Start them from the pet: right-click it and choose the task.",
+        "Запускаются из меню питомца: нажмите на него правой кнопкой и выберите задачу.",
+      )}
+    >
+      {saved.map((task) => (
+        <Setting
+          key={task.id}
+          id={task === saved[0] ? "pet-tasks" : undefined}
+          label={task.name}
+          note={task.message === task.name ? undefined : task.message}
+        >
+          <span className="gx-value">
+            <IconButton
+              icon="pencil"
+              label={t(`Rename ${task.name}`, `Переименовать ${task.name}`)}
+              onClick={() => setRenaming(task.id)}
+            />
+            <IconButton
+              icon="trash"
+              label={t(`Delete ${task.name}`, `Удалить ${task.name}`)}
+              onClick={() => {
+                changeSavedTasks((list) =>
+                  list.filter(({ id }) => id !== task.id),
+                );
+                notify(t("Task deleted", "Задача удалена"), {
+                  action: {
+                    label: t("Undo", "Отменить"),
+                    run: () => changeSavedTasks(() => saved),
+                  },
+                });
+              }}
+            />
+          </span>
+        </Setting>
+      ))}
+      {item && (
+        <NameDialog
+          title={t("Rename the task", "Переименовать задачу")}
+          value={item.name}
+          onSave={(name) =>
+            changeSavedTasks((list) =>
+              list.map((task) =>
+                task.id === item.id ? { ...task, name } : task,
+              ),
+            )
+          }
+          onClose={() => setRenaming(null)}
+        />
+      )}
+    </Section>
+  );
+}
+
+function TalkKey({ available }: { available: boolean }) {
+  const { t } = usePreferences();
+  const { state } = useDesktop();
+  const save = useSaveDesktop();
+  if (!state) return null;
+  const { prefs, refused } = state;
+  const label = t("Talk by holding keys", "Говорить, удерживая клавиши");
+  return (
+    <>
+      <Setting
+        id="pet-talk"
+        label={label}
+        note={t(
+          "Hold, say it, let go. The pet answers or does the task",
+          "Зажмите, скажите, отпустите. Питомец ответит или сделает задачу",
+        )}
+      >
+        <Switch
+          label={label}
+          checked={prefs.talk}
+          disabled={!available}
+          onChange={(talk) => save({ talk })}
+        />
+      </Setting>
+      {prefs.talk && available && (
+        <GlobalKey
+          label={label}
+          field="talkKey"
+          prefs={prefs}
+          refused={refused.includes("talk")}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+}
 
 export function Pets() {
   const { t } = usePreferences();
@@ -140,7 +348,9 @@ export function Pets() {
         <Setting id="pet-hands" label={control}>
           <Switch label={control} checked={hands} onChange={allow} />
         </Setting>
+        {hands && <WorkPlaces />}
       </Section>
+      <SavedTasks />
       <Section
         title={t("Conversation", "Разговор")}
         note={t(
@@ -168,6 +378,7 @@ export function Pets() {
             }}
           />
         </Setting>
+        <TalkKey available={pet.enabled} />
         <Setting id="pet-screen" label={offer}>
           <Switch
             label={offer}

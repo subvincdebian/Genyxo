@@ -158,6 +158,8 @@ jobs:
       - run: cargo test --locked --features native-account --no-run
         working-directory: apps/desktop/src-tauri
       - name: Use a real browser window
+        env:
+          GENYXO_HANDS_LAB: "1"
         run: |
           page="$PWD/tests/hands-page.html"
           if [[ "$RUNNER_OS" == Windows ]]; then

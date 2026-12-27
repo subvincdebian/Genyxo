@@ -79,7 +79,19 @@ async function find(page) {
       .getAttribute("aria-checked"),
     "true",
   );
+  const places = page.getByLabel("Где может работать");
+  await places.selectOption("chosen");
+  await page.getByText("Программы пока не выбраны").waitFor();
+  await button(page, "Добавить программу").click();
+  await page.getByRole("menuitem", { name: "Excel" }).click();
+  await button(page, "Убрать Excel").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.qa.handsOnly), [
+    "excel.exe",
+  ]);
+  await places.scrollIntoViewIfNeeded();
   await shot(page, "pets");
+  await places.selectOption("all");
+  assert.equal(await page.evaluate(() => window.qa.handsOnly), null);
   await page.getByRole("radio", { name: /Orbit/ }).click();
   await page.waitForFunction(() =>
     window.qa.pet?.some(([name, input]) => name === "pet_show" && input.shown),

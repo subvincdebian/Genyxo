@@ -21,6 +21,8 @@ export type DesktopPrefs = Readonly<{
   quickKey: string;
   dictate: boolean;
   dictateKey: string;
+  talk: boolean;
+  talkKey: string;
   downloads: string | null;
   askWhere: boolean;
   cacheLimit: number;
@@ -41,6 +43,8 @@ export const desktopDefaults: DesktopPrefs = {
   quickKey: isMac ? "Alt+Space" : "Ctrl+Alt+Space",
   dictate: false,
   dictateKey: isMac ? "Alt+Shift+KeyD" : "Ctrl+Alt+KeyD",
+  talk: false,
+  talkKey: isMac ? "Alt+Shift+KeyG" : "Ctrl+Alt+KeyG",
   downloads: null,
   askWhere: false,
   cacheLimit: 0,
@@ -59,6 +63,8 @@ export function readDesktop(value: unknown): DesktopState {
       quickKey: text(row.quickKey, desktopDefaults.quickKey),
       dictate: row.dictate === true,
       dictateKey: text(row.dictateKey, desktopDefaults.dictateKey),
+      talk: row.talk === true,
+      talkKey: text(row.talkKey, desktopDefaults.talkKey),
       downloads: maybe(row.downloads),
       askWhere: row.askWhere === true,
       cacheLimit: cacheLimits.find((size) => size === row.cacheLimit) ?? 0,

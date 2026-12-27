@@ -218,6 +218,9 @@ try {
     await filters
       .getByRole("menuitem", { name: /Скопировать ссылку/ })
       .waitFor();
+    await filters.waitForFunction(() =>
+      document.activeElement?.closest('[role="menu"]'),
+    );
   };
   await actions("Сайт");
   await shot(filters, "project-menu");

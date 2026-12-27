@@ -632,6 +632,12 @@ fn main() {
             #[cfg(product)]
             pet_hands::desktop_hands_act,
             #[cfg(product)]
+            pet_hands::desktop_hands_clicked,
+            #[cfg(product)]
+            pet_hands::desktop_hands_places,
+            #[cfg(product)]
+            pet_hands::desktop_hands_only,
+            #[cfg(product)]
             desktop_prefs::desktop_prefs,
             #[cfg(product)]
             desktop_prefs::desktop_prefs_save,

@@ -6,8 +6,14 @@ import {
   needsPicture,
   readHands,
   readSeen,
+  handsGuide,
 } from "../src/workspace/pet/control.ts";
 import { PetTask } from "../src/workspace/pet/pet-task.ts";
+import {
+  readSavedTasks,
+  taskName,
+  withSavedTask,
+} from "../src/workspace/pet/saved-tasks.ts";
 import { parseReply, visibleProse } from "../src/workspace/code-agent.ts";
 
 const seen = readSeen({
@@ -75,6 +81,7 @@ test("names from the screen are quoted data and a picture is sent only when it h
 function setup(act = async () => ({ state: "done", note: "" })) {
   const turns = [];
   const log = [];
+  const person = { click: null };
   const chats = new ChatStore({
     messages: async () => ({ items: [], hasMore: false }),
     stream: (turn) => {
@@ -104,6 +111,10 @@ function setup(act = async () => ({ state: "done", note: "" })) {
         log.push(`${action.tool} ${approved}`);
         return act(action, approved);
       },
+      clicked: () =>
+        new Promise((resolve) => {
+          person.click = () => resolve(true);
+        }),
     },
   });
   const answer = (text) => {
@@ -121,10 +132,20 @@ function setup(act = async () => ({ state: "done", note: "" })) {
       await new Promise((resolve) => setImmediate(resolve));
     assert.ok(ready());
   };
-  return { chats, key, task, turns, log, answer, until };
+  return { chats, key, task, turns, log, person, answer, until };
 }
-const start = ({ task, key }) =>
-  void task.start({ key, message: "Do it", model: "auto", spoken: false });
+const start = ({ task, key }, more = {}) =>
+  void task.start({
+    key,
+    message: "Do it",
+    model: "auto",
+    spoken: false,
+    ...more,
+  });
+const sent = (turn) =>
+  turn.files
+    .map(({ data }) => Buffer.from(data, "base64").toString())
+    .join("\n");
 
 test("a task looks, acts, reports back and ends with a plain answer", async () => {
   const all = setup();
@@ -182,4 +203,124 @@ test("nothing runs after the person takes the computer back", async () => {
   assert.ok(!all.log.some((line) => line.startsWith("click")));
   assert.equal(all.task.snapshot().pause, "taken");
   assert.equal(all.turns.length, 1);
+});
+
+test("a shown step is done by the person and never by the pet", async () => {
+  const all = setup();
+  start(all, { mode: "show" });
+  await all.until(() => all.turns.length === 1);
+  assert.match(sent(all.turns[0]), /You cannot click or type/);
+  all.answer(block({ tool: "show", item: 2, note: "Open the menu" }));
+  await all.until(() => all.person.click !== null);
+  assert.equal(all.task.snapshot().phase, "showing");
+  assert.equal(all.task.snapshot().note, "Open the menu");
+  all.person.click();
+  await all.until(() => all.turns.length === 2);
+  assert.match(sent(all.turns[1]), /show: the user clicked it/);
+  all.answer(block({ tool: "show", note: "Press Ctrl+S" }));
+  await all.until(() => all.task.snapshot().phase === "showing");
+  all.task.next();
+  await all.until(() => all.turns.length === 3);
+  assert.match(sent(all.turns[2]), /show: the user says it is done/);
+  all.answer(block({ tool: "click", item: 2 }));
+  await all.until(() => all.turns.length === 4);
+  assert.match(sent(all.turns[3]), /you can only show steps/);
+  assert.deepEqual(all.log, ["begin"]);
+});
+test("a plan waits for the person, can be changed and is followed", async () => {
+  const all = setup();
+  start(all);
+  await all.until(() => all.turns.length === 1);
+  all.answer(
+    block({ tool: "plan", steps: ["Open the shop", "Compare prices"] }) +
+      `\n\n${block({ tool: "click", item: 2 })}`,
+  );
+  await all.until(() => all.task.snapshot().phase === "planning");
+  assert.deepEqual(all.log, ["begin", "hold true"]);
+  all.task.choose(["Open the shop", "Take the cheapest"]);
+  await all.until(() => all.turns.length === 2);
+  assert.match(
+    sent(all.turns[1]),
+    /changed by the user[\s\S]*2\. Take the cheapest/,
+  );
+  assert.ok(!all.log.some((line) => line.startsWith("click")));
+  all.answer(block({ tool: "plan", steps: ["Again"] }));
+  await all.until(() => all.task.snapshot().phase === "planning");
+  all.task.choose(null);
+  await all.until(() => all.task.snapshot().phase === "off");
+  assert.equal(all.turns.length, 2);
+});
+test("a saved task brings its approved plan and does not ask for another", async () => {
+  const all = setup();
+  start(all, { plan: ["Open the shop"] });
+  await all.until(() => all.turns.length === 1);
+  assert.match(
+    sent(all.turns[0]),
+    /already approved this plan:\n1\. Open the shop/,
+  );
+  assert.doesNotMatch(sent(all.turns[0]), /- plan:/);
+});
+test("the list of done steps keeps refusals and survives a pause", async () => {
+  const all = setup();
+  start(all);
+  await all.until(() => all.turns.length === 1);
+  all.answer(
+    [
+      { tool: "click", item: 2 },
+      { tool: "type", text: "Lviv", risk: true },
+    ]
+      .map(block)
+      .join("\n\n"),
+  );
+  await all.until(() => all.task.snapshot().phase === "asking");
+  all.task.reply(false);
+  await all.until(() => all.turns.length === 2);
+  all.task.taken();
+  assert.deepEqual(all.task.snapshot().log, [
+    { tool: "click", text: "B1", state: "done" },
+    { tool: "type", text: "Lviv", state: "declined" },
+  ]);
+});
+test("a program outside the list is never described or pictured", () => {
+  const hidden = readSeen({
+    ...seen,
+    app: "",
+    title: "",
+    items: [],
+    hidden: true,
+    allowed: ["chrome.exe"],
+  });
+  assert.equal(needsPicture(hidden, null, true), false);
+  assert.match(describeScreen(hidden, false), /"chrome\.exe"/);
+  assert.match(
+    describeScreen(hidden, false),
+    /not one the user lets you work in/,
+  );
+});
+test("the two ways to help get different instructions", () => {
+  const guide = (mode, planned = false) =>
+    handsGuide({ system: "Mac", mode, spoken: false, planned });
+  assert.match(guide("do"), /- plan: steps/);
+  assert.doesNotMatch(guide("do", true), /- plan: steps/);
+  assert.doesNotMatch(guide("show"), /- (type|press|open):/);
+});
+test("saved tasks are read safely and never repeat", () => {
+  assert.deepEqual(readSavedTasks("{oops"), []);
+  assert.deepEqual(readSavedTasks('[{"id":"1"},5]'), []);
+  const [task] = readSavedTasks(
+    '[{"id":"1","message":"Pay  rent","mode":"rm","plan":["a",2]}]',
+  );
+  assert.deepEqual(task, {
+    id: "1",
+    message: "Pay  rent",
+    name: "Pay rent",
+    mode: "do",
+    plan: ["a"],
+  });
+  const again = withSavedTask([task], { ...task, id: "2" });
+  assert.deepEqual(
+    again.map(({ id }) => id),
+    ["2"],
+  );
+  assert.equal(taskName("x".repeat(90)).length, 60);
 });

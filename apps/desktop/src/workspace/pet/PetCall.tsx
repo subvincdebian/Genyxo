@@ -4,10 +4,17 @@ import { calm } from "../theme";
 import { IconButton } from "../ui";
 import type { VoiceCall, VoicePhase } from "../voice-call";
 import type { Flags } from "./PetHands";
+import { PetModeSelect, type PetMode } from "./PetModeSelect";
 
 const RINGS = 3;
 
-function Waves({ call, phase }: { call: VoiceCall; phase: VoicePhase }) {
+export function Waves({
+  meter,
+  phase,
+}: {
+  meter: () => number;
+  phase: VoicePhase;
+}) {
   const root = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let frame = 0;
@@ -16,7 +23,7 @@ function Waves({ call, phase }: { call: VoiceCall; phase: VoicePhase }) {
     const draw = (time: number) => {
       const seconds = Math.min(0.05, (time - before) / 1_000);
       before = time;
-      level += (call.meter() - level) * (1 - Math.exp(-seconds * 12));
+      level += (meter() - level) * (1 - Math.exp(-seconds * 12));
       const still = calm();
       [...(root.current?.children ?? [])].forEach((ring, index) => {
         if (!(ring instanceof HTMLElement)) return;
@@ -31,7 +38,7 @@ function Waves({ call, phase }: { call: VoiceCall; phase: VoicePhase }) {
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [call]);
+  }, [meter]);
   return (
     <span
       ref={root}
@@ -49,16 +56,16 @@ function Waves({ call, phase }: { call: VoiceCall; phase: VoicePhase }) {
 export function PetCall({
   call,
   problem,
-  hands,
+  mode,
   flags,
-  onHands,
+  onMode,
   onEnd,
 }: {
   call: VoiceCall;
   problem: string | null;
-  hands: boolean;
+  mode: PetMode;
   flags: Flags;
-  onHands: () => void;
+  onMode: (mode: PetMode) => void;
   onEnd: () => void;
 }) {
   const { t } = usePreferences();
@@ -80,19 +87,24 @@ export function PetCall({
           "I can't hear you yet. Check the microphone.",
           "Пока вас не слышу. Проверьте микрофон.",
         )
-      : hands
+      : mode === "do"
         ? t(
             "Tell me what to do on the computer.",
             "Скажите, что сделать на компьютере.",
           )
-        : t(
-            "Say anything. You can interrupt me.",
-            "Говорите. Меня можно перебить.",
-          );
+        : mode === "show"
+          ? t(
+              "Tell me what to show you on the computer.",
+              "Скажите, что показать на компьютере.",
+            )
+          : t(
+              "Say anything. You can interrupt me.",
+              "Говорите. Меня можно перебить.",
+            );
   const line = problem ?? (caption || hint);
   return (
     <>
-      <Waves call={call} phase={phase} />
+      <Waves meter={call.meter} phase={phase} />
       <section
         className="gx-pet-card is-call"
         data-zone=""
@@ -123,13 +135,7 @@ export function PetCall({
             }
             onClick={() => call.mute(!muted)}
           />
-          <IconButton
-            icon="cursor"
-            aria-pressed={hands}
-            className={hands ? "is-on" : ""}
-            label={t("Do it on the computer", "Делать на компьютере")}
-            onClick={onHands}
-          />
+          <PetModeSelect mode={mode} onMode={onMode} />
           <IconButton
             icon="close"
             className="is-end"

@@ -216,6 +216,12 @@ export const entries: readonly Entry[] = [
       "Управление компьютером",
       "mouse keyboard click мышь клавиатура нажимать",
     ],
+    [
+      "pet-talk",
+      "Talk by holding keys",
+      "Говорить, удерживая клавиши",
+      "voice hotkey голос сочетание",
+    ],
     ["pet-model", "Model for the pet", "Модель питомца"],
     [
       "pet-screen",

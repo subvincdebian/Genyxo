@@ -299,6 +299,185 @@
   background: color-mix(in srgb, var(--by) 22%, transparent);
   color: var(--ink);
 }
+.gx-pet-composer .gx-pet-mode,
+.is-call .gx-pet-mode {
+  max-width: 8.5rem;
+  background: none;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.gx-pet .gx-pet-mode[data-on] {
+  background: color-mix(in srgb, var(--by) 22%, transparent);
+  color: var(--ink);
+}
+.gx-pet-composer > div > .gx-select,
+.is-call .gx-pet-mode {
+  min-width: 0;
+  field-sizing: content;
+}
+.gx-pet-saved {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gx-pet-saved button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-pet-saved button:active {
+  transform: scale(0.97);
+}
+.gx-pet-saved .gx-icon {
+  flex: none;
+  color: var(--muted);
+}
+.gx-pet-saved span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-pet-saved button:hover {
+    background: var(--hover);
+  }
+}
+.is-plan > header small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.is-plan > ol {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 15rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  overflow: auto;
+  counter-reset: step;
+  list-style: none;
+}
+.is-plan > ol li {
+  display: grid;
+  grid-template-columns: 1.1rem 1fr;
+  color: var(--soft);
+  counter-increment: step;
+  overflow-wrap: anywhere;
+}
+.is-plan > ol li::before {
+  color: var(--muted);
+  content: counter(step);
+  font-variant-numeric: tabular-nums;
+}
+.is-plan > textarea {
+  width: 100%;
+  margin-top: 0.45rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.7rem;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  resize: none;
+  transition: border-color 140ms ease;
+}
+.is-plan > textarea:focus {
+  border-color: var(--accent);
+}
+.gx-pet-card.is-show {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  width: 17rem;
+}
+.is-show > p {
+  flex: 1;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  transition: opacity 180ms ease;
+  -webkit-line-clamp: 6;
+}
+.is-show > footer {
+  margin: 0;
+}
+.gx-pet-log {
+  margin-top: 0.5rem;
+}
+.gx-pet-log summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  border-radius: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+  cursor: pointer;
+}
+.gx-pet-log summary::-webkit-details-marker {
+  display: none;
+}
+.gx-pet-log summary .gx-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  transition: transform 180ms var(--ease-out);
+}
+.gx-pet-log[open] summary .gx-icon {
+  transform: rotate(90deg);
+}
+.gx-pet-log ol {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 11rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  overflow: auto;
+  outline: 0;
+  list-style: none;
+  user-select: text;
+}
+.gx-pet-log li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.8125rem;
+}
+.gx-pet-log li > .gx-icon {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--muted);
+}
+.gx-pet-log li > span {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.gx-pet-log li small {
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-size: inherit;
+}
+.gx-pet-log li em {
+  flex: none;
+  color: var(--muted);
+  font-style: normal;
+}
 .gx-pet-waves {
   position: absolute;
   inset: 0;
@@ -386,6 +565,26 @@
     opacity 180ms ease,
     transform 260ms var(--ease-out);
 }
+.gx-hands-ring[data-wait]::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--by);
+  content: "";
+  opacity: 0;
+  animation: gx-hands-call 1.8s var(--ease-out) infinite;
+}
+@keyframes gx-hands-call {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(1.14, 1.5);
+  }
+}
 .gx-hands-ring[data-press]::after {
   position: absolute;
   top: 50%;
@@ -445,6 +644,7 @@
 }
 @starting-style {
   .is-call > p,
+  .is-show > p,
   .gx-pet-say,
   .gx-pet-say > span,
   .is-call > small > span,
@@ -460,7 +660,8 @@
     transform: translate(-50%, -0.75rem);
   }
 }
-:root[data-motion="reduced"] :is(.gx-hands-ring, .gx-hands-ring::after) {
+:root[data-motion="reduced"]
+  :is(.gx-hands-ring, .gx-hands-ring::before, .gx-hands-ring::after) {
   transform: none;
   animation: none;
 }
@@ -468,7 +669,8 @@
   transform: translateX(-50%);
 }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="full"]) :is(.gx-hands-ring, .gx-hands-ring::after) {
+  :root:not([data-motion="full"])
+    :is(.gx-hands-ring, .gx-hands-ring::before, .gx-hands-ring::after) {
     transform: none;
     animation: none;
   }

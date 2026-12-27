@@ -150,6 +150,18 @@ pub(crate) fn shown_windows() -> Vec<(isize, String)> {
         .collect()
 }
 
+pub(crate) fn frame_of(hwnd: HWND) -> Option<[f64; 4]> {
+    let frame: RECT = attribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS);
+    (frame.right > frame.left && frame.bottom > frame.top).then(|| {
+        [
+            f64::from(frame.left),
+            f64::from(frame.top),
+            f64::from(frame.right - frame.left),
+            f64::from(frame.bottom - frame.top),
+        ]
+    })
+}
+
 pub(crate) fn screen_of(hwnd: HWND) -> Option<(usize, RECT)> {
     let mut info = MONITORINFO {
         cbSize: size_of::<MONITORINFO>() as u32,

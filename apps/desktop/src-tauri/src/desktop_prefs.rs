@@ -56,6 +56,8 @@ pub(crate) struct Prefs {
     pub(crate) quick_key: String,
     pub(crate) dictate: bool,
     pub(crate) dictate_key: String,
+    pub(crate) talk: bool,
+    pub(crate) talk_key: String,
     pub(crate) downloads: Option<String>,
     pub(crate) ask_where: bool,
     pub(crate) cache_limit: u32,
@@ -72,6 +74,8 @@ impl Default for Prefs {
             quick_key: keys::ASK_KEYS.into(),
             dictate: false,
             dictate_key: keys::DICTATE_KEYS.into(),
+            talk: false,
+            talk_key: keys::TALK_KEYS.into(),
             downloads: None,
             ask_where: false,
             cache_limit: 0,
@@ -81,9 +85,19 @@ impl Default for Prefs {
 }
 impl Prefs {
     fn valid(&self) -> bool {
-        quick_window::key(&self.quick_key).is_some()
-            && quick_window::key(&self.dictate_key).is_some()
-            && (self.quick_key != self.dictate_key || !self.quick || !self.dictate)
+        let bound = [
+            (self.quick, &self.quick_key),
+            (self.dictate, &self.dictate_key),
+            (self.talk, &self.talk_key),
+        ];
+        bound
+            .iter()
+            .all(|(_, key)| quick_window::key(key).is_some())
+            && bound.iter().enumerate().all(|(index, (on, key))| {
+                !on || !bound[..index]
+                    .iter()
+                    .any(|(other_on, other)| *other_on && other == key)
+            })
             && [0, 256, 512, 1024, 2048].contains(&self.cache_limit)
             && self.words.len() <= 4
             && self.words.iter().all(|word| {
@@ -676,6 +690,20 @@ mod tests {
             ..Prefs::default()
         };
         assert!(!same.valid());
+        let taken = Prefs {
+            quick: true,
+            talk: true,
+            talk_key: keys::ASK_KEYS.into(),
+            ..Prefs::default()
+        };
+        assert!(!taken.valid());
+        assert!(
+            Prefs {
+                quick: false,
+                ..taken
+            }
+            .valid()
+        );
         let odd = Prefs {
             cache_limit: 3,
             ..Prefs::default()
