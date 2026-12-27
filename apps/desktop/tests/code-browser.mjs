@@ -124,6 +124,7 @@ async function writing(page) {
   await shot(page, "menu-at");
   await page.keyboard.press("Enter");
   assert.equal(await area.inputValue(), "Почини @src/menu/Menu.tsx ");
+  await page.waitForTimeout(100);
   await area.fill("");
   await area.pressSequentially("/пла");
   await page.getByRole("option", { name: /Режим плана/ }).waitFor();
