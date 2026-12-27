@@ -48,6 +48,7 @@ export interface WorkspacePreferences {
   timezoneInitialized?: boolean;
   sidebar?: { order: string[]; hidden: string[] };
   defaultModel?: string | null;
+  customInstructions?: string;
 }
 export interface WorkspaceSnapshot {
   conversations: WorkspaceConversation[];

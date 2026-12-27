@@ -192,9 +192,11 @@ async function control() {
       window.qa.pressed ||= Boolean(
         document.querySelector(".gx-hands-ring[data-press]"),
       );
+      window.qa.noted ||= document.body.textContent.includes("Открываю поиск");
     }).observe(document.body, {
       subtree: true,
       childList: true,
+      characterData: true,
       attributes: true,
     }),
   );
@@ -205,7 +207,7 @@ async function control() {
       block({ tool: "type", text: "Львов", note: "Пишу город" }),
   );
   await page.waitForFunction(() => window.qa.pressed);
-  await page.getByText("Открываю поиск").waitFor();
+  await page.waitForFunction(() => window.qa.noted);
   await shot(page, "hands-click");
   await turns(page, 2);
   const second = await page.evaluate(() => window.qa.turns[1]);

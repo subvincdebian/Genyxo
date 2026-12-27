@@ -44,6 +44,7 @@ import { getInteractions, getServerInteractions, subscribeInteractions } from "@
 import { AvatarNavbar } from "@/entities/session";
 import { CHAT_MODELS, type ChatModelOption } from "@/entities/chat-model";
 import { WelcomeGreeting } from "./WelcomeGreeting";
+import { FirstSteps } from "./FirstSteps";
 import { ComposerPlusMenu } from "./ComposerPlusMenu";
 import { ChatHeaderActions } from "./ChatHeaderActions";
 import { VoiceControls, VoiceStage } from "./VoiceMode";
@@ -1302,6 +1303,7 @@ export function ChatApp({
             {workspace && <div className="gx-welcome-orb"><GenyxoOrb size={112} /></div>}
             <h1 className="welcome-text">{workspace ? <WelcomeGreeting /> : "What can we create together?"}</h1>
             <p className="welcome-subtext">{workspace ? "Every leading model, one credit balance. Ask anything or pick a starting point." : "Ask anything, or choose a way to begin."}</p>
+            {workspace && showWelcome && <FirstSteps onExample={(text) => receiveDraft({ text })} />}
             {!workspace && <div className="features-grid">
               <button type="button" className="feature-card" onClick={(event) => dispatch("chat-16", event)} disabled={!ready}>
                 <i className="fas fa-image cyan-icon"></i>

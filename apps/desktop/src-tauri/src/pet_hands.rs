@@ -1490,6 +1490,8 @@ mod tests {
             assert_eq!(selection::copied(owner, still).as_deref(), Some(text));
             assert_eq!(selection::clipboard(owner, None).as_deref(), Some("kept"));
         }
+        RUNNING.store(true, Ordering::Release);
+        rest();
         assert_eq!(click("Send", false).state, "ask");
         assert_eq!(click("Send", true).state, "done");
         said("sent 1");

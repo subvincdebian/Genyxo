@@ -1213,3 +1213,112 @@
 :root[data-motion="reduced"] .gx-send > * {
   transform: none !important;
 }
+.gx-hello {
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: 0 0.25rem;
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-out);
+}
+@starting-style {
+  .gx-hello {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.gx-hello > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+.gx-hello h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.gx-hello > header > small,
+.gx-hello > p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-hello > header > button {
+  margin-left: auto;
+}
+.gx-hello > p {
+  margin-top: 0.6rem;
+}
+.gx-hello-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.gx-hello-chips > button:not(.gx-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 1.125rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms ease;
+}
+.gx-hello-chips > button:active {
+  transform: scale(0.97);
+}
+.gx-hello-chips svg,
+.gx-hello-list svg {
+  color: var(--muted);
+}
+.gx-hello-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.gx-hello-form > input {
+  flex: 1;
+  min-width: 0;
+}
+.gx-hello-list {
+  display: grid;
+  margin-top: 0.15rem;
+}
+.gx-hello-list > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+  margin: 0 -0.65rem;
+  padding: 0.35rem 0.65rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+.gx-hello-list > button:active {
+  background: var(--press);
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-hello-chips > button:not(.gx-button):hover,
+  .gx-hello-list > button:hover {
+    background: var(--press);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-hello {
+    transform: none !important;
+  }
+}
+:root[data-motion="reduced"] .gx-hello {
+  transform: none !important;
+}

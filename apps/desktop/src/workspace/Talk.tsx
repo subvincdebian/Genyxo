@@ -33,6 +33,7 @@ import { useSignal } from "./signals";
 import { Button, Icon, IconButton, Loading, useFeedback } from "./ui";
 import { useExplain } from "./use-code-explain";
 import { useRemote } from "./use-remote";
+import { Welcome } from "./Welcome";
 
 const noSteps: Readonly<Record<string, Step>> = {};
 const lang = () => document.documentElement.lang === "ru";
@@ -796,6 +797,15 @@ export function Talk({
             return true;
           }}
         />
+        {empty &&
+          place === "chat" &&
+          !project &&
+          !space &&
+          conversations?.length === 0 && (
+            <Welcome
+              onExample={(text) => composer.current?.fill(text)}
+            />
+          )}
       </div>
       {dragging && (
         <div className="gx-drop">

@@ -23,6 +23,47 @@ const emit = (page, value) =>
 const answer = (page, text) => page.locator(".is-answer", { hasText: text });
 const row = (page, title) => page.locator(".gx-row", { hasText: title });
 
+async function welcome(scheme) {
+  const page = await open(scheme, undefined, {
+    live: true,
+    prepare: () => {
+      window.qa.chats = [];
+      window.qa.preferences.customInstructions = "";
+    },
+  });
+  page.shots = `welcome-${scheme}-`;
+  await page
+    .getByRole("heading", { name: "Что вам нужно чаще всего?" })
+    .waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "first");
+  await button(page, "Учёба").click();
+  await button(page, "Коротко").click();
+  const about = page.getByRole("textbox", { name: "О вас" });
+  await about.fill("Преподаю математику");
+  await page.waitForTimeout(300);
+  await shot(page, "about");
+  await about.press("Enter");
+  const example = button(
+    page,
+    "Составь план подготовки к экзамену на две недели",
+  );
+  await example.waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "examples");
+  assert.deepEqual((await calls(page, "preferences-save")).at(-1), {
+    customInstructions:
+      "Чаще всего мне нужны: учёба.\nОтвечай коротко и по делу.\nОбо мне: Преподаю математику",
+  });
+  await example.click();
+  assert.equal(
+    await page.locator(".gx-composer textarea").inputValue(),
+    "Составь план подготовки к экзамену на две недели",
+  );
+  await button(page, "Скрыть примеры").click();
+  await page.locator(".gx-hello").waitFor({ state: "detached" });
+}
+
 async function buttons(page) {
   await row(page, "Идеи для сайта").getByRole("button").first().click();
   const first = answer(page, "Определите цель");
@@ -234,6 +275,7 @@ try {
       );
       page.shots = `${scheme}-`;
       try {
+        await welcome(scheme);
         await buttons(page);
         await header(page);
         await folder(page);
