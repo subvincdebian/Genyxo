@@ -173,6 +173,14 @@ function ReleaseNotes() {
           "Long tasks start with a plan, and good ones can be saved.",
           "Длинные задачи начинаются с плана, а удачные можно сохранить.",
         ),
+        t(
+          "Saved pet tasks can start on a schedule.",
+          "Сохранённые задачи питомца могут запускаться по расписанию.",
+        ),
+        t(
+          "Select text in any program and press your keys to rewrite, translate or explain it. Turn it on in Settings.",
+          "Выделите текст в любой программе и нажмите свои клавиши, чтобы переписать, перевести или объяснить его. Включите это в настройках.",
+        ),
       ],
     },
     {

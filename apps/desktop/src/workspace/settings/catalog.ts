@@ -268,6 +268,12 @@ export const entries: readonly Entry[] = [
     ["tray", "Icon near the clock", "Значок возле часов", "tray трей"],
     ["quick", "Quick question", "Быстрый вопрос", "global глобальная"],
     [
+      "selected-text",
+      "Help with selected text",
+      "Помощь с выделенным текстом",
+      "translate rewrite перевод исправить",
+    ],
+    [
       "dictate-anywhere",
       "Dictate in any program",
       "Диктовать в любой программе",

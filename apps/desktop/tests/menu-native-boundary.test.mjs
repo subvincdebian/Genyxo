@@ -143,6 +143,8 @@ test("the quick window only hands over a question and types dictated words", () 
       "allow-desktop-font",
       "allow-desktop-quick-edit",
       "allow-desktop-quick-hide",
+      "allow-desktop-quick-replace",
+      "allow-desktop-quick-selection",
       "allow-desktop-quick-send",
       "allow-desktop-quick-state",
       "allow-desktop-quick-type",

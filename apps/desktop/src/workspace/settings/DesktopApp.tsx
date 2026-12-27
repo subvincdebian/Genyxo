@@ -61,17 +61,19 @@ export function useSaveDesktop() {
   return save;
 }
 
-type Bound = "quickKey" | "dictateKey" | "talkKey";
+type Bound = "quickKey" | "dictateKey" | "talkKey" | "selectKey";
 const switches = {
   quickKey: "quick",
   dictateKey: "dictate",
   talkKey: "talk",
+  selectKey: "select",
 } as const satisfies Record<Bound, keyof DesktopPrefs>;
+const optional: ReadonlySet<Bound> = new Set(["talkKey", "selectKey"]);
 const taken = (prefs: DesktopPrefs, field: Bound, binding: string) =>
   (Object.keys(switches) as Bound[]).some(
     (other) =>
       other !== field &&
-      (other === "talkKey" || field === "talkKey"
+      (optional.has(other) || optional.has(field)
         ? prefs[switches[other]]
         : true) &&
       prefs[other] === binding,
@@ -384,6 +386,7 @@ export function DesktopApp() {
     "Не выключать при закрытии окна",
   );
   const quick = t("Quick question", "Быстрый вопрос");
+  const selected = t("Help with selected text", "Помощь с выделенным текстом");
   const dictate = t("Dictate in any program", "Диктовать в любой программе");
   const awake = t("Keep the computer awake", "Не давать компьютеру уснуть");
   const ask = t(
@@ -484,6 +487,29 @@ export function DesktopApp() {
             field="quickKey"
             prefs={prefs}
             refused={refused.includes("quick")}
+            onSave={save}
+          />
+        )}
+        <Setting
+          id="selected-text"
+          label={selected}
+          note={t(
+            "Select text and press the keys: rewrite, fix, translate or explain. The text leaves the computer only after you choose an action. Each action uses credits",
+            "Выделите текст и нажмите клавиши: переписать, исправить, перевести или объяснить. Текст уходит с компьютера только после выбора действия. Каждое действие тратит кредиты",
+          )}
+        >
+          <Switch
+            label={selected}
+            checked={prefs.select}
+            onChange={(value) => save({ select: value })}
+          />
+        </Setting>
+        {prefs.select && (
+          <GlobalKey
+            label={selected}
+            field="selectKey"
+            prefs={prefs}
+            refused={refused.includes("select")}
             onSave={save}
           />
         )}

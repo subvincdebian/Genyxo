@@ -54,6 +54,7 @@ export const NATIVE_WORKSPACE_OPERATIONS = [
   "memory-list",
   "memory-save",
   "memory-delete",
+  "text-help",
   "voice-transcribe",
   "voice-speak",
   "chat-stop",

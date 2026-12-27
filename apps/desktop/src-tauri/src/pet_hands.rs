@@ -1197,6 +1197,7 @@ pub(crate) async fn desktop_hands_clicked(window: WebviewWindow, area: [f64; 4])
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::os::{keys, selection};
 
     #[test]
     fn a_list_of_programs_closes_everything_else() {
@@ -1465,6 +1466,30 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(write("Львів 😀 test"), done("done", ""));
         said("Львів 😀 test");
+        let owner = if cfg!(windows) { keys::front() } else { 0 };
+        let here = keys::front();
+        let still = || keys::front() == here;
+        let all = || {
+            hands::press(&combo("Ctrl+A").unwrap()).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+        };
+        selection::clipboard(owner, Some("kept"));
+        all();
+        assert_eq!(selection::shown().as_deref(), Some("Львів 😀 test"));
+        assert_eq!(
+            selection::copied(owner, still).as_deref(),
+            Some("Львів 😀 test")
+        );
+        assert_eq!(selection::clipboard(owner, None).as_deref(), Some("kept"));
+        let long = "Довгий текст ".repeat(40).trim().to_owned();
+        for text in ["Коротко", &long, "Львів 😀 test"] {
+            all();
+            assert_eq!(selection::replace(owner, text, still), "typed");
+            std::thread::sleep(Duration::from_millis(300));
+            all();
+            assert_eq!(selection::copied(owner, still).as_deref(), Some(text));
+            assert_eq!(selection::clipboard(owner, None).as_deref(), Some("kept"));
+        }
         assert_eq!(click("Send", false).state, "ask");
         assert_eq!(click("Send", true).state, "done");
         said("sent 1");

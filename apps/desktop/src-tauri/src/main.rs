@@ -670,6 +670,10 @@ fn main() {
             #[cfg(product)]
             quick_window::desktop_quick_send,
             #[cfg(product)]
+            quick_window::desktop_quick_selection,
+            #[cfg(product)]
+            quick_window::desktop_quick_replace,
+            #[cfg(product)]
             quick_window::desktop_quick_take,
             #[cfg(product)]
             code_workspace::desktop_code_worktrees,

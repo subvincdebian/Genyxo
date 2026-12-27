@@ -1,5 +1,7 @@
 use super::pointer::{monitor_under_cursor, work_area};
-use crate::quick_window::{ALT, CONTROL, Key, Quick, REFUSED, Reply, SHIFT, ask, dictate, talk};
+use crate::quick_window::{
+    ALT, CONTROL, Key, Quick, REFUSED, Reply, SHIFT, ask, dictate, select, talk,
+};
 use global_hotkey::{
     GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
     hotkey::{Code, HotKey, Modifiers},
@@ -30,6 +32,7 @@ const PART: usize = 20;
 pub(crate) const ASK_KEYS: &str = "Alt+Space";
 pub(crate) const DICTATE_KEYS: &str = "Alt+Shift+KeyD";
 pub(crate) const TALK_KEYS: &str = "Alt+Shift+KeyG";
+pub(crate) const SELECT_KEYS: &str = "Alt+Shift+KeyW";
 
 #[derive(Default)]
 struct Bound {
@@ -37,6 +40,7 @@ struct Bound {
     ask: Option<HotKey>,
     dictate: Option<(HotKey, Key)>,
     talk: Option<(HotKey, Key)>,
+    select: Option<HotKey>,
 }
 
 #[derive(Default)]
@@ -82,7 +86,7 @@ fn pressed(app: &AppHandle, event: GlobalHotKeyEvent) {
     let Some(quick) = app.try_state::<Quick>() else {
         return;
     };
-    let (asked, spoken) = {
+    let (asked, marked, spoken) = {
         let Ok(bound) = quick.keys.bound.lock() else {
             return;
         };
@@ -93,6 +97,7 @@ fn pressed(app: &AppHandle, event: GlobalHotKeyEvent) {
         };
         (
             bound.ask.is_some_and(|key| key.id() == event.id()),
+            bound.select.is_some_and(|key| key.id() == event.id()),
             held(bound.dictate)
                 .map(|key| (key, false))
                 .or_else(|| held(bound.talk).map(|key| (key, true))),
@@ -109,11 +114,15 @@ fn pressed(app: &AppHandle, event: GlobalHotKeyEvent) {
             }
         }
         (HotKeyState::Pressed, None) if asked => ask(app),
+        (HotKeyState::Pressed, None) if marked => select(app),
         _ => {}
     }
 }
 
-fn bind(app: &AppHandle, [ask, dictate, talk]: [Option<Key>; 3]) -> Option<Vec<&'static str>> {
+fn bind(
+    app: &AppHandle,
+    [ask, dictate, talk, select]: [Option<Key>; 4],
+) -> Option<Vec<&'static str>> {
     let quick = app.try_state::<Quick>()?;
     let mut bound = quick.keys.bound.lock().ok()?;
     if bound.manager.is_none() {
@@ -125,6 +134,7 @@ fn bind(app: &AppHandle, [ask, dictate, talk]: [Option<Key>; 3]) -> Option<Vec<&
         bound.ask.take(),
         bound.dictate.take().map(|(key, _)| key),
         bound.talk.take().map(|(key, _)| key),
+        bound.select.take(),
     ];
     let manager = bound.manager.as_ref()?;
     for key in old.into_iter().flatten() {
@@ -139,27 +149,24 @@ fn bind(app: &AppHandle, [ask, dictate, talk]: [Option<Key>; 3]) -> Option<Vec<&
         }
         found.map(|hot| (hot, key))
     };
-    let (ask, dictate, talk) = (
+    let (ask, dictate, talk, select) = (
         register("quick", ask),
         register("dictate", dictate),
         register("talk", talk),
+        register("select", select),
     );
     bound.ask = ask.map(|(key, _)| key);
     bound.dictate = dictate;
     bound.talk = talk;
+    bound.select = select.map(|(key, _)| key);
     Some(refused)
 }
 
-pub(crate) fn listen(
-    app: &AppHandle,
-    ask: Option<Key>,
-    dictate: Option<Key>,
-    talk: Option<Key>,
-) -> Reply<Vec<&'static str>> {
+pub(crate) fn listen(app: &AppHandle, keys: [Option<Key>; 4]) -> Reply<Vec<&'static str>> {
     let (send, receive) = mpsc::channel();
     let handle = app.clone();
     app.run_on_main_thread(move || {
-        let _ = send.send(bind(&handle, [ask, dictate, talk]));
+        let _ = send.send(bind(&handle, keys));
     })
     .map_err(|_| REFUSED)?;
     receive

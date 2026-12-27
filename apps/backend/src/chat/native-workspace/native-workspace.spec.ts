@@ -43,6 +43,7 @@ import type { ProfileService } from "../../profile/profile.service";
 import { UsersModule } from "../../users/users.module";
 import type { UsersService } from "../../users/users.service";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
+import type { TextHelpService } from "../canvas/text-help.service";
 import { NATIVE_WORKSPACE_OPERATIONS } from "./native-workspace-routes";
 import { ChatModule } from "../chat.module";
 import {
@@ -325,6 +326,7 @@ describe("native workspace operations", () => {
     addImage: jest.fn(),
     remove: jest.fn(),
   };
+  const texts = { help: jest.fn() };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
@@ -344,11 +346,23 @@ describe("native workspace operations", () => {
     data as unknown as AccountDataService,
     deletion as unknown as AccountDeletionService,
     artifacts as unknown as ArtifactsService,
+    texts as unknown as TextHelpService,
   );
   beforeEach(() => {
     jest.resetAllMocks();
     states.ofMany.mockResolvedValue(new Map());
     states.of.mockResolvedValue(emptyConversationState);
+  });
+
+  it("passes selected text on for the signed-in person only", async () => {
+    texts.help.mockResolvedValue({ text: "hello", spent: 1 });
+    const body = { text: "helo", action: "fix", language: "en" };
+    await operations.run(41, "text-help", body);
+    expect(texts.help).toHaveBeenCalledWith(41, expect.objectContaining(body));
+    await expect(
+      operations.run(41, "text-help", { ...body, action: "shell" }),
+    ).rejects.toThrow();
+    expect(texts.help).toHaveBeenCalledTimes(1);
   });
 
   it("scopes files to the signed-in person and returns bytes as text", async () => {

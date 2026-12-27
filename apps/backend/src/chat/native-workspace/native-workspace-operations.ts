@@ -19,6 +19,8 @@ import { StreamMessageDto } from "../dto/stream-message.dto";
 import { nativeModelCatalog } from "../native-reconciliation/native-model-catalog";
 import { PricingService } from "../pricing.service";
 import type { MessageMeta } from "../message.entity";
+import { TextHelpDto } from "../canvas/text-help.dto";
+import { TextHelpService } from "../canvas/text-help.service";
 import { AUTO_MODEL } from "../routing/model-router";
 import { VoiceController } from "../voice/voice.controller";
 import { SpeakVoiceDto, TranscribeVoiceDto } from "../voice/voice.dto";
@@ -230,6 +232,7 @@ export class NativeWorkspaceOperations {
     private readonly data: AccountDataService,
     private readonly deletion: AccountDeletionService,
     private readonly artifacts: ArtifactsService,
+    private readonly texts: TextHelpService,
   ) {
     this.handlers = {
       "models-list": async () => this.models(),
@@ -657,6 +660,11 @@ export class NativeWorkspaceOperations {
       },
       "memory-delete": async (caller, input) =>
         this.workspace.deleteMemory(caller, identifier(pick(input, ["id"]).id)),
+      "text-help": async (caller, input) => {
+        const body = await validated(TextHelpDto, input);
+        this.spend("text-help", caller.user.id, 20);
+        return this.texts.help(caller.user.id, body);
+      },
       "voice-transcribe": async (caller, input) => {
         const body = await validated(TranscribeVoiceDto, input);
         this.spend("transcribe", caller.user.id, 40);

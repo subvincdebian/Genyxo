@@ -80,7 +80,7 @@ fn owned(raw: *mut CFType) -> Option<Node> {
     NonNull::new(raw).map(|raw| unsafe { CFRetained::from_raw(raw) })
 }
 
-fn read(node: &CFType, name: &'static str) -> Option<Node> {
+pub(super) fn read(node: &CFType, name: &'static str) -> Option<Node> {
     let mut value = std::ptr::null_mut();
     let status = unsafe {
         AXUIElementCopyAttributeValue(node, &CFString::from_static_str(name), &mut value)
@@ -89,7 +89,7 @@ fn read(node: &CFType, name: &'static str) -> Option<Node> {
     (status == 0).then_some(value).flatten()
 }
 
-fn text(node: &CFType, name: &'static str) -> String {
+pub(super) fn text(node: &CFType, name: &'static str) -> String {
     read(node, name)
         .and_then(|value| value.downcast_ref::<CFString>().map(ToString::to_string))
         .unwrap_or_default()
@@ -139,7 +139,7 @@ fn name(node: &CFType) -> String {
         .unwrap_or_default()
 }
 
-fn application(pid: i32) -> Option<Node> {
+pub(super) fn application(pid: i32) -> Option<Node> {
     let app = owned(unsafe { AXUIElementCreateApplication(pid) })?;
     unsafe { AXUIElementSetMessagingTimeout(&app, 1.0) };
     Some(app)

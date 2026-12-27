@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { readSelection } from "./quick/selection";
 import { listen } from "@tauri-apps/api/event";
 import {
   readProfile,
@@ -397,6 +398,16 @@ export const api = {
   quickEdit: () => command("desktop_quick_edit"),
   quickType: async (words: string) =>
     text(await command("desktop_quick_type", { text: words })),
+  quickSelection: async () =>
+    readSelection(await command("desktop_quick_selection")),
+  quickReplace: async (words: string) =>
+    text(await command("desktop_quick_replace", { text: words })),
+  textHelp: async (input: Row) => {
+    const value = await call("text-help", input);
+    const answer = isRow(value) ? text(value.text).trim() : "";
+    if (!answer) throw new Failure("server");
+    return answer;
+  },
   quickSend: (words: string) => command("desktop_quick_send", { text: words }),
   onQuick: async (handle: (mode: string) => void) => {
     if (!isTauri()) return () => {};

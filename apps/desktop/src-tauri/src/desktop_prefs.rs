@@ -58,6 +58,8 @@ pub(crate) struct Prefs {
     pub(crate) dictate_key: String,
     pub(crate) talk: bool,
     pub(crate) talk_key: String,
+    pub(crate) select: bool,
+    pub(crate) select_key: String,
     pub(crate) downloads: Option<String>,
     pub(crate) ask_where: bool,
     pub(crate) cache_limit: u32,
@@ -76,6 +78,8 @@ impl Default for Prefs {
             dictate_key: keys::DICTATE_KEYS.into(),
             talk: false,
             talk_key: keys::TALK_KEYS.into(),
+            select: false,
+            select_key: keys::SELECT_KEYS.into(),
             downloads: None,
             ask_where: false,
             cache_limit: 0,
@@ -89,6 +93,7 @@ impl Prefs {
             (self.quick, &self.quick_key),
             (self.dictate, &self.dictate_key),
             (self.talk, &self.talk_key),
+            (self.select, &self.select_key),
         ];
         bound
             .iter()

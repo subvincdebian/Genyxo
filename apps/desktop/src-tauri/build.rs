@@ -123,6 +123,8 @@ fn main() {
             "desktop_quick_edit",
             "desktop_quick_type",
             "desktop_quick_send",
+            "desktop_quick_selection",
+            "desktop_quick_replace",
             "desktop_quick_take",
             "desktop_code_worktrees",
             "desktop_code_worktree_remove",

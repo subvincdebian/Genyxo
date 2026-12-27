@@ -193,6 +193,8 @@ export function bridge(plugins) {
     dictateKey: "Ctrl+Alt+KeyD",
     talk: false,
     talkKey: "Ctrl+Alt+KeyG",
+    select: false,
+    selectKey: "Ctrl+Alt+KeyW",
     downloads: null,
     askWhere: false,
     cacheLimit: 0,
@@ -625,6 +627,15 @@ export function bridge(plugins) {
           ],
       hasMore: false,
     }),
+    "text-help": async (input) => {
+      qa.helped = [...(qa.helped ?? []), input];
+      await new Promise((done) => setTimeout(done, qa.helpDelay ?? 60));
+      if (qa.helpFails) throw { code: "credits" };
+      return {
+        text: "Доброе утро! Отчёт готов, отправлю его сегодня после обеда.\n\nЕсли нужны правки, напишите до пятницы.",
+        spent: 1,
+      };
+    },
     "voice-transcribe": async () => {
       const first = qa.pause;
       qa.pause = 0;
@@ -1082,6 +1093,12 @@ export function bridge(plugins) {
       if (name === "desktop_quick_type") {
         qa.quick.push(["type", input.text]);
         return qa.typed ?? "typed";
+      }
+      if (name === "desktop_quick_selection")
+        return qa.selection ?? { text: "", problem: "none", above: false };
+      if (name === "desktop_quick_replace") {
+        qa.quick.push(["replace", input.text]);
+        return qa.replaced ?? "typed";
       }
       if (name.startsWith("desktop_quick_") && name !== "desktop_quick_take")
         return void qa.quick.push([name.slice(14), input?.text]);

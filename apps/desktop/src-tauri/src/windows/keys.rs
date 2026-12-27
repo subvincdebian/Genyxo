@@ -1,4 +1,4 @@
-use crate::quick_window::{Key, Quick, REFUSED, Reply, ask, dictate, talk};
+use crate::quick_window::{Key, Quick, REFUSED, Reply, ask, dictate, select, talk};
 use std::{
     sync::{
         Mutex,
@@ -33,15 +33,17 @@ use windows::Win32::{
 const ASK: i32 = 1;
 const DICTATE: i32 = 2;
 const TALK: i32 = 3;
+const SELECT: i32 = 4;
 
 enum Order {
-    Keys([Option<Key>; 3], Sender<Vec<&'static str>>),
+    Keys([Option<Key>; 4], Sender<Vec<&'static str>>),
     Awake(bool),
 }
 
 pub(crate) const ASK_KEYS: &str = "Ctrl+Alt+Space";
 pub(crate) const DICTATE_KEYS: &str = "Ctrl+Alt+KeyD";
 pub(crate) const TALK_KEYS: &str = "Ctrl+Alt+KeyG";
+pub(crate) const SELECT_KEYS: &str = "Ctrl+Alt+KeyW";
 
 #[derive(Default)]
 pub(crate) struct Keys {
@@ -75,11 +77,12 @@ fn serve(app: &AppHandle, orders: &Receiver<Order>) {
             WM_APP => {
                 while let Ok(order) = orders.try_recv() {
                     match order {
-                        Order::Keys([ask, dictate, talk], reply) => {
+                        Order::Keys([ask, dictate, talk, select], reply) => {
                             let mut refused = Vec::new();
                             register(ASK, "quick", ask, &mut refused);
                             register(DICTATE, "dictate", dictate, &mut refused);
                             register(TALK, "talk", talk, &mut refused);
+                            register(SELECT, "select", select, &mut refused);
                             hold = dictate;
                             speak = talk;
                             let _ = reply.send(refused);
@@ -95,6 +98,7 @@ fn serve(app: &AppHandle, orders: &Receiver<Order>) {
                 }
             }
             WM_HOTKEY if message.wParam.0 as i32 == ASK => ask(app),
+            WM_HOTKEY if message.wParam.0 as i32 == SELECT => select(app),
             WM_HOTKEY if message.wParam.0 as i32 == DICTATE => {
                 if let Some(key) = hold {
                     dictate(app, key);
@@ -152,14 +156,9 @@ pub(crate) fn stay_awake(app: &AppHandle, on: bool) {
     let _ = order(app, Order::Awake(on));
 }
 
-pub(crate) fn listen(
-    app: &AppHandle,
-    ask: Option<Key>,
-    dictate: Option<Key>,
-    talk: Option<Key>,
-) -> Reply<Vec<&'static str>> {
+pub(crate) fn listen(app: &AppHandle, keys: [Option<Key>; 4]) -> Reply<Vec<&'static str>> {
     let (reply, answer) = channel();
-    order(app, Order::Keys([ask, dictate, talk], reply))?;
+    order(app, Order::Keys(keys, reply))?;
     answer
         .recv_timeout(Duration::from_secs(2))
         .map_err(|_| REFUSED)

@@ -17,6 +17,8 @@ pub(crate) mod requests;
 #[cfg(product)]
 pub(crate) mod screen;
 #[cfg(product)]
+pub(crate) mod selection;
+#[cfg(product)]
 pub(crate) mod startup;
 #[cfg(product)]
 pub(crate) mod terminal;

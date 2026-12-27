@@ -17,8 +17,10 @@ import { PreferencesProvider, usePreferences } from "../preferences-context";
 import { TooltipLayer } from "../Tooltip";
 import { Icon, IconButton, Spinner } from "../ui";
 import { useDictation } from "../use-dictation";
+import type { Selection } from "./selection";
+import { SelectionCard } from "./SelectionCard";
 
-type View = "off" | "ask" | "voice";
+type View = "off" | "ask" | "voice" | "select";
 const HINT = 2_400;
 const LEAVE = 160;
 const LONGEST = 6_000;
@@ -34,6 +36,9 @@ function Quick() {
   const anywhere = useRef(false);
   const ended = useRef(false);
   const timer = useRef(0);
+  const [selection, setSelection] = useState<Selection>();
+  const [turn, setTurn] = useState(0);
+  const held = useRef(false);
 
   const close = () => {
     clearTimeout(timer.current);
@@ -105,6 +110,20 @@ function Quick() {
       setHint("");
       setView("ask");
       requestAnimationFrame(() => field.current?.focus());
+    } else if (mode === "select") {
+      clearTimeout(timer.current);
+      dictation.cancel();
+      anywhere.current = false;
+      held.current = false;
+      setHint("");
+      void api.quickSelection().then(
+        (found) => {
+          setSelection(found);
+          setTurn((now) => now + 1);
+          setView("select");
+        },
+        () => close(),
+      );
     } else if (mode === "listen") {
       clearTimeout(timer.current);
       dictation.cancel();
@@ -129,6 +148,7 @@ function Quick() {
   const finish = useEffectEvent(() => dictation.finish());
   const leave = useEffectEvent(() => {
     if (view === "ask" && !sending && dictation.state === "idle") close();
+    if (view === "select" && !held.current) close();
   });
   useEffect(() => {
     let gone = false;
@@ -210,6 +230,25 @@ function Quick() {
       </div>
     );
   if (view === "off") return null;
+  if (view === "select")
+    return (
+      <div
+        className={`gx-spot ${selection?.above ? "is-above" : ""}`}
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        {selection && (
+          <SelectionCard
+            key={turn}
+            selection={selection}
+            reasons={reasons}
+            onHold={(hold) => (held.current = hold)}
+            onClose={close}
+          />
+        )}
+      </div>
+    );
   const recording = state === "recording";
   return (
     <div className="gx-spot">

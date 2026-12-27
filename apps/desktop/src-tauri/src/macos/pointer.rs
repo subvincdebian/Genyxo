@@ -1,3 +1,4 @@
+use crate::quick_window::near;
 use objc2_core_graphics::{CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use tauri::{LogicalPosition, LogicalSize, Manager, Monitor, WebviewWindow};
 
@@ -42,6 +43,20 @@ pub(crate) fn monitor_under_cursor(window: &WebviewWindow) -> Option<Monitor> {
             let size = monitor.size().to_logical::<f64>(scale);
             x >= start.x && y >= start.y && x < start.x + size.width && y < start.y + size.height
         })
+}
+
+pub(crate) fn beside(window: &WebviewWindow, size: (f64, f64)) -> bool {
+    let place = || {
+        let at = cursor()?;
+        let (start, room) = work_area(&monitor_under_cursor(window)?);
+        let (spot, above) = near(at, [start.x, start.y, room.width, room.height], size);
+        window.set_size(LogicalSize::new(size.0, size.1)).ok()?;
+        window
+            .set_position(LogicalPosition::new(spot.0, spot.1))
+            .ok()?;
+        Some(above)
+    };
+    place().unwrap_or(false)
 }
 
 pub(crate) fn cover(window: &WebviewWindow, by_pointer: bool) {
