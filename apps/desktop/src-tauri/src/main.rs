@@ -634,6 +634,8 @@ fn main() {
             #[cfg(product)]
             pet_hands::desktop_hands_clicked,
             #[cfg(product)]
+            pet_hands::desktop_hands_calm,
+            #[cfg(product)]
             pet_hands::desktop_hands_places,
             #[cfg(product)]
             pet_hands::desktop_hands_only,

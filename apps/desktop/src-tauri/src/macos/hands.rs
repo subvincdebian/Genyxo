@@ -14,7 +14,7 @@ use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType, CG
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
     CGEventType, CGMouseButton, CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess,
-    CGScrollEventUnit,
+    CGScrollEventUnit, CGSessionCopyCurrentDictionary,
 };
 use std::{
     collections::VecDeque,
@@ -177,6 +177,19 @@ pub(crate) fn ready(ask: bool) -> bool {
 
 pub(crate) fn shell_program(program: &str) -> bool {
     matches!(program, "Spotlight" | "Finder")
+}
+
+pub(crate) fn calm() -> Option<u32> {
+    let session = CGSessionCopyCurrentDictionary()?;
+    let locked = CFString::from_static_str("CGSSessionScreenIsLocked");
+    if unsafe { session.cast_unchecked::<CFString, CFType>() }.contains_key(&locked) {
+        return None;
+    }
+    let seconds = CGEventSource::seconds_since_last_event_type(
+        CGEventSourceStateID::HIDSystemState,
+        CGEventType(u32::MAX),
+    );
+    Some(seconds.clamp(0.0, 1e6) as u32)
 }
 
 pub(crate) fn front_place() -> Place {

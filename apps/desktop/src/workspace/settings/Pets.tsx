@@ -17,6 +17,9 @@ import {
 } from "../pet-settings";
 import { usePreferences } from "../preferences-context";
 import { NameDialog } from "../NameDialog";
+import { useScheduleSummary } from "../schedule-words";
+import { scheduled } from "../pet/task-schedule";
+import { PetSchedule } from "./PetSchedule";
 import { changeSavedTasks, useSavedTasks } from "../pet/saved-tasks";
 import { useDesktop } from "../desktop-store";
 import { Button, Icon, IconButton, Menu, Switch, useFeedback } from "../ui";
@@ -141,14 +144,17 @@ function SavedTasks() {
   const { notify } = useFeedback();
   const saved = useSavedTasks();
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [timing, setTiming] = useState<string | null>(null);
+  const summary = useScheduleSummary();
   const item = saved.find(({ id }) => id === renaming);
+  const timed = saved.find(({ id }) => id === timing);
   if (!saved.length) return null;
   return (
     <Section
       title={t("Saved tasks", "Сохранённые задачи")}
       note={t(
-        "Start them from the pet: right-click it and choose the task.",
-        "Запускаются из меню питомца: нажмите на него правой кнопкой и выберите задачу.",
+        "Start them from the pet's menu or on a schedule. A schedule works while the computer is on, unlocked and the pet is shown.",
+        "Запускаются из меню питомца или по расписанию. Расписание работает, пока компьютер включён, экран разблокирован и питомец показан.",
       )}
     >
       {saved.map((task) => (
@@ -156,9 +162,23 @@ function SavedTasks() {
           key={task.id}
           id={task === saved[0] ? "pet-tasks" : undefined}
           label={task.name}
-          note={task.message === task.name ? undefined : task.message}
+          note={
+            task.when
+              ? summary(task.when)
+              : task.message === task.name
+                ? undefined
+                : task.message
+          }
         >
           <span className="gx-value">
+            {task.mode === "do" && (
+              <IconButton
+                icon="clock"
+                label={t(`Schedule ${task.name}`, `Расписание: ${task.name}`)}
+                aria-pressed={task.when !== null}
+                onClick={() => setTiming(task.id)}
+              />
+            )}
             <IconButton
               icon="pencil"
               label={t(`Rename ${task.name}`, `Переименовать ${task.name}`)}
@@ -182,6 +202,20 @@ function SavedTasks() {
           </span>
         </Setting>
       ))}
+      {timed && (
+        <PetSchedule
+          name={timed.name}
+          value={timed.when}
+          onSave={(when) =>
+            changeSavedTasks((list) =>
+              list.map((task) =>
+                task.id === timed.id ? scheduled(task, when, Date.now()) : task,
+              ),
+            )
+          }
+          onClose={() => setTiming(null)}
+        />
+      )}
       {item && (
         <NameDialog
           title={t("Rename the task", "Переименовать задачу")}

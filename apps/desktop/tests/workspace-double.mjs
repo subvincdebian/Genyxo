@@ -984,6 +984,7 @@ export function bridge(plugins) {
         qa.hands = [...(qa.hands ?? []), [kind, input]];
         if (kind === "allowed") return qa.handsOff !== true;
         if (kind === "allow") return input.on;
+        if (kind === "calm") return qa.calm ?? 60;
         if (kind === "places")
           return {
             only: qa.handsOnly ?? null,

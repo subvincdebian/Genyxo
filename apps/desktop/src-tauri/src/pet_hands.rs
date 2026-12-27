@@ -1102,6 +1102,14 @@ pub(crate) async fn desktop_hands_act(
     .await
 }
 
+#[tauri::command]
+pub(crate) fn desktop_hands_calm(window: WebviewWindow) -> Reply<Option<u32>> {
+    if !pet_page(&window) {
+        return Err(REFUSED);
+    }
+    Ok(hands::calm())
+}
+
 #[derive(Serialize)]
 pub(crate) struct Places {
     only: Option<Vec<String>>,

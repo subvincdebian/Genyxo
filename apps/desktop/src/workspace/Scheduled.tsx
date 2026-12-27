@@ -25,11 +25,8 @@ import {
 import { usePins } from "./use-pins";
 import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
+import { today, useRepeatNames, useScheduleSummary } from "./schedule-words";
 
-const today = (now = new Date()) => {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
 type Draft = Pick<
   Task,
   "title" | "prompt" | "repeat" | "time" | "date" | "timezone"
@@ -113,29 +110,6 @@ function useTemplates(): readonly Readonly<{
 }
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function useSummary() {
-  const { t, locale } = usePreferences();
-  return (task: Task) => {
-    const date = task.date ? new Date(`${task.date}T00:00:00`) : null;
-    const at = t(`at ${task.time}`, `в ${task.time}`);
-    switch (task.repeat) {
-      case "daily":
-        return t(`Every day ${at}`, `Каждый день ${at}`);
-      case "weekdays":
-        return t(`On weekdays ${at}`, `По будням ${at}`);
-      case "weekly":
-        return `${date?.toLocaleDateString(locale, { weekday: "long" }) ?? ""} · ${t("weekly", "каждую неделю")} ${at}`;
-      case "monthly":
-        return t(
-          `Monthly on day ${date?.getDate() ?? 1} ${at}`,
-          `Каждый месяц ${date?.getDate() ?? 1}-го числа ${at}`,
-        );
-      default:
-        return `${date?.toLocaleDateString(locale, { day: "numeric", month: "long" }) ?? ""} ${at}`;
-    }
-  };
-}
-
 function TaskForm({
   task,
   draft = task,
@@ -165,13 +139,7 @@ function TaskForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const names: Record<Repeat, string> = {
-    once: t("Once", "Один раз"),
-    daily: t("Every day", "Каждый день"),
-    weekdays: t("Weekdays", "По будням"),
-    weekly: t("Every week", "Каждую неделю"),
-    monthly: t("Every month", "Каждый месяц"),
-  };
+  const names = useRepeatNames();
   const dated = repeat !== "daily" && repeat !== "weekdays";
   return (
     <Dialog
@@ -400,7 +368,7 @@ export function ScheduledView({ initial }: { initial?: string }) {
   const samples = useRef<HTMLElement>(null);
   const [seeking, setSeeking] = useState(false);
   const pins = usePins("task");
-  const summary = useSummary();
+  const summary = useScheduleSummary();
   const [query, setQuery] = useKept("tasks.query", "", initial);
   const [status, setStatus] = useKept<Task["status"] | "all">("tasks.status", "all");
   const [kind, setKind] = useKept<"all" | "recurring" | "once">("tasks.kind", "all");

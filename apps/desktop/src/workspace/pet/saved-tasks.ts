@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isRow, strings, text } from "../values.ts";
 import type { HandMode } from "./control.ts";
+import { readWhen, type When } from "./task-schedule.ts";
 
 export type SavedTask = Readonly<{
   id: string;
@@ -8,6 +9,8 @@ export type SavedTask = Readonly<{
   message: string;
   mode: HandMode;
   plan: readonly string[];
+  when: When | null;
+  next: number | null;
 }>;
 export const savedTasksKey = "genyxo.desktop.pet-tasks.v1";
 const KEPT = 30;
@@ -19,6 +22,7 @@ export function readSavedTasks(raw: string | null): readonly SavedTask[] {
     return Array.isArray(list)
       ? list.filter(isRow).flatMap((row) => {
           const [id, message] = [text(row.id), text(row.message)];
+          const when = readWhen(row.when);
           return id && message
             ? [
                 {
@@ -27,6 +31,8 @@ export function readSavedTasks(raw: string | null): readonly SavedTask[] {
                   name: text(row.name) || taskName(message),
                   mode: row.mode === "show" ? "show" : "do",
                   plan: strings(row.plan),
+                  when,
+                  next: when && typeof row.next === "number" ? row.next : null,
                 } as const,
               ]
             : [];

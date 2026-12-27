@@ -387,6 +387,58 @@ async function hold() {
   await shot(page, "hold-answer");
 }
 
+async function schedule() {
+  const page = await enter("light");
+  const save = (next) =>
+    page.evaluate((at) => {
+      window.qa.calm = 0;
+      localStorage.setItem(
+        "genyxo.desktop.pet-tasks.v1",
+        JSON.stringify([
+          {
+            id: "a",
+            name: "Собрать недельный отчёт",
+            message: "Собери отчёт",
+            mode: "do",
+            plan: [],
+            when: { repeat: "daily", time: "09:00", date: "2026-12-01" },
+            next: Date.now() + at,
+          },
+        ]),
+      );
+      window.dispatchEvent(new StorageEvent("storage"));
+    }, next);
+  const next = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem("genyxo.desktop.pet-tasks.v1"))[0]
+          .next - Date.now(),
+    );
+  await save(-3_600_000);
+  await page.getByText("компьютер был занят или выключен").waitFor();
+  await shot(page, "schedule-late");
+  await button(page, "Пропустить в этот раз").click();
+  assert.ok((await next()) > 0);
+  await save(40_000);
+  await page.getByText(/Начну в/).waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "schedule-soon");
+  await save(-1_000);
+  await page.getByText("Начну, как только вы отпустите").waitFor();
+  assert.equal(await page.evaluate(() => window.qa.turns.length), 0);
+  await page.evaluate(() => {
+    window.qa.calm = 60;
+  });
+  await page.waitForFunction(() => window.qa.turns.length === 1, null, {
+    timeout: 12_000,
+  });
+  assert.equal(
+    await page.evaluate(() => window.qa.turns[0].message),
+    "Собери отчёт",
+  );
+  assert.ok((await next()) > 0);
+}
+
 const only = process.argv[3];
 const scenes = {
   talk,
@@ -394,6 +446,7 @@ const scenes = {
   control,
   show,
   plan,
+  schedule,
   ...(safari ? {} : { voice, hold }),
 };
 await Promise.all(

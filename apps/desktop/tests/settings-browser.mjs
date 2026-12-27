@@ -91,6 +91,27 @@ async function find(page) {
   await places.scrollIntoViewIfNeeded();
   await shot(page, "pets");
   await places.selectOption("all");
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "genyxo.desktop.pet-tasks.v1",
+      JSON.stringify([
+        {
+          id: "a",
+          name: "Собрать недельный отчёт",
+          message: "Собери отчёт",
+          mode: "do",
+          plan: [],
+        },
+      ]),
+    );
+    window.dispatchEvent(new StorageEvent("storage"));
+  });
+  await button(page, "Расписание: Собрать недельный отчёт").click();
+  await page.getByRole("heading", { name: "Когда запускать" }).waitFor();
+  await shot(page, "pet-schedule");
+  await button(page, "Сохранить").click();
+  await page.getByText("Каждый день в 09:00").waitFor();
+  await shot(page, "pet-tasks");
   assert.equal(await page.evaluate(() => window.qa.handsOnly), null);
   await page.getByRole("radio", { name: /Orbit/ }).click();
   await page.waitForFunction(() =>

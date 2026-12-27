@@ -195,6 +195,7 @@ export function HandsCard({
   onReply,
   onNext,
   onSave,
+  onSchedule,
   onResume,
   onSettings,
   onChat,
@@ -207,6 +208,7 @@ export function HandsCard({
   onReply: (yes: boolean) => void;
   onNext: () => void;
   onSave: () => void;
+  onSchedule: () => void;
   onResume: () => void;
   onSettings: () => void;
   onChat: () => void;
@@ -295,6 +297,13 @@ export function HandsCard({
       >
         <header>
           <strong>{result.saved === null ? name : t("Done", "Готово")}</strong>
+          {result.saved && (
+            <IconButton
+              icon="clock"
+              label={t("Run on a schedule", "Запускать по расписанию")}
+              onClick={onSchedule}
+            />
+          )}
           {result.saved !== null && (
             <IconButton
               icon="bookmark"

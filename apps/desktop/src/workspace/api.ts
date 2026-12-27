@@ -472,6 +472,10 @@ export const api = {
         }
       : { only: null, running: [] };
   },
+  handsCalm: async () => {
+    const calm = await hands("calm");
+    return typeof calm === "number" ? calm : null;
+  },
   keepHandsTo: (only: readonly string[] | null) => hands("only", { only }),
   onPetTalk: async (handle: (mode: "start" | "finish" | "short") => void) => {
     if (!isTauri()) return () => {};

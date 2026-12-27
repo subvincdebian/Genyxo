@@ -104,6 +104,7 @@ fn main() {
             "desktop_hands_picture",
             "desktop_hands_act",
             "desktop_hands_clicked",
+            "desktop_hands_calm",
             "desktop_hands_places",
             "desktop_hands_only",
             "desktop_prefs",

@@ -316,6 +316,8 @@ test("saved tasks are read safely and never repeat", () => {
     name: "Pay rent",
     mode: "do",
     plan: ["a"],
+    when: null,
+    next: null,
   });
   const again = withSavedTask([task], { ...task, id: "2" });
   assert.deepEqual(

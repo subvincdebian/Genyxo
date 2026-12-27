@@ -48,6 +48,7 @@ import { PetCall, Waves } from "./PetCall";
 import { PetChat } from "./PetChat";
 import { HandsCard, HandsStage, usePaw } from "./PetHands";
 import type { PetMode } from "./PetModeSelect";
+import { DueTaskCard } from "./DueTaskCard";
 import { PlanCard } from "./PlanCard";
 import { PetTask, type DoneStep } from "./pet-task";
 import {
@@ -58,6 +59,7 @@ import {
   withSavedTask,
   type SavedTask,
 } from "./saved-tasks";
+import { useDueTask } from "./use-due-task";
 import {
   dueReminder,
   fromNotice,
@@ -478,7 +480,7 @@ function Companion() {
   const startTask = (
     message: string,
     files: readonly TurnFile[],
-    known?: Readonly<{ key: string; saved: SavedTask }>,
+    known?: Readonly<{ key: string; saved: SavedTask; alone: boolean }>,
   ) => {
     const how = known?.saved.mode ?? (mode === "show" ? "show" : "do");
     lastTask.current = { message, mode: how };
@@ -492,7 +494,10 @@ function Companion() {
       files,
       spoken: spoken.current,
       mode: how,
-      plan: known?.saved.plan,
+      plan:
+        known?.alone && !known.saved.plan.length
+          ? [known.saved.message]
+          : known?.saved.plan,
     });
   };
   const speech = useRef<(words: string) => boolean>(() => false);
@@ -562,12 +567,12 @@ function Companion() {
     if (task.snapshot().phase !== "off") task.stop();
     if (next === "talk" || (await mayControl())) setMode(next);
   };
-  const runSaved = async (item: SavedTask) => {
+  const runSaved = async (item: SavedTask, alone = false) => {
     if (!(await mayControl())) return;
     const key = store.create();
     setChatKey(key);
     setMode(item.mode);
-    startTask(item.message, [], { key, saved: item });
+    startTask(item.message, [], { key, saved: item, alone });
   };
   const keep = result?.task ?? null;
   const kept = keep !== null && saved.some((item) => sameTask(item, keep));
@@ -580,6 +585,8 @@ function Companion() {
             ...keep,
             id: crypto.randomUUID(),
             name: taskName(keep.message),
+            when: null,
+            next: null,
           }),
     );
   };
@@ -638,6 +645,15 @@ function Companion() {
   }, []);
   const hearing = ear.state === "recording" || ear.state === "starting";
   const waiting = !hearing && (ear.state === "working" || awaiting);
+  const timed = useDueTask(
+    !panel &&
+      !call &&
+      !hearing &&
+      !waiting &&
+      !chat?.active &&
+      hand.phase === "off",
+    (item) => void runSaved(item, true),
+  );
   useEffect(() => {
     if (hand.phase !== "planning") return;
     let current = true;
@@ -752,6 +768,7 @@ function Companion() {
             onReply={(yes) => task.reply(yes)}
             onNext={() => task.next()}
             onSave={toggleSaved}
+            onSchedule={() => void home({ settings: "pets" })}
             onResume={() =>
               void task.resume(t("Go on, please.", "Продолжай, пожалуйста."))
             }
@@ -802,51 +819,68 @@ function Companion() {
             onEnd={endCall}
           />
         )}
-        {due && !panel && !call && !result && hand.phase === "off" && (
-          <section
-            key={due.key}
-            className="gx-pet-card is-nudge"
-            data-zone=""
-            role="status"
-            {...flags}
-          >
-            <header>
-              <strong title={due.title}>{due.title}</strong>
-              <IconButton
-                icon="close"
-                label={t("Dismiss", "Убрать")}
-                onClick={() => reminders.dismiss(due.key)}
-              />
-            </header>
-            {due.text && <p>{due.text}</p>}
-            <footer>
-              <Button onClick={() => reminders.snooze(due.key)}>
-                {t("In 10 minutes", "Через 10 минут")}
-              </Button>
-              <Button
-                tone="primary"
-                onClick={() => {
-                  reminders.dismiss(due.key);
-                  void home(
-                    due.conversation
-                      ? {
-                          conversation: {
-                            id: due.conversation,
-                            title: due.text,
-                            projectId: null,
-                          },
-                        }
-                      : due.scheduled
-                        ? { view: { page: "scheduled" } }
-                        : null,
-                  );
-                }}
-              >
-                {t("Open", "Открыть")}
-              </Button>
-            </footer>
-          </section>
+        {timed.task && !panel && !call && !result && hand.phase === "off" && (
+          <DueTaskCard
+            key={timed.task.id}
+            task={timed.task}
+            late={timed.late}
+            soon={timed.soon}
+            flags={flags}
+            onStart={() => timed.task && timed.start(timed.task)}
+            onSnooze={() => timed.task && timed.snooze(timed.task.id)}
+            onSkip={() => timed.task && timed.skip(timed.task.id)}
+          />
         )}
+        {due &&
+          !timed.task &&
+          !panel &&
+          !call &&
+          !result &&
+          hand.phase === "off" && (
+            <section
+              key={due.key}
+              className="gx-pet-card is-nudge"
+              data-zone=""
+              role="status"
+              {...flags}
+            >
+              <header>
+                <strong title={due.title}>{due.title}</strong>
+                <IconButton
+                  icon="close"
+                  label={t("Dismiss", "Убрать")}
+                  onClick={() => reminders.dismiss(due.key)}
+                />
+              </header>
+              {due.text && <p>{due.text}</p>}
+              <footer>
+                <Button onClick={() => reminders.snooze(due.key)}>
+                  {t("In 10 minutes", "Через 10 минут")}
+                </Button>
+                <Button
+                  tone="primary"
+                  onClick={() => {
+                    reminders.dismiss(due.key);
+                    void home(
+                      due.conversation
+                        ? {
+                            conversation: {
+                              id: due.conversation,
+                              title: due.text,
+                              projectId: null,
+                            },
+                          }
+                        : due.scheduled
+                          ? { view: { page: "scheduled" } }
+                          : null,
+                    );
+                  }}
+                >
+                  {t("Open", "Открыть")}
+                </Button>
+              </footer>
+            </section>
+          )}
         {panel === "menu" && (
           <section
             className="gx-pet-card is-menu"

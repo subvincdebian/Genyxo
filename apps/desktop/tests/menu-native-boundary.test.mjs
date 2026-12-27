@@ -99,6 +99,7 @@ test("computer control is allowed in a main window and used only by the pet", ()
     "allow-desktop-hands-act",
     "allow-desktop-hands-allowed",
     "allow-desktop-hands-begin",
+    "allow-desktop-hands-calm",
     "allow-desktop-hands-clicked",
     "allow-desktop-hands-end",
     "allow-desktop-hands-hold",
