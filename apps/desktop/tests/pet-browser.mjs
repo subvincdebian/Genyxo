@@ -187,13 +187,24 @@ async function control() {
   );
   await page.locator(".gx-hands-edge").waitFor();
   await page.locator(".gx-pet-say", { hasText: "Думаю" }).waitFor();
+  await page.evaluate(() =>
+    new MutationObserver(() => {
+      window.qa.pressed ||= Boolean(
+        document.querySelector(".gx-hands-ring[data-press]"),
+      );
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    }),
+  );
   await answer(
     page,
     "Ищу билеты." +
       block({ tool: "click", item: 1, note: "Открываю поиск" }) +
       block({ tool: "type", text: "Львов", note: "Пишу город" }),
   );
-  await page.locator(".gx-hands-ring[data-press]").waitFor();
+  await page.waitForFunction(() => window.qa.pressed);
   await page.getByText("Открываю поиск").waitFor();
   await shot(page, "hands-click");
   await turns(page, 2);
