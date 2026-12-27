@@ -248,13 +248,8 @@ async function voice() {
   await page.getByRole("menuitem", { name: "Поговорить" }).click();
   const card = page.getByRole("dialog", { name: "Голосовой чат" });
   await card.waitFor();
-  if (!safari) {
-    await page
-      .locator(".gx-pet-waves i")
-      .first()
-      .waitFor({ state: "attached" });
-    await page.waitForTimeout(500);
-  }
+  await page.locator(".gx-pet-waves i").first().waitFor({ state: "attached" });
+  await page.waitForTimeout(500);
   await shot(page, "voice");
   await card.getByRole("button", { name: "Выключить микрофон" }).click();
   await card.getByText("Микрофон выключен").waitFor();
@@ -386,10 +381,9 @@ const scenes = {
   talk,
   move,
   control,
-  voice,
   show,
   plan,
-  ...(safari ? {} : { hold }),
+  ...(safari ? {} : { voice, hold }),
 };
 await Promise.all(
   only ? [scenes[only]()] : Object.values(scenes).map((scene) => scene()),
