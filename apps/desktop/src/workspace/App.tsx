@@ -34,6 +34,7 @@ import { SignIn } from "./SignIn";
 import { FeedbackProvider, IconButton, useFeedback } from "./ui";
 import { useTaskEnding } from "./task-board";
 import { watchNotices } from "./notices";
+import { keepHandoff } from "./handoff-sync";
 import { loadInteractions } from "./interactions";
 import { tellTask, useDesk } from "./use-desk";
 import { useBreakReminder } from "./use-break-reminder";
@@ -66,6 +67,7 @@ function Shell() {
     if (account) void loadInteractions(account);
   }, [account]);
   useEffect(() => (isMainWindow ? watchNotices() : undefined), []);
+  useEffect(() => (account ? keepHandoff() : undefined), [account]);
   useEffect(linkPet, []);
   useEffect(keepPetShown, []);
   const [open, setOpen] = useState(() => !narrow());

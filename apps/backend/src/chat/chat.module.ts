@@ -49,6 +49,9 @@ import { InternalWorkersController } from "../temporal/internal-workers.controll
 import { WorkerTokenGuard } from "../temporal/worker-token.guard";
 import { AiGatewayClient } from "./gateway/ai-gateway.client";
 import { ChatArtifact, ChatArtifactVersion } from "./artifacts/artifact.entity";
+import { HandoffController } from "./handoff/handoff.controller";
+import { ChatHandoff } from "./handoff/handoff.entity";
+import { HandoffService } from "./handoff/handoff.service";
 import { ArtifactsController } from "./artifacts/artifacts.controller";
 import { ArtifactsService } from "./artifacts/artifacts.service";
 @Module({
@@ -63,6 +66,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
       ChatLibraryItem,
       ChatArtifact,
       ChatArtifactVersion,
+      ChatHandoff,
       WorkspaceRecord,
       GeneratedMedia,
       KnowledgeSource,
@@ -86,6 +90,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     ScheduledService,
     ShareService,
     RemoteService,
+    HandoffService,
     ConversationStateService,
     FactCheckService,
     RecallService,
@@ -108,6 +113,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     VoiceController,
     ShareController,
     RemoteController,
+    HandoffController,
     KnowledgeController,
     CanvasController,
     InternalWorkersController,
@@ -122,6 +128,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     ScheduledService,
     ShareService,
     RemoteService,
+    HandoffService,
     ConversationStateService,
     FactCheckService,
     RecallService,

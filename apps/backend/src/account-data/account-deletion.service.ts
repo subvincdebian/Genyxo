@@ -19,6 +19,7 @@ import {
   ChatArtifact,
   ChatArtifactVersion,
 } from "../chat/artifacts/artifact.entity";
+import { ChatHandoff } from "../chat/handoff/handoff.entity";
 import { ChatLibraryItem } from "../chat/library-item.entity";
 import { GeneratedMedia } from "../chat/media/generated-media.entity";
 import { Message } from "../chat/message.entity";
@@ -52,6 +53,7 @@ const owned = [
   KnowledgeSource,
   ChatArtifactVersion,
   ChatArtifact,
+  ChatHandoff,
   ChatLibraryItem,
   GeneratedMedia,
   Message,

@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 81] = [
+const OPERATIONS: [&str; 86] = [
     "models-list",
     "conversations-list",
     "conversations-messages",
@@ -75,6 +75,11 @@ const OPERATIONS: [&str; 81] = [
     "memory-save",
     "memory-delete",
     "text-help",
+    "handoff-get",
+    "handoff-open",
+    "handoff-save",
+    "handoff-files",
+    "handoff-clear",
     "voice-transcribe",
     "voice-speak",
     "chat-stop",

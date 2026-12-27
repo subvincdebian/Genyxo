@@ -19,6 +19,12 @@ import { StreamMessageDto } from "../dto/stream-message.dto";
 import { nativeModelCatalog } from "../native-reconciliation/native-model-catalog";
 import { PricingService } from "../pricing.service";
 import type { MessageMeta } from "../message.entity";
+import {
+  DraftPlaceDto,
+  OpenChatDto,
+  SaveDraftDto,
+} from "../handoff/handoff.dto";
+import { HandoffService } from "../handoff/handoff.service";
 import { TextHelpDto } from "../canvas/text-help.dto";
 import { TextHelpService } from "../canvas/text-help.service";
 import { AUTO_MODEL } from "../routing/model-router";
@@ -172,6 +178,7 @@ const interactionFields = [
   "voice",
   "callLanguage",
   "dictationEnabled",
+  "handoff",
   "notifications",
   "shortcuts",
 ] as const;
@@ -233,6 +240,7 @@ export class NativeWorkspaceOperations {
     private readonly deletion: AccountDeletionService,
     private readonly artifacts: ArtifactsService,
     private readonly texts: TextHelpService,
+    private readonly handoff: HandoffService,
   ) {
     this.handlers = {
       "models-list": async () => this.models(),
@@ -660,6 +668,30 @@ export class NativeWorkspaceOperations {
       },
       "memory-delete": async (caller, input) =>
         this.workspace.deleteMemory(caller, identifier(pick(input, ["id"]).id)),
+      "handoff-get": async (caller, input) => {
+        pick(input, []);
+        this.spend("handoff", caller.user.id, 60);
+        return this.handoff.get(caller.user.id);
+      },
+      "handoff-open": async (caller, input) => {
+        const body = await validated(OpenChatDto, input);
+        this.spend("handoff-open", caller.user.id, 60);
+        return this.handoff.open(caller.user.id, body);
+      },
+      "handoff-save": async (caller, input) => {
+        const body = await validated(SaveDraftDto, input);
+        this.spend("handoff-save", caller.user.id, 60);
+        return this.handoff.save(caller.user.id, body);
+      },
+      "handoff-files": async (caller, input) => {
+        const { place } = await validated(DraftPlaceDto, input);
+        this.spend("handoff-files", caller.user.id, 30);
+        return this.handoff.files(caller.user.id, place);
+      },
+      "handoff-clear": async (caller, input) => {
+        pick(input, []);
+        return this.handoff.clear(caller.user.id);
+      },
       "text-help": async (caller, input) => {
         const body = await validated(TextHelpDto, input);
         this.spend("text-help", caller.user.id, 20);

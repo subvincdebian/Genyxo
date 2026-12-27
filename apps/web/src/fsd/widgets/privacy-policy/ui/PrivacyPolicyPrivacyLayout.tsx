@@ -114,6 +114,13 @@ export function PrivacyPolicyPrivacyLayout({}: {
             </li>
             {"\n                    "}
             <li>
+              <strong>{"Unsent Drafts:"}</strong>
+              {
+                " So that you can continue on another device, we keep the text and files of messages you have not sent yet and the chat you opened last. Drafts are deleted 14 days after the last change. You can turn this off in your account settings, which deletes them at once."
+              }
+            </li>
+            {"\n                    "}
+            <li>
               <strong>{"Payment Information:"}</strong>
               {
                 " When you purchase credit packages, you provide payment details. "

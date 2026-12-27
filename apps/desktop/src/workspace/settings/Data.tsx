@@ -3,6 +3,8 @@ import type { AccountFile, Rated, SharedChat } from "../account-records";
 import { api } from "../api";
 import { download } from "../download-item";
 import { chats, useWorkspace } from "../app-context";
+import { handoff } from "../handoff-sync";
+import { updateInteractions, useInteractions } from "../interactions";
 import { openExternal } from "../Markdown";
 import { usePreferences } from "../preferences-context";
 import { saveFile } from "../save-file";
@@ -633,6 +635,7 @@ function Export() {
     memory: t("Memory", "Память"),
     skills: t("Skills", "Навыки"),
     tasks: t("Scheduled tasks", "Запланированные задачи"),
+    drafts: t("Unsent drafts", "Неотправленные черновики"),
     files: t("File list and texts", "Список файлов и тексты"),
     payments: t("Balance history", "История баланса"),
   };
@@ -949,15 +952,15 @@ function AboutData() {
     [
       t("In your account", "В вашем аккаунте"),
       t(
-        "Chats, files, projects, memory and settings. They are the same here and on the site.",
-        "Чаты, файлы, проекты, память и настройки. Они одни и те же здесь и на сайте.",
+        "Chats, unsent drafts, files, projects, memory and settings. They are the same here and on the site. Drafts are deleted after 14 days.",
+        "Чаты, неотправленные черновики, файлы, проекты, память и настройки. Они одни и те же здесь и на сайте. Черновики удаляются через 14 дней.",
       ),
     ],
     [
       t("Only on this computer", "Только на этом компьютере"),
       t(
-        "Code folders, drafts, folder notes, time balance and the look of the app. Files of a folder leave the computer only when the agent reads them for your task.",
-        "Папки кода, черновики, заметки папок, баланс времени и вид приложения. Файлы папки покидают компьютер, только когда агент читает их для вашей задачи.",
+        "Code folders, folder notes, time balance and the look of the app. Files of a folder leave the computer only when the agent reads them for your task.",
+        "Папки кода, заметки папок, баланс времени и вид приложения. Файлы папки покидают компьютер, только когда агент читает их для вашей задачи.",
       ),
     ],
     [
@@ -1006,6 +1009,8 @@ const pages: Readonly<Record<string, () => ReactNode>> = {
 };
 export function DataSettings() {
   const { t } = usePreferences();
+  const { report } = useFeedback();
+  const { settings } = useInteractions();
   const { sub } = usePlace();
   const Inner = sub ? pages[sub] : undefined;
   if (Inner) return <Inner />;
@@ -1039,6 +1044,31 @@ export function DataSettings() {
             "Ответы, которые вы отметили как хорошие или плохие",
           )}
         />
+      </Section>
+      <Section>
+        <Setting
+          id="handoff"
+          label={t(
+            "Continue on another device",
+            "Продолжать на другом устройстве",
+          )}
+          note={t(
+            "The open chat and unsent drafts with files appear where you signed in",
+            "Открытый чат и неотправленные черновики с файлами появятся там, где вы вошли",
+          )}
+        >
+          <Switch
+            label={t(
+              "Continue on another device",
+              "Продолжать на другом устройстве",
+            )}
+            checked={settings.handoff}
+            onChange={(on) => {
+              if (!on) void handoff.forget().catch(report);
+              updateInteractions({ handoff: on });
+            }}
+          />
+        </Setting>
       </Section>
       <Section>
         <SubLink

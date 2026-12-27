@@ -53,6 +53,7 @@ export type ComposerHandle = Readonly<{
   focus: () => void;
   fill: (text: string) => void;
   restore: (draft: Pick<Draft, "text" | "files" | "skill">) => void;
+  bring: (draft: Pick<Draft, "text" | "files">) => void;
   addFiles: (files: Iterable<File>) => void;
   quote: (text: string) => void;
 }>;
@@ -428,6 +429,7 @@ export function Composer({
       edit((current) => ({ ...current, text, files, skill }));
       area.current?.focus();
     },
+    bring: (draft) => edit((current) => ({ ...current, ...draft })),
     addFiles: (files) => void addFiles(files),
     quote: (quote) => {
       edit((current) => ({ ...current, quote }));

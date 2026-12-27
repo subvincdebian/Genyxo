@@ -254,6 +254,10 @@ const icons: Record<string, ReactNode> = {
     <path d="M9 5h2a2.5 2.5 0 0 1 2.5 2.5v1.1l4-2.35v7.5l-1.6-.94M13.5 13.5A2.5 2.5 0 0 1 11 15H5a2.5 2.5 0 0 1-2.5-2.5v-5A2.5 2.5 0 0 1 4.6 5.03" />
     <path className="gi-draw" pathLength={1} d="m3 3 14 14" />
   </>,
+  desktop: <>
+    <rect x="2.5" y="3.5" width="15" height="10.5" rx="2" />
+    <path d="M7 17h6M10 14v3" />
+  </>,
   screen: <>
     <rect x="2.5" y="3.5" width="15" height="10.5" rx="2" />
     <path d="M7 17h6M10 14v3" />

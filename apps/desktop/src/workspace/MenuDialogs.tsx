@@ -181,6 +181,10 @@ function ReleaseNotes() {
           "Select text in any program and press your keys to rewrite, translate or explain it. Turn it on in Settings.",
           "Выделите текст в любой программе и нажмите свои клавиши, чтобы переписать, перевести или объяснить его. Включите это в настройках.",
         ),
+        t(
+          "Start a message on one device and finish it on another: drafts and the open chat move with you.",
+          "Начните сообщение на одном устройстве и закончите на другом: черновики и открытый чат переходят за вами.",
+        ),
       ],
     },
     {

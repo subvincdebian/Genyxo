@@ -34,6 +34,8 @@ import { Button, Icon, IconButton, Loading, useFeedback } from "./ui";
 import { useExplain } from "./use-code-explain";
 import { useRemote } from "./use-remote";
 import { Welcome } from "./Welcome";
+import { Continue, useDeviceName } from "./Continue";
+import { useBroughtDraft } from "./handoff-sync";
 
 const noSteps: Readonly<Record<string, Step>> = {};
 const lang = () => document.documentElement.lang === "ru";
@@ -105,6 +107,24 @@ export function Talk({
   const pinned = useRef(true);
   const lastTop = useRef(0);
   const code = place === "code";
+  const deviceName = useDeviceName();
+  const brought = useRef({ deviceName, notify, t });
+  useEffect(() => {
+    brought.current = { deviceName, notify, t };
+  });
+  useBroughtDraft(
+    chatKey,
+    useCallback((draft, from) => {
+      composer.current?.bring(draft);
+      const now = brought.current;
+      if (from)
+        now.notify(
+          now
+            .t("Draft from {device}", "Черновик: {device}")
+            .replace("{device}", now.deviceName(from)),
+        );
+    }, []),
+  );
   const side = place === "side";
   const folder = project?.trusted ? project.id : null;
   const loadStatus = useCallback(
@@ -797,14 +817,13 @@ export function Talk({
             return true;
           }}
         />
+        {empty && place === "chat" && !project && !space && <Continue />}
         {empty &&
           place === "chat" &&
           !project &&
           !space &&
           conversations?.length === 0 && (
-            <Welcome
-              onExample={(text) => composer.current?.fill(text)}
-            />
+            <Welcome onExample={(text) => composer.current?.fill(text)} />
           )}
       </div>
       {dragging && (

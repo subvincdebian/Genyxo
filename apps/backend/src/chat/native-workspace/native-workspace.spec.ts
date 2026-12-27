@@ -43,6 +43,7 @@ import type { ProfileService } from "../../profile/profile.service";
 import { UsersModule } from "../../users/users.module";
 import type { UsersService } from "../../users/users.service";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
+import type { HandoffService } from "../handoff/handoff.service";
 import type { TextHelpService } from "../canvas/text-help.service";
 import { NATIVE_WORKSPACE_OPERATIONS } from "./native-workspace-routes";
 import { ChatModule } from "../chat.module";
@@ -327,6 +328,7 @@ describe("native workspace operations", () => {
     remove: jest.fn(),
   };
   const texts = { help: jest.fn() };
+  const handoff = { get: jest.fn(), open: jest.fn(), save: jest.fn() };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
@@ -347,6 +349,7 @@ describe("native workspace operations", () => {
     deletion as unknown as AccountDeletionService,
     artifacts as unknown as ArtifactsService,
     texts as unknown as TextHelpService,
+    handoff as unknown as HandoffService,
   );
   beforeEach(() => {
     jest.resetAllMocks();
@@ -363,6 +366,29 @@ describe("native workspace operations", () => {
       operations.run(41, "text-help", { ...body, action: "shell" }),
     ).rejects.toThrow();
     expect(texts.help).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps drafts to the signed-in person and refuses odd places", async () => {
+    const device = {
+      deviceId: "6f1c2a34-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
+      device: "windows",
+    };
+    const body = { ...device, place: "12", text: "Hello" };
+    await operations.run(41, "handoff-save", body);
+    expect(handoff.save).toHaveBeenCalledWith(
+      41,
+      expect.objectContaining(body),
+    );
+    for (const wrong of [
+      { ...body, place: "../1" },
+      { ...body, device: "toaster" },
+      { ...body, files: [{ name: "a", mimeType: "", size: 1, data: "<>" }] },
+    ])
+      await expect(operations.run(41, "handoff-save", wrong)).rejects.toThrow();
+    await expect(
+      operations.run(41, "handoff-open", { ...device, conversationId: 0 }),
+    ).rejects.toThrow();
+    expect(handoff.save).toHaveBeenCalledTimes(1);
   });
 
   it("scopes files to the signed-in person and returns bytes as text", async () => {

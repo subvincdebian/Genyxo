@@ -50,6 +50,7 @@ const shared = {
   menu: "menu",
   lock: "lock",
   globe: "globe",
+  desktop: "desktop",
   sound: "volume",
 } as const;
 

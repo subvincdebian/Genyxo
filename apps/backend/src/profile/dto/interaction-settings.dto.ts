@@ -28,6 +28,7 @@ export class InteractionSettingsDto {
   @IsOptional() @IsIn(VOICES) voice?: string;
   @IsOptional() @IsIn(CALL_LANGUAGES) callLanguage?: string;
   @IsOptional() @IsBoolean() dictationEnabled?: boolean;
+  @IsOptional() @IsBoolean() handoff?: boolean;
   @IsOptional() @IsObject() shortcuts?: Record<
     string,
     { binding: string; enabled: boolean; more?: string[] }

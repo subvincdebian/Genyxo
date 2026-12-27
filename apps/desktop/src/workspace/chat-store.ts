@@ -51,6 +51,7 @@ export class ChatStore {
   onBalance: (credits: number) => void = () => {};
   onReply: (chat: Chat) => void = () => {};
   onEnd: (chat: Chat) => void = () => {};
+  onDraft: (key: string, draft: Draft) => void = () => {};
   onFile: (key: string, file: unknown) => void = () => {};
   private readonly api: ChatApi;
   private readonly makeId: () => string;
@@ -89,6 +90,7 @@ export class ChatStore {
     )
       this.drafts.set(key, draft);
     else this.drafts.delete(key);
+    this.onDraft(key, draft);
   }
 
   unsaved(kept?: string): boolean {

@@ -1491,6 +1491,7 @@ mod tests {
             assert_eq!(selection::clipboard(owner, None).as_deref(), Some("kept"));
         }
         RUNNING.store(true, Ordering::Release);
+        hands::watch().unwrap();
         rest();
         assert_eq!(click("Send", false).state, "ask");
         assert_eq!(click("Send", true).state, "done");

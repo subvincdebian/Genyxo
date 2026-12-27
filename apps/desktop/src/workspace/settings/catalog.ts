@@ -398,6 +398,12 @@ export const entries: readonly Entry[] = [
       "export выгрузка экспорт",
     ],
     [
+      "handoff",
+      "Continue on another device",
+      "Продолжать на другом устройстве",
+      "drafts sync handoff черновики синхронизация",
+    ],
+    [
       "about-data",
       "Where data is kept",
       "Где хранятся данные",

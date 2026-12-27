@@ -627,6 +627,16 @@ export function bridge(plugins) {
           ],
       hasMore: false,
     }),
+    "handoff-get": () => {
+      if (!qa.handoff) throw { code: "missing" };
+      return qa.handoff;
+    },
+    "handoff-open": () => ({ success: true }),
+    "handoff-save": () => ({ at: new Date().toISOString() }),
+    "handoff-files": ({ place }) => ({
+      items: qa.handoff.drafts.find((row) => row.place === place).files,
+    }),
+    "handoff-clear": () => ({ success: true }),
     "text-help": async (input) => {
       qa.helped = [...(qa.helped ?? []), input];
       await new Promise((done) => setTimeout(done, qa.helpDelay ?? 60));

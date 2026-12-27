@@ -23,6 +23,66 @@ const emit = (page, value) =>
 const answer = (page, text) => page.locator(".is-answer", { hasText: text });
 const row = (page, title) => page.locator(".gx-row", { hasText: title });
 
+async function handoff(scheme) {
+  const page = await open(scheme, undefined, {
+    live: true,
+    prepare: () => {
+      const from = {
+        deviceId: "0b5f0c1e-0000-4000-8000-000000000001",
+        device: "browser",
+        at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      };
+      window.qa.handoff = {
+        chat: {
+          id: window.qa.chats[0].id,
+          title: window.qa.chats[0].title,
+          projectId: null,
+          ...from,
+        },
+        drafts: [
+          {
+            place: "new",
+            text: "Собери маршрут на выходные",
+            files: [
+              {
+                name: "билеты.txt",
+                mimeType: "text/plain",
+                size: 2,
+                data: "aGk=",
+              },
+            ],
+            ...from,
+          },
+        ],
+      };
+    },
+  });
+  page.shots = `handoff-${scheme}-`;
+  const area = page.locator(".gx-composer textarea");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".gx-composer textarea")?.value ===
+      "Собери маршрут на выходные",
+  );
+  await page.getByText("билеты.txt").waitFor();
+  await page.getByText("Черновик: сайт").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "card");
+  await area.fill("Собери маршрут на субботу");
+  await page.waitForFunction(() =>
+    window.qa.calls.some(([id]) => id === "handoff-save"),
+  );
+  const saved = (await calls(page, "handoff-save")).at(-1);
+  assert.equal(saved.place, "new");
+  assert.equal(saved.text, "Собери маршрут на субботу");
+  assert.equal("files" in saved, false);
+  await page.locator(".gx-resume > button").first().click();
+  await page.locator(".gx-resume").waitFor({ state: "detached" });
+  await page.waitForFunction(() =>
+    window.qa.calls.some(([id]) => id === "handoff-open"),
+  );
+}
+
 async function welcome(scheme) {
   const page = await open(scheme, undefined, {
     live: true,
@@ -275,6 +335,7 @@ try {
       );
       page.shots = `${scheme}-`;
       try {
+        await handoff(scheme);
         await welcome(scheme);
         await buttons(page);
         await header(page);

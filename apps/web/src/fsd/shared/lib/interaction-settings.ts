@@ -168,6 +168,7 @@ export type InteractionSettings = {
   voice: string;
   callLanguage: string;
   dictationEnabled: boolean;
+  handoff: boolean;
   notifications: NotificationPreferences;
   shortcuts: Record<string, Shortcut>;
 };
@@ -177,6 +178,7 @@ export const DEFAULT_INTERACTIONS: InteractionSettings = {
   voice: "Kore",
   callLanguage: "auto",
   dictationEnabled: true,
+  handoff: true,
   notifications: DEFAULT_NOTIFICATIONS,
   shortcuts: Object.fromEntries(
     SHORTCUTS.map((item) => [
@@ -232,6 +234,7 @@ export function mergeInteractions(value: Partial<InteractionSettings>): Interact
       typeof value?.dictationEnabled === "boolean"
         ? value.dictationEnabled
         : true,
+    handoff: value?.handoff !== false,
     notifications: mergeNotifications(value?.notifications),
     shortcuts,
   };

@@ -402,6 +402,13 @@ export const api = {
     readSelection(await command("desktop_quick_selection")),
   quickReplace: async (words: string) =>
     text(await command("desktop_quick_replace", { text: words })),
+  handoff: {
+    get: () => call("handoff-get"),
+    open: (body: object) => call("handoff-open", { ...body }),
+    save: (body: object) => call("handoff-save", { ...body }),
+    files: (place: string) => call("handoff-files", { place }),
+    clear: () => call("handoff-clear"),
+  },
   textHelp: async (input: Row) => {
     const value = await call("text-help", input);
     const answer = isRow(value) ? text(value.text).trim() : "";

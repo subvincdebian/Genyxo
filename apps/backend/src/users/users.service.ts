@@ -340,6 +340,7 @@ export class UsersService {
       "voice",
       "callLanguage",
       "dictationEnabled",
+      "handoff",
     ]);
     const sanitized: Record<string, unknown> = {};
     for (const key of Object.keys(patch)) {
@@ -360,6 +361,11 @@ export class UsersService {
       typeof sanitized.dictationEnabled !== "boolean"
     )
       throw new BadRequestException("Invalid voice settings");
+    if (
+      sanitized.handoff !== undefined &&
+      typeof sanitized.handoff !== "boolean"
+    )
+      throw new BadRequestException("Invalid handoff setting");
 
     const shortcuts = sanitized.shortcuts;
     if (shortcuts !== undefined) {

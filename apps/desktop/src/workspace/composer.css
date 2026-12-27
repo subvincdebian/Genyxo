@@ -1322,3 +1322,66 @@
 :root[data-motion="reduced"] .gx-hello {
   transform: none !important;
 }
+.gx-resume {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.gx-resume > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-resume > button:first-child:active {
+  transform: scale(0.985);
+}
+.gx-resume svg {
+  flex: none;
+  color: var(--muted);
+}
+.gx-resume span:first-of-type {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.gx-resume strong {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-resume small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-resume small::first-letter {
+  text-transform: uppercase;
+}
+.gx-resume span:last-child {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-resume > button:first-child:hover {
+    background: var(--hover);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-resume > button:first-child:active {
+    transform: none;
+  }
+}

@@ -45,6 +45,7 @@ import { AvatarNavbar } from "@/entities/session";
 import { CHAT_MODELS, type ChatModelOption } from "@/entities/chat-model";
 import { WelcomeGreeting } from "./WelcomeGreeting";
 import { FirstSteps } from "./FirstSteps";
+import { ChatHandoff, ContinueChat } from "./ContinueChat";
 import { ComposerPlusMenu } from "./ComposerPlusMenu";
 import { ChatHeaderActions } from "./ChatHeaderActions";
 import { VoiceControls, VoiceStage } from "./VoiceMode";
@@ -1303,6 +1304,7 @@ export function ChatApp({
             {workspace && <div className="gx-welcome-orb"><GenyxoOrb size={112} /></div>}
             <h1 className="welcome-text">{workspace ? <WelcomeGreeting /> : "What can we create together?"}</h1>
             <p className="welcome-subtext">{workspace ? "Every leading model, one credit balance. Ask anything or pick a starting point." : "Ask anything, or choose a way to begin."}</p>
+            {workspace && showWelcome && <ContinueChat />}
             {workspace && showWelcome && <FirstSteps onExample={(text) => receiveDraft({ text })} />}
             {!workspace && <div className="features-grid">
               <button type="button" className="feature-card" onClick={(event) => dispatch("chat-16", event)} disabled={!ready}>
@@ -1335,6 +1337,7 @@ export function ChatApp({
           </div>
           {"\n\n                "}
           {workspace && <ChatSync onDraft={receiveDraft} />}
+          {workspace && <ChatHandoff onFiles={addFiles} onNotice={pushToast} />}
           {workspace && <VoiceStage />}
           <div className="chat-input-container">
             {workspace && <button type="button" id="scrollBottomBtn" className="gx-scroll-bottom" aria-label="Scroll to latest message" tabIndex={-1}><WorkspaceIcon name="arrow-down" size={18} /></button>}
@@ -1369,7 +1372,7 @@ export function ChatApp({
               <div className="input-form-wrapper">
                 {"\n                            "}
                 <form
-                  className={`input-form${draft.trim() || attachments.length ? " has-text" : ""}${isStreaming ? " is-generating" : ""}`}
+                  className={`input-form${draft.trim() || attachments.length ? " has-content" : ""}${isStreaming ? " is-generating" : ""}`}
                   id="chatForm"
                   onSubmit={handleFormSubmit}
                 >
