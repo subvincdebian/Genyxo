@@ -333,9 +333,9 @@ async function meeting(scheme) {
     await new Promise((done) => setTimeout(done, 600));
     const { state } = context;
     void context.close();
-    return state === "running";
+    return state === "running" && typeof MediaRecorder === "function";
   });
-  if (!audible) return console.log("no sound device: meeting skipped");
+  if (!audible) return console.log("no sound recording here: meeting skipped");
   page.shots = `meeting-${scheme}-`;
   await button(page, "Ещё").first().click();
   await page.getByText("Записать встречу", { exact: true }).click();
