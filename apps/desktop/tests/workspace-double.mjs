@@ -1000,6 +1000,42 @@ export function bridge(plugins) {
         qa.fonts = [...(qa.fonts ?? []), input.id];
         throw { code: "offline" };
       }
+      if (name.startsWith("desktop_files_")) {
+        const kind = name.slice(14);
+        qa.disk = [...(qa.disk ?? []), [kind, input]];
+        const state = () => ({
+          folders: qa.diskFolders ?? [],
+          busy: false,
+          done: 0,
+          total: 0,
+        });
+        if (kind === "add")
+          qa.diskFolders = [
+            {
+              id: "docs",
+              name: "Документы",
+              path: "C:\\Users\\me\\Документы",
+              files: 214,
+              unread: 3,
+              missing: false,
+            },
+          ];
+        if (kind === "remove") qa.diskFolders = [];
+        if (kind === "find")
+          return qa.diskFolders?.length && /аренд|договор/i.test(input.query)
+            ? [
+                {
+                  id: 7,
+                  name: "Договор аренды.docx",
+                  place: "C:\\Users\\me\\Документы\\Дом",
+                  passages: [
+                    { page: 0, text: "Арендная плата 500 евро в месяц." },
+                  ],
+                },
+              ]
+            : [];
+        return kind === "open" || kind === "refresh" ? null : state();
+      }
       if (name.startsWith("desktop_record_")) {
         const kind = name.slice(15);
         qa.record = [...(qa.record ?? []), kind];

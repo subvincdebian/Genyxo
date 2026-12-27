@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { TurnFile } from "./api";
+import { api, type TurnFile } from "./api";
 import { useWorkspace } from "./app-context";
 import {
   fits,
@@ -19,6 +19,7 @@ import {
   type AttachmentError,
 } from "./attachments";
 import { emptyDraft, type Draft } from "./chat-store";
+import { DISK_FILES, diskAttachment, diskQuery } from "./disk-files";
 import {
   ComposerMenu,
   type MenuHandle,
@@ -232,7 +233,7 @@ export function Composer({
   const { t, explain } = usePreferences();
   const { settings } = useInteractions();
   const { chats, newChat, navigate, code } = useWorkspace();
-  const { notify } = useFeedback();
+  const { notify, report } = useFeedback();
   const [draft, setDraft] = useState(initial);
   const [reading, setReading] = useState(0);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -478,9 +479,65 @@ export function Composer({
         (message) => message.role === "user" && !isHidden(message),
       )
       .at(-1)?.text ?? "";
+  async function switchDisk() {
+    if (latest.current.disk) {
+      edit((current) => ({ ...current, disk: false }));
+      return;
+    }
+    try {
+      const { folders } = await api.disk.state();
+      if (!folders.length && !(await api.disk.add())) return;
+      edit((current) => ({ ...current, disk: true }));
+      void api.disk.refresh(false).catch(() => undefined);
+      area.current?.focus();
+    } catch (error) {
+      if (error === "denied")
+        notify(
+          t(
+            "Choose a folder on this computer, not on the network.",
+            "Выберите папку на этом компьютере, а не в сети.",
+          ),
+          { tone: "error" },
+        );
+      else report(error);
+    }
+  }
+
+  async function sendWithDisk(text: string) {
+    setReading((value) => value + 1);
+    try {
+      void api.disk.refresh(false).catch(() => undefined);
+      const hits = await api.disk.find(diskQuery(text, asked()), DISK_FILES);
+      const files = [...latest.current.files];
+      for (const hit of hits) {
+        const next = diskAttachment(hit, t("fragments", "фрагменты"));
+        if (!fits([...files, next])) files.push(next);
+      }
+      if (!hits.length)
+        notify(
+          t(
+            "Nothing suitable was found in your files.",
+            "В ваших файлах ничего подходящего не нашлось.",
+          ),
+        );
+      deliver(files);
+    } catch (error) {
+      report(error);
+    } finally {
+      setReading((value) => value - 1);
+    }
+  }
+
   function send(): boolean {
     if (!ready || running) return false;
-    const { quote, files } = latest.current;
+    const { disk, text, files } = latest.current;
+    if (!disk || !text.trim()) return deliver(files);
+    void sendWithDisk(text);
+    return true;
+  }
+
+  function deliver(files: readonly TurnFile[]): boolean {
+    const { quote } = latest.current;
     const sent = onSend({
       ...latest.current,
       quote: null,
@@ -494,7 +551,7 @@ export function Composer({
         latest.current.text.trim() ||
         t("Look at the attached files.", "Посмотри вложенные файлы."),
     });
-    if (sent) edit((current) => ({ ...emptyDraft, mode: current.mode }));
+    if (sent) edit(({ mode, disk }) => ({ ...emptyDraft, mode, disk }));
     return sent;
   }
 
@@ -543,6 +600,17 @@ export function Composer({
             label: t("Deep research", "Глубокое исследование"),
             checked: draft.mode === "research",
             onSelect: mode("research"),
+          },
+          {
+            id: "disk",
+            icon: "drive",
+            label: t("My files", "Мои файлы"),
+            hint: t(
+              "Find the answer in folders on this computer",
+              "Найти ответ в папках на компьютере",
+            ),
+            checked: draft.disk === true,
+            onSelect: () => void switchDisk(),
           },
         ] satisfies QuickAction[])
       : []),
@@ -771,6 +839,14 @@ export function Composer({
             {draft.mode === "search"
               ? t("Search", "Поиск")
               : t("Research", "Исследование")}
+          </Chip>
+        )}
+        {draft.disk && (
+          <Chip
+            icon="drive"
+            onRemove={() => edit((current) => ({ ...current, disk: false }))}
+          >
+            {t("My files", "Мои файлы")}
           </Chip>
         )}
         {draft.skill && (

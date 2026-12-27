@@ -9,6 +9,12 @@ pub(crate) fn hidden(name: &OsStr, meta: &Metadata) -> bool {
 }
 
 #[cfg(product)]
+pub(crate) fn away(meta: &Metadata) -> bool {
+    const DATALESS: u32 = 0x4000_0000;
+    std::os::macos::fs::MetadataExt::st_flags(meta) & DATALESS != 0
+}
+
+#[cfg(product)]
 pub(crate) fn unseen(symbol: char) -> bool {
     matches!(symbol, '\\' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
 }

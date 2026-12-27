@@ -10,10 +10,12 @@ license = "LicenseRef-Proprietary"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+pdf-extract = { version = "0.12", optional = true }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 base64 = { version = "0.23.1", optional = true }
@@ -40,7 +42,7 @@ objc2-screen-capture-kit = { version = "0.3", default-features = false, features
 security-framework = { version = "3", optional = true }
 
 [features]
-native-account = ["native-auth-components", "dep:global-hotkey", "dep:objc2-screen-capture-kit", "dep:security-framework", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater"]
+native-account = ["native-auth-components", "dep:global-hotkey", "dep:pdf-extract", "dep:zip", "dep:objc2-screen-capture-kit", "dep:security-framework", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater"]
 native-account-dev = ["native-account"]
 native-account-lab = ["native-auth-components", "windows/Win32_Security_Cryptography"]
 native-auth-components = ["dep:base64", "dep:getrandom", "dep:reqwest", "dep:sha2", "dep:tokio", "windows/Win32_Security_Credentials"]

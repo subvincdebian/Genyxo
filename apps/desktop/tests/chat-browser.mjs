@@ -325,6 +325,49 @@ async function plus(page) {
   await page.keyboard.press("Escape");
 }
 
+async function disk(scheme) {
+  const page = await open(scheme, undefined, { live: true });
+  page.shots = `disk-${scheme}-`;
+  const area = page.locator(".gx-composer textarea");
+  await button(page, "Добавить").first().click();
+  await page
+    .getByRole("option", { name: /^Мои файлы/ })
+    .scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await shot(page, "menu");
+  await page.getByRole("option", { name: /^Мои файлы/ }).click();
+  await page.locator(".gx-mode", { hasText: "Мои файлы" }).waitFor();
+  await area.fill("Сколько стоит аренда по договору?");
+  await area.press("Enter");
+  await page.getByText("Договор аренды.docx · фрагменты.txt").waitFor();
+  assert.equal(await area.inputValue(), "");
+  const [turn] = await page.evaluate(() => window.qa.turns);
+  assert.equal(turn.files.length, 1);
+  const sent = Buffer.from(turn.files[0].data, "base64").toString();
+  assert.match(sent, /Арендная плата 500 евро/);
+  await page.waitForTimeout(300);
+  await shot(page, "sent");
+  await page.keyboard.press("Control+k");
+  await page.locator("#gx-palette-input").fill("договор");
+  await page.locator(".gx-palette").getByText("Договор аренды.docx").waitFor();
+  await page.waitForTimeout(250);
+  await shot(page, "palette");
+  await page.locator(".gx-palette").getByText("Договор аренды.docx").click();
+  const opened = await page.evaluate(() =>
+    window.qa.disk.find(([kind]) => kind === "open"),
+  );
+  assert.equal(opened[1].id, 7);
+  await page.keyboard.press("Control+,");
+  await page.getByRole("tab", { name: "Возможности" }).click();
+  await page
+    .getByText("Файлы: 214, только по названию: 3")
+    .scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await shot(page, "settings");
+  await button(page, "Не искать в Документы").click();
+  await page.getByText("Файлы: 214").waitFor({ state: "detached" });
+}
+
 try {
   await Promise.all(
     ["dark", "light"].map(async (scheme) => {
@@ -336,6 +379,7 @@ try {
       page.shots = `${scheme}-`;
       try {
         await handoff(scheme);
+        await disk(scheme);
         await welcome(scheme);
         await buttons(page);
         await header(page);

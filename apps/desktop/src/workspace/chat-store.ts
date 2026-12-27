@@ -39,6 +39,7 @@ export type Draft = Readonly<{
   mode: "search" | "research" | null;
   skill?: Readonly<{ id: number; name: string }> | null;
   quote?: string | null;
+  disk?: boolean;
 }>;
 export const emptyDraft: Draft = { text: "", files: [], mode: null };
 

@@ -93,6 +93,13 @@ const own = {
       />
     </>
   ),
+  drive: (
+    <>
+      <path d="M3 11.5 5 4.8c.2-.8.8-1.3 1.6-1.3h6.8c.8 0 1.4.5 1.6 1.3l2 6.7" />
+      <rect x="3" y="11.5" width="14" height="5" rx="1.6" />
+      <path className="gi-beat" d="M13.5 14h.8" />
+    </>
+  ),
   slide: <rect x="3" y="5" width="14" height="10" rx="2" />,
   sum: (
     <path className="gi-draw" pathLength={1} d="M14.500 6V4h-9l5 6-5 6h9v-2" />

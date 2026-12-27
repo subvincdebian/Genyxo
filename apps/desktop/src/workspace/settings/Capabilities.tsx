@@ -4,6 +4,7 @@ import { toolIds, type SiteRule, type ToolId } from "../contracts";
 import { changeOwn, ownDefaults, useOwn } from "../own-settings";
 import { usePreferences } from "../preferences-context";
 import { Button, Icon, Segments, Switch, useFeedback } from "../ui";
+import { DiskFiles } from "./DiskFiles";
 import { Loaded, ResetAll, Section, Select, Setting, SubLink } from "./parts";
 import { usePlace } from "./place";
 import { Records, type Column, type Filter } from "./Records";
@@ -329,99 +330,102 @@ export function Capabilities() {
   const model = t("Model for new chats", "Модель для новых чатов");
   const next = t("Suggest what to ask next", "Предлагать, что спросить дальше");
   return (
-    <Loaded source={source} rows={7}>
-      {(data) => (
-        <>
-          {!data.full && <Outdated />}
-          <Section>
-            <Setting id="default-model" label={model}>
-              <Select
-                label={model}
-                value={data.defaultModel ?? ""}
-                disabled={!models}
-                onChange={(id) => {
-                  void save({ defaultModel: id || null }).then((saved) => {
-                    if (!saved) return;
-                    setDefaultModel(id || null);
-                    if (id) setModel(id);
-                  });
-                }}
-                options={[
-                  {
-                    id: "",
-                    label: t("The last chosen", "Последняя выбранная"),
-                  },
-                  ...(models &&
-                  !models.items.some(({ id }) => id === models.auto)
-                    ? [
-                        {
-                          id: models.auto,
-                          label: t("Automatic", "Автоматически"),
-                        },
-                      ]
-                    : []),
-                  ...(models?.items.map(({ id, label }) => ({ id, label })) ??
-                    []),
-                ]}
-              />
-            </Setting>
-            <Setting id="suggestions" label={next}>
-              <Switch
-                label={next}
-                checked={own.suggest}
-                onChange={(suggest) => changeOwn({ suggest })}
-              />
-            </Setting>
-          </Section>
-          <Section
-            title={t("What Genyxo may use", "Чем Genyxo может пользоваться")}
-          >
-            {toolIds.map((id) => (
-              <Setting
-                key={id}
-                id={`tool-${id}`}
-                label={names[id][0]}
-                note={names[id][1]}
-              >
-                <Switch
-                  label={names[id][0]}
-                  checked={data.tools[id]}
-                  onChange={(on) =>
-                    void save({ tools: { ...data.tools, [id]: on } })
-                  }
+    <>
+      <Loaded source={source} rows={7}>
+        {(data) => (
+          <>
+            {!data.full && <Outdated />}
+            <Section>
+              <Setting id="default-model" label={model}>
+                <Select
+                  label={model}
+                  value={data.defaultModel ?? ""}
+                  disabled={!models}
+                  onChange={(id) => {
+                    void save({ defaultModel: id || null }).then((saved) => {
+                      if (!saved) return;
+                      setDefaultModel(id || null);
+                      if (id) setModel(id);
+                    });
+                  }}
+                  options={[
+                    {
+                      id: "",
+                      label: t("The last chosen", "Последняя выбранная"),
+                    },
+                    ...(models &&
+                    !models.items.some(({ id }) => id === models.auto)
+                      ? [
+                          {
+                            id: models.auto,
+                            label: t("Automatic", "Автоматически"),
+                          },
+                        ]
+                      : []),
+                    ...(models?.items.map(({ id, label }) => ({ id, label })) ??
+                      []),
+                  ]}
                 />
               </Setting>
-            ))}
-            <SubLink
-              id="sites"
-              to="sites"
-              label={t("Sites for the agent", "Сайты для агента")}
-              note={
-                data.sites.only
-                  ? t("Only allowed ones", "Только разрешённые")
-                  : t("Which ones it may open", "Какие можно открывать")
-              }
-              value={data.sites.list.length || undefined}
-            />
-          </Section>
-          {(toolIds.some((id) => !data.tools[id]) ||
-            data.defaultModel !== null ||
-            !own.suggest) && (
-            <ResetAll
-              onReset={() => {
-                changeOwn({ suggest: ownDefaults.suggest });
-                setDefaultModel(null);
-                void save({
-                  defaultModel: null,
-                  tools: Object.fromEntries(
-                    toolIds.map((id) => [id, true]),
-                  ) as Record<ToolId, boolean>,
-                });
-              }}
-            />
-          )}
-        </>
-      )}
-    </Loaded>
+              <Setting id="suggestions" label={next}>
+                <Switch
+                  label={next}
+                  checked={own.suggest}
+                  onChange={(suggest) => changeOwn({ suggest })}
+                />
+              </Setting>
+            </Section>
+            <Section
+              title={t("What Genyxo may use", "Чем Genyxo может пользоваться")}
+            >
+              {toolIds.map((id) => (
+                <Setting
+                  key={id}
+                  id={`tool-${id}`}
+                  label={names[id][0]}
+                  note={names[id][1]}
+                >
+                  <Switch
+                    label={names[id][0]}
+                    checked={data.tools[id]}
+                    onChange={(on) =>
+                      void save({ tools: { ...data.tools, [id]: on } })
+                    }
+                  />
+                </Setting>
+              ))}
+              <SubLink
+                id="sites"
+                to="sites"
+                label={t("Sites for the agent", "Сайты для агента")}
+                note={
+                  data.sites.only
+                    ? t("Only allowed ones", "Только разрешённые")
+                    : t("Which ones it may open", "Какие можно открывать")
+                }
+                value={data.sites.list.length || undefined}
+              />
+            </Section>
+            {(toolIds.some((id) => !data.tools[id]) ||
+              data.defaultModel !== null ||
+              !own.suggest) && (
+              <ResetAll
+                onReset={() => {
+                  changeOwn({ suggest: ownDefaults.suggest });
+                  setDefaultModel(null);
+                  void save({
+                    defaultModel: null,
+                    tools: Object.fromEntries(
+                      toolIds.map((id) => [id, true]),
+                    ) as Record<ToolId, boolean>,
+                  });
+                }}
+              />
+            )}
+          </>
+        )}
+      </Loaded>
+      <DiskFiles />
+    </>
   );
 }

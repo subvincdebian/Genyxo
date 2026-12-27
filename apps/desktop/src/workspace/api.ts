@@ -65,6 +65,7 @@ import { helperChats } from "./helper-chats.ts";
 import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
+import { readDiskHits, readDiskState } from "./disk-files";
 import { readSeen, type HandAction } from "./pet/control.ts";
 import { isRow, rows, strings, text, type Row } from "./values";
 
@@ -486,6 +487,19 @@ export const api = {
     begin: () => invoke("desktop_record_begin"),
     notes: async () => readRecorded(await invoke("desktop_record_notes")),
     end: async () => readNotes(await invoke("desktop_record_end")),
+  },
+  disk: {
+    state: async () => readDiskState(await invoke("desktop_files_state")),
+    add: async () => {
+      const state = await invoke("desktop_files_add");
+      return state === null ? null : readDiskState(state);
+    },
+    remove: async (folder: string) =>
+      readDiskState(await invoke("desktop_files_remove", { folder })),
+    refresh: (now: boolean) => invoke("desktop_files_refresh", { now }),
+    find: async (query: string, limit: number) =>
+      readDiskHits(await invoke("desktop_files_find", { query, limit })),
+    open: (id: number) => invoke("desktop_files_open", { id }),
   },
   handsPlaces: async () => {
     const row = await hands("places");

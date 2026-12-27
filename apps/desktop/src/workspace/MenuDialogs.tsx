@@ -182,6 +182,10 @@ function ReleaseNotes() {
           "Выделите текст в любой программе и нажмите свои клавиши, чтобы переписать, перевести или объяснить его. Включите это в настройках.",
         ),
         t(
+          "“My files” in the + menu answers from documents in your folders. The index stays on the computer.",
+          "«Мои файлы» в меню + отвечает по документам из ваших папок. Указатель остаётся на компьютере.",
+        ),
+        t(
           "Teach the pet by showing: do the task once, check the steps and let it repeat them.",
           "Научите питомца показом: сделайте задачу один раз, проверьте шаги, и он их повторит.",
         ),

@@ -88,6 +88,11 @@ export const subs: readonly Readonly<{
   { id: "storage", tab: "desktop", label: ["Disk space", "Место на диске"] },
   { id: "facts", tab: "personalization", label: ["Facts", "Факты"] },
   {
+    id: "disk-files",
+    tab: "capabilities",
+    label: ["Folders to search in", "Папки для поиска"],
+  },
+  {
     id: "sites",
     tab: "capabilities",
     label: ["Sites for the agent", "Сайты для агента"],

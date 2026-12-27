@@ -19,6 +19,10 @@ mod desktop_prefs;
 #[cfg(test)]
 mod execution_gate;
 #[cfg(product)]
+mod file_index;
+#[cfg(product)]
+mod file_text;
+#[cfg(product)]
 mod font_files;
 #[cfg(all(windows, feature = "native-account-lab"))]
 mod lab_chat;
@@ -56,6 +60,7 @@ mod os;
 mod os;
 #[cfg(product)]
 mod pet_hands;
+#[cfg(product)]
 mod pet_record;
 #[cfg(product)]
 mod pet_window;
@@ -391,6 +396,9 @@ pub(crate) fn leave(app: &AppHandle) {
 fn main() {
     #[cfg(product)]
     {
+        if file_text::child() {
+            return;
+        }
         os::startup::wait_for_previous();
         if !os::startup::only_one() {
             return;
@@ -447,6 +455,7 @@ fn main() {
             app.manage(Account::from_environment());
             app.manage(native_workspace::Turns::default());
             app.manage(code_workspace::CodeState::default());
+            app.manage(file_index::FileIndex::default());
             app.manage(code_terminal::Terminals::default());
             app.manage(app_update::Updates::default());
             app.manage(pet_window::Pet::default());
@@ -573,6 +582,18 @@ fn main() {
             #[cfg(product)]
             code_documents::desktop_code_documents,
             #[cfg(product)]
+            file_index::desktop_files_state,
+            #[cfg(product)]
+            file_index::desktop_files_add,
+            #[cfg(product)]
+            file_index::desktop_files_remove,
+            #[cfg(product)]
+            file_index::desktop_files_refresh,
+            #[cfg(product)]
+            file_index::desktop_files_find,
+            #[cfg(product)]
+            file_index::desktop_files_open,
+            #[cfg(product)]
             code_documents::desktop_code_document,
             #[cfg(product)]
             code_review::desktop_code_review,
@@ -636,8 +657,11 @@ fn main() {
             pet_hands::desktop_hands_clicked,
             #[cfg(product)]
             pet_hands::desktop_hands_calm,
+            #[cfg(product)]
             pet_record::desktop_record_begin,
+            #[cfg(product)]
             pet_record::desktop_record_notes,
+            #[cfg(product)]
             pet_record::desktop_record_end,
             #[cfg(product)]
             pet_hands::desktop_hands_places,

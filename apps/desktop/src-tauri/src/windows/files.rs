@@ -12,6 +12,12 @@ pub(crate) fn hidden(_: &OsStr, meta: &Metadata) -> bool {
 }
 
 #[cfg(product)]
+pub(crate) fn away(meta: &Metadata) -> bool {
+    const OFFLINE: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
+    meta.file_attributes() & OFFLINE != 0
+}
+
+#[cfg(product)]
 pub(crate) fn unseen(_: char) -> bool {
     false
 }
