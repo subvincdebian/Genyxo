@@ -1,13 +1,27 @@
 import { identity, isRow, rows, text, type Row } from "./values.ts";
 
-export const artifactKinds = ["doc", "slides", "sheet"] as const;
+export const artifactKinds = [
+  "doc",
+  "slides",
+  "sheet",
+  "chart",
+  "board",
+  "design",
+] as const;
 export type ArtifactKind = (typeof artifactKinds)[number];
 export const artifactFormats = {
   doc: ["pdf", "docx", "md"],
   slides: ["pptx", "pdf"],
   sheet: ["xlsx", "csv"],
+  chart: ["pdf", "svg", "csv"],
+  board: ["pdf", "svg"],
+  design: ["pdf", "svg"],
 } as const satisfies Readonly<Record<ArtifactKind, readonly string[]>>;
 export type ArtifactFormat = (typeof artifactFormats)[ArtifactKind][number];
+export const drawnKinds = ["chart", "board", "design"] as const;
+export type DrawnKind = (typeof drawnKinds)[number];
+export const isDrawn = (kind: ArtifactKind): kind is DrawnKind =>
+  drawnKinds.some((own) => own === kind);
 export const MAX_ARTIFACT = 600_000;
 
 export type Artifact = Readonly<{
@@ -79,7 +93,9 @@ export const readVersions = (value: unknown): readonly ArtifactVersion[] =>
   });
 
 export function titleOf(content: string, kind: ArtifactKind = "doc"): string {
-  if (kind === "sheet") return "";
+  if (kind === "chart")
+    return (/^%%\s*title\s+(.+)$/m.exec(content)?.[1] ?? "").slice(0, 90);
+  if (kind === "sheet" || kind === "board" || kind === "design") return "";
   const heading = /^\s*(?:#{1,3}\s+|<h\d align="\w+">)(.+)$/m.exec(content);
   const line =
     heading?.[1] ??

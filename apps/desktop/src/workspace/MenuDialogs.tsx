@@ -186,6 +186,10 @@ function ReleaseNotes() {
           "Запись встречи: Genyxo запишет разговор текстом и сделает итог со списком дел. Ищите в «Ещё».",
         ),
         t(
+          "Charts, boards and mock-ups are files too: ask for one or draw it yourself, then save it as PNG or PDF.",
+          "Графики, доски и макеты теперь тоже файлы: попросите или нарисуйте сами и сохраните в PNG или PDF.",
+        ),
+        t(
           "“My files” in the + menu answers from documents in your folders. The index stays on the computer.",
           "«Мои файлы» в меню + отвечает по документам из ваших папок. Указатель остаётся на компьютере.",
         ),

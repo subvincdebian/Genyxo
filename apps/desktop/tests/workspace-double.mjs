@@ -586,7 +586,7 @@ export function bridge(plugins) {
         createdAt: new Date().toISOString(),
       });
       qa.kept.find((item) => item.artifactId === file.id).name =
-        `${file.title}.${{ doc: "pdf", sheet: "xlsx", slides: "pptx" }[file.kind]}`;
+        `${file.title}.${{ doc: "pdf", sheet: "xlsx", slides: "pptx", chart: "pdf", board: "pdf", design: "pdf" }[file.kind]}`;
       return { ...file };
     },
     "artifacts-versions": ({ id }) => {

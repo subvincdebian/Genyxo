@@ -1,4 +1,5 @@
 import type { ArtifactKind } from "./artifact-kinds";
+import { paletteNames } from "./render/scene";
 import { readInline, splitRow, textOf } from "./render/document-model";
 
 export type ArtifactCard = Readonly<{
@@ -40,6 +41,13 @@ const MAKING =
 const FILES =
   /\b(?:pdf|docx?|word|document|file|report|essay|letter|contract|resume|cv|lab(?:oratory)? (?:work|report)|term paper|coursework|abstract|article|thesis|handout|proposal)\b|(?:лаборатор|реферат|курсов|доповід|доклад|документ|файл|звіт|отч[её]т|есе|эссе|договор|договір|резюме|стаття|статт|статью|конспект|дипломн|пояснювальн|пояснительн|заяв[уи]|заявлени|ворд)|\b(?:documento|informe|ensayo|contrato|carta|archivo|dokument|bericht|aufsatz|vertrag|datei|rapport|dissertation|contrat|lettre|fichier|currículum|lebenslauf)\b/iu;
 
+const CHARTS =
+  /\b(?:bar|line|pie|donut|area|scatter|column)? ?(?:charts?|graphs?|plots?)\b|(?:графік|график|діаграм|диаграмм|гистограмм|гістограм)|\b(?:gráfic[oa]s?|diagramm|graphique|diagramme)\b/iu;
+const BOARDS =
+  /\b(?:white ?board|board|mind ?map|flow ?chart|user flow|sticky notes?|brainstorm|scheme|pizarra|mapa mental|tafel|tableau blanc|carte mentale)\b|(?:дошк[аиу]|доск[аиу]|стікер|стикер|схем[аиу]|мозков|мозгов|інтелект-карт|интеллект-карт|майндмап|блок-схем)/iu;
+const DESIGNS =
+  /\b(?:mock ?ups?|wireframes?|poster|flyer|banner|business card|landing page design|screen design|cartel|maqueta|plakat|entwurf|affiche|maquette)\b|(?:макет|постер|плакат|афіш|афиш|листівк|листовк|баннер|банер|візитк|визитк|обложк|обкладинк|дизайн екран|дизайн экран)/iu;
+
 const SHEETS =
   /\b(?:excel|xlsx?|csv|spread ?sheets?|google sheets?|hoja de cálculo|tabellenkalkulation|tableur|feuille de calcul)\b|(?:ексел|эксел|електронн\S* таблиц|электронн\S* таблиц|таблиц\S* (?:excel|xlsx|з формул|с формул))/iu;
 const SLIDES =
@@ -49,6 +57,9 @@ export function wantedKind(text: string): ArtifactKind | null {
   if (text.length > 1_500 || !MAKING.test(text)) return null;
   if (SLIDES.test(text)) return "slides";
   if (SHEETS.test(text)) return "sheet";
+  if (DESIGNS.test(text)) return "design";
+  if (BOARDS.test(text)) return "board";
+  if (CHARTS.test(text)) return "chart";
   return FILES.test(text) ? "doc" : null;
 }
 
@@ -92,6 +103,11 @@ function slidesOf(reply: string): string {
 export function salvageFile(kind: ArtifactKind, reply: string): string {
   const text = reply.replace(/```genyxo-[a-z-]+\n[\s\S]*?(?:\n```|$)/g, "");
   if (kind === "sheet") return tableOf(text);
+  if (kind === "chart") {
+    const table = tableOf(text);
+    return table && `%% chart columns\n${table}`;
+  }
+  if (kind === "board" || kind === "design") return "";
   if (kind === "slides") return slidesOf(text);
   return text.length > 900 ? text : "";
 }
@@ -111,6 +127,22 @@ Total,,,=SUM(D2:D3)`,
   slides: `kind="slides": slides in Markdown separated by a line with only ---. The first line is "%% theme NAME", one of paper, night, sand, ocean, forest, lilac, coral, mono: choose what fits the subject. Each slide starts with "%% layout NAME" and then has one "# Heading" and short text:
 title (cover: heading and one line), section (divider), text (heading and 3 to 5 short points, or a table or formula), columns (two parts separated by a line with only |||), number (heading is one big figure such as 42%, text explains it), quote (text is the quote, heading is the author), image (only if you have a real image address: ![what it shows](address)), blank.
 Speaker notes are lines "%% notes what to say". Vary the layouts, keep a slide under about 50 words, put details into the notes, and never invent image addresses or figures: mark example data as an example.`,
+  chart: `kind="chart": settings, then the data as CSV. Settings are lines "%% chart TYPE", "%% title …", "%% subtitle …" (what is measured and when), "%% note Source: …", "%% unit €" (or %, kg, $; leave out if none) and "%% language uk" (two letters, the language of the text). Types: columns (compare a few groups), stacked (parts inside groups), bars (long names or a ranking, sorted), line (change over time), area (one series over time), donut (parts of one whole, up to 7), scatter (two measures: the columns are name, x, y). The first CSV row holds the names, the first column holds the labels, other cells only plain numbers with a point. At most 8 series. The title says the finding, not the type of chart. Never mix measures of different scale. Never invent data: if none is given, write that these are example numbers in the note. Example:
+%% chart columns
+%% title Online sales overtook shops in autumn
+%% subtitle Sales, thousands
+%% unit €
+%% language en
+Quarter,Online,Shops
+Q1,120,180
+Q2,150,170`,
+  board: `kind="board": one element per line for a whiteboard. "note ID fill=yellow : text" is a sticky note, "box ID : text" a step, "diamond ID : text" a question, "oval ID : text" a start or an end, "text ID size=28 weight=bold : heading", "arrow ID from=ID to=ID : label" links two elements. IDs are short latin words. Leave out x, y, w and h: the elements are placed by themselves, linked ones follow the arrows. Colours for fill: ${paletteNames}; use a colour to group by meaning. Write \\n for a new line. Keep texts short. Example:
+oval start : Order
+diamond stock fill=yellow : In stock?
+box pack fill=green : Pack
+arrow a1 from=start to=stock
+arrow a2 from=stock to=pack : yes`,
+  design: `kind="design": pages of a fixed size with elements at exact places, for posters, cards and app screens. A page starts with "%% page 1080x1350 #ffffff Name" (a phone screen is 390x844, a post 1080x1080, a site 1440x900, A4 794x1123). Then one element per line with x, y, w, h in pixels from the top left corner of the page: "box ID x=0 y=0 w=390 h=300 fill=#0b7a5a radius=24 : optional text", "text ID x=24 y=60 w=342 h=44 size=32 weight=bold ink=#101614 align=left : words", "oval ID …", "image ID … : what is shown" (a grey place for a picture; url= only if you have a real /api address). Later lines lie on top. weight is light, regular, bold or heavy. Write \\n for a new line. A button is a box with text. Design with care: one idea per page, one accent colour and calm neutrals, a clear order of sizes (one large heading, then small text), even margins of at least 24 on a phone and 80 on a poster, elements on common lines, 8 px steps, strong contrast, no overlaps, no decoration without a purpose. A line of text needs about size × 0.55 × letters of width and h = lines × size × 1.35: check that it fits. Write real text, never lorem ipsum.`,
 };
 
 export function artifactPrompt(
@@ -128,7 +160,7 @@ export function artifactPrompt(
       ? `${current.content.slice(0, MAX_SHOWN)}\n[…the rest is not shown]`
       : current?.content;
   return [
-    `You can create files that the user sees in a side panel and downloads: a document (doc: PDF or Word), a presentation (slides: PowerPoint or PDF) or a spreadsheet (sheet: Excel or CSV). When the user asks for a finished piece of work to keep, hand in, show or send (a lab report, essay, letter, contract, résumé, a presentation, a table for Excel), put the whole file inside this tag in your answer:
+    `You can create files that the user sees in a side panel and downloads: a document (doc: PDF or Word), a presentation (slides: PowerPoint or PDF), a spreadsheet (sheet: Excel or CSV), a chart (chart), a whiteboard with notes and arrows (board) or a visual mock-up such as a poster or an app screen (design). When the user asks for a finished piece of work to keep, hand in, show or send (a lab report, essay, letter, contract, résumé, a presentation, a table for Excel, a chart from numbers, a scheme on a board, a mock-up), put the whole file inside this tag in your answer:
 <genyxo-file kind="doc" title="Short title">
 the content
 </genyxo-file>

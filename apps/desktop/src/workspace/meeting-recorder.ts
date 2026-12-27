@@ -116,11 +116,11 @@ class Meeting {
     this.view = nothing;
     this.set({ phase: "starting" });
     let stream: MediaStream | null = null;
+    const context = new AudioContext();
+    void context.resume();
     try {
       if (sources.computer) await api.sound.start();
       if (sources.microphone) stream = await openMicrophone();
-      const context = new AudioContext();
-      await context.resume();
       const bus = context.createGain();
       const mix = context.createMediaStreamDestination();
       const analyser = context.createAnalyser();
@@ -164,6 +164,7 @@ class Meeting {
       void this.listen(this.session, turn);
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
+      if (context.state !== "closed") void context.close();
       if (turn === this.turn) {
         void api.sound.stop().catch(() => undefined);
         this.set({ phase: "off" });

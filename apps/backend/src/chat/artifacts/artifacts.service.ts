@@ -34,6 +34,12 @@ import { renderPdf } from "./render/pdf";
 import { renderPptx } from "./render/pptx";
 import { renderSlidesPdf } from "./render/slides-pdf";
 import { renderCsv, renderXlsx } from "./render/xlsx";
+import {
+  renderScenePdf,
+  renderSceneSvg,
+  scenePictures,
+  scenesOf,
+} from "./render/scene";
 import { parseBook } from "@genyxo/contracts";
 import { parseDeck } from "@genyxo/contracts";
 
@@ -48,6 +54,7 @@ const MIME: Readonly<Record<ArtifactFormat, string>> = {
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   csv: "text/csv; charset=utf-8",
+  svg: "image/svg+xml",
 };
 
 export type ArtifactInput = Readonly<{
@@ -385,6 +392,15 @@ export class ArtifactsService {
       return format === "pdf"
         ? renderSlidesPdf(row.title, deck, pictures)
         : renderPptx(row.title, deck, pictures);
+    }
+    if (row.kind !== "doc") {
+      if (format === "csv")
+        return renderCsv(parseBook(row.content.replace(/^%%.*\n?/gm, "")));
+      const scenes = scenesOf(row.kind, row.content);
+      const pictures = await this.pictures(row.userId, scenePictures(scenes));
+      return format === "svg"
+        ? renderSceneSvg(scenes, pictures)
+        : renderScenePdf(row.title, scenes, pictures);
     }
     const model = readDocument(row.content);
     const input = {

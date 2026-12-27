@@ -342,6 +342,9 @@
     "doc": "Document",
     "slides": "Présentation",
     "sheet": "Feuille de calcul",
+    "chart": "Graphique",
+    "board": "Tableau blanc",
+    "design": "Maquette",
     "partial": "Inachevé",
     "download": "Télécharger"
   },

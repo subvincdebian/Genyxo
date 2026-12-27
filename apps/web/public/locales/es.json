@@ -342,6 +342,9 @@
     "doc": "Documento",
     "slides": "Presentación",
     "sheet": "Hoja de cálculo",
+    "chart": "Gráfico",
+    "board": "Pizarra",
+    "design": "Maqueta",
     "partial": "Sin terminar",
     "download": "Descargar"
   },

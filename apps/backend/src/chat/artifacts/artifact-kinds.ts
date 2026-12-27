@@ -1,10 +1,20 @@
-export const ARTIFACT_KINDS = ["doc", "slides", "sheet"] as const;
+export const ARTIFACT_KINDS = [
+  "doc",
+  "slides",
+  "sheet",
+  "chart",
+  "board",
+  "design",
+] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 export type ArtifactAuthor = "user" | "agent";
 export const ARTIFACT_FORMATS = {
   doc: ["pdf", "docx", "md"],
   slides: ["pptx", "pdf"],
   sheet: ["xlsx", "csv"],
+  chart: ["pdf", "svg", "csv"],
+  board: ["pdf", "svg"],
+  design: ["pdf", "svg"],
 } as const;
 export type ArtifactFormat = (typeof ARTIFACT_FORMATS)[ArtifactKind][number];
 

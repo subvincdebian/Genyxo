@@ -344,6 +344,8 @@
 
 /* ---------- Memory ---------- */
 .gx-file-card { display: flex; align-items: center; gap: 12px; width: min(420px, 100%); margin: 6px 0; padding: 10px 12px; border: 1px solid var(--gx-border-strong); border-radius: 14px; }
+.gx-file-card[data-picture] { flex-wrap: wrap; width: min(560px, 100%); }
+.gx-file-card > img { flex: 0 0 100%; width: 100%; max-height: 420px; border-radius: 9px; background: #fff; object-fit: contain; }
 .gx-file-card > svg { flex: none; color: var(--gx-muted); }
 .gx-file-card > span { display: grid; flex: 1; min-width: 0; }
 .gx-file-card strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }

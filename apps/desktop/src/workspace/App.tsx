@@ -51,6 +51,7 @@ import "./workspace.css";
 import "./prose.css";
 import "./composer.css";
 import "./meeting.css";
+import "./drawing.css";
 import "./chat.css";
 import "./window.css";
 import "./artifact.css";

@@ -327,6 +327,15 @@ async function plus(page) {
 
 async function meeting(scheme) {
   const page = await open(scheme, undefined, { live: true });
+  const audible = await page.evaluate(async () => {
+    const context = new AudioContext();
+    void context.resume();
+    await new Promise((done) => setTimeout(done, 600));
+    const { state } = context;
+    void context.close();
+    return state === "running";
+  });
+  if (!audible) return console.log("no sound device: meeting skipped");
   page.shots = `meeting-${scheme}-`;
   await button(page, "Ещё").first().click();
   await page.getByText("Записать встречу", { exact: true }).click();

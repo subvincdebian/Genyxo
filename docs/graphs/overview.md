@@ -35,18 +35,18 @@ flowchart LR
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 355 | 1019 | 4685 | 268 | 0 | 25 |
+| [apps/backend](../../apps/backend) | 356 | 1024 | 4707 | 268 | 0 | 25 |
 | [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 324 | 1546 | 6994 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 329 | 1577 | 7232 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 482 | 1161 | 5044 | 0 | 43 | 0 |
+| [apps/web](../../apps/web) | 482 | 1161 | 5045 | 0 | 43 | 0 |
 | [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
-| [packages/contracts](../../packages/contracts) | 7 | 8 | 532 | 0 | 2 | 0 |
+| [packages/contracts](../../packages/contracts) | 10 | 14 | 858 | 0 | 2 | 0 |
 | [packages/db](../../packages/db) | 10 | 8 | 29 | 0 | 0 | 6 |
 | [packages/sdk](../../packages/sdk) | 5 | 8 | 30 | 0 | 2 | 0 |
 | [packages/ui](../../packages/ui) | 13 | 23 | 22 | 0 | 0 | 0 |
@@ -125,4 +125,4 @@ flowchart LR
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure fe1cb2120b13ef11e84d00efba7d41a2a4ff2124fb1d8f41298de4ba1c575021 -->
+<!-- structure a24593c1c2b2affcf73fd4c133bc6e281ffaf29a3ca544ec42c621f80b0ded61 -->

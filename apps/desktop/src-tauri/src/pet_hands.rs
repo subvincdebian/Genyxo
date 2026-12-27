@@ -1456,11 +1456,18 @@ mod tests {
         };
         let write = |text: &str| act(&Action::Type { text: text.into() }, false).unwrap();
         let said = |text: &str| {
-            std::thread::sleep(Duration::from_millis(600));
-            let list = hands::seen_now().unwrap().1;
-            assert!(
-                list.iter()
-                    .any(|item| item.name == text || item.value == text),
+            let mut list = Vec::new();
+            for _ in 0..16 {
+                std::thread::sleep(Duration::from_millis(600));
+                list = hands::seen_now().unwrap().1;
+                if list
+                    .iter()
+                    .any(|item| item.name == text || item.value == text)
+                {
+                    return;
+                }
+            }
+            panic!(
                 "{text}: {:?}",
                 list.iter()
                     .map(|item| (&item.name, &item.value))

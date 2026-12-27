@@ -125,7 +125,9 @@ const MAX_WIRE: usize = 32 * 1024 * 1024;
 const MAX_MESSAGE: usize = 2_000;
 const MAX_FILES: usize = 20;
 const MAX_RUNS: usize = 4;
-const ARTIFACT_KINDS: [&str; 7] = ["doc", "slides", "sheet", "data", "board", "design", "model"];
+const ARTIFACT_KINDS: [&str; 8] = [
+    "doc", "slides", "sheet", "chart", "data", "board", "design", "model",
+];
 const JS_INT: u64 = 9_007_199_254_740_991;
 const CALL: Duration = Duration::from_secs(30);
 const SLOW_CALL: Duration = Duration::from_secs(90);

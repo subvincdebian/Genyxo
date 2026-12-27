@@ -342,6 +342,9 @@
     "doc": "Dokument",
     "slides": "Präsentation",
     "sheet": "Tabelle",
+    "chart": "Diagramm",
+    "board": "Board",
+    "design": "Entwurf",
     "partial": "Nicht fertig",
     "download": "Herunterladen"
   },

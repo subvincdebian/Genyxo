@@ -10,13 +10,18 @@ import { artifacts, useWorkspace } from "./app-context";
 import { useArtifactKinds } from "./artifact-kinds";
 import {
   artifactFormats,
+  isDrawn,
   type ArtifactFormat,
   type ArtifactVersion,
 } from "./artifact-types";
+import { BoardEditor, DesignEditor } from "./CanvasEditor";
+import { ChartEditor } from "./ChartEditor";
 import { DocEditor, type DocHandle } from "./DocEditor";
 import { SheetEditor } from "./SheetEditor";
 import { SlidesEditor } from "./SlidesEditor";
 import { downloadArtifact } from "./download-item";
+import { saveFile } from "./save-file";
+import { drawnScenes, scenePng } from "./scene-view";
 import { usePreferences } from "./preferences-context";
 import { signal } from "./signals";
 import {
@@ -36,6 +41,9 @@ const editors = {
   doc: DocEditor,
   slides: SlidesEditor,
   sheet: SheetEditor,
+  chart: ChartEditor,
+  board: BoardEditor,
+  design: DesignEditor,
 } as const;
 
 type Preview = Readonly<{
@@ -155,6 +163,7 @@ export function ArtifactPane({
     pptx: "PowerPoint",
     xlsx: "Excel",
     csv: "CSV",
+    svg: "SVG",
   };
   const save = async (format: ArtifactFormat) => {
     setBusy(true);
@@ -171,6 +180,31 @@ export function ArtifactPane({
       notify(t(`Downloaded: ${name}`, `Скачано: ${name}`));
     } catch (error) {
       report(error, () => void save(format));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const picture = async () => {
+    if (!isDrawn(file.kind)) return;
+    editor.current?.pull();
+    setBusy(true);
+    try {
+      const { content, title } = artifacts.get(fileKey) ?? file;
+      const scenes = drawnScenes(file.kind, content, t("Other", "Другое"));
+      if (!scenes.length) {
+        notify(t("The file is still empty.", "Файл пока пустой."), {
+          tone: "error",
+        });
+        return;
+      }
+      const start = title.replace(/[\\/:*?"<>|\s]+/g, " ").trim() || look.name;
+      for (const [at, scene] of scenes.entries()) {
+        const name = `${start}${scenes.length > 1 ? ` ${at + 1}` : ""}.png`;
+        saveFile(await scenePng(scene), name);
+        notify(t(`Downloaded: ${name}`, `Скачано: ${name}`));
+      }
+    } catch (error) {
+      report(error);
     } finally {
       setBusy(false);
     }
@@ -288,11 +322,22 @@ export function ArtifactPane({
             </>
           }
           label={t("Download", "Скачать")}
-          items={artifactFormats[file.kind].map((format) => ({
-            label: formats[format],
-            icon: "file" as const,
-            onSelect: () => void save(format),
-          }))}
+          items={[
+            ...(isDrawn(file.kind)
+              ? [
+                  {
+                    label: "PNG",
+                    icon: "image" as const,
+                    onSelect: () => void picture(),
+                  },
+                ]
+              : []),
+            ...artifactFormats[file.kind].map((format) => ({
+              label: formats[format],
+              icon: "file" as const,
+              onSelect: () => void save(format),
+            })),
+          ]}
         />
         <Menu
           className="gx-icon-button"

@@ -23,7 +23,10 @@
       "default": "./dist/openapi.js"
     },
     "./sheet-core": "./src/sheet-core.ts",
-    "./slides-core": "./src/slides-core.ts"
+    "./slides-core": "./src/slides-core.ts",
+    "./scene-core": "./src/scene-core.ts",
+    "./chart-core": "./src/chart-core.ts",
+    "./canvas-core": "./src/canvas-core.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -324,6 +324,9 @@
     "doc": "Document",
     "slides": "Presentation",
     "sheet": "Spreadsheet",
+    "chart": "Chart",
+    "board": "Board",
+    "design": "Mock-up",
     "partial": "Not finished",
     "download": "Download"
   },

@@ -100,6 +100,60 @@ const own = {
       <path className="gi-beat" d="M13.5 14h.8" />
     </>
   ),
+  square: (
+    <rect
+      className="gi-pop"
+      x="3.500"
+      y="4.500"
+      width="13"
+      height="11"
+      rx="2"
+    />
+  ),
+  oval: <ellipse className="gi-pop" cx="10" cy="10" rx="7" ry="5.500" />,
+  diamond: <path className="gi-pop" d="M10 3 17 10 10 17 3 10Z" />,
+  letters: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4.500 6V4.500h11V6M10 4.500v11M8 15.500h4"
+    />
+  ),
+  arrow: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4 16 15.500 4.500M9 4.500h6.500V11"
+    />
+  ),
+  stacked: (
+    <path d="M3.500 3.500V15A1.500 1.500 0 0 0 5 16.500h11.500M7.500 13v-2.500M7.500 8.500V7M13 13V9.500M13 7.500v-3" />
+  ),
+  bars: <path d="M3.500 3.500v13M6 5.500h9.500M6 10h6M6 14.500h3" />,
+  trend: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M3.500 14 8 9l3 2.500 5.500-6.500"
+    />
+  ),
+  area: <path d="M3.500 13 8 8.500l3 2 5.500-5.500v11h-13Z" />,
+  donut: (
+    <>
+      <circle cx="10" cy="10" r="6.800" />
+      <circle className="gi-pop" cx="10" cy="10" r="2.800" />
+      <path d="M10 3.200v4M12.500 11.500l3.300 2" />
+    </>
+  ),
+  scatter: (
+    <>
+      <path d="M3.500 3.500V15A1.500 1.500 0 0 0 5 16.500h11.500" />
+      {dot(8, 12)}
+      {dot(11, 8)}
+      {dot(14.5, 10.5)}
+      {dot(14, 5)}
+    </>
+  ),
   pause: <path d="M7.25 5v10M12.75 5v10" />,
   slide: <rect x="3" y="5" width="14" height="10" rx="2" />,
   sum: (
