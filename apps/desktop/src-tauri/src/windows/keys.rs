@@ -217,7 +217,7 @@ pub(crate) fn modifiers_down() -> bool {
         .any(|key| pressed(key.0))
 }
 
-fn strokes(text: &str) -> Vec<INPUT> {
+pub(crate) fn strokes(text: &str, mark: usize) -> Vec<INPUT> {
     let press = |unit: u16, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
@@ -230,7 +230,7 @@ fn strokes(text: &str) -> Vec<INPUT> {
                     KEYEVENTF_UNICODE
                 },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: mark,
             },
         },
     };
@@ -240,7 +240,7 @@ fn strokes(text: &str) -> Vec<INPUT> {
 }
 
 pub(crate) fn type_text(text: &str, still: impl Fn() -> bool) -> &'static str {
-    for part in strokes(text).chunks(64) {
+    for part in strokes(text, 0).chunks(64) {
         if !still() {
             return "moved";
         }
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn typed_text_never_presses_a_named_key() {
-        let sent = strokes("ё😀");
+        let sent = strokes("ё😀", 0);
         assert_eq!(sent.len(), 6);
         assert!(
             sent.iter()

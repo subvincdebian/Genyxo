@@ -231,6 +231,13 @@ const own = {
       <path className="gi-spin" d="m13 8 4 4m0-4-4 4" />
     </>
   ),
+  cursor: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4.500 4 16 8.600l-4.900 1.900L9.100 15.500Z"
+    />
+  ),
   voice: (
     <>
       <path className="gx-wave" d="M5 8.500v3" />
@@ -317,7 +324,10 @@ const own = {
   leave: (
     <>
       <path d="M8.500 3.500h-3a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
-      <path className="gi-nudge" d="M8 10h8.500M13 6.500l3.500 3.500-3.500 3.500" />
+      <path
+        className="gi-nudge"
+        d="M8 10h8.500M13 6.500l3.500 3.500-3.500 3.500"
+      />
     </>
   ),
   down: <path className="gx-dip" d="m6 8 4 4 4-4" />,

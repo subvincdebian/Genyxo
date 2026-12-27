@@ -100,12 +100,13 @@ const OPERATIONS: [&str; 80] = [
     "account-deletion",
     "session-rename",
 ];
-const PET_OPERATIONS: [&str; 5] = [
+const PET_OPERATIONS: [&str; 6] = [
     "models-list",
     "scheduled-list",
     "notifications-list",
     "interactions-get",
     "voice-transcribe",
+    "voice-speak",
 ];
 const QUICK_OPERATIONS: [&str; 2] = ["interactions-get", "voice-transcribe"];
 const MAX_REQUEST: usize = 2_000_000;
@@ -633,7 +634,7 @@ pub(crate) async fn desktop_workspace_image(
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(data)))
 }
 
-fn external_link(raw: &str) -> Option<Url> {
+pub(crate) fn external_link(raw: &str) -> Option<Url> {
     if raw.len() > 2_048 || raw.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return None;
     }

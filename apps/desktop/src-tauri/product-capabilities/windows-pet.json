@@ -1,6 +1,6 @@
 {
   "identifier": "windows-pet",
-  "description": "The see-through pet window: a short chat with a fixed list, a picture of the screen only after the person chooses it, no folders, terminal or account changes.",
+  "description": "The see-through pet window: a short chat with a fixed list, a picture of the screen only after the person chooses it, mouse and keyboard only inside a task the person started and can stop, no folders, terminal or account changes.",
   "windows": ["pet"],
   "local": true,
   "platforms": ["windows", "macOS"],
@@ -18,6 +18,13 @@
     "allow-desktop-pet-show",
     "allow-desktop-pet-zones",
     "allow-desktop-pet-typing",
-    "allow-desktop-pet-home"
+    "allow-desktop-pet-home",
+    "allow-desktop-hands-allowed",
+    "allow-desktop-hands-begin",
+    "allow-desktop-hands-hold",
+    "allow-desktop-hands-end",
+    "allow-desktop-hands-look",
+    "allow-desktop-hands-picture",
+    "allow-desktop-hands-act"
   ]
 }

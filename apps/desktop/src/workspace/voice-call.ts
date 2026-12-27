@@ -451,6 +451,8 @@ export class VoiceCall {
     this.settle();
   };
 
+  readonly refresh = () => this.follow();
+
   private speak(text: string) {
     if (this.state.silent) {
       this.set({ caption: text, mine: false });

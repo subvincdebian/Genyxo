@@ -1,10 +1,11 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   DEFAULT_PET,
   PET_CELL,
   PETS,
   updatePetSettings,
 } from "@/shared/lib/pets";
+import { api } from "../api";
 import { useWorkspace } from "../app-context";
 import { petArt } from "../pet-art";
 import {
@@ -15,7 +16,7 @@ import {
   usePetSettings,
 } from "../pet-settings";
 import { usePreferences } from "../preferences-context";
-import { Button, Icon, Switch } from "../ui";
+import { Button, Icon, Switch, useFeedback } from "../ui";
 import { Section, Select, Setting, Slider } from "./parts";
 
 const HIGH = 88;
@@ -30,10 +31,33 @@ const about: Readonly<Record<string, string>> = {
 
 export function Pets() {
   const { t } = usePreferences();
+  const { notify } = useFeedback();
   const { models } = useWorkspace();
   const pet = usePetSettings();
   const [model, setModel] = useState(petModel);
   const [screen, setScreen] = useState(petOffersScreen);
+  const [hands, setHands] = useState(false);
+  useEffect(() => {
+    void api.handsAllowed().then(setHands, () => {});
+  }, []);
+  const control = t(
+    "Let the pet control the computer",
+    "Разрешить питомцу управлять компьютером",
+  );
+  const allow = (on: boolean) =>
+    void api
+      .allowHands(on, t("en", "ru") === "ru")
+      .then(setHands, (error) =>
+        notify(
+          error === "access"
+            ? t(
+                "Allow Genyxo in System Settings → Privacy & Security: Accessibility and Screen Recording. Then restart Genyxo.",
+                "Разрешите Genyxo в «Настройки → Конфиденциальность и безопасность»: «Универсальный доступ» и «Запись экрана». Затем перезапустите Genyxo.",
+              )
+            : t("This did not turn on.", "Не удалось включить."),
+          { tone: "error" },
+        ),
+      );
   const show = t("Show the pet", "Показывать питомца");
   const size = t("Pet size", "Размер питомца");
   const which = t("Model for the pet", "Модель питомца");
@@ -107,10 +131,21 @@ export function Pets() {
         </div>
       </Section>
       <Section
+        title={t("Computer control", "Управление компьютером")}
+        note={t(
+          "Works only during a task you start. Screen pictures go to the model and stay in the conversation, and every step uses credits. The pet asks before sending, buying, deleting or installing. Esc or a mouse move stops it.",
+          "Работает только во время задачи, которую вы начали. Снимки экрана уходят модели и остаются в разговоре, каждый шаг тратит кредиты. Перед отправкой, покупкой, удалением и установкой питомец спрашивает. Остановить: Esc или движение мышью.",
+        )}
+      >
+        <Setting id="pet-hands" label={control}>
+          <Switch label={control} checked={hands} onChange={allow} />
+        </Setting>
+      </Section>
+      <Section
         title={t("Conversation", "Разговор")}
         note={t(
-          "The pet sees the screen only when you choose a window or area and confirm the picture. Pictures are not saved on the computer.",
-          "Питомец видит экран, только когда вы выбрали окно или область и подтвердили снимок. На компьютере снимки не сохраняются.",
+          "Outside computer control, the pet sees the screen only when you choose a window or area and confirm the picture. Pictures are not saved on the computer.",
+          "Без управления компьютером питомец видит экран, только когда вы выбрали окно или область и подтвердили снимок. На компьютере снимки не сохраняются.",
         )}
       >
         <Setting id="pet-model" label={which}>

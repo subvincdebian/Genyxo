@@ -58,6 +58,12 @@ function toFile(source: HTMLCanvasElement, area: Area, name: string): TurnFile {
   }
 }
 
+export function pictureFile(picture: ImageData, name: string): TurnFile {
+  const canvas = document.createElement("canvas");
+  paint(canvas, picture);
+  return toFile(canvas, everything, name);
+}
+
 function Thumb({
   source,
   title,

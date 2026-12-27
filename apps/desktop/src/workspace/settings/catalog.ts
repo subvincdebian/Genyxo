@@ -28,7 +28,11 @@ export const groups: readonly Readonly<{
       },
       { id: "voice", label: ["Voice and sound", "Голос и звук"], icon: "mic" },
       { id: "keyboard", label: ["Shortcuts", "Клавиши"], icon: "bolt" },
-      { id: "desktop", label: isMac ? ["macOS", "macOS"] : ["Windows", "Windows"], icon: "window" },
+      {
+        id: "desktop",
+        label: isMac ? ["macOS", "macOS"] : ["Windows", "Windows"],
+        icon: "window",
+      },
     ],
   },
   {
@@ -206,6 +210,12 @@ export const entries: readonly Entry[] = [
     ],
     ["pet-size", "Pet size", "Размер питомца"],
     ["pet-who", "Choose your pet", "Выберите питомца"],
+    [
+      "pet-hands",
+      "Computer control",
+      "Управление компьютером",
+      "mouse keyboard click мышь клавиатура нажимать",
+    ],
     ["pet-model", "Model for the pet", "Модель питомца"],
     [
       "pet-screen",

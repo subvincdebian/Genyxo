@@ -155,6 +155,19 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.5.0",
+      items: [
+        t(
+          "Talk to the pet one on one: right-click it and choose Talk.",
+          "Говорите с питомцем один на один: нажмите на него правой кнопкой и выберите «Поговорить».",
+        ),
+        t(
+          "The pet can do things on the computer for you. Turn it on in the pet settings.",
+          "Питомец может делать дела на компьютере за вас. Включите это в настройках питомца.",
+        ),
+      ],
+    },
+    {
       version: "0.4.0",
       items: [
         t(
@@ -275,8 +288,14 @@ function Troubleshoot() {
         setFacts([
           [t("Version", "Версия"), version || "—"],
           isMac
-            ? ["WebKit", /WebKit\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"]
-            : ["WebView2", /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"],
+            ? [
+                "WebKit",
+                /WebKit\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—",
+              ]
+            : [
+                "WebView2",
+                /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—",
+              ],
           [t("Account", "Аккаунт"), account],
           [t("Models", "Модели"), models],
           [t("Chats", "Чаты"), chats],

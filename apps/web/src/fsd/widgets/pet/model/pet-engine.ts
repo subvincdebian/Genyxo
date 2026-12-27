@@ -20,6 +20,7 @@ export type PetEngineOptions = {
   onStateChange?: (state: PetState) => void;
 };
 
+const FLIGHT_PACE = 13;
 const SLEEP_AFTER_MS = 5 * 60 * 1000;
 const ONE_SHOT: PetState[] = ["wave", "jump", "failed", "happy"];
 
@@ -50,6 +51,7 @@ export function createPetEngine(options: PetEngineOptions) {
   let dragging = false;
   let pressed: { id: number; x: number; y: number; dx: number; dy: number; moved: boolean } | null = null;
   let thrown = false;
+  let flight: { x: number; y: number; vx: number; vy: number; land: () => void } | null = null;
   let destroyed = false;
 
   const bounds = () => ({
@@ -76,7 +78,7 @@ export function createPetEngine(options: PetEngineOptions) {
   layout();
 
   function current(): PetState {
-    if (dragging || thrown) return "run";
+    if (dragging || thrown || flight) return "run";
     if (shot) return shot;
     if (performance.now() < talkUntil) return "talk";
     return base;
@@ -134,6 +136,25 @@ export function createPetEngine(options: PetEngineOptions) {
         options.onMoved(limit.maxX ? x / limit.maxX : 0, limit.maxY ? y / limit.maxY : 0);
         play("jump");
       }
+    } else if (flight) {
+      const { land } = flight;
+      const seconds = delta / 1000;
+      const settle = Math.exp(-FLIGHT_PACE * seconds);
+      const glide = (from: number, to: number, speed: number) => {
+        const away = from - to;
+        const pull = (speed + FLIGHT_PACE * away) * seconds;
+        return [to + (away + pull) * settle, (speed - FLIGHT_PACE * pull) * settle] as const;
+      };
+      [x, flight.vx] = glide(x, flight.x, flight.vx);
+      [y, flight.vy] = glide(y, flight.y, flight.vy);
+      if (Math.abs(flight.vx) > 40) facing = flight.vx > 0 ? 1 : -1;
+      tilt += (Math.max(-14, Math.min(14, flight.vx * 0.02)) - tilt) * 0.2;
+      if (Math.hypot(x - flight.x, y - flight.y) < 1 && Math.hypot(flight.vx, flight.vy) < 20) {
+        x = targetX = flight.x;
+        y = targetY = flight.y;
+        flight = null;
+        land();
+      }
     } else if (tilt) tilt = Math.abs(tilt) < 0.1 ? 0 : tilt * 0.8;
 
     // Falling asleep after five quiet minutes; any attention wakes it.
@@ -184,8 +205,15 @@ export function createPetEngine(options: PetEngineOptions) {
     if (state === next) frame = 0;
   }
 
+  function ground() {
+    const landed = flight;
+    flight = null;
+    landed?.land();
+  }
+
   const down = (event: PointerEvent) => {
     if (event.button !== 0) return;
+    ground();
     touch();
     pressed = {
       id: event.pointerId,
@@ -279,9 +307,32 @@ export function createPetEngine(options: PetEngineOptions) {
       layout();
       resize();
     },
+    /** Fly to a point and resolve on landing; a new flight keeps the current speed. */
+    fly(toX: number, toY: number) {
+      const limit = bounds();
+      const goal = {
+        x: Math.max(0, Math.min(limit.maxX, toX)),
+        y: Math.max(0, Math.min(limit.maxY, toY)),
+      };
+      const vx = flight?.vx ?? 0;
+      const vy = flight?.vy ?? 0;
+      touch();
+      ground();
+      thrown = false;
+      if (dragging) return Promise.resolve();
+      if (options.reducedMotion()) {
+        x = targetX = goal.x;
+        y = targetY = goal.y;
+        return Promise.resolve();
+      }
+      return new Promise<void>((land) => {
+        flight = { ...goal, vx, vy, land };
+      });
+    },
     position: () => ({ x, y, width: width(), height: size }),
     destroy() {
       destroyed = true;
+      ground();
       cancelAnimationFrame(raf);
       sprite.removeEventListener("pointerdown", down);
       sprite.removeEventListener("pointermove", move);

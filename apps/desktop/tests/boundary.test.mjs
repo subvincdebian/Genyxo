@@ -101,6 +101,8 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     "allow-desktop-code-write",
     "allow-desktop-flash",
     "allow-desktop-font",
+    "allow-desktop-hands-allow",
+    "allow-desktop-hands-allowed",
     "allow-desktop-menu-bar",
     "allow-desktop-notify",
     "allow-desktop-open-link",

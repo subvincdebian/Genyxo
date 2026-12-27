@@ -36,6 +36,21 @@ pub(crate) struct Pet {
     zones: Arc<Mutex<Zones>>,
     watching: Arc<AtomicBool>,
     open: Arc<AtomicBool>,
+    through: Arc<AtomicBool>,
+}
+
+pub(crate) struct Through(Arc<AtomicBool>);
+impl Drop for Through {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+impl Pet {
+    pub(crate) fn see_through(&self, window: &WebviewWindow) -> Through {
+        self.through.store(true, Ordering::Release);
+        let _ = window.set_ignore_cursor_events(true);
+        Through(self.through.clone())
+    }
 }
 
 pub(crate) fn pet_page(window: &WebviewWindow) -> bool {
@@ -80,7 +95,11 @@ fn watch(app: &AppHandle, pet: &Pet) {
                 let _ = window.emit_to(EventTarget::webview_window(PET), AWAY, ());
             }
             was_down = down;
-            let pass = !(inside || holding);
+            let through = pet.through.load(Ordering::Acquire);
+            let pass = through || !(inside || holding);
+            if through {
+                passing = true;
+            }
             if pass != passing && window.set_ignore_cursor_events(pass).is_ok() {
                 passing = pass;
             }

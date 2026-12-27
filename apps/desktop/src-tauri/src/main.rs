@@ -55,6 +55,8 @@ mod os;
 #[path = "macos/mod.rs"]
 mod os;
 #[cfg(product)]
+mod pet_hands;
+#[cfg(product)]
 mod pet_window;
 #[cfg(test)]
 mod profile_store;
@@ -613,6 +615,22 @@ fn main() {
             pet_window::desktop_pet_typing,
             #[cfg(product)]
             pet_window::desktop_pet_home,
+            #[cfg(product)]
+            pet_hands::desktop_hands_allowed,
+            #[cfg(product)]
+            pet_hands::desktop_hands_allow,
+            #[cfg(product)]
+            pet_hands::desktop_hands_begin,
+            #[cfg(product)]
+            pet_hands::desktop_hands_hold,
+            #[cfg(product)]
+            pet_hands::desktop_hands_end,
+            #[cfg(product)]
+            pet_hands::desktop_hands_look,
+            #[cfg(product)]
+            pet_hands::desktop_hands_picture,
+            #[cfg(product)]
+            pet_hands::desktop_hands_act,
             #[cfg(product)]
             desktop_prefs::desktop_prefs,
             #[cfg(product)]

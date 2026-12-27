@@ -168,6 +168,9 @@ const fence =
 
 const suggestions = /\n*`{3,}genyxo-next[^\n]*(?:\n[\s\S]*?(?:\n`{3,}|$)|$)/g;
 
+const hands =
+  /\n* {0,3}(`{3,})genyxo-hand[^\n]*\n[\s\S]*?(?:\n {0,3}\1[ \t]*(?=\n|$)|$)/g;
+
 export function parseReply(
   reply: string,
 ): Readonly<{ prose: string; actions: readonly Action[] }> {
@@ -178,6 +181,7 @@ export function parseReply(
       actions.push(readAction(body));
       return "";
     })
+    .replace(hands, "\n\n")
     .replace(suggestions, "\n\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

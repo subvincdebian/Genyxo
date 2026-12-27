@@ -60,6 +60,16 @@ pub(crate) fn cover(window: &WebviewWindow, by_pointer: bool) {
         };
         unsafe { MonitorFromWindow(HWND(hwnd.0), MONITOR_DEFAULTTONEAREST) }
     };
+    fill(window, monitor);
+}
+
+pub(crate) fn cover_near(window: &WebviewWindow, other: HWND) {
+    fill(window, unsafe {
+        MonitorFromWindow(other, MONITOR_DEFAULTTONEAREST)
+    });
+}
+
+fn fill(window: &WebviewWindow, monitor: HMONITOR) {
     let Some((position, size)) = work_area(monitor) else {
         return;
     };

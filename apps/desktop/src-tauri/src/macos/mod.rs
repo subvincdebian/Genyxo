@@ -5,6 +5,8 @@ pub(crate) mod files;
 pub(crate) mod folders;
 pub(crate) mod frame;
 #[cfg(product)]
+pub(crate) mod hands;
+#[cfg(product)]
 pub(crate) mod keys;
 #[cfg(product)]
 pub(crate) mod pointer;

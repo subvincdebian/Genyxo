@@ -63,6 +63,7 @@ import { helperChats } from "./helper-chats.ts";
 import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
+import { readSeen, type HandAction } from "./pet/control.ts";
 import { isRow, rows, text, type Row } from "./values";
 
 async function command(
@@ -133,6 +134,19 @@ export type TurnRequest = Readonly<{
   files?: readonly TurnFile[];
 }>;
 export type TurnEvent = Readonly<{ clientRequestId: string; event: Row }>;
+
+function readPicture(value: unknown): ImageData {
+  if (!(value instanceof ArrayBuffer) || value.byteLength < 12)
+    throw new Failure("server");
+  const size = new DataView(value);
+  const width = size.getUint32(0, true);
+  const height = size.getUint32(4, true);
+  if (value.byteLength !== 8 + width * height * 4) throw new Failure("server");
+  return new ImageData(new Uint8ClampedArray(value, 8), width, height);
+}
+
+const hands = (name: string, input: Row = {}): Promise<unknown> =>
+  invoke(`desktop_hands_${name}`, input);
 
 export const api = {
   account: async (action: "status" | "begin" | "cancel" | "logout") => {
@@ -422,17 +436,8 @@ export const api = {
     })),
   screenSources: async () =>
     rows(await command("desktop_screen_sources"), readSource),
-  screenPicture: async (id: string, preview: boolean) => {
-    const value = await command("desktop_screen_picture", { id, preview });
-    if (!(value instanceof ArrayBuffer) || value.byteLength < 12)
-      throw new Failure("server");
-    const size = new DataView(value);
-    const width = size.getUint32(0, true);
-    const height = size.getUint32(4, true);
-    if (value.byteLength !== 8 + width * height * 4)
-      throw new Failure("server");
-    return new ImageData(new Uint8ClampedArray(value, 8), width, height);
-  },
+  screenPicture: async (id: string, preview: boolean) =>
+    readPicture(await command("desktop_screen_picture", { id, preview })),
   showPet: (shown: boolean) => command("desktop_pet_show", { shown }),
   petZones: (
     list: readonly (readonly [number, number, number, number])[],
@@ -440,6 +445,26 @@ export const api = {
   ) => command("desktop_pet_zones", { list, holding }),
   petTyping: (typing: boolean) => command("desktop_pet_typing", { typing }),
   petHome: () => command("desktop_pet_home"),
+  handsAllowed: async () => (await command("desktop_hands_allowed")) === true,
+  allowHands: async (on: boolean, russian: boolean) =>
+    (await hands("allow", { on, russian })) === true,
+  hands: {
+    begin: () => hands("begin"),
+    hold: (on: boolean) => hands("hold", { on }),
+    end: () => hands("end"),
+    look: async () => readSeen(await hands("look")),
+    picture: async () => readPicture(await hands("picture")),
+    act: async (action: HandAction, approved: boolean) => {
+      const result = await hands("act", { action, approved });
+      return isRow(result)
+        ? { state: text(result.state), note: text(result.note) }
+        : { state: "failed", note: "" };
+    },
+  },
+  onHandsTaken: async (handle: () => void) => {
+    if (!isTauri()) return () => {};
+    return listen("desktop:hands-taken", handle);
+  },
   onPetAway: async (handle: () => void) => {
     if (!isTauri()) return () => {};
     return listen("desktop:pet-away", handle);

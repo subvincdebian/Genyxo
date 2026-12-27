@@ -977,6 +977,39 @@ export function bridge(plugins) {
         qa.fonts = [...(qa.fonts ?? []), input.id];
         throw { code: "offline" };
       }
+      if (name.startsWith("desktop_hands_")) {
+        const kind = name.slice(14);
+        qa.hands = [...(qa.hands ?? []), [kind, input]];
+        if (kind === "allowed") return qa.handsOff !== true;
+        if (kind === "allow") return input.on;
+        if (kind === "picture") {
+          const picture = new Uint8Array(8 + 160 * 90 * 4).fill(200);
+          new DataView(picture.buffer).setUint32(0, 160, true);
+          new DataView(picture.buffer).setUint32(4, 90, true);
+          return picture.buffer;
+        }
+        if (kind === "look")
+          return {
+            app: "chrome.exe",
+            title: "Билеты",
+            width: innerWidth,
+            height: innerHeight,
+            offset: [0, 0],
+            left: 29,
+            windows: ["Отчёт.docx"],
+            items: Array.from({ length: 9 }, (_, index) => ({
+              kind: index ? "button" : "field",
+              name: index === 8 ? "Send" : index ? `Кнопка ${index}` : "Поиск",
+              value: "",
+              area: [160, 120 + index * 60, 180, 36],
+            })),
+          };
+        if (kind === "act")
+          return input.action.name === "Send" && !input.approved
+            ? { state: "ask", note: "Send" }
+            : { state: "done", note: "" };
+        return null;
+      }
       if (name.startsWith("desktop_pet_") || name === "desktop_notify") {
         qa.pet = [...(qa.pet ?? []), [name.slice(8), input]];
         return null;

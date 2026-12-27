@@ -1,7 +1,7 @@
 use objc2_core_graphics::{CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use tauri::{LogicalPosition, LogicalSize, Manager, Monitor, WebviewWindow};
 
-fn cursor() -> Option<(f64, f64)> {
+pub(crate) fn cursor() -> Option<(f64, f64)> {
     let point = CGEvent::location(Some(&*CGEvent::new(None)?));
     Some((point.x, point.y))
 }
@@ -50,10 +50,16 @@ pub(crate) fn cover(window: &WebviewWindow, by_pointer: bool) {
     } else {
         window.current_monitor().ok().flatten()
     };
-    let (Some(monitor), Ok(scale)) = (monitor, window.scale_factor()) else {
+    if let Some(monitor) = monitor {
+        cover_near(window, &monitor);
+    }
+}
+
+pub(crate) fn cover_near(window: &WebviewWindow, monitor: &Monitor) {
+    let Ok(scale) = window.scale_factor() else {
         return;
     };
-    let (position, size) = work_area(&monitor);
+    let (position, size) = work_area(monitor);
     let near = |a: f64, b: f64| (a - b).abs() < 1.0;
     if !window.outer_position().is_ok_and(|now| {
         let now = now.to_logical::<f64>(scale);

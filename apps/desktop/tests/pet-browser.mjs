@@ -149,6 +149,106 @@ async function move() {
   );
 }
 
-await Promise.all([talk(), move()]);
+const answer = (page, text) =>
+  page.evaluate((words) => {
+    window.qa.emit({ status: "conversation", conversationId: 78 });
+    window.qa.emit({ token: words });
+    window.qa.emit({ status: "done", conversationId: 78 });
+  }, text);
+const block = (action) =>
+  "\n\n```genyxo-hand\n" + JSON.stringify(action) + "\n```";
+const turns = (page, count) =>
+  page.waitForFunction((want) => window.qa.turns.length === want, count);
+
+async function control() {
+  const page = await enter("dark");
+  await pet(page).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Сделать за меня" }).click();
+  const field = page.getByRole("textbox", { name: "Сообщение" });
+  await page.locator('.gx-pet-composer .is-on[aria-pressed="true"]').waitFor();
+  await shot(page, "hands-composer");
+  await field.fill("Найди билеты и отправь");
+  await field.press("Enter");
+  await turns(page, 1);
+  const first = await page.evaluate(() => window.qa.turns[0]);
+  assert.equal(first.message, "Найди билеты и отправь");
+  assert.deepEqual(
+    first.files.map(({ name }) => name),
+    ["genyxo-code.txt", "genyxo-code-results.txt", "screen.jpg"],
+  );
+  await page.locator(".gx-hands-edge").waitFor();
+  await page.locator(".gx-pet-say", { hasText: "Думаю" }).waitFor();
+  await answer(
+    page,
+    "Ищу билеты." +
+      block({ tool: "click", item: 1, note: "Открываю поиск" }) +
+      block({ tool: "type", text: "Львов", note: "Пишу город" }),
+  );
+  await page.locator(".gx-hands-ring[data-press]").waitFor();
+  await page.getByText("Открываю поиск").waitFor();
+  await shot(page, "hands-click");
+  await turns(page, 2);
+  const second = await page.evaluate(() => window.qa.turns[1]);
+  assert.equal(second.message, "Continue.");
+  assert.deepEqual(
+    second.files.map(({ name }) => name),
+    ["genyxo-code-results.txt"],
+  );
+  const acted = (all) => all.filter(([kind]) => kind === "act");
+  const done = acted(await page.evaluate(() => window.qa.hands));
+  assert.deepEqual(
+    done.map(([, input]) => input.action.tool),
+    ["click", "type"],
+  );
+  assert.equal(done[0][1].action.x, 250);
+  await answer(
+    page,
+    "Отправляю." +
+      block({ tool: "click", item: 9, note: "Отправить заявку", risk: true }),
+  );
+  await page.getByRole("alertdialog").waitFor();
+  await shot(page, "hands-ask");
+  assert.equal(acted(await page.evaluate(() => window.qa.hands)).length, 2);
+  await button(page, "Разрешить").click();
+  await turns(page, 3);
+  const last = acted(await page.evaluate(() => window.qa.hands)).at(-1);
+  assert.equal(last[1].approved, true);
+  await page.evaluate(() => window.qa.tell("desktop:hands-taken", null));
+  await page.getByText("Компьютер снова у вас").waitFor();
+  await page.locator(".gx-hands-edge").waitFor({ state: "detached" });
+  await shot(page, "hands-paused");
+  await page.evaluate(() =>
+    window.qa.emit({ status: "stopped", conversationId: 78 }),
+  );
+  await button(page, "Продолжить").click();
+  await turns(page, 4);
+  await answer(page, "Готово, заявка отправлена.");
+  await page.getByText("Готово, заявка отправлена.").first().waitFor();
+  await shot(page, "hands-done");
+  assert.equal(await page.locator(".gx-hands").count(), 0);
+}
+
+async function voice() {
+  const page = await enter("light");
+  await pet(page).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Поговорить" }).click();
+  const card = page.getByRole("dialog", { name: "Голосовой чат" });
+  await card.waitFor();
+  await page.locator(".gx-pet-waves i").first().waitFor({ state: "attached" });
+  await page.waitForTimeout(500);
+  await shot(page, "voice");
+  await card.getByRole("button", { name: "Выключить микрофон" }).click();
+  await card.getByText("Микрофон выключен").waitFor();
+  await card.getByRole("button", { name: "Делать на компьютере" }).click();
+  await card.locator('.is-on[aria-pressed="true"]').waitFor();
+  await card.getByRole("button", { name: "Завершить" }).click();
+  await card.waitFor({ state: "detached" });
+}
+
+const only = process.argv[3];
+const scenes = { talk, move, control, voice };
+await Promise.all(
+  only ? [scenes[only]()] : Object.values(scenes).map((scene) => scene()),
+);
 assert.deepEqual(problems, []);
 await finish();

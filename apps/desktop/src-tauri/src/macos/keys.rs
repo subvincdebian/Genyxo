@@ -222,7 +222,7 @@ pub(crate) fn modifiers_down() -> bool {
     )
 }
 
-fn may_type() -> bool {
+pub(crate) fn may_type() -> bool {
     unsafe {
         let mut keys = [std::ptr::from_ref(kAXTrustedCheckOptionPrompt).cast()];
         let mut values = [kCFBooleanTrue

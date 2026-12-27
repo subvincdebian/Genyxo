@@ -86,8 +86,40 @@ test("the pet window has a short fixed list without folders, terminal or account
     '"models-list"',
     '"notifications-list"',
     '"scheduled-list"',
+    '"voice-speak"',
     '"voice-transcribe"',
   ]);
+});
+test("computer control is allowed in a main window and used only by the pet", () => {
+  const permissions = (name) =>
+    JSON.parse(
+      source(`src-tauri/product-capabilities/${name}.json`),
+    ).permissions.filter((item) => item.includes("-hands-"));
+  assert.deepEqual(permissions("windows-pet").sort(), [
+    "allow-desktop-hands-act",
+    "allow-desktop-hands-allowed",
+    "allow-desktop-hands-begin",
+    "allow-desktop-hands-end",
+    "allow-desktop-hands-hold",
+    "allow-desktop-hands-look",
+    "allow-desktop-hands-picture",
+  ]);
+  for (const name of ["windows-native-account", "windows-second-window"])
+    assert.deepEqual(permissions(name).sort(), [
+      "allow-desktop-hands-allow",
+      "allow-desktop-hands-allowed",
+    ]);
+  assert.deepEqual(permissions("windows-quick"), []);
+  const rust = source("src-tauri/src/pet_hands.rs");
+  const body = (name) =>
+    new RegExp(`fn desktop_hands_${name}\\([\\s\\S]*?\\n}\\n`).exec(rust)[0];
+  assert.match(body("allow"), /packaged_workspace_window\(&window\)/);
+  assert.match(body("allow"), /consent\(&window, text, true\)/);
+  assert.match(body("begin"), /pet_page\(&window\)[\s\S]*allowed\(&app\)/);
+  for (const name of ["look", "picture", "act"])
+    assert.match(body(name), /task_window\(&window\)\?/);
+  const agent = source("src/workspace/code-agent.ts");
+  assert.doesNotMatch(agent, /desktop_hands|pet-task/);
 });
 test("the quick window only hands over a question and types dictated words", () => {
   const quick = JSON.parse(

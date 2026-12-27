@@ -24,7 +24,7 @@ import { CrashGuard } from "../Crash";
 import { leaveHandoff, type Handoff } from "../handoff";
 import { petArt } from "../pet-art";
 import { petChannel, type PetNews } from "../pet-news";
-import { usePetSettings } from "../pet-settings";
+import { petModel, usePetSettings } from "../pet-settings";
 import { PreferencesProvider, usePreferences } from "../preferences-context";
 import { TooltipLayer } from "../Tooltip";
 import { calm } from "../theme";
@@ -35,7 +35,16 @@ import {
   MenuItems,
   useFeedback,
 } from "../ui";
+import { useMicrophoneProblem } from "../microphone-problem";
+import { isMac } from "../platform";
+import { pictureFile } from "../ScreenPicker";
+import { visibleProse } from "../code-agent";
+import { VoiceCall } from "../voice-call";
+import type { TurnFile } from "../api";
+import { PetCall } from "./PetCall";
 import { PetChat } from "./PetChat";
+import { HandsCard, HandsStage, usePaw } from "./PetHands";
+import { PetTask } from "./pet-task";
 import {
   dueReminder,
   fromNotice,
@@ -51,6 +60,9 @@ const SNOOZE = 10 * 60_000;
 const LOOK = 50;
 const PANEL = { width: 368, height: 480 };
 const GAP = 10;
+const LANDING = 1_200;
+const enough =
+  /^(стоп|хватит|остановись|досить|зупинись|stop|halt|para|arrête)[\s.!]*$/i;
 
 type Side = Readonly<{ above: boolean; left: boolean; room: number }>;
 
@@ -150,7 +162,8 @@ function useReminders(engine: RefObject<PetEngine | null>) {
 
 function Companion() {
   const { t, explain } = usePreferences();
-  const { report } = useFeedback();
+  const { notify, report } = useFeedback();
+  const microphoneProblem = useMicrophoneProblem();
   const pet = usePetSettings();
   const info = PETS.find((item) => item.id === pet.id) ?? PETS[0];
   const root = useRef<HTMLDivElement>(null);
@@ -164,6 +177,46 @@ function Companion() {
   });
   const [chatKey, setChatKey] = useState(() => store.create());
   const [shooting, setShooting] = useState(false);
+  const [call, setCall] = useState<VoiceCall | null>(null);
+  const [callProblem, setCallProblem] = useState<string | null>(null);
+  const [hands, setHands] = useState(false);
+  const [result, setResult] = useState("");
+  const [offset, setOffset] = useState<readonly [number, number]>([0, 0]);
+  const aim = useRef<(goal: Readonly<{ x: number; y: number }>) => void>(
+    () => {},
+  );
+  const [task] = useState(
+    () =>
+      new PetTask({
+        chats: store,
+        system: isMac ? "Mac" : "Windows",
+        hands: {
+          ...api.hands,
+          picture: async () =>
+            pictureFile(await api.hands.picture(), "screen.jpg"),
+        },
+        travel: async (target, seen) => {
+          setOffset(seen.offset);
+          const now = engine.current;
+          if (!now || !target) return;
+          const { width, height } = now.position();
+          const x = target.x - seen.offset[0] + target.width / 2;
+          const y = target.y - seen.offset[1] + target.height / 2;
+          const reach = Math.min(target.width / 2, 90) + 6;
+          const right = x + reach + width < innerWidth;
+          const goal = {
+            x: right ? x + reach : x - reach - width,
+            y: y - height * 0.4,
+          };
+          aim.current(goal);
+          await Promise.race([
+            now.fly(goal.x, goal.y),
+            new Promise((resolve) => setTimeout(resolve, LANDING)),
+          ]);
+        },
+      }),
+  );
+  const hand = useSyncExternalStore(task.subscribe, task.snapshot);
   const chat = useSyncExternalStore(store.subscribe, () => store.get(chatKey));
   const reminders = useReminders(engine);
   const spot = useRef(`${pet.x}:${pet.y}`);
@@ -171,9 +224,10 @@ function Companion() {
   const outside = `${pet.x}:${pet.y}`;
   useZones(root);
 
-  const settle = useCallback(() => {
-    const box = engine.current?.position();
-    if (!box) return;
+  const settle = useCallback((goal?: Readonly<{ x: number; y: number }>) => {
+    const now = engine.current?.position();
+    if (!now) return;
+    const box = { ...now, ...goal };
     const above = box.y - GAP;
     const below = innerHeight - box.y - box.height - GAP;
     const up = above >= PANEL.height || above >= below;
@@ -183,10 +237,15 @@ function Companion() {
       room: Math.max(220, Math.min(PANEL.height, (up ? above : below) - 8)),
     });
   }, []);
+  useEffect(() => {
+    aim.current = settle;
+  }, [settle]);
   const toggle = useRef(() => {});
   useEffect(() => {
     toggle.current = () => {
       settle();
+      if (task.running()) return;
+      setResult("");
       setPanel((now) => (now ? null : "chat"));
     };
   });
@@ -217,9 +276,10 @@ function Companion() {
     });
     engine.current = created;
     if (!seat) created.play("wave");
-    window.addEventListener("resize", settle);
+    const resized = () => settle();
+    window.addEventListener("resize", resized);
     return () => {
-      window.removeEventListener("resize", settle);
+      window.removeEventListener("resize", resized);
       engine.current = null;
       created.destroy();
     };
@@ -237,9 +297,17 @@ function Companion() {
   const [work, setWork] = useState<ReadonlySet<string>>(new Set());
   const busy = Boolean(chat?.active) || work.size > 0;
   const open = panel === "chat";
+  const listening = open || call !== null;
   useEffect(() => {
-    engine.current?.setBase(busy ? "think" : open ? "listen" : "idle");
-  }, [busy, open, seat]);
+    engine.current?.setBase(busy ? "think" : listening ? "listen" : "idle");
+  }, [busy, listening, seat]);
+  useEffect(() => {
+    if (!call) return;
+    const timer = setInterval(() => {
+      if (call.snapshot().phase === "speaking") engine.current?.talk(260);
+    }, 180);
+    return () => clearInterval(timer);
+  }, [call]);
 
   const { add } = reminders;
   const words = useRef({ ready: "", failed: "" });
@@ -311,6 +379,140 @@ function Companion() {
     };
   }, [panel]);
 
+  const handling = hand.phase !== "off" && hand.phase !== "paused";
+  const place = useRef(pet);
+  useEffect(() => {
+    place.current = pet;
+  });
+  usePaw(sprite, hand.press, calm);
+  useEffect(() => {
+    if (!handling) return;
+    return () => {
+      const now = engine.current;
+      if (!now) return;
+      const { width, height } = now.position();
+      const goal = {
+        x: place.current.x * Math.max(0, innerWidth - width),
+        y: place.current.y * Math.max(0, innerHeight - height),
+      };
+      settle(goal);
+      void now.fly(goal.x, goal.y);
+    };
+  }, [handling, settle]);
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    let current = true;
+    void api
+      .onHandsTaken(() => task.taken())
+      .then((stop) => {
+        if (current) dispose = stop;
+        else stop();
+      });
+    return () => {
+      current = false;
+      dispose?.();
+      task.stop();
+    };
+  }, [task]);
+  useEffect(() => () => call?.end(), [call]);
+  useEffect(() => {
+    if (hand.phase === "asking") call?.refresh();
+  }, [call, hand.phase]);
+  useEffect(() => {
+    if (!callProblem) return;
+    const timer = setTimeout(() => setCallProblem(null), 7_000);
+    return () => clearTimeout(timer);
+  }, [callProblem]);
+
+  const spoken = useRef(false);
+  useEffect(() => {
+    spoken.current = call !== null;
+    task.onDone = () => {
+      const last = store.get(chatKey)?.messages.at(-1);
+      if (!spoken.current) setResult(visibleProse(last?.text ?? ""));
+    };
+  }, [call, chatKey, task]);
+  const startTask = (message: string, files: readonly TurnFile[]) => {
+    setResult("");
+    setPanel(null);
+    void task.start({
+      key: chatKey,
+      message,
+      model: petModel(),
+      files,
+      spoken: spoken.current,
+    });
+  };
+  const speech = useRef<(words: string) => boolean>(() => false);
+  useEffect(() => {
+    speech.current = (words) => {
+      if (task.running() && enough.test(words)) {
+        task.stop();
+        return true;
+      }
+      if (hands) {
+        startTask(words, []);
+        return true;
+      }
+      return store.send(chatKey, { message: words, model: petModel() });
+    };
+  });
+  const startCall = () => {
+    setPanel(null);
+    setResult("");
+    settle();
+    const next = new VoiceCall({
+      chats: store,
+      key: chatKey,
+      say: (words) => speech.current(words),
+      waiting: () => task.snapshot().phase === "asking",
+      ask: t(
+        "May I do this? Press the button.",
+        "Можно это сделать? Нажмите кнопку.",
+      ),
+      fail: ({ kind, error }) => {
+        if (kind === "microphone")
+          notify(microphoneProblem(error), { tone: "error" });
+        else
+          setCallProblem(
+            kind === "voice"
+              ? t(
+                  "The voice is unavailable, replies stay as text.",
+                  "Озвучка недоступна, ответы останутся текстом.",
+                )
+              : explain(error),
+          );
+      },
+    });
+    next.subscribe(() => {
+      if (next.over) setCall((now) => (now === next ? null : now));
+    });
+    setCallProblem(null);
+    setCall(next);
+    void next.start();
+  };
+  const endCall = () => {
+    if (task.snapshot().phase !== "off") task.stop();
+    call?.end();
+  };
+  const toggleHands = async () => {
+    if (hands) {
+      setHands(false);
+      if (task.snapshot().phase !== "off") task.stop();
+      return;
+    }
+    if (await api.handsAllowed().catch(() => false)) setHands(true);
+    else {
+      notify(
+        t(
+          "First allow computer control in the pet settings.",
+          "Сначала разрешите управление компьютером в настройках питомца.",
+        ),
+      );
+      void home({ settings: "pets" });
+    }
+  };
+
   const typing = panel !== null || shooting;
   useEffect(() => {
     void api.petTyping(typing).catch(() => {});
@@ -344,191 +546,261 @@ function Companion() {
       report(error);
     }
   };
-  const fresh = () => setChatKey(store.create());
+  const fresh = () => {
+    task.stop();
+    call?.end();
+    setResult("");
+    setChatKey(store.create());
+  };
   const { due } = reminders;
   const flags = {
     "data-above": side.above || undefined,
     "data-left": side.left || undefined,
   };
   return (
-    <div
-      ref={root}
-      className="gx-pet"
-      style={
-        { "--by": info.accent, "--room": `${side.room}px` } as CSSProperties
-      }
-    >
-      <div
-        ref={sprite}
-        className="gx-pet-body"
-        data-zone="pet"
-        role="button"
-        tabIndex={0}
-        aria-label={t(`${info.name}: talk`, `${info.name}: поговорить`)}
-        aria-expanded={open}
-        style={{ backgroundImage: `url(${petArt[info.id]})` }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            toggle.current();
-          }
-        }}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          settle();
-          setPanel("menu");
-        }}
+    <>
+      <HandsStage
+        state={hand}
+        offset={offset}
+        name={info.name}
+        accent={info.accent}
+        onStop={() => task.stop("taken")}
       />
-      {due && !panel && (
+      <div
+        ref={root}
+        className="gx-pet"
+        style={
+          { "--by": info.accent, "--room": `${side.room}px` } as CSSProperties
+        }
+      >
+        <div
+          ref={sprite}
+          className="gx-pet-body"
+          data-zone="pet"
+          role="button"
+          tabIndex={0}
+          aria-label={t(`${info.name}: talk`, `${info.name}: поговорить`)}
+          aria-expanded={open}
+          style={{ backgroundImage: `url(${petArt[info.id]})` }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              toggle.current();
+            }
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            settle();
+            setPanel("menu");
+          }}
+        />
+        {!panel && !(call && hand.phase === "off") && (
+          <HandsCard
+            state={hand}
+            result={result}
+            flags={flags}
+            onReply={(yes) => task.reply(yes)}
+            onResume={() =>
+              void task.resume(t("Go on, please.", "Продолжай, пожалуйста."))
+            }
+            onSettings={() => {
+              task.stop();
+              void home({ settings: "pets" });
+            }}
+            onChat={() => {
+              setResult("");
+              setPanel("chat");
+            }}
+            onClose={() => {
+              task.stop();
+              setResult("");
+            }}
+          />
+        )}
+        {call && !panel && hand.phase === "off" && (
+          <PetCall
+            call={call}
+            problem={callProblem}
+            hands={hands}
+            flags={flags}
+            onHands={() => void toggleHands()}
+            onEnd={endCall}
+          />
+        )}
+        {due && !panel && !call && !result && hand.phase === "off" && (
+          <section
+            key={due.key}
+            className="gx-pet-card is-nudge"
+            data-zone=""
+            role="status"
+            {...flags}
+          >
+            <header>
+              <strong title={due.title}>{due.title}</strong>
+              <IconButton
+                icon="close"
+                label={t("Dismiss", "Убрать")}
+                onClick={() => reminders.dismiss(due.key)}
+              />
+            </header>
+            {due.text && <p>{due.text}</p>}
+            <footer>
+              <Button onClick={() => reminders.snooze(due.key)}>
+                {t("In 10 minutes", "Через 10 минут")}
+              </Button>
+              <Button
+                tone="primary"
+                onClick={() => {
+                  reminders.dismiss(due.key);
+                  void home(
+                    due.conversation
+                      ? {
+                          conversation: {
+                            id: due.conversation,
+                            title: due.text,
+                            projectId: null,
+                          },
+                        }
+                      : due.scheduled
+                        ? { view: { page: "scheduled" } }
+                        : null,
+                  );
+                }}
+              >
+                {t("Open", "Открыть")}
+              </Button>
+            </footer>
+          </section>
+        )}
+        {panel === "menu" && (
+          <section
+            className="gx-pet-card is-menu"
+            data-zone=""
+            role="menu"
+            aria-label={info.name}
+            {...flags}
+          >
+            <MenuItems
+              close={() => setPanel((now) => (now === "menu" ? null : now))}
+              items={[
+                call
+                  ? {
+                      icon: "close",
+                      label: t("End the conversation", "Закончить разговор"),
+                      onSelect: endCall,
+                    }
+                  : {
+                      icon: "voice",
+                      label: t("Talk", "Поговорить"),
+                      onSelect: startCall,
+                    },
+                {
+                  icon: "chat",
+                  label: t("Write", "Написать"),
+                  onSelect: () => setPanel("chat"),
+                },
+                {
+                  icon: "cursor",
+                  label: t("Do it for me", "Сделать за меня"),
+                  onSelect: () => {
+                    if (!hands) void toggleHands();
+                    setPanel("chat");
+                  },
+                },
+                {
+                  icon: "computer",
+                  label: t("Show the screen", "Показать экран"),
+                  onSelect: () => {
+                    setPanel("chat");
+                    setShooting(true);
+                  },
+                },
+                {
+                  icon: "plus",
+                  label: t("New conversation", "Новый разговор"),
+                  onSelect: () => {
+                    fresh();
+                    setPanel("chat");
+                  },
+                },
+                "-",
+                {
+                  icon: "settings",
+                  label: t("Pet settings", "Настройки питомца"),
+                  onSelect: () => void home({ settings: "pets" }),
+                },
+                {
+                  icon: "close",
+                  label: t("Hide the pet", "Убрать питомца"),
+                  onSelect: () => {
+                    updatePetSettings({ enabled: false });
+                    void api.showPet(false).catch(() => {});
+                  },
+                },
+              ]}
+            />
+          </section>
+        )}
         <section
-          key={due.key}
-          className="gx-pet-card is-nudge"
-          data-zone=""
-          role="status"
+          className="gx-pet-card is-chat"
+          data-zone={open ? "" : undefined}
+          data-open={open || undefined}
+          inert={!open}
+          role="dialog"
+          aria-label={t(`Chat with ${info.name}`, `Чат с ${info.name}`)}
           {...flags}
         >
           <header>
-            <strong title={due.title}>{due.title}</strong>
+            <strong>{info.name}</strong>
             <IconButton
-              icon="close"
-              label={t("Dismiss", "Убрать")}
-              onClick={() => reminders.dismiss(due.key)}
+              icon="plus"
+              label={t("New conversation", "Новый разговор")}
+              disabled={!chat?.messages.length}
+              onClick={fresh}
             />
-          </header>
-          {due.text && <p>{due.text}</p>}
-          <footer>
-            <Button onClick={() => reminders.snooze(due.key)}>
-              {t("In 10 minutes", "Через 10 минут")}
-            </Button>
-            <Button
-              tone="primary"
-              onClick={() => {
-                reminders.dismiss(due.key);
+            <IconButton
+              icon="expand"
+              label={t("Open in Genyxo", "Открыть в Genyxo")}
+              disabled={!chat?.conversationId}
+              onClick={() =>
                 void home(
-                  due.conversation
+                  chat?.conversationId
                     ? {
                         conversation: {
-                          id: due.conversation,
-                          title: due.text,
-                          projectId: null,
+                          id: chat.conversationId,
+                          title: chat.title,
+                          projectId: chat.projectId,
                         },
                       }
-                    : due.scheduled
-                      ? { view: { page: "scheduled" } }
-                      : null,
-                );
-              }}
-            >
-              {t("Open", "Открыть")}
-            </Button>
-          </footer>
+                    : null,
+                )
+              }
+            />
+            <IconButton
+              icon="close"
+              label={t("Close", "Закрыть")}
+              onClick={() => setPanel(null)}
+            />
+          </header>
+          {chat && (
+            <PetChat
+              key={chatKey}
+              store={store}
+              chat={chat}
+              open={open}
+              name={info.name}
+              shooting={shooting}
+              onShooting={setShooting}
+              explain={explain}
+              hands={hands}
+              onHands={() => void toggleHands()}
+              onTask={startTask}
+              onTalk={startCall}
+            />
+          )}
         </section>
-      )}
-      {panel === "menu" && (
-        <section
-          className="gx-pet-card is-menu"
-          data-zone=""
-          role="menu"
-          aria-label={info.name}
-          {...flags}
-        >
-          <MenuItems
-            close={() => setPanel((now) => (now === "menu" ? null : now))}
-            items={[
-              {
-                icon: "chat",
-                label: t("Talk", "Поговорить"),
-                onSelect: () => setPanel("chat"),
-              },
-              {
-                icon: "computer",
-                label: t("Show the screen", "Показать экран"),
-                onSelect: () => {
-                  setPanel("chat");
-                  setShooting(true);
-                },
-              },
-              {
-                icon: "plus",
-                label: t("New conversation", "Новый разговор"),
-                onSelect: () => {
-                  fresh();
-                  setPanel("chat");
-                },
-              },
-              "-",
-              {
-                icon: "settings",
-                label: t("Pet settings", "Настройки питомца"),
-                onSelect: () => void home({ settings: "pets" }),
-              },
-              {
-                icon: "close",
-                label: t("Hide the pet", "Убрать питомца"),
-                onSelect: () => {
-                  updatePetSettings({ enabled: false });
-                  void api.showPet(false).catch(() => {});
-                },
-              },
-            ]}
-          />
-        </section>
-      )}
-      <section
-        className="gx-pet-card is-chat"
-        data-zone={open ? "" : undefined}
-        data-open={open || undefined}
-        inert={!open}
-        role="dialog"
-        aria-label={t(`Chat with ${info.name}`, `Чат с ${info.name}`)}
-        {...flags}
-      >
-        <header>
-          <strong>{info.name}</strong>
-          <IconButton
-            icon="plus"
-            label={t("New conversation", "Новый разговор")}
-            disabled={!chat?.messages.length}
-            onClick={fresh}
-          />
-          <IconButton
-            icon="expand"
-            label={t("Open in Genyxo", "Открыть в Genyxo")}
-            disabled={!chat?.conversationId}
-            onClick={() =>
-              void home(
-                chat?.conversationId
-                  ? {
-                      conversation: {
-                        id: chat.conversationId,
-                        title: chat.title,
-                        projectId: chat.projectId,
-                      },
-                    }
-                  : null,
-              )
-            }
-          />
-          <IconButton
-            icon="close"
-            label={t("Close", "Закрыть")}
-            onClick={() => setPanel(null)}
-          />
-        </header>
-        {chat && (
-          <PetChat
-            key={chatKey}
-            store={store}
-            chat={chat}
-            open={open}
-            name={info.name}
-            shooting={shooting}
-            onShooting={setShooting}
-            explain={explain}
-          />
-        )}
-      </section>
-    </div>
+      </div>
+    </>
   );
 }
 
