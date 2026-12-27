@@ -63,6 +63,7 @@ export type HandResult = Readonly<{ state: string; note: string }>;
 
 export const MAX_HANDS = 4;
 export const MAX_PLAN = 8;
+export const MAX_TAUGHT = 30;
 const RARE = 8;
 
 const number = (value: unknown) =>
@@ -146,11 +147,14 @@ export const needsPicture = (
     seen.app !== before.app ||
     seen.title !== before.title);
 
-export const planSteps = (lines: readonly string[]): readonly string[] =>
+export const planSteps = (
+  lines: readonly string[],
+  limit = MAX_PLAN,
+): readonly string[] =>
   lines
     .map((line) => line.replace(/\s+/g, " ").trim().slice(0, 200))
     .filter(Boolean)
-    .slice(0, MAX_PLAN);
+    .slice(0, limit);
 
 const fence = /^ {0,3}(`{3,})genyxo-hand[^\n]*\n([\s\S]*?)\n {0,3}\1[ \t]*$/gm;
 

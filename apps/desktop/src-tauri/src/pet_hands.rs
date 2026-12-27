@@ -297,7 +297,7 @@ fn weighty(name: &str) -> bool {
         .any(|word| WEIGHTY.contains(&word.as_str()))
 }
 
-fn private(name: &str) -> bool {
+pub(crate) fn private(name: &str) -> bool {
     let low = name.to_lowercase();
     [
         "password",
@@ -333,7 +333,7 @@ fn private(name: &str) -> bool {
         })
 }
 
-fn card_like(text: &str) -> bool {
+pub(crate) fn card_like(text: &str) -> bool {
     let mut run: Vec<u32> = Vec::new();
     let mut found = false;
     let mut check = |run: &mut Vec<u32>| {
@@ -618,7 +618,7 @@ fn pressing(keys: &Combo, around: &Around<'_>) -> Option<Done> {
     }
 }
 
-fn closed_place(place: &Place) -> bool {
+pub(crate) fn closed_place(place: &Place) -> bool {
     place.own || place.elevated || closed_app(&place.program)
 }
 
@@ -861,6 +861,20 @@ fn load_places(app: &AppHandle) -> Reply<Option<Vec<String>>> {
     ))
 }
 
+pub(crate) fn prepare(app: AppHandle) -> Reply<()> {
+    if !allowed(&app) {
+        return Err("off");
+    }
+    if !hands::ready(true) {
+        return Err("access");
+    }
+    let only = load_places(&app)?;
+    let _ = APP.set(app);
+    finish();
+    *ONLY.lock().map_err(|_| REFUSED)? = only;
+    Ok(())
+}
+
 fn finish() {
     if RUNNING.swap(false, Ordering::AcqRel) {
         hands::unwatch();
@@ -929,16 +943,7 @@ pub(crate) async fn desktop_hands_begin(
     if !pet_page(&window) {
         return Err(REFUSED);
     }
-    if !allowed(&app) {
-        return Err("off");
-    }
-    if !hands::ready(true) {
-        return Err("access");
-    }
-    let only = load_places(&app)?;
-    let _ = APP.set(app);
-    finish();
-    *ONLY.lock().map_err(|_| REFUSED)? = only;
+    prepare(app)?;
     *FRAME.lock().map_err(|_| REFUSED)? = None;
     rest();
     LEFT.store(STEPS, Ordering::Release);
@@ -1494,8 +1499,18 @@ mod tests {
         hands::watch().unwrap();
         rest();
         assert_eq!(click("Send", false).state, "ask");
-        assert_eq!(click("Send", true).state, "done");
-        said("sent 1");
+        let notes = crate::pet_record::recorded(|| {
+            std::thread::sleep(Duration::from_millis(400));
+            assert_eq!(click("City", false).state, "done");
+            std::thread::sleep(Duration::from_millis(500));
+            assert_eq!(write(" Одеса").state, "done");
+            std::thread::sleep(Duration::from_millis(500));
+            assert_eq!(click("Send", true).state, "done");
+            said("sent 1");
+        });
+        let told = serde_json::to_string(&notes).unwrap();
+        assert!(told.contains("Одеса"), "{told}");
+        assert!(told.contains(r#""kind":"button","name":"Send""#), "{told}");
         assert_eq!(find("Secret word").0, "password");
         assert_eq!(click("Secret word", false).state, "done");
         std::thread::sleep(Duration::from_millis(200));

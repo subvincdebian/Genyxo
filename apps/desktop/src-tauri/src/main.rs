@@ -56,6 +56,7 @@ mod os;
 mod os;
 #[cfg(product)]
 mod pet_hands;
+mod pet_record;
 #[cfg(product)]
 mod pet_window;
 #[cfg(test)]
@@ -635,6 +636,9 @@ fn main() {
             pet_hands::desktop_hands_clicked,
             #[cfg(product)]
             pet_hands::desktop_hands_calm,
+            pet_record::desktop_record_begin,
+            pet_record::desktop_record_notes,
+            pet_record::desktop_record_end,
             #[cfg(product)]
             pet_hands::desktop_hands_places,
             #[cfg(product)]

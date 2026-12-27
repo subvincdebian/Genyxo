@@ -1,3 +1,4 @@
+import { readNotes, readRecorded } from "./pet/recording";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { readSelection } from "./quick/selection";
 import { listen } from "@tauri-apps/api/event";
@@ -480,6 +481,11 @@ export const api = {
     },
     clicked: async (area: readonly [number, number, number, number]) =>
       (await hands("clicked", { area })) === true,
+  },
+  record: {
+    begin: () => invoke("desktop_record_begin"),
+    notes: async () => readRecorded(await invoke("desktop_record_notes")),
+    end: async () => readNotes(await invoke("desktop_record_end")),
   },
   handsPlaces: async () => {
     const row = await hands("places");

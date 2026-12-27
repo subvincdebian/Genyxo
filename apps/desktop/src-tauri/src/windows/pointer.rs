@@ -18,6 +18,14 @@ pub(crate) fn pressed() -> bool {
         .any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0)
 }
 
+pub(crate) fn right() -> bool {
+    (unsafe { GetAsyncKeyState(i32::from(VK_RBUTTON.0)) }) < 0
+}
+
+pub(crate) fn here() -> Option<(f64, f64)> {
+    cursor().map(|at| (f64::from(at.x), f64::from(at.y)))
+}
+
 fn cursor() -> Option<POINT> {
     let mut cursor = POINT::default();
     unsafe { GetCursorPos(&mut cursor) }.ok()?;

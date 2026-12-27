@@ -182,6 +182,10 @@ function ReleaseNotes() {
           "Выделите текст в любой программе и нажмите свои клавиши, чтобы переписать, перевести или объяснить его. Включите это в настройках.",
         ),
         t(
+          "Teach the pet by showing: do the task once, check the steps and let it repeat them.",
+          "Научите питомца показом: сделайте задачу один раз, проверьте шаги, и он их повторит.",
+        ),
+        t(
           "Start a message on one device and finish it on another: drafts and the open chat move with you.",
           "Начните сообщение на одном устройстве и закончите на другом: черновики и открытый чат переходят за вами.",
         ),

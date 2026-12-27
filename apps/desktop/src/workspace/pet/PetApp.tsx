@@ -50,6 +50,13 @@ import { HandsCard, HandsStage, usePaw } from "./PetHands";
 import type { PetMode } from "./PetModeSelect";
 import { DueTaskCard } from "./DueTaskCard";
 import { PlanCard } from "./PlanCard";
+import {
+  LessonCard,
+  lessonOf,
+  RecordBar,
+  RecordIntro,
+  type Lesson,
+} from "./RecordCard";
 import { PetTask, type DoneStep } from "./pet-task";
 import {
   changeSavedTasks,
@@ -498,6 +505,7 @@ function Companion() {
         known?.alone && !known.saved.plan.length
           ? [known.saved.message]
           : known?.saved.plan,
+      taught: known?.saved.taught,
     });
   };
   const speech = useRef<(words: string) => boolean>(() => false);
@@ -574,6 +582,64 @@ function Companion() {
     setMode(item.mode);
     startTask(item.message, [], { key, saved: item, alone });
   };
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const teach = async () => {
+    if (!(await mayControl())) return;
+    if (task.snapshot().phase !== "off") task.stop();
+    call?.end();
+    setResult(null);
+    setPanel(null);
+    settle();
+    setLesson("intro");
+  };
+  const record = async () => {
+    try {
+      await api.record.begin();
+      setLesson("on");
+    } catch (error) {
+      setLesson(null);
+      if (error === "access")
+        notify(
+          t(
+            "Allow Genyxo in System Settings → Privacy & Security → Accessibility.",
+            "Разрешите Genyxo в «Настройки → Конфиденциальность и безопасность → Универсальный доступ».",
+          ),
+          { tone: "error" },
+        );
+      else report(error);
+    }
+  };
+  const say = useRef(t);
+  useEffect(() => {
+    say.current = t;
+  }, [t]);
+  const finishLesson = useCallback(async () => {
+    const notes = await api.record.end().catch(() => []);
+    setLesson(lessonOf(notes, say.current));
+  }, []);
+  const loseLesson = useCallback(() => setLesson(null), []);
+  const saveLesson = (name: string, plan: readonly string[], run: boolean) => {
+    const item: SavedTask = {
+      id: crypto.randomUUID(),
+      name,
+      message: name,
+      mode: "do",
+      plan,
+      taught: true,
+      when: null,
+      next: null,
+    };
+    changeSavedTasks((list) => withSavedTask(list, item));
+    setLesson(null);
+    if (run) void runSaved(item);
+    else
+      notify(
+        t(
+          "Saved. Start it from my menu.",
+          "Сохранено. Запускайте из моего меню.",
+        ),
+      );
+  };
   const keep = result?.task ?? null;
   const kept = keep !== null && saved.some((item) => sameTask(item, keep));
   const toggleSaved = () => {
@@ -648,6 +714,7 @@ function Companion() {
   const timed = useDueTask(
     !panel &&
       !call &&
+      !lesson &&
       !hearing &&
       !waiting &&
       !chat?.active &&
@@ -671,7 +738,10 @@ function Companion() {
   }, [hand.phase]);
 
   const typing =
-    panel !== null || shooting || (planning && hand.phase === "planning");
+    panel !== null ||
+    shooting ||
+    (lesson !== null && typeof lesson === "object") ||
+    (planning && hand.phase === "planning");
   useEffect(() => {
     void api.petTyping(typing).catch(() => {});
   }, [typing]);
@@ -725,6 +795,13 @@ function Companion() {
         accent={info.accent}
         onStop={() => task.stop("taken")}
       />
+      {lesson === "on" && (
+        <RecordBar
+          accent={info.accent}
+          onDone={() => void finishLesson()}
+          onLost={loseLesson}
+        />
+      )}
       <div
         ref={root}
         className="gx-pet"
@@ -786,6 +863,23 @@ function Companion() {
             }}
           />
         )}
+        {lesson === "intro" && !panel && (
+          <RecordIntro
+            name={info.name}
+            flags={flags}
+            onStart={() => void record()}
+            onClose={() => setLesson(null)}
+          />
+        )}
+        {lesson && typeof lesson === "object" && !panel && (
+          <LessonCard
+            steps={lesson.steps}
+            flags={flags}
+            onAgain={() => void record()}
+            onClose={() => setLesson(null)}
+            onSave={saveLesson}
+          />
+        )}
         {hand.phase === "planning" && !panel && (
           <PlanCard
             steps={hand.plan}
@@ -819,22 +913,28 @@ function Companion() {
             onEnd={endCall}
           />
         )}
-        {timed.task && !panel && !call && !result && hand.phase === "off" && (
-          <DueTaskCard
-            key={timed.task.id}
-            task={timed.task}
-            late={timed.late}
-            soon={timed.soon}
-            flags={flags}
-            onStart={() => timed.task && timed.start(timed.task)}
-            onSnooze={() => timed.task && timed.snooze(timed.task.id)}
-            onSkip={() => timed.task && timed.skip(timed.task.id)}
-          />
-        )}
+        {timed.task &&
+          !panel &&
+          !call &&
+          !lesson &&
+          !result &&
+          hand.phase === "off" && (
+            <DueTaskCard
+              key={timed.task.id}
+              task={timed.task}
+              late={timed.late}
+              soon={timed.soon}
+              flags={flags}
+              onStart={() => timed.task && timed.start(timed.task)}
+              onSnooze={() => timed.task && timed.snooze(timed.task.id)}
+              onSkip={() => timed.task && timed.skip(timed.task.id)}
+            />
+          )}
         {due &&
           !timed.task &&
           !panel &&
           !call &&
+          !lesson &&
           !result &&
           hand.phase === "off" && (
             <section
@@ -923,6 +1023,11 @@ function Companion() {
                     void chooseMode("show");
                     setPanel("chat");
                   },
+                },
+                {
+                  icon: "record",
+                  label: t("Teach by showing", "Научить показом"),
+                  onSelect: () => void teach(),
                 },
                 {
                   icon: "computer",
@@ -1022,6 +1127,7 @@ function Companion() {
               mode={mode}
               onMode={(next) => void chooseMode(next)}
               onTask={(message, files) => startTask(message, files)}
+              onTeach={() => void teach()}
               onSaved={(item) => void runSaved(item)}
               onTalk={startCall}
             />

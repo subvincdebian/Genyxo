@@ -94,7 +94,7 @@ test("computer control is allowed in a main window and used only by the pet", ()
   const permissions = (name) =>
     JSON.parse(
       source(`src-tauri/product-capabilities/${name}.json`),
-    ).permissions.filter((item) => item.includes("-hands-"));
+    ).permissions.filter((item) => /-hands-|-record-/.test(item));
   assert.deepEqual(permissions("windows-pet").sort(), [
     "allow-desktop-hands-act",
     "allow-desktop-hands-allowed",
@@ -105,6 +105,9 @@ test("computer control is allowed in a main window and used only by the pet", ()
     "allow-desktop-hands-hold",
     "allow-desktop-hands-look",
     "allow-desktop-hands-picture",
+    "allow-desktop-record-begin",
+    "allow-desktop-record-end",
+    "allow-desktop-record-notes",
   ]);
   for (const name of ["windows-native-account", "windows-second-window"])
     assert.deepEqual(permissions(name).sort(), [
@@ -119,7 +122,15 @@ test("computer control is allowed in a main window and used only by the pet", ()
     new RegExp(`fn desktop_hands_${name}\\([\\s\\S]*?\\n}\\n`).exec(rust)[0];
   assert.match(body("allow"), /packaged_workspace_window\(&window\)/);
   assert.match(body("allow"), /consent\(&window, text, true\)/);
-  assert.match(body("begin"), /pet_page\(&window\)[\s\S]*allowed\(&app\)/);
+  assert.match(body("begin"), /pet_page\(&window\)[\s\S]*prepare\(app\)\?/);
+  assert.match(rust, /fn prepare\(app: AppHandle\)[^}]*!allowed\(&app\)/);
+  const record = source("src-tauri/src/pet_record.rs");
+  for (const name of ["begin", "notes", "end"])
+    assert.match(
+      new RegExp(`fn desktop_record_${name}\\([\\s\\S]*?\\n}\\n`).exec(record)[0],
+      /!pet_page\(&window\)/,
+    );
+  assert.match(record, /prepare\(app\)\?/);
   for (const name of ["look", "picture", "act", "clicked"])
     assert.match(body(name), /task_window\(&window\)\?/);
   for (const name of ["places", "only"])

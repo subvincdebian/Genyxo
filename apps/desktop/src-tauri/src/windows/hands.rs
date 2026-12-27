@@ -3,6 +3,7 @@ use crate::pet_hands::{
     Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, may_open,
     person_moved, person_pressed, within,
 };
+use crate::pet_record::{Field, MAX_VALUE, Mark};
 use std::{
     sync::{
         Mutex,
@@ -26,24 +27,25 @@ use windows::{
         },
         UI::{
             Accessibility::{
-                CUIAutomation8, IUIAutomation2, IUIAutomationElement, IUIAutomationValuePattern,
-                TreeScope_Descendants, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
-                UIA_CONTROLTYPE_ID, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId,
-                UIA_ControlTypePropertyId, UIA_DataItemControlTypeId, UIA_DocumentControlTypeId,
-                UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_IsOffscreenPropertyId,
-                UIA_IsPasswordPropertyId, UIA_ListItemControlTypeId, UIA_MenuItemControlTypeId,
-                UIA_NamePropertyId, UIA_RadioButtonControlTypeId, UIA_SliderControlTypeId,
-                UIA_SplitButtonControlTypeId, UIA_TabItemControlTypeId, UIA_TreeItemControlTypeId,
-                UIA_ValuePatternId, UIA_ValueValuePropertyId,
+                CUIAutomation8, IUIAutomation2, IUIAutomationElement, IUIAutomationTextPattern,
+                IUIAutomationValuePattern, TreeScope_Descendants, UIA_BoundingRectanglePropertyId,
+                UIA_ButtonControlTypeId, UIA_CONTROLTYPE_ID, UIA_CheckBoxControlTypeId,
+                UIA_ComboBoxControlTypeId, UIA_ControlTypePropertyId, UIA_DataItemControlTypeId,
+                UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_HyperlinkControlTypeId,
+                UIA_IsOffscreenPropertyId, UIA_IsPasswordPropertyId, UIA_ListItemControlTypeId,
+                UIA_MenuItemControlTypeId, UIA_NamePropertyId, UIA_RadioButtonControlTypeId,
+                UIA_SliderControlTypeId, UIA_SplitButtonControlTypeId, UIA_TabItemControlTypeId,
+                UIA_TextPatternId, UIA_TreeItemControlTypeId, UIA_ValuePatternId,
+                UIA_ValueValuePropertyId,
             },
             HiDpi::GetDpiForWindow,
             Input::KeyboardAndMouse::{
-                GetLastInputInfo, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS,
-                KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, LASTINPUTINFO,
-                MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-                MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
+                GetAsyncKeyState, GetLastInputInfo, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE,
+                KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
+                LASTINPUTINFO, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
+                MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
                 MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY,
-                VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_SHIFT,
+                VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT,
             },
             Shell::{
                 BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
@@ -273,6 +275,92 @@ pub(crate) fn focus() -> Focus {
         secret: true,
         ..Default::default()
     })
+}
+
+pub(crate) fn mark_at(at: Point) -> Option<Mark> {
+    let mut named = String::new();
+    unsafe {
+        let automation = automation()?;
+        let walker = automation.ControlViewWalker().ok()?;
+        let mut next = automation.ElementFromPoint(whole(at)).ok();
+        for _ in 0..6 {
+            let Some(element) = next else { break };
+            let name = element
+                .CurrentName()
+                .map(|name| clean(&name.to_string(), 100))
+                .unwrap_or_default();
+            if named.is_empty() {
+                named.clone_from(&name);
+            }
+            if let Some(kind) = element.CurrentControlType().ok().and_then(kind_name) {
+                let secret = element.CurrentIsPassword().map_or(true, |on| on.as_bool());
+                return Some(Mark {
+                    kind: if secret { "password" } else { kind },
+                    name: if name.is_empty() { named } else { name },
+                });
+            }
+            next = walker.GetParentElement(&element).ok();
+        }
+    }
+    Some(Mark {
+        kind: "",
+        name: named,
+    })
+}
+
+pub(crate) fn field() -> Option<Field> {
+    unsafe {
+        let element = automation()?.GetFocusedElement().ok()?;
+        let kind = element.CurrentControlType().ok()?;
+        let secret = element.CurrentIsPassword().map_or(true, |on| on.as_bool());
+        let holder = element
+            .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+            .ok()
+            .filter(|value| value.CurrentIsReadOnly().is_ok_and(|only| !only.as_bool()));
+        let written = || -> Option<String> {
+            let pattern = element
+                .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+                .ok()?;
+            let text = pattern.DocumentRange().ok()?.GetText(MAX_VALUE as i32);
+            Some(text.ok()?.to_string())
+        };
+        let edited = [UIA_EditControlTypeId, UIA_DocumentControlTypeId].contains(&kind);
+        if holder.is_none() && !edited {
+            return None;
+        }
+        let value = if secret {
+            String::new()
+        } else {
+            match &holder {
+                Some(value) => value.CurrentValue().ok()?.to_string(),
+                None => written()?,
+            }
+        };
+        Some(Field {
+            name: element
+                .CurrentName()
+                .map(|name| clean(&name.to_string(), 100))
+                .unwrap_or_default(),
+            value: clean(&value, MAX_VALUE),
+            secret,
+            long: kind == UIA_DocumentControlTypeId || value.contains(['\n', '\r']),
+        })
+    }
+}
+
+pub(crate) fn keys_down() -> Option<String> {
+    let down = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
+    if !down(VK_CONTROL) {
+        return down(VK_RETURN).then(|| "Enter".into());
+    }
+    if down(VK_MENU) {
+        return None;
+    }
+    let shift = if down(VK_SHIFT) { "Shift+" } else { "" };
+    ('A'..='Z')
+        .chain('0'..='9')
+        .find(|letter| down(VIRTUAL_KEY(*letter as u16)))
+        .map(|letter| format!("Ctrl+{shift}{letter}"))
 }
 
 fn kind_name(kind: UIA_CONTROLTYPE_ID) -> Option<&'static str> {

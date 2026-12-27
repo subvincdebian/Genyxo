@@ -9,6 +9,7 @@ export type SavedTask = Readonly<{
   message: string;
   mode: HandMode;
   plan: readonly string[];
+  taught?: boolean;
   when: When | null;
   next: number | null;
 }>;
@@ -31,6 +32,7 @@ export function readSavedTasks(raw: string | null): readonly SavedTask[] {
                   name: text(row.name) || taskName(message),
                   mode: row.mode === "show" ? "show" : "do",
                   plan: strings(row.plan),
+                  ...(row.taught === true ? { taught: true } : {}),
                   when,
                   next: when && typeof row.next === "number" ? row.next : null,
                 } as const,

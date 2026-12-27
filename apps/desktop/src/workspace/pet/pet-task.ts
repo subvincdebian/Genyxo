@@ -156,6 +156,7 @@ export class PetTask {
     spoken: boolean;
     mode?: HandMode;
     plan?: readonly string[];
+    taught?: boolean;
   }) {
     const run = this.renew();
     this.key = input.key;
@@ -175,7 +176,9 @@ export class PetTask {
       input.message,
       input.files ?? [],
       plan.length
-        ? `The user has already approved this plan:\n${numbered(plan)}`
+        ? input.taught
+          ? `The user taught this task by doing it once. Reach the same result with these steps. Find elements by meaning: names, places and dates may have changed. Skip a step that is already done. When a step says to wait for the user, ask them to do it and stop.\n${numbered(plan)}`
+          : `The user has already approved this plan:\n${numbered(plan)}`
         : "",
     );
   }

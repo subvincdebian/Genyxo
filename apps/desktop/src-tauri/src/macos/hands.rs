@@ -6,6 +6,7 @@ use crate::pet_hands::{
     Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, may_open,
     person_moved, person_pressed, within,
 };
+use crate::pet_record::{Field, MAX_VALUE, Mark};
 use objc2_app_kit::{
     NSApplicationActivationOptions, NSApplicationActivationPolicy, NSRunningApplication,
     NSWorkspace,
@@ -247,6 +248,64 @@ fn kind(node: &CFType) -> Option<&'static str> {
         "AXSlider" => "slider",
         _ => return None,
     })
+}
+
+pub(crate) fn mark_at(at: Point) -> Option<Mark> {
+    let mut named = String::new();
+    let mut next = element_at(at).map(|(node, _)| node);
+    for _ in 0..6 {
+        let Some(node) = next else { break };
+        let own = name(&node);
+        if named.is_empty() {
+            named.clone_from(&own);
+        }
+        if let Some(kind) = kind(&node) {
+            return Some(Mark {
+                kind,
+                name: if own.is_empty() { named } else { own },
+            });
+        }
+        next = read(&node, "AXParent");
+    }
+    Some(Mark {
+        kind: "",
+        name: named,
+    })
+}
+
+pub(crate) fn field() -> Option<Field> {
+    let node = read(&*application(front_pid())?, "AXFocusedUIElement")?;
+    let kind = kind(&node).filter(|kind| matches!(*kind, "field" | "select" | "password"))?;
+    let secret = kind == "password" || secret_field();
+    let value = if secret {
+        String::new()
+    } else {
+        text(&node, "AXValue")
+    };
+    Some(Field {
+        name: name(&node),
+        value: clean(&value, MAX_VALUE),
+        secret,
+        long: value.contains('\n'),
+    })
+}
+
+pub(crate) fn keys_down() -> Option<String> {
+    let state = CGEventSourceStateID::CombinedSessionState;
+    let down = |name: &str| code(name).is_some_and(|key| CGEventSource::key_state(state, key));
+    let flags = CGEventSource::flags_state(state);
+    if !flags.contains(CGEventFlags::MaskCommand) {
+        return down("enter").then(|| "Enter".into());
+    }
+    let shift = if flags.contains(CGEventFlags::MaskShift) {
+        "Shift+"
+    } else {
+        ""
+    };
+    ('a'..='z')
+        .chain('0'..='9')
+        .find(|letter| down(&letter.to_string()))
+        .map(|letter| format!("Cmd+{shift}{}", letter.to_ascii_uppercase()))
 }
 
 pub(crate) fn focus() -> Focus {

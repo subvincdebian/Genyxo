@@ -328,7 +328,9 @@ async function plan() {
     .waitFor();
   await shot(page, "saved-menu");
   await page.getByRole("menuitem", { name: "Сделать за меня" }).click();
-  await page.locator(".gx-pet-saved button").waitFor();
+  await page
+    .locator(".gx-pet-saved button", { hasText: "Собрать недельный отчёт" })
+    .waitFor();
   await shot(page, "saved-list");
   const field = page.getByRole("textbox", { name: "Сообщение" });
   await field.fill("Сравни цены в трёх магазинах");
@@ -441,6 +443,63 @@ async function schedule() {
   assert.ok((await next()) > 0);
 }
 
+async function teach() {
+  const page = await enter("dark");
+  await page.locator(".gx-pet-body").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Научить показом" }).click();
+  await page.getByText("Пароли и данные карт не записываются").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "teach-intro");
+  await page.evaluate(() => {
+    window.qa.notes = [
+      { what: "app", name: "EXCEL.EXE" },
+      {
+        what: "click",
+        kind: "button",
+        name: "Экспорт",
+        right: false,
+        double: false,
+      },
+      { what: "fill", name: "Город", value: "Львов", private: false },
+      { what: "fill", name: "Пароль", value: "", private: true },
+      { what: "press", keys: "Enter" },
+    ];
+  });
+  await button(page, "Начать запись").click();
+  await page.getByText("5 · Нажать Enter").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "teach-recording");
+  await page.evaluate(() => {
+    window.qa.blind = true;
+  });
+  await page.getByText("Это окно не записывается").waitFor();
+  await button(page, "Готово").click();
+  const steps = page.getByRole("textbox", { name: "Шаги, по одному в строке" });
+  await steps.waitFor();
+  assert.deepEqual((await steps.inputValue()).split("\n"), [
+    "Открыть Excel",
+    "Нажать «Экспорт»",
+    "Написать «Львов» в «Город»",
+    "Подождать, пока я сам заполню «Пароль»",
+    "Нажать Enter",
+  ]);
+  assert.ok(await button(page, "Сохранить").isDisabled());
+  await page
+    .getByRole("textbox", { name: "Название задачи" })
+    .fill("Отчёт за неделю");
+  await page.waitForTimeout(300);
+  await shot(page, "teach-steps");
+  await button(page, "Проверить").click();
+  await page.waitForFunction(() => window.qa.turns.length === 1);
+  const [turn] = await page.evaluate(() => window.qa.turns);
+  assert.equal(turn.message, "Отчёт за неделю");
+  const kept = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("genyxo.desktop.pet-tasks.v1"))[0],
+  );
+  assert.equal(kept.taught, true);
+  assert.equal(kept.plan.length, 5);
+}
+
 const only = process.argv[3];
 const scenes = {
   talk,
@@ -449,6 +508,7 @@ const scenes = {
   show,
   plan,
   schedule,
+  teach,
   ...(safari ? {} : { voice, hold }),
 };
 await Promise.all(

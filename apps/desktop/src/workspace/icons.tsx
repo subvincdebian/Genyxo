@@ -80,6 +80,19 @@ const own = {
       <path className="gi-draw" pathLength={1} d="M3 8.500h14M10 8.500V16" />
     </>
   ),
+  record: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <circle
+        className="gi-beat"
+        cx="10"
+        cy="10"
+        r="3"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
   slide: <rect x="3" y="5" width="14" height="10" rx="2" />,
   sum: (
     <path className="gi-draw" pathLength={1} d="M14.500 6V4h-9l5 6-5 6h9v-2" />

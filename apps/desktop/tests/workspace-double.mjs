@@ -1000,6 +1000,17 @@ export function bridge(plugins) {
         qa.fonts = [...(qa.fonts ?? []), input.id];
         throw { code: "offline" };
       }
+      if (name.startsWith("desktop_record_")) {
+        const kind = name.slice(15);
+        qa.record = [...(qa.record ?? []), kind];
+        if (kind === "notes")
+          return {
+            notes: qa.notes ?? [],
+            blind: qa.blind === true,
+            full: false,
+          };
+        return kind === "end" ? (qa.notes ?? []) : null;
+      }
       if (name.startsWith("desktop_hands_")) {
         const kind = name.slice(14);
         qa.hands = [...(qa.hands ?? []), [kind, input]];

@@ -7,6 +7,17 @@ pub(crate) fn cursor() -> Option<(f64, f64)> {
     Some((point.x, point.y))
 }
 
+pub(crate) fn right() -> bool {
+    CGEventSource::button_state(
+        CGEventSourceStateID::CombinedSessionState,
+        CGMouseButton::Right,
+    )
+}
+
+pub(crate) fn here() -> Option<(f64, f64)> {
+    cursor()
+}
+
 pub(crate) fn pressed() -> bool {
     [
         CGMouseButton::Left,

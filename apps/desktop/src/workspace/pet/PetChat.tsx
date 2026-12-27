@@ -34,6 +34,7 @@ export function PetChat({
   onMode,
   onTask,
   onSaved,
+  onTeach,
   onTalk,
 }: {
   store: ChatStore;
@@ -47,6 +48,7 @@ export function PetChat({
   onMode: (mode: PetMode) => void;
   onTask: (message: string, files: readonly TurnFile[]) => void;
   onSaved: (task: SavedTask) => void;
+  onTeach: () => void;
   onTalk: () => void;
 }) {
   const { t } = usePreferences();
@@ -183,7 +185,7 @@ export function PetChat({
                       `Я ${name}. Спросите о чём угодно или покажите окно.`,
                     )}
             </p>
-            {hands && saved.length > 0 ? (
+            {hands ? (
               <ul className="gx-pet-saved">
                 {saved.slice(0, 5).map((task) => (
                   <li key={task.id}>
@@ -193,6 +195,12 @@ export function PetChat({
                     </button>
                   </li>
                 ))}
+                <li>
+                  <button type="button" onClick={onTeach}>
+                    <Icon name="record" />
+                    <span>{t("Teach by showing", "Научить показом")}</span>
+                  </button>
+                </li>
               </ul>
             ) : (
               <Button icon="computer" onClick={() => onShooting(true)}>

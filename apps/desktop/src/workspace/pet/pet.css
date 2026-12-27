@@ -395,6 +395,31 @@
 .is-plan > textarea:focus {
   border-color: var(--accent);
 }
+.is-intro > p {
+  margin-top: 0.45rem;
+}
+.is-plan.is-lesson {
+  width: 23rem;
+}
+.is-lesson > textarea {
+  max-height: 14rem;
+  field-sizing: content;
+}
+.is-lesson > input {
+  width: 100%;
+  min-height: 2.25rem;
+  margin-top: 0.45rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.7rem;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  transition: border-color 140ms ease;
+}
+.is-lesson > input:focus {
+  border-color: var(--accent);
+}
 .gx-pet-card.is-show {
   display: flex;
   align-items: flex-end;
@@ -641,6 +666,25 @@
   margin-left: 0.25rem;
   color: var(--muted);
   font: inherit;
+}
+.gx-hands-bar.is-recording > i {
+  background: var(--danger);
+  animation: gx-recording 1.6s ease-in-out infinite;
+}
+.gx-hands-bar.is-recording > span {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes gx-recording {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-hands-bar.is-recording > i {
+    animation: none;
+  }
 }
 @starting-style {
   .is-call > p,

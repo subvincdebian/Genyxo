@@ -27,6 +27,9 @@
     "allow-desktop-hands-picture",
     "allow-desktop-hands-act",
     "allow-desktop-hands-calm",
+    "allow-desktop-record-begin",
+    "allow-desktop-record-notes",
+    "allow-desktop-record-end",
     "allow-desktop-hands-clicked"
   ]
 }
