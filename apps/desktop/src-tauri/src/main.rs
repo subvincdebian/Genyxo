@@ -15,6 +15,8 @@ mod code_terminal;
 #[cfg(product)]
 mod code_workspace;
 #[cfg(product)]
+mod computer_sound;
+#[cfg(product)]
 mod desktop_prefs;
 #[cfg(test)]
 mod execution_gate;
@@ -456,6 +458,7 @@ fn main() {
             app.manage(native_workspace::Turns::default());
             app.manage(code_workspace::CodeState::default());
             app.manage(file_index::FileIndex::default());
+            app.manage(computer_sound::Sound::default());
             app.manage(code_terminal::Terminals::default());
             app.manage(app_update::Updates::default());
             app.manage(pet_window::Pet::default());
@@ -581,6 +584,12 @@ fn main() {
             code_workspace::desktop_code_cancel,
             #[cfg(product)]
             code_documents::desktop_code_documents,
+            #[cfg(product)]
+            computer_sound::desktop_sound_start,
+            #[cfg(product)]
+            computer_sound::desktop_sound_read,
+            #[cfg(product)]
+            computer_sound::desktop_sound_stop,
             #[cfg(product)]
             file_index::desktop_files_state,
             #[cfg(product)]

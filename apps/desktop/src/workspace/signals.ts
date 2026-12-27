@@ -17,6 +17,7 @@ export type Signal =
   | "terminal"
   | "project"
   | "schedule"
+  | "meeting"
   | "trusted"
   | "page-search"
   | "file-search"

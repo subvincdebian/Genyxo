@@ -60,6 +60,8 @@ export const NATIVE_WORKSPACE_OPERATIONS = [
   "handoff-files",
   "handoff-clear",
   "text-help",
+  "meeting-part",
+  "meeting-summary",
   "voice-transcribe",
   "voice-speak",
   "chat-stop",

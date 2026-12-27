@@ -1,0 +1,163 @@
+.gx-meeting {
+  position: absolute;
+  top: 3.4rem;
+  right: 1rem;
+  z-index: 6;
+  max-width: min(22rem, calc(100% - 2rem));
+  border-radius: 1.1rem;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-out);
+}
+@starting-style {
+  .gx-meeting {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.gx-stage[data-side="panel"] > .gx-meeting {
+  right: calc(
+    clamp(
+        var(--side-least),
+        var(--side-width, var(--side-rest)),
+        calc(100% - 22rem)
+      ) +
+      1rem
+  );
+}
+.gx-stage[data-side="split"] > .gx-meeting {
+  right: calc(50% + 1rem);
+}
+.gx-meeting > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+}
+.gx-meeting-state {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border-radius: 0.8rem;
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-meeting-state:active {
+  transform: scale(0.97);
+}
+.gx-meeting-state > i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background-color 180ms ease;
+}
+.gx-meeting[data-phase="recording"] .gx-meeting-state > i {
+  background: var(--danger);
+}
+.gx-meeting .gx-wave {
+  width: 3.5rem;
+  height: 1rem;
+  justify-content: end;
+  gap: 2px;
+}
+.gx-meeting > p {
+  margin: 0;
+  padding: 0 0.9rem 0.65rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.gx-meeting-text {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    opacity 160ms ease;
+}
+.gx-meeting[data-open="true"] .gx-meeting-text {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.gx-meeting-text > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.gx-meeting-text > div > div {
+  width: 21.9rem;
+  max-width: 100%;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0.6rem 0.9rem 0.8rem;
+  border-top: 1px solid var(--line);
+  outline: 0;
+}
+.gx-meeting-text p {
+  margin: 0 0 0.6rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.gx-meeting-text p:last-child {
+  margin-bottom: 0;
+}
+.gx-meeting-text time {
+  margin-right: 0.5rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gx-meeting:not([data-open="true"]) .gx-meeting-text {
+  width: 0;
+  min-width: 100%;
+}
+.gx-meeting-start label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  border-bottom: 1px solid var(--line);
+}
+.gx-meeting-start label > span:not([role]) {
+  display: grid;
+  flex: 1;
+}
+.gx-meeting-start small {
+  color: var(--muted);
+}
+.gx-meeting-start ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-meeting-state:hover {
+    background: var(--hover);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-meeting,
+  .gx-meeting-text {
+    transition: opacity 120ms ease;
+    transform: none;
+  }
+  .gx-meeting-state:active {
+    transform: none;
+  }
+}

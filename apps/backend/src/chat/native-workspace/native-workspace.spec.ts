@@ -45,6 +45,7 @@ import type { UsersService } from "../../users/users.service";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
 import type { HandoffService } from "../handoff/handoff.service";
 import type { TextHelpService } from "../canvas/text-help.service";
+import type { MeetingsService } from "../meetings/meetings.service";
 import { NATIVE_WORKSPACE_OPERATIONS } from "./native-workspace-routes";
 import { ChatModule } from "../chat.module";
 import {
@@ -328,6 +329,7 @@ describe("native workspace operations", () => {
     remove: jest.fn(),
   };
   const texts = { help: jest.fn() };
+  const meetings = { part: jest.fn(), summary: jest.fn() };
   const handoff = { get: jest.fn(), open: jest.fn(), save: jest.fn() };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
@@ -349,6 +351,7 @@ describe("native workspace operations", () => {
     deletion as unknown as AccountDeletionService,
     artifacts as unknown as ArtifactsService,
     texts as unknown as TextHelpService,
+    meetings as unknown as MeetingsService,
     handoff as unknown as HandoffService,
   );
   beforeEach(() => {
@@ -366,6 +369,27 @@ describe("native workspace operations", () => {
       operations.run(41, "text-help", { ...body, action: "shell" }),
     ).rejects.toThrow();
     expect(texts.help).toHaveBeenCalledTimes(1);
+  });
+
+  it("charges meeting sound to the signed-in person and checks its shape", async () => {
+    const body = {
+      meeting: "0b5f0c1e-0000-4000-8000-000000000001",
+      part: 0,
+      audio: "a".repeat(32),
+      mimeType: "audio/webm;codecs=opus",
+    };
+    await operations.run(41, "meeting-part", body);
+    expect(meetings.part).toHaveBeenCalledWith(
+      41,
+      expect.objectContaining(body),
+    );
+    await expect(
+      operations.run(41, "meeting-part", { ...body, meeting: "x" }),
+    ).rejects.toThrow();
+    await expect(
+      operations.run(41, "meeting-summary", { text: "Hi", language: "xx" }),
+    ).rejects.toThrow();
+    expect(meetings.summary).not.toHaveBeenCalled();
   });
 
   it("keeps drafts to the signed-in person and refuses odd places", async () => {

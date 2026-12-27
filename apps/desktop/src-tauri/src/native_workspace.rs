@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 86] = [
+const OPERATIONS: [&str; 88] = [
     "models-list",
     "conversations-list",
     "conversations-messages",
@@ -75,6 +75,8 @@ const OPERATIONS: [&str; 86] = [
     "memory-save",
     "memory-delete",
     "text-help",
+    "meeting-part",
+    "meeting-summary",
     "handoff-get",
     "handoff-open",
     "handoff-save",
@@ -240,6 +242,8 @@ async fn call(account: &Account, operation: &str, input: &Value) -> Reply<Value>
             if matches!(
                 operation,
                 "text-help"
+                    | "meeting-part"
+                    | "meeting-summary"
                     | "voice-transcribe"
                     | "voice-speak"
                     | "scheduled-run"

@@ -66,8 +66,9 @@ import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
 import { readDiskHits, readDiskState } from "./disk-files";
+import { readSummary } from "./meeting-notes";
 import { readSeen, type HandAction } from "./pet/control.ts";
-import { isRow, rows, strings, text, type Row } from "./values";
+import { count, isRow, rows, strings, text, type Row } from "./values";
 
 async function command(
   name: string,
@@ -488,6 +489,26 @@ export const api = {
     notes: async () => readRecorded(await invoke("desktop_record_notes")),
     end: async () => readNotes(await invoke("desktop_record_end")),
   },
+  sound: {
+    start: () => invoke("desktop_sound_start"),
+    read: async () => {
+      const raw = await invoke("desktop_sound_read");
+      return raw instanceof ArrayBuffer ? new Int16Array(raw) : null;
+    },
+    stop: () => invoke("desktop_sound_stop"),
+  },
+  meetingPart: async (input: Row) => {
+    const value = await call("meeting-part", input);
+    return isRow(value)
+      ? {
+          text: text(value.text).trim(),
+          language: text(value.language),
+          spent: count(value.spent),
+        }
+      : { text: "", language: "", spent: 0 };
+  },
+  meetingSummary: async (words: string, language: string) =>
+    readSummary(await call("meeting-summary", { text: words, language })),
   disk: {
     state: async () => readDiskState(await invoke("desktop_files_state")),
     add: async () => {

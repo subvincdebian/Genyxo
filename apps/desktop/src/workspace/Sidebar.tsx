@@ -36,6 +36,7 @@ import type { ChatSection, Conversation } from "./contracts";
 import { NameDialog } from "./NameDialog";
 import { usePreferences } from "./preferences-context";
 import { withKey } from "./shortcuts";
+import { isMainWindow } from "./windows";
 import {
   Button,
   FilterMenu,
@@ -692,6 +693,15 @@ export function Sidebar({
                     onNavigate();
                   },
                 }))
+              : []),
+            ...(isMainWindow
+              ? [
+                  {
+                    label: t("Record a meeting", "Записать встречу"),
+                    icon: "record" as const,
+                    onSelect: () => signal("meeting"),
+                  },
+                ]
               : []),
             {
               label: t("Skills", "Навыки"),

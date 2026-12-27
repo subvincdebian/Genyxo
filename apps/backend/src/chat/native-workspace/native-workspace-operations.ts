@@ -27,6 +27,8 @@ import {
 import { HandoffService } from "../handoff/handoff.service";
 import { TextHelpDto } from "../canvas/text-help.dto";
 import { TextHelpService } from "../canvas/text-help.service";
+import { MeetingPartDto, MeetingSummaryDto } from "../meetings/meetings.dto";
+import { MeetingsService } from "../meetings/meetings.service";
 import { AUTO_MODEL } from "../routing/model-router";
 import { VoiceController } from "../voice/voice.controller";
 import { SpeakVoiceDto, TranscribeVoiceDto } from "../voice/voice.dto";
@@ -240,6 +242,7 @@ export class NativeWorkspaceOperations {
     private readonly deletion: AccountDeletionService,
     private readonly artifacts: ArtifactsService,
     private readonly texts: TextHelpService,
+    private readonly meetings: MeetingsService,
     private readonly handoff: HandoffService,
   ) {
     this.handlers = {
@@ -696,6 +699,16 @@ export class NativeWorkspaceOperations {
         const body = await validated(TextHelpDto, input);
         this.spend("text-help", caller.user.id, 20);
         return this.texts.help(caller.user.id, body);
+      },
+      "meeting-part": async (caller, input) => {
+        const body = await validated(MeetingPartDto, input);
+        this.spend("meeting-part", caller.user.id, 20);
+        return this.meetings.part(caller.user.id, body);
+      },
+      "meeting-summary": async (caller, input) => {
+        const body = await validated(MeetingSummaryDto, input);
+        this.spend("meeting-summary", caller.user.id, 6);
+        return this.meetings.summary(body);
       },
       "voice-transcribe": async (caller, input) => {
         const body = await validated(TranscribeVoiceDto, input);

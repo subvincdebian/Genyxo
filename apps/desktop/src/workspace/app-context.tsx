@@ -32,6 +32,7 @@ import { signal } from "./signals";
 import { usePreferences } from "./preferences-context";
 import { welcomeKey } from "./welcome-answers";
 import { useFeedback } from "./ui";
+import { meeting } from "./meeting-recorder";
 import { forgetKept } from "./use-kept";
 import { keepLayout } from "./local-marks";
 
@@ -645,6 +646,7 @@ export function WorkspaceProvider({
   const signOut = useCallback(async () => {
     await api.account("logout");
     forgetKept();
+    meeting.clear();
     keepLayout(null);
     localStorage.removeItem(welcomeKey);
     onSignedOut();

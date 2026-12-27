@@ -646,6 +646,26 @@ export function bridge(plugins) {
         spent: 1,
       };
     },
+    "meeting-part": async (input) => {
+      if (qa.partFails) throw { code: qa.partFails };
+      qa.parts = [...(qa.parts ?? []), input];
+      return {
+        text: "Анна пришлёт смету до пятницы. Запуск переносим на июнь.",
+        language: "ru",
+        spent: 1,
+      };
+    },
+    "meeting-summary": async (input) => {
+      qa.meetingText = input;
+      await new Promise((done) => setTimeout(done, qa.summaryDelay ?? 60));
+      return {
+        title: "Смета и запуск",
+        summary: "Обсудили смету и срок запуска.",
+        points: ["Смета ещё не готова."],
+        decisions: ["Запуск переносится на июнь."],
+        tasks: [{ what: "Прислать смету", who: "Анна", when: "до пятницы" }],
+      };
+    },
     "voice-transcribe": async () => {
       const first = qa.pause;
       qa.pause = 0;
@@ -1035,6 +1055,18 @@ export function bridge(plugins) {
               ]
             : [];
         return kind === "open" || kind === "refresh" ? null : state();
+      }
+      if (name.startsWith("desktop_sound_")) {
+        const kind = name.slice(14);
+        if (kind !== "read") {
+          qa.sound = [...(qa.sound ?? []), kind];
+          return null;
+        }
+        await new Promise((done) => setTimeout(done, 200));
+        return Int16Array.from(
+          { length: 3_200 },
+          (_, index) => Math.sin(index / 9) * 9_000,
+        ).buffer;
       }
       if (name.startsWith("desktop_record_")) {
         const kind = name.slice(15);

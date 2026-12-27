@@ -36,6 +36,8 @@ import { useTaskEnding } from "./task-board";
 import { watchNotices } from "./notices";
 import { keepHandoff } from "./handoff-sync";
 import { loadInteractions } from "./interactions";
+import { MeetingBar, MeetingDialog } from "./Meeting";
+import { useSignal } from "./signals";
 import { tellTask, useDesk } from "./use-desk";
 import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
@@ -48,6 +50,7 @@ import "./fonts.css";
 import "./workspace.css";
 import "./prose.css";
 import "./composer.css";
+import "./meeting.css";
 import "./chat.css";
 import "./window.css";
 import "./artifact.css";
@@ -71,6 +74,9 @@ function Shell() {
   useEffect(linkPet, []);
   useEffect(keepPetShown, []);
   const [open, setOpen] = useState(() => !narrow());
+  const [meeting, setMeeting] = useState(false);
+  const claimMeeting = useSignal("meeting", () => setMeeting(true));
+  useEffect(claimMeeting, [claimMeeting]);
   const remind = useCallback(
     () => notify(t("Time for a break.", "Время сделать перерыв.")),
     [notify, t],
@@ -220,6 +226,7 @@ function Shell() {
           onClick={toggleSide}
         />
         {isMainWindow && <UpdatePill onRestart={restart} />}
+        {isMainWindow && <MeetingBar />}
         {find && <FindBar request={find} onClose={closeFind} />}
       </div>
       {settings && (
@@ -234,6 +241,7 @@ function Shell() {
         />
       )}
       {dialog && <MenuDialog id={dialog} onClose={closeDialog} />}
+      {meeting && <MeetingDialog onClose={() => setMeeting(false)} />}
     </div>
   );
 }

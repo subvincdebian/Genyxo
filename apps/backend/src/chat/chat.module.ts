@@ -39,6 +39,7 @@ import { SandboxService } from "./sandbox/sandbox.service";
 import { BrowserService } from "./agent/browser.service";
 import { CanvasService } from "./canvas/canvas.service";
 import { TextHelpService } from "./canvas/text-help.service";
+import { MeetingsService } from "./meetings/meetings.service";
 import { CanvasController } from "./canvas/canvas.controller";
 import { KnowledgeService } from "./knowledge/knowledge.service";
 import { SkillsController } from "./skills/skills.controller";
@@ -97,6 +98,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     SandboxService,
     BrowserService,
     CanvasService,
+    MeetingsService,
     TextHelpService,
     KnowledgeService,
     SkillsService,

@@ -28,6 +28,7 @@ import {
   useFeedback,
 } from "./ui";
 import { keyText } from "./platform";
+import { isMainWindow } from "./windows";
 
 const tabs = [
   "all",
@@ -233,6 +234,17 @@ export function Palette({
         "",
         () => navigate({ page: "code", task: store.create(null, "code-") }),
       ],
+      ...(isMainWindow
+        ? ([
+            [
+              "meeting",
+              "record",
+              t("Record a meeting", "Записать встречу"),
+              "",
+              () => signal("meeting"),
+            ],
+          ] as const)
+        : []),
       [
         "folder",
         "folder",

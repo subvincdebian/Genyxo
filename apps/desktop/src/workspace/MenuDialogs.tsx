@@ -182,6 +182,10 @@ function ReleaseNotes() {
           "Выделите текст в любой программе и нажмите свои клавиши, чтобы переписать, перевести или объяснить его. Включите это в настройках.",
         ),
         t(
+          "Record a meeting: Genyxo writes the conversation down and makes a summary with a to-do list. Look in “More”.",
+          "Запись встречи: Genyxo запишет разговор текстом и сделает итог со списком дел. Ищите в «Ещё».",
+        ),
+        t(
           "“My files” in the + menu answers from documents in your folders. The index stays on the computer.",
           "«Мои файлы» в меню + отвечает по документам из ваших папок. Указатель остаётся на компьютере.",
         ),

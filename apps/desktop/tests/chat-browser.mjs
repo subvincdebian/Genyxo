@@ -325,6 +325,53 @@ async function plus(page) {
   await page.keyboard.press("Escape");
 }
 
+async function meeting(scheme) {
+  const page = await open(scheme, undefined, { live: true });
+  page.shots = `meeting-${scheme}-`;
+  await button(page, "Ещё").first().click();
+  await page.getByText("Записать встречу", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("1 кредит за минуту речи").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "start");
+  if (safari)
+    await dialog.getByRole("switch", { name: "Ваш микрофон" }).click();
+  await button(dialog, "Начать запись").click();
+  const card = page.getByRole("region", { name: "Запись встречи" });
+  await button(card, "Пауза").waitFor();
+  await page.waitForTimeout(1_500);
+  await shot(page, "live");
+  await page.evaluate(() => (window.qa.partFails = "offline"));
+  await button(card, "Пауза").click();
+  await card.getByText("Нет связи.").waitFor();
+  await page.evaluate(() => (window.qa.partFails = null));
+  await card.getByRole("button", { expanded: false }).click();
+  await card.getByText("Анна пришлёт смету").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "text");
+  const [part] = await page.evaluate(() => window.qa.parts);
+  assert.equal(part.part, 0);
+  assert.ok(part.audio.length > 1_000);
+  await button(card, "Продолжить").click();
+  await page.waitForTimeout(1_000);
+  await page.evaluate(() => (window.qa.summaryDelay = 900));
+  await button(card, "Завершить").click();
+  await card.getByText("Составляю итог").waitFor();
+  await page.getByText("Запуск переносится на июнь.").waitFor();
+  await card.waitFor({ state: "detached" });
+  await page.waitForTimeout(400);
+  await shot(page, "document");
+  const kept = await page.evaluate(() => ({
+    file: window.qa.artifacts.find(({ title }) => title === "Смета и запуск"),
+    sound: window.qa.sound,
+    parts: window.qa.parts.map((item) => item.part),
+    left: localStorage.getItem("genyxo.desktop.meeting.v1"),
+  }));
+  assert.match(kept.file.content, /- \[ \] Прислать смету \(Анна/);
+  assert.deepEqual(kept.sound, ["start", "stop"]);
+  assert.deepEqual(kept.parts, [0, 1]);
+  assert.equal(kept.left, null);
+}
 async function disk(scheme) {
   const page = await open(scheme, undefined, { live: true });
   page.shots = `disk-${scheme}-`;
@@ -380,6 +427,7 @@ try {
       try {
         await handoff(scheme);
         await disk(scheme);
+        await meeting(scheme);
         await welcome(scheme);
         await buttons(page);
         await header(page);

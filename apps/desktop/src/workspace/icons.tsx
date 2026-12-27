@@ -100,6 +100,7 @@ const own = {
       <path className="gi-beat" d="M13.5 14h.8" />
     </>
   ),
+  pause: <path d="M7.25 5v10M12.75 5v10" />,
   slide: <rect x="3" y="5" width="14" height="10" rx="2" />,
   sum: (
     <path className="gi-draw" pathLength={1} d="M14.500 6V4h-9l5 6-5 6h9v-2" />
