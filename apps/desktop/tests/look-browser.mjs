@@ -119,6 +119,12 @@ await finder.getByRole("tab", { name: "Settings" }).click();
 assert.ok((await finder.getByRole("option").count()) > 15);
 await shot(page, "search-all-settings");
 await page.context().close();
+const still = async (page) => {
+  const canvas = page.locator(".gx-home-orb canvas");
+  const first = await canvas.screenshot({ animations: "allow" });
+  await page.waitForTimeout(400);
+  return first.equals(await canvas.screenshot({ animations: "allow" }));
+};
 const home = await open("light", undefined, {
   prepare: () => {
     const { getContext } = HTMLCanvasElement.prototype;
@@ -142,19 +148,13 @@ const greeting = await home.locator(".gx-greeting").boundingBox();
 assert.ok(ball.y + ball.height < greeting.y);
 if (!safari) {
   await home.locator('.gx-home-orb[data-live="true"]').waitFor();
-  const canvas = orb.locator("canvas");
-  const frames = async () => {
-    const first = await canvas.screenshot({ animations: "allow" });
-    await home.waitForTimeout(400);
-    return first.equals(await canvas.screenshot({ animations: "allow" }));
-  };
   await home.waitForTimeout(500);
-  assert.equal(await frames(), false);
+  assert.equal(await still(home), false);
   await home.evaluate(
     () => (document.documentElement.dataset.motion = "reduced"),
   );
   await home.waitForTimeout(200);
-  assert.equal(await frames(), true);
+  assert.equal(await still(home), true);
 }
 await shot(home, "chat");
 await home.setViewportSize({ width: 820, height: 600 });
@@ -176,7 +176,14 @@ const plain = await open("dark", undefined, {
 plain.shots = "look-orb-";
 await plain.getByRole("button", { name: "Code", exact: true }).click();
 await plain.getByText("Что нужно сделать?").waitFor();
-await plain.locator('.gx-home-orb[data-live="false"]').waitFor();
+await plain.locator('.gx-home-orb[data-live="true"]').waitFor();
+await plain.waitForTimeout(500);
+assert.equal(await still(plain), false);
+await plain.evaluate(
+  () => (document.documentElement.dataset.motion = "reduced"),
+);
+await plain.waitForTimeout(200);
+assert.equal(await still(plain), true);
 await shot(plain, "plain");
 
 await finish();

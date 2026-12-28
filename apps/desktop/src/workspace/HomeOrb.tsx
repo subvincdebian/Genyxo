@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import logo from "../../../web/public/images/logo.svg";
 import { createOrbRenderer } from "../parity/orb-renderer";
+import { playOrbFilm } from "./orb-film";
 import { stillness } from "./sphere";
 
 export function HomeOrb() {
@@ -9,13 +10,18 @@ export function HomeOrb() {
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const renderer = createOrbRenderer(
-      element,
-      Math.round(element.clientWidth * Math.min(window.devicePixelRatio, 2)),
-      false,
-      { state: "idle", level: 0 },
-      () => setLive(true),
+    const pixels = Math.round(
+      element.clientWidth * Math.min(window.devicePixelRatio, 2),
     );
+    const show = () => setLive(true);
+    const renderer =
+      createOrbRenderer(
+        element,
+        pixels,
+        false,
+        { state: "idle", level: 0 },
+        show,
+      ) ?? playOrbFilm(element, pixels, show);
     if (!renderer) return;
     let seen = false;
     const sync = () =>
