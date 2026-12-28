@@ -55,6 +55,8 @@ import { ChatHandoff } from "./handoff/handoff.entity";
 import { HandoffService } from "./handoff/handoff.service";
 import { ArtifactsController } from "./artifacts/artifacts.controller";
 import { ArtifactsService } from "./artifacts/artifacts.service";
+import { OwnKeysController } from "./own-keys/own-keys.controller";
+import { OwnKeysService } from "./own-keys/own-keys.service";
 @Module({
   imports: [
     ConfigModule,
@@ -103,10 +105,12 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     KnowledgeService,
     SkillsService,
     AiGatewayClient,
+    OwnKeysService,
     WorkerTokenGuard,
   ],
   controllers: [
     SkillsController,
+    OwnKeysController,
     WorkspaceController,
     MediaController,
     ArtifactsController,
@@ -141,6 +145,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     SkillsService,
     MeetingsService,
     TextHelpService,
+    OwnKeysService,
   ],
 })
 export class ChatModule {}

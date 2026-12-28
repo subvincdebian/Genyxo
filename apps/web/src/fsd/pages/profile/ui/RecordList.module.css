@@ -524,3 +524,17 @@
   border-radius: 8px;
   font-size: 11px;
 }
+.keyNote {
+  flex: 1;
+  min-width: 0;
+}
+.keyLink {
+  width: fit-content;
+  color: var(--gx-text-2) !important;
+  font-size: 12px;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+:global([data-gx-tone="light"]) .keyMark {
+  filter: invert(1);
+}

@@ -1,3 +1,4 @@
+import { customIds, ownProviders, type OwnProviderId } from "./own-keys.ts";
 import {
   chatTitle,
   count,
@@ -66,6 +67,59 @@ export type Model = Readonly<{
   contextTokens: number | null;
 }>;
 export type Models = Readonly<{ auto: string; items: readonly Model[] }>;
+export type OwnModel = Readonly<{
+  id: string;
+  label: string;
+  provider: OwnProviderId;
+  service: string;
+}>;
+export type OwnKeys = Readonly<{
+  items: readonly Readonly<{
+    provider: OwnProviderId;
+    hint: string;
+    name: string;
+    address: string;
+  }>[];
+  models: readonly OwnModel[];
+}>;
+const ownProvider = (value: unknown): OwnProviderId | null =>
+  [...ownProviders.map(({ id }) => id), ...customIds].find(
+    (id) => id === value,
+  ) ?? null;
+export function readOwnKeys(value: unknown): OwnKeys {
+  const source = isRow(value) ? value : {};
+  const items = rows(source.items, (row) => {
+    const provider = ownProvider(row.provider);
+    return provider
+      ? {
+          provider,
+          hint: text(row.hint),
+          name:
+            ownProviders.find(({ id }) => id === provider)?.name ??
+            text(row.name, provider),
+          address: text(row.address),
+        }
+      : null;
+  });
+  return {
+    items,
+    models: rows(source.models, (row) => {
+      const id = text(row.id);
+      const provider = ownProvider(row.provider);
+      return id && provider
+        ? {
+            id,
+            label: text(row.label, id),
+            provider,
+            service:
+              items.find((item) => item.provider === provider)?.name ??
+              provider,
+          }
+        : null;
+    }),
+  };
+}
+
 export function readModels(value: unknown): Models {
   const source = isRow(value) ? value : {};
   return {

@@ -38,6 +38,7 @@ import { AccountUsage } from "./AccountUsage";
 import { AccountWellbeing } from "./AccountWellbeing";
 import { AccountVoice } from "./AccountVoice";
 import { AccountKeyboard } from "./AccountKeyboard";
+import { AccountKeys } from "./AccountKeys";
 import { AccountSecurity } from "./AccountSecurity";
 import { AccountBilling, AccountReferrals } from "./AccountActivity";
 import { Action, AccountNavIcon, State, useAccountText } from "./account-ui";
@@ -77,6 +78,12 @@ const sections = [
     icon: "sparkles",
     title: "Abilities",
     description: "What Genyxo may use to help you.",
+  },
+  {
+    id: "keys",
+    icon: "lock",
+    title: "Your API keys",
+    description: "Use models with your own account at a provider.",
   },
   {
     id: "pets",
@@ -785,6 +792,7 @@ export function ProfilePage() {
                     ) : (
                       <AccountAbilities open={openView} />
                     ))}
+                  {active === "keys" && <AccountKeys />}
                   {active === "wellbeing" && <AccountWellbeing />}
                   {active === "data" && !view && (
                     <AccountData open={openView} />

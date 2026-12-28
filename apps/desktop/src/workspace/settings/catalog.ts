@@ -48,6 +48,7 @@ export const groups: readonly Readonly<{
         label: ["Capabilities", "Возможности"],
         icon: "spark",
       },
+      { id: "keys", label: ["API keys", "API-ключи"], icon: "key" },
       { id: "code", label: ["Code", "Код"], icon: "code" },
       {
         id: "wellbeing",
@@ -339,6 +340,33 @@ export const entries: readonly Entry[] = [
       "Сайты для агента",
       "block allow закрыть разрешить домен",
       "sites",
+    ],
+  ),
+  ...at(
+    "keys",
+    [
+      "key-openrouter",
+      "OpenRouter key",
+      "Ключ OpenRouter",
+      "api byok token токен свой own",
+    ],
+    [
+      "key-openai",
+      "OpenAI key",
+      "Ключ OpenAI",
+      "api byok gpt chatgpt token токен свой own",
+    ],
+    [
+      "key-anthropic",
+      "Anthropic key",
+      "Ключ Anthropic",
+      "api byok claude token токен свой own",
+    ],
+    [
+      "key-google",
+      "Google Gemini key",
+      "Ключ Google Gemini",
+      "api byok token токен свой own",
     ],
   ),
   ...at(

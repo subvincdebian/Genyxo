@@ -18,6 +18,7 @@ import { IntegrationsModule } from "../../integrations/integrations.module";
 import type { IntegrationsService } from "../../integrations/integrations.service";
 import { BadRequestException } from "@nestjs/common";
 import type { ArtifactsService } from "../artifacts/artifacts.service";
+import type { OwnKeysService } from "../own-keys/own-keys.service";
 import type { ChatController } from "../chat.controller";
 import { PricingService } from "../pricing.service";
 import type { ChatService } from "../chat.service";
@@ -333,6 +334,12 @@ describe("native workspace operations", () => {
   const texts = { help: jest.fn() };
   const meetings = { part: jest.fn(), summary: jest.fn() };
   const handoff = { get: jest.fn(), open: jest.fn(), save: jest.fn() };
+  const ownKeys = {
+    list: jest.fn(),
+    save: jest.fn(),
+    refresh: jest.fn(),
+    remove: jest.fn(),
+  };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
@@ -355,6 +362,7 @@ describe("native workspace operations", () => {
     texts as unknown as TextHelpService,
     meetings as unknown as MeetingsService,
     handoff as unknown as HandoffService,
+    ownKeys as unknown as OwnKeysService,
   );
   beforeEach(() => {
     jest.resetAllMocks();
@@ -415,6 +423,28 @@ describe("native workspace operations", () => {
       operations.run(41, "handoff-open", { ...device, conversationId: 0 }),
     ).rejects.toThrow();
     expect(handoff.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("manages own API keys only for the signed-in person", async () => {
+    ownKeys.save.mockResolvedValue({ items: [], models: [] });
+    await operations.run(7, "keys-save", {
+      provider: "openai",
+      apiKey: "sk-test",
+    });
+    expect(ownKeys.save).toHaveBeenCalledWith(7, "openai", "sk-test", {
+      apiKey: "sk-test",
+    });
+    await operations.run(7, "keys-delete", { provider: "google" });
+    expect(ownKeys.remove).toHaveBeenCalledWith(7, "google");
+    await expect(
+      operations.run(7, "keys-save", {
+        provider: "https://example.com",
+        apiKey: "sk-test",
+      }),
+    ).rejects.toThrow("invalid_request");
+    await expect(operations.run(7, "keys-list", { userId: 8 })).rejects.toThrow(
+      "unexpected_field",
+    );
   });
 
   it("scopes files to the signed-in person and returns bytes as text", async () => {

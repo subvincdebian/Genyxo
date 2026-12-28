@@ -18,8 +18,12 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 88] = [
+const OPERATIONS: [&str; 92] = [
     "models-list",
+    "keys-list",
+    "keys-save",
+    "keys-refresh",
+    "keys-delete",
     "conversations-list",
     "conversations-messages",
     "conversations-update",

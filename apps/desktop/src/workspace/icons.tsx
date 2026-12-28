@@ -67,6 +67,12 @@ const dot = (x: number, y: number, name = "", r = 0.9) => (
 const frame = <rect x="3" y="4.5" width="14" height="11" rx="2" />;
 
 const own = {
+  key: (
+    <>
+      <circle cx="7" cy="13" r="3.5" />
+      <path className="gi-draw" pathLength={1} d="M9.500 10.500 16.500 3.500M13.500 6.500l2.500 2.500" />
+    </>
+  ),
   heading: (
     <path
       className="gi-draw"

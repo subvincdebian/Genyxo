@@ -271,6 +271,12 @@ export function AccountNavIcon({ section }: { section: string }) {
     abilities: (
       <path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z" />
     ),
+    keys: (
+      <>
+        <circle cx="8" cy="15" r="4.5" />
+        <path d="m11.3 11.7 8.2-8.2M16 7l3 3M13.5 9.5l2 2" />
+      </>
+    ),
     wellbeing: (
       <>
         <circle cx="12" cy="13" r="8" />

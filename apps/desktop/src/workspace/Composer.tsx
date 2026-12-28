@@ -27,6 +27,7 @@ import {
 } from "./ComposerMenu";
 import { ContextMeter } from "./ContextMeter";
 import { usePreferences } from "./preferences-context";
+import { ownModelName } from "./own-keys";
 import { chooseDocuments } from "./project-documents";
 import { useInteractions } from "./interactions";
 import { isKey, keyOf, withKey } from "./shortcuts";
@@ -61,17 +62,20 @@ export type ComposerHandle = Readonly<{
 
 export function ModelPicker() {
   const { t } = usePreferences();
-  const { models, model, setModel } = useWorkspace();
+  const { models, ownModels, model, setModel, openSettings } = useWorkspace();
   const [query, setQuery] = useState("");
   const auto = models?.auto ?? "auto";
   const label =
     model === auto
       ? t("Auto", "Авто")
-      : (models?.items.find((item) => item.id === model)?.label ?? model);
-  const found =
-    models?.items.filter((item) =>
-      item.label.toLowerCase().includes(query.trim().toLowerCase()),
-    ) ?? [];
+      : ([...(models?.items ?? []), ...ownModels].find(
+          (item) => item.id === model,
+        )?.label ?? ownModelName(model));
+  const matches = (item: Readonly<{ label: string }>) =>
+    item.label.toLowerCase().includes(query.trim().toLowerCase());
+  const found = models?.items.filter(matches) ?? [];
+  const own = ownModels.filter(matches);
+  const first = found[0] ?? own[0];
   return (
     <Popover
       className="gx-picker"
@@ -93,7 +97,7 @@ export function ModelPicker() {
         };
         return (
           <>
-            {(models?.items.length ?? 0) > 8 && (
+            {(models?.items.length ?? 0) + ownModels.length > 8 && (
               <input
                 className="gx-popover-search"
                 data-autofocus
@@ -102,7 +106,7 @@ export function ModelPicker() {
                 aria-label={t("Find a model", "Найти модель")}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && found[0]) choose(found[0].id);
+                  if (event.key === "Enter" && first) choose(first.id);
                 }}
               />
             )}
@@ -151,7 +155,48 @@ export function ModelPicker() {
                   )}
                 </button>
               ))}
-              {!found.length && query && (
+              {own.length > 0 && (
+                <p className="gx-models-title">{t("Your key", "Ваш ключ")}</p>
+              )}
+              {own.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-item
+                  role="menuitemradio"
+                  aria-checked={model === item.id}
+                  className="gx-item"
+                  title={ownModelName(item.id)}
+                  onClick={() => choose(item.id)}
+                >
+                  <span className="gx-item-label">{item.label}</span>
+                  {model === item.id ? (
+                    <Icon name="check" />
+                  ) : (
+                    <span className="gx-cost">
+                      {item.service}
+                    </span>
+                  )}
+                </button>
+              ))}
+              {!query && ownModels.length === 0 && (
+                <button
+                  type="button"
+                  data-item
+                  role="menuitem"
+                  className="gx-item"
+                  onClick={() => {
+                    close();
+                    openSettings("keys");
+                  }}
+                >
+                  <Icon name="key" />
+                  <span className="gx-item-label">
+                    {t("Use your own API key", "Подключить свой API-ключ")}
+                  </span>
+                </button>
+              )}
+              {!first && query && (
                 <p className="gx-popover-empty">
                   {t("Nothing found", "Ничего не найдено")}
                 </p>

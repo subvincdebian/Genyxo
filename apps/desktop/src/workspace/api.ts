@@ -19,6 +19,7 @@ import {
   readMemory,
   readMessage,
   readModels,
+  readOwnKeys,
   readPlugins,
   readPins,
   readProject,
@@ -69,6 +70,7 @@ import { readDiskHits, readDiskState } from "./disk-files";
 import { readSummary } from "./meeting-notes";
 import { readSeen, type HandAction } from "./pet/control.ts";
 import { count, isRow, rows, strings, text, type Row } from "./values";
+import type { OwnProviderId } from "./own-keys";
 
 async function command(
   name: string,
@@ -169,6 +171,15 @@ export const api = {
     return result?.state === "ready" ? result.data : null;
   },
   models: async () => readModels(await call("models-list")),
+  ownKeys: async () => readOwnKeys(await call("keys-list")),
+  saveOwnKey: async (
+    provider: OwnProviderId,
+    input: Readonly<{ apiKey: string; address?: string; models?: string[] }>,
+  ) => readOwnKeys(await call("keys-save", { provider, ...input })),
+  refreshOwnKey: async (provider: OwnProviderId) =>
+    readOwnKeys(await call("keys-refresh", { provider })),
+  deleteOwnKey: async (provider: OwnProviderId) =>
+    readOwnKeys(await call("keys-delete", { provider })),
   conversations: async (input: Row) => {
     const found = await page("conversations-list", input, readConversation);
     const helpers = helperChats();

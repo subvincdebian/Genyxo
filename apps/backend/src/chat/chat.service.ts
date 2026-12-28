@@ -115,6 +115,11 @@ import { deepResearch } from "./web/deep-research";
 import { RecallService } from "./recall/recall.service";
 import { BrowserService } from "./agent/browser.service";
 import { AiGatewayClient } from "./gateway/ai-gateway.client";
+import { OwnKeyFailure, ownKeyFailure } from "./own-keys/own-key-failure";
+import { OwnKeysService } from "./own-keys/own-keys.service";
+import type { OwnModel } from "./own-keys/own-model";
+import { isOwnModel } from "./own-keys/own-models";
+import type { OwnChunk } from "./own-keys/own-model-streams";
 import {
   agentGeminiDeclarations,
   agentOpenAiTools,
@@ -345,6 +350,7 @@ export type ChatTurnOptions = {
   artifactKind?: ArtifactKind;
   /** Auto mode's pick, saved with the reply. */
   route?: RouteDecision;
+  own?: OwnModel;
 };
 
 /** A reply being generated, kept until it is saved, stopped or fails. */
@@ -462,6 +468,7 @@ export class ChatService {
     @Optional() private skills?: SkillsService,
     @Optional() private conversationStates?: ConversationStateService,
     @Optional() private artifacts?: ArtifactsService,
+    @Optional() private ownKeys?: OwnKeysService,
   ) {
     const groqKey = this.configService.get<string>("GROQ_API_KEY");
     if (groqKey)
@@ -960,7 +967,30 @@ export class ChatService {
    * A structured summary of older turns from the first summary model that
    * answers: the configured one, then free models across two providers.
    */
-  private async summarizeTurns(existing: string, older: Message[]) {
+  private async summarizeOwn(own: OwnModel, prompt: string) {
+    try {
+      let text = "";
+      for await (const token of own.write(
+        SUMMARY_PROMPT,
+        prompt,
+        AbortSignal.timeout(90_000),
+      ))
+        text += token;
+      text = text.replace(/^\s*<think>[\s\S]*?<\/think>/i, "").trim();
+      return text.length > 40 ? text.slice(0, 9000) : "";
+    } catch (error) {
+      this.logger.warn(
+        `Conversation summary with an own key failed (${ownKeyFailure(error).code})`,
+      );
+      return "";
+    }
+  }
+
+  private async summarizeTurns(
+    existing: string,
+    older: Message[],
+    own?: OwnModel | null,
+  ) {
     const models = [
       this.configService.get<string>("CHAT_SUMMARY_MODEL"),
       "google/gemini-3.5-flash-lite",
@@ -973,7 +1003,8 @@ export class ChatService {
     const prompt = `Existing summary:\n${existing || "None"}\n\nOlder messages:\n${older
       .map((item) => this.renderMessageForSummary(item))
       .join("\n\n")
-      .slice(-300_000)}`;
+      .slice(-(own ? own.info.contextTokens * 2 : 300_000))}`;
+    if (own !== undefined) return own ? this.summarizeOwn(own, prompt) : "";
     for (const model of models) {
       try {
         const text = (
@@ -999,9 +1030,10 @@ export class ChatService {
     conversation: Conversation,
     summary: string,
     older: Message[],
+    own?: OwnModel | null,
   ): Promise<string> {
     const next =
-      (await this.summarizeTurns(summary, older)) ||
+      (await this.summarizeTurns(summary, older, own)) ||
       condenseTurns(
         summary,
         older.map((item) => this.renderMessageForSummary(item)),
@@ -1075,6 +1107,7 @@ export class ChatService {
     latestMessage: Message,
     onSummarizing?: () => void,
     limit = SMALL_CONTEXT,
+    own?: OwnModel,
   ): Promise<{
     messages: Message[];
     summary: string;
@@ -1121,7 +1154,7 @@ export class ChatService {
         );
         if (!older.length) continue;
         onSummarizing?.();
-        summary = await this.foldTurns(conversation, summary, older);
+        summary = await this.foldTurns(conversation, summary, older, own);
         compacted = true;
         messages = recent;
         size = recent.reduce(
@@ -1191,15 +1224,21 @@ export class ChatService {
       if (page.length < 40) break;
     }
     const older = messages.slice(0, -2);
+    const last = messages.findLast((item) => item.sender === "bot");
+    const own =
+      older.length && last?.model && isOwnModel(last.model)
+        ? ((await this.ownKeys?.open(userId, last.model).catch(() => null)) ??
+          null)
+        : undefined;
     const summary = older.length
       ? await this.foldTurns(
           conversation,
           conversation.contextSummary || "",
           older,
+          own,
         )
       : conversation.contextSummary || "";
     const project = await this.getProjectContext(conversation);
-    const last = messages.findLast((item) => item.sender === "bot");
     const saved = last
       ? await this.messageRepository.findOne({
           where: { id: last.id, userId },
@@ -1903,10 +1942,14 @@ export class ChatService {
     clientRequestId?: string,
     turnOptions: ChatTurnOptions = {},
   ) {
+    let own = turnOptions.own;
     const abortController = new AbortController();
-    let streamTimeout = setTimeout(() => {
-      abortController.abort();
-    }, 45000);
+    let streamTimeout = setTimeout(
+      () => {
+        abortController.abort();
+      },
+      own ? 300_000 : 45_000,
+    );
     // How the model reached the answer: each step with its time, and the
     // reasoning summary the provider shares. Saved with the reply.
     const turnStartedAt = Date.now();
@@ -1964,6 +2007,7 @@ export class ChatService {
             ),
           ]);
         cost = 0;
+        own = undefined;
         model = "google/gemini-3.5-flash";
       }
       const modelType = this.pricingService.getModelConfig(model)?.type;
@@ -2015,13 +2059,12 @@ export class ChatService {
       }
       res.write(`data: ${activityEvent("Preparing attachments")}\n\n`);
       const normalizedFiles = await this.normalizeAttachedFiles(files);
-      if (
-        providerOf(model) !== "gemini" &&
-        normalizedFiles.some(
-          (file) =>
-            file.mime_type === "application/pdf" && !file.extracted_text,
-        )
-      ) {
+      const scanned = normalizedFiles.some(
+        (file) => file.mime_type === "application/pdf" && !file.extracted_text,
+      );
+      if (own && !own.gemini && scanned)
+        throw new OwnKeyFailure("own_key_scan");
+      if (!own && providerOf(model) !== "gemini" && scanned) {
         // A scanned PDF has no text layer: Gemini reads the pages themselves,
         // so the turn moves to it instead of failing.
         const reader = "google/gemini-3.5-flash";
@@ -2098,6 +2141,7 @@ export class ChatService {
       res.write(`data: ${activityEvent("Loading conversation context")}\n\n`);
       let summarized = false;
       const budgetOf = (name: string) =>
+        own?.info.contextTokens ??
         contextBudget(
           name,
           this.pricingService.getModelConfig(name)?.cost ?? 0,
@@ -2115,6 +2159,7 @@ export class ChatService {
           );
         },
         budgetOf(model),
+        own,
       );
       const { projectSources } = prepared;
       let { messages: dbMessages, summary, usage } = prepared;
@@ -2320,7 +2365,7 @@ export class ChatService {
         clearTimeout(streamTimeout);
         streamTimeout = setTimeout(
           () => abortController.abort(),
-          agent ? 600_000 : mapsContext ? 240_000 : 150_000,
+          agent ? 600_000 : own ? 300_000 : mapsContext ? 240_000 : 150_000,
         );
       }
       const toolSteps: string[] = [];
@@ -2612,7 +2657,10 @@ export class ChatService {
       const needsVision = (files || []).some((file) =>
         /^image\//i.test(file.mime_type || ""),
       );
+      if (own && needsVision && !own.info.vision)
+        throw new OwnKeyFailure("own_key_images");
       if (
+        !own &&
         needsVision &&
         !seesImages(model) &&
         this.pricingService.getModelConfig(model)?.type === ModelType.TEXT
@@ -2675,7 +2723,7 @@ export class ChatService {
             silent = true;
             attempt.abort();
           },
-          providerOf(model) === "nvidia" ? 150_000 : 35_000,
+          own || providerOf(model) === "nvidia" ? 150_000 : 35_000,
         );
         try {
           if (turnOptions.mode === "research" && this.webSearch) {
@@ -2700,27 +2748,48 @@ export class ChatService {
                 toolSteps.push(step);
                 res.write(`data: ${activityEvent(step)}\n\n`);
               },
-              complete: (system, prompt) =>
-                this.completeText(
-                  model,
+              complete: async (system, prompt) => {
+                if (!own)
+                  return this.completeText(
+                    model,
+                    system,
+                    prompt,
+                    abortController.signal,
+                  );
+                let answer = "";
+                for await (const token of own.write(
                   system,
                   prompt,
                   abortController.signal,
-                ),
-              stream: (system, prompt) =>
-                this.streamText(
+                ))
+                  answer += token;
+                return answer;
+              },
+              stream: async (system, prompt) => {
+                if (own) {
+                  for await (const token of own.write(
+                    `${system}\n\n${baseInstruction}`,
+                    prompt,
+                    abortController.signal,
+                  ))
+                    if (token && !(await emit(token))) break;
+                  return;
+                }
+                await this.streamText(
                   model,
                   `${system}\n\n${baseInstruction}`,
                   prompt,
                   emit,
                   abortController.signal,
-                ),
+                );
+              },
             });
             webSources.push(...found);
-          } else if (providerOf(model) === "gemini") {
-            const geminiModelName = model.replace("google/", "");
+          } else if (own ? own.gemini : providerOf(model) === "gemini") {
+            const geminiModelName =
+              own?.remoteId ?? model.replace("google/", "");
             const makeGemini = (name: string) =>
-              this.googleAI.getGenerativeModel(
+              (own?.gemini ?? this.googleAI).getGenerativeModel(
                 {
                   model: name,
                   systemInstruction,
@@ -2931,7 +3000,7 @@ export class ChatService {
                   isLastMessage &&
                   mimeType.startsWith("image/") &&
                   file.data &&
-                  seesImages(model)
+                  (own ? own.info.vision : seesImages(model))
                 ) {
                   contentArray.push({
                     type: "image_url",
@@ -2968,7 +3037,7 @@ export class ChatService {
             // Cloudflare's OpenAI-compatible API mishandles tool calls (models
             // call them unasked and the follow-up is rejected): plain answers.
             let tools =
-              hasTools && usesTools(model)
+              hasTools && (own ? own.info.tools : usesTools(model))
                 ? [
                     ...(toolset
                       ? this.integrationTools!.openAiTools(toolset)
@@ -2986,21 +3055,33 @@ export class ChatService {
                     ...(tasks ? taskOpenAiTools() : []),
                   ]
                 : undefined;
-            const createStreamCall = () =>
-              this.chatClient(model).client.chat.completions.create(
-                {
-                  model: this.chatClient(model).id,
-                  ...providerParams(model),
-                  messages: openRouterMessages as any,
-                  stream: true,
-                  ...(reportsUsage(model)
-                    ? { stream_options: { include_usage: true } }
-                    : {}),
-                  max_tokens: maxOutputFor(model, this.getMaxOutputTokens()),
-                  ...(tools ? { tools } : {}),
-                },
-                { signal: attempt.signal },
-              );
+            const createStreamCall = (): Promise<AsyncIterable<OwnChunk>> =>
+              own
+                ? own.open(
+                    {
+                      messages: openRouterMessages as any,
+                      tools,
+                      maxTokens: own.info.maxOutput,
+                    },
+                    attempt.signal,
+                  )
+                : this.chatClient(model).client.chat.completions.create(
+                    {
+                      model: this.chatClient(model).id,
+                      ...providerParams(model),
+                      messages: openRouterMessages as any,
+                      stream: true,
+                      ...(reportsUsage(model)
+                        ? { stream_options: { include_usage: true } }
+                        : {}),
+                      max_tokens: maxOutputFor(
+                        model,
+                        this.getMaxOutputTokens(),
+                      ),
+                      ...(tools ? { tools } : {}),
+                    },
+                    { signal: attempt.signal },
+                  );
             const openStream = () =>
               this.circuitBreakerService && providerOf(model) === "openrouter"
                 ? this.circuitBreakerService.execute(
@@ -3120,6 +3201,12 @@ export class ChatService {
                 status: 504,
               })
             : caught;
+          if (own && !abortController.signal.aborted) {
+            if (error instanceof EmptyReplyError) break;
+            const failure = ownKeyFailure(error);
+            this.logger.warn(`Own key: ${model} failed (${failure.code})`);
+            throw failure;
+          }
           if (
             fullReply ||
             documents?.started ||

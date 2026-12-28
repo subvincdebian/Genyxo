@@ -25,6 +25,8 @@ import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { TransactionType } from "../transactions/transaction.entity";
 import { UsersService } from "../users/users.service";
 import { ChatService } from "./chat.service";
+import { isOwnModel } from "./own-keys/own-models";
+import { OwnKeysService } from "./own-keys/own-keys.service";
 import { FalService } from "./fal.service";
 import { PricingService } from "./pricing.service";
 import { SendMessageDto } from "./dto/send-message.dto";
@@ -65,6 +67,7 @@ export class ChatController {
     @Optional() private workspaceService?: WorkspaceService,
     @Optional() private factCheckService?: FactCheckService,
     @Optional() private recallService?: RecallService,
+    @Optional() private ownKeys?: OwnKeysService,
   ) {}
 
   @UseGuards(AuthGuard("jwt"))
@@ -315,12 +318,16 @@ export class ChatController {
       route?.model || model || "google/gemini-3.5-flash-lite";
     if (route?.search && !dto.mode) dto.mode = "search";
 
+    const ownModel = isOwnModel(selectedModel);
     const modelConfig = this.pricingService.getModelConfig(selectedModel);
-    if (!modelConfig)
+    if (!modelConfig && !(ownModel && this.ownKeys))
       throw new BadRequestException(`Model ${selectedModel} not supported`);
 
     if (!message?.trim() && !files?.length)
       throw new BadRequestException("Message or files must be provided");
+    const own = ownModel
+      ? await this.ownKeys?.open(userId, selectedModel)
+      : undefined;
     await this.workspaceService?.validateChatInput(userId, dto);
     const claimed = clientRequestId
       ? await this.workspaceService?.claimRequest(userId, clientRequestId, dto)
@@ -343,7 +350,7 @@ export class ChatController {
       return;
     }
 
-    const cost = modelConfig.cost;
+    const cost = modelConfig?.cost ?? 0;
     const isDeducted =
       cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
     if (!isDeducted) {
@@ -386,6 +393,7 @@ export class ChatController {
         artifactKind: dto.artifactKind,
         mode: dto.mode,
         route: route || undefined,
+        own,
       },
     );
   }

@@ -22,6 +22,7 @@ import type {
   ChatSection,
   Conversation,
   Models,
+  OwnModel,
   Project,
   Rating,
   SkillView,
@@ -31,6 +32,7 @@ import { announce } from "./notices";
 import { signal } from "./signals";
 import { usePreferences } from "./preferences-context";
 import { welcomeKey } from "./welcome-answers";
+import { isOwnModel } from "./own-keys";
 import { useFeedback } from "./ui";
 import { meeting } from "./meeting-recorder";
 import { forgetKept } from "./use-kept";
@@ -69,6 +71,7 @@ export type SettingsTab =
   | "desktop"
   | "code"
   | "capabilities"
+  | "keys"
   | "data"
   | "wellbeing"
   | "account"
@@ -82,6 +85,7 @@ export type SettingsTab =
 export const chats = new ChatStore(api);
 export const artifacts = new ArtifactStore(api);
 const modelKey = "genyxo.desktop.model.v1";
+const noOwnModels: readonly OwnModel[] = [];
 
 type Workspace = Readonly<{
   chats: ChatStore;
@@ -132,6 +136,8 @@ type Workspace = Readonly<{
   changeProject: (project: Project, patch: ProjectPatch) => Promise<void>;
   deleteProject: (project: Project) => void;
   models: Models | null;
+  ownModels: readonly OwnModel[];
+  setOwnModels: (models: readonly OwnModel[]) => void;
   model: string;
   setModel: (id: string) => void;
   setDefaultModel: (id: string | null) => void;
@@ -175,6 +181,7 @@ export function WorkspaceProvider({
   const [projectsFailed, setProjectsFailed] = useState(false);
   const [sections, setSections] = useState<readonly ChatSection[]>([]);
   const [models, setModels] = useState<Models | null>(null);
+  const [ownModels, setOwnModels] = useState<readonly OwnModel[] | null>(null);
   const [model, chooseModel] = useState(
     () => localStorage.getItem(modelKey) ?? "auto",
   );
@@ -394,6 +401,10 @@ export function WorkspaceProvider({
     void refreshProjects().catch(() => {});
     void refreshProfile().catch(() => {});
     void api.models().then(setModels, () => {});
+    void api.ownKeys().then(
+      (keys) => setOwnModels(keys.models),
+      () => {},
+    );
     const loadSections = () =>
       void api.preferences().then(
         (value) => {
@@ -647,7 +658,11 @@ export function WorkspaceProvider({
   }, []);
 
   const current =
-    models && model !== models.auto && !models.items.some((m) => m.id === model)
+    models &&
+    model !== models.auto &&
+    !(isOwnModel(model)
+      ? !ownModels || ownModels.some((m) => m.id === model)
+      : models.items.some((m) => m.id === model))
       ? models.auto
       : model;
   const value = useMemo<Workspace>(
@@ -683,6 +698,8 @@ export function WorkspaceProvider({
       changeProject,
       deleteProject,
       models,
+      ownModels: ownModels ?? noOwnModels,
+      setOwnModels,
       model: current,
       setModel,
       setDefaultModel,
@@ -709,6 +726,7 @@ export function WorkspaceProvider({
       loadMoreConversations,
       markMessage,
       models,
+      ownModels,
       navigate,
       newChat,
       createFile,
