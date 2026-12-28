@@ -382,7 +382,7 @@ async function wide() {
 async function card(scheme) {
   const page = await open(scheme);
   page.shots = `${scheme}-`;
-  const trigger = button(page, "Аккаунт и настройки");
+  const trigger = page.getByRole("button", { name: /Аккаунт и настройки$/ });
   await trigger.locator("strong", { hasText: "QA Tester" }).waitFor();
   assert.match(
     await trigger.locator(".gx-credits").innerText(),

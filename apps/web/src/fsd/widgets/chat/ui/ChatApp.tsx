@@ -60,6 +60,7 @@ import "./action-card.css";
 const chatMessages: Record<Language, {
   interrupted: string;
   stopped: string;
+  send: string;
   stop: string;
   videoUnavailable: string;
   loadFailed: string;
@@ -73,6 +74,7 @@ const chatMessages: Record<Language, {
   en: {
     interrupted: "The response was interrupted. Check the conversation before sending again.",
     stopped: "Stopped receiving the response. It may still finish in the conversation.",
+    send: "Send message",
     stop: "Stop receiving the response",
     videoUnavailable: "No video models are available in this picker.",
     loadFailed: "Couldn't load this chat.",
@@ -86,6 +88,7 @@ const chatMessages: Record<Language, {
   uk: {
     interrupted: "Відповідь перервалася. Перевірте розмову, перш ніж надіслати запит знову.",
     stopped: "Отримання відповіді зупинено. Відповідь ще може з’явитися в розмові.",
+    send: "Надіслати повідомлення",
     stop: "Зупинити отримання відповіді",
     videoUnavailable: "У цьому списку немає доступних моделей для відео.",
     loadFailed: "Не вдалося завантажити чат.",
@@ -99,6 +102,7 @@ const chatMessages: Record<Language, {
   es: {
     interrupted: "La respuesta se interrumpió. Revisa la conversación antes de volver a enviar el mensaje.",
     stopped: "Se dejó de recibir la respuesta. Es posible que aún aparezca en la conversación.",
+    send: "Enviar mensaje",
     stop: "Dejar de recibir la respuesta",
     videoUnavailable: "No hay modelos de vídeo disponibles en este selector.",
     loadFailed: "No se pudo cargar este chat.",
@@ -112,6 +116,7 @@ const chatMessages: Record<Language, {
   de: {
     interrupted: "Die Antwort wurde unterbrochen. Prüfe den Chat, bevor du die Nachricht erneut sendest.",
     stopped: "Der Empfang wurde beendet. Die Antwort kann weiterhin im Chat erscheinen.",
+    send: "Nachricht senden",
     stop: "Antwort nicht weiter empfangen",
     videoUnavailable: "In dieser Auswahl sind keine Videomodelle verfügbar.",
     loadFailed: "Dieser Chat konnte nicht geladen werden.",
@@ -125,6 +130,7 @@ const chatMessages: Record<Language, {
   fr: {
     interrupted: "La réponse a été interrompue. Vérifiez la conversation avant de renvoyer le message.",
     stopped: "La réception a été arrêtée. La réponse peut encore apparaître dans la conversation.",
+    send: "Envoyer le message",
     stop: "Arrêter de recevoir la réponse",
     videoUnavailable: "Aucun modèle vidéo n’est disponible dans ce sélecteur.",
     loadFailed: "Impossible de charger ce chat.",
@@ -1264,7 +1270,6 @@ export function ChatApp({
                   disabled={!ready}
                   id="creditsBtn"
                   className="creditsBtn primary"
-                  aria-label="Get More Credits"
                   onClick={(event) => dispatch("chat-15", event)}
                 >
                   {"\n                                "}
@@ -1462,6 +1467,7 @@ export function ChatApp({
                     type="submit"
                     className="send-btn"
                     id="sendBtn"
+                    aria-label={copy.send}
                   >
                     {"\n                                    "}
                     {workspace ? <WorkspaceIcon name="arrow-up" /> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>}

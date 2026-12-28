@@ -412,8 +412,8 @@ export function ComposerPlusMenu({ disabled }: { disabled: boolean }) {
     const input = composerInput();
     if (!input) return;
     const listening = open && menu?.mode !== "plus";
-    if (listening) { input.setAttribute("aria-controls", PALETTE_ID); input.setAttribute("aria-expanded", "true"); }
-    else { input.removeAttribute("aria-controls"); input.setAttribute("aria-expanded", "false"); }
+    if (listening) { input.setAttribute("aria-controls", PALETTE_ID); }
+    else { input.removeAttribute("aria-controls"); }
     if (listening && entries[active]) input.setAttribute("aria-activedescendant", optionId(entries[active]));
     else input.removeAttribute("aria-activedescendant");
   });

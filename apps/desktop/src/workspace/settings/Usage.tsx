@@ -120,10 +120,12 @@ export function UsageTab() {
     if (!before) return null;
     const share = Math.round(((now - before) / before) * 100);
     return (
-      <small>
-        {share.toLocaleString(locale, { signDisplay: "exceptZero" })}%{" "}
-        {t("to the previous period", "к прошлому периоду")}
-      </small>
+      <dd className="gx-stats-note">
+        <small>
+          {share.toLocaleString(locale, { signDisplay: "exceptZero" })}%{" "}
+          {t("to the previous period", "к прошлому периоду")}
+        </small>
+      </dd>
     );
   };
   const periods = t("Period", "Период");
@@ -178,17 +180,19 @@ export function UsageTab() {
                     {credits === null ? "—" : number(credits)}
                   </dd>
                   {left !== null && (
-                    <small>
-                      {left > 365
-                        ? t(
-                            "Enough for over a year",
-                            "Хватит больше чем на год",
-                          )
-                        : t(
-                            `At this pace, enough for ${left} days`,
-                            `При таком темпе хватит на ${left} дн.`,
-                          )}
-                    </small>
+                    <dd className="gx-stats-note">
+                      <small>
+                        {left > 365
+                          ? t(
+                              "Enough for over a year",
+                              "Хватит больше чем на год",
+                            )
+                          : t(
+                              `At this pace, enough for ${left} days`,
+                              `При таком темпе хватит на ${left} дн.`,
+                            )}
+                      </small>
+                    </dd>
                   )}
                 </div>
                 <div>

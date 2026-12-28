@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { finish, open, problems, shot } from "./browser-kit.mjs";
 
 const lengthen = () => {
@@ -56,18 +58,44 @@ const spilled = (page) =>
     }
     return [...new Set(found)];
   });
+const web = createRequire(new URL("../../web/package.json", import.meta.url));
+const axe = readFileSync(
+  createRequire(web.resolve("@axe-core/playwright")).resolve(
+    "axe-core/axe.min.js",
+  ),
+  "utf8",
+);
+const barriers = async (page) => {
+  if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(axe);
+  return page.evaluate(async () => {
+    const { violations } = await window.axe.run(
+      { exclude: ['[aria-hidden="true"]'] },
+      {
+        runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+        rules: {
+          "label-content-name-mismatch": { enabled: false },
+          "aria-required-children": { enabled: false },
+        },
+      },
+    );
+    return violations.flatMap((rule) =>
+      rule.nodes.map((node) => `${rule.id} ${node.target.join(" ")}`),
+    );
+  });
+};
 const spills = [];
 const whole = async (page, place) => {
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(350);
   await shot(page, place);
-  for (const item of await spilled(page)) spills.push(`${place}: ${item}`);
+  for (const item of [...(await spilled(page)), ...(await barriers(page))])
+    spills.push(`${place}: ${item}`);
 };
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 820, height: 700 },
+for (const [scheme, size] of [
+  ["dark", { width: 1440, height: 900 }],
+  ["light", { width: 820, height: 700 }],
 ]) {
-  const page = await open("dark", size, { prepare: lengthen });
+  const page = await open(scheme, size, { prepare: lengthen });
   page.shots = `stress-${size.width}-`;
   const sidebar = page.locator(".gx-sidebar");
   await whole(page, "plugins");
@@ -94,9 +122,31 @@ for (const size of [
   await page.locator(".gx-title").first().click();
   await whole(page, "chat-title");
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+KeyK");
+  await page.locator(".gx-palette").waitFor();
+  await whole(page, "palette");
+  await page.keyboard.press("Escape");
+  await page.locator(".gx-palette").waitFor({ state: "detached" });
+  await sidebar.locator(".gx-row-main").first().click({ button: "right" });
+  await whole(page, "chat-menu");
+  await page.keyboard.press("Escape");
+  await sidebar.locator(".gx-account").click();
+  await whole(page, "account");
+  await page.getByRole("menuitem", { name: "Настройки", exact: true }).click();
+  for (const tab of await page
+    .locator('.gx-settings-tabs [role="tab"]')
+    .all()) {
+    await tab.click();
+    await whole(page, `settings-${(await tab.textContent()).trim()}`);
+  }
+  await page.keyboard.press("Escape");
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
   await page.locator(".gx-mode-switch").getByLabel("Code").click();
   await page.locator(".gx-code-view").waitFor();
   await whole(page, "code");
+  await page.locator(".gx-strip .gx-pill").last().click();
+  await whole(page, "folders");
+  await page.keyboard.press("Escape");
 }
 
 assert.deepEqual(spills, []);

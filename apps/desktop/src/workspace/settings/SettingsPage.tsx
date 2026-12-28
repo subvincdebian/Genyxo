@@ -250,7 +250,7 @@ export function SettingsDialog({ tab }: { tab: SettingsTab }) {
               >
                 {groups.map((group) => (
                   <div key={group.label[0]} role="presentation">
-                    <h4>{t(...group.label)}</h4>
+                    <p aria-hidden="true">{t(...group.label)}</p>
                     {group.tabs.map((item) => (
                       <button
                         key={item.id}

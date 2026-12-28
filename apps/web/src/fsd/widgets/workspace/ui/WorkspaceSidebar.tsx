@@ -1434,7 +1434,11 @@ export function WorkspaceSidebar({
           <button
             type="button"
             className="ws-nav-item ws-btn ws-footer-menu"
-            aria-label={label("menu")}
+            aria-label={
+              profile
+                ? `${profile.name}, ${Number(profile.credits || 0).toLocaleString(lang)} ${t("workspace.credits", "credits")}, ${label("menu")}`
+                : label("menu")
+            }
             aria-haspopup="menu"
             aria-expanded={menu?.kind === "footer"}
             onClick={(event) => openMenu(event, { kind: "footer" })}

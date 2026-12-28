@@ -287,7 +287,7 @@ export function PluginPage({
           </div>
           <Menu
             className="gx-button is-quiet"
-            label={t("Permission", "Разрешения")}
+            label={`${t("Permission", "Разрешения")}: ${policies[plugin.policy].label}`}
             disabled={busy}
             trigger={
               <>

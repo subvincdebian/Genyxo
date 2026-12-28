@@ -379,9 +379,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   margin-right: auto;
   padding: 0;
   border: 0;
@@ -524,7 +524,14 @@
   padding: 8px 8px max(8px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--ws-border, rgba(255, 255, 255, 0.07));
 }
+.ws-sidebar-footer > .ws-tooltip-owner {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
 .ws-sidebar-inner .ws-footer-menu {
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
 }
 .ws-sidebar-inner.is-compact .ws-sidebar-header {

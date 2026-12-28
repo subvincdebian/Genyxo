@@ -650,7 +650,7 @@ dl.px-card > div + div {
 }
 .px-skill-safety small {
   display: block;
-  color: var(--muted);
+  color: var(--soft);
 }
 .px-skill-safety:is([data-safety="caution"], [data-safety="unchecked"]) {
   background: color-mix(in srgb, var(--number) 8%, transparent);

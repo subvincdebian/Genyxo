@@ -375,6 +375,9 @@
   border-color: transparent;
   box-shadow: 0 1px 1px #00000012;
 }
+.page a.primary {
+  color: var(--gx-on-accent, #13251c);
+}
 .primary:hover:not(:disabled) {
   background: var(--gx-accent-hover, var(--gx-mint));
   border-color: transparent;

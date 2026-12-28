@@ -652,7 +652,7 @@ test("workspace theme overrides preserve Your theme across routes and reloads", 
     document.dispatchEvent(new Event("genyxo:theme"));
   }, saved);
   const open = async () => {
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("button", { name: /Menu$/ }).click();
     await page.getByRole("menuitem", { name: "Theme", exact: true }).click();
   };
   const background = () =>

@@ -19,13 +19,19 @@ export function AccountCard() {
   const avatar = useAvatar();
   const name = profile?.name ?? profile?.email;
   const left = credits === null ? null : Math.floor(credits);
+  const balance =
+    left === null
+      ? null
+      : `${left.toLocaleString(locale)} ${creditWord(left, lang)}`;
+  const title = t("Account and settings", "Аккаунт и настройки");
   const leave = () =>
     void signOut().catch((error: unknown) => report(error, leave));
   return (
     <Popover
       className="gx-account"
       popupClassName="gx-account-menu"
-      label={t("Account and settings", "Аккаунт и настройки")}
+      label={[name, balance, title].filter(Boolean).join(", ")}
+      title={title}
       trigger={
         <>
           <span className="gx-avatar gx-secret" aria-hidden="true">
@@ -43,13 +49,13 @@ export function AccountCard() {
             ) : (
               <i className="gx-bone gx-account-bone" />
             )}
-            {left !== null && (
+            {balance !== null && (
               <span
                 className="gx-credits gx-secret"
-                data-empty={left <= 0 || undefined}
+                data-empty={(left ?? 0) <= 0 || undefined}
               >
                 <Icon name="spark" />
-                {`${left.toLocaleString(locale)} ${creditWord(left, lang)}`}
+                {balance}
               </span>
             )}
           </span>

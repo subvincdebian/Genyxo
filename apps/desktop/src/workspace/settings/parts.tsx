@@ -20,7 +20,7 @@ export function Section({
     <section className="gx-set">
       {(title || action) && (
         <header>
-          <h3>{title}</h3>
+          <h2>{title}</h2>
           {action}
         </header>
       )}

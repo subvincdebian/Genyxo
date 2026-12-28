@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  --accent-ink: color-mix(in srgb, var(--accent) 82%, var(--ink));
   --mark: none;
   --bg: #0c0d0d;
   --side: #070808;
@@ -81,9 +82,9 @@
   --string: #1b6b3a;
   --keyword: #6a3fb5;
   --number: #96510a;
-  --function: #1f5fb8;
-  --type: #0f6c70;
-  --property: #a5344f;
+  --function: #1a55a8;
+  --type: #0b6165;
+  --property: #9b2c47;
   --shadow: 0 0 0 1px var(--line), 0 12px 32px #0000001f;
   --tint-red: #c62f2f;
   --tint-orange: #b85410;
@@ -302,7 +303,7 @@ small {
 }
 .gx-button.is-danger {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 78%, var(--ink));
 }
 .gx-button.is-plain {
   color: var(--soft);
@@ -1085,7 +1086,7 @@ select option {
   border-radius: 0.7rem;
 }
 .gx-sidebar-toggle[aria-checked="false"] > :not(.gx-check) {
-  opacity: 0.5;
+  opacity: 0.68;
 }
 .gx-sidebar-handle {
   margin-right: 0.35rem;
@@ -1484,6 +1485,8 @@ select option {
   height: 1rem;
 }
 .gx-side-place .gx-side-chevron {
+  justify-content: center;
+  min-width: 1.5rem;
   padding: 0 0.35rem 0 0.15rem;
 }
 .gx-side-chevron .gx-icon {
@@ -2540,6 +2543,11 @@ select option {
   opacity: 0;
   transition: opacity 120ms ease;
 }
+.gx-tile-check::before {
+  position: absolute;
+  inset: -0.45rem;
+  content: "";
+}
 .gx-tile-check:focus-visible,
 [data-selecting] .gx-tile-check,
 [data-selected] .gx-tile-check {
@@ -2994,7 +3002,7 @@ pre {
 }
 .gx-mode {
   gap: 0.4rem;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .gx-count {
   color: var(--muted);
@@ -3210,6 +3218,10 @@ pre {
 .gx-stats dt {
   color: var(--muted);
   font-size: 0.8125rem;
+}
+.gx-stats dd.gx-stats-note {
+  font: inherit;
+  letter-spacing: normal;
 }
 .gx-stats dd {
   font-size: 1.375rem;
@@ -3934,6 +3946,10 @@ pre {
   width: 0.9rem;
   color: var(--muted);
   opacity: 0;
+}
+.gx-item.gx-item:is([aria-selected="true"], :focus-visible, :hover)
+  :is(small, kbd, .gx-palette-meta) {
+  color: var(--soft);
 }
 .gx-palette [aria-selected="true"] > .gx-palette-enter {
   opacity: 1;

@@ -84,7 +84,7 @@ async function look(page) {
   await page.getByRole("button", { name: "Зелёный" }).first().click();
   await cell(page, "B2").click();
   await cell(page, "B4").click({ modifiers: ["Shift"] });
-  await button(page, "Формат числа").click();
+  await page.getByRole("button", { name: /^Формат числа/ }).click();
   await page.getByRole("menuitemradio", { name: /Гривна/ }).click();
   await saved(page, "%% style B2:B4 format=uah");
   assert.match(await source(page), /%% style A1:D1 bold fill=green/);

@@ -95,7 +95,7 @@
   padding: 0.05rem 0.4rem;
   border-radius: 0.5rem;
   background: var(--press);
-  color: var(--muted);
+  color: var(--soft);
   font-size: 0.6875rem;
 }
 .gx-item-pair {
@@ -340,7 +340,7 @@
   color: var(--tint-orange);
 }
 .gx-access.is-edits {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 :root[data-theme="light"] .gx-access.is-full {
   color: #a8480c;
@@ -834,7 +834,7 @@
 .gx-dots button {
   display: grid;
   place-items: center;
-  width: 1.25rem;
+  width: 1.5rem;
   height: 1.5rem;
 }
 .gx-dots button::before {

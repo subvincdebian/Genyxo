@@ -55,6 +55,7 @@ export function InlineFormula({ tex }: { tex: string }) {
       role="button"
       tabIndex={0}
       className="gx-math"
+      aria-label={`${t("Copy LaTeX", "Скопировать LaTeX")}: ${tex}`}
       data-tip={
         copied
           ? t("Copied", "Скопировано")

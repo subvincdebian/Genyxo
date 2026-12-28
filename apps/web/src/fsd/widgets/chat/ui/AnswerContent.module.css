@@ -91,7 +91,7 @@
 .code [data-numbers] .line { padding-left: 50px; counter-increment: line; }
 .code [data-numbers] .line::before { position: absolute; left: 0; width: 35px; color: var(--gx-muted); content: counter(line); opacity: .65; text-align: right; user-select: none; }
 .token { color: var(--shiki-dark); }
-:global([data-theme="light"]) .token { color: var(--shiki-light); }
+:global([data-theme="light"]) .token { color: color-mix(in srgb, var(--shiki-light) 86%, #000); }
 .line[data-kind="add"] { color: #56c878; background: rgb(46 160 67 / .14); }
 .line[data-kind="remove"] { color: #f58a84; background: rgb(248 81 73 / .13); }
 :global([data-theme="light"]) .line[data-kind="add"] { color: #1a6b35; }

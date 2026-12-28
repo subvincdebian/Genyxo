@@ -62,7 +62,12 @@ export function SideResizer({ at }: { at: SidePlace }) {
           : t("Panel height", "Высота панели")
       }
       aria-valuemin={least}
-      aria-valuenow={size ?? undefined}
+      aria-valuemax={Math.max(
+        least,
+        size ?? rest,
+        upright ? window.innerWidth : window.innerHeight,
+      )}
+      aria-valuenow={size ?? rest}
       tabIndex={0}
       data-dragging={dragging || undefined}
       onPointerDown={(event) => {
