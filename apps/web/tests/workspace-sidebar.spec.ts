@@ -156,6 +156,8 @@ test("sidebar footer shows the account behind Menu, whose services open above it
   const menu = await page.getByRole("menu").boundingBox();
   const button = await footer.getByRole("button", { name: /Menu$/ }).boundingBox();
   expect(menu!.y + menu!.height).toBeLessThanOrEqual(button!.y);
+  const edge = await footer.boundingBox();
+  expect(edge!.x + edge!.width - button!.x - button!.width).toBeCloseTo(button!.x - edge!.x, 0);
 });
 
 test("F2 renames one chat inline and Escape cancels without a request", async ({

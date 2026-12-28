@@ -76,6 +76,6 @@ const film = await page.evaluate(async () => {
   return sheet.toDataURL("image/webp", 0.86).split(",")[1];
 });
 await browser.close();
-const file = new URL("../src/workspace/orb-film.webp", import.meta.url);
+const file = new URL("../../web/public/images/orb-film.webp", import.meta.url);
 await writeFile(file, Buffer.from(film, "base64"));
 console.log(`${Math.round((film.length * 3) / 4 / 1024)} KB`);

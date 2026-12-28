@@ -1,19 +1,22 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useRef, type CSSProperties } from "react";
+import { playOrbFilm } from "@/shared/lib/orb-film";
 import { createOrbRenderer, type OrbInput, type OrbState } from "./orb-renderer";
 
 export type { OrbState };
 
+const paces: Record<OrbState, number> = { idle: 1, listening: 1.7, thinking: 3.3, speaking: 2.3, muted: .45 };
+
 type Bridge = { update(input: OrbInput): void; setRunning(running: boolean): void; dispose(): void };
 
 /** Runs the renderer in a worker on an OffscreenCanvas, or on the page where that is unavailable. */
-function startOrb(canvas: HTMLCanvasElement, pixels: number, reduced: boolean, input: OrbInput, onReady: () => void): Bridge | null {
+function startOrb(canvas: HTMLCanvasElement, pixels: number, reduced: boolean, input: OrbInput, onReady: () => void, onUnsupported: () => void): Bridge | null {
   if ("transferControlToOffscreen" in canvas && typeof Worker !== "undefined") {
     try {
       const offscreen = canvas.transferControlToOffscreen();
       const worker = new Worker(new URL("./orb.worker.ts", import.meta.url));
-      worker.onmessage = ({ data }) => { if (data === "ready") onReady(); else worker.terminate(); };
+      worker.onmessage = ({ data }) => { if (data === "ready") onReady(); else { worker.terminate(); onUnsupported(); } };
       worker.postMessage({ type: "init", canvas: offscreen, pixels, reduced, input }, [offscreen]);
       return {
         update: next => worker.postMessage({ type: "update", input: next }),
@@ -27,14 +30,15 @@ function startOrb(canvas: HTMLCanvasElement, pixels: number, reduced: boolean, i
 
 /**
  * Genyxo's orb: a WebGL glass sphere with a living interior, over the layered
- * CSS orb that shows until the shader is ready, and stays where WebGL would
- * run without a GPU. Rendering starts once the orb is on screen and the
+ * CSS orb that shows until the shader is ready. Where WebGL would run without
+ * a GPU, it plays a seamless loop of frames recorded from the same shader. Rendering starts once the orb is on screen and the
  * browser is idle, off the main thread where supported. `level` (0..1) lets
  * audio drive its glow; it pauses off screen and holds one frame under
  * reduced motion.
  */
 export function GenyxoOrb({ size = 76, state = "idle", level = 0, logo = true, className = "" }: { size?: number; state?: OrbState; level?: number; logo?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const film = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLSpanElement>(null);
   const bridge = useRef<Bridge | null>(null);
   const live = useRef<OrbInput>({ state, level });
@@ -46,8 +50,20 @@ export function GenyxoOrb({ size = 76, state = "idle", level = 0, logo = true, c
     if (!element || !host) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const pixels = Math.round(size * Math.min(window.devicePixelRatio || 1, 2));
-    let visible = false, idle = 0, started = false;
+    let visible = false, idle = 0, started = false, gone = false;
     const running = () => visible && !document.hidden;
+    const playFilm = () => {
+      if (gone || !film.current) return;
+      const player = playOrbFilm(film.current, "/images/orb-film.webp", pixels, () => host.classList.add("is-gl", "is-film"));
+      if (!player) return;
+      player.setPace(paces[live.current.state]);
+      bridge.current = {
+        update: next => player.setPace(paces[next.state]),
+        setRunning: running => player.setRunning(running && !reduced),
+        dispose: player.dispose,
+      };
+      sync();
+    };
     const sync = () => bridge.current?.setRunning(running());
     // A canvas can hand its control to a worker only once, so start once,
     // after the first sighting and an idle moment; React's dev double-run of
@@ -56,24 +72,26 @@ export function GenyxoOrb({ size = 76, state = "idle", level = 0, logo = true, c
       idle = 0;
       if (started) return;
       started = true;
-      bridge.current = startOrb(element, pixels, reduced, live.current, () => host.classList.add("is-gl"));
-      sync();
+      bridge.current = startOrb(element, pixels, reduced, live.current, () => host.classList.add("is-gl"), playFilm);
+      if (bridge.current) sync();
+      else playFilm();
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible && !started && !idle) idle = typeof requestIdleCallback === "function" ? requestIdleCallback(start, { timeout: 1500 }) : window.setTimeout(start, 200);
       sync();
     });
-    observer.observe(element);
+    observer.observe(host);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      gone = true;
       if (idle && typeof cancelIdleCallback === "function") cancelIdleCallback(idle);
       else if (idle) clearTimeout(idle);
       observer.disconnect();
       document.removeEventListener("visibilitychange", sync);
       bridge.current?.dispose();
       bridge.current = null;
-      host.classList.remove("is-gl");
+      host.classList.remove("is-gl", "is-film");
     };
   }, [size]);
 
@@ -87,6 +105,7 @@ export function GenyxoOrb({ size = 76, state = "idle", level = 0, logo = true, c
       <span className="gx-orb-sheen" />
     </span>
     <canvas key={size} ref={canvas} className="gx-orb-canvas" width={size} height={size} />
+    <canvas ref={film} className="gx-orb-canvas gx-orb-film" />
     {logo && <SafeImage className="gx-orb-logo" src="/images/logo.svg" alt="" width={Math.round(size * 0.34)} height={Math.round(size * 0.34)} />}
   </span>;
 }

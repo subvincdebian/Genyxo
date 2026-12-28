@@ -1,5 +1,3 @@
-import sheet from "./orb-film.webp";
-
 const SIZE = 224;
 const COLUMNS = 8;
 const FRAMES = 80;
@@ -8,6 +6,7 @@ const STEP = 45;
 
 export function playOrbFilm(
   canvas: HTMLCanvasElement,
+  source: string,
   pixels: number,
   onReady: () => void,
 ) {
@@ -22,6 +21,8 @@ export function playOrbFilm(
   let frame = 0;
   let before = 0;
   let spent = 0;
+  let pace = 1;
+  let wanted = 1;
   const put = (index: number, alpha: number) => {
     const at = index % FRAMES;
     paper.globalAlpha = alpha;
@@ -46,7 +47,8 @@ export function playOrbFilm(
   };
   const tick = (time: number) => {
     if (time - before >= STEP) {
-      spent += Math.min(time - before, HOLD);
+      pace += (wanted - pace) * 0.15;
+      spent += Math.min(time - before, HOLD) * pace;
       before = time;
       paint();
     }
@@ -58,7 +60,7 @@ export function playOrbFilm(
     before = performance.now();
     frame = requestAnimationFrame(tick);
   };
-  film.src = sheet;
+  film.src = source;
   film.decode().then(
     () => {
       if (gone) return;
@@ -73,6 +75,9 @@ export function playOrbFilm(
     setRunning(next: boolean) {
       running = next;
       sync();
+    },
+    setPace(next: number) {
+      wanted = next;
     },
     dispose() {
       gone = true;

@@ -1,7 +1,8 @@
+import { playOrbFilm } from "@/shared/lib/orb-film";
 import { useEffect, useRef, useState } from "react";
 import logo from "../../../web/public/images/logo.svg";
+import film from "../../../web/public/images/orb-film.webp";
 import { createOrbRenderer } from "../parity/orb-renderer";
-import { playOrbFilm } from "./orb-film";
 import { stillness } from "./sphere";
 
 export function HomeOrb() {
@@ -21,7 +22,7 @@ export function HomeOrb() {
         false,
         { state: "idle", level: 0 },
         show,
-      ) ?? playOrbFilm(element, pixels, show);
+      ) ?? playOrbFilm(element, film, pixels, show);
     if (!renderer) return;
     let seen = false;
     const sync = () =>
