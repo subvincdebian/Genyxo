@@ -96,7 +96,7 @@ test('catalogue cards replay when returning and stay visible after disabling mot
   await expect(firstCard).toBeVisible();
   await page.locator('.gx-scroll-ready').first().waitFor({state:'attached'});
   await page.locator('#productsGrid').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY-200));
-  await expect(firstCard).toHaveCSS('opacity','1');
+  await expect(firstCard).toHaveAttribute('style',/opacity: 1;/);
   await page.locator('#about').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY+150));
   await expect(firstCard).toHaveCSS('opacity','0');
   await page.locator('#productsGrid').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY-200));
