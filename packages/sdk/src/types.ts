@@ -45,6 +45,12 @@ export interface MessageResponse {
   };
 }
 
+export interface ModelInfo {
+  id: string;
+  object: string;
+  owned_by?: string;
+}
+
 export interface StreamEvent {
   id?: string;
   event?: string;
@@ -63,6 +69,7 @@ export interface MessageStreamChunk {
 export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  idleTimeoutMs?: number;
   idempotencyKey?: string;
   headers?: Record<string, string>;
   lastEventId?: string;
@@ -72,6 +79,7 @@ export interface GenyxoClientOptions {
   apiKey?: string;
   baseURL?: string;
   timeoutMs?: number;
+  idleTimeoutMs?: number;
   maxRetries?: number;
   defaultHeaders?: Record<string, string>;
   fetch?: typeof globalThis.fetch;

@@ -1,4 +1,4 @@
-export { Genyxo, MessagesResource } from './client.js';
+export { Genyxo, MessagesResource, ModelsResource } from './client.js';
 export {
   APIConnectionError,
   APIError,
@@ -17,6 +17,7 @@ export type {
   MessageRole,
   MessageStreamChunk,
   MessageUsage,
+  ModelInfo,
   RequestOptions,
   StreamEvent,
   TextContentBlock,

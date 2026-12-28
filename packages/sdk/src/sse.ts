@@ -1,4 +1,33 @@
+import { APIConnectionError } from './errors.js';
 import type { StreamEvent } from './types.js';
+
+type ReadResult = Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>['read']>>;
+
+async function readChunk(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal: AbortSignal | undefined,
+  idleTimeoutMs: number,
+): Promise<ReadResult | 'aborted'> {
+  if (signal?.aborted) return 'aborted';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  const interrupted = new Promise<'aborted'>((resolve, reject) => {
+    onAbort = () => resolve('aborted');
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (idleTimeoutMs > 0) {
+      timer = setTimeout(
+        () => reject(new APIConnectionError(`No data from the Genyxo API for ${Math.ceil(idleTimeoutMs / 1000)} s`)),
+        idleTimeoutMs,
+      );
+    }
+  });
+  try {
+    return await Promise.race([reader.read(), interrupted]);
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  }
+}
 
 /**
  * Zero-dependency RFC 8895 Server-Sent Events parser over a Web ReadableStream.
@@ -7,6 +36,7 @@ import type { StreamEvent } from './types.js';
 export async function* parseSSEStream(
   body: ReadableStream<Uint8Array>,
   signal?: AbortSignal,
+  idleTimeoutMs = 0,
 ): AsyncGenerator<StreamEvent, void, unknown> {
   const reader = body.getReader();
   const decoder = new TextDecoder('utf-8');
@@ -14,6 +44,7 @@ export async function* parseSSEStream(
   let eventId: string | undefined;
   let eventName: string | undefined;
   let dataLines: string[] = [];
+  let finished = false;
 
   const flush = (): StreamEvent | null => {
     if (dataLines.length === 0) {
@@ -32,12 +63,13 @@ export async function* parseSSEStream(
 
   try {
     while (true) {
-      if (signal?.aborted) {
-        await reader.cancel(signal.reason);
-        return;
+      const next = await readChunk(reader, signal, idleTimeoutMs);
+      if (next === 'aborted') return;
+      const { value, done } = next;
+      if (done) {
+        finished = true;
+        break;
       }
-      const { value, done } = await reader.read();
-      if (done) break;
 
       buffer += decoder.decode(value, { stream: true });
       let newlineIdx = buffer.indexOf('\n');
@@ -83,6 +115,7 @@ export async function* parseSSEStream(
     const tail = flush();
     if (tail) yield tail;
   } finally {
+    if (!finished) await reader.cancel(signal?.reason).catch(() => undefined);
     reader.releaseLock();
   }
 }

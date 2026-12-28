@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -27,10 +27,14 @@ export async function loadCredentials(filePath = getCredentialsPath()): Promise<
     const raw = await readFile(filePath, 'utf8');
     const parsed = JSON.parse(raw) as Partial<StoredCredentials>;
     if (typeof parsed.apiKey === 'string' && parsed.apiKey.length > 0) {
-      return { apiKey: parsed.apiKey, baseURL: parsed.baseURL };
+      return { apiKey: parsed.apiKey, ...(parsed.baseURL ? { baseURL: parsed.baseURL } : {}) };
     }
     return null;
   } catch {
     return null;
   }
+}
+
+export async function removeCredentials(filePath = getCredentialsPath()): Promise<void> {
+  await rm(filePath, { force: true });
 }
