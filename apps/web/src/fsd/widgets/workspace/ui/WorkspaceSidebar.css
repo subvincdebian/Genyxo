@@ -985,3 +985,7 @@
 .ws-project-glyph {
   flex-shrink: 0;
 }
+
+.gx-account-avatar { position: relative; }
+.gx-account-unread { position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border: 2px solid var(--gx-sidebar, var(--gx-bg)); border-radius: 50%; background: var(--gx-accent); }
+.ws-menu-count { margin-left: auto; padding: 2px 7px; border-radius: 999px; color: var(--gx-text); background: var(--gx-active); font: 600 11px/1.3 var(--gx-font); font-variant-numeric: tabular-nums; }

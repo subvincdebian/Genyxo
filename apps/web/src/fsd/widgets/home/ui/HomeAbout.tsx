@@ -1,13 +1,9 @@
 "use client";
 
-import type { SyntheticEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { HomeArrow } from "./HomeArrow";
 
-export function HomeAbout({}: {
-  dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
-  ready: boolean;
-}) {
+export function HomeAbout() {
   const { t } = useLanguage();
   return (
     <section className="about-section gx-about" id="about">

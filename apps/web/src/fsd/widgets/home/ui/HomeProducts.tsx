@@ -1,14 +1,11 @@
 "use client";
-import Link from "next/link";
-import { useState, type SyntheticEvent } from "react";
+import { useState } from "react";
 
 import { CREDIT_PACKS } from "@/entities/credit-pack/model/packs";
+import { openCheckoutPage } from "@/shared/lib/checkout-transition";
 import { Localized, useLanguage } from "@/shared/i18n";
 
-export function HomeProducts({}: {
-  dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
-  ready: boolean;
-}) {
+export function HomeProducts() {
   const [expanded, setExpanded] = useState(false);
   const { lang, t } = useLanguage();
   return (
@@ -40,12 +37,17 @@ export function HomeProducts({}: {
                   {pack.credits.toLocaleString(lang)}{" "}
                   {t("workspace.credits", "credits")}
                 </p>
-                <Link
+                <a
                   href={`/checkout?pack=${pack.id}`}
                   className="buy-btn"
+                  onClick={(event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    openCheckoutPage(pack.id, event.currentTarget);
+                  }}
                 >
                   {t("buy_now", "Get credits")}
-                </Link>
+                </a>
               </div>
             </article>
           ))}

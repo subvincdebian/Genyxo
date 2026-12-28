@@ -1,6 +1,6 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { track } from "@/shared/lib/funnel";
 import { useHomeMotion } from "../model/use-home-motion";
@@ -15,7 +15,7 @@ const chapters = [
   { id: "plugins", position: "four", index: "04 / 04", title: "landing.story_plugins_title", body: "landing.story_plugins_body" },
 ];
 
-export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<Element>) => unknown; ready: boolean }) {
+export function HomeHome() {
   const { t } = useLanguage();
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -47,7 +47,7 @@ export function HomeHome({}: { dispatch: (name: string, event: SyntheticEvent<El
     <div className="gx-atmosphere" aria-hidden="true"><div className="gx-light-stage"><div className="gx-light gx-light-a"/><div className="gx-light gx-light-b"/><div className="gx-light gx-light-c"/></div></div>
     <canvas ref={canvas} className="gx-code-field" aria-hidden="true"/>
     <div className="gx-hero-copy">
-      <SafeImage className="gx-brain" src="/images/logo.svg" width="64" height="64" alt="Genyxo"/>
+      <SafeImage className="gx-brain" src="/images/logo.svg" width="64" height="64" alt=""/>
       <p className="gx-eyebrow">{t("landing.eyebrow")}</p>
       <h1><span className="gx-title-line"><span>{t("landing.title")}</span></span><span className="gx-title-line"><span>{t("landing.title_end")}</span></span></h1>
       <p className="gx-intro">{t("landing.intro")}</p>

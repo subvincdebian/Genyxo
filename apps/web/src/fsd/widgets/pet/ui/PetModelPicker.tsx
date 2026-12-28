@@ -1,6 +1,7 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import {
   PET_MODELS,
@@ -28,6 +29,7 @@ export function PetModelPicker({
   onPick: (value: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
   const current = findPetModel(value);
   const [kind, setKind] = useState<PetModelKind>(current.kind);
   const [query, setQuery] = useState("");
@@ -100,7 +102,7 @@ export function PetModelPicker({
           type="button"
           className={styles.star}
           data-on={favorite}
-          aria-label={favorite ? `Remove ${model.label} from favorites` : `Add ${model.label} to favorites`}
+          aria-label={`${favorite ? t("pets.unfavorite", "Remove from favorites") : t("pets.favorite", "Add to favorites")}: ${model.label}`}
           aria-pressed={favorite}
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
@@ -119,7 +121,7 @@ export function PetModelPicker({
 
   return (
     <div className={styles.palette}>
-      <div className={styles.tabs} role="tablist" aria-label="What to create" style={{ "--tab": TABS.findIndex((tab) => tab.kind === kind) } as CSSProperties}>
+      <div className={styles.tabs} role="tablist" aria-label={t("pets.what_to_create", "What to create")} style={{ "--tab": TABS.findIndex((tab) => tab.kind === kind) } as CSSProperties}>
         <span className={styles.tabGlider} aria-hidden="true" />
         {TABS.map((tab) => (
           <button
@@ -132,7 +134,7 @@ export function PetModelPicker({
               setActive("");
             }}
           >
-            {tab.label}
+            {t(`pets.tab_${tab.kind}`, tab.label)}
           </button>
         ))}
       </div>
@@ -146,21 +148,21 @@ export function PetModelPicker({
             setActive("");
           }}
           onKeyDown={keys}
-          placeholder="Search models"
-          aria-label="Search models"
+          placeholder={t("pets.search_models", "Search models")}
+          aria-label={t("pets.search_models", "Search models")}
         />
       </label>
-      <div ref={list} key={kind} className={styles.list} role="listbox" aria-label="Models">
+      <div ref={list} key={kind} className={styles.list} role="listbox" aria-label={t("pets.models", "Models")}>
         {favoriteModels.length > 0 && (
-          <div className={styles.section} role="group" aria-label="Favorites">
-            <p className={styles.label}>Favorites</p>
+          <div className={styles.section} role="group" aria-label={t("pets.favorites", "Favorites")}>
+            <p className={styles.label}>{t("pets.favorites", "Favorites")}</p>
             {favoriteModels.map((model) => option(model, `fav-${model.value}`))}
           </div>
         )}
         {groups.map((group) => {
           const open = isOpen(group.provider);
           return (
-            <div key={group.provider} className={styles.provider} role="group" aria-label={`${group.provider} models`}>
+            <div key={group.provider} className={styles.provider} role="group" aria-label={group.provider}>
               {kind === "chat" && !needle && (
                 <button
                   type="button"
@@ -181,7 +183,7 @@ export function PetModelPicker({
             </div>
           );
         })}
-        {!groups.length && <p className={styles.empty}>No compatible models found</p>}
+        {!groups.length && <p className={styles.empty}>{t("pets.no_models", "No compatible models found")}</p>}
       </div>
     </div>
   );
