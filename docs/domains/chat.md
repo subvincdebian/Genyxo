@@ -13,6 +13,19 @@
 
 Начните с [тестов workspace](../../apps/backend/src/chat/workspace/workspace.service.spec.ts), [fallback](../../apps/backend/src/chat/routing/fallback.spec.ts) и [цены](../../apps/backend/src/chat/pricing.service.spec.ts).
 
+## Корзина
+
+- Удаление чата, проекта, файла библиотеки и документа рядом с чатом ставит `deletedAt`. Запись хранится 30 дней, потом [обслуживание](../../apps/backend/src/account-data/maintenance.controller.ts) удаляет её вместе с файлами и заданиями. Файлы в корзине входят в лимит хранения.
+- `GET /chat/workspace/trash`, `POST .../trash/:kind/:id/restore`, `DELETE .../trash/:kind/:id` и `DELETE .../trash` работают только с записями владельца. Виды: `chat`, `project`, `library`, `artifact`.
+- При удалении чата публичная ссылка пропадает сразу и не возвращается. Задания и память проекта возвращаются вместе с ним.
+- TypeORM скрывает удалённые записи в `find` и в связях. В своём SQL и в соединении по сущности условие `deletedAt IS NULL` пишите сами.
+
+## Поиск, оценка ответа и задания
+
+- [Поиск по сообщениям](../../apps/backend/src/chat/message-search.ts) использует полнотекстовый индекс и ищет слова с начала. Если индекс ничего не нашёл или запрос ему не подходит, поиск идёт по подстроке.
+- `POST /chat/messages/:id/rating` принимает `like`, `dislike` или `null` и хранит оценку в `meta.rating` ответа.
+- `GET /chat/workspace/scheduled/:id/runs` отдаёт последние 20 запусков. После пяти неудач подряд задание ставится на паузу, владелец получает уведомление.
+
 ## Свои API-ключи
 
 [Модуль](../../apps/backend/src/chat/own-keys) хранит по одному ключу OpenRouter, OpenAI, Anthropic и Google Gemini на пользователя и до пяти других сервисов с OpenAI-совместимым API (`custom-1` … `custom-5`). Адреса четырёх провайдеров зашиты в код, адрес другого сервиса вводит пользователь.

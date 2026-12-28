@@ -34,21 +34,21 @@ flowchart LR
 
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 383 | 1151 | 5229 | 275 | 0 | 25 |
-| [apps/browser](../../apps/browser) | 5 | 5 | 69 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 336 | 1614 | 7347 | 0 | 0 | 0 |
+| [apps/ai-gateway](../../apps/ai-gateway) | 30 | 109 | 0 | 8 | 0 | 0 |
+| [apps/backend](../../apps/backend) | 421 | 1325 | 6052 | 302 | 0 | 32 |
+| [apps/browser](../../apps/browser) | 7 | 7 | 80 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 342 | 1650 | 7417 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 2 | 0 | 0 | 0 | 0 | 0 |
-| [apps/status-page](../../apps/status-page) | 1 | 0 | 52 | 0 | 0 | 0 |
+| [apps/status-page](../../apps/status-page) | 1 | 0 | 55 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
-| [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 497 | 1201 | 5192 | 0 | 42 | 0 |
-| [apps/workers](../../apps/workers) | 14 | 21 | 61 | 0 | 0 | 0 |
-| [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
+| [apps/vscode-extension](../../apps/vscode-extension) | 5 | 5 | 18 | 0 | 0 | 0 |
+| [apps/web](../../apps/web) | 536 | 1459 | 6037 | 0 | 39 | 0 |
+| [apps/workers](../../apps/workers) | 15 | 25 | 73 | 0 | 0 | 0 |
+| [packages/cli](../../packages/cli) | 3 | 3 | 24 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
 | [packages/contracts](../../packages/contracts) | 10 | 14 | 858 | 0 | 2 | 0 |
 | [packages/db](../../packages/db) | 10 | 8 | 29 | 0 | 0 | 6 |
-| [packages/sdk](../../packages/sdk) | 5 | 8 | 30 | 0 | 2 | 0 |
+| [packages/sdk](../../packages/sdk) | 5 | 9 | 47 | 0 | 3 | 0 |
 | [packages/ui](../../packages/ui) | 13 | 23 | 22 | 0 | 0 | 0 |
 
 Групп циклических импортов с учётом типов — 6, без явных type-only связей — 1. Неразрешённых локальных импортов — 0.
@@ -64,8 +64,8 @@ flowchart LR
 ```mermaid
 flowchart LR
   n8["packages/contracts"] -->|2| n0["apps/backend"]
-  n10["packages/sdk"] -->|2| n12["apps/ai-gateway"]
-  n4["apps/web"] -->|42| n0["apps/backend"]
+  n10["packages/sdk"] -->|3| n12["apps/ai-gateway"]
+  n4["apps/web"] -->|39| n0["apps/backend"]
 ```
 
 ## Связи TypeORM
@@ -101,8 +101,15 @@ flowchart LR
   n39["knowledge_chunks"]
   n40["invoices"]
   n41["invoice_sequences"]
-  n42["payment_events"]
-  n43["funnel_daily"]
+  n42["staff_members"]
+  n43["activity_daily"]
+  n44["metrics_daily"]
+  n45["ai_usage_daily"]
+  n46["service_settings"]
+  n47["support_messages"]
+  n48["support_files"]
+  n49["payment_events"]
+  n50["funnel_daily"]
   n22 -->|conversation| n27
   n22 -->|user| n26
   n23 -->|user| n26
@@ -121,8 +128,9 @@ flowchart LR
   n37 -->|user| n26
   n38 -->|project| n35
   n39 -->|source| n38
+  n42 -->|user| n26
 ```
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure 34585c1ea7a158199eb3524b40f76e368aa68e8c278299a9970beca2403ca64f -->
+<!-- structure 19f393e3e300fd3022acf98b0bfa4100c69f274e77480a5de81aa5309a0a36f6 -->

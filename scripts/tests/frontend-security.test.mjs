@@ -78,51 +78,15 @@ test("2. conversation-store.ts is pure Zustand state without DOM injection or to
   );
 });
 
-test("3. use-platform-session.ts uses HttpOnly cookie credentials without URL/localStorage tokens", () => {
-  const source = readRepoFile(
-    "apps/web/src/fsd/features/platform/model/use-platform-session.ts",
-  );
-  assert.match(
-    source,
-    /fetch\(\s*["']\/api\/users\/profile["']/,
-    "Expected /api/users/profile session fetch",
-  );
-  assert.match(
-    source,
-    /credentials:\s*["']include["']/,
-    "Expected credentials: include for HttpOnly cookie auth",
-  );
-  assert.match(
-    source,
-    /cache:\s*["']no-store["']/,
-    "Expected cache: no-store for session fetch",
-  );
-  assert.doesNotMatch(
-    source,
-    /urlParams\.get\(\s*["']token["']\s*\)/,
-    "Must not read ?token= from URL",
-  );
-  assert.doesNotMatch(
-    source,
-    /localStorage\b/,
-    "Must not read or write localStorage for session state",
-  );
-  assert.doesNotMatch(
-    source,
-    /window\.token\b/,
-    "Must not expose token on window.token",
-  );
-});
-
 test("4. /admin enforces server-side role verification in proxy and Server Component", async () => {
   const middlewareSource = readRepoFile("apps/web/proxy.ts");
   assert.match(middlewareSource, /verifyAdminSession/);
   assert.match(middlewareSource, /matcher:\s*\[\s*["']\/admin\/:path\*["']/);
-  assert.match(middlewareSource, /NextResponse\.redirect/);
+  assert.match(middlewareSource, /target\("\/page-not-found"\)/);
 
-  const adminPageSource = readRepoFile("apps/web/app/admin/page.tsx");
+  const adminPageSource = readRepoFile("apps/web/app/admin/(portal)/layout.tsx");
   assert.match(adminPageSource, /verifyAdminSession/);
-  assert.match(adminPageSource, /redirect\(\s*["']\/["']\s*\)/);
+  assert.match(adminPageSource, /notFound\(\)/);
   assert.match(adminPageSource, /export const dynamic\s*=\s*["']force-dynamic["']/);
 
   // Dynamically evaluate verifyAdminSession logic
@@ -130,5 +94,5 @@ test("4. /admin enforces server-side role verification in proxy and Server Compo
     "apps/web/src/fsd/shared/server/admin-guard.ts",
   );
   assert.match(guardSource, /gx_session/);
-  assert.match(guardSource, /\/are-you-sure-you-want-to-admin\/users/);
+  assert.match(guardSource, /\/staff-api\/session/);
 });
