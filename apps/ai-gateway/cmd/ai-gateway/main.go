@@ -28,10 +28,11 @@ func main() {
 	cfg := config.Load()
 
 	router := providers.NewRouter(cfg.HedgeDelay, cfg.CircuitFailThresh, cfg.CircuitOpenTimeout)
-	router.Register(providers.NewOpenAIProvider(cfg.OpenAIAPIKey, cfg.OpenAIBaseURL))
-	router.Register(providers.NewAnthropicProvider(cfg.AnthropicAPIKey, cfg.AnthropicBaseURL))
-	router.Register(providers.NewGeminiProvider(cfg.GeminiAPIKey, cfg.GeminiBaseURL))
-	router.Register(providers.NewOpenRouterProvider(cfg.OpenRouterAPIKey, cfg.OpenRouterURL))
+	limits := providers.Timeouts{Header: cfg.ProviderHeaderTimeout, Idle: cfg.ProviderIdleTimeout}
+	router.Register(providers.NewOpenAIProvider(cfg.OpenAIAPIKey, cfg.OpenAIBaseURL, limits))
+	router.Register(providers.NewAnthropicProvider(cfg.AnthropicAPIKey, cfg.AnthropicBaseURL, limits))
+	router.Register(providers.NewGeminiProvider(cfg.GeminiAPIKey, cfg.GeminiBaseURL, limits))
+	router.Register(providers.NewOpenRouterProvider(cfg.OpenRouterAPIKey, cfg.OpenRouterURL, limits))
 
 	var store streamstore.Store
 	var cleaner interface{ CleanupExpired() int }
@@ -113,7 +114,7 @@ func main() {
 	).WithSemanticCache(semCache).WithDLPFilter(dlpFilter).WithCompressor(compressor)
 
 	keys := auth.NewKeyStore(cfg.ScopedAPIKeys)
-	handler := httpapi.NewServer(engine, keys, cfg.InternalAuthToken, cfg.HeartbeatInterval)
+	handler := httpapi.NewServer(engine, keys, cfg.InternalAuthToken, cfg.HeartbeatInterval).WithModels(cfg.PublicModels)
 
 	// Enable HTTP/1.1 + unencrypted HTTP/2 (h2c) for ConnectRPC in Go 1.24+.
 	var protocols http.Protocols

@@ -20,7 +20,7 @@ type Request struct {
 	SystemPrompt      string    `json:"system_prompt,omitempty"`
 	Messages          []Message `json:"messages"`
 	MaxTokens         int       `json:"max_tokens,omitempty"`
-	Temperature       float64   `json:"temperature,omitempty"`
+	Temperature       *float64  `json:"temperature,omitempty"`
 	JSONMode          bool      `json:"json_mode,omitempty"`
 	EnablePromptCache bool      `json:"enable_prompt_cache,omitempty"`
 	SkipSemanticCache bool      `json:"skip_semantic_cache,omitempty"`
@@ -28,6 +28,14 @@ type Request struct {
 	CompressionMode   string    `json:"compression_mode,omitempty"`
 	FallbackModels    []string  `json:"fallback_models,omitempty"`
 	PromptCacheKey    string    `json:"prompt_cache_key,omitempty"`
+	IdempotencyKey    string    `json:"-"`
+}
+
+func (r Request) TemperatureOr(fallback float64) float64 {
+	if r.Temperature == nil {
+		return fallback
+	}
+	return *r.Temperature
 }
 
 // Usage captures exact input, output, and prompt-cached token counts.
@@ -56,10 +64,16 @@ type Provider interface {
 
 // HealthSnapshot reports circuit breaker and latency metrics for a provider.
 type HealthSnapshot struct {
-	Provider            string `json:"provider"`
-	CircuitState        string `json:"circuit_state"`
-	ConsecutiveFailures int64  `json:"consecutive_failures"`
-	TotalRequests       int64  `json:"total_requests"`
-	TotalFailures       int64  `json:"total_failures"`
-	P50LatencyMs        int64  `json:"p50_latency_ms"`
+	Provider            string  `json:"provider"`
+	CircuitState        string  `json:"circuit_state"`
+	ConsecutiveFailures int64   `json:"consecutive_failures"`
+	TotalRequests       int64   `json:"total_requests"`
+	TotalFailures       int64   `json:"total_failures"`
+	P50LatencyMs        int64   `json:"p50_latency_ms"`
+	TotalSuccesses      int64   `json:"total_successes"`
+	TotalRejections     int64   `json:"total_rejections"`
+	InputTokens         int64   `json:"input_tokens"`
+	OutputTokens        int64   `json:"output_tokens"`
+	LatencySumMs        int64   `json:"-"`
+	LatencyBuckets      []int64 `json:"-"`
 }

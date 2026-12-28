@@ -241,7 +241,7 @@ func (c *SemanticCache) Lookup(ctx context.Context, req providers.Request) Looku
 	if c == nil || !c.cfg.Enabled || req.SkipSemanticCache || req.UserID == "" {
 		return LookupResult{}
 	}
-	if req.Temperature > c.cfg.MaxTemperature {
+	if req.TemperatureOr(0) > c.cfg.MaxTemperature {
 		return LookupResult{}
 	}
 
@@ -323,11 +323,11 @@ func (c *SemanticCache) Lookup(ctx context.Context, req providers.Request) Looku
 }
 
 // Store inserts a completed response into both L1 exact and L2 semantic partitions.
-func (c *SemanticCache) Store(ctx context.Context, req providers.Request, content, provider, finishReason string, usage providers.Usage) {
+func (c *SemanticCache) Store(ctx context.Context, req providers.Request, content, provider, model, finishReason string, usage providers.Usage) {
 	if c == nil || !c.cfg.Enabled || req.SkipSemanticCache || req.UserID == "" || content == "" {
 		return
 	}
-	if req.Temperature > c.cfg.MaxTemperature {
+	if req.TemperatureOr(0) > c.cfg.MaxTemperature {
 		return
 	}
 
@@ -339,7 +339,7 @@ func (c *SemanticCache) Store(ctx context.Context, req providers.Request, conten
 		ExactKey:     exactKey,
 		PartitionKey: partKey,
 		OrgID:        req.OrgID,
-		Model:        req.Model,
+		Model:        model,
 		Content:      content,
 		Provider:     provider,
 		FinishReason: finishReason,

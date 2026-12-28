@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -21,7 +22,6 @@ import (
 	"github.com/genyxo/ai-gateway/internal/gateway"
 	"github.com/genyxo/ai-gateway/internal/providers"
 	"github.com/genyxo/ai-gateway/internal/realtime"
-	"github.com/genyxo/ai-gateway/internal/streamstore"
 )
 
 // Server exposes:
@@ -38,6 +38,7 @@ type Server struct {
 	internalToken     string
 	heartbeatInterval time.Duration
 	mux               *http.ServeMux
+	models            []string
 }
 
 func NewServer(
@@ -68,9 +69,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
-	s.mux.HandleFunc("GET /readyz", s.handleHealth)
+	s.mux.HandleFunc("GET /readyz", s.handleReady)
 	s.mux.HandleFunc("GET /metrics", s.handleMetrics)
 
+	s.mux.HandleFunc("GET /v1/models", s.handleModels)
 	s.mux.HandleFunc("POST /v1/chat/completions", s.handleOpenAIChatCompletions)
 	s.mux.HandleFunc("POST /v1/messages", s.handleAnthropicMessages)
 	s.mux.HandleFunc("POST /v1/realtime/sessions", s.handleCreateRealtimeSession)
@@ -82,6 +84,44 @@ func (s *Server) routes() {
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
+}
+
+// WithModels sets the model identifiers that GET /v1/models returns.
+func (s *Server) WithModels(models []string) *Server {
+	s.models = models
+	return s
+}
+
+func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.keys.AuthenticateRequest(r, ""); err != nil {
+		writeAuthError(w, err)
+		return
+	}
+	data := make([]map[string]string, 0, len(s.models))
+	for _, id := range s.models {
+		data = append(data, map[string]string{"id": id, "object": "model", "owned_by": providers.ResolveProvider(id)})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
+}
+
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	providersReady, storageErr := s.engine.Readiness(ctx)
+	status, code := "ok", http.StatusOK
+	checks := map[string]string{"providers": "ok", "storage": "ok"}
+	if storageErr != nil {
+		status = "degraded"
+		checks["storage"] = "unavailable"
+	}
+	if !providersReady {
+		status, code = "unavailable", http.StatusServiceUnavailable
+		checks["providers"] = "unavailable"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "checks": checks})
 }
 
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
@@ -139,6 +179,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# HELP ai_gateway_realtime_active_sessions Current active realtime voice sessions\n")
 	fmt.Fprintf(w, "# TYPE ai_gateway_realtime_active_sessions gauge\n")
 	fmt.Fprintf(w, "ai_gateway_realtime_active_sessions %d\n", s.realtime.ActiveCount())
+	writeProviderMetrics(w, s.engine.ProviderHealth())
 }
 
 func (s *Server) handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
@@ -153,14 +194,23 @@ func (s *Server) handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Requ
 		Messages          []providers.Message `json:"messages"`
 		Stream            bool                `json:"stream"`
 		MaxTokens         int                 `json:"max_tokens"`
-		Temperature       float64             `json:"temperature"`
+		Temperature       *float64            `json:"temperature"`
 		EnablePromptCache bool                `json:"enable_prompt_cache"`
 		SkipCompression   bool                `json:"skip_compression"`
 		CompressionMode   string              `json:"compression_mode"`
 		FallbackModels    []string            `json:"fallback_models"`
 		StreamID          string              `json:"stream_id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&body); err != nil {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+	if err == nil {
+		err = json.Unmarshal(raw, &body)
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
+	idempotencyKey, err := ownIdempotencyKey(principal, r, raw)
+	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
@@ -177,13 +227,17 @@ func (s *Server) handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Requ
 		SkipCompression:   body.SkipCompression,
 		CompressionMode:   body.CompressionMode,
 		FallbackModels:    body.FallbackModels,
+		IdempotencyKey:    idempotencyKey,
 	}
 
 	if !body.Stream {
-		res, err := s.engine.Complete(r.Context(), req)
+		res, replayed, err := s.engine.CompleteOnce(r.Context(), req)
 		if err != nil {
 			writeEngineError(w, err)
 			return
+		}
+		if replayed {
+			w.Header().Set("Idempotency-Replayed", "true")
 		}
 		if res.CacheStatus != "" {
 			w.Header().Set("X-Cache", res.CacheStatus)
@@ -244,14 +298,23 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 		Messages          []providers.Message `json:"messages"`
 		Stream            bool                `json:"stream"`
 		MaxTokens         int                 `json:"max_tokens"`
-		Temperature       float64             `json:"temperature"`
+		Temperature       *float64            `json:"temperature"`
 		EnablePromptCache bool                `json:"enable_prompt_cache"`
 		SkipCompression   bool                `json:"skip_compression"`
 		CompressionMode   string              `json:"compression_mode"`
 		FallbackModels    []string            `json:"fallback_models"`
 		StreamID          string              `json:"stream_id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&body); err != nil {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+	if err == nil {
+		err = json.Unmarshal(raw, &body)
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
+	idempotencyKey, err := ownIdempotencyKey(principal, r, raw)
+	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
@@ -269,13 +332,17 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 		SkipCompression:   body.SkipCompression,
 		CompressionMode:   body.CompressionMode,
 		FallbackModels:    body.FallbackModels,
+		IdempotencyKey:    idempotencyKey,
 	}
 
 	if !body.Stream {
-		res, err := s.engine.Complete(r.Context(), req)
+		res, replayed, err := s.engine.CompleteOnce(r.Context(), req)
 		if err != nil {
 			writeEngineError(w, err)
 			return
+		}
+		if replayed {
+			w.Header().Set("Idempotency-Replayed", "true")
 		}
 		if res.CacheStatus != "" {
 			w.Header().Set("X-Cache", res.CacheStatus)
@@ -356,6 +423,22 @@ func ownStreamID(p auth.Principal, given string) string {
 	return prefix + id
 }
 
+const maxIdempotencyKey = 255
+
+func ownIdempotencyKey(p auth.Principal, r *http.Request, body []byte) (string, error) {
+	given := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if given == "" {
+		return "", nil
+	}
+	if len(given) > maxIdempotencyKey {
+		return "", fmt.Errorf("Idempotency-Key is longer than %d characters", maxIdempotencyKey)
+	}
+	sum := sha256.New()
+	fmt.Fprintf(sum, "%s\x00%s\x00%s\x00", streamPrefix(p), r.URL.Path, given)
+	_, _ = sum.Write(body)
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
 func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, streamID, lastEventID, format string) {
 	ch, err := s.engine.Subscribe(r.Context(), streamID, lastEventID)
 	if err != nil {
@@ -374,6 +457,7 @@ func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, streamID, last
 		flusher.Flush()
 	}
 
+	out := newSSEWriter(w, format, lastEventID)
 	hb := time.NewTicker(s.heartbeatInterval)
 	defer hb.Stop()
 
@@ -389,7 +473,7 @@ func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, streamID, last
 				}
 				return
 			}
-			if err := writeSSEEvent(w, ev, format); err != nil {
+			if err := out.write(ev); err != nil {
 				return
 			}
 			if flusher != nil {
@@ -406,67 +490,6 @@ func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, streamID, last
 			return
 		}
 	}
-}
-
-func writeSSEEvent(w io.Writer, ev streamstore.Event, format string) error {
-	var payload []byte
-	var err error
-
-	switch format {
-	case "anthropic":
-		switch ev.Type {
-		case streamstore.EventDelta:
-			payload, err = json.Marshal(map[string]any{
-				"type":  "content_block_delta",
-				"delta": map[string]string{"type": "text_delta", "text": ev.Delta},
-			})
-		case streamstore.EventDone:
-			payload, err = json.Marshal(map[string]any{
-				"type":        "message_stop",
-				"stop_reason": ev.FinishReason,
-				"usage":       ev.Usage,
-			})
-		default:
-			payload, err = json.Marshal(ev)
-		}
-	default: // openai-compatible
-		switch ev.Type {
-		case streamstore.EventDelta:
-			payload, err = json.Marshal(map[string]any{
-				"id":     ev.StreamID,
-				"object": "chat.completion.chunk",
-				"model":  ev.Model,
-				"choices": []map[string]any{
-					{
-						"index": 0,
-						"delta": map[string]string{"content": ev.Delta},
-					},
-				},
-			})
-		case streamstore.EventDone:
-			payload, err = json.Marshal(map[string]any{
-				"id":     ev.StreamID,
-				"object": "chat.completion.chunk",
-				"model":  ev.Model,
-				"choices": []map[string]any{
-					{
-						"index":         0,
-						"delta":         map[string]string{},
-						"finish_reason": ev.FinishReason,
-					},
-				},
-				"usage": ev.Usage,
-			})
-		default:
-			payload, err = json.Marshal(ev)
-		}
-	}
-	if err != nil {
-		return err
-	}
-
-	_, err = fmt.Fprintf(w, "id: %s\nevent: %s\ndata: %s\n\n", ev.ID, ev.Type, payload)
-	return err
 }
 
 func writeAuthError(w http.ResponseWriter, err error) {
@@ -488,6 +511,11 @@ func writeEngineError(w http.ResponseWriter, err error) {
 			w.Header().Set("Retry-After", fmt.Sprintf("%.0f", rlErr.Decision.RetryAfter.Seconds()))
 		}
 		writeJSONError(w, http.StatusTooManyRequests, "rate_limit_error", rlErr.Error())
+		return
+	}
+	if errors.Is(err, gateway.ErrStillRunning) {
+		w.Header().Set("Retry-After", "2")
+		writeJSONError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 		return
 	}
 	slog.Error("completion failed", "error", err)

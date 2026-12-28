@@ -16,19 +16,19 @@ import (
 // AnthropicProvider streams from Anthropic /v1/messages with ephemeral prompt caching
 // and exact cache_read_input_tokens / cache_creation_input_tokens accounting.
 type AnthropicProvider struct {
-	apiKey  string
-	baseURL string
-	client  *http.Client
+	apiKey   string
+	baseURL  string
+	upstream upstream
 }
 
-func NewAnthropicProvider(apiKey, baseURL string) *AnthropicProvider {
+func NewAnthropicProvider(apiKey, baseURL string, limits ...Timeouts) *AnthropicProvider {
 	if baseURL == "" {
 		baseURL = "https://api.anthropic.com/v1"
 	}
 	return &AnthropicProvider{
-		apiKey:  apiKey,
-		baseURL: strings.TrimRight(baseURL, "/"),
-		client:  newHighConcurrencyHTTPClient(),
+		apiKey:   apiKey,
+		baseURL:  strings.TrimRight(baseURL, "/"),
+		upstream: newUpstream(limits),
 	}
 }
 
@@ -36,7 +36,7 @@ func (p *AnthropicProvider) Name() string { return "anthropic" }
 
 func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk func(Chunk) error) (Usage, string, error) {
 	if p.apiKey == "" {
-		return Usage{}, "", fmt.Errorf("anthropic: API key not configured")
+		return Usage{}, "", fmt.Errorf("anthropic: %w", errNotConfigured)
 	}
 
 	modelID := strings.TrimPrefix(req.Model, "anthropic/")
@@ -45,11 +45,9 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 		maxTok = 4096
 	}
 
-	msgs := make([]map[string]any, 0, len(req.Messages))
-	for _, m := range req.Messages {
-		if m.Role == "system" {
-			continue
-		}
+	system, turns := splitSystem(req)
+	msgs := make([]map[string]any, 0, len(turns))
+	for _, m := range turns {
 		if req.EnablePromptCache && m.CacheControl {
 			msgs = append(msgs, map[string]any{
 				"role": m.Role,
@@ -75,20 +73,20 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 		"messages":   msgs,
 		"stream":     true,
 	}
-	if req.Temperature > 0 {
-		body["temperature"] = req.Temperature
+	if req.Temperature != nil {
+		body["temperature"] = *req.Temperature
 	}
-	if req.SystemPrompt != "" {
+	if system != "" {
 		if req.EnablePromptCache {
 			body["system"] = []map[string]any{
 				{
 					"type":          "text",
-					"text":          req.SystemPrompt,
+					"text":          system,
 					"cache_control": map[string]string{"type": "ephemeral"},
 				},
 			}
 		} else {
-			body["system"] = req.SystemPrompt
+			body["system"] = system
 		}
 	}
 
@@ -108,16 +106,11 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 		httpReq.Header.Set("anthropic-beta", "prompt-caching-2024-07-31")
 	}
 
-	resp, err := p.client.Do(httpReq)
+	stream, err := p.upstream.open(p.Name(), httpReq)
 	if err != nil {
 		return Usage{}, "", err
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return Usage{}, "", fmt.Errorf("anthropic HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(errBody)))
-	}
+	defer stream.Close()
 
 	var (
 		usage        Usage
@@ -126,7 +119,7 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 		outputBuf    strings.Builder
 	)
 
-	scanner := bufio.NewScanner(resp.Body)
+	scanner := bufio.NewScanner(stream)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -153,12 +146,12 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 			} `json:"usage"`
 		}
 		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			return usage, finishReason, fmt.Errorf("invalid anthropic stream event")
+			return usage, finishReason, fmt.Errorf("invalid anthropic stream event: %w", errUpstreamStream)
 		}
 
 		switch ev.Type {
 		case "error":
-			return usage, finishReason, fmt.Errorf("upstream stream failed")
+			return usage, finishReason, errUpstreamStream
 		case "message_stop":
 			complete = true
 		case "message_start":
@@ -202,3 +195,5 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req Request, onChunk fun
 	}
 	return usage, finishReason, nil
 }
+
+func (p *AnthropicProvider) Configured() bool { return p.apiKey != "" }

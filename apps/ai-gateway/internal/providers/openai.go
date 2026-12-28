@@ -9,21 +9,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/genyxo/ai-gateway/internal/tokens"
 )
-
-func newHighConcurrencyHTTPClient() *http.Client {
-	return &http.Client{
-		Transport: &http.Transport{
-			MaxIdleConns:        1024,
-			MaxIdleConnsPerHost: 256,
-			IdleConnTimeout:     90 * time.Second,
-			ForceAttemptHTTP2:   true,
-		},
-	}
-}
 
 // OpenAIProvider streams from OpenAI (or OpenAI-compatible endpoints like OpenRouter).
 type OpenAIProvider struct {
@@ -31,22 +19,22 @@ type OpenAIProvider struct {
 	apiKey       string
 	baseURL      string
 	extraHeaders map[string]string
-	client       *http.Client
+	upstream     upstream
 }
 
-func NewOpenAIProvider(apiKey, baseURL string) *OpenAIProvider {
+func NewOpenAIProvider(apiKey, baseURL string, limits ...Timeouts) *OpenAIProvider {
 	if baseURL == "" {
 		baseURL = "https://api.openai.com/v1"
 	}
 	return &OpenAIProvider{
-		name:    "openai",
-		apiKey:  apiKey,
-		baseURL: strings.TrimRight(baseURL, "/"),
-		client:  newHighConcurrencyHTTPClient(),
+		name:     "openai",
+		apiKey:   apiKey,
+		baseURL:  strings.TrimRight(baseURL, "/"),
+		upstream: newUpstream(limits),
 	}
 }
 
-func NewOpenRouterProvider(apiKey, baseURL string) *OpenAIProvider {
+func NewOpenRouterProvider(apiKey, baseURL string, limits ...Timeouts) *OpenAIProvider {
 	if baseURL == "" {
 		baseURL = "https://openrouter.ai/api/v1"
 	}
@@ -58,7 +46,7 @@ func NewOpenRouterProvider(apiKey, baseURL string) *OpenAIProvider {
 			"HTTP-Referer": "https://genyxo.com",
 			"X-Title":      "Genyxo AI Gateway",
 		},
-		client: newHighConcurrencyHTTPClient(),
+		upstream: newUpstream(limits),
 	}
 }
 
@@ -66,7 +54,7 @@ func (p *OpenAIProvider) Name() string { return p.name }
 
 func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(Chunk) error) (Usage, string, error) {
 	if p.apiKey == "" {
-		return Usage{}, "", fmt.Errorf("%s: API key not configured", p.name)
+		return Usage{}, "", fmt.Errorf("%s: %w", p.name, errNotConfigured)
 	}
 
 	msgs := make([]map[string]any, 0, len(req.Messages)+1)
@@ -87,8 +75,8 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 	if req.MaxTokens > 0 {
 		body["max_tokens"] = req.MaxTokens
 	}
-	if req.Temperature > 0 {
-		body["temperature"] = req.Temperature
+	if req.Temperature != nil {
+		body["temperature"] = *req.Temperature
 	}
 	if req.JSONMode {
 		body["response_format"] = map[string]string{"type": "json_object"}
@@ -112,16 +100,11 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		httpReq.Header.Set(k, v)
 	}
 
-	resp, err := p.client.Do(httpReq)
+	stream, err := p.upstream.open(p.Name(), httpReq)
 	if err != nil {
 		return Usage{}, "", err
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return Usage{}, "", fmt.Errorf("%s HTTP %d: %s", p.name, resp.StatusCode, strings.TrimSpace(string(errBody)))
-	}
+	defer stream.Close()
 
 	var (
 		usage        Usage
@@ -130,7 +113,7 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		outputBuf    strings.Builder
 	)
 
-	scanner := bufio.NewScanner(resp.Body)
+	scanner := bufio.NewScanner(stream)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -161,11 +144,11 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 			} `json:"usage"`
 		}
 		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			return usage, finishReason, fmt.Errorf("invalid openai stream event")
+			return usage, finishReason, fmt.Errorf("invalid openai stream event: %w", errUpstreamStream)
 		}
 
 		if ev.Error != nil {
-			return usage, finishReason, fmt.Errorf("upstream stream failed")
+			return usage, finishReason, errUpstreamStream
 		}
 		if ev.Usage != nil {
 			usage.InputTokens = ev.Usage.PromptTokens
@@ -207,3 +190,5 @@ func (p *OpenAIProvider) Stream(ctx context.Context, req Request, onChunk func(C
 	}
 	return usage, finishReason, nil
 }
+
+func (p *OpenAIProvider) Configured() bool { return p.apiKey != "" }

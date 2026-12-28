@@ -7,6 +7,8 @@ import (
 
 var (
 	ErrStreamNotFound = errors.New("stream not found")
+	ErrStreamExists   = errors.New("stream already exists")
+	ErrStreamClosed   = errors.New("stream already finished")
 )
 
 // EventType identifies the kind of resumable stream event.
@@ -55,4 +57,7 @@ type Store interface {
 	// and then streams live events until the stream finishes or ctx is cancelled.
 	Subscribe(ctx context.Context, streamID string, lastEventID string) (<-chan Event, error)
 	ActiveCount() int64
+	Claim(ctx context.Context, key, streamID string) (holder string, claimed bool)
+	Release(ctx context.Context, key, streamID string)
+	Ping(ctx context.Context) error
 }

@@ -1,5 +1,5 @@
 // Genyxo agent browser: a headless Chromium the chat agent drives one step at
-// a time (open, read, click, type, select). Each chat gets its own session.
+// a time (open, read, scroll, press, click, type, select). Each chat gets its own session.
 // All outbound traffic is routed through an IP-pinning egress proxy that
 // resolves DNS once and blocks private, loopback, link-local, CGNAT, and
 // reserved addresses (closing DNS rebinding and 3xx redirect SSRF).
@@ -8,6 +8,8 @@ import http from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chromium } from "playwright";
 import { EphemeralBrowserPool, NAV_TIMEOUT } from "./ephemeral-pool.mjs";
+import { pressKey, scrollPage } from "./moves.mjs";
+import { createSessionQueue } from "./session-queue.mjs";
 import {
   createConfirmToken,
   evaluateRisk,
@@ -50,6 +52,8 @@ const pool = new EphemeralBrowserPool({
   hardTtlMs: HARD_TTL_MS,
 });
 
+const queue = createSessionQueue();
+
 async function session(key, tenantId = "") {
   return pool.acquire(key, { tenantId });
 }
@@ -63,12 +67,12 @@ setInterval(() => {
 }, 30_000).unref();
 
 /** Readable text and numbered interactive elements of the current page. */
-async function snapshot(page) {
-  const data = await page.evaluate(() => {
+async function snapshot(page, fromView = false) {
+  const data = await page.evaluate((below) => {
     const visible = (el) => {
       const rect = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      return rect.width > 2 && rect.height > 2 && style.visibility !== "hidden" && style.display !== "none";
+      return (!below || rect.bottom > 0) && rect.width > 2 && rect.height > 2 && style.visibility !== "hidden" && style.display !== "none";
     };
     document.querySelectorAll("[data-genyxo-ref]").forEach((el) => el.removeAttribute("data-genyxo-ref"));
     const items = [];
@@ -97,8 +101,21 @@ async function snapshot(page) {
       });
     }
     const main = document.querySelector("main, article, [role=main]") || document.body;
+    if (below) {
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      const lines = [];
+      let length = 0;
+      while (length < 7000 && walker.nextNode()) {
+        const line = walker.currentNode.textContent.replace(/\s+/g, " ").trim();
+        const parent = walker.currentNode.parentElement;
+        if (!line || !parent || /^(?:SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName) || !visible(parent)) continue;
+        lines.push(line);
+        length += line.length + 1;
+      }
+      return { title: document.title, text: lines.join("\n").slice(0, 7000), items };
+    }
     return { title: document.title, text: (main.innerText || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 7000), items };
-  });
+  }, fromView);
   return { url: page.url(), ...data };
 }
 
@@ -174,6 +191,18 @@ const actions = {
     await page.goBack({ timeout: NAV_TIMEOUT }).catch(() => {});
     await settle(page);
     return snapshot(page);
+  },
+  async scroll({ page }, body) {
+    await scrollPage(page, String(body.direction || "down"));
+    await page.waitForTimeout(400);
+    return snapshot(page, true);
+  },
+  async press(entry, body) {
+    const { page } = entry;
+    const locator = body.ref ? await element(page, body.ref) : null;
+    await pressKey(entry, String(body.key || ""), locator);
+    await settle(page);
+    return snapshot(page, true);
   },
   async field({ page }, body) {
     const meta = await inspectField(await element(page, body.ref));
@@ -275,7 +304,8 @@ http
       body = raw ? JSON.parse(raw) : {};
       const userId = String(request.headers["x-user-id"] || "").trim();
       const tenantId = String(request.headers["x-tenant-id"] || userId).trim();
-      return reply(response, 200, await handler(await session(key, tenantId), body, { userId, tenantId }));
+      const result = await queue.run(key, async () => handler(await session(key, tenantId), body, { userId, tenantId }));
+      return reply(response, 200, result);
     } catch (error) {
       const message = String(error?.message || "Browser error").split("\n")[0].slice(0, 300);
       return reply(response, error?.status || 500, { error: /Timeout/i.test(message) ? "The page did not respond in time" : message });

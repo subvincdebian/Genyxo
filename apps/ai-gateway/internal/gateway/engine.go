@@ -20,8 +20,11 @@ import (
 )
 
 var (
-	ErrRateLimited = errors.New("rate limit exceeded")
+	ErrRateLimited  = errors.New("rate limit exceeded")
+	ErrStillRunning = errors.New("the first request with this idempotency key is still running")
 )
+
+const maxGeneration = 30 * time.Minute
 
 // RateLimitError carries retry metadata when RPM/TPM quota is exceeded.
 type RateLimitError struct {
@@ -186,24 +189,24 @@ func (e *Engine) Complete(ctx context.Context, req providers.Request) (CompleteR
 		return CompleteResult{}, err
 	}
 	var buf strings.Builder
-	usage, prov, finish, err := e.router.Stream(ctx, req, func(ch providers.Chunk) error {
+	res, err := e.router.Stream(ctx, req, func(ch providers.Chunk) error {
 		buf.WriteString(ch.Delta)
 		return nil
 	})
 	if err != nil {
 		return CompleteResult{}, err
 	}
-	if e.limiter != nil && usage.TotalTokens > est {
-		e.limiter.RecordActualTokens(ctx, req.OrgID, req.UserID, usage.TotalTokens-est)
+	if e.limiter != nil && res.Usage.TotalTokens > est {
+		e.limiter.RecordActualTokens(ctx, req.OrgID, req.UserID, res.Usage.TotalTokens-est)
 	}
 	content := buf.String()
-	e.cache.Store(ctx, req, content, prov, finish, usage)
+	e.cache.Store(ctx, req, content, res.Provider, res.Model, res.FinishReason, res.Usage)
 	return CompleteResult{
 		Content:                content,
-		Provider:               prov,
-		Model:                  req.Model,
-		FinishReason:           finish,
-		Usage:                  usage,
+		Provider:               res.Provider,
+		Model:                  res.Model,
+		FinishReason:           res.FinishReason,
+		Usage:                  res.Usage,
 		LatencyMs:              time.Since(start).Milliseconds(),
 		CacheStatus:            "MISS",
 		DLPRedactions:          redactions,
@@ -216,139 +219,251 @@ func (e *Engine) Complete(ctx context.Context, req providers.Request) (CompleteR
 // routed provider into the resumable StreamStore. Clients can disconnect and
 // reconnect with Last-Event-ID without losing any generated tokens.
 func (e *Engine) StartStream(ctx context.Context, req providers.Request) (string, error) {
+	req.StreamID = streamIDOr(req.StreamID)
+	if req.IdempotencyKey == "" {
+		return e.startStream(ctx, req)
+	}
+	holder, claimed := e.store.Claim(ctx, req.IdempotencyKey, req.StreamID)
+	if !claimed {
+		return holder, nil
+	}
+	id, err := e.startStream(ctx, req)
+	if err != nil {
+		e.releaseClaim(req)
+	}
+	return id, err
+}
+
+func (e *Engine) startStream(ctx context.Context, req providers.Request) (string, error) {
 	prep, err := e.prepareRequest(req)
 	if err != nil {
 		return "", err
 	}
 	req = prep.req
+	streamID := req.StreamID
 
-	// Fast-path: if semantic cache hits, replay immediately into StreamStore (2-3x+ faster TTFT)
-	if hit := e.cache.Lookup(ctx, req); hit.Hit {
-		streamID := strings.TrimSpace(req.StreamID)
-		if streamID == "" {
-			streamID = newStreamID()
-		}
-		prodCtx, prodCancel := context.WithCancel(context.Background())
-		if err := e.store.Create(prodCtx, streamID, prodCancel); err != nil {
-			prodCancel()
+	hit := e.cache.Lookup(ctx, req)
+	var est int64
+	if !hit.Hit {
+		if est, err = e.checkQuota(ctx, req); err != nil {
 			return "", err
 		}
-		go func() {
-			defer prodCancel()
-			defer func() { _ = e.store.MarkDone(context.Background(), streamID) }()
-			_, _ = e.store.Append(prodCtx, streamID, streamstore.Event{
-				Type:  streamstore.EventStarted,
-				Model: hit.Entry.Model,
-			})
-			_, _ = e.store.Append(prodCtx, streamID, streamstore.Event{
-				Type:     streamstore.EventDelta,
-				Delta:    hit.Entry.Content,
-				Provider: hit.Entry.Provider + ":cache:" + hit.Kind,
-				Model:    hit.Entry.Model,
-			})
-			su := &streamstore.Usage{
-				CachedInputTokens: hit.Entry.Usage.InputTokens,
-			}
-			_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
-				Type:     streamstore.EventUsage,
-				Usage:    su,
-				Provider: hit.Entry.Provider,
-				Model:    hit.Entry.Model,
-			})
-			_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
-				Type:         streamstore.EventDone,
-				FinishReason: hit.Entry.FinishReason,
-				Usage:        su,
-				Provider:     hit.Entry.Provider,
-				Model:        hit.Entry.Model,
-			})
-		}()
-		return streamID, nil
 	}
 
-	est, err := e.checkQuota(ctx, req)
-	if err != nil {
-		return "", err
-	}
-
-	streamID := strings.TrimSpace(req.StreamID)
-	if streamID == "" {
-		streamID = newStreamID()
-	}
-	req.StreamID = streamID
-
-	// Detach producer lifecycle from individual HTTP request context so a
-	// client disconnect does NOT kill generation — enabling 100% Last-Event-ID recovery.
-	prodCtx, prodCancel := context.WithCancel(context.Background())
+	prodCtx, prodCancel := context.WithTimeout(context.Background(), maxGeneration)
 	if err := e.store.Create(prodCtx, streamID, prodCancel); err != nil {
 		prodCancel()
+		if errors.Is(err, streamstore.ErrStreamExists) {
+			return streamID, nil
+		}
 		return "", err
 	}
 
 	go func() {
 		defer prodCancel()
 		defer func() { _ = e.store.MarkDone(context.Background(), streamID) }()
-
-		_, _ = e.store.Append(prodCtx, streamID, streamstore.Event{
-			Type:  streamstore.EventStarted,
-			Model: req.Model,
-		})
-
-		var fullContent strings.Builder
-		usage, prov, finish, err := e.router.Stream(prodCtx, req, func(ch providers.Chunk) error {
-			if ch.Delta == "" {
-				return nil
-			}
-			fullContent.WriteString(ch.Delta)
-			_, appendErr := e.store.Append(prodCtx, streamID, streamstore.Event{
-				Type:     streamstore.EventDelta,
-				Delta:    ch.Delta,
-				Provider: ch.Provider,
-				Model:    ch.Model,
-			})
-			return appendErr
-		})
-		if err != nil {
-			slog.Error("provider stream failed", "provider", prov, "model", req.Model, "error", err)
-			_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
-				Type:         streamstore.EventError,
-				ErrorCode:    "provider_error",
-				ErrorMessage: "the model provider did not answer",
-				Provider:     prov,
-				Model:        req.Model,
-			})
+		if hit.Hit {
+			e.replayCached(prodCtx, streamID, hit)
 			return
 		}
-
-		e.cache.Store(context.Background(), req, fullContent.String(), prov, finish, usage)
-
-		if e.limiter != nil && usage.TotalTokens > est {
-			e.limiter.RecordActualTokens(context.Background(), req.OrgID, req.UserID, usage.TotalTokens-est)
-		}
-
-		su := &streamstore.Usage{
-			InputTokens:         usage.InputTokens,
-			OutputTokens:        usage.OutputTokens,
-			CachedInputTokens:   usage.CachedInputTokens,
-			CacheCreationTokens: usage.CacheCreationTokens,
-			TotalTokens:         usage.TotalTokens,
-		}
-		_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
-			Type:     streamstore.EventUsage,
-			Usage:    su,
-			Provider: prov,
-			Model:    req.Model,
-		})
-		_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
-			Type:         streamstore.EventDone,
-			FinishReason: finish,
-			Usage:        su,
-			Provider:     prov,
-			Model:        req.Model,
-		})
+		e.produce(prodCtx, streamID, req, est)
 	}()
 
 	return streamID, nil
+}
+
+func (e *Engine) replayCached(ctx context.Context, streamID string, hit cache.LookupResult) {
+	_, _ = e.store.Append(ctx, streamID, streamstore.Event{
+		Type:  streamstore.EventStarted,
+		Model: hit.Entry.Model,
+	})
+	_, _ = e.store.Append(ctx, streamID, streamstore.Event{
+		Type:     streamstore.EventDelta,
+		Delta:    hit.Entry.Content,
+		Provider: hit.Entry.Provider + ":cache:" + hit.Kind,
+		Model:    hit.Entry.Model,
+	})
+	e.finishStream(streamID, providers.Result{
+		Usage:        providers.Usage{CachedInputTokens: hit.Entry.Usage.InputTokens},
+		Provider:     hit.Entry.Provider,
+		Model:        hit.Entry.Model,
+		FinishReason: hit.Entry.FinishReason,
+	})
+}
+
+func (e *Engine) produce(ctx context.Context, streamID string, req providers.Request, est int64) {
+	_, _ = e.store.Append(ctx, streamID, streamstore.Event{
+		Type:  streamstore.EventStarted,
+		Model: req.Model,
+	})
+
+	var fullContent strings.Builder
+	res, err := e.router.Stream(ctx, req, func(ch providers.Chunk) error {
+		if ch.Delta == "" {
+			return nil
+		}
+		fullContent.WriteString(ch.Delta)
+		_, appendErr := e.store.Append(ctx, streamID, streamstore.Event{
+			Type:     streamstore.EventDelta,
+			Delta:    ch.Delta,
+			Provider: ch.Provider,
+			Model:    ch.Model,
+		})
+		return appendErr
+	})
+	if err != nil {
+		slog.Error("provider stream failed", "provider", res.Provider, "model", req.Model, "error", err)
+		e.releaseClaim(req)
+		e.failStream(streamID, res, req.Model, err)
+		return
+	}
+
+	e.cache.Store(context.Background(), req, fullContent.String(), res.Provider, res.Model, res.FinishReason, res.Usage)
+	if e.limiter != nil && res.Usage.TotalTokens > est {
+		e.limiter.RecordActualTokens(context.Background(), req.OrgID, req.UserID, res.Usage.TotalTokens-est)
+	}
+	e.finishStream(streamID, res)
+}
+
+func (e *Engine) finishStream(streamID string, res providers.Result) {
+	usage := &streamstore.Usage{
+		InputTokens:         res.Usage.InputTokens,
+		OutputTokens:        res.Usage.OutputTokens,
+		CachedInputTokens:   res.Usage.CachedInputTokens,
+		CacheCreationTokens: res.Usage.CacheCreationTokens,
+		TotalTokens:         res.Usage.TotalTokens,
+	}
+	_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
+		Type:     streamstore.EventUsage,
+		Usage:    usage,
+		Provider: res.Provider,
+		Model:    res.Model,
+	})
+	_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
+		Type:         streamstore.EventDone,
+		FinishReason: res.FinishReason,
+		Usage:        usage,
+		Provider:     res.Provider,
+		Model:        res.Model,
+	})
+}
+
+func (e *Engine) failStream(streamID string, res providers.Result, requested string, err error) {
+	ev := streamstore.Event{
+		Type:         streamstore.EventError,
+		ErrorCode:    "provider_error",
+		ErrorMessage: "the model provider did not answer",
+		Provider:     res.Provider,
+		Model:        requested,
+	}
+	if errors.Is(err, providers.ErrStreamInterrupted) {
+		ev.ErrorCode = "stream_interrupted"
+		ev.ErrorMessage = providers.ErrStreamInterrupted.Error()
+		ev.Model = res.Model
+	}
+	_, _ = e.store.Append(context.Background(), streamID, ev)
+}
+
+func (e *Engine) releaseClaim(req providers.Request) {
+	if req.IdempotencyKey != "" {
+		e.store.Release(context.Background(), req.IdempotencyKey, req.StreamID)
+	}
+}
+
+// CompleteOnce answers a repeated request with the result of the first one. The
+// generation outlives a caller that gave up, so a retry never pays twice.
+func (e *Engine) CompleteOnce(ctx context.Context, req providers.Request) (CompleteResult, bool, error) {
+	if req.IdempotencyKey == "" {
+		res, err := e.Complete(ctx, req)
+		return res, false, err
+	}
+	req.StreamID = streamIDOr(req.StreamID)
+	holder, claimed := e.store.Claim(ctx, req.IdempotencyKey, req.StreamID)
+	if !claimed {
+		res, err := e.collect(ctx, holder)
+		return res, true, err
+	}
+
+	runCtx, cancel := context.WithTimeout(context.Background(), maxGeneration)
+	if err := e.store.Create(runCtx, req.StreamID, cancel); err != nil {
+		cancel()
+		e.releaseClaim(req)
+		return CompleteResult{}, false, err
+	}
+
+	type outcome struct {
+		res CompleteResult
+		err error
+	}
+	finished := make(chan outcome, 1)
+	go func() {
+		defer cancel()
+		defer func() { _ = e.store.MarkDone(context.Background(), req.StreamID) }()
+		_, _ = e.store.Append(runCtx, req.StreamID, streamstore.Event{Type: streamstore.EventStarted, Model: req.Model})
+		res, err := e.Complete(runCtx, req)
+		if err != nil {
+			e.releaseClaim(req)
+			e.failStream(req.StreamID, providers.Result{Provider: res.Provider}, req.Model, err)
+		} else {
+			_, _ = e.store.Append(context.Background(), req.StreamID, streamstore.Event{
+				Type:     streamstore.EventDelta,
+				Delta:    res.Content,
+				Provider: res.Provider,
+				Model:    res.Model,
+			})
+			e.finishStream(req.StreamID, providers.Result{
+				Usage:        res.Usage,
+				Provider:     res.Provider,
+				Model:        res.Model,
+				FinishReason: res.FinishReason,
+			})
+		}
+		finished <- outcome{res: res, err: err}
+	}()
+
+	select {
+	case out := <-finished:
+		return out.res, false, out.err
+	case <-ctx.Done():
+		return CompleteResult{}, false, ctx.Err()
+	}
+}
+
+func (e *Engine) collect(ctx context.Context, streamID string) (CompleteResult, error) {
+	events, err := e.Subscribe(ctx, streamID, "")
+	if err != nil {
+		return CompleteResult{}, ErrStillRunning
+	}
+	var content strings.Builder
+	for ev := range events {
+		switch ev.Type {
+		case streamstore.EventDelta:
+			content.WriteString(ev.Delta)
+		case streamstore.EventError:
+			return CompleteResult{}, errors.New(ev.ErrorMessage)
+		case streamstore.EventDone:
+			res := CompleteResult{
+				Content:          content.String(),
+				Provider:         ev.Provider,
+				Model:            ev.Model,
+				FinishReason:     ev.FinishReason,
+				CompressionRatio: 1,
+			}
+			if ev.Usage != nil {
+				res.Usage = providers.Usage(*ev.Usage)
+			}
+			return res, nil
+		}
+	}
+	if ctx.Err() != nil {
+		return CompleteResult{}, ctx.Err()
+	}
+	return CompleteResult{}, ErrStillRunning
+}
+
+// Readiness reports whether requests can be served and whether shared storage answers.
+func (e *Engine) Readiness(ctx context.Context) (providersReady bool, storage error) {
+	return e.router.Ready(), e.store.Ping(ctx)
 }
 
 func (e *Engine) Subscribe(ctx context.Context, streamID, lastEventID string) (<-chan streamstore.Event, error) {
@@ -377,6 +492,13 @@ func (e *Engine) DLPStats() dlp.Stats {
 
 func (e *Engine) CompressionStats() compress.Stats {
 	return e.compressor.Stats()
+}
+
+func streamIDOr(given string) string {
+	if id := strings.TrimSpace(given); id != "" {
+		return id
+	}
+	return newStreamID()
 }
 
 func newStreamID() string {
