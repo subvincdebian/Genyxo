@@ -51,6 +51,13 @@ export function HomeOrb() {
       sight.disconnect();
       motion.disconnect();
       renderer.dispose();
+      setTimeout(() => {
+        if (!element.isConnected)
+          element
+            .getContext("webgl")
+            ?.getExtension("WEBGL_lose_context")
+            ?.loseContext();
+      });
     };
   }, []);
   return (

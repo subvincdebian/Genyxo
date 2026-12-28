@@ -137,7 +137,12 @@ const home = await open("light", undefined, {
         failIfMajorPerformanceCaveat: false,
       });
     };
-    const { drawArrays } = WebGLRenderingContext.prototype;
+    const { drawArrays, linkProgram } = WebGLRenderingContext.prototype;
+    window.qaContexts = new Set();
+    WebGLRenderingContext.prototype.linkProgram = function (program) {
+      window.qaContexts.add(this);
+      return linkProgram.call(this, program);
+    };
     window.qaDraws = 0;
     WebGLRenderingContext.prototype.drawArrays = function (...drawn) {
       window.qaDraws += 1;
@@ -171,8 +176,24 @@ await shot(home, "short");
 await home.setViewportSize({ width: 1440, height: 500 });
 await orb.waitFor({ state: "hidden" });
 await home.setViewportSize({ width: 1440, height: 900 });
-await home.locator(".gx-history .gx-row-main").first().click();
-await orb.waitFor({ state: "detached" });
+for (let index = 0; index < 4; index += 1) {
+  await home.locator(".gx-history .gx-row-main").first().click();
+  await orb.waitFor({ state: "detached" });
+  if (index === 3) break;
+  await home
+    .getByRole("button", { name: /^Новый чат/ })
+    .first()
+    .click();
+  await orb.waitFor();
+}
+await home.waitForTimeout(200);
+assert.deepEqual(
+  await home.evaluate(() => {
+    const all = [...window.qaContexts];
+    return [all.length > 3, all.filter((gl) => !gl.isContextLost()).length];
+  }),
+  [true, 0],
+);
 
 const plain = await open("dark", undefined, {
   prepare: () => {
