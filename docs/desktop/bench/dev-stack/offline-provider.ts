@@ -1,4 +1,4 @@
-import { mockReply } from "./mock-model.ts";
+import { mockHearing, mockReply } from "./mock-model.ts";
 
 type Completion = {
   model: string;
@@ -63,5 +63,9 @@ globalThis.fetch = async (target, init) => {
       target instanceof Request ? await target.text() : String(init?.body);
     return reply(JSON.parse(raw) as Completion, init?.signal);
   }
+  if (
+    url.startsWith("https://generativelanguage.googleapis.com/v1beta/models/")
+  )
+    return mockHearing(String(init?.body), init?.signal);
   return network(target, init);
 };

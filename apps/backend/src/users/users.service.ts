@@ -714,6 +714,76 @@ export class UsersService {
     return success;
   }
 
+  async chargeOnce(
+    userId: number,
+    amount: number,
+    reference: string,
+    description: string,
+  ): Promise<boolean> {
+    const charged = await this.usersRepository.manager.transaction(
+      "READ COMMITTED",
+      async (manager) => {
+        await manager.findOne(User, {
+          where: { id: userId },
+          select: { id: true },
+          lock: { mode: "pessimistic_write" },
+        });
+        const entry = {
+          userId,
+          provider: "INTERNAL",
+          type: TransactionType.SPEND,
+          externalId: reference,
+        };
+        if (await manager.existsBy(Transaction, entry)) return true;
+        const { affected } = await manager
+          .createQueryBuilder()
+          .update(User)
+          .set({ credits: () => "credits - :amount" })
+          .where("id = :id AND credits >= :amount", { id: userId, amount })
+          .execute();
+        if (!affected) return false;
+        await manager.insert(Transaction, {
+          ...entry,
+          creditsAmount: -amount,
+          amount: 0,
+          status: TransactionStatus.APPROVED,
+          description,
+        });
+        return true;
+      },
+    );
+    if (charged) await this.redisCache.invalidate(userId);
+    return charged;
+  }
+
+  async refundCharge(userId: number, reference: string): Promise<void> {
+    await this.usersRepository.manager.transaction(
+      "READ COMMITTED",
+      async (manager) => {
+        await manager.findOne(User, {
+          where: { id: userId },
+          select: { id: true },
+          lock: { mode: "pessimistic_write" },
+        });
+        const entry = await manager.findOneBy(Transaction, {
+          userId,
+          provider: "INTERNAL",
+          type: TransactionType.SPEND,
+          externalId: reference,
+        });
+        if (!entry) return;
+        await manager.delete(Transaction, entry.id);
+        await manager.increment(
+          User,
+          { id: userId },
+          "credits",
+          -entry.creditsAmount,
+        );
+      },
+    );
+    await this.redisCache.invalidate(userId);
+  }
+
   async getBalance(userId: number): Promise<number> {
     let balance = await this.redisCache.getBalance(userId);
 

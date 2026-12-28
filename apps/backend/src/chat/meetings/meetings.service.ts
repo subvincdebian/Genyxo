@@ -4,8 +4,12 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from "@nestjs/common";
-import { TransactionType } from "../../transactions/transaction.entity";
+import { RedisService } from "@liaoliaots/nestjs-redis";
+import { createHash, randomUUID } from "crypto";
+import type Redis from "ioredis";
+import { setTimeout as sleep } from "timers/promises";
 import { UsersService } from "../../users/users.service";
 import { ChatService } from "../chat.service";
 import { stripFence } from "../canvas/canvas.service";
@@ -31,8 +35,13 @@ const LANGUAGES: Readonly<Record<MeetingLanguage, string>> = {
 };
 const MINUTE_OF_AUDIO = 420_000;
 const TIMEOUT = 80_000;
-const REMEMBERED = 10 * 60_000;
-const MAX_REMEMBERED = 2_000;
+const REMEMBERED_SECONDS = 10 * 60;
+const CLAIM_SECONDS = 90;
+const PATIENCE = 60_000;
+const GLANCE = 400;
+const CLAIM = "claim:";
+const RELEASE =
+  'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0';
 
 type Part = Readonly<{ text: string; language: string; spent: number }>;
 export type MeetingSummary = Readonly<{
@@ -105,53 +114,90 @@ export const summaryPrompt = (language: MeetingLanguage) =>
 @Injectable()
 export class MeetingsService {
   private readonly logger = new Logger(MeetingsService.name);
-  private readonly parts = new Map<
-    string,
-    Readonly<{ until: number; result: Promise<Part> }>
-  >();
+  private readonly redis: Redis;
 
   constructor(
     private readonly voice: VoiceService,
     private readonly chat: ChatService,
     private readonly users: UsersService,
-  ) {}
-
-  part(userId: number, input: MeetingPartDto): Promise<Part> {
-    const now = Date.now();
-    for (const [key, { until }] of this.parts)
-      if (until < now || this.parts.size > MAX_REMEMBERED)
-        this.parts.delete(key);
-      else break;
-    const key = `${userId}:${input.meeting}:${input.part}`;
-    const known = this.parts.get(key);
-    if (known) return known.result;
-    const result = this.hear(userId, input);
-    this.parts.set(key, { until: now + REMEMBERED, result });
-    result.catch(() => this.parts.delete(key));
-    return result;
+    redis: RedisService,
+  ) {
+    this.redis = redis.getOrThrow();
   }
 
-  private async hear(userId: number, input: MeetingPartDto): Promise<Part> {
+  async part(userId: number, input: MeetingPartDto): Promise<Part> {
+    const reference = `meeting:${createHash("sha256")
+      .update(`${userId}:${input.meeting}:${input.part}:${input.audio}`)
+      .digest("hex")}`;
+    const claim = CLAIM + randomUUID();
+    const known = await this.claim(reference, claim);
+    if (known) return known;
+    try {
+      const heard = await this.hear(userId, input, reference);
+      await this.shared(() =>
+        this.redis.set(
+          reference,
+          JSON.stringify(heard),
+          "EX",
+          REMEMBERED_SECONDS,
+        ),
+      );
+      return heard;
+    } catch (error) {
+      await this.shared(() => this.redis.eval(RELEASE, 1, reference, claim));
+      throw error;
+    }
+  }
+
+  private async claim(reference: string, claim: string): Promise<Part | null> {
+    const until = Date.now() + PATIENCE;
+    for (;;) {
+      const free = await this.shared(async () => {
+        const saved = await this.redis.get(reference);
+        if (saved && !saved.startsWith(CLAIM)) return JSON.parse(saved) as Part;
+        return this.redis.set(reference, claim, "EX", CLAIM_SECONDS, "NX");
+      });
+      if (free === undefined || free === "OK") return null;
+      if (free) return free;
+      if (Date.now() > until)
+        throw new ServiceUnavailableException("This part is still in work.");
+      await sleep(GLANCE);
+    }
+  }
+
+  private async shared<Result>(work: () => Promise<Result>) {
+    try {
+      return await work();
+    } catch (error) {
+      this.logger.warn(
+        `Meeting parts are not shared: ${error instanceof Error ? error.message : "unknown"}`,
+      );
+      return undefined;
+    }
+  }
+
+  private async hear(
+    userId: number,
+    input: MeetingPartDto,
+    reference: string,
+  ): Promise<Part> {
     const cost = partCost(input.audio);
-    if (!(await this.users.deductCredits(userId, cost)))
-      throw new ForbiddenException("Not enough credits");
+    const charged = await this.users.chargeOnce(
+      userId,
+      cost,
+      reference,
+      "Meeting transcription",
+    );
+    if (!charged) throw new ForbiddenException("Not enough credits");
     try {
       const heard = await this.voice.transcribe(input.audio, input.mimeType, {
         sessionLanguage: input.language,
       });
-      if (!heard.text) {
-        await this.users.addCredits(userId, cost);
-        return { ...heard, spent: 0 };
-      }
-      await this.users.logTransaction(
-        userId,
-        -cost,
-        TransactionType.SPEND,
-        "Meeting transcription",
-      );
-      return { ...heard, spent: cost };
+      if (heard.text) return { ...heard, spent: cost };
+      await this.users.refundCharge(userId, reference);
+      return { ...heard, spent: 0 };
     } catch (error) {
-      await this.users.addCredits(userId, cost);
+      await this.users.refundCharge(userId, reference);
       throw error;
     }
   }

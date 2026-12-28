@@ -139,6 +139,8 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     LiveVoiceService,
     MapsService,
     SkillsService,
+    MeetingsService,
+    TextHelpService,
   ],
 })
 export class ChatModule {}

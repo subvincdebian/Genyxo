@@ -14,6 +14,7 @@ import {
 } from "../../auth/native-desktop/real-native-account-sessions";
 import { RealNativeRedisState } from "../../auth/native-desktop/real-native-redis";
 import { nativeConsentPage } from "../../auth/native-desktop/native-workspace-consent";
+import { IntegrationsModule } from "../../integrations/integrations.module";
 import type { IntegrationsService } from "../../integrations/integrations.service";
 import { BadRequestException } from "@nestjs/common";
 import type { ArtifactsService } from "../artifacts/artifacts.service";
@@ -33,6 +34,7 @@ import { BillingModule } from "../../billing/billing.module";
 import type { BillingService } from "../../billing/billing.service";
 import { InvoicesModule } from "../../invoices/invoices.module";
 import type { InvoicesService } from "../../invoices/invoices.service";
+import { NotificationsModule } from "../../notifications/notifications.module";
 import type { NotificationsService } from "../../notifications/notifications.service";
 import { NativeAccountProfileModule } from "../../profile/native-account-profile.module";
 import { ProfileModule } from "../../profile/profile.module";
@@ -941,6 +943,8 @@ describe("native workspace module", () => {
       ...(module.providers ?? []),
       ...[
         ChatModule,
+        IntegrationsModule,
+        NotificationsModule,
         UsersModule,
         ProfileModule,
         AccountDataModule,
@@ -952,11 +956,6 @@ describe("native workspace module", () => {
       "design:paramtypes",
       NativeWorkspaceOperations,
     )
-      .filter((item: { name: string }) =>
-        /^(Skills|Voice|Chat|Workspace|Users|Profile|Billing|Invoices)/.test(
-          item.name,
-        ),
-      )
       .filter((item: unknown) => !available.has(item))
       .map((item: { name: string }) => item.name);
     expect(module.providers?.length).toBeGreaterThan(0);

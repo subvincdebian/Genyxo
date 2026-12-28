@@ -71,6 +71,7 @@ services:
       FACEBOOK_APP_ID: fixture
       FACEBOOK_APP_SECRET: fixture
       OPENROUTER_API_KEY: disabled-no-network
+      GOOGLE_API_KEY: disabled-no-network
       NODE_OPTIONS: --import=/dev-stack/offline-provider.ts
       FRONTEND_URL: https://genyxo.com
       ALLOWED_ORIGINS: https://genyxo.com
