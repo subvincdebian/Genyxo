@@ -58,6 +58,8 @@ export async function proxy(request: NextRequest) {
   headers.set("Content-Security-Policy", policy);
   headers.delete("x-genyxo-portal");
   const target = (path: string) => {
+    if (path === request.nextUrl.pathname)
+      return NextResponse.next({ request: { headers } });
     const url = request.nextUrl.clone();
     url.pathname = path;
     return NextResponse.rewrite(url, { request: { headers } });

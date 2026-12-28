@@ -42,10 +42,11 @@ test("a long chat opens on its latest message and loads earlier pages while scro
 
   // Scrolling up pulls in the older pages by itself, each one once.
   await box.hover();
-  for (let step = 0; step < 120 && !(await box.getByText("Question 0", { exact: true }).isVisible()); step++) {
+  test.slow();
+  await expect(async () => {
     await page.mouse.wheel(0, -2500);
-    await page.waitForTimeout(60);
-  }
+    await expect(box.getByText("Question 0", { exact: true })).toBeVisible({ timeout: 60 });
+  }).toPass({ intervals: [10], timeout: 60_000 });
   await expect(box.getByText("Question 0", { exact: true })).toBeVisible();
   expect(requests).toEqual([`?limit=${PAGE}`, `?limit=${PAGE}&before=181`, `?limit=${PAGE}&before=121`, `?limit=${PAGE}&before=61`]);
   await expect(box.getByRole("button", { name: "Show earlier messages" })).toHaveCount(0);

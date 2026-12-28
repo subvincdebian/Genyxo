@@ -157,10 +157,13 @@ test("Manage opens plugin settings: Allow policy, account, uses, tools and data;
   await page.goto("/plugins?tab=plugins");
   // Installed tiles keep the logo centred; the search pill draws the only focus ring.
   const tile = page.getByRole("region", { name: "Installed" }).getByRole("link", { name: "Linear" });
-  const [tileBox, logoBox] = [await tile.boundingBox(), await tile.locator("img").boundingBox()];
-  expect(tileBox!.width).toBeCloseTo(52, 1);
-  expect(Math.abs(tileBox!.x + tileBox!.width / 2 - (logoBox!.x + logoBox!.width / 2))).toBeLessThan(1);
-  expect(Math.abs(tileBox!.y + tileBox!.height / 2 - (logoBox!.y + logoBox!.height / 2))).toBeLessThan(1);
+  await expect(tile.locator("img")).toBeVisible();
+  await expect.poll(async () => (await tile.boundingBox())?.width).toBeCloseTo(52, 1);
+  const [tileBox, logoBox] = await tile.evaluate((element) =>
+    [element, element.querySelector("img")!].map((part) => part.getBoundingClientRect().toJSON() as DOMRect),
+  );
+  expect(Math.abs(tileBox.x + tileBox.width / 2 - (logoBox.x + logoBox.width / 2))).toBeLessThan(1);
+  expect(Math.abs(tileBox.y + tileBox.height / 2 - (logoBox.y + logoBox.height / 2))).toBeLessThan(1);
   await page.getByRole("searchbox", { name: "Search plugins" }).focus();
   expect(await page.getByRole("searchbox", { name: "Search plugins" }).evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
   await page.screenshot({ path: "test-results/design/plugins-installed.png", animations: "disabled" });
