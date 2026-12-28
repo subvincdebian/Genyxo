@@ -26,6 +26,7 @@ import {
   type ExportFormat,
   type ExportPart,
 } from "./export-data";
+import { Deleted } from "./Deleted";
 import { Loaded, Section, Setting, SubLink, useDates, useSize } from "./parts";
 import { usePlace } from "./place";
 import { Records, type Column, type Filter } from "./Records";
@@ -343,8 +344,8 @@ function Files() {
               `Удалить файлы: ${items.length}?`,
             ),
       text: t(
-        "Files disappear from the library and cannot be restored. Chats stay.",
-        "Файлы исчезнут из библиотеки, восстановить их нельзя. Чаты останутся.",
+        "Files disappear from the library. You can restore them for 30 days. Chats stay.",
+        "Файлы исчезнут из библиотеки. Их можно вернуть в течение 30 дней. Чаты останутся.",
       ),
       action: t("Delete", "Удалить"),
       onConfirm: () => {
@@ -1009,6 +1010,7 @@ const pages: Readonly<Record<string, () => ReactNode>> = {
   shared: SharedChats,
   files: Files,
   ratings: Ratings,
+  deleted: Deleted,
   export: Export,
   "delete-account": DeleteAccount,
   "about-data": AboutData,
@@ -1048,6 +1050,15 @@ export function DataSettings() {
           note={t(
             "Answers you marked as good or bad",
             "Ответы, которые вы отметили как хорошие или плохие",
+          )}
+        />
+        <SubLink
+          id="deleted"
+          to="deleted"
+          label={t("Recently deleted", "Недавно удалённые")}
+          note={t(
+            "Chats, projects and files from the last 30 days",
+            "Чаты, проекты и файлы за последние 30 дней",
           )}
         />
       </Section>

@@ -351,6 +351,49 @@ export type Task = Readonly<{
   newChat: boolean;
   notify: TaskNotify;
 }>;
+export type TaskRun = Readonly<{
+  at: string;
+  finishedAt: string;
+  failed: boolean;
+  error: string | null;
+  cost: number;
+  conversationId: number | null;
+}>;
+export function readTaskRun(row: Row): TaskRun | null {
+  const at = text(row.at);
+  if (!at) return null;
+  return {
+    at,
+    finishedAt: text(row.finishedAt, at),
+    failed: row.status === "failed",
+    error: maybe(row.error),
+    cost: typeof row.cost === "number" ? row.cost : 0,
+    conversationId: identity(row.conversationId),
+  };
+}
+
+export const trashKinds = ["chat", "project", "library"] as const;
+export type TrashKind = (typeof trashKinds)[number];
+export type Trashed = Readonly<{
+  kind: TrashKind;
+  id: number;
+  name: string;
+  deletedAt: string;
+  expiresAt: string;
+}>;
+export function readTrashed(row: Row): Trashed | null {
+  const id = identity(row.id);
+  const kind = trashKinds.find((item) => item === row.kind);
+  if (id === null || !kind) return null;
+  return {
+    kind,
+    id,
+    name: text(row.name),
+    deletedAt: text(row.deletedAt),
+    expiresAt: text(row.expiresAt),
+  };
+}
+
 export function readTask(row: Row): Task | null {
   const id = identity(row.id);
   const schedule = isRow(row.schedule) ? row.schedule : {};

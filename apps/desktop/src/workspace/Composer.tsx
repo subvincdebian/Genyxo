@@ -27,7 +27,7 @@ import {
 } from "./ComposerMenu";
 import { ContextMeter } from "./ContextMeter";
 import { usePreferences } from "./preferences-context";
-import { ownModelName } from "./own-keys";
+import { ModelPicker } from "./ModelPicker";
 import { chooseDocuments } from "./project-documents";
 import { useInteractions } from "./interactions";
 import { isKey, keyOf, withKey } from "./shortcuts";
@@ -37,7 +37,6 @@ import { useSignal } from "./signals";
 import {
   Icon,
   IconButton,
-  Popover,
   Spinner,
   useFeedback,
   type IconName,
@@ -59,155 +58,6 @@ export type ComposerHandle = Readonly<{
   addFiles: (files: Iterable<File>) => void;
   quote: (text: string) => void;
 }>;
-
-export function ModelPicker() {
-  const { t } = usePreferences();
-  const { models, ownModels, model, setModel, openSettings } = useWorkspace();
-  const [query, setQuery] = useState("");
-  const auto = models?.auto ?? "auto";
-  const label =
-    model === auto
-      ? t("Auto", "Авто")
-      : ([...(models?.items ?? []), ...ownModels].find(
-          (item) => item.id === model,
-        )?.label ?? ownModelName(model));
-  const matches = (item: Readonly<{ label: string }>) =>
-    item.label.toLowerCase().includes(query.trim().toLowerCase());
-  const found = models?.items.filter(matches) ?? [];
-  const own = ownModels.filter(matches);
-  const first = found[0] ?? own[0];
-  return (
-    <Popover
-      className="gx-picker"
-      popupClassName="gx-models"
-      label={t(`Model: ${label}`, `Модель: ${label}`)}
-      disabled={!models}
-      trigger={
-        <>
-          <span>{label}</span>
-          <Icon name="down" />
-        </>
-      }
-    >
-      {(close) => {
-        const choose = (id: string) => {
-          setModel(id);
-          setQuery("");
-          close();
-        };
-        return (
-          <>
-            {(models?.items.length ?? 0) + ownModels.length > 8 && (
-              <input
-                className="gx-popover-search"
-                data-autofocus
-                value={query}
-                placeholder={t("Find a model", "Найти модель")}
-                aria-label={t("Find a model", "Найти модель")}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && first) choose(first.id);
-                }}
-              />
-            )}
-            <div className="gx-popover-list">
-              {!query && (
-                <button
-                  type="button"
-                  data-item
-                  role="menuitemradio"
-                  aria-checked={model === auto}
-                  className="gx-item"
-                  onClick={() => choose(auto)}
-                >
-                  <span className="gx-item-label">
-                    {t("Auto", "Авто")}
-                    <small>
-                      {t(
-                        "Genyxo picks a model for each request",
-                        "Genyxo подбирает модель под запрос",
-                      )}
-                    </small>
-                  </span>
-                  {model === auto && <Icon name="check" />}
-                </button>
-              )}
-              {found.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-item
-                  role="menuitemradio"
-                  aria-checked={model === item.id}
-                  className="gx-item"
-                  onClick={() => choose(item.id)}
-                >
-                  <span className="gx-item-label">{item.label}</span>
-                  {model === item.id ? (
-                    <Icon name="check" />
-                  ) : (
-                    <span
-                      className="gx-cost"
-                      title={t("Credits per request", "Кредитов за запрос")}
-                    >
-                      {item.creditCost || t("free", "бесплатно")}
-                    </span>
-                  )}
-                </button>
-              ))}
-              {own.length > 0 && (
-                <p className="gx-models-title">{t("Your key", "Ваш ключ")}</p>
-              )}
-              {own.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-item
-                  role="menuitemradio"
-                  aria-checked={model === item.id}
-                  className="gx-item"
-                  title={ownModelName(item.id)}
-                  onClick={() => choose(item.id)}
-                >
-                  <span className="gx-item-label">{item.label}</span>
-                  {model === item.id ? (
-                    <Icon name="check" />
-                  ) : (
-                    <span className="gx-cost">
-                      {item.service}
-                    </span>
-                  )}
-                </button>
-              ))}
-              {!query && ownModels.length === 0 && (
-                <button
-                  type="button"
-                  data-item
-                  role="menuitem"
-                  className="gx-item"
-                  onClick={() => {
-                    close();
-                    openSettings("keys");
-                  }}
-                >
-                  <Icon name="key" />
-                  <span className="gx-item-label">
-                    {t("Use your own API key", "Подключить свой API-ключ")}
-                  </span>
-                </button>
-              )}
-              {!first && query && (
-                <p className="gx-popover-empty">
-                  {t("Nothing found", "Ничего не найдено")}
-                </p>
-              )}
-            </div>
-          </>
-        );
-      }}
-    </Popover>
-  );
-}
 
 const FOLDER_FILES = 20;
 

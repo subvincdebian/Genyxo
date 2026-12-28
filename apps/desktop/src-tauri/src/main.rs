@@ -406,6 +406,13 @@ fn main() {
             return;
         }
     }
+    let context = tauri::generate_context!();
+    #[cfg(all(windows, product))]
+    let context = {
+        let mut context = context;
+        context.set_default_window_icon(Some(os::icon::window()));
+        context
+    };
     let builder = tauri::Builder::default();
     #[cfg(product)]
     let builder = builder
@@ -544,6 +551,7 @@ fn main() {
             code_workspace::desktop_code_reveal,
             #[cfg(product)]
             code_workspace::desktop_code_trust,
+            #[cfg(product)]
             code_workspace::desktop_code_permit,
             #[cfg(product)]
             code_workspace::desktop_code_status,
@@ -738,7 +746,7 @@ fn main() {
             #[cfg(all(windows, feature = "native-account-lab"))]
             lab_chat::lab_chat_stop,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to start the local desktop shell")
         .run(|app, evt| {
             #[cfg(all(target_os = "macos", product))]

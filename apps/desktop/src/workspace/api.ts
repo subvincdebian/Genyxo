@@ -2,6 +2,7 @@ import { readNotes, readRecorded } from "./pet/recording";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { readSelection } from "./quick/selection";
 import { listen } from "@tauri-apps/api/event";
+import type { Route } from "./model-choice";
 import {
   readProfile,
   readUsage,
@@ -29,6 +30,9 @@ import {
   readSkill,
   readSkillLookup,
   readTask,
+  readTaskRun,
+  readTrashed,
+  type TrashKind,
   readMarks,
   readShare,
   type PluginPolicy,
@@ -136,6 +140,7 @@ export type TurnRequest = Readonly<{
   projectId?: number;
   presetId?: number;
   mode?: "search" | "research";
+  routePreference?: Route;
   artifactId?: string;
   artifactKind?: ArtifactKind;
   files?: readonly TurnFile[];
@@ -269,7 +274,10 @@ export const api = {
     return url;
   },
   deleteArtifact: (id: string) => call("artifacts-delete", { id }),
+  trash: () => page("trash-list", {}, readTrashed),
+  restore: (kind: TrashKind, id: number) => call("trash-restore", { kind, id }),
   tasks: () => page("scheduled-list", {}, readTask),
+  taskRuns: (id: number) => page("scheduled-runs", { id }, readTaskRun),
   saveTask: (input: Row) => one("scheduled-save", input, readTask),
   runTask: (id: number) => call("scheduled-run", { id }),
   deleteTask: (id: number) => call("scheduled-delete", { id }),

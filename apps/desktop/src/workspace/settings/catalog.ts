@@ -107,6 +107,7 @@ export const subs: readonly Readonly<{
   { id: "shared", tab: "data", label: ["Shared chats", "Общие чаты"] },
   { id: "files", tab: "data", label: ["Files", "Файлы"] },
   { id: "ratings", tab: "data", label: ["Ratings", "Оценки"] },
+  { id: "deleted", tab: "data", label: ["Recently deleted", "Недавно удалённые"] },
   {
     id: "export",
     tab: "data",
@@ -424,6 +425,7 @@ export const entries: readonly Entry[] = [
     ["shared", "Shared chats", "Общие чаты", "links ссылки"],
     ["files", "Files", "Файлы", "uploads загрузки"],
     ["ratings", "Ratings", "Оценки", "like лайк"],
+    ["deleted", "Recently deleted", "Недавно удалённые", "trash restore корзина вернуть"],
     [
       "export",
       "Save my data",

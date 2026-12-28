@@ -531,7 +531,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     if (!notice || appearance.popups === "keep") return;
     const timer = setTimeout(
       () => setNotice(null),
-      notice.action || notice.tone === "error" ? 7_000 : 3_200,
+      notice.action || notice.tone === "error" ? 10_000 : 3_200,
     );
     return () => clearTimeout(timer);
   }, [appearance.popups, notice]);
@@ -1195,6 +1195,8 @@ export function Card({
   items,
   onOpen,
   onPin,
+  mark,
+  selected,
 }: {
   glyph: ReactNode;
   title: string;
@@ -1205,10 +1207,12 @@ export function Card({
   items: readonly MenuEntry[];
   onOpen: () => void;
   onPin: () => void;
+  mark?: ReactNode;
+  selected?: boolean;
 }) {
   const { t } = usePreferences();
   return (
-    <li className="gx-card">
+    <li className="gx-card" data-selected={selected || undefined}>
       <button
         type="button"
         className="gx-card-main"
@@ -1226,6 +1230,7 @@ export function Card({
           <small>{note}</small>
         </span>
       </button>
+      {mark}
       <span className="gx-card-tools">
         <Menu
           className="gx-icon-button"

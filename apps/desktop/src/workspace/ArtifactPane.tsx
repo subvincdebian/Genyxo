@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -14,11 +16,8 @@ import {
   type ArtifactFormat,
   type ArtifactVersion,
 } from "./artifact-types";
-import { BoardEditor, DesignEditor } from "./CanvasEditor";
 import { ChartEditor } from "./ChartEditor";
 import { DocEditor, type DocHandle } from "./DocEditor";
-import { SheetEditor } from "./SheetEditor";
-import { SlidesEditor } from "./SlidesEditor";
 import { downloadArtifact } from "./download-item";
 import { saveFile } from "./save-file";
 import { drawnScenes, scenePng } from "./scene-view";
@@ -37,6 +36,18 @@ import {
 } from "./ui";
 import { useRemote } from "./use-remote";
 
+const SlidesEditor = lazy(() =>
+  import("./SlidesEditor").then((module) => ({ default: module.SlidesEditor })),
+);
+const SheetEditor = lazy(() =>
+  import("./SheetEditor").then((module) => ({ default: module.SheetEditor })),
+);
+const BoardEditor = lazy(() =>
+  import("./CanvasEditor").then((module) => ({ default: module.BoardEditor })),
+);
+const DesignEditor = lazy(() =>
+  import("./CanvasEditor").then((module) => ({ default: module.DesignEditor })),
+);
 const editors = {
   doc: DocEditor,
   slides: SlidesEditor,
@@ -416,17 +427,19 @@ export function ArtifactPane({
           )}
         </div>
       )}
-      <Editor
-        key={preview ? `v${preview.version.revision}` : "now"}
-        ref={editor}
-        content={preview?.content ?? file.content}
-        epoch={file.epoch}
-        editable={file.state === "ready" && !preview && shown}
-        live={writing}
-        label={file.title || look.name}
-        onChange={(content) => !preview && artifacts.edit(fileKey, { content })}
-        onHistory={(undo, redo) => setSteps({ undo, redo })}
-      />
+      <Suspense fallback={<Loading rows={6} shape="nav" />}>
+        <Editor
+          key={preview ? `v${preview.version.revision}` : "now"}
+          ref={editor}
+          content={preview?.content ?? file.content}
+          epoch={file.epoch}
+          editable={file.state === "ready" && !preview && shown}
+          live={writing}
+          label={file.title || look.name}
+          onChange={(content) => !preview && artifacts.edit(fileKey, { content })}
+          onHistory={(undo, redo) => setSteps({ undo, redo })}
+        />
+      </Suspense>
     </div>
   );
 }

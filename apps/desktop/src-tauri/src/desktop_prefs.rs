@@ -1,4 +1,6 @@
 //! Fixed settings of this computer: sign-in start, tray, sleep, downloads and disk use.
+#[cfg(windows)]
+use crate::os::icon;
 use crate::{
     code_workspace::blocking,
     menu_folder::{local_path, pick, pick_save},
@@ -20,9 +22,10 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+#[cfg(any(target_os = "macos", test))]
+use tauri::image::Image;
 use tauri::{
     AppHandle, Emitter, Manager, State, UserAttentionType, WebviewWindow, Window, WindowEvent,
-    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -220,16 +223,18 @@ fn tray(app: &AppHandle, prefs: &Prefs) -> tauri::Result<()> {
                 show_main(tray.app_handle());
             }
         });
+    #[cfg(windows)]
+    {
+        builder = builder.icon(icon::tray());
+    }
+    #[cfg(target_os = "macos")]
     if let Some(icon) = app.default_window_icon() {
-        builder = if cfg!(target_os = "macos") {
-            builder.icon_templated(framed(icon))
-        } else {
-            builder.icon(icon.clone())
-        };
+        builder = builder.icon_templated(framed(icon));
     }
     builder.build(app).map(|_| ())
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn framed(icon: &Image<'_>) -> Image<'static> {
     let (width, height) = (icon.width() as usize, icon.height() as usize);
     let edge = width.max(height) / 6;
@@ -292,6 +297,8 @@ pub(crate) fn hidden_start(app: &AppHandle) -> bool {
 
 pub(crate) fn begin(app: &AppHandle) {
     startup::listen_for_second_start(app);
+    #[cfg(windows)]
+    icon::follow_theme(app, TRAY);
     let _ = apply(app, &current(app));
 }
 

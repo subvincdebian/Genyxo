@@ -731,8 +731,8 @@ select option {
 
 .gx-switch {
   flex: none;
-  width: 2.25rem;
-  height: 1.35rem;
+  width: 2.5rem;
+  height: 1.5rem;
   padding: 0.15rem;
   border-radius: 1rem;
   background: var(--line-strong);
@@ -740,8 +740,8 @@ select option {
 }
 .gx-switch span {
   display: block;
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.2rem;
+  height: 1.2rem;
   border-radius: 50%;
   background: #fff;
   transition: transform 180ms var(--ease-out);
@@ -750,7 +750,7 @@ select option {
   background: var(--accent);
 }
 .gx-switch[aria-checked="true"] span {
-  transform: translateX(0.9rem);
+  transform: translateX(1rem);
 }
 .gx-segments {
   display: inline-flex;
@@ -2542,21 +2542,58 @@ select option {
 }
 .gx-tile-check {
   position: absolute;
-  top: 0.55rem;
-  left: 0.55rem;
+  top: 0.4rem;
+  left: 0.4rem;
+  width: max(24px, 1.5rem);
+  height: max(24px, 1.5rem);
+  border-radius: 0.45rem;
   background: var(--float);
   opacity: 0;
   transition: opacity 120ms ease;
 }
 .gx-tile-check::before {
   position: absolute;
-  inset: -0.45rem;
+  inset: -0.3rem;
   content: "";
 }
 .gx-tile-check:focus-visible,
 [data-selecting] .gx-tile-check,
 [data-selected] .gx-tile-check {
   opacity: 1;
+}
+.gx-list.is-picking > li {
+  position: relative;
+}
+.gx-list.is-picking .gx-list-main {
+  transition: padding-left 160ms var(--ease-out);
+}
+.gx-list.is-picking .gx-tile-check {
+  top: calc(50% - 0.575rem);
+  left: 0.5rem;
+}
+.gx-list.is-picking[data-selecting] .gx-list-main,
+.gx-list.is-picking > li:focus-within .gx-list-main {
+  padding-left: 2.2rem;
+}
+.is-picking .gx-card[data-selected] .gx-card-main {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.gx-cards.is-picking .gx-tile-check {
+  top: -0.35rem;
+  left: -0.35rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .is-picking > li:hover .gx-tile-check {
+    opacity: 1;
+  }
+  .gx-list.is-picking > li:hover .gx-list-main {
+    padding-left: 2.2rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-list.is-picking .gx-list-main {
+    transition: none;
+  }
 }
 .gx-grid [data-selected] .gx-thumb {
   box-shadow: 0 0 0 2px var(--ink);

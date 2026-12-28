@@ -477,6 +477,37 @@ export function bridge(plugins) {
         timezone: "Europe/Kyiv",
       })),
     }),
+    "scheduled-runs": () => ({
+      items: [
+        ["2026-12-27T08:00:00Z", "ok", null, 5],
+        ["2026-12-26T08:00:00Z", "failed", "Сервис не ответил", null],
+      ].map(([at, status, error, conversationId]) => ({
+        at,
+        finishedAt: at.replace("00:00Z", "00:42Z"),
+        status,
+        error,
+        cost: error ? 0 : 1.4,
+        conversationId,
+      })),
+    }),
+    "trash-list": () => ({
+      items: [
+        ["chat", 71, "Удалённый чат"],
+        ["project", 72, "Старый проект"],
+      ].map(([kind, id, name]) => ({
+        kind,
+        id,
+        name,
+        deletedAt: "2026-12-20T10:00:00Z",
+        expiresAt: "2027-01-19T10:00:00Z",
+      })),
+    }),
+    "trash-restore": (input) => {
+      qa.restored = [...(qa.restored ?? []), input];
+      const project = qa.removed?.find((item) => item.id === input.id);
+      if (input.kind === "project" && project)
+        qa.projects = [...qa.projects, project];
+    },
     "scheduled-save": (input) => ({ ...input, id: 40, status: "active" }),
     "projects-list": () => ({
       items: qa.projects,
@@ -502,8 +533,10 @@ export function bridge(plugins) {
         project.archivedAt = archived ? "2026-12-05" : null;
       return project;
     },
-    "projects-delete": ({ id }) =>
-      void (qa.projects = qa.projects.filter((item) => item.id !== id)),
+    "projects-delete": ({ id }) => {
+      qa.removed = qa.projects.filter((item) => item.id === id);
+      qa.projects = qa.projects.filter((item) => item.id !== id);
+    },
     "pins-list": () => qa.pins,
     "pins-save": ({ kind, id, pinned }) => {
       qa.pins[kind] = qa.pins[kind].filter((item) => item !== id);
@@ -731,7 +764,7 @@ export function bridge(plugins) {
       paired: qa.paired,
       commands: qa.phone.splice(0),
     }),
-    "models-list": () => ({ auto: "auto", items: [] }),
+    "models-list": () => ({ auto: "auto", items: qa.models ?? [] }),
     "keys-list": () => {
       if (qa.old) throw { code: "outdated" };
       return qa.keys;

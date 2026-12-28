@@ -7,6 +7,8 @@ pub(crate) mod folders;
 #[cfg(product)]
 pub(crate) mod hands;
 #[cfg(product)]
+pub(crate) mod icon;
+#[cfg(product)]
 pub(crate) mod keys;
 #[cfg(product)]
 pub(crate) mod pointer;

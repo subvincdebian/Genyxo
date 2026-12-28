@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 95] = [
+const OPERATIONS: [&str; 98] = [
     "models-list",
     "keys-list",
     "keys-save",
@@ -56,6 +56,9 @@ const OPERATIONS: [&str; 95] = [
     "scheduled-save",
     "scheduled-run",
     "scheduled-delete",
+    "scheduled-runs",
+    "trash-list",
+    "trash-restore",
     "plugins-list",
     "plugins-enable",
     "plugins-disconnect",
@@ -330,6 +333,8 @@ pub(crate) struct Turn {
     artifact_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     artifact_kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    route_preference: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     files: Vec<TurnFile>,
 }
@@ -364,6 +369,10 @@ impl Turn {
                 .artifact_kind
                 .as_deref()
                 .is_none_or(|kind| ARTIFACT_KINDS.contains(&kind))
+            && self
+                .route_preference
+                .as_deref()
+                .is_none_or(|route| matches!(route, "economy" | "balanced" | "quality"))
             && self.files.len() <= MAX_FILES
             && self.files.iter().all(|file| {
                 !file.name.is_empty()
@@ -760,6 +769,7 @@ mod tests {
         );
         for file in [
             json!({"artifactKind":"doc"}),
+            json!({"routePreference":"economy"}),
             json!({"artifactId":"00000000-0000-4000-8000-000000000001"}),
         ] {
             assert!(turn(file).unwrap().valid());
@@ -775,6 +785,7 @@ mod tests {
             json!({"mode":"shell"}),
             json!({"artifactId":"../x"}),
             json!({"artifactKind":"virus"}),
+            json!({"routePreference":"free"}),
         ] {
             assert!(!turn(bad).unwrap().valid());
         }

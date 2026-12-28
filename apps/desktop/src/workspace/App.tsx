@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import {
   artifacts,
@@ -21,7 +21,6 @@ import { PluginsView } from "./Plugins";
 import { PreferencesProvider, usePreferences } from "./preferences-context";
 import { ProjectsView, ProjectView } from "./Projects";
 import { ScheduledView } from "./Scheduled";
-import { SettingsDialog } from "./settings/SettingsPage";
 import { Sidebar } from "./Sidebar";
 import { forgetDocuments } from "./chat-documents";
 import { linkPet } from "./pet-link";
@@ -60,6 +59,11 @@ import "./slides.css";
 import { isMac } from "./platform";
 import logo from "../../../web/public/images/logo.svg";
 
+const SettingsDialog = lazy(() =>
+  import("./settings/SettingsPage").then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
 function Shell() {
@@ -231,7 +235,12 @@ function Shell() {
         {find && <FindBar request={find} onClose={closeFind} />}
       </div>
       {settings && (
-        <SettingsDialog key={settingsSpot?.id ?? "settings"} tab={settings} />
+        <Suspense fallback={null}>
+          <SettingsDialog
+            key={settingsSpot?.id ?? "settings"}
+            tab={settings}
+          />
+        </Suspense>
       )}
       {search && (
         <Palette

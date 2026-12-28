@@ -17,6 +17,7 @@ import {
   type ProjectContext,
 } from "./project-context";
 import { droppedFiles, PROJECT_FILES } from "./project-documents";
+import { SelectBox, SelectionBar, useSelection } from "./selection";
 import { useSignal } from "./signals";
 import {
   Button,
@@ -26,6 +27,7 @@ import {
   FilterMenu,
   GlyphPicker,
   Icon,
+  IconButton,
   Loading,
   Menu,
   NoMatches,
@@ -420,6 +422,7 @@ export function ProjectsView() {
     refreshProjects,
     navigate,
     changeProject,
+    deleteProjects,
   } = useWorkspace();
   const [editing, setEditing] = useState<Project | "new" | null>(null);
   const [query, setQuery] = useKept("projects.query", "");
@@ -442,10 +445,14 @@ export function ProjectsView() {
   const pinned = shown.filter((project) => project.pinned);
   const others = shown.filter((project) => !project.pinned);
   useSignal("project", () => setEditing("new"));
+  const selection = useSelection(shown);
   const ago = useTimeAgo();
   const menu = useProjectMenu();
   const cards = (items: readonly Project[]) => (
-    <ul className="gx-cards">
+    <ul
+      className="gx-cards is-picking"
+      data-selecting={selection.selecting || undefined}
+    >
       {items.map((project) => (
         <Card
           key={project.id}
@@ -456,12 +463,28 @@ export function ProjectsView() {
           unread={project.unread}
           pinned={project.pinned}
           items={menu(project, () => setEditing(project))}
-          onOpen={() => navigate({ page: "project", id: project.id })}
+          selected={selection.has(project.id)}
+          mark={
+            <SelectBox
+              id={project.id}
+              name={project.name}
+              selection={selection}
+            />
+          }
+          onOpen={() =>
+            selection.selecting
+              ? selection.toggle(project.id)
+              : navigate({ page: "project", id: project.id })
+          }
           onPin={() => void changeProject(project, { pinned: !project.pinned })}
         />
       ))}
     </ul>
   );
+  const changeAll = (patch: Readonly<{ pinned?: boolean; archived?: boolean }>) => {
+    for (const project of selection.chosen) void changeProject(project, patch);
+    selection.clear();
+  };
   return (
     <Page
       keep="projects"
@@ -543,6 +566,37 @@ export function ProjectsView() {
           {cards(others)}
         </section>
       )}
+      <SelectionBar selection={selection}>
+        <IconButton
+          icon="pin"
+          label={
+            selection.chosen.every((project) => project.pinned)
+              ? t("Unpin", "Открепить")
+              : t("Pin", "Закрепить")
+          }
+          onClick={() => {
+            const pinned = !selection.chosen.every((item) => item.pinned);
+            changeAll({ pinned });
+          }}
+        />
+        <IconButton
+          icon="archive"
+          label={
+            state === "archived"
+              ? t("Restore from archive", "Вернуть из архива")
+              : t("Archive", "В архив")
+          }
+          onClick={() => changeAll({ archived: state !== "archived" })}
+        />
+        <IconButton
+          icon="trash"
+          label={t("Delete", "Удалить")}
+          onClick={() => {
+            deleteProjects(selection.chosen);
+            selection.clear();
+          }}
+        />
+      </SelectionBar>
       {editing && (
         <ProjectForm
           key={editing === "new" ? "new" : editing.id}

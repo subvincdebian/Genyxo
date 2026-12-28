@@ -27,6 +27,7 @@ import type {
   Rating,
   SkillView,
 } from "./contracts";
+import { useDeleted } from "./restore";
 import { linkFolder } from "./local-marks";
 import { announce } from "./notices";
 import { signal } from "./signals";
@@ -135,6 +136,7 @@ type Workspace = Readonly<{
   refreshProjects: () => Promise<void>;
   changeProject: (project: Project, patch: ProjectPatch) => Promise<void>;
   deleteProject: (project: Project) => void;
+  deleteProjects: (projects: readonly Project[]) => void;
   models: Models | null;
   ownModels: readonly OwnModel[];
   setOwnModels: (models: readonly OwnModel[]) => void;
@@ -164,7 +166,7 @@ export function WorkspaceProvider({
   onSignedOut: () => void;
 }) {
   const { t } = usePreferences();
-  const { notify, report, confirm } = useFeedback();
+  const { notify, report } = useFeedback();
   const [history, setHistory] = useState(() =>
     firstVisit(
       isTauri() && getCurrentWindow().label === "code-window"
@@ -285,40 +287,58 @@ export function WorkspaceProvider({
     [notify, report, t],
   );
 
-  const deleteProject = useCallback<Workspace["deleteProject"]>(
-    (project) =>
-      confirm({
-        title: t("Delete project?", "Удалить проект?"),
-        text: t(
-          `“${project.name}”, its files and instructions will be deleted permanently. Chats stay in the history.`,
-          `«${project.name}», его файлы и инструкции удалятся без возможности восстановления. Чаты останутся в истории.`,
-        ),
-        action: t("Delete", "Удалить"),
-        onConfirm: function remove() {
-          void api.deleteProject(project.id).then(
-            () => {
-              linkFolder(project.id, null);
-              setProjects(
-                (current) =>
-                  current?.filter((item) => item.id !== project.id) ?? null,
-              );
-              setHistory((current) =>
-                change(
-                  current,
-                  (view) =>
-                    view.page === "project" && view.id === project.id
-                      ? { page: "projects" }
-                      : view,
-                  () => ({ page: "projects" }),
-                ),
-              );
-              void refreshConversations();
-            },
-            (error: unknown) => report(error, remove),
+  const deleted = useDeleted();
+  const deleteProjects = useCallback<Workspace["deleteProjects"]>(
+    (list) => {
+      void Promise.allSettled(list.map(({ id }) => api.deleteProject(id))).then(
+        (results) => {
+          const gone = list
+            .filter((_, index) => results[index].status === "fulfilled")
+            .map(({ id }) => id);
+          for (const id of gone) linkFolder(id, null);
+          setProjects(
+            (current) =>
+              current?.filter((item) => !gone.includes(item.id)) ?? null,
           );
+          setHistory((current) =>
+            change(
+              current,
+              (view) =>
+                view.page === "project" && gone.includes(view.id)
+                  ? { page: "projects" }
+                  : view,
+              () => ({ page: "projects" }),
+            ),
+          );
+          void refreshConversations();
+          const failure = results.find((item) => item.status === "rejected");
+          if (failure)
+            report(failure.reason, () =>
+              deleteProjects(list.filter(({ id }) => !gone.includes(id))),
+            );
+          else
+            deleted(
+              "project",
+              gone,
+              gone.length === 1
+                ? t("Project deleted", "Проект удалён")
+                : t(
+                    `Projects deleted: ${gone.length}`,
+                    `Удалено проектов: ${gone.length}`,
+                  ),
+              () => {
+                void refreshProjects().catch(() => {});
+                void refreshConversations();
+              },
+            );
         },
-      }),
-    [confirm, refreshConversations, report, t],
+      );
+    },
+    [deleted, refreshConversations, refreshProjects, report, t],
+  );
+  const deleteProject = useCallback<Workspace["deleteProject"]>(
+    (project) => deleteProjects([project]),
+    [deleteProjects],
   );
 
   const replied = useRef<(chat: Chat) => void>(() => {});
@@ -589,20 +609,7 @@ export function WorkspaceProvider({
 
   const deleteConversation = useCallback<Workspace["deleteConversation"]>(
     (conversation) => {
-      const open = chats.find(conversation.id);
-      const name =
-        conversation.title ||
-        (open && chats.get(open)?.title) ||
-        t("New chat", "Новый чат");
-      confirm({
-        title: t("Delete chat?", "Удалить чат?"),
-        text: t(
-          `“${name}” will be deleted permanently.`,
-          `«${name}» удалится без возможности восстановления.`,
-        ),
-        action: t("Delete", "Удалить"),
-        onConfirm: remove,
-      });
+      remove();
       function remove() {
         const helpers = helpersOf(conversation.id);
         void api.deleteConversation(conversation.id).then(
@@ -613,6 +620,12 @@ export function WorkspaceProvider({
             setConversations(
               (current) =>
                 current?.filter((item) => item.id !== conversation.id) ?? null,
+            );
+            deleted(
+              "chat",
+              [conversation.id, ...helpers],
+              t("Chat deleted", "Чат удалён"),
+              () => void refreshConversations(),
             );
             const opened = chats.find(conversation.id);
             if (!opened) return;
@@ -637,7 +650,7 @@ export function WorkspaceProvider({
         );
       }
     },
-    [confirm, report, t],
+    [deleted, refreshConversations, report, t],
   );
 
   const signOut = useCallback(async () => {
@@ -697,6 +710,7 @@ export function WorkspaceProvider({
       refreshProjects,
       changeProject,
       deleteProject,
+      deleteProjects,
       models,
       ownModels: ownModels ?? noOwnModels,
       setOwnModels,
@@ -716,6 +730,7 @@ export function WorkspaceProvider({
       changeConversation,
       changeProject,
       deleteProject,
+      deleteProjects,
       conversations,
       conversationsFailed,
       credits,

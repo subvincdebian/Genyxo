@@ -278,6 +278,7 @@ export function ChatHeader({
     : null;
   return (
     <header className="gx-bar">
+      {!side && <h1 className="gx-hidden">{title}</h1>}
       {target ? (
         <Title
           value={title}

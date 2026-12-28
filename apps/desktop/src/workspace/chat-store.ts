@@ -1,4 +1,5 @@
 import type { TurnEvent, TurnFile, TurnRequest } from "./api.ts";
+import { routeFor } from "./model-choice.ts";
 import {
   applyEvent,
   beginTurn,
@@ -273,6 +274,7 @@ export class ChatStore {
         ? { presetId: input.skillId }
         : {}),
       ...(input.mode ? { mode: input.mode } : {}),
+      ...routeFor(input.model),
       ...input.file,
       ...(input.files?.length ? { files: input.files } : {}),
     });

@@ -109,10 +109,11 @@ for (const [scheme, size] of [
   await page.locator(".gx-card-tools button").first().click();
   await whole(page, "project-menu");
   await page.getByRole("menuitem", { name: "Удалить" }).click();
-  await page.locator("dialog[open]").waitFor();
+  const undo = page.getByRole("button", { name: "Отменить" });
+  await undo.waitFor();
   await whole(page, "project-delete");
-  await page.keyboard.press("Escape");
-  await page.locator("dialog[open]").waitFor({ state: "detached" });
+  await undo.click();
+  await undo.waitFor({ state: "detached" });
   await page.locator(".gx-card-main").first().click();
   await page.locator(".gx-block").first().waitFor();
   await whole(page, "project");
@@ -133,6 +134,7 @@ for (const [scheme, size] of [
   await sidebar.locator(".gx-account").click();
   await whole(page, "account");
   await page.getByRole("menuitem", { name: "Настройки", exact: true }).click();
+  await page.locator('.gx-settings-tabs [role="tab"]').first().waitFor();
   for (const tab of await page
     .locator('.gx-settings-tabs [role="tab"]')
     .all()) {

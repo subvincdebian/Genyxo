@@ -155,6 +155,27 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.5.1",
+      items: [
+        t(
+          "The model menu in the message box has groups, icons, search, favourites and prices.",
+          "Меню моделей в поле ввода: группы, иконки, поиск, избранное и цены.",
+        ),
+        t(
+          "Deleted chats, projects and files can be brought back for 30 days: Settings, Data.",
+          "Удалённые чаты, проекты и файлы можно вернуть в течение 30 дней: «Настройки», «Данные».",
+        ),
+        t(
+          "Select several projects, files or tasks and act on them at once.",
+          "Выделите несколько проектов, файлов или задач и действуйте сразу со всеми.",
+        ),
+        t(
+          "Every scheduled task keeps a history of its runs.",
+          "У каждой задачи по расписанию есть история запусков.",
+        ),
+      ],
+    },
+    {
       version: "0.5.0",
       items: [
         t(
