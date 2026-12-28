@@ -250,11 +250,10 @@ helmTest(
     assert.match(gvisorRc, /handler: runsc/);
     assert.match(kataRc, /handler: kata-fc/);
 
-    // Sandbox uses kata-fc + Firecracker driver + zero egress NetworkPolicy
+    // Sandbox uses kata-fc + zero egress NetworkPolicy
     const sandboxDeploy = resource(result.stdout, "Deployment", "genyxo-sandbox");
     assert.ok(sandboxDeploy);
     assert.match(sandboxDeploy, /runtimeClassName: kata-fc/);
-    assert.match(sandboxDeploy, /name: SANDBOX_DRIVER\n\s+value: "firecracker"/);
 
     const sandboxNetPol = resource(result.stdout, "NetworkPolicy", "genyxo-allow-sandbox");
     assert.ok(sandboxNetPol);

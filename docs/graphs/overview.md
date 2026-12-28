@@ -35,15 +35,15 @@ flowchart LR
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 363 | 1050 | 4910 | 272 | 0 | 25 |
-| [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 333 | 1598 | 7300 | 0 | 0 | 0 |
-| [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
-| [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
+| [apps/backend](../../apps/backend) | 383 | 1151 | 5229 | 275 | 0 | 25 |
+| [apps/browser](../../apps/browser) | 5 | 5 | 69 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 336 | 1614 | 7347 | 0 | 0 | 0 |
+| [apps/sandbox](../../apps/sandbox) | 2 | 0 | 0 | 0 | 0 | 0 |
+| [apps/status-page](../../apps/status-page) | 1 | 0 | 52 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 485 | 1175 | 5131 | 0 | 43 | 0 |
-| [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
+| [apps/web](../../apps/web) | 497 | 1201 | 5192 | 0 | 42 | 0 |
+| [apps/workers](../../apps/workers) | 14 | 21 | 61 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
 | [packages/contracts](../../packages/contracts) | 10 | 14 | 858 | 0 | 2 | 0 |
@@ -65,7 +65,7 @@ flowchart LR
 flowchart LR
   n8["packages/contracts"] -->|2| n0["apps/backend"]
   n10["packages/sdk"] -->|2| n12["apps/ai-gateway"]
-  n4["apps/web"] -->|43| n0["apps/backend"]
+  n4["apps/web"] -->|42| n0["apps/backend"]
 ```
 
 ## Связи TypeORM
@@ -95,12 +95,12 @@ flowchart LR
   n33["auth_sessions"]
   n34["chat_handoffs"]
   n35["chat_projects"]
-  n36["billing_profiles"]
-  n37["knowledge_sources"]
-  n38["knowledge_chunks"]
-  n39["invoices"]
-  n40["invoice_sequences"]
-  n41["audit_logs"]
+  n36["audit_logs"]
+  n37["billing_profiles"]
+  n38["knowledge_sources"]
+  n39["knowledge_chunks"]
+  n40["invoices"]
+  n41["invoice_sequences"]
   n42["payment_events"]
   n43["funnel_daily"]
   n22 -->|conversation| n27
@@ -118,11 +118,11 @@ flowchart LR
   n27 -->|user| n26
   n27 -->|messages| n22
   n33 -->|user| n26
-  n36 -->|user| n26
-  n37 -->|project| n35
-  n38 -->|source| n37
+  n37 -->|user| n26
+  n38 -->|project| n35
+  n39 -->|source| n38
 ```
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure 016a6f2ea5cf948bee03467173a0e48ceaa59c7e115fcc76079adbc0abe55320 -->
+<!-- structure 34585c1ea7a158199eb3524b40f76e368aa68e8c278299a9970beca2403ca64f -->

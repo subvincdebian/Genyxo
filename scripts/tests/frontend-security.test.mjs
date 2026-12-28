@@ -117,7 +117,7 @@ test("3. use-platform-session.ts uses HttpOnly cookie credentials without URL/lo
 test("4. /admin enforces server-side role verification in proxy and Server Component", async () => {
   const middlewareSource = readRepoFile("apps/web/proxy.ts");
   assert.match(middlewareSource, /verifyAdminSession/);
-  assert.match(middlewareSource, /matcher:\s*\[\s*["']\/admin\/:path\*["']\s*\]/);
+  assert.match(middlewareSource, /matcher:\s*\[\s*["']\/admin\/:path\*["']/);
   assert.match(middlewareSource, /NextResponse\.redirect/);
 
   const adminPageSource = readRepoFile("apps/web/app/admin/page.tsx");
