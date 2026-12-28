@@ -521,8 +521,7 @@
 .ws-sidebar-footer {
   flex: 0 0 auto;
   margin-top: auto;
-  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--ws-border, rgba(255, 255, 255, 0.07));
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
 }
 .ws-sidebar-footer > .ws-tooltip-owner {
   display: flex;

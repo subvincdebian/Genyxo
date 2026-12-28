@@ -1455,13 +1455,12 @@ export function WorkspaceSidebar({
                 <span className="ws-expanded-label gx-account-copy">
                   <span className="gx-account-name">{profile.name}</span>
                   <span className="gx-account-credits">
-                    <WorkspaceIcon name="gem" size={11} />
                     {Number(profile.credits || 0).toLocaleString(lang)}{" "}
                     {t("workspace.credits", "credits")}
                   </span>
                 </span>
                 <span className="ws-expanded-label gx-account-more">
-                  <WorkspaceIcon name="more" size={18} />
+                  <WorkspaceIcon name="chevron" size={16} />
                 </span>
               </>
             ) : (

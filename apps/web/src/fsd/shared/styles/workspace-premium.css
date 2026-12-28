@@ -66,8 +66,8 @@
 .ws-sidebar-scroll > *:nth-child(2) { animation-delay: 50ms; }
 .ws-sidebar-scroll > *:nth-child(3) { animation-delay: 100ms; }
 .ws-sidebar-empty { color: var(--gx-muted); font-size: 13px; padding: 6px 10px; }
-.ws-sidebar-footer { padding: 8px; border-top: 1px solid var(--gx-border); background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .25)); }
-[data-theme="light"] .ws-sidebar-footer { background: transparent; }
+.ws-sidebar-footer { position: relative; }
+.ws-sidebar-footer::before { position: absolute; right: 0; bottom: 100%; left: 0; height: 28px; background: linear-gradient(to top, var(--gx-sidebar), transparent); content: ""; pointer-events: none; }
 
 /* Sidebar sign-in card (unauthenticated sidebar state). */
 .gx-signin-card { margin: 6px 4px 12px; padding: 16px; border: 1px solid var(--gx-border); border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--gx-accent) 8%, transparent), transparent 60%), var(--gx-surface); animation: gx-fade-up 520ms var(--gx-ease) both; }
@@ -384,15 +384,17 @@
 
 /* Sidebar account card (footer menu trigger when signed in). */
 .ws-sidebar-inner .ws-footer-menu:has(.gx-account-avatar) { height: auto; min-height: 52px; width: 100%; max-width: 100%; padding: 8px 8px 8px 8px; gap: 10px; overflow: hidden; box-sizing: border-box; }
-.gx-account-avatar { position: relative; display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; color: #04120e; background: var(--gx-gradient); font: 650 13px/1 var(--gx-font); box-shadow: 0 0 0 1.5px var(--gx-sidebar), 0 0 0 2.5px var(--gx-border-strong); transition: box-shadow 220ms, transform 300ms var(--gx-spring); }
+.gx-account-avatar { position: relative; display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: var(--gx-surface-2); }
+.gx-account-avatar::after { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--gx-border-strong); content: ""; }
+.gx-account-avatar > span { font-weight: 500; }
 .gx-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.ws-footer-menu:hover .gx-account-avatar { box-shadow: 0 0 0 1.5px var(--gx-sidebar), 0 0 0 2.5px var(--gx-accent); transform: scale(1.05); }
 .gx-account-copy { display: flex; flex-direction: column; flex: 1 1 0; gap: 3px; min-width: 0; overflow: hidden; text-align: left; }
-.gx-account-name { overflow: hidden; color: var(--gx-text); font-size: 13.5px; font-weight: 560; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
-.gx-account-credits { display: inline-flex; align-items: center; gap: 4px; color: var(--gx-muted); font-size: 11.5px; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gx-account-credits .gi { color: var(--gx-accent); flex-shrink: 0; }
-.gx-account-more { flex: 0 0 auto; margin-left: auto; color: var(--gx-muted); opacity: 0; transition: opacity 160ms; }
-.ws-footer-menu:hover .gx-account-more, .ws-footer-menu[aria-expanded="true"] .gx-account-more { opacity: 1; }
+.gx-account-name { overflow: hidden; color: var(--gx-text); font-size: 14px; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.gx-account-credits { overflow: hidden; color: var(--gx-muted); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.gx-account-more { display: grid; flex: 0 0 auto; margin-left: auto; color: var(--gx-muted); transform: rotate(-90deg); transition: transform 200ms var(--gx-ease), color 140ms ease; }
+.ws-footer-menu[aria-expanded="true"] .gx-account-more { color: var(--gx-text); transform: rotate(90deg); }
+@media (hover: hover) and (pointer: fine) { .ws-footer-menu:hover .gx-account-more { color: var(--gx-text); } }
+@media (prefers-reduced-motion: reduce) { .gx-account-more { transition: none; } }
 .ws-sidebar-inner.is-compact .ws-footer-menu:has(.gx-account-avatar) { justify-content: center; padding: 8px 0; }
 
 /* Message bubbles: legacy markup puts the bubble on .message-text. */
