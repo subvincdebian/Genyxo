@@ -10,7 +10,7 @@ export const loadSharedChat = cache(async (token: string): Promise<SharedChat | 
   try {
     const backend = new URL(process.env.BACKEND_URL || "http://127.0.0.1:3000");
     backend.pathname = `${backend.pathname.replace(/\/$/, "")}/share/${token}`;
-    const response = await fetch(backend, { next: { revalidate: 60 } });
+    const response = await fetch(backend, { cache: "no-store" });
     if (!response.ok) return null;
     return (await response.json()) as SharedChat;
   } catch {

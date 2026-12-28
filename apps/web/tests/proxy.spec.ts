@@ -110,3 +110,15 @@ test("Next streams across an upstream pause longer than its old 30 second timeou
   }
   expect(rest).toContain("second");
 });
+
+test("closed backend paths stay closed however they are written", async ({ request }) => {
+  test.skip(unavailable, "Port 3000 is occupied.");
+  for (const path of ["/api/metrics", "/api/%6Detrics", "/api/METRICS", "/api/%256Detrics", "/api/payment%2Fwebhook", "/api/x/..%2Fmetrics"])
+    expect((await request.get(path)).status(), path).toBe(403);
+});
+
+test("a body above the limit is refused", async ({ request }) => {
+  test.skip(unavailable, "Port 3000 is occupied.");
+  const response = await request.post("/api/__migration_empty", { data: Buffer.alloc(51 * 1024 * 1024) });
+  expect(response.status()).toBe(413);
+});

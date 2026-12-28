@@ -1,6 +1,6 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import DOMPurify from "dompurify";
+import { answerHtml } from "@/shared/lib/answer-html";
 import { marked } from "marked";
 import {
   useCallback,
@@ -139,7 +139,7 @@ function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean 
         <div
           className={styles.markdown}
           dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(marked.parse(typing ? closeOpenFence(shown) : message.text, { async: false })),
+            __html: answerHtml(marked.parse(typing ? closeOpenFence(shown) : message.text, { async: false })),
           }}
         />
       )}

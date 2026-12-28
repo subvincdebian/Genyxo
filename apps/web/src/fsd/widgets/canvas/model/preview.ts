@@ -56,9 +56,9 @@ function reactDocument(source: string) {
     .replace(/^\s*export\s+/gm, "");
   const program = `const { useState, useEffect, useRef, useMemo, useCallback, useReducer, useContext, createContext, Fragment } = React;\n${body}\nconst __Root = window.__CanvasApp || (typeof App !== "undefined" ? App : null);\nif (!__Root) throw new Error("Export a default component to preview it.");\nReactDOM.createRoot(document.getElementById("root")).render(React.createElement(__Root));`;
   return `<!doctype html><html><head><meta charset="utf-8">${consoleBridge}${baseStyle}
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 </head><body><div id="root"></div><script>
 try {
   var compiled = Babel.transform(${JSON.stringify(program).replace(/<\/script/gi, "<\\/script")}, { presets: [["react", { runtime: "classic" }], "typescript"], filename: "Canvas.tsx" }).code;

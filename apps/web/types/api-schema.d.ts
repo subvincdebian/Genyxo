@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/data/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountDataController_proof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile/data/deletion": {
         parameters: {
             query?: never;
@@ -352,7 +368,7 @@ export interface paths {
         };
         get: operations["AuthController_verify"];
         put?: never;
-        post?: never;
+        post: operations["AuthController_verifyEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2490,11 +2506,13 @@ export interface components {
     schemas: {
         RenameDeviceDto: Record<string, never>;
         RateAnswerDto: Record<string, never>;
+        OwnerProofDto: Record<string, never>;
         DeleteAccountDto: Record<string, never>;
         CreateUserDto: Record<string, never>;
         LoginDto: Record<string, never>;
         EmailRequestDto: Record<string, never>;
         ResetPasswordDto: Record<string, never>;
+        VerifyEmailDto: Record<string, never>;
         OAuthExchangeDto: Record<string, never>;
         BillingProfileDto: Record<string, never>;
         SetupConfirmDto: Record<string, never>;
@@ -2510,6 +2528,7 @@ export interface components {
         SaveLibraryItemDto: Record<string, never>;
         StreamMessageDto: Record<string, never>;
         SendMessageDto: Record<string, never>;
+        FalAnswerDto: Record<string, never>;
         KnowledgeFileDto: Record<string, never>;
         KnowledgeLinkDto: Record<string, never>;
         KnowledgeDriveDto: Record<string, never>;
@@ -2686,6 +2705,27 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountDataController_proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerProofDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -3013,6 +3053,27 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3821,14 +3882,19 @@ export interface operations {
     };
     ChatController_handleFalWebhook: {
         parameters: {
-            query?: never;
-            header: {
-                "x-webhook-secret": string;
+            query: {
+                job: string;
+                proof: string;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FalAnswerDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

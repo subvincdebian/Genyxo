@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import DOMPurify from "dompurify";
+import { answerHtml } from "@/shared/lib/answer-html";
 import { marked } from "marked";
 import { useLanguage } from "@/shared/i18n";
 import { extractMath, loadMath, restoreMath, upgradeMath } from "@/features/conversation/model/math";
@@ -32,7 +33,7 @@ const store = (key: string, value: string) => {
 /** Markdown (the simple version) as safe HTML, formulas included. */
 function renderMarkdown(markdown: string) {
   const math = extractMath(markdown);
-  return DOMPurify.sanitize(restoreMath(DOMPurify.sanitize(marked.parse(math.text) as string), math.segments));
+  return DOMPurify.sanitize(restoreMath(answerHtml(marked.parse(math.text) as string), math.segments));
 }
 
 /** The answer as the chat shows it, without the controls that only work there. */

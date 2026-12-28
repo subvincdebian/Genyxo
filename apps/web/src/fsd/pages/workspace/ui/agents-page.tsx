@@ -391,7 +391,8 @@ export function WorkspaceAgentsPage() {
   );
   const [prompt, setPrompt] = useState("");
   const [launching, setLaunching] = useState(false);
-  const [modeLabel, setModeLabel] = useState<"temporal" | "local" | "preview">("preview");
+  const [failed, setFailed] = useState(false);
+  const [modeLabel, setModeLabel] = useState<"temporal" | "preview">("preview");
   const [selectedModel, setSelectedModel] = useState<string>(MODEL_OPTIONS[0].id);
   const [orchestrationEnabled, setOrchestrationEnabled] = useState<boolean>(true);
   const [subAgentsEnabled, setSubAgentsEnabled] = useState<boolean>(true);
@@ -498,6 +499,7 @@ export function WorkspaceAgentsPage() {
       const trimmed = missionPrompt.trim();
       if (!trimmed || launching) return;
       setLaunching(true);
+      setFailed(false);
       eventSourceRef.current?.close();
 
       try {
@@ -523,7 +525,7 @@ export function WorkspaceAgentsPage() {
 
         const data = (await res.json()) as {
           runId: string;
-          mode: "temporal" | "local";
+          mode: "temporal";
           snapshot: ExecutionGraphSnapshot;
         };
         setModeLabel(data.mode);
@@ -555,50 +557,7 @@ export function WorkspaceAgentsPage() {
           es.close();
         };
       } catch {
-        // Offline / unauthenticated preview fallback: run local animated multi-agent or single-agent demo
-        setModeLabel("preview");
-        const base = createInitialPreviewGraph();
-        base.runId = `sim-${Date.now().toString(36).slice(-5)}`;
-        base.status = "running";
-        base.nodes[0].promptSummary = trimmed;
-        base.nodes[0].model = selectedModel;
-        base.nodes[0].status = "running";
-        if (!orchestrationEnabled || !subAgentsEnabled) {
-          base.nodes = [base.nodes[0]];
-          base.nodes[0].label = "Single Agent";
-          base.edges = [];
-          base.artifacts = base.artifacts.slice(0, 1);
-          base.totalTokensUsed = 470;
-          base.tokensSaved = 1180;
-        } else {
-          const allowedChildren = base.nodes.slice(1, 1 + subAgentCount);
-          base.nodes = [base.nodes[0], ...allowedChildren];
-          const allowedIds = new Set(base.nodes.map((n) => n.id));
-          base.edges = base.edges.filter(
-            (e) => allowedIds.has(e.from) && allowedIds.has(e.to),
-          );
-          base.nodes.slice(1).forEach((n) => {
-            n.status = "running";
-            n.model = selectedModel;
-            n.tokensUsed = 120;
-          });
-        }
-        base.scratchpad.mission.value = trimmed;
-        setGraph({ ...base });
-        setSelectedNodeId(base.nodes[base.nodes.length - 1]?.id || base.rootNodeId);
-        setPrompt("");
-
-        setTimeout(() => {
-          setGraph((prev) => ({
-            ...prev,
-            status: "completed",
-            nodes: prev.nodes.map((n) => ({
-              ...n,
-              status: "completed",
-              tokensUsed: n.id === prev.rootNodeId ? 470 : 410,
-            })),
-          }));
-        }, 1100);
+        setFailed(true);
       } finally {
         setLaunching(false);
       }
@@ -706,9 +665,7 @@ export function WorkspaceAgentsPage() {
         <span className="ag-mode-badge">
           {modeLabel === "temporal"
             ? "Temporal Live"
-            : modeLabel === "local"
-              ? "Local Parallel Engine"
-              : "Interactive Preview"}
+            : "Example, not a real run"}
           {" · "}
           {graph.runId}
         </span>
@@ -765,6 +722,12 @@ export function WorkspaceAgentsPage() {
           void launchRun(prompt);
         }}
       >
+        {failed && (
+          <p role="alert">
+            The agents could not start: this server cannot run them now. Nothing
+            was done.
+          </p>
+        )}
         <div className="ag-composer-row">
           {/* Cascading Model & Orchestrator Selector */}
           <div className="ag-picker" ref={pickerRef}>

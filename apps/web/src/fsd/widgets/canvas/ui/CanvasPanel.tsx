@@ -1,6 +1,7 @@
 "use client";
+import { PreviewFrame } from "@/shared/ui/PreviewFrame";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import DOMPurify from "dompurify";
+import { answerHtml } from "@/shared/lib/answer-html";
 import { marked } from "marked";
 import { workspaceRequest } from "@/features/workspace";
 import { WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
@@ -111,7 +112,7 @@ export function CanvasPanel({ active }: { active: boolean }) {
     return () => window.removeEventListener("message", message);
   }, []);
 
-  const markdown = useMemo(() => doc && mode === "markdown" ? DOMPurify.sanitize(marked.parse(doc.content, { async: false }) as string) : "", [doc, mode]);
+  const markdown = useMemo(() => doc && mode === "markdown" ? answerHtml(marked.parse(doc.content, { async: false }) as string) : "", [doc, mode]);
   const lineCount = useMemo(() => (doc?.content.match(/\n/g)?.length || 0) + 1, [doc?.content]);
   const sizes = useMemo(() => {
     const map = new Map<string, { added: number; removed: number }>();
@@ -313,7 +314,7 @@ export function CanvasPanel({ active }: { active: boolean }) {
       <div ref={body} className="gx-canvas-body" data-view={view} data-running={running || undefined}>
         {compare ? <CompareView version={compare} parts={compareParts} onRestore={() => restore(compare)} onClose={() => setCompare(null)} /> : <>
           {view === "preview" && mode === "frame" && <div className="gx-canvas-stage">
-            <div className="gx-canvas-frame"><iframe ref={frame} key={`${doc.key}:${runId}`} title={`${doc.title} preview`} sandbox="allow-scripts allow-forms allow-modals" srcDoc={previewDoc} /></div>
+            <div className="gx-canvas-frame"><PreviewFrame ref={frame} key={`${doc.key}:${runId}`} title={`${doc.title} preview`} sandbox="allow-scripts allow-forms allow-modals" html={previewDoc} /></div>
           </div>}
           {view === "preview" && mode === "markdown" && <article ref={article} className="gx-canvas-doc" onMouseUp={() => requestAnimationFrame(readPreviewSelection)} onKeyUp={readPreviewSelection} dangerouslySetInnerHTML={{ __html: markdown }} />}
           {view === "code" && <div className="gx-canvas-editor">

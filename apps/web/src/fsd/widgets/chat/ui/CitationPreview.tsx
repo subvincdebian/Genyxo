@@ -1,4 +1,5 @@
 "use client";
+import { siteIcon } from "@/shared/lib/site-icon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./CitationPreview.module.css";
@@ -109,7 +110,7 @@ export function CitationPreview({ scope, sources }: { scope: HTMLElement | null;
       onPointerLeave={() => setShown(null)}
     >
       <div className={styles.site}>
-        <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} width={16} height={16} alt="" referrerPolicy="no-referrer" />
+        <img src={siteIcon(host)} width={16} height={16} alt="" />
         <span>{host}</span>
         {source.n ? <span className={styles.number}>{source.n}</span> : null}
       </div>

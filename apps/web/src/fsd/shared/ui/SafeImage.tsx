@@ -14,10 +14,11 @@ function shouldUnoptimize(
   const trimmed = src.trim();
   if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return true;
   // Private, per-user files: the optimizer would fetch them without the session.
-  if (trimmed.startsWith("/api/")) return true;
+  if (/^\/(?:api|site-icon)\//.test(trimmed)) return true;
   const pathPart = trimmed.split(/[?#]/)[0]?.toLowerCase() ?? "";
   if (pathPart.endsWith(".svg")) return true;
-  if (/^https?:\/\//i.test(trimmed) && !hasExplicitDimensions) return true;
+  if (/^https?:\/\//i.test(trimmed))
+    return !hasExplicitDimensions || !/^https:\/\/[\w-]+\.googleusercontent\.com\//i.test(trimmed);
   return false;
 }
 

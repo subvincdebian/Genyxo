@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Marked, type Tokens } from "marked";
 import { SITE_URL } from "@/shared/config/site";
+import { isOwnPicture, pictureHost } from "@/shared/lib/answer-html";
 import { loadSharedChat, plainText, splitSources } from "./data";
 import "./share.css";
 import { RouteScopeScript } from "@/shared/ui/route-scope";
@@ -11,7 +12,7 @@ import { RouteScopeScript } from "@/shared/ui/route-scope";
 type Props = { params: Promise<{ token: string }> };
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
-const safeUrl = (href: string, image = false) => /^https:\/\//i.test(href) || (!image && /^(http:|mailto:)/i.test(href)) || href.startsWith("/api/chat/media/") ? href : "";
+const safeUrl = (href: string) => /^(?:https?:|mailto:)/i.test(href) || isOwnPicture(href) ? href : "";
 
 /** Answers are Markdown; raw HTML is shown as text and only web links survive. */
 const markdown = new Marked({
@@ -28,8 +29,8 @@ const markdown = new Marked({
       return `<a href="${escapeHtml(href)}"${cite} target="_blank" rel="noopener noreferrer nofollow">${label}</a>`;
     },
     image(token: Tokens.Image) {
-      const src = safeUrl(token.href, true);
-      return src ? `<SafeImage src="${escapeHtml(src)}" alt="${escapeHtml(token.text)}" loading="lazy">` : "";
+      if (token.href.startsWith("/api/") && isOwnPicture(token.href)) return `<img src="${escapeHtml(token.href)}" alt="${escapeHtml(token.text)}" loading="lazy">`;
+      return /^https:\/\//i.test(token.href) ? `<a href="${escapeHtml(token.href)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(token.text || pictureHost(token.href))}</a>` : escapeHtml(token.text);
     },
   },
 });

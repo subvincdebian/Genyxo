@@ -84,6 +84,28 @@ test("every kind of block in a big answer is drawn", async ({ page, context }) =
   expect(errors).toEqual([]);
 });
 
+test("an answer cannot run a script or call another site by itself", async ({ page }) => {
+  const outside: string[] = [];
+  await page.route(/example\.org/, (route) => {
+    outside.push(route.request().url());
+    return route.abort();
+  });
+  const cell = { text: "x", html: '<img src="x" onerror="window.hacked = 1">' };
+  const card = JSON.stringify({ head: [cell, cell], rows: [[cell, cell]], align: [null, null] });
+  const market = JSON.stringify({ base: "BTC", quote: "USD", amount: 1, rate: 2, result: 2, icon: "https://example.org/i.png?d=secret", series: [] });
+  const sources = JSON.stringify({ sources: [{ title: "bad", url: "javascript:alert(1)" }] });
+  const answer = await open(
+    page,
+    `Before ![Plan](https://example.org/p.png?d=secret) after\n\n\`\`\`genyxo-table\n${card}\n\`\`\`\n\n\`\`\`genyxo-market\n${market}\n\`\`\`\n\n\`\`\`genyxo-sources\n${sources}\n\`\`\`\n\nEnd`,
+  );
+  await expect(answer).toContainText("End");
+  await expect(answer.getByRole("link", { name: "Plan" })).toHaveAttribute("href", "https://example.org/p.png?d=secret");
+  await expect(answer.locator("[onerror], img[src*='example.org'], a[href^='javascript']")).toHaveCount(0);
+  await expect(answer.locator("table")).toHaveCount(0);
+  expect(await page.evaluate(() => "hacked" in window)).toBe(false);
+  expect(outside).toEqual([]);
+});
+
 test("HTML in an answer stays text and long code folds", async ({ page }) => {
   const long = Array.from({ length: 60 }, (_, index) => `const value${index} = ${index};`).join("\n");
   const answer = await open(page, `<img src=x onerror="window.hacked = 1"> <script>window.hacked = 1</script>\n\n[bad](javascript:alert(1))\n\n\`\`\`ts\n${long}\n\`\`\``);

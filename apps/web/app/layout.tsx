@@ -107,13 +107,14 @@ export const viewport: Viewport = {
 };
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await resolveRequestLocale();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
         {/* Circular checkout transition: must run before the first paint. */}
         <style dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_CSS }} />
-        <script dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
       </head>
       <body data-gx-ui-root="">
         <AppQueryProvider>

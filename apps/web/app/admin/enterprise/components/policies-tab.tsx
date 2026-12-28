@@ -5,7 +5,7 @@ import {
   useEnterprisePoliciesQuery,
   useEnterpriseSettingsQuery,
   useSavePoliciesMutation,
-  useSaveZdrAndDlpMutation,
+  useSaveEnterpriseSettingsMutation,
 } from '../hooks/use-enterprise-portal';
 import {
   DEFAULT_ENTERPRISE_SETTINGS,
@@ -26,7 +26,7 @@ export function PoliciesTab({ orgId, notify }: PoliciesTabProps) {
   const policiesQuery = useEnterprisePoliciesQuery(orgId);
   const settingsQuery = useEnterpriseSettingsQuery(orgId);
   const savePoliciesMutation = useSavePoliciesMutation(orgId);
-  const saveZdrAndDlpMutation = useSaveZdrAndDlpMutation(orgId);
+  const saveSettingsMutation = useSaveEnterpriseSettingsMutation(orgId);
 
   const [newRuleResource, setNewRuleResource] = useState('');
   const [newRuleCondition, setNewRuleCondition] = useState('role != "ORG_ADMIN"');
@@ -34,7 +34,6 @@ export function PoliciesTab({ orgId, notify }: PoliciesTabProps) {
 
   const [draftDlpMode, setDraftDlpMode] = useState<DlpMode | null>(null);
   const [draftDlpCategories, setDraftDlpCategories] = useState<string[] | null>(null);
-  const [zdrEnabled, setZdrEnabled] = useState(true);
 
   const currentSettings = settingsQuery.data ?? DEFAULT_ENTERPRISE_SETTINGS;
   const dlpMode = draftDlpMode ?? currentSettings.dlpMode;
@@ -68,21 +67,18 @@ export function PoliciesTab({ orgId, notify }: PoliciesTabProps) {
     void handleSavePolicies(next);
   };
 
-  const handleSaveZdrAndDlp = async () => {
+  const handleSaveDlp = async () => {
     try {
-      await saveZdrAndDlpMutation.mutateAsync({
-        zdrEnabled,
-        settings: {
-          ...currentSettings,
-          dlpMode,
-          dlpCategories,
-        },
+      await saveSettingsMutation.mutateAsync({
+        ...currentSettings,
+        dlpMode,
+        dlpCategories,
       });
       setDraftDlpMode(null);
       setDraftDlpCategories(null);
-      notify('ok', `DLP (${dlpMode.toUpperCase()}) & ZDR (${zdrEnabled ? 'ON' : 'OFF'}) persisted.`);
+      notify('ok', `DLP (${dlpMode.toUpperCase()}) saved.`);
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Failed to save DLP & ZDR settings.');
+      notify('err', err instanceof Error ? err.message : 'Failed to save DLP settings.');
     }
   };
 
@@ -90,7 +86,7 @@ export function PoliciesTab({ orgId, notify }: PoliciesTabProps) {
     <section className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-4">
-          <h2 className="text-lg font-medium">Outbound DLP &amp; ZDR</h2>
+          <h2 className="text-lg font-medium">Outbound DLP</h2>
 
           {settingsQuery.isLoading ? (
             <QueryLoadingState label="Loading DLP settings…" />
@@ -146,22 +142,13 @@ export function PoliciesTab({ orgId, notify }: PoliciesTabProps) {
                 })}
               </div>
 
-              <label className="flex items-center justify-between pt-2 border-t border-zinc-800 text-sm">
-                <span>Zero Data Retention (ZDR)</span>
-                <input
-                  type="checkbox"
-                  checked={zdrEnabled}
-                  onChange={(e) => setZdrEnabled(e.target.checked)}
-                />
-              </label>
-
               <button
                 type="button"
-                onClick={() => void handleSaveZdrAndDlp()}
-                disabled={saveZdrAndDlpMutation.isPending}
+                onClick={() => void handleSaveDlp()}
+                disabled={saveSettingsMutation.isPending}
                 className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-medium py-2 text-sm disabled:opacity-50"
               >
-                {saveZdrAndDlpMutation.isPending ? 'Saving…' : 'Apply DLP & ZDR Policy'}
+                {saveSettingsMutation.isPending ? 'Saving…' : 'Apply DLP policy'}
               </button>
             </>
           )}

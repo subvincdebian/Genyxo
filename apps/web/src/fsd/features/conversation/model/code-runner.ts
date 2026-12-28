@@ -3,6 +3,8 @@
 // storage) and is stopped after a few seconds; Python runs on the server in
 // the isolated sandbox without network.
 
+import { PREVIEW_FRAME, fillPreview } from "@/shared/lib/preview-frame";
+
 export type RunLanguage = "python" | "javascript" | "html";
 export type RunLine = { stream: "out" | "err" | "info"; text: string };
 export type RunResult = { ok: boolean; lines: RunLine[]; seconds: number; images: { src: string; name: string }[] };
@@ -82,7 +84,9 @@ export function runJavaScript(code: string, signal?: AbortSignal): Promise<RunRe
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
     frame.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none";
-    frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>${FRAME_SCRIPT.replace("__ID__", String(id)).replace("__WORKER__", () => scriptLiteral(WORKER_SCRIPT.replace("__CODE__", () => code)))}</script>`;
+    const page = `<!doctype html><meta charset="utf-8"><script>${FRAME_SCRIPT.replace("__ID__", String(id)).replace("__WORKER__", () => scriptLiteral(WORKER_SCRIPT.replace("__CODE__", () => code)))}</script>`;
+    frame.src = PREVIEW_FRAME;
+    frame.addEventListener("load", () => fillPreview(frame, page), { once: true });
     const finish = (note?: string) => {
       window.removeEventListener("message", onMessage);
       clearTimeout(timeout);

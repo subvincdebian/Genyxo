@@ -1,6 +1,7 @@
 "use client";
+import { siteIcon } from "@/shared/lib/site-icon";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { TaskCard } from "./TaskPanel";
@@ -9,10 +10,10 @@ import { WeatherCard, type WeatherData } from "./WeatherCard";
 import { CitationPreview, type CitedSource } from "./CitationPreview";
 import { MarketCard, type MarketData } from "./MarketCard";
 import { WorldTimeCard, type WorldTimeData } from "./WorldTimeCard";
-import { DataTable } from "./DataTable";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { FileCard, readFileCard } from "./FileCard";
-import type { TableData } from "../lib/table-data";
+import { MediaCard, readMediaCard } from "./MediaCard";
+import { PluginActionCard } from "./PluginActionCard";
 
 type Source = CitedSource;
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
@@ -23,12 +24,11 @@ const siteName = (url: string) => {
   while (parts.length > 1 && generic.test(parts[parts.length - 1])) parts.pop();
   return parts[parts.length - 1] || hostOf(url);
 };
-const favicon = (url: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostOf(url))}&sz=64`;
 
 function Favicon({ url, size = 16 }: { url: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="gx-src-letter" style={{ width: size, height: size }}>{siteName(url).charAt(0).toUpperCase()}</span>;
-  return <SafeImage className="gx-src-favicon" src={favicon(url)} width={size} height={size} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  return <SafeImage className="gx-src-favicon" src={siteIcon(hostOf(url))} width={size} height={size} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
 /**
@@ -84,15 +84,33 @@ type CardData = { sources?: Source[]; action?: string; fact?: string; id?: numbe
 
 type Card = { id: number; kind: string; element: HTMLElement; data: CardData };
 
+const ACTION_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
+
+class CardGuard extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+  render() {
+    return this.state.broken ? null : this.props.children;
+  }
+}
+
 function renderCard({ kind, element, data }: Card) {
-  if (kind === "sources" && Array.isArray(data.sources) && data.sources.length) return <SourcesCard sources={data.sources} element={element} />;
+  if (kind === "sources" && Array.isArray(data.sources)) {
+    const sources = data.sources.filter((source) => typeof source?.url === "string" && /^https?:\/\//i.test(source.url));
+    return sources.length ? <SourcesCard sources={sources} element={element} /> : null;
+  }
   if (kind === "memory") return <MemoryPill action={data.action === "forgotten" ? "forgotten" : "saved"} fact={String(data.fact || "")} />;
   if (kind === "task" && Number.isFinite(data.id)) return <TaskCard id={Number(data.id)} title={String(data.title || "")} />;
   if (kind === "weather" && Number.isFinite(data.temperature) && Array.isArray(data.hours)) return <WeatherCard data={data as WeatherData} />;
   if (kind === "code" && typeof (data as unknown as CodeRunData).code === "string") return <CodeRunCard data={data as unknown as CodeRunData} />;
   if (kind === "market" && Number.isFinite((data as unknown as MarketData).rate)) return <MarketCard data={data as unknown as MarketData} />;
   if (kind === "time" && Array.isArray((data as unknown as WorldTimeData).places)) return <WorldTimeCard data={data as unknown as WorldTimeData} />;
-  if (kind === "table" && Array.isArray((data as unknown as TableData).head) && Array.isArray((data as unknown as TableData).rows)) return <DataTable table={data as unknown as TableData} />;
+  const { id, pluginName } = data as { id?: unknown; pluginName?: unknown };
+  if (kind === "action" && typeof id === "string" && ACTION_ID.test(id)) return <PluginActionCard id={id} plugin={typeof pluginName === "string" ? pluginName.slice(0, 60) : "Genyxo"} />;
+  const media = kind === "media" ? readMediaCard(data) : null;
+  if (media) return <MediaCard media={media} />;
   const file = kind === "file" ? readFileCard(data) : null;
   if (file) return <FileCard file={file} />;
   if (kind === "mermaid" && typeof (data as { source?: unknown }).source === "string") return <MermaidDiagram source={(data as { source: string }).source} />;
@@ -109,7 +127,7 @@ export function AnswerCard({ kind, source }: { kind: string; source: string }) {
       return null;
     }
   }, [source]);
-  return <div ref={setElement}>{element && data ? renderCard({ id: 0, kind, element, data }) : null}</div>;
+  return <div ref={setElement}>{element && data ? <CardGuard key={source}>{renderCard({ id: 0, kind, element, data })}</CardGuard> : null}</div>;
 }
 
 /**
@@ -136,5 +154,5 @@ export function RichCardsHost() {
     document.addEventListener("genyxo:rich-card", mount);
     return () => document.removeEventListener("genyxo:rich-card", mount);
   }, []);
-  return <>{cards.map((card) => createPortal(renderCard(card), card.element, String(card.id)))}</>;
+  return <>{cards.map((card) => createPortal(<CardGuard>{renderCard(card)}</CardGuard>, card.element, String(card.id)))}</>;
 }

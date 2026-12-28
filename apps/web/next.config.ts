@@ -35,15 +35,12 @@ const config: NextConfig = {
   compress: process.env.NEXT_COMPRESS === "1",
   images: {
     formats: ["image/avif", "image/webp"],
-    dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [
-      { protocol: "https", hostname: "**" },
-      { protocol: "http", hostname: "localhost" },
+      { protocol: "https", hostname: "*.googleusercontent.com" },
     ],
   },
   async headers() {
-    const production = process.env.NODE_ENV === "production";
     return [
       {
         source: "/:path*",
@@ -55,10 +52,6 @@ const config: NextConfig = {
           {
             key: "Strict-Transport-Security",
             value: "max-age=63072000; includeSubDomains; preload",
-          },
-          {
-            key: "X-Frame-Options",
-            value: "DENY",
           },
           {
             key: "X-Content-Type-Options",
@@ -75,31 +68,32 @@ const config: NextConfig = {
         // Node 24 inline case-sensitive group keeps the only exception canonical
         // even though Next normally matches custom headers case-insensitively.
         // The dedicated handler always supplies a fail-closed CSP and referrer policy.
-        source: "/:path((?!(?-i:api/auth/native/browser/[A-Za-z0-9_-]{43}/decision)$).*)",
+        source: "/:path((?!preview-frame$|(?-i:api/auth/native/browser/[A-Za-z0-9_-]{43}/decision)$).*)",
         headers: [
           {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
           },
+        ],
+      },
+      {
+        source: "/:path((?!preview-frame$).*)",
+        headers: [{ key: "X-Frame-Options", value: "DENY" }],
+      },
+      {
+        source: "/:path((?!(?-i:api/auth/native/browser/[A-Za-z0-9_-]{43}/decision)$)(?:api|auth)/.*)",
+        headers: [
           {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"} https://js.stripe.com`,
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
-              "img-src 'self' data: blob: https:",
-              "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
-              // Plain http/ws only to local servers in development; production traffic is TLS only.
-              `connect-src 'self' wss: https:${production ? "" : " ws://localhost:* http://localhost:* ws: http:"}`,
+              "script-src 'self'",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob:",
               "object-src 'none'",
-              // The map library renders tiles in a worker it starts from a blob.
-              "worker-src 'self' blob:",
-              // Card fields render inside Stripe's own frames (PCI DSS SAQ A).
-              "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
               "frame-ancestors 'none'",
-              "base-uri 'self'",
+              "base-uri 'none'",
               "form-action 'self'",
-              ...(production ? ["upgrade-insecure-requests"] : []),
             ].join("; "),
           },
         ],

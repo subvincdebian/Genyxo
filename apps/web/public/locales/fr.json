@@ -483,6 +483,31 @@
       "now": "Réflexion…",
       "done": "Raisonnement"
     },
+    "action": {
+      "pending": "Votre accord est requis",
+      "running": "En cours",
+      "done": "Terminé",
+      "cancelled": "Annulé",
+      "failed": "Échec",
+      "loading": "Chargement de la demande…",
+      "missing": "Cette demande n’est plus disponible",
+      "retry": "Serveur injoignable. Réessayez.",
+      "open": "Ouvrir",
+      "cancel": "Annuler",
+      "confirm": "Confirmer"
+    },
+    "media": {
+      "image": "Image",
+      "video": "Vidéo",
+      "speech": "Voix",
+      "music": "Musique",
+      "download": "Télécharger",
+      "wait": "Cela prend d’une à trois minutes. Vous pouvez quitter cette page.",
+      "failed": "La création a échoué. Vos crédits ont été rendus."
+    },
+    "picture": {
+      "outside": "Ouvre une image sur un autre site"
+    },
     "footnotes": {
       "label": "Notes",
       "back": "Revenir au texte"
@@ -1473,6 +1498,11 @@
     "export_count": "Éléments réunis",
     "stop": "Arrêter",
     "deletion_cancelled": "Votre compte est conservé",
+    "owner_code_title": "Confirmez que c’est bien vous",
+    "owner_code": "Saisissez le code à 6 chiffres reçu par e-mail",
+    "owner_code_wrong": "Le code comporte 6 chiffres.",
+    "owner_code_refused": "Ce code est incorrect ou a expiré.",
+    "confirm": "Confirmer",
     "deletion_email": "Saisissez l’e-mail du compte",
     "deletion_date": "Le compte sera supprimé le {date}",
     "deletion_until": "D’ici là, tout fonctionne comme d’habitude.",

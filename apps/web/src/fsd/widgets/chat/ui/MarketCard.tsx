@@ -3,6 +3,8 @@ import { useId, useMemo } from "react";
 import { useLanguage } from "@/shared/i18n";
 import styles from "./LiveDataCards.module.css";
 
+const COIN_ICON = /^https:\/\/(?:coin-images|assets)\.coingecko\.com\/coins\/images\/[\w./-]+(?:\?\d+)?$/;
+
 export type MarketData = {
   kind: "fx" | "crypto";
   base: string;
@@ -79,7 +81,7 @@ export function MarketCard({ data }: { data: MarketData }) {
     <section className={styles.card} aria-label={`${baseName} → ${quoteName}: ${money(data.rate, data.quote, true)}`}>
       <header className={styles.head}>
         <span className={styles.badge} aria-hidden="true">
-          {data.icon ? <img src={data.icon} alt="" width={28} height={28} referrerPolicy="no-referrer" /> : data.base.slice(0, 3)}
+          {data.icon && COIN_ICON.test(data.icon) ? <img src={data.icon} alt="" width={28} height={28} referrerPolicy="no-referrer" /> : data.base.slice(0, 3)}
         </span>
         <span className={styles.titles}>
           <strong>

@@ -483,6 +483,31 @@
       "now": "Denkt nach…",
       "done": "Gedankengang"
     },
+    "action": {
+      "pending": "Ihre Zustimmung nötig",
+      "running": "Läuft",
+      "done": "Fertig",
+      "cancelled": "Abgebrochen",
+      "failed": "Hat nicht geklappt",
+      "loading": "Anfrage wird geladen…",
+      "missing": "Diese Anfrage ist nicht mehr verfügbar",
+      "retry": "Server nicht erreichbar. Versuchen Sie es erneut.",
+      "open": "Öffnen",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen"
+    },
+    "media": {
+      "image": "Bild",
+      "video": "Video",
+      "speech": "Sprachausgabe",
+      "music": "Musik",
+      "download": "Herunterladen",
+      "wait": "Das dauert ein bis drei Minuten. Sie können die Seite verlassen.",
+      "failed": "Das ließ sich nicht erstellen. Ihre Credits wurden erstattet."
+    },
+    "picture": {
+      "outside": "Öffnet ein Bild auf einer anderen Website"
+    },
     "footnotes": {
       "label": "Fußnoten",
       "back": "Zurück zum Text"
@@ -1473,6 +1498,11 @@
     "export_count": "Gesammelte Einträge",
     "stop": "Stoppen",
     "deletion_cancelled": "Ihr Konto bleibt bestehen",
+    "owner_code_title": "Bestätige, dass du es bist",
+    "owner_code": "Gib den 6-stelligen Code aus deiner E-Mail ein",
+    "owner_code_wrong": "Der Code hat 6 Ziffern.",
+    "owner_code_refused": "Der Code ist falsch oder abgelaufen.",
+    "confirm": "Bestätigen",
     "deletion_email": "Geben Sie die E-Mail des Kontos ein",
     "deletion_date": "Das Konto wird am {date} gelöscht",
     "deletion_until": "Bis dahin funktioniert alles wie gewohnt.",

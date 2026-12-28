@@ -7,6 +7,7 @@ import { answerFormat, cellHtml, nodeText, settleAnswer, type CalloutTone, type 
 import { extractMath, loadMath, renderTex, type MathSegment } from "@/features/conversation/model/math";
 import { withoutNext } from "@/features/conversation/model/next";
 import { useLanguage } from "@/shared/i18n";
+import { isOwnPicture, pictureHost } from "@/shared/lib/answer-html";
 import { readCsv, type TableData } from "../lib/table-data";
 import { AnswerCode, AnswerIcon } from "./AnswerCode";
 import styles from "./AnswerContent.module.css";
@@ -125,6 +126,15 @@ const hostOf = (url: string) => {
   }
 };
 
+function OutsidePicture({ src, alt }: { src: string; alt: string }) {
+  const { t } = useLanguage();
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" title={t("chat.picture.outside", "Opens a picture on another site")}>
+      {alt || pictureHost(src)}
+    </a>
+  );
+}
+
 type Components = ComponentProps<typeof ReactMarkdown>["components"];
 
 function componentsFor(segments: readonly MathSegment[], streaming: boolean, length: number): Components {
@@ -158,6 +168,10 @@ function componentsFor(segments: readonly MathSegment[], streaming: boolean, len
       const meta = (code as { data?: { meta?: string } } | undefined)?.data?.meta ?? "";
       const title = /(?:title|file(?:name)?)="?([^"\s]+)/.exec(meta)?.[1];
       return <AnswerCode language={named ? (named[1] ?? named[3]) : info} name={named?.[2] ?? title} code={source} writing={writing} />;
+    },
+    img({ src, alt }) {
+      if (isOwnPicture(src)) return <img src={src} alt={alt ?? ""} loading="lazy" />;
+      return typeof src === "string" && /^https?:/i.test(src) ? <OutsidePicture src={src} alt={alt ?? ""} /> : null;
     },
     a({ href, children, node, ...props }) {
       const safe = href && /^(https?:|mailto:|\/|#)/i.test(href) ? href : undefined;

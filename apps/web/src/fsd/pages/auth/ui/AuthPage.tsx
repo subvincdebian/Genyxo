@@ -9,7 +9,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore }
 const subscribeNever = () => () => {};
 import { useSearchParams } from "next/navigation";
 
-type Mode = "login" | "signup" | "forgot" | "reset" | "check-email";
+type Mode = "login" | "signup" | "forgot" | "reset" | "verify" | "check-email";
 type Field = "name" | "email" | "password" | "confirmPassword";
 type FieldErrors = Partial<Record<Field, string>>;
 
@@ -22,8 +22,9 @@ function validateEmail(value: string): string {
 
 function validatePassword(value: string, mode: Mode): string {
   if (!value) return "Enter your password.";
-  if (mode !== "login" && value.length < 8) return "Use at least 8 characters.";
-  if (mode !== "login" && value.length > 128) return "Use 128 characters or fewer.";
+  if (mode === "login" || mode === "verify") return "";
+  if (value.length < 8) return "Use at least 8 characters.";
+  if (new TextEncoder().encode(value).length > 72) return "Use 72 characters or fewer.";
   return "";
 }
 
@@ -50,7 +51,7 @@ function EyeIcon({ visible }: { visible: boolean }) {
 export function AuthPage() {
   const search = useSearchParams();
   const initial = search.get("mode");
-  const [mode, setMode] = useState<Mode>(initial === "signup" || initial === "forgot" || initial === "reset" ? initial : "login");
+  const [mode, setMode] = useState<Mode>(initial === "signup" || initial === "forgot" || initial === "reset" || initial === "verify" ? initial : "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,6 +64,8 @@ export function AuthPage() {
   const [oauthBusy, setOauthBusy] = useState(Boolean(exchangeCode));
   const [error, setError] = useState(search.get("oauth_error") ? "Could not sign in with Google. Please try again." : "");
   const [notice, setNotice] = useState("");
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState("");
   const [checkKind, setCheckKind] = useState<"verify" | "reset">("verify");
   // Until React takes over, a native submit would put the password in the URL.
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
@@ -99,17 +102,6 @@ export function AuthPage() {
       });
   }, [exchangeCode, next]);
 
-  useEffect(() => {
-    if (!window.location.hash.startsWith("#auth-token=")) return;
-    const token = window.location.hash.slice(12);
-    if (!token) return;
-    localStorage.setItem("authToken", token);
-    window.history.replaceState({}, "", window.location.pathname + window.location.search);
-    const returnTo = sessionStorage.getItem("authReturnTo");
-    sessionStorage.removeItem("authReturnTo");
-    window.location.replace(returnTo ? safeAuthNext(returnTo) : next);
-  }, [next]);
-
   const validateField = (field: Field, value: string): string => {
     if (field === "name") {
       const trimmed = value.trim();
@@ -141,6 +133,8 @@ export function AuthPage() {
     setError("");
     setNotice("");
     setFieldErrors({});
+    setAskCode(false);
+    setCode("");
     setPassword("");
     setConfirmPassword("");
     setShowPassword(false);
@@ -174,8 +168,8 @@ export function AuthPage() {
     event.preventDefault();
     const checks: FieldErrors = {};
     if (mode === "signup") checks.name = validateField("name", name);
-    if (mode !== "reset") checks.email = validateEmail(email);
-    if (mode === "login" || mode === "signup" || mode === "reset") checks.password = validatePassword(password, mode);
+    if (mode !== "reset" && mode !== "verify") checks.email = validateEmail(email);
+    if (mode !== "forgot") checks.password = validatePassword(password, mode);
     if (mode === "signup" || mode === "reset") checks.confirmPassword = validateField("confirmPassword", confirmPassword);
     setFieldErrors(checks);
     if (Object.values(checks).some(Boolean)) return;
@@ -185,8 +179,10 @@ export function AuthPage() {
     setNotice("");
     let redirecting = false;
     try {
-      if (mode === "login") {
-        const data = await postAuth("login", { email: email.trim().toLowerCase(), password });
+      if (mode === "login" || mode === "verify") {
+        const data = mode === "verify"
+          ? await postAuth("verify", { token: resetToken, password })
+          : await postAuth("login", { email: email.trim().toLowerCase(), password, ...(askCode ? { code: code.trim() } : {}) });
         if (!data.access_token || !data.user) throw new Error("Something went wrong. Try again.");
         localStorage.setItem("authToken", data.access_token);
         localStorage.setItem("userName", data.user.name || "");
@@ -222,12 +218,17 @@ export function AuthPage() {
       else if (mode === "login" && /verify your email/i.test(message)) {
         setCheckKind("verify");
         changeMode("check-email");
-      } else if (mode === "reset" && /expired|invalid (or )?reset link|invalid token/i.test(message)) setError("This link has expired. Request a new one.");
+      } else if (mode === "login" && /code we sent/i.test(message)) {
+        setAskCode(true);
+        setNotice("We sent a 6-digit code to your email. Enter it to finish signing in.");
+      } else if (mode === "login" && /code/i.test(message)) setError("This code is wrong or has expired. Check the latest email.");
+      else if (/too many/i.test(message)) setError("Too many attempts. Wait 15 minutes, or reset your password.");
+      else if (mode === "verify") setError(/token/i.test(message) ? "This link has expired. Sign in to get a new one." : "This is not the password of the new account. Try again, or reset it.");
+      else if (mode === "reset" && /expired|invalid (or )?reset link|invalid token/i.test(message)) setError("This link has expired. Request a new one.");
       else if (mode === "login") setError("Email or password is incorrect.");
-      else if (mode === "signup" && /already exists/i.test(message)) setFieldErrors({ email: "An account with this email already exists. Sign in instead." });
       else if (/email/i.test(message) && /invalid|format|too long|must be an email/i.test(message)) setFieldErrors({ email: "Enter a valid email address." });
       else if (/name/i.test(message) && /required|empty|characters|too long/i.test(message)) setFieldErrors({ name: "Enter a name with 50 characters or fewer." });
-      else if (/password/i.test(message) && /characters|length|empty/i.test(message)) setFieldErrors({ password: "Use a password with 8–128 characters." });
+      else if (/password/i.test(message) && /characters|length|empty/i.test(message)) setFieldErrors({ password: "Use a password with 8–72 characters." });
       else setError("Something went wrong. Please try again.");
     } finally {
       if (!redirecting) setBusy(false);
@@ -247,11 +248,11 @@ export function AuthPage() {
     }
   };
 
-  const title = mode === "signup" ? "Create your workspace" : mode === "forgot" ? "Reset your password" : mode === "reset" ? "Choose a new password" : mode === "check-email" ? "Check your inbox" : "Welcome back";
-  const intro = mode === "signup" ? "Create an account to keep your work in one place." : mode === "forgot" ? "We'll email you a secure link to reset your password." : mode === "reset" ? "Enter and confirm your new password." : mode === "check-email" ? "Check your email for a link to continue. If it hasn't arrived, you can resend it." : "Sign in to continue where you left off.";
+  const title = mode === "signup" ? "Create your workspace" : mode === "forgot" ? "Reset your password" : mode === "reset" ? "Choose a new password" : mode === "verify" ? "Confirm your email" : mode === "check-email" ? "Check your inbox" : "Welcome back";
+  const intro = mode === "signup" ? "Create an account to keep your work in one place." : mode === "forgot" ? "We'll email you a secure link to reset your password." : mode === "reset" ? "Enter and confirm your new password." : mode === "verify" ? "Enter the password you chose when you created the account." : mode === "check-email" ? "Check your email for a link to continue. If it hasn't arrived, you can resend it." : "Sign in to continue where you left off.";
   const fieldError = (field: Field) => fieldErrors[field] ? <p id={`gx-auth-${field}-error`} className="gx-auth-field-error">{fieldErrors[field]}</p> : null;
   const submitBusyLabel = mode === "signup" ? "Creating account…" : mode === "forgot" ? "Sending reset link…" : mode === "reset" ? "Saving password…" : "Signing in…";
-  const submitIdleLabel = mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : "Sign in";
+  const submitIdleLabel = mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : mode === "verify" ? "Confirm and continue" : "Sign in";
   const pending = busy || oauthBusy;
 
   return <main className={`gx-auth-page gx-auth-page--${mode}`}>
@@ -272,9 +273,10 @@ export function AuthPage() {
           {notice && <p className="gx-auth-notice" role="status">{notice}</p>}
           {mode !== "check-email" ? <form method="post" onSubmit={submit} aria-busy={busy} noValidate>
             {mode === "signup" && <div className="gx-auth-field"><label htmlFor="gx-auth-name">Your name <span className="gx-required" aria-hidden="true">*</span></label><input id="gx-auth-name" name="name" type="text" required aria-required="true" autoComplete="name" maxLength={51} disabled={pending} value={name} onChange={(event) => updateField("name", event.target.value, setName)} onBlur={() => blurField("name", name)} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "gx-auth-name-error" : undefined} placeholder="Your name" />{fieldError("name")}</div>}
-            {mode !== "reset" && <div className="gx-auth-field"><label htmlFor="gx-auth-email">Email address <span className="gx-required" aria-hidden="true">*</span></label><input id="gx-auth-email" name="email" type="email" required aria-required="true" autoComplete="email" inputMode="email" maxLength={255} disabled={pending} value={email} onChange={(event) => updateField("email", event.target.value, setEmail)} onBlur={() => blurField("email", email)} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "gx-auth-email-error" : undefined} placeholder="you@example.com" />{fieldError("email")}</div>}
-            {(mode === "login" || mode === "signup" || mode === "reset") && <div className="gx-auth-field"><label htmlFor="gx-auth-password">{mode === "reset" ? "New password" : "Password"} <span className="gx-required" aria-hidden="true">*</span></label><div className="gx-auth-password"><input id="gx-auth-password" name="password" type={showPassword ? "text" : "password"} required aria-required="true" autoComplete={mode === "login" ? "current-password" : "new-password"} maxLength={mode === "login" ? undefined : 129} disabled={pending} value={password} onChange={(event) => updateField("password", event.target.value, setPassword)} onBlur={() => blurField("password", password)} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "gx-auth-password-error" : undefined} placeholder={mode === "login" ? "Enter your password" : "At least 8 characters"} /><button type="button" disabled={pending} onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}><EyeIcon visible={showPassword} /></button></div>{fieldError("password")}{mode === "login" && <button className="gx-auth-forgot" type="button" disabled={pending} onClick={() => changeMode("forgot")}>Forgot password?</button>}</div>}
+            {mode !== "reset" && mode !== "verify" && <div className="gx-auth-field"><label htmlFor="gx-auth-email">Email address <span className="gx-required" aria-hidden="true">*</span></label><input id="gx-auth-email" name="email" type="email" required aria-required="true" autoComplete="email" inputMode="email" maxLength={255} disabled={pending} value={email} onChange={(event) => updateField("email", event.target.value, setEmail)} onBlur={() => blurField("email", email)} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "gx-auth-email-error" : undefined} placeholder="you@example.com" />{fieldError("email")}</div>}
+            {mode !== "forgot" && <div className="gx-auth-field"><label htmlFor="gx-auth-password">{mode === "reset" ? "New password" : "Password"} <span className="gx-required" aria-hidden="true">*</span></label><div className="gx-auth-password"><input id="gx-auth-password" name="password" type={showPassword ? "text" : "password"} required aria-required="true" autoComplete={mode === "login" || mode === "verify" ? "current-password" : "new-password"} maxLength={mode === "login" || mode === "verify" ? 1024 : 129} disabled={pending} value={password} onChange={(event) => updateField("password", event.target.value, setPassword)} onBlur={() => blurField("password", password)} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "gx-auth-password-error" : undefined} placeholder={mode === "login" || mode === "verify" ? "Enter your password" : "At least 8 characters"} /><button type="button" disabled={pending} onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}><EyeIcon visible={showPassword} /></button></div>{fieldError("password")}{(mode === "login" || mode === "verify") && <button className="gx-auth-forgot" type="button" disabled={pending} onClick={() => changeMode("forgot")}>Forgot password?</button>}</div>}
             {(mode === "signup" || mode === "reset") && <div className="gx-auth-field"><label htmlFor="gx-auth-confirm">Confirm your password <span className="gx-required" aria-hidden="true">*</span></label><div className="gx-auth-password"><input id="gx-auth-confirm" name="confirmPassword" type={showConfirm ? "text" : "password"} required aria-required="true" autoComplete="new-password" disabled={pending} value={confirmPassword} onChange={(event) => updateField("confirmPassword", event.target.value, setConfirmPassword)} onBlur={() => blurField("confirmPassword", confirmPassword)} aria-invalid={!!fieldErrors.confirmPassword} aria-describedby={fieldErrors.confirmPassword ? "gx-auth-confirmPassword-error" : undefined} placeholder="Repeat your password" /><button type="button" disabled={pending} onClick={() => setShowConfirm(!showConfirm)} aria-label={showConfirm ? "Hide confirmation password" : "Show confirmation password"} aria-pressed={showConfirm}><EyeIcon visible={showConfirm} /></button></div>{fieldError("confirmPassword")}</div>}
+            {mode === "login" && askCode && <div className="gx-auth-field"><label htmlFor="gx-auth-code">Code from the email <span className="gx-required" aria-hidden="true">*</span></label><input id="gx-auth-code" name="code" type="text" required aria-required="true" autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} disabled={pending} value={code} onChange={(event) => setCode(event.target.value)} placeholder="6 digits" /></div>}
             <button className="gx-auth-submit" type="submit" disabled={pending || !hydrated} aria-busy={busy}>{busy ? <><Spinner size="md" />{submitBusyLabel}</> : <>{submitIdleLabel}<span className="gx-auth-submit-arrow" aria-hidden="true">→</span></>}</button>
           </form> : <div className="gx-auth-check">{email && <strong>{email}</strong>}{notice && <p role="status">{notice}</p>}<button type="button" className="gx-auth-resend" disabled={busy || !email} aria-busy={busy} onClick={resend}>{busy ? <><Spinner size="sm" />Sending…</> : checkKind === "reset" ? "Send another reset link" : "Resend verification email"}</button><button type="button" disabled={busy} onClick={() => changeMode(checkKind === "reset" ? "forgot" : "signup")}>Use a different email</button>{process.env.NODE_ENV !== "production" && <a className="gx-auth-dev-inbox" href="http://localhost:8025" target="_blank" rel="noreferrer">Development: open the local inbox (Mailpit) ↗</a>}</div>}
           <div className="gx-auth-switch">{mode === "login" ? <>New to Genyxo? <button type="button" disabled={pending} onClick={() => changeMode("signup")}>Create an account</button></> : <button type="button" disabled={pending} onClick={() => changeMode("login")}>← Back to sign in</button>}</div>

@@ -483,6 +483,31 @@
       "now": "Pensando…",
       "done": "Razonamiento"
     },
+    "action": {
+      "pending": "Necesita tu permiso",
+      "running": "En curso",
+      "done": "Listo",
+      "cancelled": "Cancelado",
+      "failed": "No funcionó",
+      "loading": "Cargando la solicitud…",
+      "missing": "Esta solicitud ya no está disponible",
+      "retry": "No hay conexión con el servidor. Inténtalo de nuevo.",
+      "open": "Abrir",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar"
+    },
+    "media": {
+      "image": "Imagen",
+      "video": "Vídeo",
+      "speech": "Voz",
+      "music": "Música",
+      "download": "Descargar",
+      "wait": "Tarda de uno a tres minutos. Puedes salir de esta página.",
+      "failed": "No se pudo crear. Se devolvieron tus créditos."
+    },
+    "picture": {
+      "outside": "Abre una imagen en otro sitio"
+    },
     "footnotes": {
       "label": "Notas al pie",
       "back": "Volver al texto"
@@ -1473,6 +1498,11 @@
     "export_count": "Registros reunidos",
     "stop": "Detener",
     "deletion_cancelled": "Tu cuenta se queda",
+    "owner_code_title": "Confirma que eres tú",
+    "owner_code": "Introduce el código de 6 dígitos de tu correo",
+    "owner_code_wrong": "El código tiene 6 dígitos.",
+    "owner_code_refused": "El código es incorrecto o ha caducado.",
+    "confirm": "Confirmar",
     "deletion_email": "Escribe el correo de la cuenta",
     "deletion_date": "La cuenta se eliminará el {date}",
     "deletion_until": "Hasta entonces todo funciona como siempre.",

@@ -30,42 +30,17 @@ export function SiemTab({ orgId, notify }: SiemTabProps) {
     setDraftSiem((prev) => updater(prev ?? currentSettings.siem));
   };
 
-  const handleSaveAndTestSiem = async () => {
+  const handleSaveSiem = async () => {
     try {
       await saveSettingsMutation.mutateAsync({
         ...currentSettings,
         siem,
       });
       setDraftSiem(null);
-      notify('ok', `SIEM settings saved & test ${siem.format} event sent to ${siem.provider}.`);
+      notify('ok', 'SIEM settings saved. Delivery is not available yet.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Failed to save SIEM settings.');
     }
-  };
-
-  const handleDownloadAuditExport = () => {
-    const sample = [
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        orgId,
-        event: 'policy.sync',
-        dlpMode: currentSettings.dlpMode,
-      }),
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        orgId,
-        event: 'siem.export.manual',
-        format: siem.format,
-      }),
-    ].join('\n');
-    const blob = new Blob([sample], { type: 'application/x-ndjson' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `genyxo-audit-${orgId}.ndjson`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify('ok', 'Audit log NDJSON exported.');
   };
 
   if (settingsQuery.isLoading) {
@@ -87,9 +62,9 @@ export function SiemTab({ orgId, notify }: SiemTabProps) {
     <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-5 max-w-3xl">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-medium">Real-Time SIEM Log Streaming</h2>
+          <h2 className="text-lg font-medium">SIEM destination</h2>
           <p className="text-xs text-zinc-400">
-            Stream immutable audit trails, DLP redactions, and OPA policy denials to your SOC.
+            You can prepare the destination now. Genyxo does not send events to it yet.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -148,17 +123,10 @@ export function SiemTab({ orgId, notify }: SiemTabProps) {
         <button
           type="button"
           disabled={saveSettingsMutation.isPending}
-          onClick={() => void handleSaveAndTestSiem()}
+          onClick={() => void handleSaveSiem()}
           className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-medium px-4 py-2 text-sm disabled:opacity-50"
         >
-          {saveSettingsMutation.isPending ? 'Saving…' : 'Save & Send Test Event'}
-        </button>
-        <button
-          type="button"
-          onClick={handleDownloadAuditExport}
-          className="rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-medium px-4 py-2 text-sm"
-        >
-          Download Audit Export (.ndjson)
+          {saveSettingsMutation.isPending ? 'Saving…' : 'Save settings'}
         </button>
       </div>
     </section>

@@ -219,38 +219,6 @@ export function useSaveEnterpriseSettingsMutation(orgId: string) {
   });
 }
 
-export function useSaveZdrAndDlpMutation(orgId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (params: { zdrEnabled: boolean; settings: EnterpriseSettings }) => {
-      const [zdrRes, settingsRes] = await Promise.all([
-        fetch(`/api/organizations/${encodeURIComponent(orgId)}/compliance/zdr`, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ zdrEnabled: params.zdrEnabled }),
-        }),
-        fetch(`/api/organizations/${encodeURIComponent(orgId)}/enterprise/settings`, {
-          method: 'PUT',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ settings: params.settings }),
-        }),
-      ]);
-      if (!zdrRes.ok) {
-        throw new Error(await parseErrorMessage(zdrRes, 'Failed to update ZDR compliance setting'));
-      }
-      if (!settingsRes.ok) {
-        throw new Error(await parseErrorMessage(settingsRes, 'Failed to persist DLP settings'));
-      }
-      return params.settings;
-    },
-    onSuccess: (settings) => {
-      queryClient.setQueryData(enterpriseKeys.settings(orgId), settings);
-    },
-  });
-}
-
 interface ApiKeySecretResponse {
   apiKey: { id: string; name: string; keyPrefix: string; scopes: string[] };
   rawKey: string;

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { RouteScopeMarker, type RouteScopeName } from "./route-scope-marker";
 
 export type { RouteScopeName } from "./route-scope-marker";
@@ -25,10 +26,11 @@ export function RouteScope({
 
 // Server-rendered: runs during HTML parsing on a hard load, before the first
 // paint; the client marker takes over for navigation.
-export function RouteScopeScript({ name }: { name: RouteScopeName }) {
+export async function RouteScopeScript({ name }: { name: RouteScopeName }) {
   const scope = JSON.stringify(`gx-scope-${name}`);
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return <>
-    <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add(${scope})` }} />
+    <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add(${scope})` }} />
     <RouteScopeMarker name={name} />
   </>;
 }

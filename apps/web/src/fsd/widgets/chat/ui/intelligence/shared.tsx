@@ -1,4 +1,5 @@
 "use client";
+import { siteIcon } from "@/shared/lib/site-icon";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -91,7 +92,7 @@ export function Favicon({ url, size = 14 }: { url: string; size?: number }) {
      
     <SafeImage
       className="gx-ai-favicon"
-      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostOf(url))}&sz=64`}
+      src={siteIcon(hostOf(url))}
       width={size}
       height={size}
       alt=""

@@ -465,6 +465,31 @@
       "now": "Thinking…",
       "done": "Thought process"
     },
+    "action": {
+      "pending": "Needs your OK",
+      "running": "In progress",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "failed": "Did not work",
+      "loading": "Loading the request…",
+      "missing": "This request is no longer available",
+      "retry": "Could not reach the server. Try again.",
+      "open": "Open",
+      "cancel": "Cancel",
+      "confirm": "Confirm"
+    },
+    "media": {
+      "image": "Picture",
+      "video": "Video",
+      "speech": "Speech",
+      "music": "Music",
+      "download": "Download",
+      "wait": "This takes one to three minutes. You can leave this page.",
+      "failed": "It could not be made. Your credits were returned."
+    },
+    "picture": {
+      "outside": "Opens a picture on another site"
+    },
     "footnotes": {
       "label": "Footnotes",
       "back": "Back to the text"
@@ -1455,6 +1480,11 @@
     "export_count": "Records collected",
     "stop": "Stop",
     "deletion_cancelled": "Your account stays",
+    "owner_code_title": "Confirm it is you",
+    "owner_code": "Enter the 6-digit code from your email",
+    "owner_code_wrong": "The code has 6 digits.",
+    "owner_code_refused": "This code is wrong or has expired.",
+    "confirm": "Confirm",
     "deletion_email": "Enter the email of the account",
     "deletion_date": "The account will be deleted on {date}",
     "deletion_until": "Until then everything works as usual.",

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, Download, X } from "lucide-react";
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@genyxo/ui";
+import { PreviewFrame } from "@/shared/ui/PreviewFrame";
 import { usePlatformStore } from "@/shared/model/platform-store";
 
 function buildSandboxedHtml(language: string, code: string): string {
@@ -119,10 +120,10 @@ export function ArtifactSandbox() {
           <TabsTrigger value="code">Code</TabsTrigger>
         </TabsList>
         <TabsContent value="preview" className="gx:flex-1 gx:overflow-hidden">
-          <iframe
+          <PreviewFrame
             title={artifact.title}
             sandbox="allow-scripts"
-            srcDoc={srcDoc}
+            html={srcDoc}
             className="gx:h-full gx:w-full gx:rounded-[var(--radius-gx-sm)] gx:border gx:border-gx-border gx:bg-gx-ink"
           />
         </TabsContent>
