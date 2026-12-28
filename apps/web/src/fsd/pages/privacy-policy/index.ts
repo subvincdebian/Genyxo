@@ -1,1 +1,1 @@
-export { PrivacyPolicyPage } from "./ui/PrivacyPolicyPage";
+export { PrivacyPolicyPage, privacyPolicyMetadata } from "./ui/PrivacyPolicyPage";

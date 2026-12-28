@@ -1,4 +1,4 @@
-import { SITE_DESCRIPTION, SITE_LANGUAGES, SITE_NAME, SITE_URL } from "@/shared/config/site";
+import { SITE_LANGUAGES, SITE_NAME, SITE_URL } from "@/shared/config/site";
 import { freeChatModels, freeImageModels } from "@/widgets/home/model/compare-script";
 
 /**
@@ -6,7 +6,7 @@ import { freeChatModels, freeImageModels } from "@/widgets/home/model/compare-sc
  * itself, and the web app with its free tier. Every claim here is visible on
  * the page (model names, free models, languages).
  */
-export function homeStructuredData() {
+export function homeStructuredData(description: string) {
   const organization = `${SITE_URL}/#organization`;
   return {
     "@context": "https://schema.org",
@@ -29,7 +29,7 @@ export function homeStructuredData() {
         "@id": `${SITE_URL}/#website`,
         name: SITE_NAME,
         url: `${SITE_URL}/`,
-        description: SITE_DESCRIPTION,
+        description,
         publisher: { "@id": organization },
         inLanguage: [...SITE_LANGUAGES],
       },
@@ -42,7 +42,7 @@ export function homeStructuredData() {
         applicationSubCategory: "AI chat",
         operatingSystem: "Web browser",
         browserRequirements: "Requires JavaScript",
-        description: SITE_DESCRIPTION,
+        description,
         publisher: { "@id": organization },
         inLanguage: [...SITE_LANGUAGES],
         offers: {

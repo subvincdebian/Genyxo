@@ -7,6 +7,7 @@ import { ProjectGlyph } from "@/shared/ui/project-icons";
 import { WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/workspace";
 import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
 import { BackButton, ConfirmDelete, jsonBody, ResourceState, SearchButton, usePageQuery, useQueryState, useScrollReturn } from "./page-tools";
+import { BarAction, DELETE, SelectBox, SelectionBar, useSelection } from "./selection";
 import { ProjectSkeleton, ProjectsSkeleton } from "./skeletons";
 import "./library-page.css";
 import "./projects-page.css";
@@ -118,7 +119,7 @@ export function WorkspaceProjectsPage() {
   return <ProjectList projects={projects} change={change} onOpen={open} copy={copy} />;
 }
 
-function ProjectList({ projects, change, onOpen, copy }: { projects: readonly WorkspaceProject[]; change: Change; onOpen: (id: number) => void; copy: Copy }) {
+function ProjectList({ projects: all, change, onOpen, copy }: { projects: WorkspaceProject[]; change: Change; onOpen: (id: number) => void; copy: Copy }) {
   const [search, setSearch] = useQueryState<string>("q", "");
   useScrollReturn("projects", true);
   const [searchKey, setSearchKey] = useState(0);
@@ -128,6 +129,20 @@ function ProjectList({ projects, change, onOpen, copy }: { projects: readonly Wo
   const [deleting, setDeleting] = useState<WorkspaceProject | null>(null);
   const [creating, setCreating] = useState(false);
   const day = useDay();
+  const { refresh, activeProjectId, setActiveProjectId } = useWorkspace();
+  const selection = useSelection(all);
+  const projects = selection.items;
+  const { chosen } = selection;
+  const archive = async () => {
+    const targets = [...chosen];
+    selection.clear();
+    await selection.each(targets, (project) => workspaceRequest(`projects/${project.id}`, jsonBody({ archived: state === "active" }, "PATCH")));
+    await refresh();
+  };
+  const removeChosen = () => selection.remove(chosen, async (project) => {
+    await workspaceRequest(`projects/${project.id}`, DELETE);
+    if (activeProjectId === project.id) setActiveProjectId(null);
+  }, refresh);
   const time = (project: WorkspaceProject) => (sort === "created" ? project.createdAt : project.updatedAt) || "";
   const shown = projects.filter((project) => Boolean(project.archivedAt) === (state === "archived") && includesText(search, project.name, project.instructions || ""))
     .sort(sort === "name" ? byName((project) => project.name) : (first, second) => time(second).localeCompare(time(first)));
@@ -143,6 +158,7 @@ function ProjectList({ projects, change, onOpen, copy }: { projects: readonly Wo
       <span className="pj-glyph"><ProjectGlyph icon={project.icon} color={project.color} size={20} /></span>
       <span className="pj-copy"><strong><span>{project.name}</span>{project.unread && <i role="img" aria-label={copy("unread", "Unread")} />}</strong><small>{day(time(project))}</small></span>
     </Link>
+    <SelectBox id={project.id} name={project.name} selection={selection} />
     <div className="pj-actions">
       <WorkspaceTooltip label={copy("projectActions", "Project actions")} side="bottom"><button type="button" className="lb-icon" aria-label={`${copy("projectActions", "Project actions")}: ${project.name}`} aria-haspopup="menu" aria-expanded={menu?.id === project.id} onClick={(event) => setMenu(menu ? null : { id: project.id, trigger: event.currentTarget })}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
       <WorkspaceTooltip label={project.pinnedAt ? copy("unpin", "Unpin") : copy("pin", "Pin")} side="bottom"><button type="button" className="lb-icon" aria-label={`${project.pinnedAt ? copy("unpin", "Unpin") : copy("pin", "Pin")}: ${project.name}`} aria-pressed={Boolean(project.pinnedAt)} onClick={() => void change(project, { pinned: !project.pinnedAt })}><WorkspaceIcon name="pin" size={17} /></button></WorkspaceTooltip>
@@ -165,6 +181,10 @@ function ProjectList({ projects, change, onOpen, copy }: { projects: readonly Wo
       : <div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name="folder" size={28} /></span><h2>{copy("noProjects", "No projects yet")}</h2><p>{copy("noProjectsHint", "A project keeps chats, files and instructions on one topic together.")}</p></div>)}
     {pinned.length > 0 && <section className="pj-group"><h2>{copy("pinned", "Pinned")}</h2>{cards(pinned)}</section>}
     {others.length > 0 && <section className="pj-group">{pinned.length > 0 && <h2>{copy("allProjects", "All projects")}</h2>}{cards(others)}</section>}
+    <SelectionBar selection={selection} onAll={() => selection.all(shown)}>
+      <BarAction icon="archive" label={state === "archived" ? copy("fromArchive", "Restore from archive") : copy("toArchive", "Archive")} onClick={() => void archive()} />
+      <BarAction danger icon="trash" label={copy("delete", "Delete")} onClick={removeChosen} />
+    </SelectionBar>
     {menu && active && <ProjectMenu project={active} trigger={menu.trigger} change={change} onDelete={() => setDeleting(active)} onClose={() => setMenu(null)} />}
     {deleting && <DeleteProject project={deleting} onClose={() => setDeleting(null)} />}
     {creating && <CreateProjectDialog onClose={() => setCreating(false)} onCreated={(project) => { setCreating(false); onOpen(project.id); }} />}

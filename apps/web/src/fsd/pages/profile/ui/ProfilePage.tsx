@@ -14,7 +14,6 @@ import {
   WorkspaceTooltip,
 } from "@/shared/ui/workspace";
 import { AvatarNavbar } from "@/entities/session";
-import { useLocalizedMetadata } from "@/shared/i18n";
 import { signOut, useAccountResource, type Account } from "../model/account";
 import { AccountOverview } from "./AccountOverview";
 import { AccountGeneral } from "./AccountGeneral";
@@ -33,6 +32,7 @@ import {
   SharedChats,
 } from "./AccountData";
 import { AccountFeedback } from "./AccountFeedback";
+import { SectionBoundary } from "./SectionBoundary";
 import { MemoryFacts } from "./AccountMemory";
 import { AccountUsage } from "./AccountUsage";
 import { AccountWellbeing } from "./AccountWellbeing";
@@ -51,7 +51,6 @@ const EXTERNAL_PAGES = [
   "/#products",
   "/notifications",
   "/support",
-  "/admin",
 ] as const;
 
 const sections = [
@@ -221,12 +220,46 @@ const viewKeys: Readonly<Record<string, readonly [string, string]>> = {
   about: ["about_data", ""],
   delete: ["delete_account", "delete_account_help"],
 };
+const aliases: Readonly<Record<string, string>> = {
+  language: "general",
+  account: "profile",
+  settings: "general",
+  memory: "personalization/facts",
+  memories: "personalization/facts",
+  facts: "personalization/facts",
+  instructions: "personalization",
+  tools: "abilities",
+  skills: "abilities",
+  sites: "abilities/sites",
+  "api-keys": "keys",
+  api: "keys",
+  pet: "pets",
+  theme: "appearance",
+  password: "security",
+  sessions: "security/sessions",
+  devices: "security/sessions",
+  shortcuts: "keyboard",
+  privacy: "data",
+  export: "data/export",
+  shared: "data/shared",
+  files: "data/files",
+  delete: "data/delete",
+  credits: "billing",
+  payment: "billing",
+  payments: "billing",
+  transactions: "billing",
+  subscription: "billing",
+  subscriptions: "billing",
+  statistics: "usage",
+  affiliate: "referrals",
+  invite: "referrals",
+};
 const placeOf = (hash: string): Place => {
-  const [name, view = ""] = hash.replace(/^#/, "").split("/");
-  const section =
-    name === "language"
-      ? "general"
-      : (sections.find((item) => item.id === name)?.id ?? "profile");
+  const address = hash.replace(/^#/, "").toLowerCase();
+  const [name, view = ""] = (
+    Object.hasOwn(aliases, address) ? aliases[address] : address
+  ).split("/");
+  const section = sections.find((item) => item.id === name)?.id ?? "profile";
   return {
     section,
     view: Object.hasOwn(views[section] ?? {}, view) ? view : null,
@@ -236,7 +269,6 @@ const hashOf = ({ section, view }: Place) =>
   `#${section}${view ? `/${view}` : ""}`;
 
 export function ProfilePage() {
-  useLocalizedMetadata("profile.title", "profile.description");
   const { text, lang } = useAccountText();
   const account = useAccountResource<Account>("profile");
   const [place, setPlace] = useState<Place>({
@@ -342,6 +374,19 @@ export function ProfilePage() {
   const inner = view ? views[active]?.[view] : undefined;
   const shown = view && inner ? { id: view, ...inner } : null;
   const labels = (id: string, fallback: string) => text(id, fallback);
+  const shownTitle = shown
+    ? text(viewKeys[shown.id][0], shown.title)
+    : labels(current.id, current.title);
+  useEffect(() => {
+    const title = `${shownTitle} | Genyxo`;
+    const apply = () => {
+      if (document.title !== title) document.title = title;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [shownTitle]);
   useEffect(() => {
     queueMicrotask(() => {
       setPlace(placeOf(location.hash));
@@ -721,6 +766,60 @@ export function ProfilePage() {
               </option>
             ))}
           </Select>
+          <label className={styles.search}>
+            <WorkspaceIcon name="search" size={17} />
+            <input
+              type="search"
+              placeholder={text("search_settings", "Search settings")}
+              aria-label={text("search_settings", "Search settings")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          {query && (
+            <nav
+              className={styles.navigation}
+              aria-label={text("search_results", "Settings")}
+            >
+              {visible.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setSearch("");
+                    navigate(item.id);
+                  }}
+                >
+                  <AccountNavIcon section={item.id} />
+                  <span>{labels(item.id, item.title)}</span>
+                </a>
+              ))}
+              {hits.map((hit) => (
+                <a
+                  key={`${hit.section}:${hit.view}:${hit.key}`}
+                  href={`#${hit.section}${hit.view ? `/${hit.view}` : ""}`}
+                  className={styles.searchHit}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setSearch("");
+                    openSetting(hit);
+                  }}
+                >
+                  <AccountNavIcon section={hit.section} />
+                  <span>
+                    <strong>{hit.title}</strong>
+                    <small>{sectionTitle(hit.section)}</small>
+                  </span>
+                </a>
+              ))}
+              {!visible.length && !hits.length && (
+                <p className={styles.hint}>
+                  {text("no_settings", "No matching settings")}
+                </p>
+              )}
+            </nav>
+          )}
         </div>
         <main id="account-content" className={styles.main} tabIndex={-1}>
           <div className={styles.pageHeading}>
@@ -736,9 +835,7 @@ export function ProfilePage() {
               </nav>
             )}
             <h1 tabIndex={-1} ref={heading}>
-              {shown
-                ? text(viewKeys[shown.id][0], shown.title)
-                : labels(current.id, current.title)}
+              {shownTitle}
             </h1>
             <p>
               {shown
@@ -759,6 +856,7 @@ export function ProfilePage() {
             >
               {account.data && (
                 <AccountFeedback>
+                  <SectionBoundary>
                   {active === "general" && <AccountGeneral />}
                   {active === "profile" && (
                     <AccountOverview
@@ -825,6 +923,7 @@ export function ProfilePage() {
                     <AccountUsage account={account.data} />
                   )}
                   {active === "referrals" && <AccountReferrals />}
+                  </SectionBoundary>
                 </AccountFeedback>
               )}
             </State>

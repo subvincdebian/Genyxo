@@ -11,7 +11,7 @@ import { AnimatedNumber } from "@/shared/ui/AnimatedNumber";
 import { ModelLogo } from "@/shared/ui/ModelLogo";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { Select } from "@/shared/ui/Select";
-import { useAccountResource, type Account } from "../model/account";
+import { hasLists, useAccountResource, type Account } from "../model/account";
 import { forecast, type UsageReport } from "../model/account-data";
 import { dayKey, fill } from "../model/files";
 import { Row, Section, State, useAccountText } from "./account-ui";
@@ -40,6 +40,7 @@ export function AccountUsage({ account }: { account: Account }) {
       : { from: utcDay(Number(period) - 1), to: utcDay(0) };
   const usage = useAccountResource<UsageReport>(
     `profile/data/usage?${new URLSearchParams({ from, to, ...(model ? { model } : {}) })}`,
+    hasLists("days", "models", "projects"),
   );
   const number = (value: number) =>
     new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(value);

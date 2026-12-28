@@ -1,0 +1,148 @@
+.page {
+  max-width: 860px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  margin-bottom: 20px;
+}
+
+.page .day {
+  margin: 28px 0 8px;
+  color: var(--gx-text-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 14px;
+  transition: background-color 140ms ease;
+}
+
+.page .open {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 14px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--gx-text-2);
+  text-align: left;
+  text-decoration: none;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--gx-active);
+  color: var(--gx-text);
+}
+
+.copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.copy strong {
+  color: var(--gx-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+li[data-unread] .copy strong {
+  font-weight: 650;
+}
+
+.time {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--gx-text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gx-accent);
+}
+
+.dot span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.page .remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--gx-text-2);
+  transition: opacity 140ms ease;
+}
+
+.more {
+  margin: 20px 0 0;
+  text-align: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .list li:hover {
+    background: var(--gx-hover);
+  }
+
+  .page .remove {
+    opacity: 0;
+  }
+
+  .list li:hover .remove,
+  .page .remove:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .page .open {
+    flex-wrap: wrap;
+    padding: 12px 4px;
+  }
+
+  .copy {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .time {
+    margin-left: 54px;
+  }
+}

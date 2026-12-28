@@ -6,6 +6,7 @@ import { WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from "@/shared/ui/work
 import { RECIPES, type Recipe } from "../model/task-recipes";
 import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
 import { ConfirmDelete, ResourceState, SearchButton, useLabels, usePins, useQueryState } from "./page-tools";
+import { BarAction, SelectBox, SelectionBar, useSelection } from "./selection";
 import { TasksSkeleton } from "./skeletons";
 import { dayAfter, TaskDialog, type TaskDraft } from "./task-dialog";
 
@@ -21,7 +22,9 @@ export function WorkspaceScheduledPage() {
   const l = useLabels();
   const { text, describe, lang } = useTaskCopy();
   const workspace = useWorkspace();
-  const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
+  const [loaded, setTasks] = useState<ScheduledTask[] | null>(null);
+  const selection = useSelection(loaded || []);
+  const tasks = loaded && selection.items;
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useQueryState<TaskStatus | "all">("status", "all", ["all", "active", "paused", "completed"]);
@@ -67,6 +70,8 @@ export function WorkspaceScheduledPage() {
   const reset = () => { setStatus("all"); setKind("all"); setSearch(""); setSearchKey((key) => key + 1); };
   const empty = tasks?.length === 0;
   const item = menu?.task;
+  const canPause = selection.chosen.filter((task) => task.status !== "completed");
+  const resume = canPause.every((task) => task.status === "paused");
   return <section className="wp-page gx-sched" aria-labelledby="scheduled-title">
     <header className="gx-sched-head">
       <h1 id="scheduled-title">{l("scheduled", "Scheduled")}</h1>
@@ -104,6 +109,7 @@ export function WorkspaceScheduledPage() {
             <span className="gx-sched-copy"><strong>{task.title}{pins.has(task.id) && <WorkspaceIcon name="pin" size={13} />}</strong><small>{describe(task)}{task.lastError ? ` · ${text("failed", "Last run failed")}` : ""}</small></span>
           </button>
           <WorkspaceTooltip label={`${l("itemActions", "Actions for")} ${task.title}`} side="bottom"><button type="button" className="gx-sched-add" aria-label={`${l("itemActions", "Actions for")} ${task.title}`} aria-haspopup="menu" aria-expanded={menu?.task.id === task.id} onClick={(event) => setMenu(menu ? null : { task, trigger: event.currentTarget })}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
+          <SelectBox id={task.id} name={task.title} selection={selection} />
         </li>)}
       </ul>}
     </section>}
@@ -114,6 +120,10 @@ export function WorkspaceScheduledPage() {
       </ul>
     </section>}
 
+    <SelectionBar selection={selection} onAll={() => selection.all(shown)}>
+      {canPause.length > 0 && <BarAction icon={resume ? "clock" : "pause"} label={resume ? text("resume", "Resume") : text("pause", "Pause")} onClick={() => { selection.clear(); void selection.each(canPause, (task) => patchTask(task.id, { status: resume ? "active" : "paused" })); }} />}
+      <BarAction danger icon="trash" label={l("delete", "Delete")} onClick={() => selection.remove(selection.chosen, (task) => deleteTask(task.id), () => setRevision((value) => value + 1))} />
+    </SelectionBar>
     {menu && item && <WorkspaceMenu trigger={menu.trigger} placement="auto" className="lb-menu" onClose={() => setMenu(null)}>
       <button type="button" role="menuitem" disabled={item.running} onClick={() => { act(runTask(item.id), text("started", "Task started")); setMenu(null); }}><WorkspaceIcon name="play" size={17} />{text("runNow", "Run now")}</button>
       {item.status !== "completed" && <button type="button" role="menuitem" onClick={() => { act(patchTask(item.id, { status: item.status === "paused" ? "active" : "paused" })); setMenu(null); }}><WorkspaceIcon name={item.status === "paused" ? "clock" : "pause"} size={17} />{item.status === "paused" ? text("resume", "Resume") : text("pause", "Pause")}</button>}

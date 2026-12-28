@@ -1,4 +1,6 @@
 "use client";
+import { UndoBar } from "@/shared/ui/UndoBar";
+import { useUndo } from "@/shared/lib/use-undo";
 import { Spinner } from "@/shared/ui/Spinner";
 import { SafeImage } from "@/shared/ui/SafeImage";
 
@@ -63,20 +65,38 @@ export function WorkspaceLibraryPage() {
   const [extra, setExtra] = useState<{ path: string; items: LibraryItem[]; hasMore: boolean } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const items = [...(resource.data?.items || []), ...(extra?.path === path ? extra.items : [])];
+  const undo = useUndo();
+  const [hidden, setHidden] = useState<ReadonlySet<Id>>(new Set());
+  const items = [...(resource.data?.items || []), ...(extra?.path === path ? extra.items : [])].filter((item) => !hidden.has(item.id));
   const folders = resource.data?.folders || [];
   const [menu, setMenu] = useState<{ x: number; y: number; item?: LibraryItem; folder?: Folder } | null>(null);
   const [createMenu, setCreateMenu] = useState(false);
   const [edit, setEdit] = useState<Edit | null>(null); const [viewing, setViewing] = useState<Id | null>(null);
-  const [move, setMove] = useState<LibraryItem[] | null>(null); const [deleting, setDeleting] = useState<{ id: Id; name: string; kind: "library" | "folders" } | null>(null);
+  const [move, setMove] = useState<LibraryItem[] | null>(null); const [deleting, setDeleting] = useState<{ id: Id; name: string } | null>(null);
   const upload = useRef<HTMLInputElement>(null); const createButton = useRef<HTMLButtonElement>(null);
   const action = useAction();
   const [selection, setSelection] = useState<{ path: string; ids: ReadonlySet<Id> }>({ path: "", ids: new Set() });
-  const [bulk, setBulk] = useState(false); const [barMenu, setBarMenu] = useState<HTMLElement | null>(null); const [projectMenu, setProjectMenu] = useState<HTMLElement | null>(null);
+  const [barMenu, setBarMenu] = useState<HTMLElement | null>(null); const [projectMenu, setProjectMenu] = useState<HTMLElement | null>(null);
   const chosen = selection.path === path ? items.filter((item) => selection.ids.has(item.id)) : [];
   const choose = (id: Id) => setSelection((now) => { const ids = new Set(now.path === path ? now.ids : []); if (!ids.delete(id)) ids.add(id); return { path, ids }; });
   const clearSelection = () => setSelection({ path: "", ids: new Set() });
   const forChosen = async (work: (item: LibraryItem) => Promise<unknown>) => { try { for (const item of chosen) await work(item); } finally { refresh(); } };
+  const remove = (targets: readonly LibraryItem[]) => {
+    const show = () => setHidden((now) => new Set([...now].filter((id) => !targets.some((item) => item.id === id))));
+    setHidden((now) => new Set([...now, ...targets.map((item) => item.id)]));
+    clearSelection();
+    undo.run({
+      label: l("deletedCount", "Deleted: {count}").replace("{count}", String(targets.length)),
+      commit: () => void Promise.allSettled(targets.map((item) => workspaceRequest(`library/${item.id}`, { method: "DELETE", keepalive: true }))).then((results) => {
+        const failed = targets.filter((_, index) => results[index].status === "rejected");
+        if (!failed.length) return refresh();
+        workspace.notify(l("bulkFailed", "Some items were not changed: {count}").replace("{count}", String(failed.length)), "error");
+        show();
+        refresh();
+      }),
+      revert: show,
+    });
+  };
   const allFavorite = chosen.every((item) => item.isFavorite);
   const startChat = () => action.run(async () => {
     const files = await Promise.all(chosen.map(fileOf));
@@ -178,7 +198,7 @@ export function WorkspaceLibraryPage() {
       <span aria-live="polite">{l("selected", "Selected")}: {chosen.length}</span>
       <button type="button" className="lb-bar" disabled={action.busy} onClick={() => void startChat()}><WorkspaceIcon name="new" size={17} />{l("startChat", "Start chat")}</button>
       <button type="button" className="lb-bar" onClick={() => void downloadChosen()}><WorkspaceIcon name="download" size={17} />{l("download", "Download")}</button>
-      <button type="button" className="lb-bar lb-danger" disabled={action.busy} onClick={() => setBulk(true)}><WorkspaceIcon name="trash" size={17} />{l("delete", "Delete")}</button>
+      <button type="button" className="lb-bar lb-danger" disabled={action.busy} onClick={() => remove(chosen)}><WorkspaceIcon name="trash" size={17} />{l("delete", "Delete")}</button>
       <WorkspaceTooltip label={l("moreActions", "More actions")} side="top"><button type="button" className="lb-icon" disabled={action.busy} aria-label={l("moreActions", "More actions")} aria-haspopup="menu" aria-expanded={Boolean(barMenu)} onClick={(event) => setBarMenu(barMenu ? null : event.currentTarget)}><WorkspaceIcon name="more" size={18} /></button></WorkspaceTooltip>
       <WorkspaceTooltip label={l("clearSelection", "Clear selection")} side="top"><button type="button" className="lb-icon" aria-label={l("clearSelection", "Clear selection")} onClick={clearSelection}><WorkspaceIcon name="close" size={17} /></button></WorkspaceTooltip>
     </div>}
@@ -189,19 +209,19 @@ export function WorkspaceLibraryPage() {
       {projects.length > 0 && <button type="button" role="menuitem" disabled={!onlyDocuments} title={onlyDocuments ? undefined : l("documentsOnly", "Only documents can be added to a project")} onClick={() => { setProjectMenu(barMenu); setBarMenu(null); }}><WorkspaceIcon name="library" size={17} />{l("addToProject", "Add to project")}</button>}
     </WorkspaceMenu>}
     {projectMenu && <WorkspaceMenu trigger={projectMenu} placement="auto" className="lb-menu" onClose={() => setProjectMenu(null)}>{projects.map((project) => <button key={project.id} type="button" role="menuitem" onClick={() => { setProjectMenu(null); void action.run(() => workspaceRequest(`projects/${project.id}`, jsonBody({ libraryIds: chosen.map((item) => Number(item.id)) }, "PATCH"))).then((done) => { if (done) { clearSelection(); void workspace.refresh(); } }); }}><ProjectGlyph icon={project.icon} color={project.color} size={17} />{project.name}</button>)}</WorkspaceMenu>}
-    {bulk && <ConfirmDelete name={`${l("selected", "Selected")}: ${chosen.length}`} message={l("deleteManyConfirm", "Delete the selected items? This cannot be undone.")} onClose={() => setBulk(false)} onDelete={async () => { await forChosen((item) => workspaceRequest(`library/${item.id}`, { method: "DELETE" })); clearSelection(); }} />}
+    <UndoBar state={undo} />
     {menu && <WorkspaceMenu anchor={menu} onClose={() => setMenu(null)}>
       {menu.item && <a role="menuitem" href={textUrl(menu.item)} download={fileName(menu.item)} onClick={() => setMenu(null)}><WorkspaceIcon name="download" size={18} />{l("download", "Download")}</a>}
       <button role="menuitem" onClick={() => { setEdit({ kind: menu.folder ? "folder" : "document", id: menu.folder?.id || menu.item!.id, name: menu.folder?.name || menu.item!.name, content: menu.item?.type === "document" ? menu.item.content || "" : undefined }); setMenu(null); }}><WorkspaceIcon name="edit" size={18} />{l("rename", "Rename")}</button>
       {menu.item && <button role="menuitem" onClick={() => { setMove([menu.item!]); setMenu(null); }}><WorkspaceIcon name="folder" size={18} />{l("moveToFolder", "Move to folder")}</button>}
       <hr />
-      <button role="menuitem" className="lb-danger" onClick={() => { setDeleting({ id: menu.folder?.id || menu.item!.id, name: menu.folder?.name || menu.item!.name, kind: menu.folder ? "folders" : "library" }); setMenu(null); }}><WorkspaceIcon name="trash" size={18} />{l("delete", "Delete")}</button>
+      <button role="menuitem" className="lb-danger" onClick={() => { if (menu.folder) setDeleting(menu.folder); else if (menu.item) remove([menu.item]); setMenu(null); }}><WorkspaceIcon name="trash" size={18} />{l("delete", "Delete")}</button>
     </WorkspaceMenu>}
     {edit && <LibraryEditor edit={edit} onClose={() => setEdit(null)} onSave={(body) => mutate(`${edit.kind === "folder" ? "folders" : "library"}${edit.id ? `/${edit.id}` : ""}`, jsonBody({ ...body, ...(!edit.id && edit.kind === "document" ? { type: "document", folderId: folderId ? Number(folderId) : null } : {}) }, edit.id ? "PATCH" : "POST"))} />}
     {move && <MoveDialog items={move} folders={folders} onClose={() => setMove(null)} onSave={async (folderId) => { try { for (const item of move) await workspaceRequest(`library/${item.id}`, jsonBody({ folderId }, "PATCH")); clearSelection(); } finally { refresh(); } }} />}
-    {deleting && <ConfirmDelete name={deleting.name} message={deleting.kind === "folders" ? l("deleteFolderConfirm", "Delete this folder? Materials will stay in the library.") : undefined} onClose={() => setDeleting(null)} onDelete={() => mutate(`${deleting.kind}/${deleting.id}`, { method: "DELETE" })} />}
+    {deleting && <ConfirmDelete name={deleting.name} message={l("deleteFolderConfirm", "Delete this folder? Materials will stay in the library.")} onClose={() => setDeleting(null)} onDelete={() => mutate(`folders/${deleting.id}`, { method: "DELETE" })} />}
     {viewed && <LibraryViewer item={viewed} items={items} onNavigate={setViewing} onClose={() => closeViewer(viewed.id)} onFavorite={() => void favorite(viewed)}
-      onDelete={() => { setViewing(null); setDeleting({ id: viewed.id, name: viewed.name, kind: "library" }); }}
+      onDelete={() => { setViewing(null); remove([viewed]); }}
       onRename={() => { setViewing(null); setEdit({ kind: "document", id: viewed.id, name: viewed.name, content: viewed.type === "document" ? viewed.content || "" : undefined }); }}
       onMove={() => { setViewing(null); setMove([viewed]); }} />}
   </section>;

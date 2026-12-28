@@ -7,8 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { WorkspaceProvider, useWorkspace, type WorkspaceConversation } from "@/features/workspace";
 import { WorkspaceSidebar } from "@/widgets/workspace/ui/WorkspaceSidebar";
 import { CanvasPanel } from "@/widgets/canvas";
-import { MapCardsHost, MapsHome } from "@/widgets/maps";
-import { IntelligenceHost, MemoryManager, ReaderView, ReplyNotifier, RichCardsHost, SelectionMenu, TaskPanel, ThinkingOrbs } from "@/widgets/chat";
+import { mapAnswer, MapCardsHost, MapsHome } from "@/widgets/maps";
+import { AnswerMap, IntelligenceHost, MemoryManager, ReaderView, ReplyNotifier, SelectionMenu, TaskPanel, ThinkingOrbs } from "@/widgets/chat";
 import { WorkspaceIcon, WorkspaceTooltip, lockWorkspaceScroll } from "@/shared/ui/workspace";
 import { useLanguage } from "@/shared/i18n";
 import { isChatPath } from "@/shared/lib/chat-url";
@@ -251,12 +251,11 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
       {!isMobile && <div className="workspace-sidebar-resizer" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={t("workspace.resize_sidebar", "Resize sidebar")} aria-valuemin={0} aria-valuemax={SIDEBAR.max} aria-valuenow={collapsed ? 0 : sidebarWidth} onPointerDown={startResize} onDoubleClick={() => setRail(!collapsed)} onKeyDown={resizeByKey}/>}
     </aside>
     <div className="workspace-main" inert={mobileOpen ? true : undefined}>
-      <ChatPage workspace isChatRoute={isChatPath(pathname) || pathname === "/maps"}>{children}</ChatPage>
+      <AnswerMap.Provider value={mapAnswer}><ChatPage isChatRoute={isChatPath(pathname) || pathname === "/maps"}>{children}</ChatPage></AnswerMap.Provider>
       <CanvasPanel active={isChatPath(pathname) || pathname === "/maps"}/>
       <MapCardsHost/>
       <ThinkingOrbs/>
       <ReplyNotifier/>
-      <RichCardsHost/>
       <ReaderView/>
       <SelectionMenu/>
       <IntelligenceHost/>

@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { WorkspaceDialog, WorkspaceIcon } from "@/shared/ui/workspace";
 import {
   accountRequest,
+  hasLists,
   signOut,
   useAccountResource,
   type Account,
@@ -25,11 +26,17 @@ export function AccountSecurity({
   onHistory?: () => void;
 }) {
   const { text } = useAccountText();
-  const resource = useAccountResource<Security>("profile/security");
+  const resource = useAccountResource<Security>(
+    "profile/security",
+    hasLists("providers"),
+  );
   const [dialog, setDialog] = useState<"password" | "logout" | "all" | null>(
     null,
   );
-  const sessions = useAccountResource<readonly unknown[]>("profile/sessions");
+  const sessions = useAccountResource<readonly unknown[]>(
+    "profile/sessions",
+    Array.isArray,
+  );
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

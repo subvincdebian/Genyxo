@@ -13,7 +13,7 @@ import {
 import { useLanguage } from "@/shared/i18n";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { WorkspaceDialog, WorkspaceIcon } from "@/shared/ui/workspace";
-import { useAccountResource } from "../model/account";
+import { hasLists, useAccountResource } from "../model/account";
 import { send } from "../model/account-data";
 import { fill } from "../model/files";
 import { useFeedback } from "./AccountFeedback";
@@ -33,7 +33,10 @@ export function AccountKeys() {
   const { text, lang } = useAccountText();
   const { t } = useLanguage();
   const { notify, report, confirm } = useFeedback();
-  const source = useAccountResource<OwnKeys>(OWN_KEYS_PATH);
+  const source = useAccountResource<OwnKeys>(
+    OWN_KEYS_PATH,
+    hasLists("items", "models"),
+  );
   const [adding, setAdding] = useState<Provider | null>(null);
   const [busy, setBusy] = useState("");
   const free = source.data ? freeProvider(source.data) : undefined;
