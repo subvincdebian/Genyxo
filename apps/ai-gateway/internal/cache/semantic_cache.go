@@ -238,7 +238,7 @@ func DerivePromptCacheKey(orgID, model, systemPrompt string) string {
 // Lookup checks L1 exact match first, then L2 cosine similarity within the same
 // (orgID, model, systemPrompt, jsonMode) partition.
 func (c *SemanticCache) Lookup(ctx context.Context, req providers.Request) LookupResult {
-	if c == nil || !c.cfg.Enabled || req.SkipSemanticCache {
+	if c == nil || !c.cfg.Enabled || req.SkipSemanticCache || req.UserID == "" {
 		return LookupResult{}
 	}
 	if req.Temperature > c.cfg.MaxTemperature {
@@ -324,7 +324,7 @@ func (c *SemanticCache) Lookup(ctx context.Context, req providers.Request) Looku
 
 // Store inserts a completed response into both L1 exact and L2 semantic partitions.
 func (c *SemanticCache) Store(ctx context.Context, req providers.Request, content, provider, finishReason string, usage providers.Usage) {
-	if c == nil || !c.cfg.Enabled || req.SkipSemanticCache || content == "" {
+	if c == nil || !c.cfg.Enabled || req.SkipSemanticCache || req.UserID == "" || content == "" {
 		return
 	}
 	if req.Temperature > c.cfg.MaxTemperature {
@@ -464,7 +464,7 @@ func buildKeys(req providers.Request) (exactKey, partKey, queryText string) {
 		jsonFlag = "1"
 	}
 
-	partHash := sha256.Sum256([]byte(req.OrgID + "\x00" + req.Model + "\x00" + strings.TrimSpace(req.SystemPrompt) + "\x00" + jsonFlag))
+	partHash := sha256.Sum256([]byte(req.OrgID + "\x00" + req.UserID + "\x00" + req.Model + "\x00" + strings.TrimSpace(req.SystemPrompt) + "\x00" + jsonFlag))
 	partKey = hex.EncodeToString(partHash[:16])
 
 	exactHash := sha256.Sum256([]byte(partKey + "\x00" + normalizeText(queryText)))

@@ -100,7 +100,7 @@ services:
       - REDISHOST=redis
       - REDISPORT=6379
       - REDISPASSWORD=${REDISPASSWORD:?Set REDISPASSWORD in apps/backend/.env}
-      - AI_GATEWAY_INTERNAL_TOKEN=${AI_GATEWAY_INTERNAL_TOKEN:-}
+      - AI_GATEWAY_INTERNAL_TOKEN=${AI_GATEWAY_INTERNAL_TOKEN:?Set AI_GATEWAY_INTERNAL_TOKEN in apps/backend/.env}
       - GOMEMLIMIT=450MiB
     depends_on:
       redis:
@@ -150,7 +150,7 @@ services:
       - SANDBOX_URL=http://sandbox:8080
       - BROWSER_URL=http://browser:8090
       - AI_GATEWAY_URL=http://ai-gateway:8081
-      - AI_GATEWAY_INTERNAL_TOKEN=${AI_GATEWAY_INTERNAL_TOKEN:-}
+      - AI_GATEWAY_INTERNAL_TOKEN=${AI_GATEWAY_INTERNAL_TOKEN:?Set AI_GATEWAY_INTERNAL_TOKEN in apps/backend/.env}
       - BROWSER_TOKEN=${BROWSER_TOKEN:?Set BROWSER_TOKEN in apps/backend/.env}
       - SANDBOX_TOKEN=${SANDBOX_TOKEN:?Set SANDBOX_TOKEN in apps/backend/.env}
     depends_on:
@@ -265,7 +265,7 @@ services:
   # Relational Database (MySQL 8.4 LTS)
   # ==============================================================
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     container_name: genyxo-mysql
     restart: unless-stopped
     environment:
@@ -321,7 +321,7 @@ services:
   # In-Memory Cache & Session Store (Redis 7 Alpine)
   # ==============================================================
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: genyxo-redis
     restart: unless-stopped
     environment:
@@ -372,9 +372,9 @@ services:
   # NATS JetStream (Event Pipeline: Usage & Funnel Telemetry)
   # ==============================================================
   nats:
-    image: nats:2.10-alpine
+    image: nats:2.10-alpine@sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927
     restart: unless-stopped
-    command: ["-js", "-sd", "/data", "-m", "8222"]
+    command: ["-js", "-sd", "/data", "-m", "8222", "--user", "genyxo", "--pass", "${NATS_PASSWORD:?Set NATS_PASSWORD in apps/backend/.env}"]
     volumes:
       - nats_data:/data
     networks:
@@ -394,12 +394,12 @@ services:
   # ClickHouse OLAP (Sub-100ms Billing & Funnel Analytics)
   # ==============================================================
   clickhouse:
-    image: clickhouse/clickhouse-server:24.8-alpine
+    image: clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
     restart: unless-stopped
     environment:
       - CLICKHOUSE_DB=genyxo_analytics
       - CLICKHOUSE_USER=${CLICKHOUSE_USER:-genyxo}
-      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-genyxo_ch_dev}
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD in apps/backend/.env}
       - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
     volumes:
       - clickhouse_data:/var/lib/clickhouse

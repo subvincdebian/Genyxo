@@ -1,4 +1,4 @@
-FROM nginx:1.31-alpine3.24
+FROM nginx:1.31-alpine3.24@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 RUN apk upgrade --no-cache && apk add --no-cache openssl
 

@@ -2,6 +2,10 @@ const STATUS_URL = "./data/status.json";
 
 const el = (id) => document.getElementById(id);
 
+const text = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`);
+const word = (value) => String(value ?? "").replace(/[^\w-]/g, "");
+
 function formatPct(v) {
   if (typeof v !== "number" || Number.isNaN(v)) return "—";
   return `${v.toFixed(v === 100 ? 2 : 3)}%`;
@@ -106,13 +110,13 @@ function render(data) {
     top.className = "component-top";
     top.innerHTML = `
       <div>
-        <span class="component-name">${comp.name}</span>
-        <span class="component-group">${comp.group}</span>
+        <span class="component-name">${text(comp.name)}</span>
+        <span class="component-group">${text(comp.group)}</span>
       </div>
       <div class="component-stats">
         <span>${formatMs(comp.lastLatencyMs)}</span>
         <span>${formatPct(comp.uptime90d)}</span>
-        <span class="badge badge-${comp.status}">${comp.status}</span>
+        <span class="badge badge-${word(comp.status)}">${text(comp.status)}</span>
       </div>
     `;
     row.appendChild(top);
@@ -147,8 +151,8 @@ function render(data) {
       const tr = document.createElement("tr");
       const pct = Math.min(100, Math.round(((m.p95Ms || m.lastDurationMs || 0) / maxP95) * 100));
       tr.innerHTML = `
-        <td class="mono">${m.model}</td>
-        <td><span class="badge badge-${m.status}">${m.status}</span></td>
+        <td class="mono">${text(m.model)}</td>
+        <td><span class="badge badge-${word(m.status)}">${text(m.status)}</span></td>
         <td class="mono">${formatMs(m.lastTtftMs)}</td>
         <td class="mono">${formatMs(m.p50Ms || m.lastDurationMs)}</td>
         <td class="mono">${formatMs(m.p95Ms || m.lastDurationMs)}</td>
@@ -174,13 +178,13 @@ function render(data) {
       card.className = "incident-card";
       card.innerHTML = `
         <div class="incident-top">
-          <span class="incident-title">${inc.title}</span>
-          <span class="badge badge-${inc.status === "resolved" ? "operational" : "outage"}">${inc.status}</span>
+          <span class="incident-title">${text(inc.title)}</span>
+          <span class="badge badge-${inc.status === "resolved" ? "operational" : "outage"}">${text(inc.status)}</span>
         </div>
         <div class="incident-meta">
-          Started: ${formatDate(inc.startedAt)}${inc.resolvedAt ? ` · Resolved: ${formatDate(inc.resolvedAt)}` : ""}
+          Started: ${text(formatDate(inc.startedAt))}${inc.resolvedAt ? ` · Resolved: ${text(formatDate(inc.resolvedAt))}` : ""}
         </div>
-        ${inc.details ? `<div class="incident-meta">${inc.details}</div>` : ""}
+        ${inc.details ? `<div class="incident-meta">${text(inc.details)}</div>` : ""}
       `;
       incList.appendChild(card);
     });

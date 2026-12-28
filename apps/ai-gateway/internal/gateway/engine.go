@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -119,6 +120,9 @@ func (e *Engine) estimateInputTokens(req providers.Request) int64 {
 
 func (e *Engine) checkQuota(ctx context.Context, req providers.Request) (int64, error) {
 	est := e.estimateInputTokens(req)
+	if req.UserID == "" && req.OrgID == "" {
+		return est, ErrNoCaller
+	}
 	if e.limiter == nil {
 		return est, nil
 	}
@@ -129,14 +133,18 @@ func (e *Engine) checkQuota(ctx context.Context, req providers.Request) (int64, 
 	return est, nil
 }
 
+// ErrNoCaller is returned when nobody can be charged with the request: such
+// calls would all share one quota.
+var ErrNoCaller = errors.New("user_id or org_id is required")
+
 // CompleteResult holds the aggregated response of a unary completion.
 type CompleteResult struct {
-	Content       string
-	Provider      string
-	Model         string
-	FinishReason  string
-	Usage         providers.Usage
-	LatencyMs     int64
+	Content                string
+	Provider               string
+	Model                  string
+	FinishReason           string
+	Usage                  providers.Usage
+	LatencyMs              int64
 	CacheStatus            string // "HIT-EXACT", "HIT-SEMANTIC", or "MISS"
 	DLPRedactions          int
 	CompressionTokensSaved int64
@@ -301,10 +309,11 @@ func (e *Engine) StartStream(ctx context.Context, req providers.Request) (string
 			return appendErr
 		})
 		if err != nil {
+			slog.Error("provider stream failed", "provider", prov, "model", req.Model, "error", err)
 			_, _ = e.store.Append(context.Background(), streamID, streamstore.Event{
 				Type:         streamstore.EventError,
 				ErrorCode:    "provider_error",
-				ErrorMessage: err.Error(),
+				ErrorMessage: "the model provider did not answer",
 				Provider:     prov,
 				Model:        req.Model,
 			})

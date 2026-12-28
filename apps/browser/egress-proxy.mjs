@@ -2,7 +2,22 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import { lookup as dnsLookup } from "node:dns/promises";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { resolveAndValidateHost } from "./security.mjs";
+
+export const PROXY_USER = "genyxo";
+const WEB_PORTS = new Set([80, 443]);
+
+export const proxyPassword = (env = process.env) =>
+  env.EGRESS_PROXY_PASSWORD ||
+  (env.BROWSER_TOKEN ? createHmac("sha256", env.BROWSER_TOKEN).update("egress-proxy").digest("hex") : "");
+
+function admitted(header, password) {
+  if (!password) return true;
+  const supplied = Buffer.from(String(header || ""));
+  const expected = Buffer.from(`Basic ${Buffer.from(`${PROXY_USER}:${password}`).toString("base64")}`);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
 
 function parseConnectTarget(rawTarget) {
   const target = String(rawTarget || "").trim();
@@ -35,8 +50,14 @@ function parseConnectTarget(rawTarget) {
  * 4. Never auto-follows 3xx redirects; Chromium re-requests redirect targets
  *    through this proxy so every hop is re-validated.
  */
-export async function createEgressProxy({ lookupFn = dnsLookup, host = "127.0.0.1", port = 0 } = {}) {
+export async function createEgressProxy({ lookupFn = dnsLookup, host = "127.0.0.1", port = 0, password = "", ports = WEB_PORTS } = {}) {
+  if (!password && host !== "127.0.0.1" && host !== "::1") throw new Error("The egress proxy needs a password on a shared network");
   const server = http.createServer(async (req, res) => {
+    if (!admitted(req.headers["proxy-authorization"], password)) {
+      res.writeHead(407, { "Content-Type": "text/plain", "Proxy-Authenticate": 'Basic realm="egress"' });
+      res.end("Proxy authentication required");
+      return;
+    }
     let url;
     try {
       url = new URL(req.url || "");
@@ -48,6 +69,12 @@ export async function createEgressProxy({ lookupFn = dnsLookup, host = "127.0.0.
     if (url.protocol !== "http:" && url.protocol !== "https:") {
       res.writeHead(403, { "Content-Type": "text/plain" });
       res.end("Protocol not allowed");
+      return;
+    }
+
+    if (!ports.has(Number(url.port) || (url.protocol === "https:" ? 443 : 80))) {
+      res.writeHead(403, { "Content-Type": "text/plain" });
+      res.end("Port not allowed");
       return;
     }
 
@@ -94,9 +121,18 @@ export async function createEgressProxy({ lookupFn = dnsLookup, host = "127.0.0.
   });
 
   server.on("connect", async (req, clientSocket, head) => {
+    if (!admitted(req.headers["proxy-authorization"], password)) {
+      clientSocket.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="egress"\r\n\r\n');
+      return;
+    }
     const parsed = parseConnectTarget(req.url);
     if (!parsed) {
       clientSocket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+      return;
+    }
+
+    if (!ports.has(parsed.port)) {
+      clientSocket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }
 

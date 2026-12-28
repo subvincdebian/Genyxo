@@ -1,6 +1,6 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import pdfParse from "pdf-parse";
-import { inflateRawSync } from "zlib";
+import { docxText, htmlText } from "./document-text";
 
 const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3000";
 const INTERNAL_TOKEN = process.env.INTERNAL_WORKER_TOKEN || "";
@@ -48,34 +48,15 @@ async function parsePdfPages(buffer: Buffer): Promise<string[]> {
   return pages;
 }
 
-/** Minimal ZIP/DOCX XML text extractor (mirrors backend project-files.ts without coupling). */
-function extractDocxText(buffer: Buffer, maxChars: number): string {
-  const entries: Buffer[] = [];
-  let offset = 0;
-  while (offset + 30 < buffer.length) {
-    if (buffer.readUInt32LE(offset) !== 0x04034b50) break;
-    const compression = buffer.readUInt16LE(offset + 8);
-    const compressedSize = buffer.readUInt32LE(offset + 18);
-    const nameLen = buffer.readUInt16LE(offset + 26);
-    const extraLen = buffer.readUInt16LE(offset + 28);
-    const name = buffer.subarray(offset + 30, offset + 30 + nameLen).toString("utf8");
-    const dataStart = offset + 30 + nameLen + extraLen;
-    const dataEnd = dataStart + compressedSize;
-    if (name === "word/document.xml" && dataEnd <= buffer.length) {
-      const raw = buffer.subarray(dataStart, dataEnd);
-      entries.push(compression === 8 ? inflateRawSync(raw) : raw);
-      break;
-    }
-    offset = dataEnd;
+function readDocx(buffer: Buffer, maxChars: number): string {
+  try {
+    return docxText(buffer, maxChars);
+  } catch {
+    throw ApplicationFailure.nonRetryable(
+      "This document is damaged or too large to read.",
+      "DocumentValidationError",
+    );
   }
-  if (!entries.length) return "";
-  return entries[0]
-    .toString("utf8")
-    .replace(/<w:p[^>]*>/g, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+\n/g, "\n")
-    .trim()
-    .slice(0, maxChars);
 }
 
 export async function extractDocumentPages(input: {
@@ -118,17 +99,9 @@ export async function extractDocumentPages(input: {
     pages = await parsePdfPages(buffer);
     paged = true;
   } else if (lower.endsWith(".docx") || mime.includes("wordprocessingml")) {
-    pages = [extractDocxText(buffer, input.maxCharacters)];
+    pages = [readDocx(buffer, input.maxCharacters)];
   } else if (/\.(html?|xhtml)$/.test(lower) || mime === "text/html") {
-    pages = [
-      buffer
-        .toString("utf8")
-        .replace(/<script[\s\S]*?<\/script>/gi, " ")
-        .replace(/<style[\s\S]*?<\/style>/gi, " ")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-    ];
+    pages = [htmlText(buffer.toString("utf8"))];
   } else {
     pages = [buffer.toString("utf8")];
   }

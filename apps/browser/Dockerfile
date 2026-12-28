@@ -1,11 +1,11 @@
 # Genyxo agent browser: Chromium driven by the chat agent, one session per chat.
-FROM node:24-alpine AS pruner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS pruner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
 RUN pnpm dlx turbo@2.5.4 prune genyxo-agent-browser --docker
 
-FROM node:24-alpine AS dependencies
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS dependencies
 WORKDIR /srv
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 
@@ -14,7 +14,7 @@ COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --prod --ignore-scripts
 
-FROM mcr.microsoft.com/playwright:v1.55.1-noble AS runner
+FROM mcr.microsoft.com/playwright:v1.55.1-noble@sha256:2f29369043d81d6d69a815ceb80760f55e85f5020371ad06a4d996f18503ad1c AS runner
 WORKDIR /srv
 RUN apt-get update && apt-get upgrade -y \
  && apt-get purge -y --auto-remove 'gstreamer1.0-*' 'libgstreamer-plugins-bad1.0-0' \

@@ -232,6 +232,7 @@ func TestConcurrent5000Streams_Under500MBRAM(t *testing.T) {
 			defer wg.Done()
 			id, err := eng.StartStream(context.Background(), providers.Request{
 				StreamID: fmt.Sprintf("bench_%d", idx),
+				UserID:   "1",
 				Model:    "gpt-4o",
 				Messages: []providers.Message{{Role: "user", Content: "hi"}},
 			})

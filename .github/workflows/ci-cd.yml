@@ -266,7 +266,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: apps/ai-gateway/go.mod
           cache: false
@@ -288,7 +288,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: apps/synthetics/go.mod
           cache: false
@@ -471,14 +471,14 @@ jobs:
           category: "trivy-${{ matrix.component }}"
 
       - name: Generate CycloneDX SBOM with Syft
-        uses: anchore/sbom-action@v0.17.9
+        uses: anchore/sbom-action@df80a981bc6edbc4e220a492d3cbe9f5547a6e75 # v0.17.9
         with:
           image: "${{ needs.build-and-push.outputs[matrix.component] }}:${{ github.sha }}"
           format: cyclonedx-json
           output-file: "sbom-${{ matrix.component }}.cdx.json"
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v3.7.0
+        uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
 
       - name: Resolve Image Digest & Sign with Cosign (Keyless OIDC)
         id: sign
@@ -493,7 +493,7 @@ jobs:
           cosign attest --yes --predicate "sbom-${{ matrix.component }}.cdx.json" --type cyclonedx "${{ needs.build-and-push.outputs[matrix.component] }}@${digest}"
 
       - name: Generate SLSA Build Provenance Attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-name: "${{ needs.build-and-push.outputs[matrix.component] }}"
           subject-digest: "${{ steps.sign.outputs.digest }}"

@@ -242,9 +242,7 @@ sandbox:
   enabled: false
   replicaCount: 1
   runtimeClassName: gvisor
-  driver: gvisor
-  snapshotPoolSize: 4
-  volumeQuotaBytes: 52428800
+  volumeQuotaBytes: 209715200
   image:
     repository: ghcr.io/subvincdebian/genyxo/genyxo-sandbox
     pullPolicy: IfNotPresent

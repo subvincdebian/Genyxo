@@ -43,12 +43,8 @@ spec:
                   key: SANDBOX_TOKEN
             - name: SANDBOX_ENV
               value: {{ .Values.global.environment | default "production" | quote }}
-            - name: SANDBOX_DRIVER
-              value: {{ .Values.sandbox.driver | default "gvisor" | quote }}
-            - name: SANDBOX_SNAPSHOT_POOL_SIZE
-              value: {{ .Values.sandbox.snapshotPoolSize | default 4 | quote }}
             - name: SANDBOX_VOLUME_QUOTA_BYTES
-              value: {{ .Values.sandbox.volumeQuotaBytes | default 52428800 | quote }}
+              value: {{ .Values.sandbox.volumeQuotaBytes | default 209715200 | quote }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -193,13 +189,18 @@ spec:
         - name: egress-proxy
           image: "{{ .Values.browser.image.repository }}:{{ .Values.browser.image.tag }}"
           imagePullPolicy: {{ .Values.browser.image.pullPolicy | default "IfNotPresent" }}
-          command: ["node", "/srv/egress-proxy-server.mjs"]
+          command: ["node", "/srv/apps/browser/egress-proxy-server.mjs"]
           ports:
             - name: proxy
               containerPort: {{ .Values.browser.egressProxy.port | default 3128 }}
             - name: health
               containerPort: {{ .Values.browser.egressProxy.healthPort | default 3129 }}
           env:
+            - name: BROWSER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default (printf "%s-secrets" (include "genyxo.fullname" .)) }}
+                  key: BROWSER_TOKEN
             - name: EGRESS_PROXY_HOST
               value: "0.0.0.0"
             - name: EGRESS_PROXY_PORT

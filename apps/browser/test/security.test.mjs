@@ -6,6 +6,7 @@ import {
   createConfirmToken,
   evaluateRisk,
   fingerprintElement,
+  isSecretField,
   originOf,
   privateAddress,
   resolveAndValidateHost,
@@ -161,6 +162,22 @@ describe("evaluateRisk (Node.js) and Confirm token binding", () => {
     assert.equal(evaluateRisk({ tagName: "BUTTON", text: "Next", type: "", inForm: true }), "submits a form");
     assert.equal(evaluateRisk({ tagName: "BUTTON", text: "Show more", type: "button", inForm: true }), null);
     assert.equal(evaluateRisk({ tagName: "A", text: "Read documentation", type: "", inForm: false }), null);
+  });
+
+  it("asks in every language, without a name and after text was entered", () => {
+    for (const text of ["Kaufen", "Jetzt löschen", "Supprimer", "S'abonner", "Comprar ahora", "Eliminar", "Видалити", "Надіслати", "Удалить", "Elimina", "Zapłać"])
+      assert.ok(evaluateRisk({ tagName: "DIV", text }), text);
+    assert.equal(evaluateRisk({ tagName: "BUTTON", text: "", type: "button" }), "has no name on it");
+    assert.equal(evaluateRisk({ tagName: "BUTTON", text: "OK", type: "button", entered: true }), "comes after text was entered");
+    assert.equal(evaluateRisk({ tagName: "A", text: "Docs", href: "https://example.com/", entered: true }), null);
+    assert.equal(evaluateRisk({ tagName: "BUTTON", text: "Newsroom", type: "button" }), null);
+  });
+
+  it("knows secret fields by the page, not by what the model calls them", () => {
+    assert.equal(isSecretField({ type: "password" }), true);
+    assert.equal(isSecretField({ type: "text", autocomplete: "cc-number" }), true);
+    assert.equal(isSecretField({ type: "text", label: "Mot de passe" }), true);
+    assert.equal(isSecretField({ type: "search", name: "q" }), false);
   });
 
   it("binds confirm tokens to sessionKey, userId, url, origin, and element fingerprint", () => {

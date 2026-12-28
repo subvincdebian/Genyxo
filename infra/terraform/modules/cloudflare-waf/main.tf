@@ -54,7 +54,7 @@ resource "cloudflare_ruleset" "rate_limit" {
 
   rules {
     action      = "block"
-    expression  = "(http.request.uri.path starts_with \"/v1/auth\")"
+    expression  = "(starts_with(http.request.uri.path, \"/api/auth\") or starts_with(http.request.uri.path, \"/auth\"))"
     description = "Protect auth endpoints from credential stuffing"
     enabled     = true
     ratelimit {
@@ -62,6 +62,19 @@ resource "cloudflare_ruleset" "rate_limit" {
       period              = 60
       requests_per_period = var.auth_rate_limit_rpm
       mitigation_timeout  = 300
+    }
+  }
+
+  rules {
+    action      = "block"
+    expression  = "(starts_with(http.request.uri.path, \"/api/chat\"))"
+    description = "Limit AI requests per visitor"
+    enabled     = true
+    ratelimit {
+      characteristics     = ["cf.colo.id", "ip.src"]
+      period              = 60
+      requests_per_period = var.chat_rate_limit_rpm
+      mitigation_timeout  = 60
     }
   }
 }

@@ -98,23 +98,46 @@ class SandboxHardeningTests(unittest.TestCase):
             with open(kill_path, "r", encoding="ascii") as f:
                 self.assertEqual(f.read(), "1")
 
-    def test_run_guarantees_kill_process_tree_in_finally(self):
-        fake_proc = mock.MagicMock()
-        fake_proc.pid = 9999
-        fake_proc.returncode = 0
-        fake_proc.communicate.return_value = (b"ok\n", b"")
+    def run_code(self, code: str, timeout: int = 10) -> dict:
+        command = [server.sys.executable, "-I", "main.py"]
+        with mock.patch.object(server, "build_sandbox_command", return_value=command):
+            return server.run({"code": code, "timeout": timeout})
 
-        with (
-            mock.patch.object(server, "build_sandbox_command", return_value=["bwrap", "--", "python"]),
-            mock.patch.object(server.subprocess, "Popen", return_value=fake_proc),
-            mock.patch.object(server, "kill_process_tree") as mock_kill,
-        ):
-            os.environ["SANDBOX_TOKEN"] = "leaked-token"
-            result = server.run({"code": "print('ok')", "timeout": 10})
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["stdout"], "ok\n")
-            self.assertNotIn("SANDBOX_TOKEN", os.environ)
-            mock_kill.assert_called_once_with(fake_proc)
+    def test_run_keeps_the_token_away_and_always_ends_the_process(self):
+        os.environ["SANDBOX_TOKEN"] = "leaked-token"
+        with mock.patch.object(server, "kill_process_tree", wraps=server.kill_process_tree) as kill:
+            result = self.run_code("print('ok')")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["stdout"].strip(), "ok")
+        self.assertNotIn("SANDBOX_TOKEN", os.environ)
+        kill.assert_called_once()
+
+    def test_endless_printing_is_stopped_early(self):
+        result = self.run_code("while True: print('a' * 10000)", timeout=30)
+        self.assertIn("printed too much", result["error"])
+        self.assertLess(result["seconds"], 15)
+        self.assertLess(len(result["stdout"]), server.MAX_STREAM + 200)
+
+    def test_filling_the_folder_is_stopped(self):
+        code = (
+            "import time\n"
+            "for n in range(400):\n"
+            "    open(f'output/{n}', 'wb').write(b'x' * 1024 * 1024)\n"
+            "    time.sleep(0.02)\n"
+        )
+        with mock.patch.object(server, "VOLUME_QUOTA_BYTES", 5 * 1024 * 1024):
+            result = self.run_code(code, timeout=30)
+        self.assertIn("too many files", result["error"])
+
+    def test_a_long_run_is_stopped(self):
+        result = self.run_code("import time; time.sleep(60)", timeout=5)
+        self.assertIn("longer than 5 seconds", result["error"])
+
+    def test_names_cannot_leave_the_folder(self):
+        self.assertEqual(server.safe_name("../../etc/passwd"), "passwd")
+        self.assertEqual(server.safe_name("/proc/1/environ"), "environ")
+        self.assertNotIn("..", server.safe_name(".."))
+        self.assertNotIn("\x00", server.safe_name("evil\x00.txt"))
 
 
 if __name__ == "__main__":

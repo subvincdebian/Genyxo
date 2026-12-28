@@ -26,15 +26,6 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from drivers import (
-    DEFAULT_VOLUME_QUOTA_BYTES,
-    ExecutionRequest,
-    FirecrackerDriver,
-    GVisorDriver,
-    SandboxDriver,
-    select_driver,
-)
-
 TOKEN = os.environ.get("SANDBOX_TOKEN", "")
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 60 * 1024 * 1024
@@ -44,21 +35,13 @@ MAX_OUTPUT_BYTES = 30 * 1024 * 1024
 MAX_STREAM = 20_000
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runner.py")
 SLOTS = max(1, int(os.environ.get("SANDBOX_CONCURRENCY", "4")))
-ISOLATOR_PREF = os.environ.get("SANDBOX_ISOLATOR", "").strip().lower() or None
-VOLUME_QUOTA_BYTES = int(os.environ.get("SANDBOX_VOLUME_QUOTA_BYTES", str(DEFAULT_VOLUME_QUOTA_BYTES)))
-_active_driver: SandboxDriver | None = None
+ISOLATOR_PREF = (os.environ.get("SANDBOX_ISOLATOR") or os.environ.get("SANDBOX_DRIVER") or "").strip().lower() or None
+VOLUME_QUOTA_BYTES = int(os.environ.get("SANDBOX_VOLUME_QUOTA_BYTES", str(200 * 1024 * 1024)))
+MAX_CAPTURE = 1024 * 1024
+TMPFS_BYTES = str(64 * 1024 * 1024)
 _slots = threading.BoundedSemaphore(SLOTS)
 _busy_lock = threading.Lock()
 _busy = 0
-
-
-def get_active_driver() -> SandboxDriver | None:
-    global _active_driver
-    if _active_driver is None:
-        _active_driver = select_driver()
-        if isinstance(_active_driver, FirecrackerDriver):
-            _active_driver.snapshot_pool.warm()
-    return _active_driver
 
 
 def strip_sensitive_env(env_map: dict | None = None) -> None:
@@ -133,7 +116,9 @@ def build_sandbox_command(
                 "--ro-bind", RUNNER, "/srv/runner.py",
                 "--proc", "/proc",
                 "--dev", "/dev",
-                "--tmpfs", "/tmp",
+                "--size", TMPFS_BYTES, "--tmpfs", "/dev/shm",
+                "--remount-ro", "/dev",
+                "--size", TMPFS_BYTES, "--tmpfs", "/tmp",
                 "--bind", work_host_dir, "/work",
                 "--chdir", "/work",
             ]
@@ -280,7 +265,77 @@ def kill_process_tree(process, cgroup_path: str | None = None) -> None:
         pass
 
 
-def run(payload: dict, driver: SandboxDriver | None = None) -> dict:
+def folder_bytes(path: str) -> int:
+    total = 0
+    pending = [path]
+    while pending:
+        try:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    try:
+                        info = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append(entry.path)
+                    else:
+                        total += getattr(info, "st_blocks", info.st_size // 512) * 512
+        except OSError:
+            continue
+    return total
+
+
+def watch(process, work: str, timeout: int) -> tuple[bytes, bytes, str | None]:
+    """Follow a run: keep at most MAX_CAPTURE of each stream and stop it when it
+    prints without end, fills the folder or runs out of time."""
+    kept = {"out": bytearray(), "err": bytearray()}
+    flooded = threading.Event()
+
+    def drain(stream, name: str) -> None:
+        try:
+            while chunk := stream.read1(65536):
+                room = MAX_CAPTURE - len(kept[name])
+                kept[name].extend(chunk[:room])
+                if len(chunk) > room:
+                    flooded.set()
+                    return
+        except (OSError, ValueError):
+            pass
+
+    readers = [
+        threading.Thread(target=drain, args=(process.stdout, "out"), daemon=True),
+        threading.Thread(target=drain, args=(process.stderr, "err"), daemon=True),
+    ]
+    for reader in readers:
+        reader.start()
+    deadline = time.monotonic() + timeout
+    stopped = None
+    while stopped is None:
+        try:
+            process.wait(timeout=0.2)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        if flooded.is_set():
+            stopped = "The code printed too much and was stopped."
+        elif folder_bytes(work) > VOLUME_QUOTA_BYTES:
+            stopped = "The code wrote too many files and was stopped."
+        elif time.monotonic() >= deadline:
+            stopped = f"The code ran longer than {timeout} seconds and was stopped."
+    kill_process_tree(process)
+    for reader in readers:
+        reader.join(timeout=2)
+    for stream in (process.stdout, process.stderr):
+        try:
+            stream.close()
+        except OSError:
+            pass
+    if stopped is None and flooded.is_set():
+        stopped = "The code printed too much and was stopped."
+    return bytes(kept["out"]), bytes(kept["err"]), stopped
+
+
+def run(payload: dict) -> dict:
     strip_sensitive_env(os.environ)
     code = str(payload.get("code") or "")
     if not code.strip():
@@ -288,7 +343,6 @@ def run(payload: dict, driver: SandboxDriver | None = None) -> dict:
     if len(code) > 200_000:
         return {"ok": False, "error": "The code is too long"}
     timeout = max(5, min(int(payload.get("timeout") or 60), 120))
-    tenant_id = str(payload.get("tenantId") or "anonymous")[:64]
     work = tempfile.mkdtemp(prefix="run-")
     try:
         os.chmod(work, 0o700)
@@ -312,65 +366,28 @@ def run(payload: dict, driver: SandboxDriver | None = None) -> dict:
 
         child_env = build_child_env("/work", timeout=timeout)
         started = time.monotonic()
-        active_driver = driver if driver is not None else get_active_driver()
-
-        if active_driver is not None:
-            req = ExecutionRequest(
-                code=code,
-                work_dir=work,
-                child_env=child_env,
-                timeout=timeout,
-                tenant_id=tenant_id,
-                input_files=names,
-                quota_bytes=VOLUME_QUOTA_BYTES,
-            )
-            exec_result = active_driver.execute(req)
-            timed_out = exec_result.timed_out
-            stdout = exec_result.stdout
-            stderr = exec_result.stderr
-            returncode = exec_result.returncode
-            driver_name = exec_result.driver
-            boot_ms = exec_result.boot_ms
-            vm_id = exec_result.vm_id
-        else:
-            cmd = build_sandbox_command(work, timeout, child_env)
-            timed_out = False
-            stdout = b""
-            stderr = b""
-            driver_name = os.path.basename(cmd[0]) if cmd else "bwrap"
-            boot_ms = 0.0
-            vm_id = ""
-            process = subprocess.Popen(
-                cmd,
-                cwd=work,
-                env=child_env,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                start_new_session=True,
-            )
-            try:
-                try:
-                    stdout, stderr = process.communicate(timeout=timeout)
-                except subprocess.TimeoutExpired:
-                    timed_out = True
-                    kill_process_tree(process)
-                    try:
-                        stdout, stderr = process.communicate(timeout=2)
-                    except Exception:  # noqa: BLE001
-                        stdout, stderr = b"", b""
-            finally:
-                if not timed_out:
-                    kill_process_tree(process)
-            returncode = process.returncode
+        cmd = build_sandbox_command(work, timeout, child_env)
+        process = subprocess.Popen(
+            cmd,
+            cwd=work,
+            env=child_env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+        try:
+            stdout, stderr, stopped = watch(process, work, timeout)
+        finally:
+            if process.poll() is None:
+                kill_process_tree(process)
+        returncode = process.returncode
 
         elapsed = round(time.monotonic() - started, 2)
         outputs = read_outputs(os.path.join(work, "output"))
 
-        error = None
-        if timed_out:
-            error = f"The code ran longer than {timeout} seconds and was stopped."
-        elif returncode != 0:
+        error = stopped
+        if stopped is None and returncode != 0:
             tail = clip(stderr).strip().splitlines()
             error = tail[-1] if tail else f"The code exited with status {returncode}."
             if returncode in (-9, 137) and not tail:
@@ -383,9 +400,7 @@ def run(payload: dict, driver: SandboxDriver | None = None) -> dict:
             "seconds": elapsed,
             "inputs": names,
             "files": outputs,
-            "driver": driver_name,
-            "bootMs": boot_ms,
-            "vmId": vm_id,
+            "driver": os.path.basename(cmd[0]),
         }
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -410,9 +425,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             with _busy_lock:
                 busy = _busy
-            driver = get_active_driver()
-            driver_health = driver.health() if driver else {"driver": ISOLATOR_PREF or "bwrap"}
-            return self.reply(200, {"ok": True, "busy": busy, "slots": SLOTS, "isolation": driver_health})
+            return self.reply(200, {"ok": True, "busy": busy, "slots": SLOTS, "isolation": {"driver": ISOLATOR_PREF or "bwrap"}})
         return self.reply(404, {"error": "Not found"})
 
     def do_POST(self):
@@ -431,16 +444,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "Invalid Content-Length"})
         if length <= 0 or length > MAX_BODY:
             return self.reply(413, {"error": "Request too large"})
-        try:
-            raw = self.rfile.read(length)
-            payload = json.loads(raw or b"{}")
-        except Exception:  # noqa: BLE001
-            return self.reply(400, {"error": "Invalid JSON body"})
         if not _slots.acquire(blocking=False):
+            self.close_connection = True
             return self.reply(503, {"error": "The sandbox is busy, try again in a moment"})
         with _busy_lock:
             _busy += 1
         try:
+            try:
+                payload = json.loads(self.rfile.read(length) or b"{}")
+            except Exception:  # noqa: BLE001
+                return self.reply(400, {"error": "Invalid JSON body"})
             return self.reply(200, run(payload))
         except Exception as error:  # noqa: BLE001 - report, never crash the server
             return self.reply(500, {"ok": False, "error": f"Sandbox error: {type(error).__name__}"})
@@ -451,6 +464,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if ISOLATOR_PREF not in (None, "bwrap", "nsjail"):
+        sys.exit(f"Unknown sandbox isolator: {ISOLATOR_PREF}. Use bwrap or nsjail.")
     if not TOKEN:
         sys.stderr.write("SANDBOX_TOKEN is not set; every request will be refused\n")
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)

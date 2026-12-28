@@ -2,13 +2,13 @@
 // In Kubernetes, the Chromium container has zero direct internet egress via
 // NetworkPolicy; all outbound HTTP/HTTPS traffic MUST pass through this service.
 import http from "node:http";
-import { createEgressProxy } from "./egress-proxy.mjs";
+import { createEgressProxy, proxyPassword } from "./egress-proxy.mjs";
 
-const PROXY_HOST = process.env.EGRESS_PROXY_HOST || "0.0.0.0";
+const PROXY_HOST = process.env.EGRESS_PROXY_HOST || "127.0.0.1";
 const PROXY_PORT = Number(process.env.EGRESS_PROXY_PORT || 3128);
 const HEALTH_PORT = Number(process.env.EGRESS_PROXY_HEALTH_PORT || 3129);
 
-const proxy = await createEgressProxy({ host: PROXY_HOST, port: PROXY_PORT });
+const proxy = await createEgressProxy({ host: PROXY_HOST, port: PROXY_PORT, password: proxyPassword() });
 
 const healthServer = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/health") {

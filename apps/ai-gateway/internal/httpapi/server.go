@@ -1,10 +1,15 @@
 package httpapi
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"runtime"
 	"strings"
@@ -30,6 +35,7 @@ type Server struct {
 	keys              *auth.KeyStore
 	connect           *connectrpc.Handler
 	realtime          *realtime.Manager
+	internalToken     string
 	heartbeatInterval time.Duration
 	mux               *http.ServeMux
 }
@@ -48,6 +54,7 @@ func NewServer(
 		keys:              keys,
 		connect:           connectrpc.NewHandler(engine, internalToken),
 		realtime:          realtime.NewManager(nil, 10),
+		internalToken:     internalToken,
 		heartbeatInterval: heartbeatInterval,
 		mux:               http.NewServeMux(),
 	}
@@ -74,14 +81,15 @@ func (s *Server) routes() {
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"status":         "ok",
-		"active_streams": s.engine.ActiveStreams(),
-		"providers":      s.engine.ProviderHealth(),
-	})
+	_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 }
 
-func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if s.internalToken == "" || subtle.ConstantTimeCompare([]byte(got), []byte(s.internalToken)) != 1 {
+		http.NotFound(w, r)
+		return
+	}
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
@@ -158,7 +166,7 @@ func (s *Server) handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Requ
 	}
 
 	req := providers.Request{
-		StreamID:          body.StreamID,
+		StreamID:          ownStreamID(principal, body.StreamID),
 		OrgID:             principal.OrgID,
 		UserID:            principal.UserID,
 		Model:             body.Model,
@@ -249,7 +257,7 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 	}
 
 	req := providers.Request{
-		StreamID:          body.StreamID,
+		StreamID:          ownStreamID(principal, body.StreamID),
 		OrgID:             principal.OrgID,
 		UserID:            principal.UserID,
 		Model:             body.Model,
@@ -308,11 +316,16 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handleResumeSSE(w http.ResponseWriter, r *http.Request) {
-	if _, err := s.keys.AuthenticateRequest(r, auth.ScopeStreamsRead); err != nil {
+	principal, err := s.keys.AuthenticateRequest(r, auth.ScopeStreamsRead)
+	if err != nil {
 		writeAuthError(w, err)
 		return
 	}
 	streamID := r.PathValue("stream_id")
+	if !strings.HasPrefix(streamID, streamPrefix(principal)) {
+		writeJSONError(w, http.StatusNotFound, "not_found", "stream not found")
+		return
+	}
 	lastEventID := r.Header.Get("Last-Event-ID")
 	if lastEventID == "" {
 		lastEventID = r.URL.Query().Get("last_event_id")
@@ -322,6 +335,25 @@ func (s *Server) handleResumeSSE(w http.ResponseWriter, r *http.Request) {
 		format = "openai"
 	}
 	s.serveSSE(w, r, streamID, lastEventID, format)
+}
+
+func streamPrefix(p auth.Principal) string {
+	sum := sha256.Sum256([]byte(p.OrgID + "\x00" + p.UserID))
+	return "own_" + hex.EncodeToString(sum[:8]) + "_"
+}
+
+func ownStreamID(p auth.Principal, given string) string {
+	id := strings.TrimSpace(given)
+	prefix := streamPrefix(p)
+	if id == "" {
+		var b [12]byte
+		_, _ = rand.Read(b[:])
+		id = hex.EncodeToString(b[:])
+	}
+	if strings.HasPrefix(id, prefix) {
+		return id
+	}
+	return prefix + id
 }
 
 func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, streamID, lastEventID, format string) {
@@ -458,7 +490,8 @@ func writeEngineError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusTooManyRequests, "rate_limit_error", rlErr.Error())
 		return
 	}
-	writeJSONError(w, http.StatusBadGateway, "upstream_error", strings.TrimSpace(err.Error()))
+	slog.Error("completion failed", "error", err)
+	writeJSONError(w, http.StatusBadGateway, "upstream_error", "the model provider did not answer")
 }
 
 func writeJSONError(w http.ResponseWriter, status int, errType, msg string) {
