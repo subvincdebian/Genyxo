@@ -187,13 +187,7 @@ for (let index = 0; index < 4; index += 1) {
   await orb.waitFor();
 }
 await home.waitForTimeout(200);
-assert.deepEqual(
-  await home.evaluate(() => {
-    const all = [...window.qaContexts];
-    return [all.length > 3, all.filter((gl) => !gl.isContextLost()).length];
-  }),
-  [true, 0],
-);
+assert.equal(await home.evaluate(() => [...window.qaContexts].length), 1);
 
 const plain = await open("dark", undefined, {
   prepare: () => {
