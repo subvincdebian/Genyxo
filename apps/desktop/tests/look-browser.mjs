@@ -120,10 +120,13 @@ assert.ok((await finder.getByRole("option").count()) > 15);
 await shot(page, "search-all-settings");
 await page.context().close();
 const still = async (page) => {
-  const canvas = page.locator(".gx-home-orb canvas");
-  const first = await canvas.screenshot({ animations: "allow" });
+  const picture = () =>
+    page
+      .locator(".gx-home-orb canvas")
+      .evaluate((canvas) => window.qaDraws ?? canvas.toDataURL());
+  const first = await picture();
   await page.waitForTimeout(400);
-  return first.equals(await canvas.screenshot({ animations: "allow" }));
+  return first === (await picture());
 };
 const home = await open("light", undefined, {
   prepare: () => {
@@ -133,6 +136,12 @@ const home = await open("light", undefined, {
         ...options,
         failIfMajorPerformanceCaveat: false,
       });
+    };
+    const { drawArrays } = WebGLRenderingContext.prototype;
+    window.qaDraws = 0;
+    WebGLRenderingContext.prototype.drawArrays = function (...drawn) {
+      window.qaDraws += 1;
+      return drawArrays.apply(this, drawn);
     };
   },
 });
