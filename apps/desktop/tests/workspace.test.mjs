@@ -258,12 +258,13 @@ test("each permission mode asks for exactly what it promises", () => {
     { tool: "write", path: "a", content: "" },
     { tool: "edit", path: "a", search: "a", replace: "b" },
     { tool: "read", path: "a", from: 1 },
+    { tool: "remember", note: "a" },
   ];
   const asks = (mode) => changing.map((action) => needsApproval(action, mode));
-  assert.deepEqual(asks("ask"), [true, true, true, false]);
-  assert.deepEqual(asks("edits"), [true, false, false, false]);
-  assert.deepEqual(asks("full"), [false, false, false, false]);
-  assert.deepEqual(asks(undefined), [true, true, true, false]);
+  assert.deepEqual(asks("ask"), [true, true, true, false, true]);
+  assert.deepEqual(asks("edits"), [true, false, false, false, true]);
+  assert.deepEqual(asks("full"), [false, false, false, false, false]);
+  assert.deepEqual(asks(undefined), [true, true, true, false, true]);
 });
 
 test("a proposed command reaches the system only after approval", async () => {

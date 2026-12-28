@@ -34,6 +34,8 @@ const MAX_TEXT: usize = 4_000;
 const GRACE: u64 = 900;
 const LISTEN: Duration = Duration::from_millis(1_000);
 const NUDGE: u64 = 60;
+const MAX_CARRIED: usize = 80;
+pub(crate) const NEAR_NAMES: usize = 3;
 pub(crate) type Reply<T> = Result<T, &'static str>;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -41,6 +43,7 @@ static HELD: AtomicBool = AtomicBool::new(false);
 static GUIDE: AtomicBool = AtomicBool::new(false);
 static WAS_DOWN: AtomicBool = AtomicBool::new(false);
 static ONLY: Mutex<Option<Vec<String>>> = Mutex::new(None);
+static VISITED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static QUIET_UNTIL: AtomicU64 = AtomicU64::new(0);
 static TRAVEL: AtomicU64 = AtomicU64::new(0);
 static LEFT: AtomicU32 = AtomicU32::new(0);
@@ -211,7 +214,7 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-const WEIGHTY: [&str; 78] = [
+const WEIGHTY: [&str; 171] = [
     "send",
     "submit",
     "post",
@@ -290,11 +293,156 @@ const WEIGHTY: [&str; 78] = [
     "acheter",
     "payer",
     "supprimer",
+    "deploy",
+    "merge",
+    "overwrite",
+    "replace",
+    "unsubscribe",
+    "register",
+    "refund",
+    "withdraw",
+    "wire",
+    "заказ",
+    "купи",
+    "оплата",
+    "удаление",
+    "перевести",
+    "перевод",
+    "отписаться",
+    "отменить",
+    "зарегистрироваться",
+    "согласиться",
+    "соглашаюсь",
+    "принимаю",
+    "опубликуй",
+    "заменить",
+    "бронировать",
+    "забронировать",
+    "надсилання",
+    "оформити",
+    "переказати",
+    "переказ",
+    "скасувати",
+    "відписатися",
+    "погоджуюсь",
+    "зареєструватися",
+    "замінити",
+    "забронювати",
+    "очистити",
+    "absenden",
+    "zahlen",
+    "überweisen",
+    "bestätigen",
+    "akzeptieren",
+    "zustimmen",
+    "veröffentlichen",
+    "entfernen",
+    "abonnieren",
+    "kündigen",
+    "buchen",
+    "registrieren",
+    "teilen",
+    "antworten",
+    "ersetzen",
+    "confirmar",
+    "aceptar",
+    "publicar",
+    "borrar",
+    "quitar",
+    "transferir",
+    "reservar",
+    "suscribirse",
+    "registrarse",
+    "instalar",
+    "compartir",
+    "responder",
+    "confirmer",
+    "accepter",
+    "publier",
+    "effacer",
+    "retirer",
+    "transférer",
+    "réserver",
+    "abonner",
+    "valider",
+    "installer",
+    "partager",
+    "répondre",
+    "commander",
+    "invia",
+    "acquista",
+    "compra",
+    "paga",
+    "elimina",
+    "conferma",
+    "accetta",
+    "pubblica",
+    "trasferisci",
+    "wyślij",
+    "kup",
+    "zapłać",
+    "usuń",
+    "potwierdź",
+    "zaakceptuj",
+    "opublikuj",
+    "zamów",
 ];
 fn weighty(name: &str) -> bool {
     words(name)
         .iter()
         .any(|word| WEIGHTY.contains(&word.as_str()))
+}
+
+const BINS: [&str; 9] = [
+    "trash",
+    "recycle bin",
+    "корзин",
+    "кошик",
+    "смітник",
+    "papierkorb",
+    "papelera",
+    "corbeille",
+    "cestino",
+];
+
+fn bin(name: &str) -> bool {
+    let low = name.to_lowercase();
+    BINS.iter().any(|word| low.contains(word))
+}
+
+fn clicking(names: &[String], said: &str) -> Option<Done> {
+    let real = || {
+        names
+            .iter()
+            .take(NEAR_NAMES)
+            .map(String::as_str)
+            .filter(|name| !name.trim().is_empty())
+    };
+    if let Some(name) = real().chain([said]).find(|name| weighty(name)) {
+        return Some(done("ask", name));
+    }
+    real()
+        .next()
+        .is_none()
+        .then(|| done("ask", format!("? {said}").trim()))
+}
+
+fn dragging(from: &Place, to: &Place, targets: &[String]) -> Option<Done> {
+    if let Some(name) = targets.iter().take(4).find(|name| bin(name)) {
+        return Some(done("ask", name.clone()));
+    }
+    (from.program != to.program).then(|| done("ask", format!("{} › {}", from.program, to.program)))
+}
+
+fn visiting(url: &tauri::Url, visited: &[String]) -> Option<Done> {
+    let known = url
+        .host_str()
+        .is_some_and(|host| visited.iter().any(|seen| seen == host));
+    let carried = url.query().map_or(0, str::len) + url.fragment().map_or(0, str::len);
+    let long = url
+        .path_segments()
+        .is_some_and(|mut parts| parts.any(|part| part.len() > MAX_CARRIED));
+    (!known || carried > MAX_CARRIED || long).then(|| done("ask", url.as_str()))
 }
 
 pub(crate) fn private(name: &str) -> bool {
@@ -746,15 +894,11 @@ fn act(action: &Action, approved: bool) -> Reply<Done> {
                 return Ok(no);
             }
             let names = hands::names_at(at);
-            if !name.is_empty() && !names.is_empty() && !names.contains(name) {
-                return Ok(done("changed", names.first().cloned().unwrap_or_default()));
+            let known = names.iter().find(|name| !name.is_empty());
+            if let Some(known) = known.filter(|_| !name.is_empty() && !names.contains(name)) {
+                return Ok(done("changed", known.clone()));
             }
-            let heavy = names
-                .iter()
-                .take(2)
-                .chain([name])
-                .find(|name| weighty(name));
-            if let Some(verdict) = held(heavy.map(|name| done("ask", name.clone()))) {
+            if let Some(verdict) = held(clicking(&names, name)) {
                 return Ok(verdict);
             }
             hands::click(at, *button, if *double { 2 } else { 1 })?;
@@ -765,6 +909,10 @@ fn act(action: &Action, approved: bool) -> Reply<Done> {
                 if let Err(no) = open_at(at) {
                     return Ok(no);
                 }
+            }
+            let ends = (hands::place_at(from), hands::place_at(to));
+            if let Some(verdict) = held(dragging(&ends.0, &ends.1, &hands::names_at(to))) {
+                return Ok(verdict);
             }
             hands::drag(from, to)?;
         }
@@ -823,6 +971,13 @@ fn act(action: &Action, approved: bool) -> Reply<Done> {
             let Some(url) = external_link(url) else {
                 return Ok(done("refused", "only https addresses"));
             };
+            let mut visited = VISITED.lock().map_err(|_| REFUSED)?;
+            if let Some(verdict) = held(visiting(&url, &visited)) {
+                return Ok(verdict);
+            }
+            if let Some(host) = url.host_str() {
+                visited.push(host.to_owned());
+            }
             open_system_browser(url.as_str())?;
         }
         Action::Window { title } => {
@@ -878,6 +1033,9 @@ pub(crate) fn prepare(app: AppHandle) -> Reply<()> {
 fn finish() {
     if RUNNING.swap(false, Ordering::AcqRel) {
         hands::unwatch();
+    }
+    if let Ok(mut visited) = VISITED.lock() {
+        visited.clear();
     }
     HELD.store(false, Ordering::Release);
     GUIDE.store(false, Ordering::Release);
@@ -1261,6 +1419,9 @@ mod tests {
             "Надіслати",
             "Install update",
             "Löschen",
+            "Confirmer",
+            "Aceptar",
+            "Wyślij",
         ] {
             assert!(weighty(name), "{name}");
         }
@@ -1272,6 +1433,47 @@ mod tests {
             "Sender",
         ] {
             assert!(!weighty(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn unknown_buttons_far_drags_and_new_sites_need_a_yes() {
+        let names = |list: &[&str]| list.iter().map(|&name| name.to_owned()).collect::<Vec<_>>();
+        assert_eq!(clicking(&names(&["Search"]), "Search"), None);
+        assert_eq!(
+            clicking(&names(&["Send"]), "Menu"),
+            Some(done("ask", "Send"))
+        );
+        assert_eq!(clicking(&[], "Menu"), Some(done("ask", "? Menu")));
+        assert_eq!(clicking(&names(&[" "]), ""), Some(done("ask", "?")));
+
+        let place = |program: &str| Place {
+            program: program.into(),
+            title: String::new(),
+            elevated: false,
+            own: false,
+        };
+        let (files, mail) = (place("explorer"), place("mail"));
+        assert_eq!(dragging(&files, &files, &names(&["Photos"])), None);
+        assert!(dragging(&files, &files, &names(&["Корзина"])).is_some());
+        assert!(dragging(&files, &mail, &[]).is_some());
+
+        let site = |raw: &str| tauri::Url::parse(raw).unwrap();
+        let visited = names(&["shop.example"]);
+        assert_eq!(
+            visiting(&site("https://shop.example/cart?page=2"), &visited),
+            None
+        );
+        for raw in [
+            "https://other.example/".to_owned(),
+            format!("https://shop.example/?q={}", "a".repeat(90)),
+            format!("https://shop.example/{}", "a".repeat(90)),
+            format!("https://shop.example/#{}", "a".repeat(90)),
+        ] {
+            assert_eq!(
+                visiting(&site(&raw), &visited),
+                Some(done("ask", site(&raw).as_str()))
+            );
         }
     }
 

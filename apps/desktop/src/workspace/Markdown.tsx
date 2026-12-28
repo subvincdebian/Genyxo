@@ -27,6 +27,8 @@ import {
   type Callout,
   type Inline,
 } from "./markdown-parser";
+import { pluginActionId } from "./plugin-action";
+import { PluginActionCard } from "./PluginActionCard";
 import { usePreferences } from "./preferences-context";
 import { signal } from "./signals";
 import { readCsv } from "./table-data";
@@ -349,6 +351,15 @@ function Card({ kind, source }: { kind: string; source: string }) {
     const card = readCard(value);
     return card ? <ArtifactLink card={card} /> : null;
   }
+  const asked = kind === "genyxo-action" ? pluginActionId(value) : null;
+  if (asked)
+    return (
+      <PluginActionCard
+        id={asked}
+        plugin={text(value.plugin)}
+        name={text(value.pluginName, "Genyxo")}
+      />
+    );
   const known: Readonly<Record<string, readonly [IconName, string]>> = {
     "genyxo-memory": [
       "check",

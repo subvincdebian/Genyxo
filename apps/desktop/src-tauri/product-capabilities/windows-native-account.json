@@ -24,6 +24,7 @@
     "allow-desktop-code-forget",
     "allow-desktop-code-reveal",
     "allow-desktop-code-trust",
+    "allow-desktop-code-permit",
     "allow-desktop-code-status",
     "allow-desktop-code-mode",
     "allow-desktop-code-branches",

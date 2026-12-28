@@ -3,8 +3,8 @@ use super::{
     pointer::{cover_near, cursor},
 };
 use crate::pet_hands::{
-    Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, may_open,
-    person_moved, person_pressed, within,
+    Button, Combo, Frame, Item, NEAR_NAMES, REFUSED, Reply, View, alive, closed_app, closest,
+    may_open, person_moved, person_pressed, within,
 };
 use crate::pet_record::{Field, MAX_VALUE, Mark};
 use objc2_app_kit::{
@@ -223,7 +223,7 @@ pub(crate) fn names_at(at: Point) -> Vec<String> {
     for _ in 0..12 {
         let Some(node) = next else { break };
         let name = name(&node);
-        if !name.is_empty() && !found.contains(&name) {
+        if found.len() < NEAR_NAMES || (!name.is_empty() && !found.contains(&name)) {
             found.push(name);
         }
         next = read(&node, "AXParent");

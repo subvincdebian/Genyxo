@@ -36,6 +36,7 @@ import {
   type PinKind,
   type Preferences,
 } from "./contracts";
+import { readPluginAction } from "./plugin-action";
 import {
   readNotice,
   readOverview,
@@ -363,12 +364,20 @@ export const api = {
       next: typeof value.next === "number" ? value.next : null,
     };
   },
+  proveOwner: async (code?: string) => {
+    const value = await call("account-proof", code ? { code } : {});
+    if (!isRow(value) || typeof value.confirmed !== "boolean")
+      throw new Failure("server");
+    return value.confirmed;
+  },
   deletion: (action: "status" | "request" | "cancel", email?: string) =>
     one(
       "account-deletion",
       { action, ...(email ? { email } : {}) },
       readDeletion,
     ),
+  pluginAction: (id: string, action: "status" | "confirm" | "cancel") =>
+    one("plugin-action", { id, action }, readPluginAction),
   desktop: async () => readDesktop(await command("desktop_prefs")),
   saveDesktop: async (prefs: DesktopPrefs, autostart: boolean) =>
     readDesktop(await command("desktop_prefs_save", { prefs, autostart })),

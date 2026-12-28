@@ -18,7 +18,7 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 92] = [
+const OPERATIONS: [&str; 95] = [
     "models-list",
     "keys-list",
     "keys-save",
@@ -110,6 +110,9 @@ const OPERATIONS: [&str; 92] = [
     "account-usage",
     "account-export",
     "account-deletion",
+    "account-proof",
+    "plugin-action",
+    "media-link",
     "session-rename",
 ];
 const PET_OPERATIONS: [&str; 6] = [
@@ -630,9 +633,23 @@ pub(crate) async fn desktop_workspace_image(
         return Err(Failure::code("forbidden"));
     }
     let path = media_path(&url).ok_or_else(|| Failure::code("invalid"))?;
+    let link = call(
+        &account,
+        "media-link",
+        &json!({ "id": &path[MEDIA.len()..] }),
+    )
+    .await?;
+    let link = link
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|link| {
+            link.strip_prefix(path)
+                .is_some_and(|rest| rest.starts_with('?'))
+        })
+        .ok_or_else(|| Failure::code("invalid"))?;
     let (client, _, _) = account.reader().map_err(|_| Failure::code("signed-out"))?;
     let response = client
-        .get(format!("{ORIGIN}{path}"))
+        .get(format!("{ORIGIN}{link}"))
         .timeout(CALL)
         .send()
         .await

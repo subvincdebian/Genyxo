@@ -544,6 +544,7 @@ fn main() {
             code_workspace::desktop_code_reveal,
             #[cfg(product)]
             code_workspace::desktop_code_trust,
+            code_workspace::desktop_code_permit,
             #[cfg(product)]
             code_workspace::desktop_code_status,
             #[cfg(product)]

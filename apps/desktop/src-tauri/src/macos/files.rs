@@ -19,6 +19,21 @@ pub(crate) fn unseen(symbol: char) -> bool {
     matches!(symbol, '\\' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
 }
 
+#[cfg(product)]
+pub(crate) fn stay(options: &mut std::fs::OpenOptions) {
+    use std::os::unix::fs::OpenOptionsExt;
+    options.custom_flags(libc::O_NOFOLLOW);
+}
+
+#[cfg(product)]
+pub(crate) fn place(file: &std::fs::File) -> Option<std::path::PathBuf> {
+    use std::os::fd::AsRawFd;
+    let mut name = [0u8; libc::PATH_MAX as usize];
+    let done = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETPATH, name.as_mut_ptr()) };
+    let size = name.iter().position(|byte| *byte == 0)?;
+    (done == 0).then(|| OsStr::from_bytes(&name[..size]).into())
+}
+
 #[cfg(test)]
 pub(crate) fn scratch() -> std::path::PathBuf {
     std::env::temp_dir().canonicalize().unwrap()

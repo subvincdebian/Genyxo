@@ -70,6 +70,7 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     "allow-desktop-code-mode",
     "allow-desktop-code-move",
     "allow-desktop-code-open",
+    "allow-desktop-code-permit",
     "allow-desktop-code-projects",
     "allow-desktop-code-pull",
     "allow-desktop-code-pull-create",
@@ -169,7 +170,7 @@ test("the crate, Tauri bundle and package report a single version", () => {
 test('the embedded terminal opens by hand in a trusted folder and stays out of reach of the Code agent', () => {
   const terminal = source('src-tauri/src/code_terminal.rs');
   const open = terminal.slice(terminal.indexOf('async fn desktop_code_terminal_open'), terminal.indexOf('fn desktop_code_terminal_write'));
-  for (const guard of ['allowed(&window)?', 'trusted_owner(&window)?', 'process_is_elevated()?', 'code.trusted_local(&project)?'])
+  for (const guard of ['allowed(&window)?', 'trusted_owner(&window)?', 'process_is_elevated()?', 'code.trusted_local(&project)?', 'permission(&window'])
     assert.ok(open.includes(guard), guard);
   assert.equal(terminal.match(/#\[tauri::command\]/g)?.length, 6);
   assert.equal(terminal.match(/allowed\(&window\)\?/g)?.length, 6);

@@ -53,6 +53,7 @@ fn main() {
             "desktop_code_forget",
             "desktop_code_reveal",
             "desktop_code_trust",
+            "desktop_code_permit",
             "desktop_code_status",
             "desktop_code_mode",
             "desktop_code_branches",

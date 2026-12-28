@@ -269,8 +269,17 @@ async function data(page) {
   await back(page, "Данные");
   await enter(page, "Сохранить мои данные", "Выбрать");
   await shot(page, "export");
-  const file = page.waitForEvent("download");
   await button(page, "Сохранить в файл").click();
+  const code = page.getByRole("textbox", {
+    name: "Введите код из 6 цифр из письма",
+  });
+  await shot(page, "owner-code");
+  await code.fill("654321");
+  await button(page, "Подтвердить").click();
+  await page.getByRole("alert").waitFor();
+  await code.fill("123456");
+  const file = page.waitForEvent("download");
+  await button(page, "Подтвердить").click();
   assert.match((await file).suggestedFilename(), /^genyxo-.+\.json$/);
   await back(page, "Данные");
   await enter(page, "Где хранятся данные", "Прочитать");

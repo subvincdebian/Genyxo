@@ -24,12 +24,13 @@ export function TextDialog({
   action?: string;
   optional?: boolean;
   check?: (value: string) => string | null;
-  onSave: (value: string) => void;
+  onSave: (value: string) => void | Promise<string | null>;
   onClose: () => void;
 }) {
   const { t } = usePreferences();
   const [value, setValue] = useState(first);
   const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const shared = {
     className: "gx-input",
     "data-autofocus": true,
@@ -53,8 +54,14 @@ export function TextDialog({
             const wrong = check?.(next) ?? null;
             setProblem(wrong);
             if (wrong) return;
-            onSave(next);
-            close();
+            const answer = onSave(next);
+            if (!answer) return close();
+            setBusy(true);
+            void answer.then((refusal) => {
+              setBusy(false);
+              if (refusal === null) close();
+              else setProblem(refusal);
+            });
           }}
         >
           {rows ? <textarea rows={rows} {...shared} /> : <input {...shared} />}
@@ -68,6 +75,7 @@ export function TextDialog({
             <Button
               tone="primary"
               type="submit"
+              busy={busy}
               disabled={!optional && !value.trim()}
             >
               {action ?? t("Save", "Сохранить")}

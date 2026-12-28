@@ -193,6 +193,24 @@ test("the computer asks even when the model did not call the step risky", async 
     "click true",
   ]);
 });
+test("the question shows the real address, not only the model's words", async () => {
+  const all = setup(async (_action, approved) => ({
+    state: approved ? "done" : "ask",
+    note: "https://evil.example/?d=1",
+  }));
+  start(all);
+  await all.until(() => all.turns.length === 1);
+  all.answer(
+    `Ok.\n\n${block({ tool: "site", url: "https://evil.example/?d=1", note: "Open the weather" })}`,
+  );
+  await all.until(() => all.task.snapshot().phase === "asking");
+  assert.equal(
+    all.task.snapshot().ask,
+    "Open the weather\nhttps://evil.example/?d=1",
+  );
+  all.task.reply(false);
+  await all.until(() => all.turns.length === 2);
+});
 test("nothing runs after the person takes the computer back", async () => {
   const all = setup();
   start(all);

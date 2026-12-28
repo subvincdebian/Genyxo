@@ -333,6 +333,12 @@ export function bridge(plugins) {
             : [],
       next: null,
     }),
+    "account-proof": ({ code }) => {
+      if (code && code.replace(/\s/g, "") !== "123456")
+        throw { code: "invalid" };
+      if (code) qa.owner = true;
+      return { confirmed: Boolean(qa.owner) };
+    },
     "account-deletion": ({ action, email }) => {
       if (action === "request") {
         if (email !== qa.email) throw { code: "invalid" };
@@ -343,6 +349,28 @@ export function bridge(plugins) {
         pending: qa.leaving,
         dueAt: qa.leaving ? "2027-01-08T10:00:00Z" : null,
         days: 14,
+      };
+    },
+    "plugin-action": ({ id, action }) => {
+      qa.asked ??= {};
+      if (action !== "status")
+        qa.asked[id] = action === "confirm" ? "done" : "cancelled";
+      const status = qa.asked[id] ?? "pending";
+      return {
+        id,
+        status,
+        preview: {
+          title: "Send email",
+          fields: [
+            { label: "To", value: "anna@example.com" },
+            { label: "Subject", value: "Launch plan" },
+          ],
+          body: "Hi Anna,\nThe plan is attached.",
+        },
+        result:
+          status === "done"
+            ? { summary: "Send email — done", url: "https://mail.google.com/" }
+            : null,
       };
     },
     "preferences-get": () => qa.preferences,
@@ -724,7 +752,13 @@ export function bridge(plugins) {
       qa.keys = {
         items: [
           ...qa.keys.items.filter((item) => item.provider !== provider),
-          { provider, hint: apiKey.slice(-4), addedAt: "2026-12-27", address, name: address && new URL(address).hostname },
+          {
+            provider,
+            hint: apiKey.slice(-4),
+            addedAt: "2026-12-27",
+            address,
+            name: address && new URL(address).hostname,
+          },
         ],
         models: [
           ...qa.keys.models.filter((item) => item.provider !== provider),
@@ -970,6 +1004,7 @@ export function bridge(plugins) {
       };
       return { url: qa.pull.url, created: true };
     },
+    desktop_code_permit: () => null,
     desktop_code_run: () => ({
       exitCode: 0,
       output: "ok",

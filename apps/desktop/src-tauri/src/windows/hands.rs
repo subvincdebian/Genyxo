@@ -1,7 +1,7 @@
 use super::{pointer::cover_near, screen};
 use crate::pet_hands::{
-    Button, Combo, Frame, Item, REFUSED, Reply, View, alive, closed_app, closest, may_open,
-    person_moved, person_pressed, within,
+    Button, Combo, Frame, Item, NEAR_NAMES, REFUSED, Reply, View, alive, closed_app, closest,
+    may_open, person_moved, person_pressed, within,
 };
 use crate::pet_record::{Field, MAX_VALUE, Mark};
 use std::{
@@ -236,11 +236,11 @@ pub(crate) fn names_at(at: Point) -> Vec<String> {
         while let Some(element) = next {
             if let Ok(name) = element.CurrentName() {
                 let name = clean(&name.to_string(), 100);
-                if !name.is_empty() && !found.contains(&name) {
+                if found.len() < NEAR_NAMES || (!name.is_empty() && !found.contains(&name)) {
                     found.push(name);
                 }
             }
-            if found.len() == 6 {
+            if found.len() == 8 {
                 break;
             }
             next = walker.GetParentElement(&element).ok();

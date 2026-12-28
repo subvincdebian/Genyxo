@@ -30,6 +30,7 @@ import { Loaded, Section, Setting, SubLink, useDates, useSize } from "./parts";
 import { usePlace } from "./place";
 import { Records, type Column, type Filter } from "./Records";
 import { TextDialog } from "./TextDialog";
+import { useOwnerCode } from "./use-owner-code";
 
 const DAY = 86_400_000;
 const MAX_EXPORT = 34_000_000;
@@ -628,6 +629,7 @@ function Export() {
   const [format, setFormat] = useState<ExportFormat>("json");
   const [count, setCount] = useState<number | null>(null);
   const work = useRef<AbortController | null>(null);
+  const owner = useOwnerCode();
   const names: Readonly<Record<ExportPart, string>> = {
     chats: t("Chats and messages", "Чаты и сообщения"),
     profile: t("Profile and settings", "Профиль и настройки"),
@@ -753,8 +755,9 @@ function Export() {
           <Button
             tone="primary"
             icon="download"
+            busy={owner.busy}
             disabled={!parts.size || wrong}
-            onClick={() => void run()}
+            onClick={() => owner.ask(() => void run())}
           >
             {t("Save to a file", "Сохранить в файл")}
           </Button>
@@ -771,6 +774,7 @@ function Export() {
           </>
         )}
       </div>
+      {owner.dialog}
     </>
   );
 }
@@ -820,6 +824,7 @@ function DeleteAccount() {
   const state = useRemote(loadDeletion);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const owner = useOwnerCode();
   const act = async (action: "request" | "cancel", email?: string) => {
     setBusy(true);
     try {
@@ -903,7 +908,7 @@ function DeleteAccount() {
               </Button>
               <Button
                 tone="danger"
-                busy={busy}
+                busy={busy || owner.busy}
                 disabled={!profile}
                 onClick={() => setAsking(true)}
               >
@@ -933,11 +938,12 @@ function DeleteAccount() {
                 }
                 onSave={(value) => {
                   setAsking(false);
-                  void act("request", value);
+                  owner.ask(() => void act("request", value));
                 }}
                 onClose={() => setAsking(false)}
               />
             )}
+            {owner.dialog}
           </>
         )
       }

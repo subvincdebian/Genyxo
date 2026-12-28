@@ -370,7 +370,13 @@ export class PetTask {
         ? { state: "ask", note: "" }
         : await this.hands.act(action, false);
       if (result.state === "ask") {
-        const yes = await this.confirm(run, note || result.note || prose);
+        const real = action.tool === "site" ? action.url : result.note;
+        const yes = await this.confirm(
+          run,
+          [...new Set([note || (real ? "" : prose), real])]
+            .filter(Boolean)
+            .join("\n"),
+        );
         if (this.run !== run) return results;
         if (yes) this.set({ press: true });
         result = yes

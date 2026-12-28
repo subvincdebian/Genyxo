@@ -1,5 +1,8 @@
 use crate::{
-    code_workspace::{CodeState, Reply, allowed, background, blocking, console_text, terminate},
+    code_workspace::{
+        CodeState, Reply, allowed, background, blocking, console_text, permission, terminate,
+        valid_command,
+    },
     menu_terminal::process_is_elevated,
     os::process::quiet,
 };
@@ -244,11 +247,14 @@ pub(crate) async fn desktop_code_task_start(
     project: String,
     command: String,
     title: String,
+    russian: bool,
 ) -> Reply<TaskView> {
     allowed(&window)?;
     if process_is_elevated()? {
         return Err("elevated");
     }
+    valid_command(&command)?;
+    permission(&window, &code, &project, Some(&command), russian).await?;
     let current = code.trusted(&project)?;
     let tasks = code.tasks.clone();
     blocking(move || tasks.start(&project, &title, &command, background(&current, &command)?)).await
