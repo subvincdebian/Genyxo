@@ -73,7 +73,7 @@ export function AnimatedNumber({
   const text = formatter.format(shown);
   const glyphs = Array.from(text);
   return (
-    <span className={styles.number} aria-label={formatter.format(value)}>
+    <span className={styles.number} role="img" aria-label={formatter.format(value)}>
       <span aria-hidden="true">
         {glyphs.map((digit, index) => (
           // Keyed from the right, so cents stay put while the dollars grow.

@@ -8,6 +8,7 @@ type SessionProfile = {
   avatar: string;
   credits: string;
   role?: string;
+  staff?: boolean;
 } | null;
 
 let cachedKey = "";
@@ -20,7 +21,8 @@ function read(): SessionProfile {
     const avatar = localStorage.getItem("userAvatar") || "";
     const credits = localStorage.getItem("userCredits") || "";
     const role = localStorage.getItem("userRole") || "";
-    const key = [name, email, avatar, credits, role].join("\u0000");
+    const staff = localStorage.getItem("userStaff") || "";
+    const key = [name, email, avatar, credits, role, staff].join("\u0000");
     // useSyncExternalStore needs a stable snapshot between unchanged reads.
     if (key !== cachedKey || !cachedProfile) {
       cachedKey = key;
@@ -30,6 +32,7 @@ function read(): SessionProfile {
         avatar,
         credits,
         role,
+        staff: staff === "true",
       };
     }
     return cachedProfile;
@@ -74,6 +77,7 @@ function refreshSessionProfile(force = false): Promise<void> {
         userAvatar: user.avatar || "",
         userCredits: String(Number(user.credits) || 0),
         userRole: user.role || "",
+        userStaff: user.staff === true ? "true" : "",
       };
       for (const [key, value] of Object.entries(values))
         if (value) localStorage.setItem(key, value);
@@ -98,8 +102,18 @@ export function useSessionProfile() {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refreshSessionProfile();
     };
+    const onBalance = (event: Event) => {
+      const balance = (event as CustomEvent<number>).detail;
+      if (typeof balance !== "number" || !Number.isFinite(balance)) return;
+      localStorage.setItem("userCredits", String(balance));
+      document.dispatchEvent(new Event("genyxo:credits"));
+    };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    document.addEventListener("genyxo:balance", onBalance);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("genyxo:balance", onBalance);
+    };
   }, []);
   return useSyncExternalStore(subscribe, read, () => null);
 }

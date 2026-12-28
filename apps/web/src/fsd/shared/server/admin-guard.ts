@@ -31,7 +31,7 @@ function resolveBackendOrigin(): URL | null {
 
 /**
  * Verifies on the server that the incoming session cookie belongs to an
- * authenticated administrator by querying the backend admin guard endpoint.
+ * active member of the team by asking the backend, which owns the roles.
  */
 export async function verifyAdminSession(
   cookieHeader: string | null,
@@ -42,10 +42,8 @@ export async function verifyAdminSession(
   if (!origin) return false;
 
   const target = new URL(origin.href);
-  target.pathname =
-    target.pathname.replace(/\/$/, "") +
-    "/are-you-sure-you-want-to-admin/users";
-  target.search = "?page=1&limit=1";
+  target.pathname = `${target.pathname.replace(/\/$/, "")}/staff-api/session`;
+  target.search = "";
 
   try {
     const response = await fetchImpl(target, {

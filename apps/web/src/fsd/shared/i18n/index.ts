@@ -1,6 +1,8 @@
 export {
   LanguageProvider,
+  LocaleScope,
   useLanguage,
+  useLanguageOffer,
   LANGUAGE_NAMES,
   LANGUAGE_FLAGS,
   LANGUAGES,

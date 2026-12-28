@@ -4,10 +4,6 @@ import { useLayoutEffect } from "react";
 export type RouteScopeName =
   | "home"
   | "profile"
-  | "notifications"
-  | "admin"
-  | "policies"
-  | "dashboard"
   | "sign-in"
   | "share"
   | "workspace";

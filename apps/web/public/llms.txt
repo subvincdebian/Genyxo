@@ -1,0 +1,22 @@
+# Genyxo
+
+> Genyxo is a workspace where people use AI models from different companies in one chat. Free models cost 0 credits per message. Other models have a fixed price per message, paid from one credit balance.
+
+## Pages
+
+- [Models](https://genyxo.com/models): chat and image models with their providers and prices
+- [Pricing](https://genyxo.com/pricing): free models, credit packs and the price of a message
+- [Desktop app](https://genyxo.com/download): Windows, and a beta version for Mac
+- [What's new](https://genyxo.com/changelog): changes in the site and the desktop app
+- [Questions](https://genyxo.com/policies/faq): accounts, credits, models and privacy
+- [Chat](https://genyxo.com/chat): the workspace itself, an account is needed to send messages
+
+## Policies
+
+- [Privacy Policy](https://genyxo.com/policies/privacy-policy)
+- [Terms of Service](https://genyxo.com/policies/terms-of-service)
+- [Refund Policy](https://genyxo.com/policies/refund-policy)
+
+## Languages
+
+Public pages are available in English (/), Ukrainian (/uk), German (/de), Spanish (/es) and French (/fr). The policies are in English.

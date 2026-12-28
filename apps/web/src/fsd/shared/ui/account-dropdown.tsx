@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon, WorkspaceMenu } from "./workspace";
 import { Avatar } from "./Avatar";
@@ -11,6 +11,7 @@ export type AccountDropdownProfile = {
   avatar?: string;
   credits: number | string;
   role?: string;
+  staff?: boolean;
 };
 type Props = {
   profile?: AccountDropdownProfile | null;
@@ -30,6 +31,7 @@ export function AccountDropdown({
   unreadCount,
 }: Props) {
   const { t, lang } = useLanguage();
+  const [opening, setOpening] = useState(false);
   const first = useRef<HTMLAnchorElement>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -63,6 +65,31 @@ export function AccountDropdown({
     event.preventDefault();
     onClose();
     onNavigate(url);
+  };
+  const openPortal = async () => {
+    setOpening(true);
+    const url = await fetch("/api/staff-api/portal-link", {
+      method: "POST",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const answer = (await response.json()) as { url?: string };
+        return response.ok ? answer.url : undefined;
+      })
+      .catch(() => undefined);
+    if (url) {
+      window.location.assign(url);
+      return;
+    }
+    setOpening(false);
+    document.dispatchEvent(
+      new CustomEvent("genyxo:toast", {
+        detail: {
+          message: t("staff.error_general", "Something went wrong. Try again."),
+          type: "error",
+        },
+      }),
+    );
   };
   const links = [
     ["/profile#profile", "user", t("account.profile", "Profile")],
@@ -125,16 +152,18 @@ export function AccountDropdown({
           )}
         </a>
       ))}
-      {profile?.role === "admin" && (
-        <a
+      {profile?.staff && (
+        <button
+          type="button"
           role="menuitem"
           className={styles.item}
-          href="/admin"
-          onClick={(event) => navigate(event, "/admin")}
+          disabled={opening}
+          aria-busy={opening}
+          onClick={() => void openPortal()}
         >
           <WorkspaceIcon name="settings" size={19} />
-          {t("account.admin_dashboard", "Admin dashboard")}
-        </a>
+          <span>{t("account.admin_dashboard", "Admin dashboard")}</span>
+        </button>
       )}
       <div className={styles.divider} />
       <button

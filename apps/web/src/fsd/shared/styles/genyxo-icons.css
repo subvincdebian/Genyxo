@@ -15,7 +15,7 @@
 
 /* Animations attach only while the owner is hovered, so leaving and
    re-entering replays the motion from the start. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :is(button, a, label, summary, [role="menuitem"], [role="tab"], [role="option"], .gi-hover):hover .gi .gi-pen,
   :is(button, a, [role="menuitem"]):focus-visible .gi .gi-pen { animation: gi-write 700ms cubic-bezier(.4, 0, .2, 1); }
   :is(button, a, label, [role="menuitem"], .gi-hover):hover .gi .gi-underline { animation: gi-draw-in 520ms 120ms ease-out both; stroke-dasharray: 1; }

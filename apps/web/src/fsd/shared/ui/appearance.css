@@ -135,38 +135,6 @@ html[data-gx-appearance]
   :is(.gx-btn-primary, .credits-cta, .upgrade-full-btn):hover {
   background: var(--gx-accent-hover);
 }
-html[data-gx-appearance]
-  .workspace-shell
-  #chatBox
-  .message.bot-message
-  .ai-code-block
-  :is(.tok-keyword, .tok-selector, .tok-tag) {
-  color: var(--gx-code-keyword);
-}
-html[data-gx-appearance]
-  .workspace-shell
-  #chatBox
-  .message.bot-message
-  .ai-code-block
-  .tok-string {
-  color: var(--gx-diff-added);
-}
-html[data-gx-appearance]
-  .workspace-shell
-  #chatBox
-  .message.bot-message
-  .ai-code-block
-  :is(.tok-number, .tok-builtin) {
-  color: var(--gx-skill);
-}
-html[data-gx-appearance]
-  .workspace-shell
-  #chatBox
-  .message.bot-message
-  .ai-code-block
-  .tok-comment {
-  color: var(--gx-muted);
-}
 
 /* Color and contrast apply site-wide; chat typography stays scoped above. */
 html[data-gx-appearance] body {

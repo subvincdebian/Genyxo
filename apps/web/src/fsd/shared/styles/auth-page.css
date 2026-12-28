@@ -35,14 +35,14 @@ html:has(.gx-auth-page), body:has(.gx-auth-page) { margin: 0; background: #0c100
 .gx-auth-password input { padding-right: 52px; }
 .gx-auth-password button { width: 40px; height: 40px; position: absolute; right: 4px; top: 3px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #bad6c0; }
 .gx-auth-password button:hover { color: white; background: #26372d; }
-.gx-auth-forgot { justify-self: end; border: 0; padding: 3px 0 0; background: transparent; color: #b7e8c6; font-size: 12px; font-weight: 600; }
+.gx-auth-forgot { justify-self: end; min-height: 44px; margin-bottom: -14px; border: 0; padding: 0 4px; background: transparent; color: #b7e8c6; font-size: 12px; font-weight: 600; }
 .gx-auth-forgot:hover, .gx-auth-switch button:hover, .gx-auth-check button:hover { text-decoration: underline; }
 .gx-auth-submit { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 11px; margin-top: 3px; border: 0; border-radius: 9px; color: #0c2518; background: #c6ecd0; font-size: 14px; font-weight: 700; transition: background .18s; }
 .gx-auth-submit:hover:not(:disabled) { background: #e0f7e5; }
 .gx-auth-submit:disabled { opacity: .78; cursor: wait; }
 .gx-auth-submit-arrow { font-size: 19px; line-height: 1; }
 .gx-auth-switch { margin-top: 15px; text-align: center; color: #a8b9ac; font-size: 13px; }
-.gx-auth-switch button, .gx-auth-check button { border: 0; padding: 2px 0; background: none; color: #b7e8c6; font-size: 13px; font-weight: 600; }
+.gx-auth-switch button, .gx-auth-check button { min-height: 44px; border: 0; padding: 0 4px; background: none; color: #b7e8c6; font-size: 13px; font-weight: 600; }
 .gx-auth-switch button { margin-left: 3px; }
 .gx-auth-legal { margin: 11px 0 0; text-align: center; color: #91a496; font-size: 11px; line-height: 1.4; }
 .gx-auth-legal a { color: #d3ebd7; text-underline-offset: 3px; }

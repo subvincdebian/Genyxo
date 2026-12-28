@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AvatarNavbar as Navbar } from "@/shared/ui/AvatarNavbar";
 import type { AccountDropdownProfile } from "@/shared/ui/account-dropdown";
-import { API_BASE_URL } from "@/shared/config";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { useSessionProfile } from "./use-session-profile";
 import { NavUsername } from "./nav-username";
 import { signOutSession } from "./sign-out";
+import { useUnreadCount } from "./use-unread-count";
 export function AvatarNavbar({
   ready = true,
   disabled = false,
@@ -24,40 +24,9 @@ export function AvatarNavbar({
   const cached = useSessionProfile();
   const profile = freshProfile || cached;
   const { t } = useLanguage();
+  const router = useRouter();
   const authenticated = Boolean(profile);
-  const [unreadCount, setUnreadCount] = useState<number>();
-  useEffect(() => {
-    if (!authenticated) return;
-    const request = new AbortController();
-    const load = () => {
-      const token = localStorage.getItem("authToken");
-      if (!token) return;
-      void fetch(`${API_BASE_URL}/notifications/unread-count`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: request.signal,
-      })
-        .then(async (response) => {
-          if (response.ok) {
-            const data = await response.json();
-            if (!request.signal.aborted && Number.isFinite(data.count))
-              setUnreadCount(data.count);
-          }
-        })
-        .catch(() => {});
-    };
-    const update = (event: Event) => {
-      const count = (event as CustomEvent<{ count: number }>).detail?.count;
-      if (Number.isFinite(count)) setUnreadCount(count);
-    };
-    load();
-    document.addEventListener("genyxo:unread-count", update);
-    document.addEventListener("genyxo:notifications-resync", load);
-    return () => {
-      request.abort();
-      document.removeEventListener("genyxo:unread-count", update);
-      document.removeEventListener("genyxo:notifications-resync", load);
-    };
-  }, [authenticated]);
+  const unreadCount = useUnreadCount(authenticated);
   return (
     <Navbar
       profile={profile}
@@ -73,6 +42,7 @@ export function AvatarNavbar({
           className="login-btn chat-auth-btn"
           id="loginBtn"
           aria-label={t("nav.login", "Register / Login")}
+          onClick={() => router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
         >
           <WorkspaceIcon name="user" size={18} />
           <NavUsername id="navUsername">

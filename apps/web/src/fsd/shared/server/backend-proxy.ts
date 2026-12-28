@@ -1,5 +1,6 @@
 import { SITE_URL } from "@/shared/config/site";
 import { nativeIngressProof } from "./native-ingress-proof";
+import { readAdminHost } from "./portal-route";
 import { visitorProof } from "./visitor-proof";
 
 const hopByHopHeaders = [
@@ -91,6 +92,8 @@ const allowedHosts = (() => {
   } catch {
     // ignore invalid SITE_URL
   }
+  const adminHost = readAdminHost();
+  if (adminHost) hosts.add(adminHost);
   if (process.env.VERCEL_URL) {
     hosts.add(process.env.VERCEL_URL.toLowerCase());
   }

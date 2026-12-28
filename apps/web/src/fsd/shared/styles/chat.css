@@ -1,7 +1,7 @@
 @reference './tailwind.css';
 
 :root {
-  --app-height: 100vh;
+  --app-height: 100dvh;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --vv-bottom: 0px;
 }
@@ -179,7 +179,7 @@ body {
 .chat-layout {
   @apply gx:flex;
   flex: 1;
-  height: calc(100vh - 60px);
+  height: calc(100dvh - 60px);
   @apply gx:relative;
   @apply gx:overflow-hidden;
 }
@@ -758,7 +758,7 @@ body {
 
 .image-inspect-img {
   max-width: 92vw;
-  max-height: calc(100vh - 128px);
+  max-height: calc(100dvh - 128px);
   @apply gx:object-contain;
   border-radius: 6px;
   box-shadow: 0 18px 70px rgba(0, 0, 0, 0.45);
@@ -1248,7 +1248,7 @@ body {
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   background-color: rgba(10, 10, 12, 0.96);
   backdrop-filter: blur(10px);
   z-index: var(--z-max); /* Поверх усіх вікон */
@@ -1534,19 +1534,6 @@ body {
   animation: none;
 }
 
-#chatBox .message.bot-message.streaming .message-content.is-streaming-render::after {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 1.08em;
-  margin-left: 4px;
-  vertical-align: -0.16em;
-  border-radius: 999px;
-  background: #19d3da;
-  box-shadow: 0 0 14px rgba(25, 211, 218, 0.45);
-  animation: streamingCaretPulse 1.05s ease-in-out infinite;
-}
-
 @keyframes streamingCaretPulse {
   0%,
   100% {
@@ -1733,7 +1720,7 @@ body {
 
 .file-inspect-panel {
   width: min(940px, calc(100vw - 24px));
-  height: calc(100vh - 28px);
+  height: calc(100dvh - 28px);
   margin: 14px;
   @apply gx:flex;
   @apply gx:flex-col;
@@ -2156,35 +2143,6 @@ body {
   transform: translateY(-1px);
 }
 
-#chatBox .message.bot-message .ai-code-block pre::-webkit-scrollbar,
-.file-code-preview .ai-code-block pre::-webkit-scrollbar {
-  height: 8px;
-  width: 0;
-}
-
-#chatBox .message.bot-message .ai-code-block pre::-webkit-scrollbar-track,
-.file-code-preview .ai-code-block pre::-webkit-scrollbar-track,
-#chatBox .message.bot-message .ai-code-block pre::-webkit-scrollbar-corner,
-.file-code-preview .ai-code-block pre::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-#chatBox .message.bot-message .ai-code-block pre::-webkit-scrollbar-thumb,
-.file-code-preview .ai-code-block pre::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-}
-
-.file-code-preview {
-  width: 100%;
-  padding: 26px clamp(14px, 4vw, 42px);
-}
-
-.file-code-preview .ai-code-block {
-  width: 100%;
-  margin: 0;
-}
-
 .bot-message-actions {
   display: flex;
   @apply gx:items-center;
@@ -2320,7 +2278,7 @@ body {
 
 .reasoning-panel {
   width: min(500px, calc(100vw - 24px));
-  height: calc(100vh - 28px);
+  height: calc(100dvh - 28px);
   margin: 14px;
   @apply gx:flex;
   @apply gx:flex-col;
