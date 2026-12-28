@@ -1,4 +1,6 @@
 const STATUS_URL = "./data/status.json";
+const STALE_AFTER_MS = 60 * 60 * 1000;
+const STATUS_WORDS = { operational: "Working", degraded: "Slow", outage: "Down", unknown: "No data yet" };
 
 const el = (id) => document.getElementById(id);
 
@@ -7,20 +9,35 @@ const text = (value) =>
 const word = (value) => String(value ?? "").replace(/[^\w-]/g, "");
 
 function formatPct(v) {
-  if (typeof v !== "number" || Number.isNaN(v)) return "—";
+  if (typeof v !== "number" || Number.isNaN(v)) return "No data";
   return `${v.toFixed(v === 100 ? 2 : 3)}%`;
 }
 
 function formatMs(v) {
-  if (typeof v !== "number" || Number.isNaN(v) || v <= 0) return "—";
+  if (typeof v !== "number" || Number.isNaN(v) || v <= 0) return "No data";
   return `${Math.round(v)} ms`;
 }
 
 function formatDate(iso) {
-  if (!iso) return "—";
+  if (!iso) return "No data";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+  return d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+}
+
+function checksIn(history) {
+  return (history || []).reduce((sum, bucket) => sum + (Number(bucket.total) || 0), 0);
+}
+
+function isStale(iso) {
+  const time = new Date(iso || "").getTime();
+  return Number.isNaN(time) || Date.now() - time > STALE_AFTER_MS;
+}
+
+function overallState(data) {
+  if (!data.sla || !data.sla.totalChecks90d) return "unknown";
+  if (isStale(data.generatedAt)) return "stale";
+  return STATUS_WORDS[data.overallStatus] ? data.overallStatus : "unknown";
 }
 
 function pad90Days(history) {
@@ -68,41 +85,45 @@ function positionTooltip(e, tip) {
 }
 
 function render(data) {
-  el("region-pill").textContent = `Region: ${data.region || "eu-central-1"}`;
-  el("updated-pill").textContent = `Updated: ${formatDate(data.generatedAt)}`;
+  const state = overallState(data);
+  const measured = state !== "unknown";
+  el("region-pill").textContent = `Checked from ${data.region || "one region"}`;
+  el("region-pill").hidden = !measured;
+  el("updated-pill").textContent = measured ? `Updated ${formatDate(data.generatedAt)}` : "Not checked yet";
 
-  const banner = el("overall-banner");
-  banner.className = `banner banner-${data.overallStatus || "operational"}`;
+  el("overall-banner").className = `banner banner-${state}`;
   const titles = {
-    operational: "All Systems Operational",
-    degraded: "Partial System Degradation",
-    outage: "Major Service Outage",
+    operational: "Everything is working",
+    degraded: "Some services are slow",
+    outage: "Some services are down",
+    stale: "The data is out of date",
+    unknown: "No data yet",
   };
   const descs = {
-    operational: "All synthetic probes and AI Gateway endpoints are healthy.",
-    degraded: "Elevated latency or partial probe failures detected.",
-    outage: "One or more core services are failing synthetic checks.",
+    operational: "All automatic checks passed.",
+    degraded: "Some checks took longer than usual.",
+    outage: "Some automatic checks failed. Details are below.",
+    stale: `The last check was on ${formatDate(data.generatedAt)}. The state may have changed since then.`,
+    unknown: "Automatic checks have not run yet, so the state of the services is not known.",
   };
-  el("overall-title").textContent = titles[data.overallStatus] || titles.operational;
-  el("overall-desc").textContent = descs[data.overallStatus] || descs.operational;
+  el("overall-title").textContent = titles[state];
+  el("overall-desc").textContent = descs[state];
 
   const sla = data.sla || {};
   const target = sla.targetPercent || 99.95;
-  el("kpi-24h").textContent = formatPct(sla.uptime24hPercent);
-  el("kpi-30d").textContent = formatPct(sla.uptime30dPercent);
-  el("kpi-90d").textContent = formatPct(sla.uptime90dPercent);
+  const share = (value) => (measured ? formatPct(value) : "No data");
+  el("kpi-24h").textContent = share(sla.uptime24hPercent);
+  el("kpi-30d").textContent = share(sla.uptime30dPercent);
+  el("kpi-90d").textContent = share(sla.uptime90dPercent);
   el("kpi-target").textContent = `${target}%`;
-  el("kpi-checks").textContent = `${(sla.totalChecks90d || 0).toLocaleString()} checks recorded`;
+  el("kpi-checks").textContent = `Checks: ${(sla.totalChecks90d || 0).toLocaleString("en")}`;
 
-  const compliant = (sla.uptime90dPercent ?? 100) >= target;
-  el("sla-compliance-badge").textContent = compliant
-    ? `SLA Compliant (≥ ${target}%)`
-    : `Below SLA Target (${target}%)`;
-
-  // Render components
   const list = el("components-list");
   list.innerHTML = "";
   (data.components || []).forEach((comp) => {
+    const checked = checksIn(comp.history) > 0;
+    const status = checked && STATUS_WORDS[comp.status] ? comp.status : "unknown";
+    const uptime = checked ? formatPct(comp.uptime90d) : "No data";
     const row = document.createElement("div");
     row.className = "component-row";
 
@@ -114,15 +135,16 @@ function render(data) {
         <span class="component-group">${text(comp.group)}</span>
       </div>
       <div class="component-stats">
-        <span>${formatMs(comp.lastLatencyMs)}</span>
-        <span>${formatPct(comp.uptime90d)}</span>
-        <span class="badge badge-${word(comp.status)}">${text(comp.status)}</span>
+        ${checked ? `<span>${formatMs(comp.lastLatencyMs)}</span>` : ""}
+        <span class="badge badge-${status}">${STATUS_WORDS[status]}</span>
       </div>
     `;
     row.appendChild(top);
 
     const bars = document.createElement("div");
     bars.className = "uptime-bars";
+    bars.setAttribute("role", "img");
+    bars.setAttribute("aria-label", `${comp.name}, last 90 days: ${uptime}`);
     pad90Days(comp.history).forEach((bucket) => {
       const bar = document.createElement("div");
       bar.className = barClass(bucket);
@@ -133,18 +155,17 @@ function render(data) {
 
     const axis = document.createElement("div");
     axis.className = "bar-axis";
-    axis.innerHTML = `<span>90 days ago</span><span>${formatPct(comp.uptime90d)} uptime</span><span>Today</span>`;
+    axis.innerHTML = `<span>90 days ago</span><span>${uptime}</span><span>Today</span>`;
     row.appendChild(axis);
 
     list.appendChild(row);
   });
 
-  // Render models
   const tbody = el("models-tbody");
   tbody.innerHTML = "";
   const models = data.models || [];
   if (models.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">No model benchmarks recorded yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">No measurements yet.</td></tr>`;
   } else {
     const maxP95 = Math.max(1500, ...models.map((m) => m.p95Ms || m.lastDurationMs || 0));
     models.forEach((m) => {
@@ -152,7 +173,7 @@ function render(data) {
       const pct = Math.min(100, Math.round(((m.p95Ms || m.lastDurationMs || 0) / maxP95) * 100));
       tr.innerHTML = `
         <td class="mono">${text(m.model)}</td>
-        <td><span class="badge badge-${word(m.status)}">${text(m.status)}</span></td>
+        <td><span class="badge badge-${word(m.status)}">${text(STATUS_WORDS[m.status] || m.status)}</span></td>
         <td class="mono">${formatMs(m.lastTtftMs)}</td>
         <td class="mono">${formatMs(m.p50Ms || m.lastDurationMs)}</td>
         <td class="mono">${formatMs(m.p95Ms || m.lastDurationMs)}</td>
@@ -166,12 +187,11 @@ function render(data) {
     });
   }
 
-  // Render incidents
   const incList = el("incidents-list");
   incList.innerHTML = "";
   const incidents = data.incidents || [];
   if (incidents.length === 0) {
-    incList.innerHTML = `<div class="empty-state">No incidents recorded in the last 90 days.</div>`;
+    incList.innerHTML = `<div class="empty-state">${measured ? "No incidents recorded." : "No checks yet, so no incidents could be recorded."}</div>`;
   } else {
     incidents.forEach((inc) => {
       const card = document.createElement("div");
@@ -197,9 +217,10 @@ async function loadStatus() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     render(data);
-  } catch (err) {
-    el("overall-title").textContent = "Unable to load status telemetry";
-    el("overall-desc").textContent = err.message;
+  } catch {
+    el("overall-banner").className = "banner banner-unknown";
+    el("overall-title").textContent = "Status could not be loaded";
+    el("overall-desc").textContent = "Reload the page in a minute. The services themselves may still be working.";
   }
 }
 

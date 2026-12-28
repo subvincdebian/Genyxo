@@ -39,7 +39,7 @@ jobs:
         run: |
           mkdir -p apps/status-page/data
           if curl -fsSL --max-time 10 "https://status.genyxo.com/data/status.json" -o /tmp/prev-status.json; then
-            if python3 -c "import json; json.load(open('/tmp/prev-status.json'))" 2>/dev/null; then
+            if python3 -c "import json, sys; sys.exit(0 if json.load(open('/tmp/prev-status.json'))['sla']['totalChecks90d'] > 0 else 1)" 2>/dev/null; then
               mv /tmp/prev-status.json apps/status-page/data/status.json
               echo "Restored existing 90-day history from status.genyxo.com"
             fi
@@ -55,7 +55,7 @@ jobs:
           SYNTHETIC_MODELS: ${{ vars.SYNTHETIC_MODELS || 'gpt-4o-mini,claude-3-5-sonnet,gemini-2.0-flash' }}
         run: |
           if [ -z "$GATEWAY_BASE_URL" ] || [ -z "$BACKEND_BASE_URL" ]; then
-            echo "SYNTHETIC_GATEWAY_BASE_URL / SYNTHETIC_BACKEND_BASE_URL not configured yet; publishing seed snapshot."
+            echo "SYNTHETIC_GATEWAY_BASE_URL / SYNTHETIC_BACKEND_BASE_URL not configured yet; the page will say that there is no data."
             exit 0
           fi
           go run ./cmd/synthetics -once -status-file ../status-page/data/status.json

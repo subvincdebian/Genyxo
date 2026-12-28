@@ -85,7 +85,7 @@ services:
         max-file: "5"
 
   # ==============================================================
-  # High-Concurrency AI Streaming Gateway (Go 1.24+ / ConnectRPC / Resumable SSE)
+  # High-Concurrency AI Streaming Gateway (Go 1.27+ / ConnectRPC / Resumable SSE)
   # ==============================================================
   ai-gateway:
     build:
@@ -374,7 +374,18 @@ services:
   nats:
     image: nats:2.10-alpine@sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927
     restart: unless-stopped
-    command: ["-js", "-sd", "/data", "-m", "8222", "--user", "genyxo", "--pass", "${NATS_PASSWORD:?Set NATS_PASSWORD in apps/backend/.env}"]
+    command:
+      [
+        "-js",
+        "-sd",
+        "/data",
+        "-m",
+        "8222",
+        "--user",
+        "genyxo",
+        "--pass",
+        "${NATS_PASSWORD:?Set NATS_PASSWORD in apps/backend/.env}",
+      ]
     volumes:
       - nats_data:/data
     networks:

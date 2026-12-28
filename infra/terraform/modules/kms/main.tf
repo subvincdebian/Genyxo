@@ -29,6 +29,9 @@ resource "aws_kms_alias" "platform" {
 }
 
 data "aws_iam_policy_document" "kms_policy" {
+  #checkov:skip=CKV_AWS_109:In a key policy the resource "*" means only the key that carries the policy
+  #checkov:skip=CKV_AWS_111:In a key policy the resource "*" means only the key that carries the policy
+  #checkov:skip=CKV_AWS_356:In a key policy the resource "*" means only the key that carries the policy
   statement {
     sid    = "EnableRootAccountPermissions"
     effect = "Allow"

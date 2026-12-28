@@ -56,7 +56,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/safari"
           failed=0
-          printf '%s\n' mac window look languages settings chat code plugins quick format activity pet files sheet slides drawing navigation stress |
+          printf '%s\n' mac window look languages settings chat models lists code plugins quick format activity pet files sheet slides drawing navigation stress |
             xargs -P 3 -I{} sh -c 'mkdir "$RUNNER_TEMP/safari/{}"; if timeout 240 node tests/{}-browser.mjs "$RUNNER_TEMP/safari/{}" > "$RUNNER_TEMP/safari/{}.log" 2>&1; then echo "ok {}"; else echo "FAILED {}"; tail -n 25 "$RUNNER_TEMP/safari/{}.log"; exit 1; fi' || failed=1
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

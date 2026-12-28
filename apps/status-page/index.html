@@ -3,10 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Genyxo Status — System Health & Enterprise SLA Dashboard</title>
+    <title>Genyxo status</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
     <meta
       name="description"
-      content="Real-time operational status, 90-day uptime history, and per-model AI Gateway latency benchmarks for Genyxo."
+      content="Is Genyxo working right now, and how it worked over the last 90 days."
     />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -14,67 +16,60 @@
     <header class="topbar">
       <div class="container topbar-inner">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">G</span>
-          <div>
-            <div class="brand-name">Genyxo Status</div>
-            <div class="brand-sub">status.genyxo.com · Enterprise SLA Telemetry</div>
-          </div>
+          <a class="brand-link" href="https://genyxo.com/"><img src="./logo.svg" width="28" height="28" alt="" /><span class="brand-name">Genyxo status</span></a>
         </div>
         <div class="topbar-meta">
-          <span id="region-pill" class="pill">Region: —</span>
-          <span id="updated-pill" class="pill">Updated: —</span>
-          <a class="pill pill-link" href="./data/status.json" target="_blank" rel="noopener">JSON API</a>
+          <span id="region-pill" class="pill" hidden></span>
+          <span id="updated-pill" class="pill">Loading</span>
+          <a class="pill pill-link" href="./data/status.json" target="_blank" rel="noopener">JSON</a>
         </div>
       </div>
     </header>
 
     <main class="container main">
-      <section id="overall-banner" class="banner banner-operational" aria-live="polite">
+      <section id="overall-banner" class="banner banner-unknown" aria-live="polite">
         <div class="banner-left">
           <span class="status-dot" id="overall-dot"></span>
           <div>
-            <h1 id="overall-title">Loading system status…</h1>
-            <p id="overall-desc">Fetching latest synthetic probe telemetry.</p>
+            <h1 id="overall-title">Loading…</h1>
+            <p id="overall-desc">Getting the latest checks.</p>
           </div>
-        </div>
-        <div class="banner-right">
-          <span class="sla-badge" id="sla-compliance-badge">SLA Target: 99.95%</span>
         </div>
       </section>
 
-      <section class="kpi-grid" aria-label="SLA Summary">
+      <section class="kpi-grid" aria-label="Uptime">
         <article class="kpi-card">
-          <div class="kpi-label">24-Hour Uptime</div>
-          <div class="kpi-value" id="kpi-24h">—</div>
-          <div class="kpi-sub">Rolling synthetic probes</div>
+          <div class="kpi-label">Uptime, latest day</div>
+          <div class="kpi-value" id="kpi-24h">No data</div>
+          <div class="kpi-sub">Automatic checks</div>
         </article>
         <article class="kpi-card">
-          <div class="kpi-label">30-Day Uptime</div>
-          <div class="kpi-value" id="kpi-30d">—</div>
-          <div class="kpi-sub">Monthly SLA window</div>
+          <div class="kpi-label">Uptime, 30 days</div>
+          <div class="kpi-value" id="kpi-30d">No data</div>
+          <div class="kpi-sub">Average of all services</div>
         </article>
         <article class="kpi-card">
-          <div class="kpi-label">90-Day Uptime</div>
-          <div class="kpi-value" id="kpi-90d">—</div>
-          <div class="kpi-sub" id="kpi-checks">— checks recorded</div>
+          <div class="kpi-label">Uptime, 90 days</div>
+          <div class="kpi-value" id="kpi-90d">No data</div>
+          <div class="kpi-sub" id="kpi-checks">Checks: 0</div>
         </article>
         <article class="kpi-card">
-          <div class="kpi-label">Enterprise SLA Target</div>
+          <div class="kpi-label">Target</div>
           <div class="kpi-value" id="kpi-target">99.95%</div>
-          <div class="kpi-sub">Max 21.9 min downtime / mo</div>
+          <div class="kpi-sub">What we aim for</div>
         </article>
       </section>
 
       <section class="panel" aria-labelledby="components-heading">
         <div class="panel-header">
           <div>
-            <h2 id="components-heading">System Components — 90-Day Uptime</h2>
-            <p class="panel-sub">Hover any day bar to inspect daily availability and latency.</p>
+            <h2 id="components-heading">Services, last 90 days</h2>
+            <p class="panel-sub">Point at a day to see its checks.</p>
           </div>
           <div class="legend">
-            <span><i class="swatch op"></i>Operational (≥99.9%)</span>
-            <span><i class="swatch deg"></i>Degraded (99–99.9%)</span>
-            <span><i class="swatch out"></i>Outage (&lt;99%)</span>
+            <span><i class="swatch op"></i>99.9% and above</span>
+            <span><i class="swatch deg"></i>99% to 99.9%</span>
+            <span><i class="swatch out"></i>Below 99%</span>
             <span><i class="swatch none"></i>No data</span>
           </div>
         </div>
@@ -84,25 +79,25 @@
       <section class="panel" aria-labelledby="models-heading">
         <div class="panel-header">
           <div>
-            <h2 id="models-heading">AI Model Latency &amp; TTFT Benchmarks</h2>
-            <p class="panel-sub">Measured end-to-end via Genyxo AI Gateway SSE streaming probes.</p>
+            <h2 id="models-heading">Model speed</h2>
+            <p class="panel-sub">Time to the first word and to the full answer in test requests.</p>
           </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="models-heading">
           <table class="models-table">
             <thead>
               <tr>
                 <th>Model</th>
                 <th>Status</th>
-                <th>TTFT</th>
-                <th>p50 Latency</th>
-                <th>p95 Latency</th>
-                <th>Latency Distribution</th>
+                <th>First word</th>
+                <th>Usual answer</th>
+                <th>Slow answer</th>
+                <th>Compared</th>
               </tr>
             </thead>
             <tbody id="models-tbody">
               <tr>
-                <td colspan="6" class="empty-cell">Loading model benchmarks…</td>
+                <td colspan="6" class="empty-cell">Loading…</td>
               </tr>
             </tbody>
           </table>
@@ -112,8 +107,8 @@
       <section class="panel" aria-labelledby="incidents-heading">
         <div class="panel-header">
           <div>
-            <h2 id="incidents-heading">Recent Incidents</h2>
-            <p class="panel-sub">Automated incident detection and resolution from synthetic probes.</p>
+            <h2 id="incidents-heading">Incidents</h2>
+            <p class="panel-sub">Failures found by the automatic checks.</p>
           </div>
         </div>
         <div id="incidents-list" class="incidents-list"></div>
@@ -124,8 +119,8 @@
 
     <footer class="footer">
       <div class="container footer-inner">
-        <span>Powered by <code>apps/synthetics</code> · Hosted statically on GitHub Pages</span>
-        <span>Auto-refreshes every 60s</span>
+        <span>Checks run every 15 minutes. This page is hosted separately from Genyxo.</span>
+        <span>Refreshes every minute</span>
       </div>
     </footer>
 

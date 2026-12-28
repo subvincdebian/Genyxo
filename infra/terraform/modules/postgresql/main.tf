@@ -102,12 +102,14 @@ resource "aws_db_instance" "read_replica" {
   instance_class                      = var.replica_instance_class
   storage_encrypted                   = true
   kms_key_id                          = var.kms_key_arn
+  multi_az                            = true
   publicly_accessible                 = false
   vpc_security_group_ids              = [aws_security_group.this.id]
   parameter_group_name                = aws_db_parameter_group.this.name
   iam_database_authentication_enabled = true
   auto_minor_version_upgrade          = true
   copy_tags_to_snapshot               = true
+  deletion_protection                 = true
   skip_final_snapshot                 = true
   enabled_cloudwatch_logs_exports     = ["postgresql", "upgrade"]
   performance_insights_enabled        = true
