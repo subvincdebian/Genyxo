@@ -34,22 +34,21 @@ export function ChatView({
   onMissing?: () => void;
 }) {
   const chat = useChat(chatKey);
-  const { chats, openConversation, newChat } = useWorkspace();
+  const { chats, navigate } = useWorkspace();
   const fresh = useRef<CodeProject | null>(null);
   const { folders, put, pick, forget, join } = useFolders();
   const session = useSyncExternalStore(codeStore.subscribe, () =>
     codeStore.get(chatKey),
   );
   useEffect(() => {
-    if (chats.get(chatKey)) return;
+    const live = chats.revive(chatKey);
+    if (live === chatKey) return;
     if (onMissing) {
       onMissing();
       return;
     }
-    const id = /^c(\d+)$/.exec(chatKey);
-    if (id) openConversation({ id: Number(id[1]), title: "", projectId: null });
-    else newChat();
-  }, [chat, chatKey, chats, newChat, onMissing, openConversation]);
+    navigate({ page: "chat", key: live ?? chats.create() }, { replace: true });
+  }, [chat, chatKey, chats, navigate, onMissing]);
 
   const id = chat?.conversationId ?? null;
   const known = session

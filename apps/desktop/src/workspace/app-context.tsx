@@ -35,6 +35,7 @@ import { useFeedback } from "./ui";
 import { meeting } from "./meeting-recorder";
 import { forgetKept } from "./use-kept";
 import { keepLayout } from "./local-marks";
+import { change, firstVisit, visit, type Going } from "./visits";
 
 export type SkillScope = SkillView | "personal";
 export type PluginsLocation = Readonly<{
@@ -86,7 +87,7 @@ type Workspace = Readonly<{
   chats: ChatStore;
   view: View;
   code: boolean;
-  navigate: (view: View) => void;
+  navigate: (view: View, going?: Going) => void;
   back: (() => void) | null;
   forward: (() => void) | null;
   newChat: (projectId?: number | null) => void;
@@ -145,12 +146,6 @@ type Workspace = Readonly<{
 }>;
 const WorkspaceContext = createContext<Workspace | null>(null);
 
-const inCode = (views: readonly View[], index: number) =>
-  views
-    .slice(0, index + 1)
-    .filter(({ page }) => page === "chat" || page === "code")
-    .at(-1)?.page === "code";
-
 const byActivity = (left: Conversation, right: Conversation) =>
   Number(right.pinned) - Number(left.pinned) ||
   right.lastActivityAt.localeCompare(left.lastActivityAt);
@@ -164,17 +159,13 @@ export function WorkspaceProvider({
 }) {
   const { t } = usePreferences();
   const { notify, report, confirm } = useFeedback();
-  const [history, setHistory] = useState<{
-    views: readonly View[];
-    index: number;
-  }>(() => ({
-    views: [
+  const [history, setHistory] = useState(() =>
+    firstVisit(
       isTauri() && getCurrentWindow().label === "code-window"
         ? { page: "code" }
         : { page: "chat", key: chats.create() },
-    ],
-    index: 0,
-  }));
+    ),
+  );
   const [conversations, setConversations] = useState<
     readonly Conversation[] | null
   >(null);
@@ -203,15 +194,8 @@ export function WorkspaceProvider({
   const shareChange = useRef<() => void>(() => {});
   const usual = useRef<string | null>(null);
 
-  const navigate = useCallback((view: View) => {
-    setHistory((current) => {
-      const now = current.views[current.index];
-      if (JSON.stringify(now) === JSON.stringify(view)) return current;
-      const views = [...current.views.slice(0, current.index + 1), view].slice(
-        -50,
-      );
-      return { views, index: views.length - 1 };
-    });
+  const navigate = useCallback((view: View, going?: Going) => {
+    setHistory((current) => visit(current, view, going));
   }, []);
 
   const refreshConversations = useCallback(async (nameId?: number | null) => {
@@ -311,17 +295,16 @@ export function WorkspaceProvider({
                 (current) =>
                   current?.filter((item) => item.id !== project.id) ?? null,
               );
-              setHistory((current) => {
-                const gone = (view: View) =>
-                  view.page === "project" && view.id === project.id;
-                if (!current.views.some(gone)) return current;
-                return {
-                  ...current,
-                  views: current.views.map((view) =>
-                    gone(view) ? { page: "projects" } : view,
-                  ),
-                };
-              });
+              setHistory((current) =>
+                change(
+                  current,
+                  (view) =>
+                    view.page === "project" && view.id === project.id
+                      ? { page: "projects" }
+                      : view,
+                  () => ({ page: "projects" }),
+                ),
+              );
               void refreshConversations();
             },
             (error: unknown) => report(error, remove),
@@ -623,18 +606,21 @@ export function WorkspaceProvider({
             const opened = chats.find(conversation.id);
             if (!opened) return;
             chats.remove(conversation.id);
-            setHistory((current) => {
-              const now = current.views[current.index];
-              const views = current.views.filter(
-                (view) => view.page !== "chat" || view.key !== opened,
-              );
-              if (now.page === "chat" && now.key === opened)
-                return {
-                  views: [...views, { page: "chat", key: chats.create() }],
-                  index: views.length,
-                };
-              return { views, index: views.indexOf(now) };
-            });
+            const fresh = chats.create();
+            setHistory((current) =>
+              change(
+                current,
+                (view) =>
+                  (view.page === "chat" && view.key === opened) ||
+                  (view.page === "code" && view.task === opened)
+                    ? null
+                    : view,
+                () =>
+                  current.list[current.index].code
+                    ? { page: "code" }
+                    : { page: "chat", key: fresh },
+              ),
+            );
           },
           (error: unknown) => report(error, remove),
         );
@@ -667,15 +653,14 @@ export function WorkspaceProvider({
   const value = useMemo<Workspace>(
     () => ({
       chats,
-      view: history.views[history.index],
-      code: inCode(history.views, history.index),
+      ...history.list[history.index],
       navigate,
       back:
         history.index > 0
           ? () => setHistory((now) => ({ ...now, index: now.index - 1 }))
           : null,
       forward:
-        history.index < history.views.length - 1
+        history.index < history.list.length - 1
           ? () => setHistory((now) => ({ ...now, index: now.index + 1 }))
           : null,
       newChat,

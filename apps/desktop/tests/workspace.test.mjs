@@ -1241,3 +1241,19 @@ test("credits are named in the form the number needs", () => {
   assert.equal(creditWord(1, "en"), "credit");
   assert.equal(creditWord(0, "en"), "credits");
 });
+
+test("a chat pushed out of memory comes back under its own key", () => {
+  const { store } = chatStore({
+    messages: async () => ({ items: [], hasMore: false, state: {} }),
+  });
+  const chat = (id) => ({ id, title: `Chat ${id}`, projectId: null });
+  const keys = Array.from({ length: 34 }, (_, index) =>
+    store.open(chat(index + 1)),
+  );
+  assert.equal(store.get(keys[0]), undefined);
+  assert.equal(store.revive(keys[0]), keys[0]);
+  assert.equal(store.get(keys[0]).conversationId, 1);
+  assert.equal(store.revive("unknown"), null);
+  store.remove(2);
+  assert.equal(store.revive(keys[1]), null);
+});

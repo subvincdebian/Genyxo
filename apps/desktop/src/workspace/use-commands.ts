@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { policyUrls, supportUrl } from "../native-workspace/product-help";
 import { choices } from "../p02/preferences";
 import { api } from "./api";
-import { artifacts, useWorkspace, type View } from "./app-context";
+import { artifacts, useWorkspace } from "./app-context";
 import { readCard } from "./artifact-types";
 import type { Command } from "../native-workspace/menu-items";
 import type { AppCommands } from "./AppMenu";
@@ -158,10 +158,10 @@ export function useCommands({
   const [search, setSearch] = useState<"all" | "chats" | null>(null);
   const [find, setFind] = useState<FindRequest | null>(null);
   const [caret, setCaret] = useCaret();
-  const lastView = useRef<View | null>(null);
+  const lastChat = useRef<string | null>(null);
   useEffect(() => {
-    if (!code) lastView.current = view;
-  }, [code, view]);
+    if (view.page === "chat") lastChat.current = view.key;
+  }, [view]);
 
   const viewKey =
     view.page === "chat"
@@ -180,14 +180,13 @@ export function useCommands({
 
   const goCode = useCallback(
     (toCode: boolean) => {
-      if (toCode ? view.page === "code" : !code) return;
-      const last = lastView.current;
+      if (view.page === (toCode ? "code" : "chat")) return;
+      const last = lastChat.current && chats.revive(lastChat.current);
       if (toCode) navigate({ page: "code" });
-      else if (last && (last.page !== "chat" || chats.get(last.key)))
-        navigate(last);
+      else if (last) navigate({ page: "chat", key: last });
       else newChat();
     },
-    [chats, code, navigate, newChat, view.page],
+    [chats, navigate, newChat, view.page],
   );
   const newTask = useCallback(
     () => navigate({ page: "code", task: chats.create(null, "code-") }),
@@ -290,7 +289,7 @@ export function useCommands({
       const value = takeHandoff(windowLabel);
       if (!value) return;
       if (value.settings) return openSettings(value.settings);
-      if (value.view) navigate(value.view);
+      if (value.view) navigate(value.view, { code: value.code });
       else if (value.code)
         navigate({
           page: "code",
