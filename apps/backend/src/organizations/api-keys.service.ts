@@ -38,6 +38,11 @@ export function hashApiKey(rawKey: string): string {
   return createHash("sha256").update(rawKey, "utf8").digest("hex");
 }
 
+export function publicApiKey(key: ApiKey): Omit<ApiKey, "keyHash"> {
+  const { keyHash: _hidden, ...shown } = key;
+  return shown;
+}
+
 @Injectable()
 export class ApiKeysService {
   // In-memory revocation set fallback when Redis is unavailable (e.g. unit tests)
@@ -129,8 +134,9 @@ export class ApiKeysService {
       throw new UnauthorizedException("API key not found");
     }
 
-    key.revokedAt = new Date();
-    const saved = await this.apiKeyRepo.save(key);
+    const revokedAt = new Date();
+    await this.apiKeyRepo.update({ id: keyId, orgId }, { revokedAt });
+    const saved = { ...key, revokedAt };
 
     // Real-time revocation: mark hash immediately in Redis & local memory
     this.localRevokedHashes.add(key.keyHash);
@@ -220,8 +226,7 @@ export class ApiKeysService {
       await this.enforceRateLimit(apiKey.id, apiKey.rateLimitRpm);
     }
 
-    apiKey.lastUsedAt = new Date();
-    await this.apiKeyRepo.save(apiKey);
+    await this.apiKeyRepo.update(apiKey.id, { lastUsedAt: new Date() });
 
     return {
       apiKey,

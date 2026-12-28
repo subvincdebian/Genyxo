@@ -1,3 +1,4 @@
+import { isUUID } from "class-validator";
 import {
   BadRequestException,
   HttpException,
@@ -5,11 +6,13 @@ import {
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
+  Optional,
 } from "@nestjs/common";
 import { plainToInstance, type ClassConstructor } from "class-transformer";
 import { validate } from "class-validator";
 import type { FastifyReply } from "fastify";
 import { IntegrationsService } from "../../integrations/integrations.service";
+import { IntegrationToolsService } from "../../integrations/integration-tools.service";
 import { artifactIdOf } from "../artifacts/artifact-kinds";
 import { ArtifactsService } from "../artifacts/artifacts.service";
 import { ChatController } from "../chat.controller";
@@ -26,6 +29,9 @@ import {
 } from "../handoff/handoff.dto";
 import { HandoffService } from "../handoff/handoff.service";
 import { TextHelpDto } from "../canvas/text-help.dto";
+import { UserLimits } from "../../common/limits/user-limits.service";
+import { AI_HELP_LIMIT, AI_LIMIT, MEETING_LIMIT } from "../ai-limits";
+import { mediaLink } from "../media/media-link";
 import { TextHelpService } from "../canvas/text-help.service";
 import { MeetingPartDto, MeetingSummaryDto } from "../meetings/meetings.dto";
 import { MeetingsService } from "../meetings/meetings.service";
@@ -47,6 +53,7 @@ import {
 } from "../skills/skills.controller";
 import {
   ExportDto,
+  OwnerProofDto,
   UsageReportDto,
 } from "../../account-data/account-data.controller";
 import { AccountDataService } from "../../account-data/account-data.service";
@@ -67,6 +74,14 @@ type Input = Record<string, unknown>;
 type Caller = { user: { id: number }; headers: Record<string, never> };
 type Handler = (caller: Caller, input: Input) => Promise<unknown>;
 
+const AI_OPERATIONS: ReadonlySet<string> = new Set([
+  "text-help",
+  "meeting-part",
+  "meeting-summary",
+  "voice-transcribe",
+  "voice-speak",
+  "conversations-compact",
+]);
 const MEDIA_PATH = "/api/chat/media/";
 export const NATIVE_HISTORY_PAGE = 50;
 const MAX_NATIVE_FILE = 5_500_000;
@@ -247,6 +262,8 @@ export class NativeWorkspaceOperations {
     private readonly meetings: MeetingsService,
     private readonly handoff: HandoffService,
     private readonly ownKeys: OwnKeysService,
+    private readonly plugins: IntegrationToolsService,
+    @Optional() private readonly limits?: UserLimits,
   ) {
     this.handlers = {
       "models-list": async () => this.models(),
@@ -736,7 +753,8 @@ export class NativeWorkspaceOperations {
       "meeting-summary": async (caller, input) => {
         const body = await validated(MeetingSummaryDto, input);
         this.spend("meeting-summary", caller.user.id, 6);
-        return this.meetings.summary(body);
+        await this.limits?.spend(caller.user.id, MEETING_LIMIT);
+        return this.meetings.summary(caller.user.id, body);
       },
       "voice-transcribe": async (caller, input) => {
         const body = await validated(TranscribeVoiceDto, input);
@@ -948,7 +966,34 @@ export class NativeWorkspaceOperations {
           pick(input, ["part", "after", "from", "to"]),
         );
         this.spend("export", caller.user.id, 600);
+        await this.deletion.owner.require(caller.user.id, "app");
+        if (!query.after) await this.deletion.tellAboutExport(caller.user.id);
         return this.data.export(caller.user.id, query);
+      },
+      "plugin-action": async (caller, input) => {
+        const { id, action } = pick(input, ["id", "action"]);
+        if (typeof id !== "string" || !isUUID(id))
+          throw new BadRequestException("invalid_request");
+        const userId = caller.user.id;
+        if (action === "status") return this.plugins.get(userId, id);
+        if (action === "cancel") return this.plugins.cancel(userId, id);
+        if (action !== "confirm")
+          throw new BadRequestException("invalid_request");
+        this.spend("plugin-action", userId, 30);
+        return this.plugins.confirm(userId, id);
+      },
+      "media-link": async (caller, input) => {
+        const { id } = pick(input, ["id"]);
+        if (typeof id !== "string" || !isUUID(id))
+          throw new BadRequestException("invalid_request");
+        return { path: mediaLink(id, caller.user.id) };
+      },
+      "account-proof": async (caller, input) => {
+        const { code } = await validated(OwnerProofDto, pick(input, ["code"]));
+        this.spend("proof", caller.user.id, 20);
+        return code
+          ? this.deletion.owner.confirm(caller.user.id, "app", code)
+          : this.deletion.owner.ask(caller.user.id, "app");
       },
       "account-deletion": async (caller, input) => {
         const { action, email } = pick(input, ["action", "email"]);
@@ -958,6 +1003,7 @@ export class NativeWorkspaceOperations {
         if (action !== "request")
           throw new BadRequestException("invalid_request");
         this.spend("deletion", userId, 5);
+        await this.deletion.owner.require(userId, "app");
         return this.deletion.request(userId, email);
       },
       "account-referrals": async (caller, input) => {
@@ -1013,6 +1059,15 @@ export class NativeWorkspaceOperations {
   ): Promise<unknown> {
     const handler = this.handlers[operation];
     if (!handler) throw new NotFoundException("native_workspace_not_found");
+    await this.limits?.spend(accountId, { name: "native", minute: 300 });
+    if (AI_OPERATIONS.has(operation))
+      await this.limits?.spend(accountId, AI_HELP_LIMIT);
+    else if (/(?:save|create|image|import|start)$/.test(operation))
+      await this.limits?.spend(accountId, {
+        name: "native-write",
+        minute: 120,
+        day: 5_000,
+      });
     return handler(this.caller(accountId), this.object(input));
   }
 
@@ -1035,6 +1090,7 @@ export class NativeWorkspaceOperations {
       typeof body.model !== "string"
     )
       throw new BadRequestException("invalid_request");
+    await this.limits?.spend(accountId, AI_LIMIT);
     await this.chat.streamMessage(
       await validated(StreamMessageDto, body),
       this.caller(accountId),

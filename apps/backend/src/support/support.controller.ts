@@ -11,6 +11,7 @@ import { AuthGuard } from "@nestjs/passport";
 import { Role } from "../users/role.enum";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { LimitPerUser } from "../common/limits/user-limit.interceptor";
 import { SupportService } from "./support.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { ResolveTicketDto } from "./dto/resolve-ticket.dto";
@@ -25,6 +26,7 @@ export class SupportController {
   constructor(private supportService: SupportService) {}
 
   @ApiOperation({ summary: "Create support ticket" })
+  @LimitPerUser({ name: "support", minute: 3, day: 20 })
   @Post("create")
   async createTicket(@Request() req, @Body() dto: CreateTicketDto) {
     return this.supportService.create(

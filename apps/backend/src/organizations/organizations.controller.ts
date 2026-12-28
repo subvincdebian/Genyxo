@@ -10,16 +10,27 @@ import {
   Req,
   UseGuards,
   Optional,
+  ForbiddenException,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { RedisService } from "@liaoliaots/nestjs-redis";
-import { OrgPlan, OrgRole } from "@genyxo/db";
 import { OrganizationsService } from "./organizations.service";
-import { ApiKeysService } from "./api-keys.service";
+import { ApiKeysService, publicApiKey } from "./api-keys.service";
+import { seal } from "../billing/field-crypto";
+import {
+  CreateApiKeyDto,
+  CreateOrganizationDto,
+  CreateWorkspaceDto,
+  EnterpriseSettingsDto,
+  PutEnterpriseSettingsDto,
+  UpdateZdrDto,
+  UpsertMemberDto,
+} from "./organizations.dto";
 import {
   OrgAccessGuard,
   OrgPermission,
   RequireOrgPermissions,
+  permissionsOf,
 } from "./rbac-abac.policy";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
@@ -29,30 +40,21 @@ import {
   PolicyEvaluationInput,
 } from "./mcp-policy.engine";
 
-export interface EnterprisePortalSettings {
-  dlpMode: "off" | "audit" | "mask" | "block";
-  dlpCategories: string[];
-  siem: {
-    provider: "splunk_hec" | "datadog" | "aws_s3" | "webhook";
-    endpointUrl: string;
-    format: "JSONL" | "CEF" | "OCSF";
-    authHeader: string;
-    enabled: boolean;
-    events: string[];
-  };
-  budgets: Array<{
-    id: string;
-    department: string;
-    monthlyLimitUsd: number;
-    currentSpendUsd: number;
-    alertThresholdPct: number;
-    hardCap: boolean;
-    rpmLimit: number;
-    tpmLimit: number;
-  }>;
-}
+export type EnterprisePortalSettings = EnterpriseSettingsDto;
+
+const KEPT_SECRET = "••••••••";
 
 const ENTERPRISE_SETTINGS_PREFIX = "genyxo:org:enterprise_settings:";
+
+const hideSecret = (
+  settings: EnterprisePortalSettings,
+): EnterprisePortalSettings => ({
+  ...settings,
+  siem: {
+    ...settings.siem,
+    authHeader: settings.siem?.authHeader ? KEPT_SECRET : "",
+  },
+});
 
 @Controller("organizations")
 @UseGuards(AuthGuard("jwt"))
@@ -82,17 +84,17 @@ export class OrganizationsController {
   @UseGuards(OrgAccessGuard)
   @RequireOrgPermissions(OrgPermission.ORG_READ)
   async getEnterpriseSettings(@Param("orgId") orgId: string) {
-    const redis = this.getRedis();
-    if (redis) {
-      const raw = await redis.get(`${ENTERPRISE_SETTINGS_PREFIX}${orgId}`);
-      if (raw) {
-        return { orgId, settings: JSON.parse(raw) as EnterprisePortalSettings };
-      }
-    }
-    return {
-      orgId,
-      settings: this.localEnterpriseSettings.get(orgId) ?? null,
-    };
+    const settings = await this.readSettings(orgId);
+    return { orgId, settings: settings && hideSecret(settings) };
+  }
+
+  private async readSettings(orgId: string) {
+    const raw = await this.getRedis()?.get(
+      `${ENTERPRISE_SETTINGS_PREFIX}${orgId}`,
+    );
+    return raw
+      ? (JSON.parse(raw) as EnterprisePortalSettings)
+      : (this.localEnterpriseSettings.get(orgId) ?? null);
   }
 
   @Put(":orgId/enterprise/settings")
@@ -101,9 +103,20 @@ export class OrganizationsController {
   async putEnterpriseSettings(
     @Req() req: any,
     @Param("orgId") orgId: string,
-    @Body() body: { settings: EnterprisePortalSettings },
+    @Body() body: PutEnterpriseSettingsDto,
   ) {
-    const settings = body.settings;
+    const typed = body.settings.siem.authHeader;
+    const known = (await this.readSettings(orgId))?.siem.authHeader ?? "";
+    const settings: EnterprisePortalSettings = {
+      ...body.settings,
+      siem: {
+        ...body.settings.siem,
+        authHeader:
+          typed === KEPT_SECRET
+            ? known
+            : typed && seal(typed, `org-siem:${orgId}`),
+      },
+    };
     this.localEnterpriseSettings.set(orgId, settings);
     const redis = this.getRedis();
     if (redis) {
@@ -124,7 +137,7 @@ export class OrganizationsController {
         departmentBudgets: settings.budgets?.length ?? 0,
       },
     });
-    return { orgId, settings };
+    return { orgId, settings: hideSecret(settings) };
   }
 
   @Get(":orgId/mcp-policies")
@@ -168,11 +181,7 @@ export class OrganizationsController {
   }
 
   @Post()
-  async create(
-    @Req() req: any,
-    @Body()
-    body: { name: string; slug: string; domain?: string; plan?: OrgPlan },
-  ) {
+  async create(@Req() req: any, @Body() body: CreateOrganizationDto) {
     const result = await this.orgsService.createOrganization({
       ...body,
       ownerUserId: req.user.id,
@@ -191,12 +200,8 @@ export class OrganizationsController {
   @Post(":orgId/domain/verify")
   @UseGuards(OrgAccessGuard)
   @RequireOrgPermissions(OrgPermission.ORG_UPDATE)
-  async verifyDomain(
-    @Req() req: any,
-    @Param("orgId") orgId: string,
-    @Body() body: { token: string },
-  ) {
-    const org = await this.orgsService.verifyDomain(orgId, body.token);
+  async verifyDomain(@Req() req: any, @Param("orgId") orgId: string) {
+    const org = await this.orgsService.verifyDomain(orgId);
     await this.auditService.record({
       orgId,
       actorId: req.user.id,
@@ -214,7 +219,7 @@ export class OrganizationsController {
   async updateZdr(
     @Req() req: any,
     @Param("orgId") orgId: string,
-    @Body() body: { zdrEnabled: boolean; byokKmsKeyArn?: string | null },
+    @Body() body: UpdateZdrDto,
   ) {
     const org = await this.orgsService.setZdrPolicy(
       orgId,
@@ -241,18 +246,13 @@ export class OrganizationsController {
   async upsertMember(
     @Req() req: any,
     @Param("orgId") orgId: string,
-    @Body()
-    body: {
-      userId: number;
-      role: OrgRole;
-      attributes?: Record<string, unknown>;
-    },
+    @Body() body: UpsertMemberDto,
   ) {
-    const member = await this.orgsService.upsertMember({
+    const member = await this.orgsService.setMember(req.orgMembership.role, {
       orgId,
       userId: body.userId,
       role: body.role,
-      attributes: body.attributes,
+      attributes: body.attributes && { ...body.attributes },
     });
     await this.auditService.record({
       orgId,
@@ -272,9 +272,9 @@ export class OrganizationsController {
   async createWorkspace(
     @Req() req: any,
     @Param("orgId") orgId: string,
-    @Body() body: { name: string; slug: string; description?: string },
+    @Body() body: CreateWorkspaceDto,
   ) {
-    const ws = await this.orgsService.createWorkspace({ orgId, ...body });
+    const ws = await this.orgsService.createWorkspace({ ...body, orgId });
     await this.auditService.record({
       orgId,
       actorId: req.user.id,
@@ -299,16 +299,11 @@ export class OrganizationsController {
   async createApiKey(
     @Req() req: any,
     @Param("orgId") orgId: string,
-    @Body()
-    body: {
-      name: string;
-      workspaceId?: string;
-      scopes: string[];
-      spendLimitCents?: number;
-      rateLimitRpm?: number;
-      expiresAt?: string;
-    },
+    @Body() body: CreateApiKeyDto,
   ) {
+    const own = permissionsOf(req.orgMembership.role);
+    if (!body.scopes.every((scope) => own.has(scope)))
+      throw new ForbiddenException("A key cannot do more than you can");
     const { apiKey, rawKey } = await this.apiKeysService.createKey({
       orgId,
       workspaceId: body.workspaceId ?? null,
@@ -331,14 +326,14 @@ export class OrganizationsController {
         scopes: apiKey.scopes,
       },
     });
-    return { apiKey, rawKey };
+    return { apiKey: publicApiKey(apiKey), rawKey };
   }
 
   @Get(":orgId/api-keys")
   @UseGuards(OrgAccessGuard)
   @RequireOrgPermissions(OrgPermission.API_KEYS_MANAGE)
   async listApiKeys(@Param("orgId") orgId: string) {
-    return this.apiKeysService.listKeys(orgId);
+    return (await this.apiKeysService.listKeys(orgId)).map(publicApiKey);
   }
 
   @Post(":orgId/api-keys/:keyId/rotate")
@@ -365,7 +360,7 @@ export class OrganizationsController {
         keyPrefix: result.apiKey.keyPrefix,
       },
     });
-    return result;
+    return { ...result, apiKey: publicApiKey(result.apiKey) };
   }
 
   @Delete(":orgId/api-keys/:keyId")
@@ -385,6 +380,6 @@ export class OrganizationsController {
       resourceId: keyId,
       newValues: { revokedAt: revoked.revokedAt },
     });
-    return revoked;
+    return publicApiKey(revoked);
   }
 }

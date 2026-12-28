@@ -10,6 +10,7 @@ import { ThrottlerStorageRedisService } from "./common/throttler-redis.storage";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 
 import { AuthModule } from "./auth/auth.module";
+import { LimitsModule } from "./common/limits/limits.module";
 import { NativeProductModelsModule } from "./chat/native-reconciliation/native-product-models.module";
 import { NativePersonalHistoryAppModule } from "./chat/native-reconciliation/native-personal-history-app.module";
 import { RealNativeAccountModule } from "./auth/native-desktop/real-native-account.module";
@@ -154,7 +155,12 @@ function nativeAccountModules() {
             database: configService.get<string>("PGDATABASE") || "genyxo",
             ssl:
               configService.get<string>("PGSSLMODE") === "require"
-                ? { rejectUnauthorized: false }
+                ? {
+                    rejectUnauthorized: true,
+                    ...(configService.get<string>("PGSSL_CA")
+                      ? { ca: configService.get<string>("PGSSL_CA") }
+                      : {}),
+                  }
                 : undefined,
             entities: [__dirname + "/**/*.entity{.ts,.js}"],
             migrations: postgresMigrations,
@@ -272,7 +278,12 @@ function nativeAccountModules() {
           migrationsTableName: "typeorm_migrations",
 
           // for local
-          synchronize: !isProduction,
+          synchronize:
+            !isProduction &&
+            (configService.get<string>("DB_SYNCHRONIZE") === "true" ||
+              ["development", "test"].includes(
+                configService.get<string>("NODE_ENV") || "",
+              )),
           logging: !isProduction && configService.get("DB_LOGGING") === "true",
 
           extra: {
@@ -294,6 +305,7 @@ function nativeAccountModules() {
       },
     }),
     RedisCacheModule,
+    LimitsModule,
     AuthModule,
     ...nativeAccountModules(),
     UsersModule,

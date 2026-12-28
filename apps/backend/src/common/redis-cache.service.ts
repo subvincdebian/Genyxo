@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 import Redis from "ioredis";
+import { randomUUID } from "crypto";
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -79,6 +80,63 @@ export class RedisCacheService {
       this.logger.warn(
         `Redis DEL error for keys "${keys.join(", ")}": ${errorMessage(err)}`,
       );
+    }
+  }
+
+  async take<T = unknown>(key: string): Promise<T | null> {
+    try {
+      const data = await this.redis.getdel(key);
+      return data ? (JSON.parse(data) as T) : null;
+    } catch (err: unknown) {
+      this.logger.warn(`Redis GETDEL error: ${errorMessage(err)}`);
+      return null;
+    }
+  }
+
+  async count(
+    key: string,
+    ttlSeconds: number,
+    by: number = 1,
+  ): Promise<number | null> {
+    try {
+      const total = await this.redis.incrby(key, by);
+      if (total === by) await this.redis.expire(key, ttlSeconds);
+      return total;
+    } catch (err: unknown) {
+      this.logger.warn(`Redis INCRBY error: ${errorMessage(err)}`);
+      return null;
+    }
+  }
+
+  async lock(
+    name: string,
+    holdMs: number,
+    waitMs: number,
+  ): Promise<(() => Promise<void>) | null> {
+    const key = `lock:${name}`;
+    const owner = randomUUID();
+    const until = Date.now() + waitMs;
+    for (;;) {
+      try {
+        if (await this.redis.set(key, owner, "PX", holdMs, "NX"))
+          return async () => {
+            await this.redis
+              .eval(
+                "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0",
+                1,
+                key,
+                owner,
+              )
+              .catch((err: unknown) =>
+                this.logger.warn(`Redis unlock error: ${errorMessage(err)}`),
+              );
+          };
+      } catch (err: unknown) {
+        this.logger.warn(`Redis lock error: ${errorMessage(err)}`);
+        return null;
+      }
+      if (Date.now() >= until) return null;
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
   }
 

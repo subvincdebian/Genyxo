@@ -172,7 +172,7 @@ export class RecallService {
             system,
             `Today is ${new Date().toISOString().slice(0, 10)}.\nQuestion: ${trimmedQuestion}\n\n<untrusted_excerpts>\n${evidence}\n</untrusted_excerpts>`,
             AbortSignal.timeout(30_000),
-            { maxTokens: 600 },
+            { userId, maxTokens: 600 },
           )
         ).trim();
         if (text) {

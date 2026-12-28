@@ -6,7 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { LessThan, Repository } from "typeorm";
+import { IsNull, LessThan, Repository } from "typeorm";
 import { STALE_ORDER_MS } from "../transactions/order-expiry";
 import { AuthSession } from "./auth-session.entity";
 import { createHash, randomInt } from "crypto";
@@ -168,7 +168,11 @@ export class UsersService {
       user.isEmailVerified = true;
       user.verificationToken = null;
       user.verificationExpires = null;
-      await manager.save(User, user);
+      await manager.update(User, user.id, {
+        isEmailVerified: true,
+        verificationToken: null,
+        verificationExpires: null,
+      });
       await this.redisCache.del(
         `user_profile:${user.id}`,
         `user_auth:${user.id}`,
@@ -286,6 +290,8 @@ export class UsersService {
     return this.usersRepository.manager.transaction(async (manager) => {
       const user = await manager.findOne(User, {
         where: { resetPasswordToken: tokenHash },
+        select: ["id", "email", "resetPasswordExpires", "sessionVersion"],
+        lock: { mode: "pessimistic_write" },
       });
       if (
         !user ||
@@ -294,11 +300,15 @@ export class UsersService {
       ) {
         return null;
       }
-      user.password = passwordHash;
-      user.resetPasswordToken = null;
-      user.resetPasswordExpires = null;
-      user.sessionVersion = (user.sessionVersion ?? 0) + 1;
-      await manager.save(User, user);
+      await manager.update(User, user.id, {
+        password: passwordHash,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+        isEmailVerified: true,
+        verificationToken: null,
+        verificationExpires: null,
+        sessionVersion: (user.sessionVersion ?? 0) + 1,
+      });
       await manager
         .createQueryBuilder()
         .update(AuthSession)
@@ -307,6 +317,48 @@ export class UsersService {
         .execute();
       return user;
     });
+  }
+  async setEmailToken(
+    userId: number,
+    kind: "verification" | "reset",
+    token: string,
+    expires: Date,
+  ) {
+    await this.usersRepository.update(
+      userId,
+      kind === "verification"
+        ? { verificationToken: token, verificationExpires: expires }
+        : { resetPasswordToken: token, resetPasswordExpires: expires },
+    );
+  }
+  async claimUnverified(userId: number, updates: Partial<User>) {
+    const result = await this.usersRepository.update(
+      {
+        id: userId,
+        isEmailVerified: false,
+        googleId: IsNull(),
+        facebookId: IsNull(),
+      },
+      updates,
+    );
+    await this.redisCache.del(`user_profile:${userId}`, `user_auth:${userId}`);
+    return Boolean(result.affected);
+  }
+  async endAllSessions(userId: number) {
+    await this.usersRepository.increment({ id: userId }, "sessionVersion", 1);
+    await this.invalidateUserCache(userId);
+  }
+  async currentRole(userId: number): Promise<Role | null> {
+    const user = await this.usersRepository.findOne({
+      where: { id: userId },
+      select: ["id", "role"],
+    });
+    return user?.role ?? null;
+  }
+  async knowsDevice(userId: number, deviceId?: string) {
+    if (!deviceId) return false;
+    const sessions = this.usersRepository.manager.getRepository(AuthSession);
+    return (await sessions.count({ where: { userId, deviceId } })) > 0;
   }
   /** A sign-in from an installation (or, without one, a browser) never seen before. */
   async isNewDevice(userId: number, deviceId?: string, agent = "") {
@@ -465,10 +517,13 @@ export class UsersService {
 
   async findRegistrationConflict(
     email: string,
-  ): Promise<Pick<User, "id" | "googleId"> | null> {
+  ): Promise<Pick<
+    User,
+    "id" | "googleId" | "facebookId" | "isEmailVerified"
+  > | null> {
     return this.usersRepository.findOne({
       where: { email },
-      select: ["id", "googleId"],
+      select: ["id", "googleId", "facebookId", "isEmailVerified"],
     });
   }
 
@@ -668,6 +723,23 @@ export class UsersService {
       creditsToAdd,
     );
 
+    await this.redisCache.invalidate(userId);
+  }
+
+  async refundCredits(userId: number, amount: number, description: string) {
+    if (!(amount > 0)) return;
+    await this.usersRepository.manager.transaction(async (manager) => {
+      await manager.increment(User, { id: userId }, "credits", amount);
+      await manager.insert(Transaction, {
+        userId,
+        amount: 0,
+        creditsAmount: amount,
+        status: TransactionStatus.APPROVED,
+        type: TransactionType.REFUND,
+        provider: "INTERNAL",
+        description,
+      });
+    });
     await this.redisCache.invalidate(userId);
   }
 

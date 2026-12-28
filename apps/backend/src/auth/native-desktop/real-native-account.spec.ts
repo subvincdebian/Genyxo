@@ -1020,7 +1020,7 @@ describe("opt-in real Account Nest entrypoint (two local replicas, isolated fake
     expect(
       (await a.decide(declined + "/decision", cookie, csrf)).statusCode,
     ).toBe(404);
-    for (let i = 0; i < 59; i++)
+    for (let i = 0; i < 19; i++)
       expect((await a.post(root + "/start", dto)).statusCode).toBe(201);
     expect((await a.post(root + "/start", dto)).statusCode).toBe(429);
   });

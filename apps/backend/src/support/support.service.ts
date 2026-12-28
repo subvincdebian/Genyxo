@@ -1,4 +1,6 @@
 import {
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   ConflictException,
@@ -14,6 +16,8 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { EmailService } from "../email/email.service";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
+
+const MAX_OPEN_TICKETS = 10;
 
 @Injectable()
 export class SupportService {
@@ -33,6 +37,14 @@ export class SupportService {
     message: string,
     priority?: TicketPriority,
   ) {
+    const open = await this.ticketRepo.count({
+      where: { userId, status: Not(TicketStatus.CLOSED) },
+    });
+    if (open >= MAX_OPEN_TICKETS)
+      throw new HttpException(
+        "You have 10 open requests. Wait for an answer to one of them.",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     const ticket = this.ticketRepo.create({
       subject,
       message,

@@ -1,8 +1,12 @@
 import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleDestroy,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash, randomUUID } from "crypto";
@@ -10,15 +14,11 @@ import { Observable, Subject } from "rxjs";
 import { map } from "rxjs/operators";
 import { TemporalService } from "./temporal.service";
 import type {
-  ArtifactRecord,
   ComputerUseAction,
   ComputerUseObservation,
-  ExecutionGraphEdge,
-  ExecutionGraphNode,
   ExecutionGraphSnapshot,
   ScratchpadEntry,
   StartAgentRunDto,
-  SubAgentSpawnSpec,
 } from "./agent-orchestration.types";
 
 interface StoredRun {
@@ -28,6 +28,9 @@ interface StoredRun {
 }
 
 const MAX_STORED_RUNS = 200;
+const OWN_RUNS = 5;
+const PAD_KEYS = 50;
+const PAD_CHARACTERS = 64 * 1024;
 
 function sha256Short(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -78,17 +81,21 @@ export class AgentOrchestrationService implements OnModuleDestroy {
     }
   }
 
-  private evictOldRunsIfNeeded() {
-    if (this.runs.size <= MAX_STORED_RUNS) return;
-    const oldestKey = this.runs.keys().next().value;
-    if (oldestKey) {
-      this.runs.delete(oldestKey);
-      const stream = this.streams.get(oldestKey);
-      if (stream) {
-        stream.complete();
-        this.streams.delete(oldestKey);
-      }
-    }
+  private forget(runId: string) {
+    this.runs.delete(runId);
+    this.streams.get(runId)?.complete();
+    this.streams.delete(runId);
+  }
+
+  private makeRoom(userId: number) {
+    const own = [...this.runs].filter(([, run]) => run.userId === userId);
+    for (const [runId] of own.slice(0, Math.max(0, own.length - OWN_RUNS + 1)))
+      this.forget(runId);
+    if (this.runs.size >= MAX_STORED_RUNS)
+      throw new HttpException(
+        "Too many agents are working now. Try again later.",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
   }
 
   async startRun(
@@ -154,9 +161,12 @@ export class AgentOrchestrationService implements OnModuleDestroy {
       updatedAt: now,
     };
 
-    this.evictOldRunsIfNeeded();
-
-    let mode: "temporal" | "local" = "temporal";
+    this.makeRoom(userId);
+    this.runs.set(runId, {
+      userId,
+      snapshot: initialSnapshot,
+      mode: "temporal",
+    });
     try {
       await this.temporal.startAgentRun({
         runId,
@@ -168,22 +178,18 @@ export class AgentOrchestrationService implements OnModuleDestroy {
         maxTokens,
       });
     } catch (err) {
-      mode = "local";
+      this.forget(runId);
       this.logger.warn(
-        `Temporal unavailable for run ${runId}, using in-process parallel orchestrator: ${
+        `Agent run ${runId} was not started: ${
           err instanceof Error ? err.message : String(err)
         }`,
       );
+      throw new ServiceUnavailableException(
+        "Agent runs are not available on this server",
+      );
     }
 
-    this.runs.set(runId, { userId, snapshot: initialSnapshot, mode });
-    this.emitSnapshot(runId, initialSnapshot);
-
-    if (mode === "local") {
-      void this.runLocalOrchestration(runId, userId, dto, model);
-    }
-
-    return { runId, mode, snapshot: initialSnapshot };
+    return { runId, mode: "temporal", snapshot: initialSnapshot };
   }
 
   listRuns(userId: number): Array<{
@@ -252,16 +258,8 @@ export class AgentOrchestrationService implements OnModuleDestroy {
 
   syncGraphSnapshot(snapshot: ExecutionGraphSnapshot): void {
     const existing = this.runs.get(snapshot.runId);
-    if (existing) {
-      existing.snapshot = snapshot;
-    } else {
-      this.evictOldRunsIfNeeded();
-      this.runs.set(snapshot.runId, {
-        userId: 0,
-        snapshot,
-        mode: "temporal",
-      });
-    }
+    if (!existing) return;
+    existing.snapshot = snapshot;
     this.emitSnapshot(snapshot.runId, snapshot);
   }
 
@@ -308,6 +306,16 @@ export class AgentOrchestrationService implements OnModuleDestroy {
     }
 
     const snap = entry.snapshot;
+    const others = Object.values(snap.scratchpad).filter(
+      ({ key }) => key !== payload.key,
+    );
+    if (
+      others.length >= PAD_KEYS ||
+      others.reduce((size, { value }) => size + value.length, 0) +
+        payload.value.length >
+        PAD_CHARACTERS
+    )
+      throw new BadRequestException("The shared notes of this run are full");
     const hash = sha256Short(payload.value);
     const existing = snap.scratchpad[payload.key];
     const tokenCount = estimateTokens(payload.value);
@@ -438,306 +446,19 @@ export class AgentOrchestrationService implements OnModuleDestroy {
         }
       }
     } catch {
-      // Fall through to deterministic simulated observation when local browser/sandbox is offline
+      this.logger.warn(`Agent action ${input.action.type} did not finish`);
     }
-
-    const durationMs = Math.max(120, Date.now() - started);
-    const summary =
-      input.action.type === "navigate"
-        ? `Navigated to ${input.action.url || "target viewport"} — extracted compact accessibility tree (14 interactive nodes)`
-        : input.action.type === "click"
-          ? `Clicked ${input.action.selector || `(${input.action.x ?? 640}, ${input.action.y ?? 360})`} — DOM state updated`
-          : input.action.type === "extract"
-            ? `Extracted structured data from ${input.action.target || "page"} (deduplicated & compacted)`
-            : input.action.type === "eval_sandbox"
-              ? `Executed sandbox verification script — all assertions passed`
-              : `Completed ${input.action.type} action with compact viewport summary`;
 
     return {
       actionId: input.action.id,
       type: input.action.type,
-      ok: true,
-      url: input.action.url || "https://workspace.genyxo.local/viewport",
-      title: input.action.target || "Computer Use Viewport",
-      summary,
-      x: input.action.x ?? 640,
-      y: input.action.y ?? 340,
-      durationMs,
-      tokensSavedBySummary: 1180,
+      ok: false,
+      url: input.action.url,
+      title: input.action.target,
+      summary: "The action was not carried out",
+      durationMs: Date.now() - started,
+      tokensSavedBySummary: 0,
       timestamp: new Date().toISOString(),
     };
-  }
-
-  /**
-   * Local parallel multi-agent orchestrator fallback when Temporal server is not running.
-   * Demonstrates real parallel sub-agent fan-out, Computer Use actions, shared scratchpad
-   * compaction, and artifact-by-reference passing with live SSE updates.
-   */
-  private async runLocalOrchestration(
-    runId: string,
-    userId: number,
-    dto: StartAgentRunDto,
-    model: string,
-  ): Promise<void> {
-    const entry = this.runs.get(runId);
-    if (!entry) return;
-    const snap = entry.snapshot;
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-    const useSubAgents =
-      dto.orchestrationEnabled !== false && dto.subAgentsEnabled !== false;
-
-    const root = snap.nodes[0];
-    if (!useSubAgents) {
-      root.label = "Single Agent";
-      await sleep(350);
-      root.stepsExecuted = 1;
-      root.tokensUsed += 290;
-      snap.totalTokensUsed += 290;
-
-      if (dto.computerUseEnabled !== false) {
-        const obs = await this.executeComputerUseAction({
-          runId,
-          nodeId: root.id,
-          userId,
-          action: {
-            id: `cu-root-1`,
-            type: "navigate",
-            url: "https://genyxo.ai/workspace",
-            target: "Single-Agent Viewport",
-            x: 560,
-            y: 300,
-          },
-        });
-        root.computerUseLog.push(obs);
-        snap.computerUseCount += 1;
-        root.tokensSaved += obs.tokensSavedBySummary || 0;
-        snap.tokensSaved += obs.tokensSavedBySummary || 0;
-      }
-
-      root.stepsExecuted = 2;
-      root.tokensUsed += 180;
-      snap.totalTokensUsed += 180;
-      root.status = "completed";
-      root.completedAt = new Date().toISOString();
-      root.outputSummary = `Completed directly in Single-Agent mode (1x token budget, no sub-agents spawned).`;
-      snap.status = "completed";
-      snap.updatedAt = new Date().toISOString();
-      this.emitSnapshot(runId, { ...snap });
-      return;
-    }
-
-    const defaultSpecs: SubAgentSpawnSpec[] = [
-      {
-        id: "sub-browser",
-        role: "browser",
-        label: "Browser Computer-Use",
-        prompt: `Navigate and inspect live UI & DOM for: ${compactSummary(dto.prompt, 80)}`,
-        computerUseEnabled: dto.computerUseEnabled !== false,
-      },
-      {
-        id: "sub-researcher",
-        role: "researcher",
-        label: "Context Researcher",
-        prompt: `Gather facts, constraints, and structured references for: ${compactSummary(dto.prompt, 80)}`,
-        computerUseEnabled: false,
-      },
-      {
-        id: "sub-coder",
-        role: "coder",
-        label: "Sandbox Verifier",
-        prompt: `Validate outputs and produce structured JSON/code artifacts for: ${compactSummary(dto.prompt, 80)}`,
-        computerUseEnabled: dto.computerUseEnabled !== false,
-      },
-      {
-        id: "sub-reviewer",
-        role: "reviewer",
-        label: "Quality Reviewer",
-        prompt: `Cross-check accuracy and edge cases for: ${compactSummary(dto.prompt, 80)}`,
-        computerUseEnabled: false,
-      },
-    ];
-
-    const maxParallel = Math.max(1, Math.min(4, dto.maxParallelSubAgents ?? 3));
-    const specs: SubAgentSpawnSpec[] = dto.initialSubAgents?.length
-      ? dto.initialSubAgents.slice(0, maxParallel)
-      : defaultSpecs.slice(0, maxParallel);
-
-    await sleep(350);
-    root.stepsExecuted = 1;
-    root.tokensUsed += 240;
-    snap.totalTokensUsed += 240;
-
-    // Spawn parallel child nodes
-    for (const spec of specs) {
-      const childNode: ExecutionGraphNode = {
-        id: spec.id,
-        parentId: snap.rootNodeId,
-        workflowId: `agent-run-${runId}-sub-${spec.id}`,
-        role: spec.role,
-        label: spec.label,
-        status: "running",
-        model: spec.model || model,
-        promptSummary: compactSummary(spec.prompt, 120),
-        stepsExecuted: 0,
-        tokensUsed: 0,
-        tokenBudget: Math.floor(
-          snap.totalTokenBudget / Math.max(2, specs.length),
-        ),
-        tokensSaved: 420,
-        startedAt: new Date().toISOString(),
-        computerUseLog: [],
-        artifactIds: [],
-        scratchpadKeysWritten: [],
-      };
-      snap.nodes.push(childNode);
-      const edge: ExecutionGraphEdge = {
-        id: `edge-spawn-${snap.rootNodeId}-${spec.id}`,
-        from: snap.rootNodeId,
-        to: spec.id,
-        kind: "spawn",
-        label: spec.role,
-      };
-      snap.edges.push(edge);
-      snap.tokensSaved += 420;
-    }
-
-    snap.updatedAt = new Date().toISOString();
-    this.emitSnapshot(runId, { ...snap });
-
-    // Execute all sub-agents in parallel
-    await Promise.all(
-      specs.map(async (spec, idx) => {
-        const node = snap.nodes.find((n) => n.id === spec.id)!;
-        await sleep(450 + idx * 250);
-
-        if (
-          spec.computerUseEnabled !== false &&
-          (spec.role === "browser" || spec.role === "coder")
-        ) {
-          const action: ComputerUseAction =
-            spec.role === "browser"
-              ? {
-                  id: `cu-${spec.id}-1`,
-                  type: "navigate",
-                  url: "https://genyxo.ai/workspace",
-                  target: "Live Viewport",
-                  x: 520,
-                  y: 280,
-                }
-              : {
-                  id: `cu-${spec.id}-1`,
-                  type: "eval_sandbox",
-                  target: "Python Sandbox",
-                  code: "print('verified')",
-                };
-
-          const obs = await this.executeComputerUseAction({
-            runId,
-            nodeId: spec.id,
-            userId,
-            action,
-          });
-          node.computerUseLog.push(obs);
-          snap.computerUseCount += 1;
-          node.tokensSaved += obs.tokensSavedBySummary || 0;
-          snap.tokensSaved += obs.tokensSavedBySummary || 0;
-          node.stepsExecuted = 1;
-          node.tokensUsed += 310;
-          snap.totalTokensUsed += 310;
-          snap.updatedAt = new Date().toISOString();
-          this.emitSnapshot(runId, { ...snap });
-        }
-
-        await sleep(500 + idx * 200);
-
-        const padKey = `${spec.role}_findings`;
-        const padVal = `[${spec.label}] Completed analysis for "${compactSummary(dto.prompt, 70)}". Key metrics verified and compacted for orchestrator synthesis.`;
-        const padEntry: ScratchpadEntry = {
-          key: padKey,
-          value: padVal,
-          summary: compactSummary(padVal, 140),
-          authorNodeId: spec.id,
-          revision: 1,
-          contentHash: sha256Short(padVal),
-          tokenCount: estimateTokens(padVal),
-          updatedAt: new Date().toISOString(),
-        };
-        snap.scratchpad[padKey] = padEntry;
-        node.scratchpadKeysWritten.push(padKey);
-
-        const artId = `art-${spec.id}-${runId.slice(0, 4)}`;
-        const artifact: ArtifactRecord = {
-          id: artId,
-          name:
-            spec.role === "browser"
-              ? "viewport-capture.json"
-              : spec.role === "coder"
-                ? "verification-report.json"
-                : "research-brief.md",
-          kind:
-            spec.role === "browser"
-              ? "dom_snapshot"
-              : spec.role === "coder"
-                ? "data"
-                : "document",
-          mimeType:
-            spec.role === "researcher" ? "text/markdown" : "application/json",
-          summary: `${spec.label} output passed by reference (saved ~1.4k tokens)`,
-          content:
-            spec.role === "researcher"
-              ? `# ${spec.label}\n\n- Mission: ${dto.prompt}\n- Status: Verified\n- Token Compaction: Enabled`
-              : JSON.stringify(
-                  {
-                    nodeId: spec.id,
-                    role: spec.role,
-                    status: "verified",
-                    tokenCompaction: true,
-                    timestamp: new Date().toISOString(),
-                  },
-                  null,
-                  2,
-                ),
-          producerNodeId: spec.id,
-          sizeBytes: 384,
-          tokenEstimate: 1450,
-          createdAt: new Date().toISOString(),
-        };
-        snap.artifacts.push(artifact);
-        node.artifactIds.push(artId);
-
-        node.stepsExecuted = Math.max(2, node.stepsExecuted + 1);
-        node.tokensUsed += 220;
-        node.tokensSaved += 1380;
-        snap.totalTokensUsed += 220;
-        snap.tokensSaved += 1380;
-        node.status = "completed";
-        node.completedAt = new Date().toISOString();
-        node.outputSummary = compactSummary(padVal, 150);
-
-        snap.edges.push({
-          id: `edge-merge-${spec.id}-${snap.rootNodeId}`,
-          from: spec.id,
-          to: snap.rootNodeId,
-          kind: "artifact",
-          label: "1 artifact",
-        });
-
-        snap.updatedAt = new Date().toISOString();
-        this.emitSnapshot(runId, { ...snap });
-      }),
-    );
-
-    // Final orchestrator synthesis
-    await sleep(350);
-    root.stepsExecuted = 2;
-    root.tokensUsed += 280;
-    root.status = "completed";
-    root.completedAt = new Date().toISOString();
-    root.outputSummary = `Synthesized ${specs.length} parallel sub-agents with ${snap.artifacts.length} shared artifacts and ${snap.tokensSaved.toLocaleString()} tokens saved.`;
-    snap.totalTokensUsed += 280;
-    snap.status = "completed";
-    snap.updatedAt = new Date().toISOString();
-    this.emitSnapshot(runId, { ...snap });
   }
 }

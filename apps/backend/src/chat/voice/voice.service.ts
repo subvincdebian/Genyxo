@@ -353,8 +353,8 @@ export class VoiceService {
         const status = error instanceof HttpException ? error.getStatus() : 0;
         if (status === Number(HttpStatus.SERVICE_UNAVAILABLE)) throw error;
         const spent = status === Number(HttpStatus.TOO_MANY_REQUESTS);
-        if (!spent) failure = error;
-        this.exhausted.set(model, Date.now() + (spent ? 60 : 5) * 60_000);
+        if (spent) this.exhausted.set(model, Date.now() + 10 * 60_000);
+        else failure = error;
       }
     }
     if (failure)

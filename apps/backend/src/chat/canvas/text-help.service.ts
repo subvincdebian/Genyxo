@@ -85,7 +85,7 @@ export class TextHelpService {
     );
     if (held > 0 && !(await this.users.deductCredits(userId, held)))
       throw new ForbiddenException("Not enough credits");
-    const answer = await this.answer(system, prompt);
+    const answer = await this.answer(userId, system, prompt);
     if (!answer) {
       if (held > 0) await this.users.addCredits(userId, held);
       throw new BadGatewayException(
@@ -104,7 +104,7 @@ export class TextHelpService {
     return { text: answer.text, spent };
   }
 
-  private async answer(system: string, prompt: string) {
+  private async answer(userId: number, system: string, prompt: string) {
     const signal = AbortSignal.timeout(TIMEOUT);
     for (const model of MODELS) {
       if (signal.aborted) return null;
@@ -114,7 +114,7 @@ export class TextHelpService {
           system,
           prompt,
           signal,
-          { maxTokens: 8_000 },
+          { userId, maxTokens: 8_000 },
         );
         const text = stripFence(reply).trim();
         if (text) return { model, text };

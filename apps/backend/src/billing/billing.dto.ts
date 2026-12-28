@@ -1,4 +1,11 @@
-import { IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 
 export class BillingProfileDto {
   @IsString() @MaxLength(254) invoiceEmail!: string;
@@ -15,4 +22,7 @@ export class BillingProfileDto {
 
 export class SetupConfirmDto {
   @IsString() @MaxLength(80) setupIntentId!: string;
+}
+export class UpdateSeatsDto {
+  @IsInt() @Min(1) @Max(10_000) seats!: number;
 }

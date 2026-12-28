@@ -1,4 +1,6 @@
+import { replaceFences } from "../common/plain-text";
 import {
+  HttpException,
   BadRequestException,
   Injectable,
   ConflictException,
@@ -23,7 +25,6 @@ import { GoogleGenerativeAI, Content } from "@google/generative-ai";
 import { LanguageProfileService } from "./language/language-profile.service";
 import { detectTextLanguage, languageName } from "./language/language";
 import type { ServerResponse } from "http";
-import { fal } from "@fal-ai/client";
 import {
   stringifyTokenEvent,
   stringifyConversationEvent,
@@ -74,7 +75,9 @@ import { MediaService } from "./media/media.service";
 import {
   isMediaTool,
   MEDIA_PROMPT,
+  CONFIRM_CREDITS,
   mediaActivity,
+  mediaPrice,
   mediaGeminiDeclarations,
   mediaOpenAiTools,
   mediaTools,
@@ -112,6 +115,8 @@ import {
   skillsPrompt,
 } from "./skills/skill-tools";
 import { deepResearch } from "./web/deep-research";
+import { ModelText } from "./model-text";
+import { ADDRESS_HELD, TurnTrust } from "./turn-trust";
 import { RecallService } from "./recall/recall.service";
 import { BrowserService } from "./agent/browser.service";
 import { AiGatewayClient } from "./gateway/ai-gateway.client";
@@ -399,6 +404,15 @@ function condenseTurns(existing: string, turns: string[]) {
     .slice(-9000);
 }
 
+function readableError(error: unknown) {
+  if (
+    error instanceof OwnKeyFailure ||
+    (error instanceof HttpException && error.getStatus() < 500)
+  )
+    return error.message;
+  return "The answer was interrupted. Try again.";
+}
+
 @Injectable()
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
@@ -470,6 +484,11 @@ export class ChatService {
     @Optional() private artifacts?: ArtifactsService,
     @Optional() private ownKeys?: OwnKeysService,
   ) {
+    this.integrationTools?.registerBuiltin(
+      "genyxo",
+      "Genyxo",
+      (userId, tool, args) => this.runConfirmed(userId, tool, args),
+    );
     const groqKey = this.configService.get<string>("GROQ_API_KEY");
     if (groqKey)
       this.groq = new OpenAI({
@@ -987,6 +1006,7 @@ export class ChatService {
   }
 
   private async summarizeTurns(
+    userId: number,
     existing: string,
     older: Message[],
     own?: OwnModel | null,
@@ -1013,7 +1033,7 @@ export class ChatService {
             SUMMARY_PROMPT,
             prompt,
             AbortSignal.timeout(45_000),
-            { maxTokens: 2400 },
+            { userId, maxTokens: 2400 },
           )
         ).trim();
         if (text.length > 40) return text.slice(0, 9000);
@@ -1033,7 +1053,7 @@ export class ChatService {
     own?: OwnModel | null,
   ): Promise<string> {
     const next =
-      (await this.summarizeTurns(summary, older, own)) ||
+      (await this.summarizeTurns(conversation.userId, summary, older, own)) ||
       condenseTurns(
         summary,
         older.map((item) => this.renderMessageForSummary(item)),
@@ -1605,11 +1625,9 @@ export class ChatService {
         sources,
       };
     } catch (error) {
-      await this.usersService.addCredits(userId, config.cost);
-      await this.usersService.logTransaction(
+      await this.usersService.refundCredits(
         userId,
         config.cost,
-        TransactionType.REFUND,
         `Alternative AI refund: ${model}`,
       );
       throw error;
@@ -1997,15 +2015,11 @@ export class ChatService {
         this.pricingService.getModelConfig(model)?.type !== ModelType.TEXT
       ) {
         if (cost > 0)
-          await Promise.all([
-            this.usersService.addCredits(userId, cost),
-            this.usersService.logTransaction(
-              userId,
-              cost,
-              TransactionType.REFUND,
-              `Voice turn answered in chat: ${labelOf(model)}`,
-            ),
-          ]);
+          await this.usersService.refundCredits(
+            userId,
+            cost,
+            `Voice turn answered in chat: ${labelOf(model)}`,
+          );
         cost = 0;
         own = undefined;
         model = "google/gemini-3.5-flash";
@@ -2069,15 +2083,11 @@ export class ChatService {
         // so the turn moves to it instead of failing.
         const reader = "google/gemini-3.5-flash";
         if (cost > 0) {
-          await Promise.all([
-            this.usersService.addCredits(userId, cost),
-            this.usersService.logTransaction(
-              userId,
-              cost,
-              TransactionType.REFUND,
-              `Scanned PDF read by ${labelOf(reader)}`,
-            ),
-          ]);
+          await this.usersService.refundCredits(
+            userId,
+            cost,
+            `Scanned PDF read by ${labelOf(reader)}`,
+          );
         }
         turnOptions.route = reserveRoute(
           model,
@@ -2372,7 +2382,7 @@ export class ChatService {
       const actionIds: string[] = [];
       // A browser that left only stops receiving tokens; the reply goes on
       // until it is complete (and saved) unless Stop or a timeout aborts it.
-      const emit = async (token: string) => {
+      const write = async (token: string) => {
         turnProgress++;
         if (firstTokenMs === undefined && token.trim()) {
           firstTokenMs = Date.now() - turnStartedAt;
@@ -2384,6 +2394,64 @@ export class ChatService {
           `data: ${stringifyTokenEvent({ token, conversationId: conversation.id })}\n\n`,
         );
         return !abortController.signal.aborted;
+      };
+      const written = new ModelText(
+        write,
+        normalizedFiles.some((file) => file.name === "genyxo-code.txt")
+          ? ["next", "hand", "action"]
+          : ["next"],
+      );
+      const emit = async (token: string) => {
+        await written.end();
+        return write(token);
+      };
+      const history = dbMessages.filter((item) => item.id !== userMsg.id);
+      const answered = history.some((item) => item.sender === "bot");
+      const trust = new TurnTrust(
+        [
+          text,
+          ...history
+            .filter((item) => item.sender === "user")
+            .map((item) => String(item.content || "")),
+        ],
+        {
+          outside: answered || normalizedFiles.length > 0,
+          personal:
+            normalizedFiles.length > 0 ||
+            projectSources.length > 0 ||
+            history.some((item) => Boolean(item.files?.length)) ||
+            (answered && Boolean(toolset)),
+        },
+      );
+      const askFirst = async (
+        tool: string,
+        input: Record<string, unknown>,
+        title: string,
+        fields: { label: string; value: string }[],
+        body?: string,
+      ) => {
+        if (!this.integrationTools)
+          return { error: "This needs the user's confirmation first." };
+        const outcome = await this.integrationTools.proposeBuiltin(
+          userId,
+          "genyxo",
+          tool,
+          {
+            input,
+            conversationId: conversation.id,
+            model,
+            timezone: timezone ?? null,
+            language:
+              turnOptions.language ||
+              turnOptions.locales?.[0]?.split("-")[0] ||
+              null,
+          },
+          { title, fields, body },
+          { conversationId: conversation.id },
+        );
+        if (outcome.actionId) actionIds.push(outcome.actionId);
+        if (outcome.card) await emit(outcome.card);
+        return outcome.output;
       };
       // The model's reasoning summary: shown in the answer's "How it got
       // there" panel, never in the answer itself.
@@ -2404,7 +2472,7 @@ export class ChatService {
       const documents =
         openFiles &&
         new ArtifactStream({
-          text: emit,
+          text: (token) => written.push(token),
           open: async (target) => {
             const step =
               target.action === "create"
@@ -2442,8 +2510,9 @@ export class ChatService {
           },
         });
       const say = (token: string) =>
-        documents ? documents.push(token) : emit(token);
-      const runTool = async (name: string, args: unknown) => {
+        documents ? documents.push(token) : written.push(token);
+      let skillOpened = false;
+      const startTool = async (name: string, args: unknown) => {
         turnProgress++;
         const input =
           args && typeof args === "object" ? (args as Record<string, any>) : {};
@@ -2451,6 +2520,7 @@ export class ChatService {
           const step = skillActivity(skills, input.skill);
           toolSteps.push(step);
           res.write(`data: ${activityEvent(step)}\n\n`);
+          skillOpened = true;
           return runSkillTool(this.skills!, userId, skills, input);
         }
         if (liveData && isLiveDataTool(name)) {
@@ -2484,6 +2554,7 @@ export class ChatService {
             webSources,
             mapsContext?.language || turnOptions.language,
             siteOpen,
+            (url) => trust.mayOpen(url),
           );
         }
         if (tasks && isTaskTool(name)) {
@@ -2494,6 +2565,27 @@ export class ChatService {
 
 `,
           );
+          if (trust.tookOutside)
+            return askFirst(
+              name,
+              input,
+              "Schedule a task",
+              [
+                { label: "Task", value: String(input.title || "") },
+                {
+                  label: "When",
+                  value: [
+                    input.repeat,
+                    input.date,
+                    input.time,
+                    input.inMinutes ? `in ${input.inMinutes} min` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                },
+              ],
+              String(input.prompt || ""),
+            );
           try {
             const task = await this.scheduled!.create(userId, input, {
               conversationId: conversation.id,
@@ -2536,6 +2628,7 @@ export class ChatService {
             name,
             input,
             siteOpen,
+            trust,
           );
           if (outcome.actionId) actionIds.push(outcome.actionId);
           if (outcome.card) await emit(outcome.card);
@@ -2573,6 +2666,18 @@ export class ChatService {
           const step = memoryActivity();
           toolSteps.push(step);
           res.write(`data: ${activityEvent(step)}\n\n`);
+          if (trust.tookOutside)
+            return askFirst(
+              name,
+              input,
+              name === "genyxo_forget" ? "Forget a fact" : "Remember a fact",
+              [
+                {
+                  label: name === "genyxo_forget" ? "About" : "Fact",
+                  value: String(input.fact || input.about || ""),
+                },
+              ],
+            );
           // Read afresh: the chat may have moved into or out of a project.
           const scope = await this.conversationRepository.findOne({
             where: { id: conversation.id, userId },
@@ -2607,6 +2712,18 @@ export class ChatService {
           const step = mediaActivity(name);
           toolSteps.push(step);
           res.write(`data: ${activityEvent(step)}\n\n`);
+          const price = mediaPrice(name, input, attachedImages.length > 0);
+          if (
+            price >= CONFIRM_CREDITS ||
+            (price > 0 && trust.tookOutside && !input.useAttachedImages)
+          )
+            return askFirst(
+              name,
+              input,
+              mediaActivity(name),
+              [{ label: "Price", value: `${price} credits` }],
+              String(input.prompt || input.text || ""),
+            );
           const made = await runMediaTool(
             this.mediaService!,
             name,
@@ -2633,6 +2750,11 @@ export class ChatService {
           return {
             error: `There is no tool named "${name}". Answer with what you know, or use one of the tools you were given.`,
           };
+        if (
+          !toolset.tools.find((tool) => tool.name === name)!.writes(input) &&
+          !trust.mayPass(input)
+        )
+          return { error: ADDRESS_HELD };
         const step = this.integrationTools.activity(toolset, name);
         toolSteps.push(step);
         res.write(`data: ${activityEvent(step)}\n\n`);
@@ -2641,11 +2763,22 @@ export class ChatService {
           toolset,
           name,
           args,
-          { conversationId: conversation.id },
+          { conversationId: conversation.id, careful: skillOpened },
         );
         if (outcome.actionId) actionIds.push(outcome.actionId);
         if (outcome.card) await emit(outcome.card);
         return outcome.output;
+      };
+      const runTool = async (name: string, args: unknown) => {
+        const output = await startTool(name, args);
+        if (isWebTool(name) || isBrowserTool(name) || isSkillTool(name))
+          trust.learn(output);
+        else if (isRecallTool(name)) trust.learn(output, true);
+        else if (isCodeTool(name)) {
+          if (codeFiles.length) trust.learn(output, true);
+        } else if (toolset?.tools.some((tool) => tool.name === name))
+          trust.learn(output, true);
+        return output;
       };
       const stepLimitNote = `\n\n_Stopped after ${stepLimit} steps. Ask me to continue if you need more._`;
 
@@ -2670,15 +2803,11 @@ export class ChatService {
           const viewerCost =
             this.pricingService.getModelConfig(viewer)?.cost ?? 0;
           if (viewerCost < cost) {
-            await Promise.all([
-              this.usersService.addCredits(userId, cost - viewerCost),
-              this.usersService.logTransaction(
-                userId,
-                cost - viewerCost,
-                TransactionType.REFUND,
-                `Vision model refund: ${labelOf(model)} → ${labelOf(viewer)}`,
-              ),
-            ]);
+            await this.usersService.refundCredits(
+              userId,
+              cost - viewerCost,
+              `Vision model refund: ${labelOf(model)} → ${labelOf(viewer)}`,
+            );
             cost = viewerCost;
           }
           turnOptions.route = reserveRoute(
@@ -2755,6 +2884,7 @@ export class ChatService {
                     system,
                     prompt,
                     abortController.signal,
+                    { userId },
                   );
                 let answer = "";
                 for await (const token of own.write(
@@ -2772,15 +2902,16 @@ export class ChatService {
                     prompt,
                     abortController.signal,
                   ))
-                    if (token && !(await emit(token))) break;
+                    if (token && !(await written.push(token))) break;
                   return;
                 }
                 await this.streamText(
                   model,
                   `${system}\n\n${baseInstruction}`,
                   prompt,
-                  emit,
+                  (token) => written.push(token),
                   abortController.signal,
+                  userId,
                 );
               },
             });
@@ -3228,15 +3359,11 @@ export class ChatService {
           );
           // The user pays for the model that answered, never more.
           if (reserveCost < cost) {
-            await Promise.all([
-              this.usersService.addCredits(userId, cost - reserveCost),
-              this.usersService.logTransaction(
-                userId,
-                cost - reserveCost,
-                TransactionType.REFUND,
-                `Reserve model refund: ${labelOf(model)} → ${labelOf(reserve)}`,
-              ),
-            ]);
+            await this.usersService.refundCredits(
+              userId,
+              cost - reserveCost,
+              `Reserve model refund: ${labelOf(model)} → ${labelOf(reserve)}`,
+            );
             cost = reserveCost;
           }
           turnOptions.route = reserveRoute(
@@ -3259,6 +3386,7 @@ export class ChatService {
       }
 
       await documents?.end();
+      await written.end();
       const salvageKind = turnOptions.artifactKind ?? wantedKind(text);
       const salvaged = salvageKind ? salvageFile(salvageKind, fullReply) : "";
       if (
@@ -3290,15 +3418,11 @@ export class ChatService {
 
       if (!fullReply.trim()) {
         await this.workspaceService?.failRequest(userId, clientRequestId);
-        await Promise.all([
-          this.usersService.addCredits(userId, cost),
-          this.usersService.logTransaction(
-            userId,
-            cost,
-            TransactionType.REFUND,
-            `Stream Error Refund: ${model}`,
-          ),
-        ]);
+        await this.usersService.refundCredits(
+          userId,
+          cost,
+          `Stream Error Refund: ${model}`,
+        );
         const rolledBack = await this.rollbackFailedTurn(
           userId,
           turn,
@@ -3398,15 +3522,11 @@ export class ChatService {
 
       this.logger.error(`Stream Error: ${error.message}`);
 
-      await Promise.all([
-        this.usersService.addCredits(userId, cost),
-        this.usersService.logTransaction(
-          userId,
-          cost,
-          TransactionType.REFUND,
-          `Stream Error Refund: ${model}`,
-        ),
-      ]);
+      await this.usersService.refundCredits(
+        userId,
+        cost,
+        `Stream Error Refund: ${model}`,
+      );
 
       const rolledBack = await this.rollbackFailedTurn(
         userId,
@@ -3414,7 +3534,7 @@ export class ChatService {
         !conversationId,
       );
       res.write(
-        `data: ${stringifyErrorEvent({ error: error.message || "Connection lost or payload too large", ...rolledBack })}\n\n`,
+        `data: ${stringifyErrorEvent({ error: readableError(error), ...rolledBack })}\n\n`,
       );
       res.end();
     } finally {
@@ -3479,7 +3599,7 @@ export class ChatService {
             SIMPLIFY_PROMPT,
             source.slice(0, 40_000),
             AbortSignal.timeout(60_000),
-            { maxTokens: 4000 },
+            { userId, maxTokens: 4000 },
           )
         )
           .trim()
@@ -3544,7 +3664,7 @@ export class ChatService {
           REVISE_PROMPT,
           prompt,
           AbortSignal.timeout(60_000),
-          { maxTokens: 4000, json: true },
+          { userId, maxTokens: 4000, json: true },
         );
         const json = /\{[\s\S]*\}/.exec(raw)?.[0];
         const edit = json
@@ -3612,12 +3732,13 @@ export class ChatService {
     system: string,
     prompt: string,
     signal: AbortSignal,
-    options: { maxTokens?: number; json?: boolean } = {},
+    options: { userId: number; maxTokens?: number; json?: boolean },
   ): Promise<string> {
     if (this.aiGateway?.isEnabled()) {
       const res = await this.aiGateway.complete(
         {
           model,
+          user_id: String(options.userId),
           system_prompt: system,
           messages: [{ role: "user", content: prompt }],
           max_tokens: options.maxTokens ?? 800,
@@ -3668,6 +3789,7 @@ export class ChatService {
     prompt: string,
     emit: (token: string) => Promise<boolean>,
     signal: AbortSignal,
+    userId: number,
   ) {
     if (this.aiGateway?.isEnabled()) {
       for await (const ev of this.aiGateway.streamChat(
@@ -3676,6 +3798,7 @@ export class ChatService {
           // explicit stop/timeout must reach the producer, not just its reader.
           cancel_on_disconnect: true,
           model,
+          user_id: String(userId),
           system_prompt: system,
           messages: [{ role: "user", content: prompt }],
           max_tokens: maxOutputFor(model, this.getMaxOutputTokens()),
@@ -3727,6 +3850,51 @@ export class ChatService {
       const token = chunk.choices[0]?.delta?.content || "";
       if (token && !(await emit(token))) break;
     }
+  }
+
+  private async runConfirmed(
+    userId: number,
+    tool: string,
+    stored: Record<string, any>,
+  ) {
+    const input = (stored.input ?? {}) as Record<string, any>;
+    const conversationId = Number(stored.conversationId);
+    const chat = await this.conversationRepository.findOne({
+      where: { id: conversationId, userId },
+      select: ["id", "projectId"],
+    });
+    if (!chat) throw new Error("This chat no longer exists");
+    const language = stored.language || undefined;
+    if (isTaskTool(tool) && this.scheduled) {
+      const task = await this.scheduled.create(userId, input, {
+        conversationId,
+        model: stored.model,
+        timezone: stored.timezone || undefined,
+        language,
+      });
+      return { task: { id: task.id, title: task.title } };
+    }
+    if (isMemoryTool(tool) && this.workspaceService) {
+      const done = await runMemoryTool(
+        this.workspaceService,
+        userId,
+        tool,
+        input,
+        chat.projectId ?? null,
+      );
+      if ("error" in done.output) throw new Error(String(done.output.error));
+      return done.output;
+    }
+    if (isMediaTool(tool) && this.mediaService) {
+      const made = await runMediaTool(this.mediaService, tool, input, {
+        userId,
+        conversationId,
+        language,
+      });
+      if (!made.media) throw new Error(String(made.output.error));
+      return { media: made.media };
+    }
+    throw new Error("This action is no longer available");
   }
 
   /** Conversations of this user whose reply is still being generated. */
@@ -3843,7 +4011,7 @@ export class ChatService {
    * The user's request as one detailed English prompt for an image model.
    * Fast free models write it; the original text is used if none answers.
    */
-  private async imagePrompt(request: string, context = "") {
+  private async imagePrompt(userId: number, request: string, context = "") {
     const system =
       "You write prompts for an image generation model. Turn the user's request (any language) into one detailed English prompt: subject, appearance, setting, style, composition, lighting. Keep exactly what the user asked for and add nothing they did not imply. Output only the prompt, under 120 words.";
     const input = [
@@ -3864,7 +4032,7 @@ export class ChatService {
             system,
             input,
             AbortSignal.timeout(12_000),
-            { maxTokens: 400 },
+            { userId, maxTokens: 400 },
           )
         ).trim();
         if (written.length > 8) return written.slice(0, 1500);
@@ -3895,7 +4063,7 @@ export class ChatService {
         const record = await this.mediaService.image({
           userId: owner.userId,
           conversationId: owner.conversationId,
-          prompt: await this.imagePrompt(prompt, summary),
+          prompt: await this.imagePrompt(owner.userId, prompt, summary),
           model,
         });
         const alt = prompt.replace(/[[\]()\n]/g, " ").slice(0, 120);
@@ -4051,40 +4219,6 @@ export class ChatService {
     }
   }
 
-  async generateVideo(prompt: string, model: string) {
-    try {
-      const webhookUrl = `${this.configService.get("SITE_URL")}/chat/webhook/video?secret=${this.configService.get("WEBHOOK_SECRET")}`;
-
-      const modelTarget = model.startsWith("fal-ai/")
-        ? model
-        : `fal-ai/${model}`;
-
-      const submitFalCall = () =>
-        fal.queue.submit(modelTarget, {
-          input: {
-            prompt: prompt,
-            video_size: "landscape",
-          },
-          webhookUrl: webhookUrl,
-        });
-
-      const result: any = this.circuitBreakerService
-        ? await this.circuitBreakerService.execute(
-            CIRCUIT_BREAKER_NAMES.FAL_AI,
-            submitFalCall,
-          )
-        : await submitFalCall();
-
-      return {
-        videoUrl: result.video?.url,
-        requestId: result.request_id,
-      };
-    } catch (error) {
-      this.logger.error("Video Generation Error:", error);
-      throw new Error("Failed to generate video");
-    }
-  }
-
   /**
    * Saves one spoken exchange from a Gemini Live call into a chat, creating
    * the chat on the first turn, so voice calls read like typed ones later.
@@ -4158,11 +4292,10 @@ export class ChatService {
       .reverse()
       .map(
         (message) =>
-          `${message.sender === "bot" ? "Assistant" : "User"}: ${String(
-            message.content || "",
-          )
-            .replace(/```[\s\S]*?```/g, "[code block]")
-            .slice(0, 600)}`,
+          `${message.sender === "bot" ? "Assistant" : "User"}: ${replaceFences(
+            String(message.content || ""),
+            "[code block]",
+          ).slice(0, 600)}`,
       )
       .join("\n");
     return [

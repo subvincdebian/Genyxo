@@ -51,6 +51,10 @@ export class TenantContextInterceptor implements NestInterceptor {
     if (authHeader?.startsWith("Bearer gx_live_")) {
       const rawKey = authHeader.slice("Bearer ".length).trim();
       const validated = await this.apiKeysService.validateKey(rawKey);
+      if (orgId && orgId !== validated.orgId)
+        throw new ForbiddenException(
+          "Access denied: the API key belongs to another organization",
+        );
       orgId = validated.orgId;
       apiKeyId = validated.apiKey.id;
       scopes = validated.scopes;
@@ -90,7 +94,6 @@ export class TenantContextInterceptor implements NestInterceptor {
       req.org = org;
       if (org.zdrEnabled && res && typeof res.header === "function") {
         res.header("Cache-Control", "no-store, no-cache, must-revalidate");
-        res.header("X-Genyxo-ZDR", "enforced");
       }
     }
 

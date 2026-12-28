@@ -1,3 +1,4 @@
+import { replaceTags } from "../../common/plain-text";
 export const ARTIFACT_KINDS = [
   "doc",
   "slides",
@@ -51,12 +52,14 @@ export const cleanTitle = (value: string) =>
     .trim()
     .slice(0, MAX_TITLE);
 
-export function titleFrom(content: string): string {
+export function titleFrom(source: string): string {
+  const content = source.trimStart().slice(0, 4000);
   const heading = /^\s*(?:#{1,3}\s+|<h\d align="\w+">)(.+)$/m.exec(content);
   const line =
     heading?.[1] ??
     content.split("\n").find((row) => row.trim() && !row.startsWith("%%"));
-  return cleanTitle(
-    (line ?? "").replace(/<[^>]+>/g, "").replace(/[*_`#$]/g, ""),
-  ).slice(0, 90);
+  return cleanTitle(replaceTags(line ?? "", "").replace(/[*_`#$]/g, "")).slice(
+    0,
+    90,
+  );
 }

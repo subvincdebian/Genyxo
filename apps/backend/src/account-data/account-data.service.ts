@@ -1,3 +1,4 @@
+import { replaceFences } from "../common/plain-text";
 import {
   BadRequestException,
   Injectable,
@@ -256,8 +257,7 @@ export class AccountDataService {
                 title,
                 model: message.model,
                 createdAt: message.createdAt,
-                text: message.text
-                  .replace(/```[\s\S]*?(?:```|$)/g, " ")
+                text: replaceFences(message.text, " ", true)
                   .replace(/\s+/g, " ")
                   .trim()
                   .slice(0, 160),

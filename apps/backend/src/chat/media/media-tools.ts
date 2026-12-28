@@ -96,6 +96,19 @@ const TOOLS: MediaTool[] = [
   },
 ];
 
+export const CONFIRM_CREDITS = 50;
+export function mediaPrice(
+  name: string,
+  args: Record<string, unknown>,
+  attached: boolean,
+) {
+  const kind = TOOLS.find((tool) => tool.name === name)?.kind;
+  if (!kind) return 0;
+  return kind === "image" && !(args.useAttachedImages && attached)
+    ? 0
+    : MEDIA_COSTS[kind];
+}
+
 export const isMediaTool = (name: string) =>
   TOOLS.some((tool) => tool.name === name);
 
@@ -171,6 +184,12 @@ export async function runMediaTool(
         : `\n\n\`\`\`genyxo-media\n${JSON.stringify({ id: record.id, kind: record.kind, status: record.status, title: clean(prompt) })}\n\`\`\`\n\n`;
     return {
       markdown,
+      media: {
+        id: record.id,
+        kind: record.kind,
+        status: record.status,
+        title: clean(prompt),
+      },
       output: {
         status: record.status === "pending" ? "started" : "done",
         kind: record.kind,

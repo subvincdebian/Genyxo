@@ -35,6 +35,8 @@ describe("Admin API authorization after removing legacy HTML", () => {
             trackSession: async () => "fixture-session",
             verifySession: async () => "fixture-session",
             getSessionVersion: async () => 0,
+            currentRole: async (id: number) =>
+              id === 1 ? Role.ADMIN : Role.USER,
             findAuthUserById: async (id: number) => ({
               id,
               email: "fixture@example.test",

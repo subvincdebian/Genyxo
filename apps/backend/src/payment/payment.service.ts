@@ -1,3 +1,4 @@
+import { RedisCacheService } from "../common/redis-cache.service";
 import {
   Injectable,
   BadRequestException,
@@ -95,23 +96,6 @@ function trustedPayload(data: object): Record<string, unknown> | null {
   }
 }
 
-/**
- * From a body we could not verify keep only a few short identifiers, so a
- * stranger cannot fill the audit table with arbitrary data.
- */
-function untrustedSummary(body: Record<string, unknown>) {
-  const pick = (value: unknown) =>
-    typeof value === "string" || typeof value === "number"
-      ? String(value).slice(0, 64)
-      : null;
-  return {
-    order_id: pick(body.order_id),
-    payment_id: pick(body.payment_id),
-    invoice_id: pick(body.invoice_id),
-    payment_status: pick(body.payment_status),
-  };
-}
-
 function sameMoney(a: unknown, b: unknown): boolean {
   const x = Number(a);
   const y = Number(b);
@@ -169,6 +153,7 @@ export class PaymentService {
     private readonly billingService: BillingService,
     private readonly alerts: AlertsService,
     private readonly invoices: InvoicesService,
+    private readonly cache: RedisCacheService,
   ) {}
 
   /**
@@ -255,26 +240,16 @@ export class PaymentService {
     );
   }
 
-  /** MySQL named lock per buyer, held on one dedicated connection. */
   private async withBuyerLock<T>(userId: number, work: () => Promise<T>) {
-    const runner = this.transactionRepo.manager.connection.createQueryRunner();
-    await runner.connect();
-    const name = `genyxo:buy:${userId}`;
+    const release = await this.cache.lock(`buy:${userId}`, 30_000, 10_000);
+    if (!release)
+      throw new ConflictException(
+        "Another payment is being prepared. Try again in a moment.",
+      );
     try {
-      const [row] = (await runner.query("SELECT GET_LOCK(?, 10) AS ok", [
-        name,
-      ])) as { ok: number | string | null }[];
-      if (Number(row?.ok) !== 1)
-        throw new ConflictException(
-          "Another payment is being prepared. Try again in a moment.",
-        );
-      try {
-        return await work();
-      } finally {
-        await runner.query("SELECT RELEASE_LOCK(?)", [name]);
-      }
+      return await work();
     } finally {
-      await runner.release();
+      await release();
     }
   }
 
@@ -482,7 +457,6 @@ export class PaymentService {
         note: ipnSecret
           ? "Signature header missing or malformed"
           : "IPN secret not configured",
-        payload: untrustedSummary(body),
       });
       throw new BadRequestException("Invalid signature configuration");
     }
@@ -505,7 +479,6 @@ export class PaymentService {
         outcome: PaymentEventOutcome.BAD_SIGNATURE,
         signatureValid: false,
         note: "Signature does not match",
-        payload: untrustedSummary(body),
       });
       throw new BadRequestException("Invalid signature");
     }
@@ -633,6 +606,39 @@ export class PaymentService {
       if (paymentId && paymentId !== transaction.paymentId)
         await this.transactionRepo.update(txId, { paymentId });
 
+      if (
+        transaction.status === TransactionStatus.APPROVED &&
+        status === "refunded"
+      ) {
+        const taken = await this.takeBack(txId);
+        if (taken || !event.quiet)
+          await this.recordEvent({
+            ...base,
+            outcome: taken
+              ? PaymentEventOutcome.APPLIED
+              : PaymentEventOutcome.UNCHANGED,
+            statusBefore: transaction.status,
+            statusAfter: transaction.status,
+            creditsAdded: -taken,
+            note: taken
+              ? `Refunded, ${taken} credits taken back`
+              : "Already refunded",
+          });
+        if (taken)
+          void this.alerts.alert({
+            key: `payment-refunded:${txId}`,
+            severity: "critical",
+            title: "A credited payment was refunded",
+            details: { order: txId, credits: taken },
+          });
+        return {
+          outcome: taken
+            ? PaymentEventOutcome.APPLIED
+            : PaymentEventOutcome.UNCHANGED,
+          statusAfter: transaction.status,
+        };
+      }
+
       // A delayed or repeated update must never reopen a credited payment.
       if (transaction.status === TransactionStatus.APPROVED) {
         if (!event.quiet)
@@ -695,6 +701,60 @@ export class PaymentService {
         statusAfter: transaction.status,
       };
     }
+  }
+
+  private takeBack(txId: number): Promise<number> {
+    return this.transactionRepo.manager
+      .transaction(async (manager) => {
+        const order = await manager.findOne(Transaction, {
+          where: { id: txId },
+          select: {
+            id: true,
+            status: true,
+            type: true,
+            userId: true,
+            creditsAmount: true,
+          },
+          lock: { mode: "pessimistic_write" },
+        });
+        if (
+          order?.status !== TransactionStatus.APPROVED ||
+          order.type !== TransactionType.PURCHASE
+        )
+          return 0;
+        const description = `Refund of order ${txId}`;
+        if (
+          await manager.findOne(Transaction, {
+            where: { userId: order.userId, description, provider: "INTERNAL" },
+            select: { id: true },
+          })
+        )
+          return 0;
+        const credits = Number(order.creditsAmount);
+        await manager.decrement(User, { id: order.userId }, "credits", credits);
+        await manager.save(
+          manager.create(Transaction, {
+            userId: order.userId,
+            amount: 0,
+            creditsAmount: -credits,
+            status: TransactionStatus.APPROVED,
+            type: TransactionType.SPEND,
+            provider: "INTERNAL",
+            description,
+          }),
+        );
+        return credits;
+      })
+      .then(async (credits) => {
+        if (credits) {
+          const order = await this.transactionRepo.findOne({
+            where: { id: txId },
+            select: ["id", "userId"],
+          });
+          if (order) await this.usersService.invalidateUserCache(order.userId);
+        }
+        return credits;
+      });
   }
 
   /** The audit trail of one order, newest first (admin only). */

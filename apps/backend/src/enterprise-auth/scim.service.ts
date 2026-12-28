@@ -1,209 +1,237 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
+  BadRequestException,
+  ForbiddenException,
   Injectable,
-  UnauthorizedException,
   NotFoundException,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
-import { OrgMembership, OrgRole, ScimToken } from "@genyxo/db";
+import { In, Repository } from "typeorm";
+import { Organization, OrgMembership, OrgRole, ScimToken } from "@genyxo/db";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
-
-export interface ScimUserPayload {
-  schemas?: string[];
-  externalId?: string;
-  userName: string;
-  active?: boolean;
-  displayName?: string;
-  roles?: Array<{ value: string }>;
-}
-
-export interface ScimUserResource {
-  schemas: string[];
-  id: string;
-  externalId?: string | null;
-  userName: string;
-  active: boolean;
-  meta: {
-    resourceType: "User";
-    created: string;
-    lastModified: string;
-  };
-}
+import { emailDomain } from "../organizations/organization-domains";
+import { User } from "../users/user.entity";
+import { UsersService } from "../users/users.service";
+import type {
+  ScimPageDto,
+  ScimPatchDto,
+  ScimUserDto,
+} from "./enterprise-auth.dto";
 
 const SCIM_USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User";
 const SCIM_LIST_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:ListResponse";
+const PAGE = 100;
 
 export function hashScimToken(rawToken: string): string {
   return createHash("sha256").update(rawToken, "utf8").digest("hex");
 }
 
+export function scimBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string") return undefined;
+  const text = value.trim().toLowerCase();
+  return text === "true" ? true : text === "false" ? false : undefined;
+}
+
+const directoryRole = (raw?: string): OrgRole => {
+  const role = Object.values(OrgRole).find(
+    (item) => item === raw?.trim().toLowerCase(),
+  );
+  return role && role !== OrgRole.OWNER ? role : OrgRole.MEMBER;
+};
+
 @Injectable()
 export class ScimService {
   constructor(
     @InjectRepository(ScimToken)
-    private readonly scimTokenRepo: Repository<ScimToken>,
+    private readonly tokens: Repository<ScimToken>,
     @InjectRepository(OrgMembership)
-    private readonly membershipRepo: Repository<OrgMembership>,
-    private readonly auditService: AuditService,
+    private readonly memberships: Repository<OrgMembership>,
+    @InjectRepository(Organization)
+    private readonly organizations: Repository<Organization>,
+    private readonly audit: AuditService,
+    private readonly users: UsersService,
   ) {}
 
-  async createToken(
-    orgId: string,
-    name: string,
-  ): Promise<{ token: ScimToken; rawToken: string }> {
+  async createToken(orgId: string, name: string) {
     const rawToken = `gx_scim_${randomBytes(24).toString("hex")}`;
-    const entity = this.scimTokenRepo.create({
-      orgId,
-      name,
-      tokenHash: hashScimToken(rawToken),
-      active: true,
+    const { tokenHash: _hidden, ...token } = await this.tokens.save(
+      this.tokens.create({
+        orgId,
+        name,
+        tokenHash: hashScimToken(rawToken),
+        active: true,
+      }),
+    );
+    return { token, rawToken };
+  }
+
+  listTokens(orgId: string) {
+    return this.tokens.find({
+      where: { orgId },
+      select: {
+        id: true,
+        name: true,
+        active: true,
+        lastUsedAt: true,
+        createdAt: true,
+      },
+      order: { createdAt: "DESC" },
+      take: 100,
     });
-    const saved = await this.scimTokenRepo.save(entity);
-    return { token: saved, rawToken };
+  }
+
+  async revokeToken(orgId: string, id: string) {
+    const { affected } = await this.tokens.update(
+      { id, orgId },
+      { active: false },
+    );
+    return Boolean(affected);
   }
 
   async authenticateBearer(authHeader?: string): Promise<string> {
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      throw new UnauthorizedException("Missing SCIM Bearer token");
-    }
-    const rawToken = authHeader.slice("Bearer ".length).trim();
-    const tokenHash = hashScimToken(rawToken);
-    const record = await this.scimTokenRepo.findOne({
-      where: { tokenHash, active: true },
-    });
-    if (!record) {
+    const raw = /^Bearer (gx_scim_[a-f0-9]{48})$/.exec(authHeader ?? "")?.[1];
+    const record =
+      raw &&
+      (await this.tokens.findOne({
+        where: { tokenHash: hashScimToken(raw), active: true },
+      }));
+    if (!record)
       throw new UnauthorizedException("Invalid or revoked SCIM token");
-    }
-    record.lastUsedAt = new Date();
-    await this.scimTokenRepo.save(record);
+    await this.tokens.update(record.id, { lastUsedAt: new Date() });
     return record.orgId;
   }
 
-  async listUsers(orgId: string): Promise<{
-    schemas: string[];
-    totalResults: number;
-    Resources: ScimUserResource[];
-  }> {
-    const members = await this.membershipRepo.find({ where: { orgId } });
+  async listUsers(orgId: string, page: ScimPageDto = {}) {
+    const start = page.startIndex ?? 1;
+    const take = page.count ?? PAGE;
+    const wanted = page.filter
+      ? /^\s*userName\s+eq\s+"([^"]{3,254})"\s*$/i.exec(page.filter)?.[1]
+      : undefined;
+    if (page.filter && !wanted)
+      throw new BadRequestException("Only a userName eq filter is supported");
+    const person = wanted
+      ? await this.users.findOneByEmail(wanted.toLowerCase())
+      : null;
+    const [rows, total] =
+      wanted && !person
+        ? [[], 0]
+        : await this.memberships.findAndCount({
+            where: { orgId, ...(person ? { userId: person.id } : {}) },
+            order: { createdAt: "ASC", id: "ASC" },
+            skip: start - 1,
+            take,
+          });
+    const emails = await this.emails(rows);
     return {
       schemas: [SCIM_LIST_SCHEMA],
-      totalResults: members.length,
-      Resources: members.map((m) => this.toScimResource(m, `user-${m.userId}`)),
+      totalResults: total,
+      startIndex: start,
+      itemsPerPage: rows.length,
+      Resources: rows.map((row) => this.resource(row, emails)),
     };
   }
 
-  async provisionUser(
-    orgId: string,
-    payload: ScimUserPayload,
-    resolveOrCreateUserId: (email: string) => Promise<number>,
-  ): Promise<ScimUserResource> {
-    const email = payload.userName.trim().toLowerCase();
-    const userId = await resolveOrCreateUserId(email);
-    const requestedRole = this.mapScimRole(payload.roles?.[0]?.value);
-    const isActive = payload.active !== false;
-
-    let membership = await this.membershipRepo.findOne({
-      where: { orgId, userId },
+  private async emails(rows: readonly OrgMembership[]) {
+    if (!rows.length) return new Map<number, string>();
+    const people = await this.memberships.manager.find(User, {
+      where: { id: In(rows.map((row) => row.userId)) },
+      select: { id: true, email: true },
     });
-    if (membership) {
-      membership.active = isActive;
-      membership.role = requestedRole;
-      membership.scimExternalId =
-        payload.externalId ?? membership.scimExternalId;
-    } else {
-      membership = this.membershipRepo.create({
-        orgId,
-        userId,
-        role: requestedRole,
-        active: isActive,
-        scimExternalId: payload.externalId ?? null,
-      });
-    }
-
-    const saved = await this.membershipRepo.save(membership);
-
-    await this.auditService.record({
-      orgId,
-      userId,
-      action: isActive
-        ? AuditAction.SCIM_USER_PROVISIONED
-        : AuditAction.SCIM_USER_DEACTIVATED,
-      resource: "org_membership",
-      resourceId: saved.id,
-      newValues: {
-        email,
-        role: saved.role,
-        active: saved.active,
-        scimExternalId: saved.scimExternalId,
-      },
-    });
-
-    return this.toScimResource(saved, email);
+    return new Map(people.map(({ id, email }) => [id, email]));
   }
 
-  async updateUserActiveStatus(
-    orgId: string,
-    membershipId: string,
-    active: boolean,
-    onDeactivate?: (userId: number) => Promise<void>,
-  ): Promise<ScimUserResource> {
-    const membership = await this.membershipRepo.findOne({
-      where: { id: membershipId, orgId },
+  async provisionUser(orgId: string, payload: ScimUserDto) {
+    const email = payload.userName.trim().toLowerCase();
+    const org = await this.organizations.findOne({ where: { id: orgId } });
+    if (
+      !org?.domainVerified ||
+      !org.domain ||
+      !email.includes("@") ||
+      emailDomain(email) !== org.domain
+    )
+      throw new ForbiddenException(
+        "Only addresses on the verified company domain can be added",
+      );
+    const person =
+      (await this.users.findOneByEmail(email)) ??
+      (await this.users.create({
+        email,
+        name: (payload.displayName || email.split("@")[0]).slice(0, 100),
+      }));
+    const known = await this.memberships.findOne({
+      where: { orgId, userId: person.id },
     });
-    if (!membership) {
-      throw new NotFoundException("SCIM user not found in organization");
+    if (known?.role === OrgRole.OWNER)
+      throw new ForbiddenException("An owner is managed in Genyxo only");
+    const active = scimBoolean(payload.active) ?? true;
+    const saved = await this.memberships.save(
+      Object.assign(
+        known ?? this.memberships.create({ orgId, userId: person.id }),
+        {
+          role: directoryRole(payload.roles?.[0]?.value),
+          active,
+          scimExternalId: payload.externalId ?? known?.scimExternalId ?? null,
+        },
+      ),
+    );
+    if (!active) await this.users.endAllSessions(person.id);
+    await this.record(saved, active);
+    return this.resource(saved, new Map([[person.id, email]]));
+  }
+
+  async patchUser(orgId: string, id: string, body: ScimPatchDto) {
+    let active = scimBoolean(body.active);
+    for (const { path, value } of body.Operations ?? []) {
+      const next = scimBoolean(
+        path?.toLowerCase() === "active"
+          ? value
+          : !path && value && typeof value === "object"
+            ? (value as { active?: unknown }).active
+            : undefined,
+      );
+      if (next !== undefined) active = next;
     }
-
-    membership.active = active;
-    const saved = await this.membershipRepo.save(membership);
-
-    if (!active && onDeactivate) {
-      await onDeactivate(membership.userId);
+    const row = await this.memberships.findOne({ where: { id, orgId } });
+    if (!row) throw new NotFoundException("User not found");
+    if (active !== undefined && active !== row.active) {
+      if (row.role === OrgRole.OWNER)
+        throw new ForbiddenException("An owner is managed in Genyxo only");
+      await this.memberships.update({ id, orgId }, { active });
+      row.active = active;
+      if (!active) await this.users.endAllSessions(row.userId);
+      await this.record(row, active);
     }
+    return this.resource(row, await this.emails([row]));
+  }
 
-    await this.auditService.record({
-      orgId,
-      userId: membership.userId,
+  private record(row: OrgMembership, active: boolean) {
+    return this.audit.record({
+      orgId: row.orgId,
+      userId: row.userId,
       action: active
         ? AuditAction.SCIM_USER_PROVISIONED
         : AuditAction.SCIM_USER_DEACTIVATED,
       resource: "org_membership",
-      resourceId: saved.id,
-      newValues: { active: saved.active },
+      resourceId: row.id,
+      newValues: { role: row.role, active },
     });
-
-    return this.toScimResource(saved, `user-${saved.userId}`);
   }
 
-  private mapScimRole(rawRole?: string): OrgRole {
-    if (!rawRole) return OrgRole.MEMBER;
-    const normalized = rawRole.toLowerCase();
-    if (Object.values(OrgRole).includes(normalized as OrgRole)) {
-      return normalized as OrgRole;
-    }
-    return OrgRole.MEMBER;
-  }
-
-  private toScimResource(
-    membership: OrgMembership,
-    userName: string,
-  ): ScimUserResource {
+  private resource(row: OrgMembership, emails: ReadonlyMap<number, string>) {
+    const time = (value?: Date) => new Date(value ?? Date.now()).toISOString();
     return {
       schemas: [SCIM_USER_SCHEMA],
-      id: membership.id,
-      externalId: membership.scimExternalId ?? null,
-      userName,
-      active: membership.active,
+      id: row.id,
+      externalId: row.scimExternalId ?? null,
+      userName: emails.get(row.userId) ?? `user-${row.userId}`,
+      active: row.active,
       meta: {
-        resourceType: "User",
-        created: membership.createdAt
-          ? new Date(membership.createdAt).toISOString()
-          : new Date().toISOString(),
-        lastModified: membership.updatedAt
-          ? new Date(membership.updatedAt).toISOString()
-          : new Date().toISOString(),
+        resourceType: "User" as const,
+        created: time(row.createdAt),
+        lastModified: time(row.updatedAt),
       },
     };
   }

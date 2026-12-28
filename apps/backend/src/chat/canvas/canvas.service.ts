@@ -163,6 +163,7 @@ export class CanvasService {
               return !controller.signal.aborted;
             },
             controller.signal,
+            userId,
           );
           break;
         } catch (error) {

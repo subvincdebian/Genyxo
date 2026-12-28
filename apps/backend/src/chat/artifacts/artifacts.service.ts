@@ -1,8 +1,10 @@
+import { StorageQuota } from "../../common/limits/storage-quota.service";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
@@ -77,6 +79,7 @@ export class ArtifactsService {
     private readonly conversations: Repository<Conversation>,
     @InjectRepository(GeneratedMedia)
     private readonly media: Repository<GeneratedMedia>,
+    @Optional() private readonly quota?: StorageQuota,
   ) {}
 
   private async owned(userId: number, id: unknown) {
@@ -345,6 +348,7 @@ export class ArtifactsService {
         : null;
     const size = bytes && pictureSize(bytes);
     if (!bytes || !size) throw new BadRequestException("Unsupported image");
+    await this.quota?.reserve(userId, bytes.length);
     const id = randomUUID();
     const name = `image.${size.type}`;
     await this.media.insert({

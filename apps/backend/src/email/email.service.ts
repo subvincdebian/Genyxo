@@ -84,6 +84,37 @@ export class EmailService {
     });
   }
 
+  async sendSignInCode(email: string, code: string): Promise<void> {
+    await this.sendNotificationEmail({
+      email,
+      title: "Your sign-in code",
+      message: `${code} is your Genyxo sign-in code. It works for 10 minutes. If you did not try to sign in, change your password.`,
+      link: "/profile#security",
+      action: "Review security",
+    });
+  }
+
+  async sendOwnerCode(email: string, code: string): Promise<void> {
+    await this.sendNotificationEmail({
+      email,
+      title: "Confirm it is you",
+      message: `${code} is the code to save a copy of your data or delete your Genyxo account. It works for 10 minutes. If you did not ask for it, sign out on all devices.`,
+      link: "/profile#security",
+      action: "Review security",
+    });
+  }
+
+  async sendAccountExists(email: string): Promise<void> {
+    await this.sendNotificationEmail({
+      email,
+      title: "You already have an account",
+      message:
+        "Someone tried to create a Genyxo account with this address. You already have one: sign in, or reset your password if you forgot it. If it was not you, ignore this email.",
+      link: "/sign-in",
+      action: "Sign in",
+    });
+  }
+
   /** A generic account notification email (scheduled tasks, billing, security). */
   async sendNotificationEmail(input: {
     email: string;

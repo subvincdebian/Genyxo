@@ -1,3 +1,4 @@
+import { plainLinks, replaceFences } from "../../common/plain-text";
 import {
   BadRequestException,
   Injectable,
@@ -72,9 +73,7 @@ function changesTiming(input: Input) {
 
 /** Plain opening of an answer for a reminder bubble: no Markdown, code or cards. */
 export function answerPreview(markdown: string) {
-  const text = markdown
-    .replace(/```[\s\S]*?(```|$)/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+  const text = plainLinks(replaceFences(markdown, " ", true))
     .replace(/[*_#>`~|]+/g, "")
     .replace(/\s+/g, " ")
     .trim();

@@ -24,6 +24,7 @@ export type WorkspaceKind =
   | "pin"
   | "device-name"
   | "account-deletion"
+  | "account-export"
   | "skill"
   | "skill-files"
   | "own-key"

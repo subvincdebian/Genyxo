@@ -26,7 +26,10 @@ function buildDataSourceOptions(): DataSourceOptions {
       database: process.env.PGDATABASE || "genyxo",
       ssl:
         process.env.PGSSLMODE === "require"
-          ? { rejectUnauthorized: false }
+          ? {
+              rejectUnauthorized: true,
+              ...(process.env.PGSSL_CA ? { ca: process.env.PGSSL_CA } : {}),
+            }
           : undefined,
       entities: [path.join(__dirname, "../**/*.entity{.ts,.js}")],
       migrations: postgresMigrations,

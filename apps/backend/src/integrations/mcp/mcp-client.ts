@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto";
+import { limitedText, partnerFetch } from "../../chat/web/public-fetch";
+
 /**
  * Minimal Model Context Protocol client for remote servers over Streamable
  * HTTP: initialize, tools/list and tools/call. One session per server and
  * token is reused for a few minutes.
  */
+const MAX_ANSWER_BYTES = 8 * 1024 * 1024;
 const PROTOCOL_VERSION = "2025-06-18";
 const SESSION_TTL_MS = 10 * 60_000;
 const CLIENT_INFO = { name: "Genyxo", version: "1.0.0" };
@@ -43,13 +47,13 @@ const sessions = new Map<string, Session>();
 let nextId = 1;
 
 function sessionKey(url: string, token: string) {
-  return `${url}|${token.slice(-16)}`;
+  return `${url}|${createHash("sha256").update(token).digest("hex")}`;
 }
 
 /** Reads a JSON-RPC response from a JSON body or an SSE stream. */
 async function readResponse(response: Response, id: number): Promise<any> {
   const type = response.headers.get("content-type") || "";
-  const text = await response.text();
+  const text = await limitedText(response, MAX_ANSWER_BYTES);
   if (type.includes("text/event-stream")) {
     for (const block of text.split(/\r?\n\r?\n/)) {
       const data = block
@@ -87,7 +91,7 @@ async function post(
   };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (session?.id) headers["Mcp-Session-Id"] = session.id;
-  return fetch(url, {
+  return partnerFetch(url, {
     method: "POST",
     headers,
     body: JSON.stringify(body),

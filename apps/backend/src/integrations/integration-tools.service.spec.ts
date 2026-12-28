@@ -1,6 +1,9 @@
 import { describeActionFences } from "./action-fence";
 import { findPlugin } from "./catalog";
-import { IntegrationToolsService } from "./integration-tools.service";
+import {
+  IntegrationToolsService,
+  mcpPreview,
+} from "./integration-tools.service";
 import { memoryRepository } from "./memory-repository.test-spec";
 import { buildMimeMessage } from "./tools/google";
 import { providerFetch } from "./tools/http";
@@ -10,7 +13,11 @@ import * as mcp from "./mcp/mcp-client";
 
 function setup(
   connected: string[] = ["github", "gmail"],
-  options: { policy?: string; mcpTools?: mcp.McpTool[] } = {},
+  options: {
+    policy?: string;
+    mcpTools?: mcp.McpTool[];
+    decide?: (toolName: string) => "forbid" | "permit";
+  } = {},
 ) {
   const fetchCalls: { url: string; init: any }[] = [];
   const responses: Record<string, unknown> = {};
@@ -42,6 +49,18 @@ function setup(
     integrations as any,
     actions as any,
     messages as any,
+    options.decide
+      ? ({
+          evaluateForUser: async (
+            _user: number,
+            _action: string,
+            { toolName }: { toolName: string },
+          ) => {
+            const effect = options.decide!(toolName);
+            return { allowed: effect === "permit", effect, reason: "company" };
+          },
+        } as any)
+      : undefined,
   );
   return { service, integrations, actions, messages, fetchCalls, responses };
 }
@@ -716,5 +735,66 @@ describe("provider helpers", () => {
       },
       required: ["mode"],
     });
+  });
+});
+
+describe("company rules in the chat", () => {
+  const issue = { name: "create_issue", description: "Create an issue" };
+
+  it("refuses a forbidden tool in the chat and on the confirmation card", async () => {
+    const callTool = jest.spyOn(mcp, "mcpCallTool").mockResolvedValue({});
+    let effect: "forbid" | "permit" = "permit";
+    const { service } = setup(["linear"], {
+      mcpTools: [issue],
+      decide: (name) => (/create_issue/.test(name) ? effect : "permit"),
+    });
+    const set = await service.toolset(9);
+    const name = set!.tools.find((tool) =>
+      /create_issue/.test(tool.name),
+    )!.name;
+    const asked = await service.call(9, set!, name, {}, { conversationId: 1 });
+    expect(asked.actionId).toBeTruthy();
+    effect = "forbid";
+    const refused = await service.call(9, set!, name, {}, {});
+    expect(refused.output).toMatchObject({ policyDenied: true });
+    const action = await service.confirm(9, asked.actionId!);
+    expect(action.status).toBe("failed");
+    expect(callTool).not.toHaveBeenCalled();
+    callTool.mockRestore();
+  });
+
+  it("asks before every change once a skill was opened", async () => {
+    const callTool = jest.spyOn(mcp, "mcpCallTool").mockResolvedValue({});
+    const { service } = setup(["linear"], {
+      policy: "low-risk",
+      mcpTools: [{ ...issue, annotations: { destructiveHint: false } }],
+    });
+    const set = await service.toolset(9);
+    const tool = set!.tools.find((item) => /create_issue/.test(item.name))!;
+    tool.risk = "low";
+    await service.call(9, set!, tool.name, {}, {});
+    expect(callTool).toHaveBeenCalledTimes(1);
+    const asked = await service.call(9, set!, tool.name, {}, { careful: true });
+    expect(asked.actionId).toBeTruthy();
+    expect(callTool).toHaveBeenCalledTimes(1);
+    callTool.mockRestore();
+  });
+
+  it("says what a card does not show", () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 42 }, (_, index) => [`field${index}`, "x"]),
+    );
+    const { fields } = mcpPreview("Do it", many);
+    expect(fields).toHaveLength(41);
+    expect(fields.at(-1)).toMatchObject({
+      label: "Not shown",
+      value: expect.stringContaining("2 more"),
+    });
+    const long = mcpPreview("Do it", {
+      a: "y".repeat(5000),
+      b: "z".repeat(4100),
+    });
+    expect(long.body).toHaveLength(5000);
+    expect(long.fields[0].value).toContain("100 characters not shown");
   });
 });

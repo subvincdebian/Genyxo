@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Organization } from "@genyxo/db";
+import { Organization, OrgMembership } from "@genyxo/db";
 import { Repository } from "typeorm";
 
 export type PolicyEffect = "permit" | "forbid";
@@ -72,13 +72,34 @@ export interface PolicyDecision {
   evaluatedBy: "cedar" | "opa";
 }
 
+const POLICY_TTL_MS = 60_000;
+const MEMBERS_TTL_MS = 30_000;
+
 function globMatch(pattern: string, value: string): boolean {
   if (pattern === "*") return true;
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*")
-    .replace(/\?/g, ".");
-  return new RegExp(`^${escaped}$`, "i").test(value);
+  const mask = pattern.toLowerCase();
+  const text = value.toLowerCase();
+  let at = 0;
+  let step = 0;
+  let star = -1;
+  let resume = 0;
+  while (at < text.length) {
+    if (mask[step] === "*") {
+      star = step++;
+      resume = at;
+    } else if (
+      step < mask.length &&
+      (mask[step] === "?" || mask[step] === text[at])
+    ) {
+      step += 1;
+      at += 1;
+    } else if (star >= 0) {
+      step = star + 1;
+      at = ++resume;
+    } else return false;
+  }
+  while (mask[step] === "*") step += 1;
+  return step === mask.length;
 }
 
 function matchesAny(
@@ -94,7 +115,10 @@ function matchesAny(
 export class McpPolicyEngine {
   private readonly logger = new Logger(McpPolicyEngine.name);
   private readonly orgPolicies = new Map<string, McpPolicyStatement[]>();
-  private readonly loadedOrgs = new Set<string>();
+  private readonly loads = new Map<
+    string,
+    { at: number; done: Promise<void> }
+  >();
   private readonly opaUrl: string;
   private readonly opaFailClosed: boolean;
 
@@ -102,15 +126,18 @@ export class McpPolicyEngine {
     @Optional()
     @InjectRepository(Organization)
     private readonly orgRepo?: Repository<Organization>,
+    @Optional()
+    @InjectRepository(OrgMembership)
+    private readonly memberships?: Repository<OrgMembership>,
   ) {
     this.opaUrl = (process.env.OPA_URL || "").replace(/\/+$/, "");
-    this.opaFailClosed = process.env.OPA_FAIL_CLOSED === "true";
+    this.opaFailClosed = process.env.OPA_FAIL_CLOSED !== "false";
   }
 
   /** Replaces the active Cedar-style policy set for an organization in memory. */
   setOrgPolicies(orgId: string, statements: McpPolicyStatement[]): void {
     this.orgPolicies.set(orgId, [...statements]);
-    this.loadedOrgs.add(orgId);
+    this.loads.set(orgId, { at: Date.now(), done: Promise.resolve() });
   }
 
   /** Persists the organization's MCP policies into Organization.settings.mcpPolicies (Postgres JSONB) and updates the local cache. */
@@ -118,7 +145,6 @@ export class McpPolicyEngine {
     orgId: string,
     statements: McpPolicyStatement[],
   ): Promise<McpPolicyStatement[]> {
-    this.setOrgPolicies(orgId, statements);
     if (this.orgRepo) {
       const org = await this.orgRepo.findOne({ where: { id: orgId } });
       if (org) {
@@ -127,21 +153,80 @@ export class McpPolicyEngine {
         await this.orgRepo.save(org);
       }
     }
+    this.setOrgPolicies(orgId, statements);
     return this.getOrgPolicies(orgId);
   }
 
-  /** Loads policies from Postgres once per orgId if not yet hydrated in memory. */
   async loadOrgPolicies(orgId: string): Promise<McpPolicyStatement[]> {
-    if (!this.loadedOrgs.has(orgId) && this.orgRepo) {
-      this.loadedOrgs.add(orgId);
-      const org = await this.orgRepo.findOne({ where: { id: orgId } });
-      const stored = (org?.settings as Record<string, unknown> | null)
-        ?.mcpPolicies;
-      if (Array.isArray(stored)) {
-        this.orgPolicies.set(orgId, stored as McpPolicyStatement[]);
+    if (this.orgRepo) {
+      let load = this.loads.get(orgId);
+      if (!load || Date.now() - load.at > POLICY_TTL_MS) {
+        load = { at: Date.now(), done: this.readPolicies(orgId) };
+        this.loads.set(orgId, load);
+      }
+      try {
+        await load.done;
+      } catch (error) {
+        if (this.loads.get(orgId) === load) this.loads.delete(orgId);
+        throw error;
       }
     }
     return this.getOrgPolicies(orgId);
+  }
+
+  private async readPolicies(orgId: string) {
+    const org = await this.orgRepo!.findOne({ where: { id: orgId } });
+    const stored = (org?.settings as Record<string, unknown> | null)
+      ?.mcpPolicies;
+    this.orgPolicies.set(
+      orgId,
+      Array.isArray(stored) ? (stored as McpPolicyStatement[]) : [],
+    );
+  }
+
+  async evaluateForUser(
+    userId: number,
+    action: PolicyEvaluationInput["action"],
+    resource: PolicyEvaluationInput["resource"],
+  ): Promise<PolicyDecision> {
+    let decision: PolicyDecision = {
+      allowed: true,
+      effect: "default_allow",
+      reason: "No organization MCP policies configured",
+      evaluatedBy: "cedar",
+    };
+    let requireConfirmation = false;
+    for (const member of await this.membershipsOf(userId)) {
+      const department = member.attributes?.department;
+      decision = await this.evaluate({
+        principal: {
+          orgId: member.orgId,
+          userId,
+          role: member.role,
+          department: typeof department === "string" ? department : undefined,
+        },
+        action,
+        resource,
+      });
+      if (!decision.allowed) return decision;
+      requireConfirmation ||= Boolean(decision.requireConfirmation);
+    }
+    return { ...decision, requireConfirmation };
+  }
+
+  private readonly members = new Map<
+    number,
+    { at: number; rows: Promise<OrgMembership[]> }
+  >();
+  private membershipsOf(userId: number): Promise<OrgMembership[]> {
+    if (!this.memberships) return Promise.resolve([]);
+    const known = this.members.get(userId);
+    if (known && Date.now() - known.at < MEMBERS_TTL_MS) return known.rows;
+    if (this.members.size > 5000) this.members.clear();
+    const rows = this.memberships.find({ where: { userId, active: true } });
+    this.members.set(userId, { at: Date.now(), rows });
+    rows.catch(() => this.members.delete(userId));
+    return rows;
   }
 
   /** Returns the configured policies for an organization. */
@@ -155,8 +240,20 @@ export class McpPolicyEngine {
    * falling back to the built-in Cedar evaluator unless `OPA_FAIL_CLOSED=true`.
    */
   async evaluate(input: PolicyEvaluationInput): Promise<PolicyDecision> {
-    if (input.principal.orgId && !this.loadedOrgs.has(input.principal.orgId)) {
-      await this.loadOrgPolicies(input.principal.orgId);
+    if (input.principal.orgId) {
+      try {
+        await this.loadOrgPolicies(input.principal.orgId);
+      } catch (error) {
+        this.logger.error(
+          `Policies of organization ${input.principal.orgId} could not be read: ${error instanceof Error ? error.message : "unknown"}`,
+        );
+        return {
+          allowed: false,
+          effect: "forbid",
+          reason: "The organization's rules could not be read. Try again soon.",
+          evaluatedBy: "cedar",
+        };
+      }
     }
     if (this.opaUrl) {
       const opaDecision = await this.evaluateOpa(input);

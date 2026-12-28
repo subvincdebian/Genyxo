@@ -1,3 +1,4 @@
+import { StorageQuota } from "../../common/limits/storage-quota.service";
 import {
   Injectable,
   Logger,
@@ -7,13 +8,11 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "crypto";
-import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import { Repository } from "typeorm";
 import { TransactionType } from "../../transactions/transaction.entity";
 import { UsersService } from "../../users/users.service";
 import { VoiceService } from "../voice/voice.service";
-import { isPrivateAddress } from "../web/public-fetch";
+import { publicBytes } from "../web/public-fetch";
 import { TemporalService } from "../../temporal/temporal.service";
 import { GeneratedMedia, MediaKind } from "./generated-media.entity";
 
@@ -110,6 +109,7 @@ export class MediaService {
     private readonly users: UsersService,
     @Optional() private readonly voice?: VoiceService,
     @Optional() private readonly temporal?: TemporalService,
+    @Optional() private readonly quota?: StorageQuota,
   ) {}
 
   private env(name: string) {
@@ -370,55 +370,12 @@ export class MediaService {
     }
     if (parsed.protocol !== "https:")
       throw new Error("The provider returned no file");
-    const host = parsed.hostname.replace(/^\[|\]$/g, "");
-    if (isIP(host)) {
-      if (isPrivateAddress(host))
-        throw new Error("Blocked media download host");
-    } else {
-      const resolved = await dnsLookup(host, { all: true }).catch(
-        () => [] as Array<{ address: string }>,
-      );
-      if (!resolved.length || resolved.some((e) => isPrivateAddress(e.address)))
-        throw new Error("Blocked media download host");
-    }
-    const response = await fetch(parsed.toString(), {
-      redirect: "error",
-      signal: AbortSignal.timeout(120_000),
-    });
-    if (!response.ok)
-      throw new Error(
-        `Could not fetch the generated file (${response.status})`,
-      );
-    const contentLength = Number(response.headers.get("content-length") || 0);
-    if (contentLength > MAX_STORED_BYTES)
-      throw new Error("The generated file is too large to store");
-    const reader = response.body?.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    if (reader) {
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value) {
-            total += value.byteLength;
-            if (total > MAX_STORED_BYTES) {
-              await reader.cancel().catch(() => undefined);
-              throw new Error("The generated file is too large to store");
-            }
-            chunks.push(value);
-          }
-        }
-      } finally {
-        reader.releaseLock();
-      }
-    }
-    const bytes = Buffer.concat(chunks);
+    const file = await publicBytes(parsed.toString(), MAX_STORED_BYTES);
+    if (file.status !== 200)
+      throw new Error(`Could not fetch the generated file (${file.status})`);
     return {
-      bytes,
-      mimeType:
-        response.headers.get("content-type")?.split(";")[0] ||
-        "application/octet-stream",
+      bytes: file.bytes,
+      mimeType: file.contentType.split(";")[0] || "application/octet-stream",
     };
   }
 
@@ -751,6 +708,10 @@ export class MediaService {
     return record;
   }
 
+  awaits(id: string) {
+    return this.media.existsBy({ id, status: "pending" });
+  }
+
   async finalizeVideo(id: string, resultUrl: string) {
     const file = await this.download(resultUrl);
     await this.media.update(
@@ -771,17 +732,23 @@ export class MediaService {
     if (updated.affected !== 1) return;
     const record = await this.media.findOne({ where: { id } });
     if (record && record.cost > 0) {
-      await this.users.addCredits(record.userId, record.cost);
-      await this.users.logTransaction(
+      await this.users.refundCredits(
         record.userId,
         record.cost,
-        TransactionType.REFUND,
         `AI ${record.kind} refund`,
       );
     }
   }
 
   // ---------- Reading ----------
+
+  async owner(id: string): Promise<number | null> {
+    const record = await this.media.findOne({
+      where: { id },
+      select: { id: true, userId: true },
+    });
+    return record?.userId ?? null;
+  }
 
   async status(id: string) {
     const record = await this.media.findOne({ where: { id } });
@@ -803,6 +770,7 @@ export class MediaService {
     mimeType: string,
     data: Buffer,
   ) {
+    await this.quota?.reserve(userId, data.length);
     const image = /^image\/(png|jpeg|webp|gif)$/.test(mimeType);
     const record = await this.media.save(
       this.media.create({

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type Redis from "ioredis";
 import type { CodeStore } from "./native-login";
 
@@ -73,17 +74,16 @@ export class RealNativeRedisState {
     };
   }
 
-  /** Extra global bound on pending authorization requests. Keep the real
-   * gateway's own IP/rate/traffic controls as a separate rollout gate. */
-  async allowStart(): Promise<boolean> {
+  async allowStart(address: string | undefined): Promise<boolean> {
+    const admit = (scope: string, most: number) =>
+      this.redis.eval(ADMIT_START, 1, PREFIX + scope, 60_000, most);
+    const own = createHash("sha256")
+      .update(address || "unknown")
+      .digest("hex")
+      .slice(0, 32);
     return (
-      (await this.redis.eval(
-        ADMIT_START,
-        1,
-        PREFIX + "start-rate",
-        60_000,
-        60,
-      )) === 1
+      (await admit("start-rate:" + own, 20)) === 1 &&
+      (await admit("start-rate", 1_200)) === 1
     );
   }
 }

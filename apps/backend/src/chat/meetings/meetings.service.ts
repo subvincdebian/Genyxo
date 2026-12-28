@@ -202,7 +202,7 @@ export class MeetingsService {
     }
   }
 
-  async summary({ text, language }: MeetingSummaryDto) {
+  async summary(userId: number, { text, language }: MeetingSummaryDto) {
     if (!text.trim()) throw new BadRequestException("empty_text");
     const signal = AbortSignal.timeout(TIMEOUT);
     for (const model of MODELS) {
@@ -214,7 +214,7 @@ export class MeetingsService {
             summaryPrompt(language),
             `<transcript>\n${text}\n</transcript>`,
             signal,
-            { maxTokens: 6_000 },
+            { userId, maxTokens: 6_000 },
           ),
         );
         if (found) return found;

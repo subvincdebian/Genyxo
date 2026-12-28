@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { JwtService } from "@nestjs/jwt";
 import type {
+  AccountDevices,
   AccountVersions,
   ActiveBrowserSessions,
 } from "./lab-account-sessions";
@@ -43,6 +44,7 @@ interface Row {
   parentVersion: number;
   expiresAtMs: number;
   audience: string;
+  listed?: true;
 }
 
 function verifyRow(raw: string, audience: string): Row | null {
@@ -79,6 +81,7 @@ export class RealNativeAccountSessions
     private readonly now: () => number = Date.now,
     private readonly displayNameWrite = false,
     private readonly workspace = false,
+    private readonly devices?: AccountDevices,
   ) {}
 
   private async active(p: Principal) {
@@ -147,6 +150,7 @@ export class RealNativeAccountSessions
     const issuedAt = this.now();
     const accessToken = "gx-native." + randomBytes(32).toString("base64url");
     const sessionDigest = sha(accessToken);
+    const listed = grant === WORKSPACE_GRANT && !!this.devices;
     const row: Row = {
       accountId: parent.accountId,
       parentSessionId: parent.sessionId,
@@ -160,6 +164,7 @@ export class RealNativeAccountSessions
             ),
       audience: this.audience,
       ...(grant ? { grant } : {}),
+      ...(listed ? { listed: true as const } : {}),
     };
     const raw = JSON.stringify(row),
       ttl = row.expiresAtMs - issuedAt;
@@ -174,8 +179,17 @@ export class RealNativeAccountSessions
         current?.sessionVersion === parent.sessionVersion &&
         current.expiresAtMs === parent.expiresAtMs &&
         expiresInSeconds > 0
-      )
+      ) {
+        if (listed)
+          await this.devices?.add({
+            id: sessionDigest,
+            accountId: row.accountId,
+            sessionVersion: row.parentVersion,
+            createdAtMs: issuedAt,
+            expiresAtMs: row.expiresAtMs,
+          });
         return { accessToken, expiresInSeconds };
+      }
     } catch (err) {
       await this.sessions.deleteIfLiveAndEqual(sessionDigest, raw);
       throw err;
@@ -300,7 +314,7 @@ export class RealNativeAccountSessions
     if (raw === null) return null;
     const row = verifyRow(raw, this.audience);
     if (!row || row.expiresAtMs <= this.now()) return null;
-    if (!(await this.stillApproved(row))) return null;
+    if (!(await this.stillApproved(row, key))) return null;
     // Linearize authentication after the DB check; a completed revoke on any
     // replica is visible to all later requests, including after reboot.
     if (
@@ -311,7 +325,12 @@ export class RealNativeAccountSessions
     return row;
   }
 
-  private async stillApproved(row: Row): Promise<boolean> {
+  private async stillApproved(row: Row, key: string): Promise<boolean> {
+    if (row.grant === WORKSPACE_GRANT && row.listed)
+      return (
+        (await this.active({ accountId: row.accountId, sessionId: key }))
+          ?.sessionVersion === row.parentVersion
+      );
     if (row.grant === WORKSPACE_GRANT)
       return (
         (await this.browser.findVersion(row.accountId)) === row.parentVersion
@@ -337,5 +356,7 @@ export class RealNativeAccountSessions
     )
       return;
     await this.sessions.deleteIfLiveAndEqual(key, raw);
+    if (verifyRow(raw, this.audience)?.listed)
+      await this.devices?.remove(p.accountId, key);
   }
 }

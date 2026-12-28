@@ -21,11 +21,24 @@ describe("MetricsController", () => {
     expect(service).toBeDefined();
   });
 
-  it("should return prometheus metrics text", async () => {
-    const metrics = await controller.getMetrics({
-      raw: { socket: { remoteAddress: "127.0.0.1" } },
-    });
-    expect(typeof metrics).toBe("string");
-    expect(metrics).toContain("genyxo_");
+  it("answers only to the scrape token", async () => {
+    const before = process.env.METRICS_SCRAPE_TOKEN;
+    try {
+      delete process.env.METRICS_SCRAPE_TOKEN;
+      await expect(
+        controller.getMetrics({
+          raw: { socket: { remoteAddress: "127.0.0.1" } },
+        }),
+      ).rejects.toThrow("Not Found");
+      process.env.METRICS_SCRAPE_TOKEN = "scrape";
+      expect(
+        await controller.getMetrics({
+          headers: { authorization: "Bearer scrape" },
+        }),
+      ).toContain("genyxo_");
+    } finally {
+      if (before === undefined) delete process.env.METRICS_SCRAPE_TOKEN;
+      else process.env.METRICS_SCRAPE_TOKEN = before;
+    }
   });
 });

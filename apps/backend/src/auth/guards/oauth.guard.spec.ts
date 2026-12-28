@@ -12,7 +12,9 @@ import { FacebookStrategy } from "../strategies/facebook.strategy";
 
 describe("OAuth redirects with the actual Fastify adapter and Passport strategies", () => {
   let app: NestFastifyApplication;
+  const secret = process.env.JWT_SECRET;
   beforeAll(async () => {
+    process.env.JWT_SECRET = "isolated-state-secret";
     const values: Record<string, string> = {
       GOOGLE_CLIENT_ID: "isolated-google-client",
       GOOGLE_CLIENT_SECRET: "isolated-google-secret",
@@ -43,6 +45,8 @@ describe("OAuth redirects with the actual Fastify adapter and Passport strategie
   });
   afterAll(async () => {
     await app?.close();
+    if (secret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = secret;
   });
   it.each(["google", "facebook"])(
     "starts %s login with a real HTTP 302, preserving its callback and scopes",

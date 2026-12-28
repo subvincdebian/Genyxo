@@ -1,3 +1,4 @@
+import { replaceTags } from "../../common/plain-text";
 import { htmlToText } from "../../common/html-text";
 import { BadRequestException } from "@nestjs/common";
 import { inflateRawSync } from "zlib";
@@ -52,9 +53,9 @@ export function extractDocxText(bytes: Buffer, limit = 45000): string {
       if (!xml || /<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error();
       // Word breaks and paragraphs first, then the shared tag and entity pass.
       return htmlToText(
-        xml
-          .replace(/<w:(?:br|tab)\b[^>]*\/?\s*>/g, " ")
-          .replace(/<\/w:p>/g, "\n"),
+        replaceTags(xml, (tag) =>
+          /^<w:(?:br|tab)\b/.test(tag) ? " " : tag === "</w:p>" ? "\n" : "",
+        ),
       ).slice(0, limit);
     }
   } catch {

@@ -53,6 +53,7 @@ function setup() {
     logTransaction: jest.fn(),
     getBalance: jest.fn(async () => 90),
     addCredits: jest.fn(),
+    refundCredits: jest.fn(),
   };
   const pricing = { getModelConfig: () => ({ type: ModelType.TEXT }) };
   const config = { get: () => "key" };
@@ -160,7 +161,7 @@ describe("ChatService with a person's own API key", () => {
         service as unknown as {
           summarizeTurns: (...args: unknown[]) => Promise<string>;
         }
-      ).summarizeTurns("", older, own);
+      ).summarizeTurns(1, "", older, own);
     const text = "The person is planning a long trip to Lviv in May.";
     const own = {
       info: { contextTokens: 1000 },

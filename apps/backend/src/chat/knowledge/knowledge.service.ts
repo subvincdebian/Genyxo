@@ -94,6 +94,8 @@ const labelFor = (title: string, page: number | null) =>
  * pages, cut into page-aware passages and searched with MySQL full-text
  * search. Binary file parsing (PDF/DOCX/OCR) is offloaded to Temporal workers.
  */
+const UNREADABLE = "The source could not be read";
+
 @Injectable()
 export class KnowledgeService {
   private readonly logger = new Logger(KnowledgeService.name);
@@ -396,12 +398,10 @@ export class KnowledgeService {
       });
     } catch (error) {
       const message =
-        error instanceof BadRequestException
-          ? error.message
-          : String(
-              (error as Error)?.message || "The source could not be read",
-            ).slice(0, 300);
-      this.logger.warn(`Knowledge source ${source.id} failed: ${message}`);
+        error instanceof BadRequestException ? error.message : UNREADABLE;
+      this.logger.warn(
+        `Knowledge source ${source.id} failed: ${String((error as Error)?.message).slice(0, 300)}`,
+      );
       if (existing) {
         await this.sources.update(
           { id: source.id },
@@ -469,10 +469,13 @@ export class KnowledgeService {
     });
   }
 
-  async markSourceFailed(sourceId: number, error: string) {
+  async markSourceFailed(sourceId: number, reason: string) {
+    this.logger.warn(
+      `Knowledge source ${sourceId} failed: ${reason.slice(0, 300)}`,
+    );
     await this.sources.update(
       { id: sourceId },
-      { status: "failed", error: error.slice(0, 500) },
+      { status: "failed", error: UNREADABLE },
     );
   }
 
@@ -626,7 +629,7 @@ export class KnowledgeService {
             "Rewrite the user's question as 6 to 12 search keywords for finding the answer in business documents. Give the keywords in English and, if the question is in another language, also in that language. Include synonyms and the terms a contract, report or policy would use. Reply with the keywords only, separated by spaces.",
             question.slice(0, 500),
             AbortSignal.timeout(8000),
-            { maxTokens: 80 },
+            { userId, maxTokens: 80 },
           )
         )
           .replace(/[^\p{L}\p{N}\s-]/gu, " ")

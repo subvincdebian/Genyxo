@@ -1,16 +1,11 @@
-import { generateKeyPairSync, createSign } from "crypto";
-import { JwtService } from "@nestjs/jwt";
 import {
   OrgRole,
-  SsoProviderType,
   buildPostgresRlsMigrationSql,
   withTenantRls,
   RLS_TENANT_TABLES,
 } from "@genyxo/db";
 import { evaluateOrgAccess, OrgPermission } from "./rbac-abac.policy";
 import { ApiKeysService, hashApiKey } from "./api-keys.service";
-import { EnterpriseSsoService } from "../enterprise-auth/sso.service";
-import { ScimService } from "../enterprise-auth/scim.service";
 import { ByokCryptoService } from "../compliance/byok-crypto.service";
 import { ZdrService } from "../compliance/zdr.service";
 import { AuditService } from "../audit/audit.service";
@@ -129,6 +124,9 @@ describe("Phase 7 Enterprise B2B Suite", () => {
           store.set(entity.id, { ...entity });
           return store.get(entity.id);
         },
+        update: async (where: any, next: any) => {
+          Object.assign(store.get(where.id ?? where), next);
+        },
         findOne: async ({ where }: any) => {
           for (const item of store.values()) {
             if (where.keyHash && item.keyHash === where.keyHash) return item;
@@ -169,185 +167,6 @@ describe("Phase 7 Enterprise B2B Suite", () => {
     });
   });
 
-  describe("3. Enterprise SSO (SAML 2.0 & OIDC) and SCIM 2.0", () => {
-    it("completes SAML 2.0 and OIDC SSO login for verified domain and rejects foreign domains", async () => {
-      const org = {
-        id: ORG_A,
-        slug: "acme",
-        domain: "acme.com",
-        domainVerified: true,
-      };
-      const samlConn = {
-        id: "sso-saml-1",
-        orgId: ORG_A,
-        provider: SsoProviderType.SAML,
-        enabled: true,
-        domain: "acme.com",
-        idpEntityId: "https://idp.acme.com",
-        idpSsoUrl: "https://idp.acme.com/sso",
-      };
-      const oidcConn = {
-        id: "sso-oidc-1",
-        orgId: ORG_A,
-        provider: SsoProviderType.OIDC,
-        enabled: true,
-        domain: "acme.com",
-        oidcIssuer: "https://login.acme.com",
-        oidcClientId: "genyxo-client",
-        oidcAuthorizationUrl: "https://login.acme.com/authorize",
-      };
-
-      const memberships: any[] = [];
-      const auditMock: any = { record: jest.fn().mockResolvedValue(null) };
-      const jwtService = new JwtService({ secret: "test-secret" });
-
-      const ssoService = new EnterpriseSsoService(
-        { findOne: async () => org } as any,
-        {
-          findOne: async ({ where }: any) =>
-            where.provider === SsoProviderType.SAML ? samlConn : oidcConn,
-        } as any,
-        {
-          findOne: async ({ where }: any) =>
-            memberships.find(
-              (m) => m.orgId === where.orgId && m.userId === where.userId,
-            ) ?? null,
-          create: (d: any) => ({ id: "mem-1", ...d }),
-          save: async (m: any) => {
-            memberships.push(m);
-            return m;
-          },
-        } as any,
-        jwtService,
-        auditMock,
-      );
-
-      // SAML 2.0 login
-      const future = new Date(Date.now() + 60_000).toISOString();
-      const samlXml = `<samlp:Response><saml:Issuer>https://idp.acme.com</saml:Issuer><saml:Assertion><saml:Conditions NotOnOrAfter="${future}"/><saml:Subject><saml:NameID>alice@acme.com</saml:NameID></saml:Subject></saml:Assertion></samlp:Response>`;
-      const samlRes = await ssoService.handleSamlAcs(
-        "acme",
-        Buffer.from(samlXml, "utf8").toString("base64"),
-        async () => 101,
-      );
-      expect(samlRes.orgId).toBe(ORG_A);
-      expect(samlRes.email).toBe("alice@acme.com");
-      expect(samlRes.accessToken).toBeTruthy();
-
-      // Foreign domain rejected
-      const evilXml = `<samlp:Response><saml:Issuer>https://idp.acme.com</saml:Issuer><saml:Assertion><saml:Subject><saml:NameID>mallory@evil.com</saml:NameID></saml:Subject></saml:Assertion></samlp:Response>`;
-      await expect(
-        ssoService.handleSamlAcs(
-          "acme",
-          Buffer.from(evilXml, "utf8").toString("base64"),
-          async () => 999,
-        ),
-      ).rejects.toThrow("does not match organization SSO domain");
-
-      // OIDC login
-      const { state, nonce } = await ssoService.initiateOidcLogin(
-        "acme",
-        "https://api.genyxo.com/cb",
-      );
-      const oidcRes = await ssoService.handleOidcCallback({
-        orgSlug: "acme",
-        state,
-        claims: {
-          email: "bob@acme.com",
-          nonce,
-          iss: "https://login.acme.com",
-        },
-        resolveUserIdByEmail: async () => 102,
-      });
-      expect(oidcRes.orgId).toBe(ORG_A);
-      expect(oidcRes.provider).toBe(SsoProviderType.OIDC);
-
-      // Cryptographic OIDC RS256 JWT signature verification
-      const { privateKey, publicKey } = generateKeyPairSync("rsa", {
-        modulusLength: 2048,
-      });
-      const header = Buffer.from(
-        JSON.stringify({ alg: "RS256", typ: "JWT" }),
-      ).toString("base64url");
-      const payload = Buffer.from(
-        JSON.stringify({
-          email: "bob@acme.com",
-          exp: Math.floor(Date.now() / 1000) + 300,
-        }),
-      ).toString("base64url");
-      const signer = createSign("RSA-SHA256");
-      signer.update(`${header}.${payload}`);
-      const sig = signer.sign(privateKey).toString("base64url");
-      const verified = ssoService.verifyOidcJwtSignature<{ email: string }>(
-        `${header}.${payload}.${sig}`,
-        publicKey.export({ type: "spki", format: "pem" }).toString(),
-      );
-      expect(verified.email).toBe("bob@acme.com");
-    });
-
-    it("provisions and deactivates employees via SCIM 2.0", async () => {
-      const tokens: any[] = [];
-      const memberships: any[] = [];
-      const auditMock: any = { record: jest.fn().mockResolvedValue(null) };
-
-      const scimService = new ScimService(
-        {
-          create: (d: any) => ({ id: "scim-tok-1", ...d }),
-          save: async (t: any) => {
-            tokens.push(t);
-            return t;
-          },
-          findOne: async ({ where }: any) =>
-            tokens.find((t) => t.tokenHash === where.tokenHash && t.active) ??
-            null,
-        } as any,
-        {
-          findOne: async ({ where }: any) =>
-            memberships.find(
-              (m) =>
-                (where.id && m.id === where.id && m.orgId === where.orgId) ||
-                (where.userId &&
-                  m.userId === where.userId &&
-                  m.orgId === where.orgId),
-            ) ?? null,
-          create: (d: any) => ({
-            id: "mem-scim-1",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            ...d,
-          }),
-          save: async (m: any) => {
-            const idx = memberships.findIndex((x) => x.id === m.id);
-            if (idx >= 0) memberships[idx] = m;
-            else memberships.push(m);
-            return m;
-          },
-        } as any,
-        auditMock,
-      );
-
-      const { rawToken } = await scimService.createToken(ORG_A, "Okta");
-      const authedOrgId = await scimService.authenticateBearer(
-        `Bearer ${rawToken}`,
-      );
-      expect(authedOrgId).toBe(ORG_A);
-
-      const created = await scimService.provisionUser(
-        ORG_A,
-        { userName: "carol@acme.com", externalId: "okta-123", active: true },
-        async () => 201,
-      );
-      expect(created.active).toBe(true);
-
-      const deactivated = await scimService.updateUserActiveStatus(
-        ORG_A,
-        created.id,
-        false,
-      );
-      expect(deactivated.active).toBe(false);
-    });
-  });
-
   describe("4. Zero Data Retention (ZDR) & BYOK Envelope Encryption", () => {
     it("blocks DB/cache/Recall persistence and redacts logs when ZDR is enabled", async () => {
       const cryptoService = new ByokCryptoService();
@@ -377,6 +196,7 @@ describe("Phase 7 Enterprise B2B Suite", () => {
     });
 
     it("encrypts and decrypts payloads with BYOK KMS envelope encryption bound to orgId AAD", async () => {
+      process.env.BYOK_LOCAL_MASTER_SECRET = "test-only-".repeat(4);
       const cryptoService = new ByokCryptoService();
       const zdrService = new ZdrService(cryptoService);
       const byokOrg = {

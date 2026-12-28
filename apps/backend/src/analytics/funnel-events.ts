@@ -51,6 +51,7 @@ export const FUNNEL_STEPS: { event: FunnelEvent; label?: string }[] = [
 ];
 
 const MAX_EVENTS = 25;
+const SERVER_EVENTS = new Set(["signup_completed", "email_verified"]);
 
 /** Keeps only known events with allowed labels; at most 25 per request. */
 export function parseFunnelHits(body: unknown): FunnelHit[] {
@@ -66,6 +67,7 @@ export function parseFunnelHits(body: unknown): FunnelHit[] {
     const { event, label } = item as { event?: unknown; label?: unknown };
     if (typeof event !== "string" || !Object.hasOwn(FUNNEL_EVENTS, event))
       continue;
+    if (SERVER_EVENTS.has(event)) continue;
     const allowed: readonly string[] = FUNNEL_EVENTS[event as FunnelEvent];
     const value = typeof label === "string" ? label : "";
     if (allowed.length ? !allowed.includes(value) : value !== "") continue;

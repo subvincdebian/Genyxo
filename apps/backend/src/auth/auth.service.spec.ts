@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { AuthService } from "./auth.service";
+import { requestDevice } from "./device";
 
 import { UsersService } from "../users/users.service";
 import { JwtService } from "@nestjs/jwt";
@@ -143,6 +144,7 @@ describe("AuthService", () => {
           token === account.verificationToken ? account : null,
         ),
       findOneByEmail: jest.fn().mockResolvedValue(account),
+      knowsDevice: jest.fn().mockResolvedValue(false),
       getSessionVersion: jest.fn().mockResolvedValue(0),
       registerSession: jest.fn().mockResolvedValue("session-1"),
       verifyEmailWithToken: jest.fn().mockImplementation(async (h) => {
@@ -167,7 +169,11 @@ describe("AuthService", () => {
     await expect(
       auth.validateUser(account.email, "valid-password"),
     ).rejects.toThrow("Please verify your email first.");
-    const verified = await auth.verifyEmail(rawToken);
+    await expect(
+      auth.verifyEmail(rawToken, "someone-elses-password"),
+    ).rejects.toThrow("Invalid credentials");
+    expect(account.isEmailVerified).toBe(false);
+    const verified = await auth.verifyEmail(rawToken, "valid-password");
     expect(verified.access_token).toBe("signed-token");
     expect(account.verificationToken).toBeNull();
     expect(account.verificationExpires).toBeNull();
@@ -225,5 +231,158 @@ describe("AuthService", () => {
     expect(account.resetPasswordToken).toBeNull();
     expect(account.resetPasswordExpires).toBeNull();
     expect(account.password).not.toBe("old-hash");
+  });
+
+  describe("with shared storage", () => {
+    const person = async (extra: Record<string, unknown> = {}) => ({
+      id: 7,
+      email: "test@example.com",
+      name: "Test",
+      role: "user",
+      password: await bcrypt.hash("valid-password", 4),
+      isEmailVerified: true,
+      ...extra,
+    });
+    const setup = (users: Record<string, unknown>, email = {}) => {
+      const store = new Map<string, any>();
+      const cache = {
+        get: async (key: string) => store.get(key) ?? null,
+        set: async (key: string, value: unknown) => void store.set(key, value),
+        del: async (key: string) => void store.delete(key),
+        take: async (key: string) => {
+          const value = store.get(key) ?? null;
+          store.delete(key);
+          return value;
+        },
+        count: async (key: string) => {
+          store.set(key, (store.get(key) ?? 0) + 1);
+          return store.get(key);
+        },
+      };
+      const jwt = { sign: () => "token" };
+      return new AuthService(
+        { getSessionVersion: async () => 0, ...users } as any,
+        jwt as any,
+        email as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        cache as any,
+      );
+    };
+    const device = (id: string) => ({
+      headers: {
+        cookie: `genyxo_device=${id}0000000-0000-4000-8000-000000000000`,
+      },
+    });
+
+    it("stops guessing one account from any address but lets the owner in", async () => {
+      const own = requestDevice(device("a"));
+      const auth = setup({
+        findOneByEmail: async () => person(),
+        knowsDevice: async (_id: number, id?: string) => id === own,
+      });
+      for (let i = 0; i < 10; i++)
+        expect(await auth.validateUser("test@example.com", "wrong")).toBeNull();
+      await expect(
+        auth.validateUser("Test@example.com", "valid-password", device("b")),
+      ).rejects.toThrow("Too many attempts");
+      expect(
+        await auth.validateUser(
+          "test@example.com",
+          "valid-password",
+          device("a"),
+        ),
+      ).toMatchObject({ id: 7 });
+    });
+
+    it("counts unknown addresses the same way", async () => {
+      const auth = setup({ findOneByEmail: async () => null });
+      for (let i = 0; i < 10; i++)
+        expect(await auth.validateUser("none@example.com", "x")).toBeNull();
+      await expect(auth.validateUser("none@example.com", "x")).rejects.toThrow(
+        "Too many attempts",
+      );
+    });
+
+    it("exchanges a code once and only in the browser that signed in", async () => {
+      const auth = setup({});
+      const result = { access_token: "t", user: { id: 7 } };
+      const first = await auth.issueOAuthExchangeCode(result);
+      await expect(auth.exchangeOAuthCode(first.code, null)).rejects.toThrow();
+      await expect(
+        auth.exchangeOAuthCode(first.code, "another-browser"),
+      ).rejects.toThrow();
+      const second = await auth.issueOAuthExchangeCode(result);
+      expect(await auth.exchangeOAuthCode(second.code, second.browser)).toEqual(
+        result,
+      );
+      await expect(
+        auth.exchangeOAuthCode(second.code, second.browser),
+      ).rejects.toThrow();
+    });
+
+    it("gives an unconfirmed address to the person Google confirms", async () => {
+      const claimUnverified = jest.fn().mockResolvedValue(true);
+      const auth = setup({
+        findByOAuthId: async () => null,
+        findOneByEmail: async () => person({ isEmailVerified: false }),
+        claimUnverified,
+      });
+      const profile = {
+        id: "g1",
+        email: "test@example.com",
+        emailVerified: true,
+        firstName: "Real",
+        lastName: "Owner",
+      };
+      expect(await auth.validateOAuthLogin(profile, "google")).toMatchObject({
+        user: { id: 7 },
+      });
+      expect(claimUnverified).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ googleId: "g1", password: null }),
+      );
+    });
+
+    it("answers a taken address like a new one and writes to its owner", async () => {
+      const email = { sendAccountExists: jest.fn() };
+      const create = jest.fn();
+      const auth = setup(
+        {
+          findRegistrationConflict: async () => person({ googleId: "g" }),
+          create,
+        },
+        email,
+      );
+      const answer = await auth.register({
+        email: "test@example.com",
+        password: "long-password",
+        name: "Test",
+      });
+      expect(answer.message).toMatch("Please check your email");
+      expect(email.sendAccountExists).toHaveBeenCalledWith("test@example.com");
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("asks an administrator for an emailed code on a new device", async () => {
+      let sent = "";
+      const auth = setup(
+        { knowsDevice: async () => false },
+        { sendSignInCode: async (_to: string, code: string) => (sent = code) },
+      );
+      const admin = await person({ role: "admin" });
+      await expect(auth.confirmNewDevice(admin, undefined)).rejects.toThrow(
+        "Enter the code",
+      );
+      const wrong = sent === "000000" ? "000001" : "000000";
+      await expect(auth.confirmNewDevice(admin, wrong)).rejects.toThrow(
+        "wrong or has expired",
+      );
+      await expect(auth.confirmNewDevice(admin, sent)).resolves.toBeUndefined();
+      await expect(auth.confirmNewDevice(admin, sent)).rejects.toThrow();
+      await auth.confirmNewDevice(await person(), undefined);
+    });
   });
 });

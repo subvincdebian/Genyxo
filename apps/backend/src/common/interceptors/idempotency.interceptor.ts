@@ -5,6 +5,7 @@ import {
   CallHandler,
   BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
   UnauthorizedException,
   Logger,
 } from "@nestjs/common";
@@ -176,8 +177,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
       this.logger.error(
         `Failed to acquire idempotency lock for "${redisKey}": ${errorMessage(err)}`,
       );
-      // Fail-open or continue if Redis is degraded
-      return next.handle();
+      throw new ServiceUnavailableException(
+        "The request could not be protected from repeating. Try again shortly.",
+      );
     }
 
     if (acquired !== "OK") {

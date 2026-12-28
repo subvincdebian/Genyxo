@@ -1,3 +1,5 @@
+import { StorageQuota } from "../../common/limits/storage-quota.service";
+import { replaceTags } from "../../common/plain-text";
 import {
   checkedSets,
   checkedSites,
@@ -183,6 +185,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     private readonly media?: Repository<GeneratedMedia>,
     @Optional() private readonly artifacts?: ArtifactsService,
     @Optional() private readonly ownKeys?: OwnKeysService,
+    @Optional() private readonly quota?: StorageQuota,
   ) {
     this.openRouter = new OpenAI({
       baseURL: "https://openrouter.ai/api/v1",
@@ -419,7 +422,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       if (!search) return item;
       const match = matchByConversation.get(item.id);
       const plain =
-        match?.content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") ||
+        (match && replaceTags(match.content, " ").replace(/\s+/g, " ")) ||
         item.title;
       const found = plain
         .toLocaleLowerCase()
@@ -1276,6 +1279,14 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       });
   }
   async saveLibrary(userId: number, input: Input, id?: number) {
+    await this.quota?.reserve(
+      userId,
+      Buffer.byteLength(
+        typeof input.content === "string" ? input.content : "",
+      ) +
+        Buffer.byteLength(typeof input.data === "string" ? input.data : "") *
+          0.75,
+    );
     if (!id && input.conversationId !== undefined)
       return this.keepChatFile(userId, input);
     const row = id

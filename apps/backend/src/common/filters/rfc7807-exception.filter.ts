@@ -83,10 +83,7 @@ export class Rfc7807ExceptionFilter implements ExceptionFilter {
         }
 
         if (request.user?.id) {
-          scope.setUser({
-            id: String(request.user.id),
-            email: request.user.email,
-          });
+          scope.setUser({ id: String(request.user.id) });
         }
 
         Sentry.captureException(exception);

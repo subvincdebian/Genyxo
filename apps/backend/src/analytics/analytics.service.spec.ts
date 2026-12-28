@@ -1,5 +1,5 @@
-import { AnalyticsService } from "./analytics.service";
 import { parseFunnelHits } from "./funnel-events";
+import { AnalyticsService } from "./analytics.service";
 import type { FunnelDaily } from "./funnel-daily.entity";
 import type { Repository } from "typeorm";
 
@@ -84,4 +84,16 @@ describe("funnel analytics", () => {
       compare_chat: 10,
     });
   });
+});
+
+it("does not take the server's own steps from a visitor", () => {
+  expect(
+    parseFunnelHits({
+      events: [
+        { event: "signup_completed", label: "email" },
+        { event: "email_verified" },
+        { event: "chat_view" },
+      ],
+    }),
+  ).toEqual([{ event: "chat_view", label: "" }]);
 });

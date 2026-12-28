@@ -1,4 +1,11 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from "class-validator";
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  Matches,
+  MaxLength,
+} from "class-validator";
+import { CurrentPassword } from "./password";
 import { Transform } from "class-transformer";
 
 export class LoginDto {
@@ -11,6 +18,10 @@ export class LoginDto {
   email!: string;
 
   @IsNotEmpty({ message: "Password cannot be empty." })
-  @IsString()
+  @CurrentPassword()
   password!: string;
+
+  @IsOptional()
+  @Matches(/^\d{6}$/, { message: "Enter the 6-digit code from the email." })
+  code?: string;
 }

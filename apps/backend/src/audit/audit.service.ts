@@ -50,6 +50,18 @@ export class AuditService {
     private readonly siemExportService?: SiemExportService,
   ) {}
 
+  async forgetOld(now = new Date()) {
+    const { affected } = await this.auditRepository
+      .createQueryBuilder()
+      .update(AuditLog)
+      .set({ ipAddress: null, userAgent: null })
+      .where("createdAt < :before AND ipAddress IS NOT NULL", {
+        before: new Date(now.getTime() - 365 * 86_400_000),
+      })
+      .execute();
+    return affected ?? 0;
+  }
+
   /**
    * Append-only, hash-chained audit log recording.
    * Catches errors internally to prevent failing the primary user operation.

@@ -90,6 +90,9 @@ export const NATIVE_WORKSPACE_OPERATIONS = [
   "account-usage",
   "account-export",
   "account-deletion",
+  "account-proof",
+  "plugin-action",
+  "media-link",
   "session-rename",
 ] as const;
 export type NativeWorkspaceOperation =

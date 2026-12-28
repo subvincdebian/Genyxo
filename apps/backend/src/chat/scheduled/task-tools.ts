@@ -1,3 +1,4 @@
+import { replaceCards } from "../../common/plain-text";
 import { REPEATS, wallClock } from "./schedule";
 
 /**
@@ -71,12 +72,11 @@ export const taskRunContent = (task: {
 }) =>
   `\`\`\`genyxo-task-run\n${JSON.stringify({ id: task.id, title: task.title, prompt: task.prompt })}\n\`\`\``;
 
-const TASK_FENCE = /```genyxo-(task|task-run)\n([\s\S]*?)\n```/g;
-
 /** Model history: task cards and runs as plain sentences. */
 export function describeTaskFences(content: string) {
   if (!content.includes("```genyxo-task")) return content;
-  return content.replace(TASK_FENCE, (_match, kind: string, json: string) => {
+  return replaceCards(content, (card, kind, json) => {
+    if (kind !== "task" && kind !== "task-run") return card;
     try {
       const card = JSON.parse(json);
       return kind === "task"

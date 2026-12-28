@@ -1,3 +1,5 @@
+import { ForbiddenException } from "@nestjs/common";
+import { LimitsModule } from "../../common/limits/limits.module";
 import { randomBytes } from "node:crypto";
 import type { ExecutionContext } from "@nestjs/common";
 import type Redis from "ioredis";
@@ -16,6 +18,7 @@ import { RealNativeRedisState } from "../../auth/native-desktop/real-native-redi
 import { nativeConsentPage } from "../../auth/native-desktop/native-workspace-consent";
 import { IntegrationsModule } from "../../integrations/integrations.module";
 import type { IntegrationsService } from "../../integrations/integrations.service";
+import type { IntegrationToolsService } from "../../integrations/integration-tools.service";
 import { BadRequestException } from "@nestjs/common";
 import type { ArtifactsService } from "../artifacts/artifacts.service";
 import type { OwnKeysService } from "../own-keys/own-keys.service";
@@ -321,7 +324,14 @@ describe("native workspace operations", () => {
     usage: jest.fn(),
     export: jest.fn(),
   };
-  const deletion = { status: jest.fn(), request: jest.fn(), cancel: jest.fn() };
+  const owner = { require: jest.fn(), ask: jest.fn(), confirm: jest.fn() };
+  const deletion = {
+    status: jest.fn(),
+    request: jest.fn(),
+    cancel: jest.fn(),
+    tellAboutExport: jest.fn(),
+    owner,
+  };
   const artifacts = {
     get: jest.fn(),
     save: jest.fn(),
@@ -340,6 +350,7 @@ describe("native workspace operations", () => {
     refresh: jest.fn(),
     remove: jest.fn(),
   };
+  const plugins = { get: jest.fn(), confirm: jest.fn(), cancel: jest.fn() };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
@@ -363,11 +374,39 @@ describe("native workspace operations", () => {
     meetings as unknown as MeetingsService,
     handoff as unknown as HandoffService,
     ownKeys as unknown as OwnKeysService,
+    plugins as unknown as IntegrationToolsService,
   );
   beforeEach(() => {
     jest.resetAllMocks();
     states.ofMany.mockResolvedValue(new Map());
     states.of.mockResolvedValue(emptyConversationState);
+  });
+
+  it("gives a file link that names its owner", async () => {
+    const id = "6c1f6f1e-2c39-4b7e-9f8e-1d6b9b7a0c11";
+    process.env.JWT_SECRET ??= "s".repeat(40);
+    const answer = (await operations.run(41, "media-link", { id })) as {
+      path: string;
+    };
+    expect(answer.path).toContain(`/api/chat/media/${id}?until=`);
+    await expect(
+      operations.run(41, "media-link", { id: "../users" }),
+    ).rejects.toThrow();
+  });
+
+  it("answers a plugin's confirmation card for its owner only", async () => {
+    const id = "6c1f6f1e-2c39-4b7e-9f8e-1d6b9b7a0c11";
+    await operations.run(41, "plugin-action", { id, action: "status" });
+    expect(plugins.get).toHaveBeenCalledWith(41, id);
+    await operations.run(41, "plugin-action", { id, action: "confirm" });
+    expect(plugins.confirm).toHaveBeenCalledWith(41, id);
+    for (const body of [
+      { id, action: "run" },
+      { id: "1", action: "confirm" },
+      { id, action: "confirm", userId: 2 },
+    ])
+      await expect(operations.run(41, "plugin-action", body)).rejects.toThrow();
+    expect(plugins.confirm).toHaveBeenCalledTimes(1);
   });
 
   it("passes selected text on for the signed-in person only", async () => {
@@ -499,6 +538,21 @@ describe("native workspace operations", () => {
     });
     expect(deletion.request).toHaveBeenCalledWith(41, "a@example.test");
     expect(deletion.cancel).not.toHaveBeenCalled();
+    owner.require.mockRejectedValue(new ForbiddenException("code"));
+    for (const [operation, input] of [
+      ["account-export", { part: "chats", after: 5 }],
+      ["account-deletion", { action: "request", email: "a@example.test" }],
+    ] as const)
+      await expect(operations.run(41, operation, input)).rejects.toMatchObject({
+        status: 403,
+      });
+    expect(data.export).toHaveBeenCalledTimes(1);
+    expect(deletion.request).toHaveBeenCalledTimes(1);
+    owner.require.mockReset();
+    await operations.run(41, "account-proof", {});
+    expect(owner.ask).toHaveBeenCalledWith(41, "app");
+    await operations.run(41, "account-proof", { code: "123456" });
+    expect(owner.confirm).toHaveBeenCalledWith(41, "app", "123456");
   });
 
   it("shows the account without the password hash, tokens or the picture itself", async () => {
@@ -978,6 +1032,7 @@ describe("native workspace module", () => {
         UsersModule,
         ProfileModule,
         AccountDataModule,
+        LimitsModule,
         BillingModule,
         InvoicesModule,
       ].flatMap((item) => Reflect.getMetadata("exports", item)),

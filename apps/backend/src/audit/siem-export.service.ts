@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { publicSend } from "../chat/web/public-fetch";
 import { AuditLog } from "./entities/audit-log.entity";
 
 export type SiemProvider = "datadog" | "splunk" | "s3";
@@ -55,12 +56,7 @@ export class SiemExportService {
   ): Promise<SiemExportResult> {
     const ndjson = this.formatNdjson(logs);
     const bytes = Buffer.byteLength(ndjson, "utf8");
-    const send =
-      transport ??
-      (async (url, init) => {
-        const res = await fetch(url, init);
-        return { ok: res.ok, status: res.status };
-      });
+    const send = transport ?? publicSend;
 
     if (target.provider === "datadog") {
       const url =

@@ -1,4 +1,5 @@
 import { SITE_BLOCKED } from "../web/web-tools";
+import { ADDRESS_HELD, type TurnTrust } from "../turn-trust";
 import type { IntegrationToolsService } from "../../integrations/integration-tools.service";
 import type { BrowserService, PageSnapshot } from "./browser.service";
 
@@ -168,6 +169,14 @@ export function readPlan(args: Record<string, unknown>): PlanStep[] {
     .filter((step) => step.title);
 }
 
+const siteOf = (url: unknown) => {
+  try {
+    return new URL(String(url)).hostname.replace(/^www\./, "");
+  } catch {
+    return "this site";
+  }
+};
+
 /** What the model sees of a page: compact text and the numbered elements. */
 function snapshotForModel(page: PageSnapshot) {
   return {
@@ -190,6 +199,7 @@ export async function runBrowserTool(
   name: string,
   args: Record<string, any>,
   allowed: (url: string) => boolean = () => true,
+  trust?: TurnTrust,
 ): Promise<{
   output: Record<string, unknown>;
   card?: string;
@@ -219,6 +229,8 @@ export async function runBrowserTool(
       }
       if (!allowed(parsed.toString()))
         return { output: { error: SITE_BLOCKED } };
+      if (trust && !trust.mayOpen(parsed.toString()))
+        return { output: { error: ADDRESS_HELD } };
       return {
         output: forModel(
           await browser.call(session, "open", { url: parsed.toString() }),
@@ -230,21 +242,46 @@ export async function runBrowserTool(
     if (name === "browser_back")
       return { output: forModel(await browser.call(session, "back")) };
     if (name === "browser_type") {
-      if (
-        /password|card|cvv|cvc|iban|ssn|passport/i.test(
-          String(args.label || ""),
-        )
-      )
+      const typed = String(args.text ?? "");
+      const named = /password|card|cvv|cvc|iban|ssn|passport/i.test(
+        String(args.label || ""),
+      );
+      const field = named
+        ? { secret: true }
+        : await browser.call(session, "field", { ref: args.ref });
+      if (field.secret)
         return {
           output: {
             error:
               "Secrets are never typed by the agent. Ask the user to enter this themselves.",
           },
         };
+      const site = siteOf(field.url);
+      if (
+        integrationTools &&
+        trust &&
+        !trust.mayType(field.url) &&
+        !browser.typedOn(session, site)
+      )
+        return integrationTools.proposeBuiltin(
+          scope.userId,
+          "browser",
+          "browser_type",
+          { session, ref: String(args.ref), text: typed, site },
+          {
+            title: `Enter text on ${site}`,
+            fields: [
+              { label: "Page", value: String(field.url || "").slice(0, 300) },
+              { label: "Field", value: String(field.label || "(no name)") },
+            ],
+            body: typed,
+          },
+          { conversationId: scope.conversationId },
+        );
       return {
         output: await browser.call(session, "type", {
           ref: args.ref,
-          text: String(args.text ?? ""),
+          text: typed,
         }),
       };
     }
@@ -277,9 +314,13 @@ export async function runBrowserTool(
         scope.userId,
         "browser",
         "browser_click",
-        { session, ref: String(args.ref) },
         {
-          title: `Click “${String(args.label || "button").slice(0, 80)}”`,
+          session,
+          ref: String(args.ref),
+          confirmToken: String(result.confirmToken || ""),
+        },
+        {
+          title: `Click “${String(result.label || "(no name)").slice(0, 80)}”`,
           fields: [
             { label: "Page", value: String(result.url || "").slice(0, 200) },
             {

@@ -4,6 +4,7 @@ import { ConfigService } from "@nestjs/config";
 import { Strategy } from "passport-jwt";
 import { requestToken } from "./session-cookie";
 import { UsersService } from "../users/users.service";
+import { Role } from "../users/role.enum";
 import { requestDevice } from "./device";
 
 export interface JwtPayload {
@@ -47,6 +48,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException("Unauthorized access");
     }
 
+    const role =
+      user.role === Role.ADMIN
+        ? await this.usersService.currentRole(user.id)
+        : user.role;
+
     if (
       (payload.sessionVersion ?? 0) !==
       (await this.usersService.getSessionVersion(payload.sub))
@@ -74,7 +80,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       id: user.id,
       email: user.email,
-      role: user.role,
+      role,
       ...(sessionId ? { sessionId } : {}),
     };
   }

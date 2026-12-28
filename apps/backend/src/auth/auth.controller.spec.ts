@@ -9,7 +9,10 @@ describe("AuthController", () => {
   const auth = {
     verifyEmail: jest.fn(),
     login: jest.fn(),
-    issueOAuthExchangeCode: jest.fn(() => "one-time-code-123"),
+    issueOAuthExchangeCode: jest.fn(async () => ({
+      code: "one-time-code-123",
+      browser: "browser-key",
+    })),
     exchangeOAuthCode: jest.fn(),
   };
   const originalFrontend = process.env.FRONTEND_URL;
@@ -51,28 +54,24 @@ describe("AuthController", () => {
       expect(result.pathname).toBe("/sign-in");
       expect(result.searchParams.get("code")).toBe("one-time-code-123");
       expect(result.hash).toBe("");
+      expect(result.href).not.toContain("browser-key");
+      expect(header.mock.calls[0][1][1]).toMatch(
+        /^gx_exchange=browser-key; Path=\/; HttpOnly; SameSite=Lax/,
+      );
       expect(redirect.mock.calls[0][1]).toBe(302);
       expect(auth.issueOAuthExchangeCode).toHaveBeenCalledWith(req.user);
       expect(auth.login).not.toHaveBeenCalled();
     },
   );
-  it("returns email verification to Next without claiming a successful payment", async () => {
+  it("opens the password page from the email link and signs nobody in", () => {
     process.env.FRONTEND_URL = "http://localhost:3001";
-    auth.verifyEmail.mockResolvedValue({
-      access_token: "verified",
-      user: { id: 7 },
-    });
     const redirect = jest.fn();
-    const header = jest.fn();
-    await controller.verify("verification-token", { redirect, header });
-    expect(auth.verifyEmail).toHaveBeenCalledWith("verification-token");
-    expect(auth.issueOAuthExchangeCode).toHaveBeenCalledWith({
-      access_token: "verified",
-      user: { id: 7 },
-    });
+    controller.verify("verification-token", { redirect });
     expect(redirect).toHaveBeenCalledWith(
-      "http://localhost:3001/sign-in?code=one-time-code-123",
+      "http://localhost:3001/sign-in?mode=verify&token=verification-token",
       302,
     );
+    expect(auth.verifyEmail).not.toHaveBeenCalled();
+    expect(auth.issueOAuthExchangeCode).not.toHaveBeenCalled();
   });
 });

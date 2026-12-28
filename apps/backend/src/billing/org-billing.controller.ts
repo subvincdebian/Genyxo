@@ -9,10 +9,16 @@ import {
   Req,
   UseGuards,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { AuthGuard } from "@nestjs/passport";
 import { ClickHouseAnalyticsService } from "../analytics/clickhouse.service";
 import { StripeBillingService } from "./stripe-billing.service";
-import { OrgAdminGuard } from "./org-admin.guard";
+import {
+  OrgAccessGuard,
+  OrgPermission,
+  RequireOrgPermissions,
+} from "../organizations/rbac-abac.policy";
+import { UpdateSeatsDto } from "./billing.dto";
 
 @Controller("billing")
 export class OrgBillingController {
@@ -21,20 +27,18 @@ export class OrgBillingController {
     private readonly stripeBilling: StripeBillingService,
   ) {}
 
-  @UseGuards(AuthGuard("jwt"), OrgAdminGuard)
+  @UseGuards(AuthGuard("jwt"), OrgAccessGuard)
+  @RequireOrgPermissions(OrgPermission.BILLING_READ)
   @Get("org/:orgId/dashboard")
   async getOrgSpendDashboard(
     @Param("orgId") orgId: string,
     @Query("hours") hoursRaw?: string,
-    @Query("stripeCustomerId") stripeCustomerId?: string,
   ) {
-    const hours = Number(hoursRaw) || 24;
+    const hours = Math.min(24 * 90, Math.max(1, Number(hoursRaw) || 24));
     const [byModel, timeseries, invoices] = await Promise.all([
       this.clickhouse.getOrgSpendByModel(orgId, hours),
       this.clickhouse.getOrgSpendTimeseries(orgId, hours),
-      stripeCustomerId
-        ? this.stripeBilling.listOrgInvoices(stripeCustomerId)
-        : Promise.resolve([]),
+      this.stripeBilling.orgInvoices(orgId),
     ]);
 
     const totalCostMicros = byModel.reduce(
@@ -66,20 +70,22 @@ export class OrgBillingController {
     };
   }
 
-  @UseGuards(AuthGuard("jwt"), OrgAdminGuard)
+  @UseGuards(AuthGuard("jwt"), OrgAccessGuard)
+  @RequireOrgPermissions(OrgPermission.BILLING_MANAGE)
   @Post("org/:orgId/seats")
   async updateOrgSeats(
-    @Body() body: { subscriptionId: string; seatItemId: string; seats: number },
+    @Param("orgId") orgId: string,
+    @Body() body: UpdateSeatsDto,
   ) {
-    return this.stripeBilling.updateOrgSeats(body);
+    return this.stripeBilling.setOrgSeats(orgId, body.seats);
   }
 
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post("webhooks/stripe")
   async handleStripeWebhook(
     @Req() req: { rawBody?: Buffer; body?: unknown },
     @Headers("stripe-signature") signature?: string,
   ) {
-    const payload = req.rawBody ?? JSON.stringify(req.body ?? {});
-    return this.stripeBilling.handleWebhook(payload, signature);
+    return this.stripeBilling.handleWebhook(req.rawBody ?? "", signature);
   }
 }

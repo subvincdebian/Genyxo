@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { In, LessThan, type Repository } from "typeorm";
+import { In, IsNull, LessThan, Not, type Repository } from "typeorm";
 import { UsersService } from "../../users/users.service";
 import { Conversation } from "../conversation.entity";
 import type { OpenChatDto, SaveDraftDto } from "./handoff.dto";
@@ -8,6 +8,7 @@ import { ChatHandoff } from "./handoff.entity";
 
 const KEEP = 14 * 24 * 60 * 60_000;
 const MAX_DRAFTS = 50;
+const MAX_WITH_FILES = 5;
 const LAST = "last";
 const KEY = ["userId", "kind", "place"];
 
@@ -195,5 +196,14 @@ export class HandoffService {
       take: MAX_DRAFTS,
     });
     if (extra.length) await this.rows.delete(extra.map(({ id }) => id));
+    const heavy = await this.rows.find({
+      where: { userId, kind: "draft", fileData: Not(IsNull()) },
+      order: { updatedAt: "DESC" },
+      select: { id: true, updatedAt: true },
+      skip: MAX_WITH_FILES,
+      take: MAX_DRAFTS,
+    });
+    for (const { id, updatedAt } of heavy)
+      await this.rows.update({ id }, { files: [], fileData: null, updatedAt });
   }
 }

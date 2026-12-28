@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   GoneException,
   Injectable,
   Logger,
@@ -11,7 +12,10 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "crypto";
 import { In, Repository } from "typeorm";
 import { Message } from "../chat/message.entity";
-import { McpPolicyEngine } from "../organizations/mcp-policy.engine";
+import {
+  McpPolicyEngine,
+  PolicyDecision,
+} from "../organizations/mcp-policy.engine";
 import { actionFence, ActionCard, updateActionFence } from "./action-fence";
 import { findPlugin, PluginDefinition } from "./catalog";
 import { IntegrationAction } from "./integration-action.entity";
@@ -50,6 +54,7 @@ export interface ChatTool {
   gemini?: Record<string, unknown>;
   openai: Record<string, unknown>;
   writes: (args: Record<string, any>) => boolean;
+  inner?: (args: Record<string, any>) => ChatTool | undefined;
   risk: "low" | "high";
   preview: (args: Record<string, any>) => ActionPreview;
   run: (ctx: ToolContext, args: Record<string, any>) => Promise<unknown>;
@@ -92,21 +97,42 @@ const prefixOf = (pluginId: string) => pluginId.replace(/[^a-z0-9]/gi, "_");
 const toolName = (pluginId: string, name: string) =>
   `${prefixOf(pluginId)}__${name.replace(/[^a-zA-Z0-9_]/g, "_")}`.slice(0, 64);
 
-/** Shows MCP arguments on a confirmation card: short values as rows, long text as the body. */
-function mcpPreview(title: string, args: Record<string, any>): ActionPreview {
-  const fields: { label: string; value: string }[] = [];
-  let body: string | undefined;
-  for (const [key, value] of Object.entries(args)) {
+const FIELD_LIMIT = 4000;
+const FIELD_COUNT = 40;
+const shown = (text: string) =>
+  text.length > FIELD_LIMIT
+    ? `${text.slice(0, FIELD_LIMIT)}… (+${text.length - FIELD_LIMIT} characters not shown)`
+    : text;
+
+export function mcpPreview(
+  title: string,
+  args: Record<string, any>,
+): ActionPreview {
+  const values = Object.entries(args).flatMap(([key, value]) => {
     const text = typeof value === "string" ? value : JSON.stringify(value);
-    if (text === undefined) continue;
-    if (text.length > 140 && (!body || text.length > body.length)) {
-      if (body)
-        fields.push({ label: humanize(key), value: `${body.slice(0, 120)}…` });
-      body = text;
-    } else if (fields.length < 10)
-      fields.push({ label: humanize(key), value: text.slice(0, 300) });
-  }
-  return { title, fields, body };
+    return text === undefined ? [] : [{ label: humanize(key), value: text }];
+  });
+  const body = values.reduce<(typeof values)[number] | undefined>(
+    (longest, item) =>
+      item.value.length > Math.max(140, longest?.value.length ?? 0)
+        ? item
+        : longest,
+    undefined,
+  );
+  const rest = values.filter((item) => item !== body);
+  const fields = rest
+    .slice(0, FIELD_COUNT)
+    .map((item) => ({ label: item.label, value: shown(item.value) }));
+  if (rest.length > FIELD_COUNT)
+    fields.push({
+      label: "Not shown",
+      value: `${rest.length - FIELD_COUNT} more: ${rest
+        .slice(FIELD_COUNT)
+        .map((item) => item.label)
+        .join(", ")
+        .slice(0, 600)}`,
+    });
+  return { title, fields, body: body?.value };
 }
 
 function fromRest(tool: IntegrationTool, plugin: PluginDefinition): ChatTool {
@@ -263,6 +289,7 @@ export class IntegrationToolsService {
     const run: ChatTool = {
       name: `${prefix}__run_tool`,
       key: `meta:${plugin.id}:run`,
+      inner: (args) => (args.tool ? resolve(args).tool : undefined),
       pluginId: plugin.id,
       label: "Using a tool",
       description: `Run one ${plugin.name} tool found with ${prefix}__find_tools. Tools that change data ask the user to confirm.`,
@@ -366,7 +393,6 @@ export class IntegrationToolsService {
       }),
       output: {
         status: "awaiting_user_confirmation",
-        actionId: action.id,
         note: "A confirmation card is now shown to the user. Nothing was clicked or submitted. Stop and tell the user what you are waiting for; continue after they confirm.",
       },
     };
@@ -403,14 +429,14 @@ export class IntegrationToolsService {
     const tool = tools.find((item) => pick(name(item)) && !item.writes(args));
     if (!tool)
       throw new BadRequestException(`${plugin.name} cannot be read this way`);
+    const decision = await this.decide(userId, tool, args, "tool:read");
+    if (!decision.allowed)
+      throw new ForbiddenException(`Policy denied: ${decision.reason}`);
     return this.execute(userId, tool, args);
   }
 
   /** Tools for the plugins this user turned on; null when there are none. */
-  async toolset(
-    userId: number,
-    principal?: { orgId?: string; department?: string; role?: string },
-  ): Promise<ChatToolset | null> {
+  async toolset(userId: number): Promise<ChatToolset | null> {
     const connected = await this.integrations.connectedPlugins(userId);
     if (!connected.length) return null;
     const plugins = connected.map((item) => item.plugin);
@@ -435,29 +461,12 @@ export class IntegrationToolsService {
         ? this.metaTools(plugin, list)
         : list,
     );
-    if (this.policyEngine && principal?.orgId) {
-      const checks = await Promise.all(
-        tools.map(async (tool) => {
-          const decision = await this.policyEngine!.evaluate({
-            principal: {
-              orgId: principal.orgId,
-              userId,
-              department: principal.department,
-              role: principal.role,
-            },
-            action: "mcp:list",
-            resource: {
-              mcpServer: tool.pluginId,
-              toolName: tool.name,
-              mutating: tool.writes({}),
-              riskLevel: tool.risk,
-            },
-          });
-          return decision.allowed ? tool : null;
-        }),
-      );
-      tools = checks.filter((t): t is ChatTool => t !== null);
-    }
+    const checks = await Promise.all(
+      tools.map(async (tool) =>
+        (await this.decide(userId, tool, {}, "mcp:list")).allowed ? tool : null,
+      ),
+    );
+    tools = checks.filter((tool): tool is ChatTool => tool !== null);
     return {
       tools,
       plugins,
@@ -515,12 +524,7 @@ export class IntegrationToolsService {
     set: ChatToolset,
     name: string,
     rawArgs: unknown,
-    scope: {
-      conversationId?: number;
-      orgId?: string;
-      department?: string;
-      role?: string;
-    },
+    scope: { conversationId?: number; careful?: boolean },
   ): Promise<ToolCallOutcome> {
     const tool = set.tools.find((item) => item.name === name);
     if (!tool)
@@ -536,43 +540,27 @@ export class IntegrationToolsService {
     const { __key: _ignoredKey, ...args } = rawObj;
     try {
       const mutating = tool.writes(args);
-      let policyRequiresConfirm = false;
-      if (this.policyEngine && scope.orgId) {
-        const decision = await this.policyEngine.evaluate({
-          principal: {
-            orgId: scope.orgId,
-            userId,
-            department: scope.department,
-            role: scope.role,
+      const decision = await this.decide(
+        userId,
+        tool,
+        args,
+        mutating ? "tool:mutate" : "tool:read",
+      );
+      if (!decision.allowed)
+        return {
+          output: {
+            error: `Policy denied: ${decision.reason}`,
+            policyDenied: true,
+            policyId: decision.matchedPolicyId,
           },
-          action: mutating ? "tool:mutate" : "tool:read",
-          resource: {
-            mcpServer: tool.pluginId,
-            toolName: tool.name,
-            mutating,
-            riskLevel: tool.risk,
-          },
-        });
-        if (!decision.allowed) {
-          this.logger.warn(
-            `Policy denied ${tool.pluginId}/${tool.name} for user=${userId} dept=${scope.department || "unknown"}: ${decision.reason}`,
-          );
-          return {
-            output: {
-              error: `Policy denied: ${decision.reason}`,
-              policyDenied: true,
-              policyId: decision.matchedPolicyId,
-            },
-          };
-        }
-        policyRequiresConfirm = Boolean(decision.requireConfirmation);
-      }
+        };
 
       const allowed =
-        !policyRequiresConfirm &&
+        !scope.careful &&
+        !decision.requireConfirmation &&
         set.policies[tool.pluginId] === "low-risk" &&
         tool.risk === "low";
-      if (mutating && !allowed)
+      if ((mutating && !allowed) || decision.requireConfirmation)
         return await this.propose(userId, tool, args, scope);
       return {
         output: { result: compact(await this.execute(userId, tool, args)) },
@@ -580,6 +568,47 @@ export class IntegrationToolsService {
     } catch (error) {
       return { output: { error: this.errorMessage(error) } };
     }
+  }
+
+  private async decide(
+    userId: number,
+    tool: ChatTool,
+    args: Record<string, any>,
+    action: "mcp:list" | "tool:read" | "tool:mutate",
+  ): Promise<PolicyDecision> {
+    if (!this.policyEngine || (action === "mcp:list" && tool.inner))
+      return {
+        allowed: true,
+        effect: "default_allow",
+        reason: "",
+        evaluatedBy: "cedar",
+      };
+    let target = tool;
+    try {
+      target = tool.inner?.(args) ?? tool;
+    } catch {
+      target = tool;
+    }
+    const names = [...new Set([target.name, target.key.split(":").pop()!])];
+    let last: PolicyDecision | undefined;
+    let confirm = false;
+    for (const toolName of names) {
+      const decision = await this.policyEngine.evaluateForUser(userId, action, {
+        mcpServer: target.pluginId,
+        toolName,
+        mutating: action === "tool:mutate" || target.writes(args),
+        riskLevel: target.risk,
+      });
+      confirm ||= Boolean(decision.requireConfirmation);
+      if (decision.effect === "forbid") {
+        this.logger.warn(
+          `Policy denied ${target.pluginId}/${toolName} for user=${userId}: ${decision.reason}`,
+        );
+        return decision;
+      }
+      if (!last?.allowed) last = decision;
+    }
+    return { ...last!, requireConfirmation: confirm };
   }
 
   private errorMessage(error: unknown) {
@@ -660,7 +689,6 @@ export class IntegrationToolsService {
       card: actionFence(card),
       output: {
         status: "awaiting_user_confirmation",
-        actionId: action.id,
         note: "A confirmation card with these details is now shown to the user. Nothing has been sent or changed yet.",
       },
     };
@@ -749,6 +777,14 @@ export class IntegrationToolsService {
         return this.publicAction(action);
       }
       const { tool, args } = await this.resolve(userId, action);
+      const decision = await this.decide(
+        userId,
+        tool,
+        args,
+        tool.writes(args) ? "tool:mutate" : "tool:read",
+      );
+      if (!decision.allowed)
+        throw new Error(`Policy denied: ${decision.reason}`);
       const result = await this.execute(userId, tool, args);
       const summary = `${(action.preview as any).title || tool.label} — done`;
       await this.finish(action, "done", {

@@ -33,6 +33,17 @@ export interface ActiveBrowserSessions {
   ): Promise<BrowserSession | null>;
 }
 
+export interface AccountDevices {
+  add(device: {
+    id: string;
+    accountId: number;
+    sessionVersion: number;
+    createdAtMs: number;
+    expiresAtMs: number;
+  }): Promise<void>;
+  remove(accountId: number, id: string): Promise<void>;
+}
+
 export interface AccountVersions {
   findVersion(accountId: number): Promise<number | null>;
 }
@@ -40,16 +51,58 @@ export interface AccountVersions {
 interface PrimarySessionData {
   createQueryRunner(mode: "master"): {
     connect(): Promise<unknown>;
-    readonly manager: Pick<EntityManager, "findOne">;
+    readonly manager: Pick<EntityManager, "findOne" | "insert" | "update">;
     release(): Promise<void>;
   };
 }
 
 /** Reads the existing Account schema on the master. Never touches dotenv, writes, or an auth cache. */
 export class PrimaryAccountBrowserSessions
-  implements ActiveBrowserSessions, AccountVersions
+  implements ActiveBrowserSessions, AccountVersions, AccountDevices
 {
   constructor(private readonly dataSource: PrimarySessionData) {}
+
+  async add(device: Parameters<AccountDevices["add"]>[0]) {
+    const createdAt = new Date(device.createdAtMs);
+    await this.write((manager) =>
+      manager.insert(AuthSession, {
+        id: device.id,
+        userId: device.accountId,
+        deviceId: null,
+        sessionVersion: device.sessionVersion,
+        userAgent: "Genyxo Desktop",
+        ip: "",
+        createdAt,
+        lastUsedAt: createdAt,
+        expiresAt: new Date(device.expiresAtMs),
+        revokedAt: null,
+      }),
+    );
+  }
+
+  async remove(accountId: number, id: string) {
+    await this.write((manager) =>
+      manager.update(
+        AuthSession,
+        { id, userId: accountId },
+        { revokedAt: new Date() },
+      ),
+    );
+  }
+
+  private async write(
+    work: (
+      manager: Pick<EntityManager, "insert" | "update">,
+    ) => Promise<unknown>,
+  ) {
+    const runner = this.dataSource.createQueryRunner("master");
+    try {
+      await runner.connect();
+      await work(runner.manager);
+    } finally {
+      await runner.release();
+    }
+  }
 
   async findVersion(accountId: number) {
     if (!validAccount(accountId)) return null;

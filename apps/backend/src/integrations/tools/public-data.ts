@@ -17,7 +17,9 @@ const decode = decodeEntities;
 // Code blocks become fenced Markdown before the remaining tags are removed.
 const stripHtml = (html = "") =>
   htmlToText(
-    html.replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g, "\n```\n$1\n```\n"),
+    html
+      .replaceAll("<pre><code>", "\n```\n")
+      .replaceAll("</code></pre>", "\n```\n"),
   );
 
 export const stackOverflowTools: IntegrationTool[] = [

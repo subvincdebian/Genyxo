@@ -1,3 +1,4 @@
+import { plainLinks, replaceFences } from "../../common/plain-text";
 import {
   BadRequestException,
   ConflictException,
@@ -54,10 +55,12 @@ export function parseJsonObject<T>(text: string): T | null {
 
 /** Answer text a reader can check: no code, cards or markup noise. */
 export function checkableText(answer: string) {
-  return answer
-    .replace(/```[\s\S]*?```/g, "\n")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+  return plainLinks(
+    replaceFences(answer, "\n").replace(
+      /!\[[^[\]]{0,1000}\]\([^()]{0,2000}\)/g,
+      "",
+    ),
+  )
     .slice(0, 12_000)
     .trim();
 }
@@ -361,7 +364,7 @@ export class FactCheckService {
           system,
           prompt,
           controller.signal,
-          { maxTokens: 1800, json: true },
+          { userId, maxTokens: 1800, json: true },
         );
         if (parseJsonObject(reply)) return reply;
         throw new Error("The verifier did not return JSON");
@@ -374,7 +377,7 @@ export class FactCheckService {
             system,
             prompt,
             controller.signal,
-            { maxTokens: 1800, json: true },
+            { userId, maxTokens: 1800, json: true },
           );
         switched = true;
         const fallback = this.fallbackFor(verifier, message.model, error);
@@ -394,6 +397,7 @@ export class FactCheckService {
           prompt,
           controller.signal,
           {
+            userId,
             maxTokens: 1800,
             json: true,
           },
@@ -447,7 +451,7 @@ export class FactCheckService {
                   extractionSystem,
                   extractionPrompt,
                   controller.signal,
-                  { maxTokens: 1800, json: true },
+                  { userId, maxTokens: 1800, json: true },
                 )
                 .catch(() => ""),
             ) || extracted;

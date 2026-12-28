@@ -4,7 +4,7 @@
 # Runtime: Node.js 24 Alpine (Secured & Hardened)
 # ==========================================
 
-FROM node:24-alpine AS pruner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS pruner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
@@ -13,7 +13,7 @@ RUN pnpm dlx turbo@2.5.4 prune subscription-api-backend --docker
 # ------------------------------------------
 # Stage 2: Dependencies and Application Builder
 # ------------------------------------------
-FROM node:24-alpine AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat python3 make g++
@@ -33,7 +33,7 @@ RUN pnpm --filter subscription-api-backend deploy --prod --legacy /prod/backend
 # ------------------------------------------
 # Stage 3: Minimal Production Runner
 # ------------------------------------------
-FROM node:24-alpine AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app/apps/backend
 
 RUN apk upgrade --no-cache && apk add --no-cache tini && \

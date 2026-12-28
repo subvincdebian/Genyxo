@@ -145,20 +145,21 @@ describe("speech synthesis", () => {
     } as unknown as ConfigService);
   afterEach(() => jest.restoreAllMocks());
 
-  it("moves to the next model after a failure and remembers it", async () => {
+  it("remembers a spent model, but not one failed request", async () => {
     const voice = service();
     const request = jest
       .spyOn(global, "fetch")
-      .mockResolvedValueOnce(answer(404, {}))
-      .mockResolvedValueOnce(answer(200, speech))
-      .mockResolvedValueOnce(answer(200, speech));
+      .mockResolvedValueOnce(answer(500, {}))
+      .mockResolvedValueOnce(answer(429, {}))
+      .mockResolvedValue(answer(200, speech));
     await expect(voice.speak("Hi")).resolves.toEqual({
       audio: "AAAA",
       mimeType: "audio/L16",
     });
     await voice.speak("Hi again");
-    expect(request).toHaveBeenCalledTimes(3);
-    expect(request.mock.calls[2][0]).toBe(request.mock.calls[1][0]);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(request.mock.calls[3][0]).toBe(request.mock.calls[0][0]);
+    expect(request.mock.calls[2][0]).not.toBe(request.mock.calls[1][0]);
   });
 
   it("tells a spent quota from a broken service", async () => {

@@ -12,6 +12,7 @@ import { EnterpriseSsoService } from "./sso.service";
 import { ScimService } from "./scim.service";
 import { EnterpriseAuthController } from "./enterprise-auth.controller";
 import { UsersModule } from "../users/users.module";
+import { AuthModule } from "../auth/auth.module";
 import { AuditModule } from "../audit/audit.module";
 import { OrganizationsModule } from "../organizations/organizations.module";
 
@@ -27,11 +28,12 @@ import { OrganizationsModule } from "../organizations/organizations.module";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>("JWT_SECRET") || "dev-enterprise-sso-secret",
+        secret: config.getOrThrow<string>("JWT_SECRET"),
         signOptions: { expiresIn: "1h" },
       }),
     }),
     UsersModule,
+    AuthModule,
     AuditModule,
     OrganizationsModule,
   ],

@@ -21,7 +21,9 @@ const isSecureCookie = () =>
   process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 
 function stateSecret(secret?: string): string {
-  return secret || process.env.JWT_SECRET || "oauth-state-fallback";
+  const key = secret || process.env.JWT_SECRET;
+  if (!key) throw new Error("JWT_SECRET is required for OAuth sign-in");
+  return key;
 }
 
 export function signOAuthState(
@@ -112,6 +114,15 @@ function appendSetCookie(res: any, cookie: string) {
 function oauthStateCookie(value: string, maxAgeSeconds: number): string {
   return `${OAUTH_STATE_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${isSecureCookie() ? "; Secure" : ""}`;
 }
+
+const EXCHANGE_COOKIE = "gx_exchange";
+export const EXCHANGE_TTL_SECONDS = 120;
+
+export const exchangeCookie = (value: string) =>
+  `${EXCHANGE_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? EXCHANGE_TTL_SECONDS : 0}${isSecureCookie() ? "; Secure" : ""}`;
+export const readExchangeCookie = (header: unknown) =>
+  readCookie(header, EXCHANGE_COOKIE);
+export const clearedStateCookie = () => oauthStateCookie("", 0);
 
 function createOAuthGuard(strategy: string) {
   @Injectable()

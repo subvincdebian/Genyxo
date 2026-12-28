@@ -1,3 +1,4 @@
+import { lookup as lookupAll } from "node:dns/promises";
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -192,6 +193,7 @@ export function publicGet(
         headers: { "Accept-Encoding": "gzip, deflate, br", ...headers },
         lookup: publicLookup,
         timeout: timeoutMs,
+        signal: AbortSignal.timeout(Math.max(timeoutMs, 30_000)),
       },
       (response) => {
         const status = response.statusCode || 0;
@@ -241,4 +243,147 @@ export function publicGet(
     req.on("error", reject);
     req.end();
   });
+}
+
+const SEND_ANSWER_BYTES = 512 * 1024;
+
+export function publicSend(
+  address: string,
+  init: { method: string; headers: Record<string, string>; body: string },
+  timeoutMs = 15_000,
+): Promise<{ ok: boolean; status: number; body: string }> {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return Promise.reject(new Error("The address is not valid"));
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (url.protocol !== "https:" || url.username || url.password)
+    return Promise.reject(new Error("Only plain https addresses are allowed"));
+  if (isIP(host) && isPrivateAddress(host))
+    return Promise.reject(new BlockedAddressError());
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      url,
+      {
+        method: init.method,
+        headers: {
+          ...init.headers,
+          "Content-Length": String(Buffer.byteLength(init.body)),
+        },
+        lookup: publicLookup,
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+      (response) => {
+        const status = response.statusCode || 0;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        response.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > SEND_ANSWER_BYTES)
+            return void req.destroy(new Error("The answer is too long"));
+          chunks.push(chunk);
+        });
+        response.on("error", reject);
+        response.on("end", () =>
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end(init.body);
+  });
+}
+
+export function publicBytes(
+  address: string,
+  maxBytes: number,
+  timeoutMs = 120_000,
+): Promise<{ status: number; contentType: string; bytes: Buffer }> {
+  const url = new URL(address);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (url.protocol !== "https:" || (isIP(host) && isPrivateAddress(host)))
+    return Promise.reject(new BlockedAddressError());
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      url,
+      { lookup: publicLookup, signal: AbortSignal.timeout(timeoutMs) },
+      (response) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        response.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > maxBytes)
+            return void req.destroy(new Error("The file is too large"));
+          chunks.push(chunk);
+        });
+        response.on("error", reject);
+        response.on("end", () =>
+          resolve({
+            status: response.statusCode || 0,
+            contentType: String(response.headers["content-type"] || ""),
+            bytes: Buffer.concat(chunks),
+          }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+async function assertPublicHost(url: URL) {
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (url.protocol !== "https:") throw new BlockedAddressError();
+  if (isIP(host)) {
+    if (isPrivateAddress(host)) throw new BlockedAddressError();
+    return;
+  }
+  const found = await lookupAll(host, { all: true }).catch(() => []);
+  if (found.some(({ address }) => isPrivateAddress(address)))
+    throw new BlockedAddressError();
+}
+
+export async function partnerFetch(address: string, init: RequestInit = {}) {
+  let url = new URL(address);
+  for (let hop = 0; hop < 4; hop++) {
+    await assertPublicHost(url);
+    const response = await fetch(url.toString(), {
+      ...init,
+      redirect: "manual",
+    });
+    const location = response.headers.get("location");
+    if (!REDIRECTS.has(response.status) || !location) return response;
+    await response.body?.cancel();
+    const next = new URL(location, url);
+    const reading = !init.method || init.method === "GET";
+    if (next.host !== url.host || (!reading && response.status < 307))
+      throw new Error("The server redirected the request elsewhere");
+    url = next;
+  }
+  throw new Error("The server redirected too many times");
+}
+
+export async function limitedText(response: Response, maxBytes: number) {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks).toString("utf8");
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("The answer is too long");
+    }
+    chunks.push(value);
+  }
 }

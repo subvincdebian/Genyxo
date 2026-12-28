@@ -64,6 +64,7 @@ import {
 } from "@nestjs/platform-fastify";
 import fastifyHelmet from "@fastify/helmet";
 import fastifyCompress from "@fastify/compress";
+import { randomUUID } from "crypto";
 import * as zlib from "zlib";
 import * as Sentry from "@sentry/node";
 import { setupSwagger } from "./swagger.config";
@@ -72,12 +73,19 @@ import { pinoConfig } from "./common/logger/pino.logger";
 import { MetricsInterceptor } from "./metrics/metrics.interceptor";
 import { Rfc7807ExceptionFilter } from "./common/filters/rfc7807-exception.filter";
 import { RedisService } from "@liaoliaots/nestjs-redis";
+import { useVisitorIp } from "./common/visitor-ip";
 import { RedisIoAdapter } from "./common/redis-io.adapter";
 
 function createFastifyAdapter(): FastifyAdapter {
   return new FastifyAdapter({
     logger: process.env.NODE_ENV === "production" ? pinoConfig : true,
-    requestIdHeader: "x-request-id",
+    requestIdHeader: false,
+    genReqId: (request) => {
+      const given = request.headers["x-request-id"];
+      return typeof given === "string" && /^[\w-]{8,64}$/.test(given)
+        ? given
+        : randomUUID();
+    },
     bodyLimit: 2 * 1024 * 1024,
     trustProxy: (_address: string, hop: number) =>
       hop <= (Number(process.env.TRUST_PROXY_HOPS) || 1),
@@ -121,6 +129,14 @@ async function configureApp(app: NestFastifyApplication) {
       socket.setNoDelay(true);
     });
   }
+
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onRequest", (request, _reply, done) => {
+      useVisitorIp(request);
+      done();
+    });
 
   await app.register(fastifyHelmet as any, {
     contentSecurityPolicy: false,
