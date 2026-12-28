@@ -1,5 +1,5 @@
 import { MigrationInterface, QueryRunner, TableIndex } from "typeorm";
-import { addIndex, dropIndex, isPostgres } from "../schema-steps";
+import { addIndex, dropIndex, isPostgres, isTidb } from "../schema-steps";
 
 const NAME = "FTX_messages_content";
 const LOOKUPS = [
@@ -16,7 +16,7 @@ export class MessageSearch1791936002003 implements MigrationInterface {
       await runner.query(
         `CREATE INDEX IF NOT EXISTS "${NAME}" ON "messages" USING GIN (to_tsvector('simple', left("content", 200000)))`,
       );
-    else {
+    else if (!(await isTidb(runner))) {
       const table = await runner.getTable("messages");
       if (!table?.indices.some((index) => index.name === NAME))
         await runner.createIndex(

@@ -725,6 +725,7 @@ export class KnowledgeService {
           projectId,
         });
     let rows: any[] = [];
+    let indexed = true;
     if (query)
       rows = await base()
         .andWhere("MATCH(k.text) AGAINST (:query IN BOOLEAN MODE)", { query })
@@ -739,10 +740,13 @@ export class KnowledgeService {
           this.logger.warn(
             `Knowledge full-text search failed: ${error.message}`,
           );
+          indexed = false;
           return [];
         });
     // Short words and numbers ("30 days") are below the full-text minimum.
-    const short = [...wanted].filter((word) => word.length < 4).slice(0, 4);
+    const short = [...wanted]
+      .filter((word) => !indexed || word.length < 4)
+      .slice(0, indexed ? 4 : 12);
     if (rows.length < limit && short.length) {
       const extra = base().andWhere(
         new Brackets((where) =>

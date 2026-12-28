@@ -8,6 +8,14 @@ import {
 export const isPostgres = (runner: QueryRunner) =>
   runner.connection.options.type === "postgres";
 
+export async function isTidb(runner: QueryRunner) {
+  if (isPostgres(runner)) return false;
+  const [row] = (await runner.query("SELECT VERSION() AS version")) as {
+    version: string;
+  }[];
+  return /tidb/i.test(row?.version ?? "");
+}
+
 export const moment = (runner: QueryRunner, name: string) => ({
   name,
   type: isPostgres(runner) ? "timestamp" : "datetime",
