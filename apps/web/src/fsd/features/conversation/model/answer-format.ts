@@ -116,7 +116,7 @@ export const answerFormat = (segments: readonly MathSegment[]) => () => (tree: u
 export const nodeText = (node: HastNode): string =>
   node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(nodeText).join("");
 
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const INLINE = new Set(["strong", "em", "del", "code", "a", "br", "sub", "sup", "mark", "kbd"]);
 

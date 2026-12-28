@@ -2,19 +2,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/shared/i18n";
 import { diffWords } from "../model/code-lines";
-import { messageList, type Revision } from "../model/message-list";
+import type { Revision } from "../model/answer-meta";
 import styles from "./RevisionBar.module.css";
 
 /**
  * Under an answer while part of it is rewritten in place: what is happening,
  * then what changed (word by word), with Undo. Status changes are announced.
  */
-export function RevisionBar({ rowKey, revision }: { rowKey: string; revision: Revision }) {
+export function RevisionBar({ revision, onUndo, onDismiss }: { revision: Revision; onUndo: () => void; onDismiss: () => void }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const panel = useId();
   const bar = useRef<HTMLDivElement>(null);
-  const handlers = () => messageList.assistantHandlers;
   const changes = useMemo(
     () => (revision.status === "done" && revision.before !== undefined && revision.after !== undefined ? diffWords(revision.before, revision.after) : []),
     [revision],
@@ -48,13 +47,13 @@ export function RevisionBar({ rowKey, revision }: { rowKey: string; revision: Re
           </button>
         )}
         {revision.status === "done" && revision.canUndo && (
-          <button type="button" className={styles.button} onClick={() => handlers()?.undoRevision(rowKey)}>
+          <button type="button" className={styles.button} onClick={onUndo}>
             <svg width="13" height="13" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 4 8.5 7.5 12 M4.5 8.5h7a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             {t("chat.revision.undo", "Undo")}
           </button>
         )}
         {revision.status !== "working" && (
-          <button type="button" className={styles.close} onClick={() => handlers()?.dismissRevision(rowKey)} aria-label={t("chat.table.close", "Close")} title={t("chat.table.close", "Close")}>
+          <button type="button" className={styles.close} onClick={onDismiss} aria-label={t("chat.table.close", "Close")} title={t("chat.table.close", "Close")}>
             <svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10 M15 5L5 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           </button>
         )}

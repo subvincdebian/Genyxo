@@ -1,18 +1,52 @@
-import { useConversationStore, type ChatMessageItem } from "./conversation-store";
+import { readPlan, readRoute, readSources } from "./answer-meta";
+import { useConversationStore, type ChatMessageItem, type MessageFile } from "./conversation-store";
+import { cleanSuggestions, withoutNext } from "./next";
+import { reasoningFromHistory, splitThinking } from "./thinking";
 
-type HistoryRow = { id: number; content: string; sender: "user" | "bot"; model?: string; createdAt?: string; type?: string; files?: { name: string; mime_type?: string }[] | null };
+type HistoryFile = { name: string; mime_type?: string; data?: string };
+type HistoryRow = {
+  id: number;
+  content: string;
+  sender: "user" | "bot";
+  model?: string;
+  createdAt?: string;
+  type?: string;
+  files?: HistoryFile[] | null;
+  activity?: string[] | null;
+  sources?: string[] | null;
+  alternativeToMessageId?: number | null;
+  meta?: { route?: unknown; plan?: unknown; next?: unknown; factCheck?: unknown; rating?: unknown } | null;
+};
 
 const PAGE = 60;
 const running = new Map<string, Promise<void>>();
 
-const toMessage = (row: HistoryRow): ChatMessageItem => ({
-  id: String(row.id),
-  role: row.sender === "user" ? "user" : "assistant",
-  content: row.content || "",
-  model: row.model,
-  createdAt: row.createdAt,
-  files: row.files?.map((file) => file.name),
+const toFile = ({ name, mime_type: mime, data }: HistoryFile): MessageFile => ({
+  name,
+  mime,
+  ...(mime?.startsWith("image/") && data ? { src: data.startsWith("data:") ? data : `data:${mime};base64,${data}` } : {}),
 });
+
+function toMessage(row: HistoryRow): ChatMessageItem {
+  const base = { id: String(row.id), model: row.model, createdAt: row.createdAt, files: row.files?.map(toFile) };
+  if (row.sender === "user") return { ...base, role: "user", content: row.content || "" };
+  const { answer, thinking } = splitThinking(withoutNext(row.content || ""));
+  const reasoning = reasoningFromHistory(row.meta, row.activity);
+  const rating = row.meta?.rating;
+  return {
+    ...base,
+    role: "assistant",
+    content: answer,
+    reasoning: thinking && !reasoning?.thoughts ? { steps: [], firstTokenMs: null, totalMs: null, live: false, startedAt: null, ...reasoning, thoughts: thinking } : (reasoning ?? undefined),
+    alternativeTo: row.alternativeToMessageId ? String(row.alternativeToMessageId) : undefined,
+    route: readRoute(row.meta?.route),
+    plan: readPlan(row.meta?.plan),
+    sources: readSources(row.sources),
+    next: cleanSuggestions(row.meta?.next),
+    factCheck: row.meta?.factCheck ?? undefined,
+    rated: rating === "like" || rating === "dislike" ? rating : undefined,
+  };
+}
 
 async function page(id: string, before?: string) {
   let token: string | null = null;

@@ -1,89 +1,108 @@
 import { API_BASE_URL } from "@/shared/config";
+import type { Upload } from "@/shared/ui/SupportFiles";
 
 export type TicketPriority = "LOW" | "MEDIUM" | "HIGH";
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "CLOSED";
 
-export interface SupportTicket {
+export interface TicketSummary {
   id: number;
   subject: string;
-  message: string;
-  adminResponse: string | null;
   status: TicketStatus;
   priority: TicketPriority;
   createdAt: string;
+  updatedAt: string | null;
 }
 
-function isTicketPriority(value: string): value is TicketPriority {
-  return value === "LOW" || value === "MEDIUM" || value === "HIGH";
+export interface TicketPage {
+  items: TicketSummary[];
+  next: number | null;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+export interface TicketMessage {
+  id: number;
+  author: "user" | "staff";
+  body: string;
+  createdAt: string;
+  files: { id: string; name: string }[];
 }
 
-function parseTicket(value: unknown): SupportTicket {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== "number" ||
-    !Number.isSafeInteger(value.id) ||
-    value.id <= 0 ||
-    typeof value.subject !== "string" ||
-    typeof value.message !== "string" ||
-    (typeof value.adminResponse !== "string" &&
-      value.adminResponse !== null &&
-      value.adminResponse !== undefined) ||
-    (value.status !== "OPEN" &&
-      value.status !== "IN_PROGRESS" &&
-      value.status !== "CLOSED") ||
-    typeof value.priority !== "string" ||
-    !isTicketPriority(value.priority) ||
-    typeof value.createdAt !== "string" ||
-    Number.isNaN(Date.parse(value.createdAt))
-  ) {
-    throw new Error("Invalid support ticket response");
+export interface Conversation extends TicketSummary {
+  messages: TicketMessage[];
+}
+
+export interface NewTicket {
+  subject: string;
+  message: string;
+  priority: TicketPriority;
+  files?: Upload[];
+}
+
+export class SupportError extends Error {
+  constructor(readonly status: number) {
+    super("Support request failed");
   }
-  return {
-    id: value.id,
-    subject: value.subject,
-    message: value.message,
-    status: value.status,
-    priority: value.priority,
-    createdAt: value.createdAt,
-    adminResponse: value.adminResponse ?? null,
-  };
+}
+
+async function call(path: string, signal?: AbortSignal, body?: unknown) {
+  const token = localStorage.getItem("authToken") ?? "";
+  const response = await fetch(`${API_BASE_URL}/support/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    signal,
+    cache: "no-store",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new SupportError(response.status);
+  return response;
 }
 
 export async function getTickets(
-  token: string,
+  filters: { q: string; status: string },
+  before: number | null,
   signal: AbortSignal,
-): Promise<SupportTicket[]> {
-  const response = await fetch(`${API_BASE_URL}/support/my-tickets`, {
-    signal,
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!response.ok) throw new Error("Ticket request failed");
-  const value: unknown = await response.json();
-  if (!Array.isArray(value))
-    throw new Error("Invalid support tickets response");
-  return value.map((item) => parseTicket(item));
+) {
+  const query = new URLSearchParams();
+  if (filters.q) query.set("q", filters.q);
+  if (filters.status) query.set("status", filters.status);
+  if (before) query.set("before", String(before));
+  const response = await call(`tickets?${query}`, signal);
+  return (await response.json()) as TicketPage;
 }
 
-export async function postTicket(
-  token: string,
-  signal: AbortSignal,
-  subject: string,
-  message: string,
-  priority: TicketPriority,
-) {
-  const response = await fetch(`${API_BASE_URL}/support/create`, {
-    method: "POST",
-    signal,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ subject, message, priority }),
+export async function getConversation(id: number, signal: AbortSignal) {
+  return (await (await call(`tickets/${id}`, signal)).json()) as Conversation;
+}
+
+export async function createTicket(ticket: NewTicket) {
+  await call("create", undefined, ticket);
+}
+
+export async function sendReply(id: number, message: string, files: Upload[]) {
+  const response = await call(`tickets/${id}/messages`, undefined, {
+    message,
+    files,
   });
-  if (!response.ok) throw new Error("Ticket creation failed");
+  return (await response.json()) as Conversation;
+}
+
+export async function setTicketOpen(id: number, open: boolean) {
+  const response = await call(
+    `tickets/${id}/${open ? "reopen" : "close"}`,
+    undefined,
+    {},
+  );
+  return (await response.json()) as Conversation;
+}
+
+export async function saveFile(id: string, name: string) {
+  const response = await call(`files/${id}`);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
