@@ -48,7 +48,7 @@ export function MediaCard({ media }: { media: Media }) {
   const source = `/api/chat/media/${media.id}`;
   const ready = !pending && status !== "failed";
   return (
-    <section className="gx-media-card" data-status={status} aria-label={`${names[media.kind]}: ${media.title}`}>
+    <section className="gx-media-card" data-kind={media.kind} data-status={status} aria-label={`${names[media.kind]}: ${media.title}`}>
       <header className="gx-media-head">
         <span className="gx-media-kind">{names[media.kind]}</span>
         <span className="gx-media-title" title={media.title}>{media.title}</span>

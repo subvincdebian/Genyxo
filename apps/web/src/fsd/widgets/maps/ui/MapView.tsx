@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, Marker as MapLibreMarker, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./maps.css";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { findSavedPlace, removePlace, renamePlace, savePlace, useSavedPlaces } from "@/features/workspace";
 import { addPlacesLayer, applyAppleLook, categoryOf, kindLabel, mapStyleUrl, SAVED_ICONS, savedColor, savedIcon } from "../model/map-look";
@@ -60,7 +61,7 @@ function pinElement(place: MapPlace, onClick: () => void) {
  * route and, in explore mode, a place card for whatever the user taps with
  * "Ask Genyxo" and directions.
  */
-export function MapView({ user, pins = [], route, destination, selectedId, onSelectPin, padding, explore = true, className = "", label = "Map", follow = null }: {
+export function MapView({ user, pins = [], route, destination, selectedId, onSelectPin, padding, explore = true, className = "", label, follow = null }: {
   user?: UserLocation | null;
   pins?: MapPlace[];
   route?: Pick<MapRoute, "geometry"> | null;
@@ -74,6 +75,10 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
   /** Navigation: the camera follows you, tilted and turned to your heading. */
   follow?: { bearing: number } | null;
 }) {
+  const { t, lang } = useLanguage();
+  const dropped = t("maps.dropped_pin", "Dropped Pin");
+  const droppedName = useRef(dropped);
+  useEffect(() => { droppedName.current = dropped; }, [dropped]);
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const glRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -146,8 +151,8 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
           setPicked({ name: String(feature.properties.name || feature.properties["name:latin"]), kind: String(feature.properties.subclass || feature.properties.class || "place"), lat: geometry[1], lng: geometry[0], loading: true });
           void fetchAddress({ lat: geometry[1], lng: geometry[0] }).then((address) => setPicked((current) => current && current.lat === geometry[1] ? { ...current, address, loading: false } : current));
         } else {
-          setPicked({ name: "Dropped Pin", kind: "pin", ...point, loading: true });
-          void fetchAddress(point).then((address) => setPicked((current) => current && current.lat === point.lat ? { ...current, name: address || "Dropped Pin", address, loading: false } : current));
+          setPicked({ name: droppedName.current, kind: "pin", ...point, loading: true });
+          void fetchAddress(point).then((address) => setPicked((current) => current && current.lat === point.lat ? { ...current, name: address || droppedName.current, address, loading: false } : current));
         }
         setOwnRoute(null);
       });
@@ -321,7 +326,7 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
     if (!picked || !user) return;
     setOwnRoute({ mode, route: null });
     try { setOwnRoute({ mode, route: await fetchRoute(user, picked, mode) }); }
-    catch (error) { setOwnRoute({ mode, route: null, error: error instanceof Error ? error.message : "No route" }); }
+    catch (error) { setOwnRoute({ mode, route: null, error: error instanceof Error ? error.message : t("maps.no_route", "No route") }); }
   };
   const distance = picked && user ? distanceBetween(user, picked) : null;
   const saved = picked ? findSavedPlace(savedPlaces, picked) : null;
@@ -330,24 +335,24 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
     setSaving(true);
     try {
       if (saved) await removePlace(saved.id);
-      else await savePlace({ label: picked.name === "Dropped Pin" && picked.address ? picked.address : picked.name, lat: picked.lat, lng: picked.lng, address: picked.address, kind: picked.kind });
+      else await savePlace({ label: picked.name === dropped && picked.address ? picked.address : picked.name, lat: picked.lat, lng: picked.lng, address: picked.address, kind: picked.kind });
     } catch { /* The star simply stays as it was. */ } finally { setSaving(false); }
   };
   const relabel = async (name: string) => { if (saved) { await renamePlace(saved.id, name).catch(() => undefined); setPicked((current) => current && { ...current, name }); } };
 
-  return <div className={`gx-map ${className}${follow ? " is-following" : ""}`} aria-label={label} role="region">
+  return <div className={`gx-map ${className}${follow ? " is-following" : ""}`} aria-label={label ?? t("maps.map", "Map")} role="region">
     <div ref={host} className="gx-map-canvas" />
     {!ready && <div className="gx-map-loading" aria-hidden="true" />}
     <div className="gx-map-controls">
       <div className="gx-map-glass gx-map-zoom">
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(1)}><WorkspaceIcon name="plus" size={16} /></button>
+        <button type="button" aria-label={t("maps.zoom_in", "Zoom in")} onClick={() => zoom(1)}><WorkspaceIcon name="plus" size={16} /></button>
         <span aria-hidden="true" />
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(-1)}><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></button>
+        <button type="button" aria-label={t("maps.zoom_out", "Zoom out")} onClick={() => zoom(-1)}><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></button>
       </div>
-      {Math.abs(bearing) > 0.5 && <button type="button" className="gx-map-glass gx-map-compass" aria-label="Point north" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: reducedMotion() ? 0 : 500 })}>
+      {Math.abs(bearing) > 0.5 && <button type="button" className="gx-map-glass gx-map-compass" aria-label={t("maps.north", "Point north")} onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: reducedMotion() ? 0 : 500 })}>
         <svg width="22" height="22" viewBox="0 0 22 22" style={{ transform: `rotate(${-bearing}deg)` }} aria-hidden="true"><path d="M11 2.5 14 11h-6l3-8.5Z" fill="#ff3b30" /><path d="M11 19.5 8 11h6l-3 8.5Z" fill="currentColor" opacity=".55" /></svg>
       </button>}
-      {user && <button type="button" className="gx-map-glass gx-map-locate" aria-label="Show my location" onClick={locate}>
+      {user && <button type="button" className="gx-map-glass gx-map-locate" aria-label={t("maps.my_location", "Show my location")} onClick={locate}>
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M17.5 2.5 2.5 9l6.2 2.3L11 17.5l6.5-15Z" fill="currentColor" /></svg>
       </button>}
     </div>
@@ -356,29 +361,29 @@ export function MapView({ user, pins = [], route, destination, selectedId, onSel
         <span className="gx-map-place-icon" style={{ background: categoryOf(picked.kind).color }}><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path fill="#fff" d={categoryOf(picked.kind).icon} /></svg></span>
         <span className="gx-map-place-copy">
           <strong>{picked.name}</strong>
-          <small>{[picked.kind === "pin" ? "Dropped Pin" : kindLabel(picked.kind), distance !== null ? formatDistance(distance) : null].filter(Boolean).join(" · ")}</small>
-          {picked.address !== picked.name && <small className="gx-map-place-address">{picked.loading ? "Finding the address…" : picked.address || `${picked.lat.toFixed(5)}, ${picked.lng.toFixed(5)}`}</small>}
+          <small>{[picked.kind === "pin" ? dropped : kindLabel(picked.kind), distance !== null ? formatDistance(distance, lang) : null].filter(Boolean).join(" · ")}</small>
+          {picked.address !== picked.name && <small className="gx-map-place-address">{picked.loading ? t("maps.finding_address", "Finding the address…") : picked.address || `${picked.lat.toFixed(5)}, ${picked.lng.toFixed(5)}`}</small>}
         </span>
-        <button type="button" className={`gx-map-place-star${saved ? " is-on" : ""}`} aria-pressed={Boolean(saved)} aria-label={saved ? "Remove from My Places" : "Add to My Places"} disabled={saving} onClick={() => void toggleSaved()}>
+        <button type="button" className={`gx-map-place-star${saved ? " is-on" : ""}`} aria-pressed={Boolean(saved)} aria-label={saved ? t("maps.unsave", "Remove from My Places") : t("maps.save", "Add to My Places")} disabled={saving} onClick={() => void toggleSaved()}>
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d={SAVED_ICONS.star} fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
         </button>
-        <button type="button" className="gx-map-place-close" aria-label="Close" onClick={() => { setPicked(null); setOwnRoute(null); }}><WorkspaceIcon name="close" size={14} /></button>
+        <button type="button" className="gx-map-place-close" aria-label={t("maps.close", "Close")} onClick={() => { setPicked(null); setOwnRoute(null); }}><WorkspaceIcon name="close" size={14} /></button>
       </div>
-      {saved && savedIcon(saved.label) === "star" && <div className="gx-map-place-labels" role="group" aria-label="Save as">
-        <span>Saved · set as</span>
-        <button type="button" onClick={() => void relabel("Home")}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="currentColor" d={SAVED_ICONS.home} /></svg>Home</button>
-        <button type="button" onClick={() => void relabel("Work")}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="currentColor" d={SAVED_ICONS.work} /></svg>Work</button>
+      {saved && savedIcon(saved.label) === "star" && <div className="gx-map-place-labels" role="group" aria-label={t("maps.save_as", "Save as")}>
+        <span>{t("maps.saved_set_as", "Saved · set as")}</span>
+        <button type="button" onClick={() => void relabel("Home")}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="currentColor" d={SAVED_ICONS.home} /></svg>{t("maps.home", "Home")}</button>
+        <button type="button" onClick={() => void relabel("Work")}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="currentColor" d={SAVED_ICONS.work} /></svg>{t("maps.work", "Work")}</button>
       </div>}
       {ownRoute && <div className="gx-map-place-route">
         <TravelModes value={ownRoute.mode} onChange={(mode) => void directions(mode)} />
         <div className="gx-map-place-trip">
-          <p>{ownRoute.error ? ownRoute.error : ownRoute.route ? <><strong>{formatDuration(ownRoute.route.duration)}</strong> · {formatDistance(ownRoute.route.distance)}{ownRoute.mode === "transit" ? " · walking route, no live timetables" : ""}</> : "Planning the route…"}</p>
-          {ownRoute.route && <button type="button" className="gx-map-go" onClick={() => startNavigation({ name: picked.name, lat: picked.lat, lng: picked.lng }, ownRoute.mode, ownRoute.route)}>Go</button>}
+          <p>{ownRoute.error ? ownRoute.error : ownRoute.route ? <><strong>{formatDuration(ownRoute.route.duration, lang)}</strong> · {formatDistance(ownRoute.route.distance, lang)}{ownRoute.mode === "transit" ? ` · ${t("maps.transit_note", "walking route, no live timetables")}` : ""}</> : t("maps.planning", "Planning the route…")}</p>
+          {ownRoute.route && <button type="button" className="gx-map-go" onClick={() => startNavigation({ name: picked.name, lat: picked.lat, lng: picked.lng }, ownRoute.mode, ownRoute.route)}>{t("maps.go", "Go")}</button>}
         </div>
       </div>}
       <div className="gx-map-place-actions">
-        <button type="button" className="is-primary" onClick={() => { askAboutPlace({ name: picked.name, lat: picked.lat, lng: picked.lng, address: picked.address }); }}><WorkspaceIcon name="sparkles" size={15} />Ask Genyxo</button>
-        {user && !ownRoute && <button type="button" onClick={() => void directions("walking")}><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17.5 10 10 17.5 2.5 10 10 2.5Zm-2 9.5v-2.5h3.5V8l2.5 2.5-2.5 2.5v-1.5H9.5V12H8Z" fill="currentColor" /></svg>Directions</button>}
+        <button type="button" className="is-primary" onClick={() => { askAboutPlace({ name: picked.name, lat: picked.lat, lng: picked.lng, address: picked.address }); }}><WorkspaceIcon name="sparkles" size={15} />{t("maps.ask", "Ask Genyxo")}</button>
+        {user && !ownRoute && <button type="button" onClick={() => void directions("walking")}><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17.5 10 10 17.5 2.5 10 10 2.5Zm-2 9.5v-2.5h3.5V8l2.5 2.5-2.5 2.5v-1.5H9.5V12H8Z" fill="currentColor" /></svg>{t("maps.directions", "Directions")}</button>}
       </div>
     </div>}
   </div>;

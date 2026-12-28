@@ -1,6 +1,18 @@
-type StreamResult =
-  { type: "done" | "interrupted" } | { type: "server-error"; message: string };
-type Update = { conversationId?: string; token?: string; thinking?: string };
+export type StreamResult =
+  | { type: "interrupted" }
+  | { type: "done"; messageId: number; creditBalance: number }
+  | { type: "server-error"; message: string; rolledBack?: true };
+export type StreamUpdate = {
+  conversationId?: string;
+  token?: string;
+  thinking?: string;
+  route?: unknown;
+  plan?: unknown;
+  step?: { title: string; at?: number };
+  sources?: unknown;
+  reasoning?: unknown;
+  next?: unknown;
+};
 const MAX_FRAME = 256 * 1024;
 
 const positiveId = (value: unknown): value is number =>
@@ -16,7 +28,7 @@ const conversationId = (value: unknown): string | undefined =>
 const nonempty = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
 
-function packet(data: string): StreamResult | Update | null {
+function packet(data: string): StreamResult | StreamUpdate | null {
   const trimmed = data.trim();
   if (!trimmed || trimmed === "[DONE]") return null;
   let wire: unknown;
@@ -35,18 +47,41 @@ function packet(data: string): StreamResult | Update | null {
   if (raw.error !== undefined) {
     const message = nonempty(raw.error)?.trim();
     return message
-      ? { type: "server-error", message }
+      ? {
+          type: "server-error",
+          message,
+          ...(raw.rolledBack === true ? { rolledBack: true as const } : {}),
+        }
       : { type: "interrupted" };
   }
   if (raw.status === "done") {
     return positiveId(raw.messageId) &&
       typeof raw.creditBalance === "number" &&
       Number.isFinite(raw.creditBalance)
-      ? { type: "done" }
+      ? {
+          type: "done",
+          messageId: raw.messageId,
+          creditBalance: raw.creditBalance,
+        }
       : { type: "interrupted" };
   }
   if (raw.status === "thought")
     return typeof raw.text === "string" ? { thinking: raw.text } : null;
+  if (raw.status === "route" && raw.route) return { route: raw.route };
+  if (raw.status === "plan" && raw.plan) return { plan: raw.plan };
+  if (raw.status === "reasoning" && raw.reasoning)
+    return { reasoning: raw.reasoning };
+  if (raw.status === "next") return { next: raw.suggestions };
+  if (raw.status === "activity" && nonempty(raw.step))
+    return {
+      step: {
+        title: String(raw.step),
+        ...(typeof raw.at === "number" && Number.isFinite(raw.at)
+          ? { at: raw.at }
+          : {}),
+      },
+      ...(Array.isArray(raw.sources) ? { sources: raw.sources } : {}),
+    };
   if (raw.status !== undefined && raw.status !== "conversation") return null;
   const id = raw.conversationId ?? raw.chatId;
   const key = conversationId(id);
@@ -64,7 +99,7 @@ function packet(data: string): StreamResult | Update | null {
 /** Account SSE only. No resubmit, billing decisions, or synthesized completion. */
 export async function consumeAccountChatStream(
   response: Response,
-  update: (update: Update) => boolean,
+  update: (update: StreamUpdate) => boolean,
 ): Promise<StreamResult> {
   if (!response.body) return { type: "interrupted" };
   if (

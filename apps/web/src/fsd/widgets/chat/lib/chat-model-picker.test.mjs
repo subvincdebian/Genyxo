@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
-const component = read("../ui/ChatApp.tsx");
+const component = read("../../../entities/chat-model/index.ts");
 const pricing = read("../../../../../../backend/src/chat/pricing.service.ts");
 const pickerSource = component.match(
   /const CHAT_MODELS:[^=]+?=\s*\[([\s\S]*?)\r?\n\];/u,
 )?.[1];
-assert.ok(pickerSource, "Find the entries that ChatApp renders and submits");
+assert.ok(pickerSource, "Find the entries that the picker renders and submits");
 const entries = [...pickerSource.matchAll(/\{([^{}]+)\}/gu)].map(([, row]) => {
   const id = row.match(/\bid:\s*"([^"]+)"/u)?.[1];
   const kind = row.match(/\bmode:\s*"(chat|image|video)"/u)?.[1];
@@ -41,10 +41,9 @@ test("Video communicates unavailability without offering an asynchronous or paid
     entries.filter(({ kind }) => kind === "video"),
     [],
   );
-  assert.match(component, /modelMode === "video" \? copy\.videoUnavailable/u);
-  assert.equal(
-    [...component.matchAll(/videoUnavailable:\s*"[^"]+"/gu)].length,
-    5,
-    "Unavailable state is localized in all five supported languages",
-  );
+  assert.match(read("../ui/ModelPicker.tsx"), /chat\.models\.video_soon/u);
+  for (const language of ["en", "uk", "de", "es", "fr"]) {
+    const { chat } = JSON.parse(read(`../../../../../public/locales/${language}.json`));
+    assert.ok(chat.models.video_soon, language);
+  }
 });

@@ -8,7 +8,7 @@ import { extractMath, loadMath, restoreMath, upgradeMath } from "@/features/conv
 import { Speaker, collectSentences, detectLanguage, type SpeakerState } from "@/features/conversation/model/read-aloud";
 import styles from "./ReaderView.module.css";
 
-export type ReaderRequest = { messageId: string | null; html: string; markdown: string; model: string; apiBase: string; token: string };
+export type ReaderRequest = { messageId: string | null; html: string | Node; markdown: string; model: string; apiBase: string; token: string };
 
 const SIZE_KEY = "gx-reader-size";
 const FONT_KEY = "gx-reader-font";
@@ -37,9 +37,9 @@ function renderMarkdown(markdown: string) {
 }
 
 /** The answer as the chat shows it, without the controls that only work there. */
-function readable(html: string) {
+function readable(html: string | Node) {
   const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
-  doc.body.querySelectorAll("button, .ai-code-actions, .ai-code-output, .ai-code-changes, iframe, .gx-canvas-card, [data-gx-outline]").forEach((node) => node.remove());
+  doc.body.querySelectorAll("button, section[data-state], iframe, .gx-canvas-card, [data-gx-outline]").forEach((node) => node.remove());
   return Array.from(doc.body.childNodes)
     .map((node) => (node.nodeType === Node.ELEMENT_NODE ? (node as Element).outerHTML : (node.textContent ?? "")))
     .join("");

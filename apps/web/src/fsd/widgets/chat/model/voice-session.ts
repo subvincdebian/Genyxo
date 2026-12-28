@@ -5,6 +5,8 @@
 // The chat controller sends each turn and reports streamed tokens through
 // genyxo:answer-token / genyxo:answer-done events.
 
+import { writeInto } from "@/shared/lib/composer-input";
+import { useConversationStore } from "@/features/conversation/model/conversation-store";
 import { getInteractions } from "@/shared/lib/interaction-settings";
 import { createLogger } from "@/shared/lib/logger";
 
@@ -189,15 +191,12 @@ async function send(text: string) {
   if (isSeeing()) {
     const frame = await captureFrame(1600, .8).catch(() => null);
     if (frame && snapshot.active) {
-      const host = window as unknown as { attachedFiles?: File[] };
-      const attached = (host.attachedFiles ||= []);
-      attached.push(new File([frame], `screen-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}.jpg`, { type: "image/jpeg" }));
-      window.dispatchEvent(new Event("genyxo:attachments-changed"));
+      const file = new File([frame], `screen-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}.jpg`, { type: "image/jpeg" });
+      useConversationStore.getState().addAttachment({ id: crypto.randomUUID(), name: file.name, mimeType: file.type, size: file.size, file, previewUrl: URL.createObjectURL(file) });
     }
   }
   speechBuffer = ""; inCode = false; codeAnnounced = false; answerDone = false;
-  field.value = text;
-  field.dispatchEvent(new Event("input", { bubbles: true }));
+  writeInto(field, text);
   form.dataset.voiceTurn = "1";
   form.dataset.voiceModel = voiceChatModel();
   form.dataset.voiceLanguage = snapshot.language;

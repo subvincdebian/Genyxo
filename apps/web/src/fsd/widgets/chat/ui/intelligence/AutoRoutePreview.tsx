@@ -1,7 +1,9 @@
 "use client";
+import { chatModelIcon } from "@/entities/chat-model";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useRef, useState } from "react";
-import { Floating, credits, modelIcon, type Route } from "./shared";
+import { useConversationStore } from "@/features/conversation/model/conversation-store";
+import { Floating, credits, type Route } from "./shared";
 import { RouteDetails } from "./RouteBadge";
 
 type Draft = { text: string; files: { mime_type: string; name?: string }[]; mode?: string; preference: string };
@@ -11,7 +13,7 @@ function readDraft(): Draft | null {
   if (select?.value !== "auto") return null;
   const input = document.getElementById("userInput") as (HTMLElement & { value?: string }) | null;
   const text = String(input?.value ?? input?.textContent ?? "").trim();
-  const attached = ((window as unknown as { attachedFiles?: File[] }).attachedFiles || []).slice(0, 20);
+  const attached = useConversationStore.getState().attachments.slice(0, 20);
   const collected: { mode?: string } = {};
   document.dispatchEvent(new CustomEvent("genyxo:composer-collect", { detail: collected }));
   let preference = "balanced";
@@ -22,7 +24,7 @@ function readDraft(): Draft | null {
   }
   return {
     text: text.slice(0, 2000),
-    files: attached.map((file) => ({ mime_type: file.type || "application/octet-stream", name: file.name?.slice(0, 255) })),
+    files: attached.map((file) => ({ mime_type: file.mimeType || "application/octet-stream", name: file.name.slice(0, 255) })),
     mode: collected.mode,
     preference,
   };
@@ -125,7 +127,7 @@ export function AutoRoutePreview() {
       >
         <SafeImage className="gx-ai-preview-auto" src="/images/auto-route.svg" alt="" width={13} height={13} />
         <span className="gx-ai-preview-swap" key={route.model}>
-          <SafeImage src={modelIcon(route.model)} alt="" width={14} height={14} />
+          <SafeImage src={chatModelIcon(route.model)} alt="" width={14} height={14} />
           <strong>{route.label}</strong>
         </span>
         {(route.cost > 0 || route.shortfall) && (

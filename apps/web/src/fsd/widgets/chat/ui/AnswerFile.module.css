@@ -1,0 +1,162 @@
+.file,
+.canvas {
+  width: min(560px, 100%);
+  margin: 10px 0;
+  overflow: hidden;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--gx-text);
+  font-family: var(--gx-font);
+}
+
+.file[data-open] {
+  width: 100%;
+}
+
+.file:has(+ .file) {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.file + .file {
+  margin-top: -1px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.row,
+.canvas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.kind {
+  display: grid;
+  flex: 0 0 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--gx-hover);
+  color: var(--gx-text-2);
+  font: 600 10px/1 var(--gx-font);
+  letter-spacing: 0.02em;
+}
+
+.meta {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+
+.meta strong {
+  overflow: hidden;
+  font: 500 14px/1.4 var(--gx-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta small {
+  color: var(--gx-muted);
+  font: 400 12.5px/1.4 var(--gx-font);
+}
+
+.action,
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--gx-text-2);
+  font: 500 13px/1 var(--gx-font);
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms var(--gx-ease);
+}
+
+.icon {
+  width: 32px;
+  padding: 0;
+}
+
+.action svg {
+  transition: transform 220ms var(--gx-ease);
+}
+
+.action[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.action:active,
+.icon:active,
+.canvas:active {
+  transform: scale(0.97);
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms var(--gx-ease), opacity 140ms ease;
+}
+
+.file[data-open] > .fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fold figure {
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.canvas {
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms var(--gx-ease);
+}
+
+.cta {
+  flex: none;
+  padding-inline: 10px;
+  color: var(--gx-text-2);
+  font: 500 13px/1 var(--gx-font);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action:hover,
+  .icon:hover,
+  .canvas:hover {
+    background: var(--gx-hover);
+  }
+}
+
+@media (max-width: 560px) {
+  .action[aria-expanded] span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold,
+  .action svg,
+  .action,
+  .icon,
+  .canvas {
+    transition: none;
+  }
+}

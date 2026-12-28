@@ -197,7 +197,7 @@
   box-decoration-break: clone;
 }
 /* A code block is one card: its language on top, the code below. */
-.article :global(:is(.ai-code-block, pre:not(.ai-code-block pre))) {
+.article :global(:is(figure:has(> pre), pre:not(figure > pre))) {
   margin-block: 1.2em;
   overflow: hidden;
   border: 1px solid var(--gx-border);
@@ -211,7 +211,7 @@
   font-size: 0.72em;
   line-height: 1.6;
 }
-.article :global(.ai-code-block pre) {
+.article :global(figure > pre) {
   border: 0;
   background: transparent;
 }
@@ -219,15 +219,12 @@
 .article :global(pre *) {
   font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 }
-.article :global(.ai-code-header) {
+.article :global(figcaption) {
   display: flex;
   padding: 8px 16px;
   border-bottom: 1px solid var(--gx-border);
   color: var(--gx-muted);
   font-size: 0.62em;
-}
-.article :global(.ai-code-line) {
-  display: block;
 }
 .article :global(table) {
   width: 100%;
@@ -243,7 +240,7 @@
   max-width: 100%;
   border-radius: 12px;
 }
-.article :global(.gx-math-block) {
+.article :global(:is(.gx-math-block, [data-display])) {
   display: block;
   overflow-x: auto;
 }

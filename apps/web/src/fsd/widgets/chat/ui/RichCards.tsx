@@ -1,8 +1,8 @@
 "use client";
 import { siteIcon } from "@/shared/lib/site-icon";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { Component, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AnswerMap } from "../model/answer-context";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { TaskCard } from "./TaskPanel";
 import { CodeRunCard, type CodeRunData } from "./intelligence/CodeRun";
@@ -18,7 +18,7 @@ import { PluginActionCard } from "./PluginActionCard";
 type Source = CitedSource;
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
 /** "en.cppreference.com" → "cppreference", the way ChatGPT names a citation. */
-const siteName = (url: string) => {
+export const siteName = (url: string) => {
   const parts = hostOf(url).split(".").filter((part) => !/^(www|en|m|mobile|amp)$/.test(part));
   const generic = /^(com|org|net|io|dev|gov|edu|co|ac|uk|ua|ru|de|fr|info|app)$/;
   while (parts.length > 1 && generic.test(parts[parts.length - 1])) parts.pop();
@@ -40,16 +40,9 @@ function SourcesCard({ sources, element }: { sources: Source[]; element: HTMLEle
   const [open, setOpen] = useState(false);
   const message = (element.closest(".message-content, [data-answer]") as HTMLElement | null) || element.parentElement;
   useEffect(() => {
-    message?.querySelectorAll<HTMLAnchorElement>("a[href^='http']").forEach((link) => {
-      if (link.classList.contains("gx-cite") || !/^\[?\d{1,2}\]?$/.test(link.textContent?.trim() || "")) return;
-      link.classList.add("gx-cite");
-      link.dataset.index = link.textContent!.replace(/\D/g, "");
-      link.textContent = siteName(link.href);
-      // The preview card shows the details; screen readers get the same in the name.
+    message?.querySelectorAll<HTMLAnchorElement>("a.gx-cite").forEach((link) => {
       const title = sources.find((source) => source.url === link.href)?.title;
       link.setAttribute("aria-label", `${siteName(link.href)}${title ? `: ${title}` : ""}`);
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
     });
   }, [message, sources]);
   const shown = sources.slice(0, 3);
@@ -117,7 +110,14 @@ function renderCard({ kind, element, data }: Card) {
   return null;
 }
 
-/** A card written into an answer as a ```genyxo-… block; a kind this chat has no card for shows nothing. */
+function MapSlot({ data }: { data: CardData }) {
+  const draw = useContext(AnswerMap);
+  useEffect(() => {
+    document.dispatchEvent(new CustomEvent("genyxo:map-card", { detail: { data } }));
+  }, [data]);
+  return draw?.(data) ?? null;
+}
+
 export function AnswerCard({ kind, source }: { kind: string; source: string }) {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const data = useMemo(() => {
@@ -127,32 +127,6 @@ export function AnswerCard({ kind, source }: { kind: string; source: string }) {
       return null;
     }
   }, [source]);
+  if (kind === "map") return data ? <CardGuard key={source}><MapSlot data={data} /></CardGuard> : null;
   return <div ref={setElement}>{element && data ? <CardGuard key={source}>{renderCard({ id: 0, kind, element, data })}</CardGuard> : null}</div>;
-}
-
-/**
- * Renders the Sources, Memory, Task, Weather and Code cards the chat
- * controller announces, as portals from the app's own React tree so they
- * share its language, theme and other context.
- */
-export function RichCardsHost() {
-  const [cards, setCards] = useState<Card[]>([]);
-  useEffect(() => {
-    let next = 0;
-    // The controller keeps each card's element and puts the same one back
-    // when a message re-renders (every streamed token does), so a card stays
-    // mounted for as long as its element exists, attached or not.
-    const known = new WeakSet<HTMLElement>();
-    const mount = (event: Event) => {
-      const { kind, element, data } = (event as CustomEvent<{ kind: string; element: HTMLElement; data: CardData }>).detail;
-      if (known.has(element)) return;
-      const card = { id: ++next, kind, element, data };
-      if (!renderCard(card)) return;
-      known.add(element);
-      setCards((list) => [...list, card]);
-    };
-    document.addEventListener("genyxo:rich-card", mount);
-    return () => document.removeEventListener("genyxo:rich-card", mount);
-  }, []);
-  return <>{cards.map((card) => createPortal(<CardGuard>{renderCard(card)}</CardGuard>, card.element, String(card.id)))}</>;
 }

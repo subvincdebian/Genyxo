@@ -14,3 +14,56 @@
 .file button { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; color: var(--gx-muted); background: transparent; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .button:hover, .file button:hover { color: var(--gx-text); background: var(--gx-active); } }
 @media (prefers-reduced-motion: reduce) { .button:active { transform: none; } .file { transition: none; } }
+
+.project {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gx-text-2);
+  font: 500 13px/1 var(--gx-font);
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms var(--gx-ease);
+}
+
+.project > svg {
+  flex: none;
+}
+
+.project > span {
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project:hover {
+    background: var(--gx-hover);
+  }
+}
+
+@media (max-width: 767px) {
+  .project {
+    display: none;
+  }
+}
+
+.file .mark {
+  width: 30px;
+  height: 30px;
+  margin-left: -4px;
+}
+
+.file .mark img {
+  margin: 0;
+}

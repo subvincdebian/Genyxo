@@ -1,56 +1,81 @@
 "use client";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
 
 const COLORS = ["#101614", "#ffffff", "#5ee0c4", "#4cc3ff", "#ff7a6b", "#f6d36b"];
-const WIDTH = 960;
-const HEIGHT = 560;
+const BLANK = { width: 960, height: 560 };
+const LONGEST = 1600;
 
-/** A small drawing surface whose result is attached to the message as a PNG. */
-export function SketchDialog({ onClose, onAttach }: { onClose: () => void; onAttach: (file: File) => void }) {
+export function SketchDialog({ picture, onClose, onAttach }: { picture?: File; onClose: () => void; onAttach: (file: File) => void }) {
+  const { t } = useLanguage();
+  const base = useRef<ImageBitmap | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const history = useRef<ImageData[]>([]);
   const last = useRef<{ x: number; y: number } | null>(null);
-  const [color, setColor] = useState(COLORS[0]);
+  const [color, setColor] = useState(picture ? COLORS[4] : COLORS[0]);
   const [size, setSize] = useState(4);
-  const [eraser, setEraser] = useState(false);
   const [steps, setSteps] = useState(0);
 
-  useEffect(() => {
-    const context = canvas.current?.getContext("2d");
-    if (!context) return;
+  const paint = (context: CanvasRenderingContext2D) => {
+    const { width, height } = context.canvas;
     context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, WIDTH, HEIGHT);
-  }, []);
+    context.fillRect(0, 0, width, height);
+    if (base.current) context.drawImage(base.current, 0, 0, width, height);
+  };
+  useEffect(() => {
+    const context = canvas.current?.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    let current = true;
+    if (!picture) paint(context);
+    else
+      void createImageBitmap(picture).then(
+        (image) => {
+          if (!current) return;
+          const scale = Math.min(1, LONGEST / Math.max(image.width, image.height));
+          base.current = image;
+          context.canvas.width = Math.round(image.width * scale);
+          context.canvas.height = Math.round(image.height * scale);
+          context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
+          paint(context);
+        },
+        () => undefined,
+      );
+    return () => {
+      current = false;
+    };
+  }, [picture]);
 
-  const point = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    return { x: ((event.clientX - box.left) / box.width) * WIDTH, y: ((event.clientY - box.top) / box.height) * HEIGHT };
+  const place = (target: HTMLCanvasElement, x: number, y: number) => {
+    const box = target.getBoundingClientRect();
+    return { x: ((x - box.left) / box.width) * target.width, y: ((y - box.top) / box.height) * target.height };
+  };
+  const pen = (target: HTMLCanvasElement) => size * (target.width / BLANK.width);
+  const remember = (context: CanvasRenderingContext2D) => {
+    history.current = [...history.current.slice(-14), context.getImageData(0, 0, context.canvas.width, context.canvas.height)];
+    setSteps(history.current.length);
   };
   const down = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    history.current = [...history.current.slice(-24), context.getImageData(0, 0, WIDTH, HEIGHT)];
-    setSteps(history.current.length);
-    last.current = point(event);
+    remember(context);
+    last.current = place(event.currentTarget, event.clientX, event.clientY);
     context.beginPath();
-    context.arc(last.current.x, last.current.y, (eraser ? size * 3 : size) / 2, 0, Math.PI * 2);
-    context.fillStyle = eraser ? "#ffffff" : color;
+    context.arc(last.current.x, last.current.y, pen(event.currentTarget) / 2, 0, Math.PI * 2);
+    context.fillStyle = color;
     context.fill();
   };
   const move = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const context = canvas.current?.getContext("2d");
     if (!context || !last.current) return;
-    // Coalesced events keep fast strokes smooth instead of segmented.
-    const events = event.nativeEvent.getCoalescedEvents?.() || [event.nativeEvent];
+      const events = event.nativeEvent.getCoalescedEvents?.() || [event.nativeEvent];
     context.lineCap = "round";
     context.lineJoin = "round";
-    context.strokeStyle = eraser ? "#ffffff" : color;
-    context.lineWidth = eraser ? size * 3 : size * (0.7 + (event.pressure || 0.5) * 0.6);
+    context.strokeStyle = color;
+    context.lineWidth = pen(event.currentTarget) * (0.7 + (event.pressure || 0.5) * 0.6);
     for (const item of events) {
-      const box = event.currentTarget.getBoundingClientRect();
-      const next = { x: ((item.clientX - box.left) / box.width) * WIDTH, y: ((item.clientY - box.top) / box.height) * HEIGHT };
+      const next = place(event.currentTarget, item.clientX, item.clientY);
       context.beginPath();
       context.moveTo(last.current.x, last.current.y);
       context.lineTo(next.x, next.y);
@@ -68,24 +93,21 @@ export function SketchDialog({ onClose, onAttach }: { onClose: () => void; onAtt
   const clear = () => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
-    history.current = [...history.current.slice(-24), context.getImageData(0, 0, WIDTH, HEIGHT)];
-    setSteps(history.current.length);
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, WIDTH, HEIGHT);
+    remember(context);
+    paint(context);
   };
-  const attach = () => canvas.current?.toBlob((blob) => { if (blob) onAttach(new File([blob], `sketch-${Date.now()}.png`, { type: "image/png" })); }, "image/png");
+  const attach = () => canvas.current?.toBlob((blob) => { if (blob) onAttach(new File([blob], picture ? picture.name.replace(/\.\w+$/, "") + ".png" : `sketch-${Date.now()}.png`, { type: "image/png" })); }, "image/png");
 
-  return <WorkspaceDialog title="Draw a sketch" onClose={onClose} wide className="gx-sketch-dialog">
+  return <WorkspaceDialog title={picture ? t("chat.sketch.mark", "Mark up the picture") : t("chat.sketch.title", "Draw a sketch")} onClose={onClose} wide className="gx-sketch-dialog">
     <div className="gx-sketch-tools">
-      <div className="gx-sketch-colors" role="radiogroup" aria-label="Pen color">
-        {COLORS.map((value) => <button key={value} type="button" role="radio" aria-checked={!eraser && color === value} aria-label={`Color ${value}`} style={{ background: value }} onClick={() => { setColor(value); setEraser(false); }} />)}
+      <div className="gx-sketch-colors" role="radiogroup" aria-label={t("chat.sketch.color", "Pen color")}>
+        {COLORS.map((value) => <button key={value} type="button" role="radio" aria-checked={color === value} aria-label={value} style={{ background: value }} onClick={() => setColor(value)} />)}
       </div>
-      <label className="gx-sketch-size">Size<input type="range" min={1} max={24} value={size} onChange={(event) => setSize(Number(event.target.value))} /></label>
-      <WorkspaceTooltip label="Eraser" side="bottom"><button type="button" className={`ws-icon-btn${eraser ? " is-active" : ""}`} aria-pressed={eraser} aria-label="Eraser" onClick={() => setEraser(!eraser)}><WorkspaceIcon name="edit" size={17} /></button></WorkspaceTooltip>
-      <WorkspaceTooltip label="Undo" side="bottom"><button type="button" className="ws-icon-btn" aria-label="Undo" disabled={!steps} onClick={undo}><WorkspaceIcon name="arrow-left" size={17} /></button></WorkspaceTooltip>
-      <WorkspaceTooltip label="Clear" side="bottom"><button type="button" className="ws-icon-btn" aria-label="Clear" onClick={clear}><WorkspaceIcon name="trash" size={17} /></button></WorkspaceTooltip>
+      <label className="gx-sketch-size">{t("chat.sketch.size", "Size")}<input type="range" min={1} max={24} value={size} onChange={(event) => setSize(Number(event.target.value))} /></label>
+      <WorkspaceTooltip label={t("chat.sketch.undo", "Undo")} side="bottom"><button type="button" className="ws-icon-btn" aria-label={t("chat.sketch.undo", "Undo")} disabled={!steps} onClick={undo}><WorkspaceIcon name="arrow-left" size={17} /></button></WorkspaceTooltip>
+      <WorkspaceTooltip label={t("chat.sketch.clear", "Clear")} side="bottom"><button type="button" className="ws-icon-btn" aria-label={t("chat.sketch.clear", "Clear")} onClick={clear}><WorkspaceIcon name="trash" size={17} /></button></WorkspaceTooltip>
     </div>
-    <canvas ref={canvas} className="gx-sketch-canvas" width={WIDTH} height={HEIGHT} aria-label="Drawing surface" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-    <div className="ws-form-actions"><button type="button" className="ws-btn" onClick={onClose}>Cancel</button><button type="button" className="ws-btn ws-btn-primary" onClick={attach}>Attach sketch</button></div>
+    <canvas ref={canvas} className="gx-sketch-canvas" width={BLANK.width} height={BLANK.height} aria-label={t("chat.sketch.surface", "Drawing surface")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+    <div className="ws-form-actions"><button type="button" className="ws-btn" onClick={onClose}>{t("chat.sketch.cancel", "Cancel")}</button><button type="button" className="ws-btn ws-btn-primary" onClick={attach}>{picture ? t("chat.sketch.save", "Save") : t("chat.sketch.attach", "Attach sketch")}</button></div>
   </WorkspaceDialog>;
 }

@@ -9,7 +9,7 @@ type Snapshot = { text: string; range: Range; bubble: HTMLElement; editable: boo
 type ItemId = "explain" | "more" | "simpler" | "translate" | "ask";
 type Item = { id: ItemId; label: string; icon: ReactNode; submenu?: boolean; primary?: boolean };
 
-const ANSWER_TEXT = ".bot-message .bot-message-text";
+const ANSWER_TEXT = ".bot-message [data-answer]";
 const MAX_QUOTE = 4000;
 const LANGUAGES = ["en", "uk", "de", "es", "fr", "pl", "it", "pt", "ru", "zh", "ja", "ko", "tr", "ar"];
 const EXIT_MS = 150;
@@ -62,7 +62,7 @@ function readSelection(touch: boolean): Snapshot | null {
   if (!bubble || bubble.classList.contains("streaming")) return null;
   const text = selection.toString().replace(/​/g, "").replace(/\n{3,}/g, "\n\n").trim();
   if (text.length < 2) return null;
-  const inCode = (node: Node | null) => Boolean(element(node)?.closest("pre, code, .ai-code-block"));
+  const inCode = (node: Node | null) => Boolean(element(node)?.closest("pre, code, figcaption"));
   return {
     text: text.slice(0, MAX_QUOTE),
     range: range.cloneRange(),

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
+import { writeInto } from "@/shared/lib/composer-input";
 import { fetchAddress, useUserLocation } from "../model/maps";
 import { MapView } from "./MapView";
 import "./maps.css";
@@ -19,8 +20,7 @@ function send(text: string) {
   const input = document.getElementById("userInput") as HTMLTextAreaElement | null;
   const form = document.getElementById("chatForm") as HTMLFormElement | null;
   if (!input || !form || input.disabled) return;
-  input.value = text;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+  writeInto(input, text);
   form.requestSubmit();
 }
 

@@ -48,7 +48,7 @@ test("real Account token reaches the consumer before done, even with a split UTF
     thinking: undefined,
   });
   writer.enqueue(encode(done));
-  assert.deepEqual(await finished, { type: "done" }); // no EOF necessary
+  assert.deepEqual(await finished, { type: "done", messageId: 43, creditBalance: 0 }); // no EOF necessary
 });
 
 test("retains partial output and distinguishes EOF, server error and an invalid terminal", async () => {
@@ -141,4 +141,27 @@ test("first conversation adoption transfers exactly the pending turn without era
     moveOptimisticTurn(state, "__new__", "42", user.id, "gone"),
     null,
   );
+});
+
+test("passes route, plan, steps, reasoning and suggestions through before done", async () => {
+  const { result, updates } = await collect(
+    discussion +
+      data({ status: "route", route: { model: "m", label: "M" } }) +
+      data({ status: "plan", plan: [{ title: "Find", status: "active" }] }) +
+      data({ status: "activity", step: "Searching the web", at: 120, sources: ["https://a.test"] }) +
+      token +
+      data({ status: "reasoning", reasoning: { steps: [] } }) +
+      data({ status: "next", suggestions: ["More"] }) +
+      done,
+  );
+  assert.deepEqual(result, { type: "done", messageId: 43, creditBalance: 0 });
+  assert.deepEqual(updates[1], { route: { model: "m", label: "M" } });
+  assert.deepEqual(updates[2], { plan: [{ title: "Find", status: "active" }] });
+  assert.deepEqual(updates[3], { step: { title: "Searching the web", at: 120 }, sources: ["https://a.test"] });
+  assert.deepEqual(updates.slice(-2), [{ reasoning: { steps: [] } }, { next: ["More"] }]);
+});
+
+test("a failed new chat reports that the server rolled it back", async () => {
+  const { result } = await collect(discussion + data({ error: "Busy", rolledBack: true }));
+  assert.deepEqual(result, { type: "server-error", message: "Busy", rolledBack: true });
 });
