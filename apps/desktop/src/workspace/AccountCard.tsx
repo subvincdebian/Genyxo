@@ -50,13 +50,7 @@ export function AccountCard() {
               <i className="gx-bone gx-account-bone" />
             )}
             {balance !== null && (
-              <span
-                className="gx-credits gx-secret"
-                data-empty={(left ?? 0) <= 0 || undefined}
-              >
-                <Icon name="spark" />
-                {balance}
-              </span>
+              <span className="gx-credits gx-secret">{balance}</span>
             )}
           </span>
           <span className="gx-account-arrow" aria-hidden="true">
