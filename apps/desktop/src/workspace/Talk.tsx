@@ -717,6 +717,7 @@ export function Talk({
                 }
               : undefined
           }
+          onFolder={project || side ? undefined : onOpen}
           waiting={() => {
             const now = codeStore.pending(chatKey);
             const known = codeStore.get(chatKey);

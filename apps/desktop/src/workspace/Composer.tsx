@@ -206,6 +206,7 @@ export function Composer({
   modes = true,
   actions = [],
   loadFiles,
+  onFolder,
   waiting,
   limit = MESSAGE_LIMIT,
   leading,
@@ -223,6 +224,7 @@ export function Composer({
   modes?: boolean;
   actions?: readonly QuickAction[];
   loadFiles?: () => Promise<readonly string[]>;
+  onFolder?: () => void;
   waiting?: () => boolean;
   limit?: number;
   leading?: ReactNode;
@@ -638,6 +640,7 @@ export function Composer({
     <div className="gx-composer">
       {quick && (
         <ComposerMenu
+          key={loadFiles ? "files" : "none"}
           ref={menu}
           trigger={quick}
           actions={options.map((item) => ({
@@ -648,6 +651,7 @@ export function Composer({
             },
           }))}
           loadFiles={loadFiles}
+          onFolder={onFolder}
           freshChat={!chats.get(chatKey)?.conversationId}
           onQuery={(query) => setQuick({ ...quick, query })}
           onInsert={(value) => replace(quick, value)}

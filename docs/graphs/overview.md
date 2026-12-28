@@ -37,12 +37,12 @@ flowchart LR
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
 | [apps/backend](../../apps/backend) | 356 | 1023 | 4717 | 268 | 0 | 25 |
 | [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 330 | 1579 | 7241 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 330 | 1579 | 7243 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 482 | 1161 | 5045 | 0 | 43 | 0 |
+| [apps/web](../../apps/web) | 482 | 1161 | 5046 | 0 | 43 | 0 |
 | [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -125,4 +125,4 @@ flowchart LR
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure 5b29729fc3a48c720c807397d09c51c26512808b726f4c304eec1777442d9029 -->
+<!-- structure 34d360e14150e2361e42c20c135b67871677b94aeef666c318a3b48775f4d91f -->

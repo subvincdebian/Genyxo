@@ -14,4 +14,7 @@ export type SkillDetail = InstalledSkill & {
 };
 export type SkillChoices = { choices: { id: string; name: string }[] };
 export const DIRECTORY_OFF = "The skill directory is not enabled";
+const SKILL_QUERY = 100;
+export const skillQuery = (text: string) =>
+  text.trim().slice(0, SKILL_QUERY).replace(/\p{Cs}$/u, "").trim();
 export const skillBody = (text: string) => text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();

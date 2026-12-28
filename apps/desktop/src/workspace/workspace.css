@@ -341,6 +341,9 @@ small {
   transform: none;
 }
 
+[popover] {
+  height: auto;
+}
 .gx-popover {
   position: fixed;
   inset: auto;
@@ -677,6 +680,7 @@ select option {
   background: none;
   color: inherit;
   justify-items: center;
+  align-content: start;
   pointer-events: none;
 }
 .gx-notice {
@@ -2081,8 +2085,10 @@ select option {
 }
 .gx-page-head > :first-child {
   flex: 1 1 16rem;
+  min-width: 0;
 }
 .gx-page-head h1 {
+  overflow-wrap: anywhere;
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -2393,6 +2399,7 @@ select option {
 }
 .gx-card-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
 }

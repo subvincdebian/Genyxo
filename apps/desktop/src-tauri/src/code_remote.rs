@@ -452,7 +452,7 @@ find . -type d \( {} \) -prune -o -type f -printf '%P\n' | head -n "$2""#,
 
     pub(crate) fn search(&self, query: &str) -> Reply<Vec<Match>> {
         let query = query.trim();
-        if query.is_empty() || query.len() > 200 || query.chars().any(char::is_control) {
+        if query.is_empty() || query.chars().count() > 200 || query.chars().any(char::is_control) {
             return Err("invalid");
         }
         let excluded: Vec<String> = SKIPPED

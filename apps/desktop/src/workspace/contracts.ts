@@ -402,6 +402,14 @@ export function readSkill(row: Row): Skill | null {
         shared: row.isPublic === true,
       };
 }
+const SKILL_QUERY = 100;
+export const skillQuery = (text: string) =>
+  text
+    .trim()
+    .slice(0, SKILL_QUERY)
+    .replace(/\p{Cs}$/u, "")
+    .trim();
+
 export type SkillView = "popular" | "trending" | "official";
 export type SkillSafety = "safe" | "caution" | "danger" | "unchecked";
 export type CatalogSkill = Readonly<{

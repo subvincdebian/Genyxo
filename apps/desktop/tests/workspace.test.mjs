@@ -81,6 +81,7 @@ import {
   readSkill,
   readSkillLookup,
   skillBody,
+  skillQuery,
 } from "../src/workspace/contracts.ts";
 import {
   decodeSpeech,
@@ -728,6 +729,9 @@ test("catalogue skills never read as checked without a known verdict", () => {
     choices: [{ id: "x", name: "x" }],
   });
   assert.equal(skillBody("---\nname: a\n---\n\nText\n"), "Text");
+  assert.equal(skillQuery("  design "), "design");
+  assert.equal(skillQuery("ж".repeat(400)), "ж".repeat(100));
+  assert.equal(skillQuery("a".repeat(99) + "🔥"), "a".repeat(99));
 });
 
 test("filters mark the choice, search any field and keep undated tasks last", () => {

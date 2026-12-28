@@ -1212,7 +1212,7 @@ export function Card({
       <button
         type="button"
         className="gx-card-main"
-        title={hint}
+        title={hint ?? title}
         onClick={onOpen}
       >
         <span className="gx-card-glyph">{glyph}</span>

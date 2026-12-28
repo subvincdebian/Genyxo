@@ -46,6 +46,16 @@ async function skills(page: Page, options: { off?: boolean } = {}) {
   return state;
 }
 
+test("a very long search still reaches the skill directory", async ({ page }) => {
+  await skills(page);
+  await page.goto("/plugins?tab=skills");
+  await expect(page.getByRole("listitem").filter({ hasText: "installs" })).toHaveCount(8);
+  const asked = page.waitForRequest((request) => new URL(request.url()).searchParams.has("query"));
+  await page.getByRole("searchbox").fill(`${"a".repeat(99)}🔥${"b".repeat(300)}`);
+  expect(new URL((await asked).url()).searchParams.get("query")).toBe("a".repeat(99));
+  await expect(page.getByRole("button", { name: /frontend-design/ })).toBeVisible();
+});
+
 test("a checked skill is found, read, added, switched off and removed", async ({ page }) => {
   const state = await skills(page);
   await page.setViewportSize({ width: 1440, height: 900 });

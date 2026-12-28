@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { workspaceRequest, useWorkspace } from "@/features/workspace";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
-import { DIRECTORY_OFF, skillBody, type InstalledSkill, type SkillChoices, type SkillDetail, type SkillListing, type SkillPage, type SkillView } from "../model/skills";
+import { DIRECTORY_OFF, skillBody, skillQuery, type InstalledSkill, type SkillChoices, type SkillDetail, type SkillListing, type SkillPage, type SkillView } from "../model/skills";
 import { RowsSkeleton, SkillSkeleton } from "./skeletons";
 import { Field, Form, jsonBody, ResourceState, useLabels, usePins, useResource } from "./page-tools";
 
@@ -25,7 +25,7 @@ function useSkillPages(view: SkillView, query: string) {
   const [request, setRequest] = useState({ page: 0, attempt: 0 });
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams(query ? { query } : { view, page: String(request.page) });
+    const params = new URLSearchParams(query ? { query: skillQuery(query) } : { view, page: String(request.page) });
     workspaceRequest<SkillPage>(`skills/catalog?${params}`, { signal: controller.signal }).then(
       (data) => {
         if (controller.signal.aborted) return;
