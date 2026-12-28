@@ -25,7 +25,9 @@ export type WorkspaceKind =
   | "device-name"
   | "account-deletion"
   | "skill"
-  | "skill-files";
+  | "skill-files"
+  | "own-key"
+  | "own-models";
 
 @Entity("chat_workspace_records")
 @Index("IDX_workspace_owner_kind", ["userId", "kind"])

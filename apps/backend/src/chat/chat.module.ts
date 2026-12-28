@@ -50,6 +50,8 @@ import { AiGatewayClient } from "./gateway/ai-gateway.client";
 import { ChatArtifact, ChatArtifactVersion } from "./artifacts/artifact.entity";
 import { ArtifactsController } from "./artifacts/artifacts.controller";
 import { ArtifactsService } from "./artifacts/artifacts.service";
+import { OwnKeysController } from "./own-keys/own-keys.controller";
+import { OwnKeysService } from "./own-keys/own-keys.service";
 @Module({
   imports: [
     ConfigModule,
@@ -94,10 +96,12 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     KnowledgeService,
     SkillsService,
     AiGatewayClient,
+    OwnKeysService,
     WorkerTokenGuard,
   ],
   controllers: [
     SkillsController,
+    OwnKeysController,
     WorkspaceController,
     MediaController,
     ArtifactsController,
@@ -128,6 +132,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     LiveVoiceService,
     MapsService,
     SkillsService,
+    OwnKeysService,
   ],
 })
 export class ChatModule {}

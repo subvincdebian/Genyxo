@@ -5,7 +5,7 @@ const token = () => (typeof window !== "undefined" ? localStorage.getItem("authT
 /** The chat's current model, so canvas edits use what the user picked. */
 function currentModel() {
   const value = (document.getElementById("modelSelect") as HTMLSelectElement | null)?.value || "";
-  return value && value !== "auto" && !/dall-e|kling/.test(value) ? value : undefined;
+  return value && value !== "auto" && !/^own\/|dall-e|kling/.test(value) ? value : undefined;
 }
 
 export async function streamEdit(

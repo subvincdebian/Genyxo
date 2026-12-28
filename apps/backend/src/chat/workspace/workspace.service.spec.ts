@@ -280,6 +280,32 @@ describe("Workspace ownership and shared context", () => {
     expect(provider.mock.calls[0][0].max_tokens).toBe(20);
     expect(provider.mock.calls[0][0].model).toBe("openai/gpt-4o-mini");
   });
+  it("names a chat with the own model that answered in it", async () => {
+    const shared = jest.fn();
+    const own = {
+      open: jest.fn(async () => ({
+        async *write() {
+          yield "Planning a ";
+          yield "garden";
+        },
+      })),
+    };
+    Object.assign(service, {
+      ownKeys: own,
+      openRouter: { chat: { completions: { create: shared } } },
+    });
+    await (
+      service as unknown as {
+        writeTitle: (...args: unknown[]) => Promise<void>;
+      }
+    ).writeTitle(conversations.rows[0], [
+      { content: "How?" },
+      { content: "So.", model: "own/custom-1/my-model" },
+    ]);
+    expect(conversations.rows[0].title).toBe("Planning a garden");
+    expect(own.open).toHaveBeenCalledWith(1, "own/custom-1/my-model");
+    expect(shared).not.toHaveBeenCalled();
+  });
   it("persists favorite state and rejects foreign folder IDs", async () => {
     await service.saveLibrary(1, { isFavorite: true }, 2);
     expect(library.rows[0].isFavorite).toBe(true);

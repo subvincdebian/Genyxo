@@ -17,6 +17,7 @@ import {
   readMemory,
   readMessage,
   readModels,
+  readOwnKeys,
   readPlugins,
   readPins,
   readProject,
@@ -64,6 +65,7 @@ import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
 import { isRow, rows, text, type Row } from "./values";
+import type { OwnProviderId } from "./own-keys";
 
 async function command(
   name: string,
@@ -151,6 +153,15 @@ export const api = {
     return result?.state === "ready" ? result.data : null;
   },
   models: async () => readModels(await call("models-list")),
+  ownKeys: async () => readOwnKeys(await call("keys-list")),
+  saveOwnKey: async (
+    provider: OwnProviderId,
+    input: Readonly<{ apiKey: string; address?: string; models?: string[] }>,
+  ) => readOwnKeys(await call("keys-save", { provider, ...input })),
+  refreshOwnKey: async (provider: OwnProviderId) =>
+    readOwnKeys(await call("keys-refresh", { provider })),
+  deleteOwnKey: async (provider: OwnProviderId) =>
+    readOwnKeys(await call("keys-delete", { provider })),
   conversations: async (input: Row) => {
     const found = await page("conversations-list", input, readConversation);
     const helpers = helperChats();

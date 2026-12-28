@@ -661,6 +661,42 @@ export function bridge(plugins) {
       commands: qa.phone.splice(0),
     }),
     "models-list": () => ({ auto: "auto", items: [] }),
+    "keys-list": () => {
+      if (qa.old) throw { code: "outdated" };
+      return qa.keys;
+    },
+    "keys-save": ({ provider, apiKey, address }) => {
+      if (address?.includes("192.168"))
+        throw {
+          code: "invalid",
+          message:
+            "This address cannot be used. Enter the public HTTPS address of the service's API.",
+        };
+      if (apiKey.includes("wrong"))
+        throw {
+          code: "invalid",
+          message:
+            "The provider did not accept your API key, or the key has no access to this model.",
+        };
+      qa.keys = {
+        items: [
+          ...qa.keys.items.filter((item) => item.provider !== provider),
+          { provider, hint: apiKey.slice(-4), addedAt: "2026-12-27", address, name: address && new URL(address).hostname },
+        ],
+        models: [
+          ...qa.keys.models.filter((item) => item.provider !== provider),
+          { id: `own/${provider}/large-1`, label: "Large 1", provider },
+          { id: `own/${provider}/small-1`, label: "Small 1", provider },
+        ],
+      };
+      return qa.keys;
+    },
+    "keys-refresh": () => qa.keys,
+    "keys-delete": ({ provider }) => {
+      const rest = (list) => list.filter((item) => item.provider !== provider);
+      qa.keys = { items: rest(qa.keys.items), models: rest(qa.keys.models) };
+      return qa.keys;
+    },
   };
   const folder = (id, extra = {}) => ({
     id,
@@ -685,6 +721,7 @@ export function bridge(plugins) {
     chat(6, "Старый черновик", 90, { archivedAt: "2026-09-01" }),
   ];
   qa.kept = [];
+  qa.keys = { items: [], models: [] };
   qa.states = { 9: { plugins: ["notion", "github", "linear"] } };
   qa.paired = false;
   qa.phone = [];

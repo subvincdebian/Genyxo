@@ -273,7 +273,7 @@ function Sites({ source, save }: Account) {
 export function Capabilities() {
   const { t } = usePreferences();
   const { sub } = usePlace();
-  const { models, setDefaultModel, setModel } = useWorkspace();
+  const { models, ownModels, setDefaultModel, setModel } = useWorkspace();
   const own = useOwn();
   const account = useAccountPrefs();
   const { source, save } = account;
@@ -363,6 +363,19 @@ export function Capabilities() {
                   ...(models?.items.map(({ id, label }) => ({ id, label })) ??
                     []),
                 ]}
+                groups={
+                  ownModels.length
+                    ? [
+                        {
+                          label: t("Your key", "Ваш ключ"),
+                          options: ownModels.map(({ id, label }) => ({
+                            id,
+                            label,
+                          })),
+                        },
+                      ]
+                    : undefined
+                }
               />
             </Setting>
             <Setting id="suggestions" label={next}>

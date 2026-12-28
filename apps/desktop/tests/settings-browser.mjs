@@ -258,7 +258,41 @@ async function data(page) {
   await page.waitForFunction(() => !window.qa.leaving);
 }
 
+async function ownKeys(page) {
+  await tab(page, "API-ключи").click();
+  await button(page, "OpenAI: Добавить ключ").click();
+  const field = page.getByLabel("API-ключ", { exact: true });
+  assert.equal(await field.getAttribute("type"), "password");
+  await field.fill("test-wrong-key");
+  await button(page, "Проверить и сохранить").click();
+  await page.getByText("Провайдер не принял ваш API-ключ").waitFor();
+  await shot(page, "own-key-rejected");
+  await field.fill("test-key-value-1234");
+  await button(page, "Проверить и сохранить").click();
+  await page.getByText("Ключ …1234 · моделей: 2").waitFor();
+  await field.waitFor({ state: "detached" });
+  assert.ok(!(await page.content()).includes("test-key-value-1234"));
+  await shot(page, "own-keys");
+  await button(page, "Другой сервис: Добавить ключ").click();
+  const address = page.getByLabel("Адрес API");
+  await address.fill("https://192.168.0.1/v1");
+  await field.fill("test-service-key");
+  await button(page, "Проверить и сохранить").click();
+  await page.getByText("Этот адрес не подходит").waitFor();
+  await shot(page, "own-service-refused");
+  await address.fill("https://api.deepseek.com/v1");
+  await button(page, "Проверить и сохранить").click();
+  await button(page, "api.deepseek.com: Заменить").waitFor();
+  await button(page, "Другой сервис: Добавить ключ").waitFor();
+  await field.waitFor({ state: "detached" });
+  await shot(page, "own-service");
+  await button(page, "OpenAI: Убрать").click();
+  await button(page, "Убрать").click();
+  await page.getByText("Ключ …1234").waitFor({ state: "detached" });
+}
+
 async function work(page) {
+  await ownKeys(page);
   await tab(page, "Возможности").click();
   await page.getByRole("switch", { name: "Картинки и видео" }).click();
   await page.waitForFunction(() => window.qa.preferences.tools.media === false);
@@ -405,6 +439,7 @@ async function narrow() {
     "Windows",
     "Уведомления",
     "Возможности",
+    "API-ключи",
     "Код",
     "Баланс времени",
     "Данные",

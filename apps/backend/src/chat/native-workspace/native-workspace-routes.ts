@@ -1,5 +1,9 @@
 export const NATIVE_WORKSPACE_OPERATIONS = [
   "models-list",
+  "keys-list",
+  "keys-save",
+  "keys-refresh",
+  "keys-delete",
   "conversations-list",
   "conversations-messages",
   "conversations-update",

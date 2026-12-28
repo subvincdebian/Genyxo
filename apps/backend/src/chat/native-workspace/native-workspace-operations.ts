@@ -49,6 +49,8 @@ import { TransactionsQueryDto } from "../../profile/dto/transactions-query.dto";
 import { UpdateProfileDto } from "../../profile/dto/update-profile.dto";
 import { ProfileService } from "../../profile/profile.service";
 import { UsersService } from "../../users/users.service";
+import { OwnProviderDto, SaveOwnKeyDto } from "../own-keys/own-keys.controller";
+import { OwnKeysService } from "../own-keys/own-keys.service";
 import type { NativeWorkspaceOperation } from "./native-workspace-routes";
 
 type Input = Record<string, unknown>;
@@ -230,9 +232,35 @@ export class NativeWorkspaceOperations {
     private readonly data: AccountDataService,
     private readonly deletion: AccountDeletionService,
     private readonly artifacts: ArtifactsService,
+    private readonly ownKeys: OwnKeysService,
   ) {
     this.handlers = {
       "models-list": async () => this.models(),
+      "keys-list": async (caller, input) => {
+        pick(input, []);
+        return this.ownKeys.list(caller.user.id);
+      },
+      "keys-save": async (caller, input) => {
+        const { provider: id, ...rest } = pick(input, [
+          "provider",
+          "apiKey",
+          "address",
+          "models",
+        ]);
+        const { provider } = await validated(OwnProviderDto, { provider: id });
+        const key = await validated(SaveOwnKeyDto, rest);
+        this.spend("own-key", caller.user.id, 10);
+        return this.ownKeys.save(caller.user.id, provider, key.apiKey, key);
+      },
+      "keys-refresh": async (caller, input) => {
+        const { provider } = await validated(OwnProviderDto, input);
+        this.spend("own-key", caller.user.id, 10);
+        return this.ownKeys.refresh(caller.user.id, provider);
+      },
+      "keys-delete": async (caller, input) => {
+        const { provider } = await validated(OwnProviderDto, input);
+        return this.ownKeys.remove(caller.user.id, provider);
+      },
       "conversations-list": async (caller, input) => {
         const query = pick(input, ["search", "archived", "offset"]);
         const page = await this.workspace.conversations(caller, {

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { CHAT_MODELS } from "@/entities/chat-model";
+import { ownModelName } from "@/entities/own-keys";
 import {
   changePersonal,
   LOW_CREDITS,
@@ -98,7 +99,7 @@ export function AccountUsage({ account }: { account: Account }) {
           <option value="">{text("all_models", "All models")}</option>
           {names.map((id) => (
             <option key={id} value={id}>
-              {CHAT_MODELS.find((item) => item.id === id)?.label ?? id}
+              {CHAT_MODELS.find((item) => item.id === id)?.label ?? ownModelName(id)}
             </option>
           ))}
         </Select>

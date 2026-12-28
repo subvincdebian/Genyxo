@@ -9,6 +9,7 @@ import {
 } from "@/features/conversation/model/conversation-store";
 
 const EMPTY_MESSAGES: ChatMessageItem[] = [];
+const LONG_GROUP = 30;
 
 function getModelMeta(modelId: string): ChatModelOption {
   const found = CHAT_MODELS.find((m) => m.id === modelId);
@@ -31,7 +32,7 @@ function getModelMeta(modelId: string): ChatModelOption {
                 : lower.includes("nvidia") || lower.includes("nemotron")
                   ? "/images/models/nvidia-nemotron.svg"
                   : "/images/models/gemini.svg";
-  const label = modelId.includes("/") ? modelId.split("/")[1] : modelId;
+  const label = isOwnModel(modelId) ? ownModelName(modelId) : modelId.includes("/") ? modelId.split("/")[1] : modelId;
   return { id: modelId, label, provider: "Models", icon, mode: "chat" };
 }
 import { ChatSkeleton } from "./ChatSkeleton";
@@ -43,6 +44,7 @@ import { VirtualizedMessageList } from "./VirtualizedMessageList";
 import { getInteractions, getServerInteractions, subscribeInteractions } from "@/shared/lib/interaction-settings";
 import { AvatarNavbar } from "@/entities/session";
 import { CHAT_MODELS, type ChatModelOption } from "@/entities/chat-model";
+import { isOwnModel, ownKeyProblem, ownModelName, useOwnModels } from "@/entities/own-keys";
 import { WelcomeGreeting } from "./WelcomeGreeting";
 import { ComposerPlusMenu } from "./ComposerPlusMenu";
 import { ChatHeaderActions } from "./ChatHeaderActions";
@@ -149,7 +151,8 @@ export function ChatApp({
   children?: ReactNode;
 }) {
   const { settings: interactionSettings } = useSyncExternalStore(subscribeInteractions, getInteractions, getServerInteractions);
-  const copy = chatMessages[useLanguage().lang];
+  const { lang, t } = useLanguage();
+  const copy = chatMessages[lang];
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const convKey = conversationKey(activeConversationId);
   const messages = useConversationStore((s) => s.messagesByConversation[convKey] ?? EMPTY_MESSAGES);
@@ -166,11 +169,20 @@ export function ChatApp({
   const [modelMode, setModelMode] = useState<"chat" | "image" | "video">("chat");
   const [modelSearch, setModelSearch] = useState("");
   const modelSelectorRef = useRef<HTMLDivElement | null>(null);
-  const activeModelMeta = useMemo(() => getModelMeta(selectedModel), [selectedModel]);
+  const ownModels = useOwnModels();
+  const ownOptions = useMemo<ChatModelOption[]>(
+    () => ownModels.map((model) => ({
+      ...getModelMeta(model.id),
+      label: model.label,
+      provider: `${model.service} · ${t("account.own_key_badge", "your key")}`,
+    })),
+    [ownModels, t],
+  );
+  const activeModelMeta = useMemo(() => ownOptions.find((item) => item.id === selectedModel) ?? getModelMeta(selectedModel), [ownOptions, selectedModel]);
   const filteredModels = useMemo(() => {
     const q = modelSearch.trim().toLowerCase();
-    return CHAT_MODELS.filter((m) => m.mode === modelMode && (!q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)));
-  }, [modelMode, modelSearch]);
+    return [...ownOptions, ...CHAT_MODELS].filter((m) => m.mode === modelMode && (!q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)));
+  }, [modelMode, modelSearch, ownOptions]);
 
   const groupedModels = useMemo(() => {
     const map = new Map<string, ChatModelOption[]>();
@@ -183,8 +195,8 @@ export function ChatApp({
   }, [filteredModels]);
 
   const [collapsedProviders, setCollapsedProviders] = useState<Record<string, boolean>>({});
-  const toggleProvider = useCallback((provider: string) => {
-    setCollapsedProviders((prev) => ({ ...prev, [provider]: !prev[provider] }));
+  const toggleProvider = useCallback((provider: string, closed: boolean) => {
+    setCollapsedProviders((prev) => ({ ...prev, [provider]: !(prev[provider] ?? closed) }));
   }, []);
 
   useEffect(() => {
@@ -215,11 +227,12 @@ export function ChatApp({
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }, [setSelectedModel]);
-  const [usualModel, setUsualModel] = useState("");
+  const [savedModel, setUsualModel] = useState("");
+  const usualModel = isOwnModel(savedModel) && !ownModels.some(({ id }) => id === savedModel) ? "" : savedModel;
   useEffect(() => {
     const receive = (event: Event) => {
       const model = (event as CustomEvent<{ preferences?: { defaultModel?: string | null } }>).detail?.preferences?.defaultModel ?? "";
-      setUsualModel(CHAT_MODELS.some(({ id }) => id === model) ? model : "");
+      setUsualModel(isOwnModel(model) || CHAT_MODELS.some(({ id }) => id === model) ? model : "");
     };
     document.addEventListener("genyxo:workspace-data", receive);
     return () => document.removeEventListener("genyxo:workspace-data", receive);
@@ -344,7 +357,7 @@ export function ChatApp({
         const errorMsg =
           response.status === 401
             ? "Please sign in to send messages."
-            : detail || `Request failed (${response.status})`;
+            : ownKeyProblem(detail, t) || `Request failed (${response.status})`;
         finishStream(streamKey, assistantMsgId, errorMsg);
         return;
       }
@@ -380,7 +393,7 @@ export function ChatApp({
         assistantMsgId,
         result.type === "done" ? undefined
           : controller.signal.aborted ? copy.stopped
-          : result.type === "server-error" ? result.message : copy.interrupted,
+          : result.type === "server-error" ? ownKeyProblem(result.message, t) : copy.interrupted,
       );
     } catch {
       finishStream(streamKey, assistantMsgId, controller.signal.aborted ? copy.stopped : copy.interrupted);
@@ -400,6 +413,7 @@ export function ChatApp({
     appendThinkingDelta,
     appendStreamDelta,
     copy,
+    t,
     attachments,
     pushToast,
   ]);
@@ -1136,14 +1150,15 @@ export function ChatApp({
                     </li>
                   ) : (
                     groupedModels.map(([provider, items]) => {
-                      const isCollapsed = !modelSearch.trim() && Boolean(collapsedProviders[provider]);
+                      const closed = items.length > LONG_GROUP && isOwnModel(items[0].id);
+                      const isCollapsed = !modelSearch.trim() && (collapsedProviders[provider] ?? closed);
                       return (
                         <li key={provider} className="model-provider" role="presentation">
                           <button
                             type="button"
                             className="model-provider-heading"
                             aria-expanded={!isCollapsed}
-                            onClick={() => toggleProvider(provider)}
+                            onClick={() => toggleProvider(provider, closed)}
                           >
                             <span>{provider}</span>
                             <span style={{ marginLeft: "auto", opacity: 0.65, fontSize: "11px" }}>
@@ -1151,7 +1166,7 @@ export function ChatApp({
                             </span>
                           </button>
                           <ul className="model-provider-options" hidden={isCollapsed}>
-                            {items.map((model) => (
+                            {(isCollapsed ? [] : items).map((model) => (
                               <li
                                 key={model.id}
                                 role="option"
@@ -1186,6 +1201,11 @@ export function ChatApp({
                     })
                   )}
                 </ul>
+                {modelMode === "chat" && (
+                  <a className="model-own-key" href="/profile#keys" onKeyDown={(e) => e.stopPropagation()}>
+                    {ownModels.length ? t("account.own_key_manage", "Manage your API keys") : t("account.own_key_use", "Use your own API key")}
+                  </a>
+                )}
               </div>
             </div>
             {"\n\n                        "}
@@ -1197,6 +1217,7 @@ export function ChatApp({
             >
               {"\n                            "}
               <option value="auto">{"Auto"}</option>
+              {ownOptions.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
               {/* Paid models: credits per message, as in the backend price list. */}
               <option value="anthropic/claude-opus-5.5" data-credits="75">{"Claude Opus 5.5"}</option>
               <option value="anthropic/claude-fable-5.2" data-credits="150">{"Claude Fable 5.2"}</option>

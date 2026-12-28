@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { CHAT_MODELS } from "@/entities/chat-model";
+import { useOwnModels } from "@/entities/own-keys";
 import { copyText } from "@/shared/lib/clipboard";
 import { Select } from "@/shared/ui/Select";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
@@ -46,6 +47,7 @@ export function AccountAbilities({ open }: { open: (view: string) => void }) {
   const { text } = useAccountText();
   const { source, save } = usePreferences();
   const model = text("default_model", "Model for new chats");
+  const ownModels = useOwnModels();
   const data = source.data;
   const tools = data?.tools ?? {};
   const changed =
@@ -75,6 +77,11 @@ export function AccountAbilities({ open }: { open: (view: string) => void }) {
                 {CHAT_MODELS.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.label}
+                  </option>
+                ))}
+                {ownModels.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {`${item.label} · ${text("own_key_badge", "your key")}`}
                   </option>
                 ))}
               </Select>

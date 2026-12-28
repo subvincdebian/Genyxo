@@ -24,6 +24,7 @@ import { DataSettings } from "./Data";
 import { DesktopApp } from "./DesktopApp";
 import { General } from "./General";
 import { Keyboard } from "./Keyboard";
+import { Keys } from "./Keys";
 import { Notifications } from "./Notifications";
 import { Personalization } from "./Personalization";
 import { Pets } from "./Pets";
@@ -45,6 +46,7 @@ const pages: Readonly<Record<SettingsTab, FC>> = {
   desktop: DesktopApp,
   code: CodeSettings,
   capabilities: Capabilities,
+  keys: Keys,
   data: DataSettings,
   wellbeing: Wellbeing,
   account: Account,
