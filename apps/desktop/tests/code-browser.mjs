@@ -143,7 +143,7 @@ async function writing(page) {
   assert.equal(await page.locator(".gx-quick").count(), 0);
   await button(page, "Добавить").click();
   await page.getByRole("option", { name: /Рисунок/ }).click();
-  const canvas = page.locator("canvas");
+  const canvas = page.locator(".gx-sketch");
   const box = await canvas.boundingBox();
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.down();

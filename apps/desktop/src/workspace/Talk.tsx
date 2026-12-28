@@ -24,6 +24,7 @@ import { codeStore } from "./code-instance";
 import { setShownTask } from "./code-project";
 import { stepKey, type Step } from "./code-store";
 import { Chip, Composer, type ComposerHandle } from "./Composer";
+import { HomeOrb } from "./HomeOrb";
 import type { QuickAction } from "./ComposerMenu";
 import { keepParts, useParts } from "./local-marks";
 import { ownSettings } from "./own-settings";
@@ -604,6 +605,7 @@ export function Talk({
         </div>
       )}
       <div className="gx-dock">
+        {empty && !side && <HomeOrb />}
         {empty && (
           <h1 className="gx-greeting">
             {side

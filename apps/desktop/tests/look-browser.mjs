@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { finish, open, problems, shot } from "./browser-kit.mjs";
+import { finish, open, problems, safari, shot } from "./browser-kit.mjs";
 
 const page = await open("dark", undefined, { lang: "en" });
 page.shots = "look-";
@@ -119,6 +119,66 @@ await finder.getByRole("tab", { name: "Settings" }).click();
 assert.ok((await finder.getByRole("option").count()) > 15);
 await shot(page, "search-all-settings");
 await page.context().close();
+const home = await open("light", undefined, {
+  prepare: () => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, options) {
+      return getContext.call(this, kind, {
+        ...options,
+        failIfMajorPerformanceCaveat: false,
+      });
+    };
+  },
+});
+home.shots = "look-orb-";
+const orb = home.locator(".gx-home-orb");
+await home
+  .getByRole("button", { name: /^Новый чат/ })
+  .first()
+  .click();
+await orb.waitFor();
+const ball = await orb.boundingBox();
+const greeting = await home.locator(".gx-greeting").boundingBox();
+assert.ok(ball.y + ball.height < greeting.y);
+if (!safari) {
+  await home.locator('.gx-home-orb[data-live="true"]').waitFor();
+  const canvas = orb.locator("canvas");
+  const frames = async () => {
+    const first = await canvas.screenshot({ animations: "allow" });
+    await home.waitForTimeout(400);
+    return first.equals(await canvas.screenshot({ animations: "allow" }));
+  };
+  await home.waitForTimeout(500);
+  assert.equal(await frames(), false);
+  await home.evaluate(
+    () => (document.documentElement.dataset.motion = "reduced"),
+  );
+  await home.waitForTimeout(200);
+  assert.equal(await frames(), true);
+}
+await shot(home, "chat");
+await home.setViewportSize({ width: 820, height: 600 });
+await shot(home, "short");
+await home.setViewportSize({ width: 1440, height: 500 });
+await orb.waitFor({ state: "hidden" });
+await home.setViewportSize({ width: 1440, height: 900 });
+await home.locator(".gx-history .gx-row-main").first().click();
+await orb.waitFor({ state: "detached" });
+
+const plain = await open("dark", undefined, {
+  prepare: () => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, options) {
+      return kind === "webgl" ? null : getContext.call(this, kind, options);
+    };
+  },
+});
+plain.shots = "look-orb-";
+await plain.getByRole("button", { name: "Code", exact: true }).click();
+await plain.getByText("Что нужно сделать?").waitFor();
+await plain.locator('.gx-home-orb[data-live="false"]').waitFor();
+await shot(plain, "plain");
+
 await finish();
 assert.deepEqual(problems, []);
 console.log("PASS");
