@@ -21,6 +21,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from "crypto";
 import { UsersService } from "../users/users.service";
 import { EmailService } from "../email/email.service";
 import { CreateUserDto } from "./dto/create-user.dto";
+import { afterResponse } from "../common/after-response";
 import { requestDevice } from "./device";
 import { PASSWORD_COST } from "./dto/password";
 import { EXCHANGE_TTL_SECONDS } from "./guards/oauth.guard";
@@ -123,16 +124,17 @@ export class AuthService {
             .isNewDevice(user.id, requestDevice(request), agent)
             .catch(() => false)
         : false;
-    if (newDevice)
-      void this.notifications
-        ?.notify(user.id, {
+    if (newDevice && this.notifications)
+      afterResponse(
+        this.notifications.notify(user.id, {
           category: "security",
           title: "New sign-in to your account",
           message: `Your Genyxo account was signed in from ${describeDevice(agent)}. If this wasn’t you, sign out of all devices and change your password.`,
           link: "/profile#security",
           action: "Review security",
-        })
-        .catch(() => this.logger.warn("Sign-in alert could not be sent"));
+        }),
+        () => this.logger.warn("Sign-in alert could not be sent"),
+      );
     if (request)
       await this.usersService.registerSession(
         user.id,

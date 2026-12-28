@@ -33,6 +33,7 @@ export interface MessageMeta {
   simplified?: { markdown: string; model: string; at: string };
   /** What the user will likely send next, offered in the composer (1–3). */
   next?: string[];
+  rating?: "like" | "dislike";
   /** Earlier versions of the answer, newest last, from in-place rewrites (for Undo). */
   revisions?: { content: string; instruction: string; at: string }[];
 }
@@ -49,6 +50,7 @@ export interface MessageReasoning {
 
 @Entity("messages")
 @Index(["conversationId", "createdAt"])
+@Index("FTX_messages_content", ["content"], { fulltext: true })
 export class Message {
   @PrimaryGeneratedColumn()
   id!: number;

@@ -36,7 +36,10 @@ import { IntegrationsService } from "../integrations/integrations.service";
 import { InvoicesService } from "../invoices/invoices.service";
 import { NotificationsGateway } from "../notifications/notifications.gateway";
 import { NotificationsService } from "../notifications/notifications.service";
+import { ActivityDaily } from "../metrics/daily.entity";
+import { StaffMember } from "../staff/staff-member.entity";
 import { SupportTicket } from "../support/support.entity";
+import { SupportFile, SupportMessage } from "../support/support-message.entity";
 import { OwnerProof } from "./owner-proof.service";
 import { AuthSession } from "../users/auth-session.entity";
 import { Role } from "../users/role.enum";
@@ -64,7 +67,11 @@ const owned = [
   IntegrationAction,
   IntegrationConnection,
   Notification,
+  SupportFile,
+  SupportMessage,
   SupportTicket,
+  ActivityDaily,
+  StaffMember,
   BillingProfile,
   AuthSession,
   WorkspaceRecord,
@@ -87,7 +94,7 @@ export class AccountDeletionService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    if (process.env.NODE_ENV === "test") return;
+    if (process.env.NODE_ENV === "test" || process.env.VERCEL) return;
     const tick = () => {
       void this.runDue().catch(() => undefined);
       void this.invoices
@@ -238,6 +245,7 @@ export class AccountDeletionService implements OnModuleInit, OnModuleDestroy {
       const row = await this.row(userId, manager);
       if (!user || !row || Date.parse(String(row.data.dueAt)) > now.getTime())
         return false;
+      if (user.role === Role.ADMIN) return false;
       const postgres = manager.connection.options.type === "postgres";
       await manager.query(
         postgres

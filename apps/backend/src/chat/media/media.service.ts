@@ -13,6 +13,7 @@ import { TransactionType } from "../../transactions/transaction.entity";
 import { UsersService } from "../../users/users.service";
 import { VoiceService } from "../voice/voice.service";
 import { publicBytes } from "../web/public-fetch";
+import { AiUsageService } from "../../metrics/ai-usage.service";
 import { TemporalService } from "../../temporal/temporal.service";
 import { GeneratedMedia, MediaKind } from "./generated-media.entity";
 
@@ -110,6 +111,7 @@ export class MediaService {
     @Optional() private readonly voice?: VoiceService,
     @Optional() private readonly temporal?: TemporalService,
     @Optional() private readonly quota?: StorageQuota,
+    @Optional() private readonly aiUsage?: AiUsageService,
   ) {}
 
   private env(name: string) {
@@ -435,6 +437,7 @@ export class MediaService {
     provider: string,
   ) {
     if (cost <= 0) return;
+    void this.aiUsage?.media(userId, kind, provider, cost);
     await this.users.logTransaction(
       userId,
       -cost,

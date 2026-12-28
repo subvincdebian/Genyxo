@@ -1,0 +1,14 @@
+event: message_start
+data: {"message":{"content":[],"id":"msg_s1","model":"claude-sonnet","role":"assistant","stop_reason":null,"stop_sequence":null,"type":"message","usage":{"input_tokens":0,"output_tokens":0}},"type":"message_start"}
+
+event: content_block_start
+data: {"content_block":{"text":"","type":"text"},"index":0,"type":"content_block_start"}
+
+id: 2-0
+event: content_block_delta
+data: {"delta":{"text":"Hel","type":"text_delta"},"index":0,"type":"content_block_delta"}
+
+id: 3-0
+event: error
+data: {"error":{"message":"the answer was cut off before it finished","type":"stream_interrupted"},"type":"error"}
+

@@ -25,6 +25,7 @@ import { PaymentModule } from "./payment/payment.module";
 import { BillingModule } from "./billing/billing.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { AdminModule } from "./admin/admin.module";
+import { StaffModule } from "./staff/staff.module";
 import { SupportModule } from "./support/support.module";
 import { EmailModule } from "./email/email.module";
 import { AlertsModule } from "./alerts/alerts.module";
@@ -316,6 +317,7 @@ function nativeAccountModules() {
     BillingModule,
     InvoicesModule,
     NotificationsModule,
+    StaffModule,
     AdminModule,
     SupportModule,
     AnalyticsModule,

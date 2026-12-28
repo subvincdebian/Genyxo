@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, Optional, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { ConfigService } from "@nestjs/config";
 import { Strategy } from "passport-jwt";
@@ -6,6 +6,7 @@ import { requestToken } from "./session-cookie";
 import { UsersService } from "../users/users.service";
 import { Role } from "../users/role.enum";
 import { requestDevice } from "./device";
+import { ActivityService, surfaceOf } from "../metrics/activity.service";
 
 export interface JwtPayload {
   email: string;
@@ -22,6 +23,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private configService: ConfigService,
     private usersService: UsersService,
+    @Optional() private activity?: ActivityService,
   ) {
     const secret = configService.get<string>("JWT_SECRET") || "";
     if (process.env.NODE_ENV === "production" && secret.length < 32) {
@@ -76,6 +78,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           "Session revoked. Please sign in again.",
         );
       sessionId = verified;
+      void this.activity?.seen(user.id, surfaceOf(request));
     }
     return {
       id: user.id,

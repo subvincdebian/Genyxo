@@ -73,7 +73,7 @@ interface CookieReply {
 }
 
 /** Puts the JWT in the httpOnly cookie; the response body carries only the marker. */
-function withSessionCookie<
+export function withSessionCookie<
   T extends { access_token: string; user: { id: number } },
 >(reply: CookieReply, result: T): T {
   reply.header("Set-Cookie", sessionCookie(result.access_token));

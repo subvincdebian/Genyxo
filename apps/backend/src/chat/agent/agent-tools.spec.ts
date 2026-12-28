@@ -51,6 +51,30 @@ describe("agent tools", () => {
     );
   });
 
+  it("scrolls and presses a key in the chat's own browser and marks the page as data", async () => {
+    const call = jest.fn().mockResolvedValue({
+      url: "https://news.test/",
+      title: "News",
+      text: "Lower part",
+      items: [],
+    });
+    const run = (name: string, args: Record<string, string>) =>
+      runBrowserTool(
+        { sessionKey: () => "u1-c2", call } as any,
+        undefined,
+        { userId: 1, conversationId: 2 },
+        name,
+        args,
+      );
+    const { output } = await run("browser_scroll", { direction: "down" });
+    expect(output.text).toContain("<untrusted_page_content>");
+    await run("browser_press", { key: "Escape" });
+    expect(call.mock.calls).toEqual([
+      ["u1-c2", "scroll", { direction: "down" }],
+      ["u1-c2", "press", { key: "Escape" }],
+    ]);
+  });
+
   it("never types secrets", async () => {
     const browser = { sessionKey: () => "s", call: jest.fn() };
     const outcome = await runBrowserTool(

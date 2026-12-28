@@ -8,4 +8,9 @@ export const postgresMigrations = [
   path.join(__dirname, "migrations/*-BuyerTaxFields{.ts,.js}"),
   path.join(__dirname, "migrations/*-ChatArtifacts{.ts,.js}"),
   path.join(__dirname, "migrations/*-ChatHandoffs{.ts,.js}"),
+  path.join(__dirname, "migrations/*-StaffPortal{.ts,.js}"),
+  path.join(__dirname, "migrations/*-NotificationLinks{.ts,.js}"),
+  path.join(__dirname, "migrations/*-ChatTrash{.ts,.js}"),
+  path.join(__dirname, "migrations/*-StoredFiles{.ts,.js}"),
+  path.join(__dirname, "migrations/*-MessageSearch{.ts,.js}"),
 ];

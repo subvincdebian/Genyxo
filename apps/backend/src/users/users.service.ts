@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -627,9 +628,13 @@ export class UsersService {
     try {
       const user = await runner.manager.findOne(User, {
         where: { id },
-        select: ["id", "sessionVersion"],
+        select: ["id", "sessionVersion", "blockedAt"],
       });
       if (!user) throw new NotFoundException("User not found");
+      if (user.blockedAt)
+        throw new ForbiddenException(
+          "This account is blocked. Write to info@genyxo.com.",
+        );
       return user.sessionVersion;
     } finally {
       await runner.release();

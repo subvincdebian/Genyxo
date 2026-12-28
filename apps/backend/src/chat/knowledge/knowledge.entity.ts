@@ -1,3 +1,4 @@
+import { largeColumn } from "../../database/column-types";
 import {
   Column,
   CreateDateColumn,
@@ -49,6 +50,9 @@ export class KnowledgeSource {
 
   @Column({ type: "int", default: 0 })
   size!: number;
+
+  @Column({ type: largeColumn("longblob"), nullable: true, select: false })
+  fileData?: Buffer | null;
 
   @Column({ type: "varchar", length: 16, default: "ready" })
   status!: KnowledgeStatus;

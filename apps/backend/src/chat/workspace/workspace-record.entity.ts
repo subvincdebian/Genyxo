@@ -28,7 +28,10 @@ export type WorkspaceKind =
   | "skill"
   | "skill-files"
   | "own-key"
-  | "own-models";
+  | "own-models"
+  | "task-trash"
+  | "memory-trash"
+  | "project-trash";
 
 @Entity("chat_workspace_records")
 @Index("IDX_workspace_owner_kind", ["userId", "kind"])

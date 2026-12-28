@@ -114,6 +114,18 @@ export class User {
   @Column({ default: false })
   isReferralPaid?: boolean;
 
+  @Index("IDX_users_created")
+  @Column({
+    type: Date,
+    nullable: true,
+    select: false,
+    default: () => "CURRENT_TIMESTAMP",
+  })
+  createdAt?: Date | null;
+
+  @Column({ type: Date, nullable: true, select: false })
+  blockedAt?: Date | null;
+
   @BeforeInsert()
   async hashPassword() {
     if (this.password) {

@@ -18,6 +18,6 @@ describe("StorageQuota", () => {
     await quota.reserve(7, 60);
     await expect(quota.reserve(7, 60)).rejects.toThrow("storage is full");
     await quota.reserve(7, 40);
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
   });
 });

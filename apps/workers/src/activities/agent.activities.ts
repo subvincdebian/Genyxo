@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { BACKEND_URL, internalHeaders, report } from "./report";
 import type {
   AgentStepResult,
   AgentToolCall,
@@ -8,17 +9,6 @@ import type {
   ExecutionGraphSnapshot,
   SubAgentRole,
 } from "../shared/types";
-
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3000";
-const INTERNAL_TOKEN = process.env.INTERNAL_WORKER_TOKEN || "";
-
-function internalHeaders(idempotencyKey?: string): Record<string, string> {
-  return {
-    "Content-Type": "application/json",
-    ...(INTERNAL_TOKEN ? { "x-worker-token": INTERNAL_TOKEN } : {}),
-    ...(idempotencyKey ? { "x-idempotency-key": idempotencyKey } : {}),
-  };
-}
 
 export async function executeAgentLlmStep(input: {
   idempotencyKey: string;
@@ -142,10 +132,5 @@ export async function recordAgentRunOutcome(input: {
   finalText: string;
   graph?: ExecutionGraphSnapshot;
 }): Promise<void> {
-  await fetch(`${BACKEND_URL}/internal/workers/agent/outcome`, {
-    method: "POST",
-    headers: internalHeaders(`outcome:${input.runId}`),
-    body: JSON.stringify(input),
-    signal: AbortSignal.timeout(15_000),
-  }).catch(() => undefined);
+  await report("agent/outcome", `outcome:${input.runId}`, input);
 }

@@ -397,29 +397,61 @@ describe("Temporal Durable Workflows (@temporalio/testing)", () => {
     });
   });
 
+  it("MediaGenerationWorkflow refunds a finished video without an address and submits it once", async () => {
+    let submitted = 0;
+    const refunds: string[] = [];
+    const run = async (id: string, submitFails: boolean) => {
+      const worker = await Worker.create({
+        connection: testEnv.nativeConnection,
+        taskQueue: `test-${id}`,
+        workflowBundle,
+        activities: {
+          reserveMediaCredits: async () => ({ reserved: true }),
+          submitMediaJob: async () => {
+            submitted++;
+            if (submitFails) throw new Error("timed out");
+            return { jobId: "j", statusUrl: "s", responseUrl: "r" };
+          },
+          pollMediaJobStatus: async () => ({ status: "COMPLETED" as const }),
+          finalizeMediaResult: async () => undefined,
+          refundMediaCredits: async (input: any) => {
+            refunds.push(input.mediaId);
+            return { refunded: true };
+          },
+          markMediaFailed: async () => undefined,
+        },
+      });
+      return worker.runUntil(() =>
+        testEnv.client.workflow.execute(MediaGenerationWorkflow, {
+          taskQueue: `test-${id}`,
+          workflowId: id,
+          args: [
+            { mediaId: id, userId: 5, kind: "video", prompt: "sea", model: "x", cost: 400 },
+          ],
+        }),
+      );
+    };
+    await expect(run("media-no-address", false)).resolves.toMatchObject({
+      status: "failed",
+      refunded: true,
+    });
+    await expect(run("media-submit-fails", true)).resolves.toMatchObject({
+      status: "failed",
+      refunded: true,
+    });
+    expect(submitted).toBe(2);
+    expect(refunds).toEqual(["media-no-address", "media-submit-fails"]);
+  });
+
   // -------------------------------------------------------------------------
   // 4. DocumentIngestionWorkflow
   // -------------------------------------------------------------------------
-  it("DocumentIngestionWorkflow extracts, chunks, embeds, and persists document", async () => {
-    let persistedCount = 0;
+  it("DocumentIngestionWorkflow hands the document over by its id", async () => {
+    const received: any[] = [];
     const mockActivities = {
-      extractDocumentPages: async () => ({
-        title: "contract.pdf",
-        pages: ["Page 1 terms and conditions.", "Page 2 payment schedule."],
-        paged: true,
-        mimeType: "application/pdf",
-        size: 1024,
-        characters: 52,
-      }),
-      chunkAndEmbedDocument: async () => ({
-        chunks: [
-          { ordinal: 0, page: 1, heading: null, text: "Page 1 terms and conditions." },
-          { ordinal: 1, page: 2, heading: null, text: "Page 2 payment schedule." },
-        ],
-        embeddingsGenerated: 2,
-      }),
-      persistDocumentChunks: async (input: any) => {
-        persistedCount = input.chunks.length;
+      ingestDocument: async (input: any) => {
+        received.push(input);
+        return { pages: 2, chunks: 2, characters: 52, embeddingsGenerated: 2 };
       },
       markDocumentFailed: async () => undefined,
     };
@@ -445,7 +477,6 @@ describe("Temporal Durable Workflows (@temporalio/testing)", () => {
               kind: "file",
               title: "contract.pdf",
               mimeType: "application/pdf",
-              fileBase64: Buffer.from("dummy").toString("base64"),
             },
           ],
         },
@@ -459,7 +490,9 @@ describe("Temporal Durable Workflows (@temporalio/testing)", () => {
         characters: 52,
         embeddingsGenerated: 2,
       });
-      expect(persistedCount).toBe(2);
+      expect(received).toHaveLength(1);
+      expect(received[0]).toMatchObject({ sourceId: 99, userId: 1, projectId: 3 });
+      expect(received[0]).not.toHaveProperty("fileBase64");
     });
   });
 

@@ -1,8 +1,11 @@
 import { createHash } from "crypto";
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, FindOptionsWhere } from "typeorm";
-import { AuditLog } from "./entities/audit-log.entity";
+import { Between, In, Raw, Repository, FindOptionsWhere } from "typeorm";
+import { User } from "../users/user.entity";
+import { toCsv } from "../staff/csv";
+import type { StaffActor } from "../staff/staff.guard";
+import { AuditAction, AuditLog } from "./entities/audit-log.entity";
 import { AuditLogQueryDto } from "./dto/audit-log-query.dto";
 import {
   SiemExportService,
@@ -200,16 +203,8 @@ export class AuditService {
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
 
-    const where: FindOptionsWhere<AuditLog> = {};
-
-    if (query.action) where.action = query.action;
-    if (query.actorId) where.actorId = query.actorId;
-    if (query.userId) where.userId = query.userId;
-    if (query.resource) where.resource = query.resource;
-    if (query.status) where.status = query.status;
-
     const [items, total] = await this.auditRepository.findAndCount({
-      where,
+      where: this.filters(query),
       order: { createdAt: "DESC" },
       skip,
       take: limit,
@@ -222,6 +217,88 @@ export class AuditService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  async people(rows: AuditLog[]): Promise<Record<number, string>> {
+    const ids = [
+      ...new Set(rows.flatMap((row) => [row.actorId ?? [], row.userId ?? []])),
+    ].flat();
+    if (!ids.length) return {};
+    const users = await this.auditRepository.manager.find(User, {
+      where: { id: In(ids) },
+      select: ["id", "email"],
+    });
+    return Object.fromEntries(users.map((user) => [user.id, user.email]));
+  }
+
+  private filters(query: AuditLogQueryDto) {
+    const where: FindOptionsWhere<AuditLog> = {};
+    if (query.action) where.action = query.action;
+    if (query.actorId) where.actorId = query.actorId;
+    if (query.userId) where.userId = query.userId;
+    if (query.resource) where.resource = query.resource;
+    if (query.status) where.status = query.status;
+    const from = query.from ? new Date(query.from.slice(0, 10)) : new Date(0);
+    const to = query.to
+      ? new Date(new Date(query.to.slice(0, 10)).getTime() + 86_400_000 - 1)
+      : new Date();
+    if (query.from || query.to) where.createdAt = Between(from, to);
+    const text = query.q?.trim();
+    if (!text) return where;
+    const like = Raw((column) => `LOWER(${column}) LIKE LOWER(:auditSearch)`, {
+      auditSearch: `%${text.replace(/[\\%_]/g, "\\$&")}%`,
+    });
+    const id = /^#?\d{1,9}$/.test(text) ? Number(text.replace("#", "")) : null;
+    return [
+      { ...where, action: query.action ?? like },
+      { ...where, resourceId: text.replace("#", "") },
+      ...(id
+        ? [
+            { ...where, actorId: id },
+            { ...where, userId: id },
+          ]
+        : []),
+    ];
+  }
+
+  async exportFile(actor: StaffActor, query: AuditLogQueryDto) {
+    const rows = await this.auditRepository.find({
+      where: this.filters(query),
+      order: { createdAt: "DESC" },
+      take: 10_000,
+    });
+    await this.record({
+      action: AuditAction.DATA_EXPORTED,
+      actorId: actor.userId,
+      resource: "audit_logs",
+      newValues: { rows: rows.length },
+      ipAddress: actor.ipAddress,
+      userAgent: actor.userAgent,
+    });
+    return toCsv(
+      [
+        "date",
+        "action",
+        "actor",
+        "person",
+        "resource",
+        "resource id",
+        "status",
+        "before",
+        "after",
+      ],
+      rows.map((row) => [
+        row.createdAt,
+        row.action,
+        row.actorId,
+        row.userId,
+        row.resource,
+        row.resourceId,
+        row.status,
+        row.oldValues ? JSON.stringify(row.oldValues) : "",
+        row.newValues ? JSON.stringify(row.newValues) : "",
+      ]),
+    );
   }
 
   async findById(id: string): Promise<AuditLog | null> {

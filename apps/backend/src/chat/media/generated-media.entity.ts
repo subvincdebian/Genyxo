@@ -2,6 +2,7 @@ import { largeColumn } from "../../database/column-types";
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   PrimaryColumn,
@@ -23,7 +24,9 @@ export type MediaStatus = "pending" | "ready" | "failed";
 export class GeneratedMedia {
   @PrimaryColumn({ length: 36 }) id!: string;
   @Column() userId!: number;
-  @Column({ type: "int", nullable: true }) conversationId!: number | null;
+  @Index("IDX_generated_media_conversationId")
+  @Column({ type: "int", nullable: true })
+  conversationId!: number | null;
   @Column({ type: "varchar", length: 12 }) kind!: StoredMediaKind;
   @Column({ type: "varchar", length: 12, default: "pending" })
   status!: MediaStatus;
@@ -33,6 +36,7 @@ export class GeneratedMedia {
   /** Which model made it, e.g. "gemini-3.1-flash-image" or "fal-ai/veo3.1/fast". */
   @Column({ length: 80 }) provider!: string;
   /** Provider job id while a long generation (video) is running. */
+  @Index("IDX_generated_media_jobId")
   @Column({ length: 120, nullable: true, type: "varchar" })
   jobId!: string | null;
   @Column({ type: largeColumn("longblob"), nullable: true, select: false })
@@ -43,6 +47,9 @@ export class GeneratedMedia {
   fileName!: string | null;
   @Column({ length: 300, nullable: true, type: "varchar" })
   error!: string | null;
+  @Index("IDX_generated_media_deleted")
+  @DeleteDateColumn({ type: Date, nullable: true })
+  deletedAt!: Date | null;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
 }

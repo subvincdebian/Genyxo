@@ -12,6 +12,7 @@ it("reads and saves pins only for the signed-in user", async () => {
     {} as ChatService,
     {} as never,
     {} as never,
+    {} as never,
   );
   const body = { kind: "plugin", id: "github", pinned: true, userId: 9 };
   await controller.pins({ user: { id: 7 } });
@@ -23,7 +24,7 @@ it("reads and saves pins only for the signed-in user", async () => {
 it("includes generated media in the new filtered library route", async () => {
   const items: Array<{ id: number; type: string }> = [];
   const chat = {
-    listLibrary: async (userId: number) => {
+    indexLegacyMedia: async (userId: number) => {
       expect(userId).toBe(7);
       items.push({ id: 11, type: "image" });
     },
@@ -42,6 +43,7 @@ it("includes generated media in the new filtered library route", async () => {
   const controller = new WorkspaceController(
     workspace as unknown as WorkspaceService,
     chat as unknown as ChatService,
+    {} as never,
     {} as never,
     {} as never,
   );

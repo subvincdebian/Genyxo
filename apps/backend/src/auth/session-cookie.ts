@@ -1,3 +1,4 @@
+import { adminHost } from "../staff/admin-host";
 import { ExtractJwt } from "passport-jwt";
 import { frontendUrl } from "../common/frontend-url";
 
@@ -56,6 +57,7 @@ export function readCookie(header: unknown, name: string): string | null {
 
 function allowedOrigins() {
   const isProd = process.env.NODE_ENV === "production";
+  const portal = adminHost();
   const listed = (process.env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((origin) => origin.trim())
@@ -64,6 +66,7 @@ function allowedOrigins() {
     frontendUrl().origin,
     "https://genyxo.com",
     "https://www.genyxo.com",
+    ...(portal ? [portal] : []),
     ...(isProd ? [] : ["http://localhost:3000", "http://localhost:3001"]),
   ];
   const combined = [...listed, ...defaults];

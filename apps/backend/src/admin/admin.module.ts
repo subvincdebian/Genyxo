@@ -1,23 +1,24 @@
-import { InvoicesModule } from "../invoices/invoices.module";
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { User } from "../users/user.entity";
-import { Transaction } from "../transactions/transaction.entity";
-import { SupportTicket } from "../support/support.entity";
+import { InvoicesModule } from "../invoices/invoices.module";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { PaymentModule } from "../payment/payment.module";
+import { Transaction } from "../transactions/transaction.entity";
+import { User } from "../users/user.entity";
+import { UsersModule } from "../users/users.module";
 import { AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
-import { NotificationsModule } from "../notifications/notifications.module";
-import { RolesGuard } from "../auth/guards/roles.guard";
+import { SystemService } from "./system.service";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Transaction, SupportTicket]),
+    TypeOrmModule.forFeature([User, Transaction]),
     PaymentModule,
     InvoicesModule,
     NotificationsModule,
+    UsersModule,
   ],
-  providers: [AdminService, RolesGuard],
+  providers: [AdminService, SystemService],
   controllers: [AdminController],
 })
 export class AdminModule {}

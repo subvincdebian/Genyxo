@@ -112,11 +112,13 @@ export const blankChart = (type: ChartType = "columns"): Chart => ({
 });
 
 export function chartNumber(cell: string): number | null {
-  const text = cell
-    .replace(/[\s\u00a0\u202f'’]/g, "")
-    .replace(/^[^\d+\-.,−]+|[^\d]+$/g, "")
+  const compact = cell.replace(/[\s\u00a0\u202f'’]/g, "");
+  let end = compact.length;
+  while (end && !/\d/.test(compact[end - 1])) end -= 1;
+  if (!end) return null;
+  const text = compact
+    .slice(compact.search(/[\d+\-.,−]/), end)
     .replace("−", "-");
-  if (!/\d/.test(text)) return null;
   const plain = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text)
     ? text.replaceAll(",", "")
     : text.replace(",", ".");

@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
-import { In, type EntityManager, type Repository } from "typeorm";
+import { In, IsNull, Not, type EntityManager, type Repository } from "typeorm";
 import { Conversation } from "../conversation.entity";
 import { DESKTOP_FILE, MEDIA_URL_PREFIX } from "../library-files";
 import { ChatLibraryItem } from "../library-item.entity";
@@ -318,6 +318,18 @@ export class ArtifactsService {
 
   async remove(userId: number, id: unknown) {
     const row = await this.owned(userId, id);
+    await this.setDeleted(row, new Date());
+    return { success: true };
+  }
+
+  async restore(userId: number, id: string) {
+    const row = await this.trashed(userId, id);
+    if (row) await this.setDeleted(row, null);
+  }
+
+  async purge(userId: number, id: string) {
+    const row = await this.trashed(userId, id);
+    if (!row) return;
     await this.artifacts.manager.transaction(async (manager) => {
       await manager
         .getRepository(ChatArtifactVersion)
@@ -327,7 +339,30 @@ export class ArtifactsService {
         .getRepository(ChatLibraryItem)
         .delete({ userId, url: artifactUrl(row.kind, row.id) });
     });
-    return { success: true };
+  }
+
+  private trashed(userId: number, id: string) {
+    return this.artifacts.findOne({
+      where: { id, userId, deletedAt: Not(IsNull()) },
+      withDeleted: true,
+    });
+  }
+
+  private setDeleted(row: ChatArtifact, deletedAt: Date | null) {
+    return this.artifacts.manager.transaction(async (manager) => {
+      await manager
+        .getRepository(ChatArtifact)
+        .update(
+          { id: row.id, userId: row.userId },
+          { deletedAt, updatedAt: row.updatedAt },
+        );
+      await manager
+        .getRepository(ChatLibraryItem)
+        .update(
+          { userId: row.userId, url: artifactUrl(row.kind, row.id) },
+          { deletedAt },
+        );
+    });
   }
 
   async contents(userId: number, ids: readonly string[]) {

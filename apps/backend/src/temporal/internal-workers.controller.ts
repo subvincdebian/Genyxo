@@ -1,11 +1,15 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   HttpException,
   HttpStatus,
   Logger,
+  Param,
+  ParseIntPipe,
   Post,
+  StreamableFile,
   UseGuards,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -81,6 +85,11 @@ export class InternalWorkersController {
     return { ok: true };
   }
 
+  @Get("knowledge/:id/file")
+  async knowledgeFile(@Param("id", ParseIntPipe) id: number) {
+    return new StreamableFile(await this.knowledge.storedFile(id));
+  }
+
   @Post("knowledge/persist")
   async persistKnowledge(
     @Body()
@@ -99,6 +108,9 @@ export class InternalWorkersController {
         heading: string | null;
         text: string;
       }[];
+      from?: number;
+      total?: number;
+      embeddingsFailed?: boolean;
     },
   ) {
     await this.knowledge.persistIngestedChunks(body);

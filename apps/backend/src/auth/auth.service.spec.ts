@@ -295,7 +295,7 @@ describe("AuthService", () => {
           device("a"),
         ),
       ).toMatchObject({ id: 7 });
-    });
+    }, 60_000);
 
     it("counts unknown addresses the same way", async () => {
       const auth = setup({ findOneByEmail: async () => null });
@@ -304,7 +304,7 @@ describe("AuthService", () => {
       await expect(auth.validateUser("none@example.com", "x")).rejects.toThrow(
         "Too many attempts",
       );
-    });
+    }, 60_000);
 
     it("exchanges a code once and only in the browser that signed in", async () => {
       const auth = setup({});

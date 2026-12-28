@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { NotFoundException } from "@nestjs/common";
 import { AuditController } from "./audit.controller";
 import { AuditService } from "./audit.service";
+import { StaffAccess } from "../staff/staff-access.service";
 
 describe("AuditController", () => {
   let controller: AuditController;
@@ -10,6 +11,7 @@ describe("AuditController", () => {
   const mockAuditService = {
     findAll: jest.fn(),
     findById: jest.fn(),
+    people: jest.fn(async () => ({ 1: "person@example.test" })),
   };
 
   beforeEach(async () => {
@@ -20,6 +22,7 @@ describe("AuditController", () => {
           provide: AuditService,
           useValue: mockAuditService,
         },
+        { provide: StaffAccess, useValue: {} },
       ],
     }).compile();
 
@@ -44,7 +47,10 @@ describe("AuditController", () => {
       mockAuditService.findAll.mockResolvedValue(response);
 
       const result = await controller.getAuditLogs({ page: 1, limit: 10 });
-      expect(result).toEqual(response);
+      expect(result).toEqual({
+        ...response,
+        people: { 1: "person@example.test" },
+      });
       expect(mockAuditService.findAll).toHaveBeenCalledWith({
         page: 1,
         limit: 10,

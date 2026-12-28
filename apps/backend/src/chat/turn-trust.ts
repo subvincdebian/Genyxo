@@ -21,7 +21,12 @@ function keyOf(raw: string): { key: string; host: string; url: URL } | null {
   }
 }
 
-const trimmed = (address: string) => address.replace(/[).,;:!?\]}*_]+$/, "");
+const CLOSING = ").,;:!?]}*_";
+const trimmed = (address: string) => {
+  let end = address.length;
+  while (end && CLOSING.includes(address[end - 1])) end -= 1;
+  return address.slice(0, end);
+};
 
 export class TurnTrust {
   private readonly known = new Set<string>();

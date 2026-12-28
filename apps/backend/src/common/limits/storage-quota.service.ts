@@ -26,6 +26,7 @@ export class StorageQuota {
         ["chat_library_items", "content"],
         ["generated_media", "data"],
         ["chat_artifact_versions", "content"],
+        ["support_files", "data"],
       ].map(([table, column]) =>
         this.source.query(
           `SELECT COALESCE(SUM(${postgres ? "OCTET_LENGTH" : "LENGTH"}(${column})), 0) AS size FROM ${table} WHERE ${owner}`,
@@ -47,7 +48,7 @@ export class StorageQuota {
       await this.cache?.set(key, used, REMEMBER_SECONDS);
     if (used + bytes > STORAGE_BYTES)
       throw new HttpException(
-        "Your 1 GB of storage is full. Delete files you no longer need.",
+        "Your 1 GB of storage is full. Delete files you no longer need and empty the trash.",
         HttpStatus.PAYLOAD_TOO_LARGE,
       );
     await this.cache?.count(key, REMEMBER_SECONDS, Math.ceil(bytes));

@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { inflateRawSync } from "node:zlib";
-import type { Repository } from "typeorm";
+import { FindOperator, type Repository } from "typeorm";
 import type { Conversation } from "../conversation.entity";
 import { ChatLibraryItem } from "../library-item.entity";
 import type { GeneratedMedia } from "../media/generated-media.entity";
@@ -30,6 +30,8 @@ class Table {
   private hits(where: Row) {
     return this.rows.filter((row) =>
       Object.entries(where).every(([key, value]) => {
+        if (value instanceof FindOperator && value.type === "not")
+          return row[key] !== null && row[key] !== undefined;
         const list = (value as { _value?: unknown })?._value;
         return Array.isArray(list)
           ? list.includes(row[key])
@@ -56,10 +58,17 @@ class Table {
     this.rows = this.rows.filter((row) => !hits.has(row));
     return Promise.resolve({ affected: hits.size });
   }
-  find(options: { where: Row; order?: Row; skip?: number; take?: number }) {
+  find(options: {
+    where: Row;
+    order?: Row;
+    skip?: number;
+    take?: number;
+    withDeleted?: boolean;
+  }) {
     const [[key, way] = ["id", "ASC"]] = Object.entries(options.order ?? {});
     return Promise.resolve(
       this.hits(options.where)
+        .filter((row) => options.withDeleted || !row.deletedAt)
         .sort(
           (a, b) =>
             (Number(a[key]) - Number(b[key])) * (way === "DESC" ? -1 : 1),
@@ -69,7 +78,7 @@ class Table {
         .map((row) => ({ ...row })),
     );
   }
-  async findOne(options: { where: Row }) {
+  async findOne(options: { where: Row; withDeleted?: boolean }) {
     return (await this.find(options))[0] ?? null;
   }
   async findOneOrFail(options: { where: Row }) {
@@ -321,13 +330,20 @@ describe("files made in a chat", () => {
     expect((await service.get(1, id)).content).toBe("whole");
   });
 
-  it("renames and deletes the library entry with the file", async () => {
+  it("renames, deletes and restores the library entry with the file", async () => {
     const { service, library, versions } = setup();
     const { id } = await service.save(1, { kind: "doc", content: "a" });
     await service.rename(1, id, "Нова назва.pdf");
     expect((await service.get(1, id)).title).toBe("Нова назва");
     expect(library.rows[0].name).toBe("Нова назва.pdf");
     await service.remove(1, id);
+    await expect(service.get(1, id)).rejects.toBeInstanceOf(NotFoundException);
+    expect(library.rows[0].deletedAt).toBeInstanceOf(Date);
+    await service.restore(1, id);
+    expect((await service.get(1, id)).content).toBe("a");
+    expect(library.rows[0].deletedAt).toBeNull();
+    await service.remove(1, id);
+    await service.purge(1, id);
     expect([library.rows, versions.rows]).toEqual([[], []]);
   });
 

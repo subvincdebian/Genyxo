@@ -13,6 +13,7 @@ import { ChatProject } from "./project.entity";
 import { ChatLibraryItem } from "./library-item.entity";
 import { WorkspaceRecord } from "./workspace/workspace-record.entity";
 import { WorkspaceService } from "./workspace/workspace.service";
+import { TrashService } from "./workspace/trash.service";
 import { WorkspaceController } from "./workspace/workspace.controller";
 
 import { VoiceController } from "./voice/voice.controller";
@@ -87,6 +88,7 @@ import { OwnKeysService } from "./own-keys/own-keys.service";
     FalService,
     PricingService,
     WorkspaceService,
+    TrashService,
     VoiceService,
     LanguageProfileService,
     LiveVoiceService,
@@ -131,6 +133,7 @@ import { OwnKeysService } from "./own-keys/own-keys.service";
     FalService,
     PricingService,
     WorkspaceService,
+    TrashService,
     ScheduledService,
     ShareService,
     RemoteService,

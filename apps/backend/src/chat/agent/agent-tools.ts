@@ -106,6 +106,48 @@ const BROWSER_TOOLS = [
     ),
   },
   {
+    name: "browser_scroll",
+    description:
+      "Scroll the page and get the text and numbered elements from the new position on. Use it when a page has more elements than the snapshot shows.",
+    parameters: object(
+      {
+        direction: {
+          type: "string",
+          enum: ["down", "up", "top", "bottom"],
+          description: "Where to scroll",
+        },
+      },
+      ["direction"],
+    ),
+  },
+  {
+    name: "browser_press",
+    description:
+      "Press one navigation key, for example Escape to close a dialog. Enter and Space are not available: click the button instead.",
+    parameters: object(
+      {
+        key: {
+          type: "string",
+          enum: [
+            "Escape",
+            "Tab",
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            "PageUp",
+            "PageDown",
+            "Home",
+            "End",
+          ],
+          description: "The key",
+        },
+        ref: text("Optional number of the element to focus first"),
+      },
+      ["key"],
+    ),
+  },
+  {
     name: "browser_back",
     description: "Go back to the previous page.",
     parameters: object({}, []),
@@ -241,6 +283,23 @@ export async function runBrowserTool(
       return { output: forModel(await browser.call(session, "snapshot")) };
     if (name === "browser_back")
       return { output: forModel(await browser.call(session, "back")) };
+    if (name === "browser_scroll")
+      return {
+        output: forModel(
+          await browser.call(session, "scroll", {
+            direction: String(args.direction || "down"),
+          }),
+        ),
+      };
+    if (name === "browser_press")
+      return {
+        output: forModel(
+          await browser.call(session, "press", {
+            key: String(args.key || ""),
+            ...(args.ref ? { ref: String(args.ref) } : {}),
+          }),
+        ),
+      };
     if (name === "browser_type") {
       const typed = String(args.text ?? "");
       const named = /password|card|cvv|cvc|iban|ssn|passport/i.test(

@@ -4,6 +4,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Brackets, Repository } from "typeorm";
 import { Message } from "../message.entity";
 import { Conversation } from "../conversation.entity";
+import { matchingMessages, searchWords } from "../message-search";
 import { resolveChatRuntime } from "../chat-runtime";
 import { scoreMessage, searchTerms, snippetAround, timeRange } from "./recall";
 
@@ -57,50 +58,75 @@ export class RecallService {
     const terms = searchTerms(trimmedQuestion);
     const range = timeRange(trimmedQuestion);
     if (!terms.length && !range.from) return { hits: [], range: range.label };
-    const query = this.messages
-      .createQueryBuilder("m")
-      .innerJoin(
-        Conversation,
-        "c",
-        "c.id = m.conversationId AND c.userId = :userId",
-        { userId },
-      )
-      .select(["m.id", "m.sender", "m.createdAt", "m.conversationId"])
-      .addSelect("LEFT(m.content, 4000)", "m_content")
-      .addSelect(["c.title", "c.publicId"])
-      .where("m.userId = :userId", { userId })
-      .andWhere("m.alternativeToMessageId IS NULL")
-      .orderBy("m.id", "DESC")
-      .limit(400);
-    if (options.excludeConversationId)
-      query.andWhere("m.conversationId <> :exclude", {
-        exclude: options.excludeConversationId,
-      });
-    if (range.from)
-      query.andWhere("m.createdAt >= :from", { from: range.from });
-    if (range.to) query.andWhere("m.createdAt < :to", { to: range.to });
-    if (terms.length)
-      query.andWhere(
-        new Brackets((where) =>
-          terms.forEach((term, index) =>
-            where.orWhere(
-              `(m.content LIKE :t${index} OR c.title LIKE :t${index})`,
-              {
-                [`t${index}`]: `%${term.replace(/[\\%_]/g, "\\$&")}%`,
-              },
+    const read = (indexed: boolean) => {
+      const query = this.messages
+        .createQueryBuilder("m")
+        .innerJoin(
+          Conversation,
+          "c",
+          "c.id = m.conversationId AND c.userId = :userId AND c.deletedAt IS NULL",
+          { userId },
+        )
+        .select(["m.id", "m.sender", "m.createdAt", "m.conversationId"])
+        .addSelect("LEFT(m.content, 4000)", "m_content")
+        .addSelect(["c.title", "c.publicId"])
+        .where("m.userId = :userId", { userId })
+        .andWhere("m.alternativeToMessageId IS NULL")
+        .orderBy("m.id", "DESC")
+        .limit(400);
+      if (options.excludeConversationId)
+        query.andWhere("m.conversationId <> :exclude", {
+          exclude: options.excludeConversationId,
+        });
+      if (range.from)
+        query.andWhere("m.createdAt >= :from", { from: range.from });
+      if (range.to) query.andWhere("m.createdAt < :to", { to: range.to });
+      if (terms.length && indexed) {
+        const found = matchingMessages(
+          this.messages,
+          userId,
+          terms,
+          "any",
+        ).select("found.id");
+        query
+          .andWhere(
+            new Brackets((where) => {
+              where.where(`m.id IN (${found.getQuery()})`);
+              terms.forEach((term, index) =>
+                where.orWhere(`c.title LIKE :t${index}`, {
+                  [`t${index}`]: `%${term.replace(/[\\%_]/g, "\\$&")}%`,
+                }),
+              );
+            }),
+          )
+          .setParameters(found.getParameters());
+      } else if (terms.length)
+        query.andWhere(
+          new Brackets((where) =>
+            terms.forEach((term, index) =>
+              where.orWhere(
+                `(m.content LIKE :t${index} OR c.title LIKE :t${index})`,
+                {
+                  [`t${index}`]: `%${term.replace(/[\\%_]/g, "\\$&")}%`,
+                },
+              ),
             ),
           ),
-        ),
-      );
-    const rows = await query.getRawMany<{
-      m_id: number;
-      m_content: string;
-      m_sender: "user" | "bot";
-      m_createdAt: Date;
-      m_conversationId: number;
-      c_title: string;
-      c_publicId: string | null;
-    }>();
+        );
+      return query.getRawMany<{
+        m_id: number;
+        m_content: string;
+        m_sender: "user" | "bot";
+        m_createdAt: Date;
+        m_conversationId: number;
+        c_title: string;
+        c_publicId: string | null;
+      }>();
+    };
+    const indexed =
+      terms.length > 0 && terms.every((term) => searchWords(term) !== null);
+    let rows = indexed ? await read(true).catch(() => []) : [];
+    if (!rows.length) rows = await read(false);
     const now = Date.now();
     const ranked = rows
       .map((row) => ({

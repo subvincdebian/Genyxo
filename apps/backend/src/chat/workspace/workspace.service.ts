@@ -25,7 +25,7 @@ import { isIP } from "net";
 import { Brackets, In, IsNull, LessThan, Like, Repository } from "typeorm";
 import OpenAI from "openai";
 import { Conversation } from "../conversation.entity";
-import { ChatProject } from "../project.entity";
+import { ChatProject, projectFileList } from "../project.entity";
 import { artifactIdOf } from "../artifacts/artifact-kinds";
 import { ArtifactsService } from "../artifacts/artifacts.service";
 import { ChatLibraryItem } from "../library-item.entity";
@@ -39,6 +39,8 @@ import {
   MEDIA_URL_PREFIX,
 } from "../library-files";
 import { Message } from "../message.entity";
+import { matchingMessages, searchWords } from "../message-search";
+import { afterResponse } from "../../common/after-response";
 import { GeneratedMedia } from "../media/generated-media.entity";
 import { WorkspaceKind, WorkspaceRecord } from "./workspace-record.entity";
 import { OwnKeysService } from "../own-keys/own-keys.service";
@@ -196,6 +198,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (process.env.VERCEL) return;
     // Database queue survives client disconnects and restarts; expiring leases
     // and conditional updates prevent two instances from owning the same job.
     this.timer = setInterval(() => {
@@ -354,47 +357,62 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       typeof query.search === "string" ? query.search.trim().slice(0, 200) : "";
     // Everything but contextSummary: the list never needs it, and wide rows
     // make the ORDER BY below spill out of MySQL's sort buffer.
-    const qb = this.conversations
-      .createQueryBuilder("c")
-      .select(
-        [
-          "id",
-          "publicId",
-          "title",
-          "pinnedAt",
-          "archivedAt",
-          "lastActivityAt",
-          "titleSource",
-          "titleVersion",
-          "titleStatus",
-          "titleAttempts",
-          "titleLeaseUntil",
-          "presetId",
-          "summaryThroughMessageId",
-          "projectId",
-          "userId",
-          "createdAt",
-          "updatedAt",
-        ].map((column) => `c.${column}`),
-      )
-      .where("c.userId = :userId", { userId });
-    if (query.archived !== "all")
-      qb.andWhere(
-        query.archived === "true" || query.archived === true
-          ? "c.archivedAt IS NOT NULL"
-          : "c.archivedAt IS NULL",
-      );
-    if (search)
-      qb.andWhere(
-        "(c.title LIKE :search OR EXISTS (SELECT 1 FROM messages m WHERE m.conversationId = c.id AND m.userId = :userId AND m.content LIKE :search))",
-        { search: `%${search.replace(/[\\%_]/g, "\\$&")}%` },
-      );
-    const items = await qb
-      .orderBy("c.lastActivityAt", "DESC")
-      .addOrderBy("c.id", "DESC")
-      .skip(offset)
-      .take(limit + 1)
-      .getMany();
+    const page = async (words: string[] | null) => {
+      const qb = this.conversations
+        .createQueryBuilder("c")
+        .select(
+          [
+            "id",
+            "publicId",
+            "title",
+            "pinnedAt",
+            "archivedAt",
+            "lastActivityAt",
+            "titleSource",
+            "titleVersion",
+            "titleStatus",
+            "titleAttempts",
+            "titleLeaseUntil",
+            "presetId",
+            "summaryThroughMessageId",
+            "projectId",
+            "userId",
+            "createdAt",
+            "updatedAt",
+          ].map((column) => `c.${column}`),
+        )
+        .where("c.userId = :userId", { userId });
+      if (query.archived !== "all")
+        qb.andWhere(
+          query.archived === "true" || query.archived === true
+            ? "c.archivedAt IS NOT NULL"
+            : "c.archivedAt IS NULL",
+        );
+      if (search) {
+        const like = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+        const found = (
+          words
+            ? matchingMessages(this.messages, userId, words, "all")
+            : this.messages
+                .createQueryBuilder("found")
+                .where("found.userId = :userId", { userId })
+        )
+          .select("found.conversationId")
+          .andWhere("found.content LIKE :search", { search: like });
+        qb.andWhere(
+          `(c.title LIKE :search OR c.id IN (${found.getQuery()}))`,
+        ).setParameters(found.getParameters());
+      }
+      return qb
+        .orderBy("c.lastActivityAt", "DESC")
+        .addOrderBy("c.id", "DESC")
+        .skip(offset)
+        .take(limit + 1)
+        .getMany();
+    };
+    const words = search ? searchWords(search) : null;
+    let items = words ? await page(words).catch(() => []) : [];
+    if (!items.length) items = await page(null);
     const hasMore = items.length > limit;
     items.splice(limit);
     await this.ensurePublicIds(items);
@@ -515,26 +533,25 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     return { ...row, ...patch };
   }
   async deleteConversation(userId: number, id: number) {
-    await this.conversation(userId, id);
+    const chat = await this.conversation(userId, id);
+    const deletedAt = new Date();
     await this.conversations.manager.transaction(async (manager) => {
       await manager
         .getRepository(GeneratedMedia)
-        .delete({ userId, conversationId: id });
+        .update({ userId, conversationId: id }, { deletedAt });
+      const records = manager.getRepository(WorkspaceRecord);
+      const linked = (
+        await records.find({
+          where: { userId, kind: In(["task", "share"]) },
+        })
+      ).filter((row) => row.data.conversationId === id);
+      for (const row of linked)
+        if (row.kind === "share") await records.delete({ id: row.id, userId });
+        else
+          await records.update({ id: row.id, userId }, { kind: "task-trash" });
       await manager
-        .getRepository(WorkspaceRecord)
-        .createQueryBuilder()
-        .delete()
-        .where(
-          "userId = :userId AND ((kind = 'preset-selection' AND recordKey = :presetKey) OR (kind = 'chat-state' AND recordKey = :stateKey) OR (kind IN ('task', 'share') AND JSON_EXTRACT(data, '$.conversationId') = :id))",
-          {
-            userId,
-            presetKey: `conversation-${id}`,
-            stateKey: String(id),
-            id,
-          },
-        )
-        .execute();
-      await manager.getRepository(Conversation).delete({ id, userId });
+        .getRepository(Conversation)
+        .update({ id, userId }, { deletedAt, updatedAt: chat.updatedAt });
     });
     return { success: true };
   }
@@ -548,7 +565,15 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         await this.records.find({ where: { userId, kind: "project-state" } })
       ).map((row) => [row.recordKey, row.data]),
     );
-    return (await this.projects.find({ where: { userId } }))
+    const columns = this.projects.metadata.columns
+      .map((column) => column.propertyName as keyof ChatProject)
+      .filter((name) => name !== "files");
+    const rows = await this.projects.find({
+      where: { userId },
+      select: columns,
+    });
+    await this.describeProjectFiles(rows);
+    return rows
       .sort(
         (a, b) =>
           time(b.pinnedAt) - time(a.pinnedAt) ||
@@ -556,6 +581,20 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
           b.id - a.id,
       )
       .map((row) => this.serializeProject(row, states.get(String(row.id))));
+  }
+  private async describeProjectFiles(rows: ChatProject[]) {
+    for (const row of rows) {
+      if (row.fileList) continue;
+      const stored = await this.projects.findOne({
+        where: { id: row.id, userId: row.userId },
+        select: ["id", "files"],
+      });
+      row.fileList = projectFileList(stored?.files ?? null);
+      await this.projects.update(
+        { id: row.id, userId: row.userId },
+        { fileList: row.fileList, updatedAt: row.updatedAt },
+      );
+    }
   }
   private stateRow(userId: number, id: number) {
     return this.records.findOne({
@@ -648,16 +687,12 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     }
     return this.listPins(userId);
   }
-  serializeProject(row: ChatProject, state?: Input) {
+  serializeProject(row: Omit<ChatProject, "describeFiles">, state?: Input) {
+    const { fileList, deletedAt: _deletedAt, ...project } = row;
     return {
-      ...row,
+      ...project,
       ...projectState(state),
-      files: (row.files || []).map(({ id, name, mime_type, size }) => ({
-        id,
-        name,
-        mime_type,
-        size,
-      })),
+      files: row.files ? projectFileList(row.files) : (fileList ?? []),
     };
   }
   async getProjectFile(userId: number, projectId: number, fileId: string) {
@@ -751,30 +786,40 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     return this.serializeProject({ ...row, ...patch });
   }
   async deleteProject(userId: number, id: number) {
-    await this.requireProject(userId, id);
+    const project = await this.requireProject(userId, id);
     await this.projects.manager.transaction(async (manager) => {
-      await manager
-        .getRepository(Conversation)
+      const conversations = manager.getRepository(Conversation);
+      const chats = await conversations.find({
+        where: { userId, projectId: id },
+        select: ["id"],
+        withDeleted: true,
+      });
+      await conversations
         .createQueryBuilder()
         .update()
         .set({ projectId: null, updatedAt: () => "updatedAt" })
         .where("userId = :userId AND projectId = :id", { userId, id })
         .execute();
+      const records = manager.getRepository(WorkspaceRecord);
+      const memories = (
+        await records.find({ where: { userId, kind: "memory" } })
+      ).filter((row) => row.data.projectId === id);
+      if (memories.length)
+        await records.update(
+          { userId, id: In(memories.map((row) => row.id)) },
+          { kind: "memory-trash" },
+        );
+      const data: Input = { conversationIds: chats.map((chat) => chat.id) };
+      await records.upsert(
+        { userId, kind: "project-trash", recordKey: String(id), data },
+        ["userId", "kind", "recordKey"],
+      );
       await manager
-        .getRepository(WorkspaceRecord)
-        .createQueryBuilder()
-        .delete()
-        .where(
-          "userId = :userId AND kind = :kind AND JSON_EXTRACT(data, '$.projectId') = :id",
-          { userId, kind: "memory", id },
-        )
-        .execute();
-      await manager.getRepository(WorkspaceRecord).delete({
-        userId,
-        kind: "project-state",
-        recordKey: String(id),
-      });
-      await manager.getRepository(ChatProject).delete({ id, userId });
+        .getRepository(ChatProject)
+        .update(
+          { id, userId },
+          { deletedAt: new Date(), updatedAt: project.updatedAt },
+        );
     });
     return { success: true };
   }
@@ -1195,7 +1240,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     if (!row) throw new NotFoundException("Library item not found");
     return this.serializeLibrary(row);
   }
-  private hiddenFileKey(conversationId: number, name: string) {
+  hiddenFileKey(conversationId: number, name: string) {
     const digest = createHash("sha256").update(name).digest("hex").slice(0, 32);
     return `file-${conversationId}-${digest}`;
   }
@@ -1270,7 +1315,13 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     await this.dropDesktopFile(userId, previous);
     return this.serializeLibrary(saved);
   }
-  private async dropDesktopFile(userId: number, url: string | null) {
+  async keepDesktopFile(userId: number, id: string) {
+    await this.media?.update(
+      { id, userId, provider: DESKTOP_FILE },
+      { deletedAt: null },
+    );
+  }
+  async dropDesktopFile(userId: number, url: string | null) {
     if (url?.startsWith(MEDIA_URL))
       await this.media?.delete({
         id: url.slice(MEDIA_URL.length),
@@ -1348,7 +1399,12 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     }
     if (input.sourceMessageId !== undefined && input.sourceMessageId !== null) {
       const source = await this.messages.findOne({
-        where: { userId, id: this.id(input.sourceMessageId), sender: "bot" },
+        where: {
+          userId,
+          id: this.id(input.sourceMessageId),
+          sender: "bot",
+          conversation: { userId },
+        },
       });
       if (!source) throw new NotFoundException("Source message not found");
       patch.sourceMessageId = source.id;
@@ -1427,8 +1483,13 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         },
         ["userId", "kind", "recordKey"],
       );
-    await this.library.delete({ userId, id });
-    await this.dropDesktopFile(userId, item.url ?? null);
+    const deletedAt = new Date();
+    await this.library.update({ userId, id }, { deletedAt });
+    if (mediaId)
+      await this.media?.update(
+        { id: mediaId, userId, provider: DESKTOP_FILE },
+        { deletedAt },
+      );
     return { success: true };
   }
   async hiddenLibrarySources(userId: number): Promise<number[]> {
@@ -1458,7 +1519,8 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
     if (!ready.length) return;
     const items = await this.library.find({
       where: { userId },
-      select: ["id", "url", "name", "type", "conversationId"],
+      select: ["id", "url", "name", "type", "conversationId", "deletedAt"],
+      withDeleted: true,
     });
     const known = new Set(
       items
@@ -1494,6 +1556,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         media.kind === "file" && media.conversationId
           ? items.find(
               (row) =>
+                !row.deletedAt &&
                 row.type === "document" &&
                 row.conversationId === media.conversationId &&
                 row.name === prompt.slice(0, 120),
@@ -1821,6 +1884,11 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       },
       { titleStatus: "queued", updatedAt: row.updatedAt },
     );
+    if (process.env.VERCEL)
+      afterResponse(
+        this.drainTitleQueue().then(() => this.drainTitleQueue()),
+        () => this.logger.warn("Title queue retry deferred"),
+      );
     return { id, titleStatus: "queued" };
   }
   private async ownTitleText(
@@ -1976,7 +2044,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
         });
         const work = this.writeTitle(job, history);
         if (isOwnModel(history[1]?.model))
-          void work.catch(() =>
+          afterResponse(work, () =>
             this.logger.warn("A title from an own model was not saved"),
           );
         else await work;

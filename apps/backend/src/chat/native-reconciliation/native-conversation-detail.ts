@@ -34,7 +34,7 @@ const query = `
     FROM conversation AS c
     LEFT JOIN messages AS m ON m.conversationId = c.id AND m.userId = c.userId
       AND m.type = 'text' AND m.sender IN ('user', 'bot') AND m.alternativeToMessageId IS NULL
-   WHERE c.userId = ? AND c.publicId = ? AND c.projectId IS NULL AND c.archivedAt IS NULL
+   WHERE c.userId = ? AND c.publicId = ? AND c.projectId IS NULL AND c.archivedAt IS NULL AND c.deletedAt IS NULL
    ORDER BY m.id DESC LIMIT ?`;
 
 // PostgreSQL folds unquoted camelCase names and uses numbered bind slots.
@@ -45,7 +45,7 @@ const postgresQuery = `
     FROM conversation AS c
     LEFT JOIN messages AS m ON m."conversationId" = c.id AND m."userId" = c."userId"
       AND m.type = 'text' AND m.sender IN ('user', 'bot') AND m."alternativeToMessageId" IS NULL
-   WHERE c."userId" = $2 AND c."publicId" = $3 AND c."projectId" IS NULL AND c."archivedAt" IS NULL
+   WHERE c."userId" = $2 AND c."publicId" = $3 AND c."projectId" IS NULL AND c."archivedAt" IS NULL AND c."deletedAt" IS NULL
    ORDER BY m.id DESC LIMIT $4`;
 
 export class PrimaryPersonalConversationDetail {

@@ -52,6 +52,9 @@ export class SupportTicket {
   })
   priority!: TicketPriority;
 
+  @Column({ type: "int", nullable: true })
+  assigneeId!: number | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

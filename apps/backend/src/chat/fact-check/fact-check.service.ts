@@ -303,7 +303,7 @@ export class FactCheckService {
     requestedScope?: CheckScope,
   ) {
     const message = await this.messages.findOne({
-      where: { id: messageId, userId },
+      where: { id: messageId, userId, conversation: { userId } },
     });
     if (!message) throw new NotFoundException("Message not found");
     if (message.sender !== "bot" || message.type !== "text")
@@ -661,9 +661,18 @@ export class FactCheckService {
         score,
         summary: summarize(counts, ordered.length),
       };
+      const current = await this.messages.findOne({
+        where: { id: message.id, userId },
+        select: ["id", "meta"],
+      });
       await this.messages.update(
         { id: message.id, userId },
-        { meta: { ...(message.meta || {}), factCheck: result } },
+        {
+          meta: {
+            ...(current?.meta || message.meta || {}),
+            factCheck: result,
+          },
+        },
       );
       settled = true;
       // A fallback to a cheaper model is charged at the cheaper price.
@@ -683,10 +692,7 @@ export class FactCheckService {
       });
     } catch (error) {
       this.logger.error(`Fact-check failed: ${(error as Error).message}`);
-      if (!settled && cost > 0) {
-        settled = true;
-        await this.users.addCredits(userId, cost);
-      }
+      if (!settled && cost > 0) await this.users.addCredits(userId, cost);
       send({
         status: "error",
         error: controller.signal.aborted

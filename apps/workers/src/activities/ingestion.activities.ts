@@ -1,17 +1,8 @@
-import { ApplicationFailure, Context } from "@temporalio/activity";
+import { ApplicationFailure, Context, log, sleep } from "@temporalio/activity";
 import pdfParse from "pdf-parse";
+import type { IngestedDocument } from "../shared/types";
 import { docxText, htmlText } from "./document-text";
-
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3000";
-const INTERNAL_TOKEN = process.env.INTERNAL_WORKER_TOKEN || "";
-
-function internalHeaders(idempotencyKey?: string): Record<string, string> {
-  return {
-    "Content-Type": "application/json",
-    ...(INTERNAL_TOKEN ? { "x-worker-token": INTERNAL_TOKEN } : {}),
-    ...(idempotencyKey ? { "x-idempotency-key": idempotencyKey } : {}),
-  };
-}
+import { BACKEND_URL, internalHeaders, report } from "./report";
 
 function assertMemoryLimit(maxMemoryMb: number) {
   const rssMb = process.memoryUsage().rss / (1024 * 1024);
@@ -78,9 +69,6 @@ export async function extractDocumentPages(input: {
   size: number;
   characters: number;
 }> {
-  Context.current().heartbeat({ sourceId: input.sourceId, stage: "extract" });
-  assertMemoryLimit(input.maxMemoryMb);
-
   if (input.kind !== "file" || !input.fileBase64) {
     throw ApplicationFailure.nonRetryable(
       "Unsupported ingestion payload: missing fileBase64",
@@ -88,7 +76,21 @@ export async function extractDocumentPages(input: {
     );
   }
 
-  const buffer = Buffer.from(input.fileBase64, "base64");
+  return readDocument(Buffer.from(input.fileBase64, "base64"), input);
+}
+
+async function readDocument(
+  buffer: Buffer,
+  input: {
+    sourceId: number;
+    title: string;
+    mimeType: string | null;
+    maxCharacters: number;
+    maxMemoryMb: number;
+  },
+) {
+  Context.current().heartbeat({ sourceId: input.sourceId, stage: "extract" });
+  assertMemoryLimit(input.maxMemoryMb);
   const lower = input.title.toLowerCase();
   const mime = input.mimeType || "";
 
@@ -145,13 +147,19 @@ export async function chunkAndEmbedDocument(input: {
 }): Promise<{ chunks: DocumentChunkPayload[]; embeddingsGenerated: number }> {
   Context.current().heartbeat({ sourceId: input.sourceId, stage: "chunk" });
 
+  const chunks = splitPages(input.pages, input.paged);
+  const embeddingsGenerated = await embedChunks(input.sourceId, chunks);
+  return { chunks, embeddingsGenerated };
+}
+
+function splitPages(pages: string[], paged: boolean): DocumentChunkPayload[] {
   const chunks: DocumentChunkPayload[] = [];
   const CHUNK_SIZE = 1200;
   const OVERLAP = 150;
   let ordinal = 0;
 
-  for (let i = 0; i < input.pages.length; i++) {
-    const pageText = input.pages[i].trim();
+  for (let i = 0; i < pages.length; i++) {
+    const pageText = pages[i].trim();
     if (!pageText) continue;
     let offset = 0;
     while (offset < pageText.length) {
@@ -159,7 +167,7 @@ export async function chunkAndEmbedDocument(input: {
       if (slice) {
         chunks.push({
           ordinal: ordinal++,
-          page: input.paged ? i + 1 : null,
+          page: paged ? i + 1 : null,
           heading: null,
           text: slice,
         });
@@ -169,6 +177,13 @@ export async function chunkAndEmbedDocument(input: {
     }
   }
 
+  return chunks;
+}
+
+async function embedChunks(
+  sourceId: number,
+  chunks: DocumentChunkPayload[],
+): Promise<number> {
   let embeddingsGenerated = 0;
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   const embeddingModel =
@@ -178,7 +193,7 @@ export async function chunkAndEmbedDocument(input: {
     const BATCH_SIZE = 32;
     for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
       Context.current().heartbeat({
-        sourceId: input.sourceId,
+        sourceId,
         stage: "embed",
         batch: i / BATCH_SIZE + 1,
       });
@@ -195,21 +210,115 @@ export async function chunkAndEmbedDocument(input: {
         }),
         signal: AbortSignal.timeout(30_000),
       });
-      if (response.ok) {
-        const json = (await response.json()) as {
-          data?: Array<{ index: number; embedding: number[] }>;
-        };
-        for (const item of json.data || []) {
-          if (batch[item.index] && Array.isArray(item.embedding)) {
-            batch[item.index].embedding = item.embedding;
-            embeddingsGenerated++;
-          }
+      if (!response.ok) throw new EmbeddingError(response.status);
+      const json = (await response.json()) as {
+        data?: Array<{ index: number; embedding: number[] }>;
+      };
+      for (const item of json.data || []) {
+        if (batch[item.index] && Array.isArray(item.embedding)) {
+          batch[item.index].embedding = item.embedding;
+          embeddingsGenerated++;
         }
       }
     }
   }
 
-  return { chunks, embeddingsGenerated };
+  return embeddingsGenerated;
+}
+
+class EmbeddingError extends Error {
+  constructor(readonly status: number) {
+    super(`Embeddings failed (${status})`);
+  }
+}
+
+const EMBEDDING_ATTEMPTS = 3;
+
+async function embedOrMark(
+  sourceId: number,
+  chunks: DocumentChunkPayload[],
+): Promise<{ generated: number; failed: boolean }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return { generated: await embedChunks(sourceId, chunks), failed: false };
+    } catch (error) {
+      const refused =
+        error instanceof EmbeddingError &&
+        error.status < 500 &&
+        error.status !== 429;
+      if (refused || attempt === EMBEDDING_ATTEMPTS) {
+        log.warn("Embeddings are missing for a document", {
+          sourceId,
+          reason: error instanceof Error ? error.message : "unknown",
+        });
+        return { generated: 0, failed: true };
+      }
+      await sleep(1_000 * 2 ** attempt);
+    }
+  }
+}
+
+async function downloadDocument(sourceId: number): Promise<Buffer> {
+  const response = await fetch(
+    `${BACKEND_URL}/internal/workers/knowledge/${sourceId}/file`,
+    { headers: internalHeaders(), signal: AbortSignal.timeout(60_000) },
+  );
+  if (response.status === 404)
+    throw ApplicationFailure.nonRetryable(
+      "The uploaded file is no longer stored",
+      "DocumentValidationError",
+    );
+  if (!response.ok)
+    throw new Error(`Reading the uploaded file failed (${response.status})`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+const PERSIST_BATCH = 200;
+
+export async function ingestDocument(input: {
+  sourceId: number;
+  userId: number;
+  projectId: number;
+  title: string;
+  mimeType: string | null;
+  fileBase64?: string;
+  maxCharacters: number;
+  maxMemoryMb: number;
+}): Promise<IngestedDocument> {
+  const buffer = input.fileBase64
+    ? Buffer.from(input.fileBase64, "base64")
+    : await downloadDocument(input.sourceId);
+  const document = await readDocument(buffer, input);
+  const chunks = splitPages(document.pages, document.paged);
+  const embeddings = await embedOrMark(input.sourceId, chunks);
+  const pages = document.paged ? document.pages.length : 0;
+
+  for (let from = 0; from < chunks.length; from += PERSIST_BATCH) {
+    await persistDocumentChunks({
+      sourceId: input.sourceId,
+      userId: input.userId,
+      projectId: input.projectId,
+      title: document.title,
+      mimeType: document.mimeType,
+      size: document.size,
+      pages,
+      characters: document.characters,
+      chunks: chunks
+        .slice(from, from + PERSIST_BATCH)
+        .map(({ embedding: _embedding, ...chunk }) => chunk),
+      from,
+      total: chunks.length,
+      embeddingsFailed: embeddings.failed,
+    });
+  }
+
+  return {
+    pages,
+    chunks: chunks.length,
+    characters: document.characters,
+    embeddingsGenerated: embeddings.generated,
+    ...(embeddings.failed ? { embeddingsFailed: true } : {}),
+  };
 }
 
 export async function persistDocumentChunks(input: {
@@ -222,6 +331,9 @@ export async function persistDocumentChunks(input: {
   pages: number;
   characters: number;
   chunks: DocumentChunkPayload[];
+  from?: number;
+  total?: number;
+  embeddingsFailed?: boolean;
 }): Promise<void> {
   Context.current().heartbeat({ sourceId: input.sourceId, stage: "persist" });
 
@@ -229,7 +341,9 @@ export async function persistDocumentChunks(input: {
     `${BACKEND_URL}/internal/workers/knowledge/persist`,
     {
       method: "POST",
-      headers: internalHeaders(`knowledge:persist:${input.sourceId}`),
+      headers: internalHeaders(
+        `knowledge:persist:${input.sourceId}:${input.from ?? 0}`,
+      ),
       body: JSON.stringify(input),
       signal: AbortSignal.timeout(60_000),
     },
@@ -247,10 +361,5 @@ export async function markDocumentFailed(input: {
   sourceId: number;
   error: string;
 }): Promise<void> {
-  await fetch(`${BACKEND_URL}/internal/workers/knowledge/fail`, {
-    method: "POST",
-    headers: internalHeaders(`knowledge:fail:${input.sourceId}`),
-    body: JSON.stringify(input),
-    signal: AbortSignal.timeout(15_000),
-  }).catch(() => undefined);
+  await report("knowledge/fail", `knowledge:fail:${input.sourceId}`, input);
 }

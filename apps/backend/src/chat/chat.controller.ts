@@ -12,7 +12,7 @@ import {
   Delete,
   NotFoundException,
   InternalServerErrorException,
-  Headers,
+  HttpCode,
   Query,
   ParseIntPipe,
   Res,
@@ -30,6 +30,7 @@ import {
   OPEN_ANSWER_SECONDS,
 } from "./ai-limits";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
+import { AiUsageService } from "../metrics/ai-usage.service";
 import { UsersService } from "../users/users.service";
 import { ChatService } from "./chat.service";
 import { isOwnModel } from "./own-keys/own-models";
@@ -39,6 +40,7 @@ import { FalAnswerDto, videoAddress } from "./dto/fal-answer.dto";
 import { PricingService } from "./pricing.service";
 import { SendMessageDto } from "./dto/send-message.dto";
 import {
+  RateAnswerDto,
   RecallDto,
   FactCheckDto,
   RunSnippetDto,
@@ -76,7 +78,14 @@ export class ChatController {
     @Optional() private recallService?: RecallService,
     @Optional() private ownKeys?: OwnKeysService,
     @Optional() private limits?: UserLimits,
+    @Optional() private aiUsage?: AiUsageService,
   ) {}
+
+  private get workspace(): WorkspaceService {
+    if (!this.workspaceService)
+      throw new BadRequestException("The workspace is not available");
+    return this.workspaceService;
+  }
 
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Answer a question from the user's earlier chats" })
@@ -160,6 +169,18 @@ export class ChatController {
   }
 
   @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Rate an answer or clear its rating" })
+  @HttpCode(200)
+  @Post("messages/:id/rating")
+  rate(
+    @Param("id", ParseIntPipe) id: number,
+    @Body() dto: RateAnswerDto,
+    @Request() req,
+  ) {
+    return this.chatService.rateMessage(req.user.id, id, dto.rating);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Undo the last in-place rewrite of an answer" })
   @Post("messages/:id/revise/undo")
   undoRevision(@Param("id") id: number, @Request() req) {
@@ -226,7 +247,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @Get("projects")
   listProjects(@Request() req) {
-    return this.chatService.listProjects(req.user.id);
+    return this.workspace.listProjects(req.user.id);
   }
 
   @UseGuards(AuthGuard("jwt"))
@@ -248,7 +269,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @Delete("projects/:id")
   deleteProject(@Param("id") id: number, @Request() req) {
-    return this.chatService.deleteProject(req.user.id, Number(id));
+    return this.workspace.deleteProject(req.user.id, Number(id));
   }
 
   @UseGuards(AuthGuard("jwt"))
@@ -278,26 +299,31 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @Get("library")
-  listLibrary(@Request() req) {
-    return this.chatService.listLibrary(req.user.id);
+  async listLibrary(@Request() req) {
+    await this.chatService.indexLegacyMedia(req.user.id);
+    return (await this.workspace.listLibrary(req.user.id, { limit: 100 }))
+      .items;
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Get("library/document/:id")
-  getLibraryDocument(@Param("id") id: number, @Request() req) {
-    return this.chatService.getLibraryDocument(req.user.id, Number(id));
+  async getLibraryDocument(@Param("id") id: number, @Request() req) {
+    const item = await this.workspace.getLibraryItem(req.user.id, Number(id));
+    if (item.type !== "document")
+      throw new NotFoundException("Document not found");
+    return item;
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Post("library")
   saveLibraryItem(@Body() dto: SaveLibraryItemDto, @Request() req) {
-    return this.chatService.saveDocumentToLibrary(req.user.id, dto);
+    return this.workspace.saveLibrary(req.user.id, { ...dto });
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Delete("library/:id")
   deleteLibraryItem(@Param("id") id: number, @Request() req) {
-    return this.chatService.deleteLibraryItem(req.user.id, Number(id));
+    return this.workspace.deleteLibrary(req.user.id, Number(id));
   }
 
   @LimitPerUser(AI_LIMIT)
@@ -457,6 +483,7 @@ export class ChatController {
       : null;
     if (claimed?.replay) return claimed.replay;
 
+    await this.aiUsage?.assertOpen(userId, cost);
     const isDeducted =
       cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
     if (!isDeducted) {

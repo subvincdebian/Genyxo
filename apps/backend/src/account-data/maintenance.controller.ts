@@ -1,9 +1,13 @@
-import { Controller, Get, Headers, Logger } from "@nestjs/common";
+import { Controller, Get, Headers, Logger, Optional } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { assertCron } from "../common/cron-secret";
 import { InvoicesService } from "../invoices/invoices.service";
 import { AuditService } from "../audit/audit.service";
+import { TrashService } from "../chat/workspace/trash.service";
+import { WorkspaceService } from "../chat/workspace/workspace.service";
+import { NotificationsService } from "../notifications/notifications.service";
+import { MaintenanceLog } from "../metrics/maintenance-log.service";
 import { AccountDeletionService } from "./account-deletion.service";
 
 @ApiExcludeController()
@@ -16,6 +20,10 @@ export class MaintenanceController {
     private readonly deletion: AccountDeletionService,
     private readonly invoices: InvoicesService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
+    private readonly trash: TrashService,
+    private readonly workspace: WorkspaceService,
+    @Optional() private readonly log?: MaintenanceLog,
   ) {}
 
   @Get("run")
@@ -25,6 +33,10 @@ export class MaintenanceController {
       accounts: () => this.deletion.runDue(),
       invoices: () => this.invoices.eraseExpired(),
       audit: () => this.audit.forgetOld(),
+      notifications: () => this.notifications.forgetOld(),
+      trash: () => this.trash.purgeExpired(),
+      titles: () => this.workspace.drainTitleQueue(),
+      ...this.log?.steps(),
     };
     const report: Record<string, unknown> = {};
     for (const [name, step] of Object.entries(work))
@@ -35,6 +47,7 @@ export class MaintenanceController {
         return "failed";
       });
     this.logger.log(`Maintenance finished: ${JSON.stringify(report)}`);
+    await this.log?.save(report);
     return report;
   }
 }

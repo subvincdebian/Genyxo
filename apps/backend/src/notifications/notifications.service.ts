@@ -1,10 +1,15 @@
-import { Injectable, Optional } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
+import { afterResponse } from "../common/after-response";
 import { UnreadCountService } from "./unread-count.service";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { LessThan, Repository } from "typeorm";
 import { Notification, NotificationType } from "./notification.entity";
 import { NotificationsGateway } from "./notifications.gateway";
-import { RedisCacheService } from "../common/redis-cache.service";
 import { EmailService } from "../email/email.service";
 import {
   mergeNotificationPreferences,
@@ -26,13 +31,26 @@ export type NotifyInput = {
   preview?: string;
 };
 
+export type NotificationsPage = {
+  before?: number;
+  limit?: number;
+  category?: string;
+  unread?: boolean;
+};
+
+const KEEP_DAYS = 180;
+
+const siteLink = (link: string | undefined) =>
+  link && /^\/(?!\/)/.test(link) && link.length <= 512 ? link : null;
+
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectRepository(Notification)
     private repo: Repository<Notification>,
     private readonly gateway: NotificationsGateway,
-    private readonly redisCache: RedisCacheService,
     private readonly unread: UnreadCountService,
     @Optional() private readonly email?: EmailService,
   ) {}
@@ -82,14 +100,17 @@ export class NotificationsService {
         [userId],
       );
       if (user[0]?.email)
-        void this.email.sendNotificationEmail({
-          email: user[0].email,
-          name: user[0].name,
-          title: input.title,
-          message: input.message,
-          link: input.link,
-          action: input.action,
-        });
+        afterResponse(
+          this.email.sendNotificationEmail({
+            email: user[0].email,
+            name: user[0].name,
+            title: input.title,
+            message: input.message,
+            link: input.link,
+            action: input.action,
+          }),
+          () => this.logger.warn("A notification email was not sent"),
+        );
     }
     return saved;
   }
@@ -106,20 +127,17 @@ export class NotificationsService {
       preview?: string;
     } = {},
   ) {
-    const notification = this.repo.create({ userId, title, message, type });
-    const cacheKey = `unread_count:${userId}`;
-    const [saved, cached] = await Promise.all([
-      this.repo.save(notification),
-      this.redisCache.get<number>(cacheKey),
-    ]);
-
-    let newCount: number;
-    if (cached !== null && typeof cached === "number") {
-      newCount = cached + 1;
-      await this.redisCache.set(cacheKey, newCount, 60);
-    } else {
-      newCount = await this.getUnreadCount(userId);
-    }
+    const saved = await this.repo.save(
+      this.repo.create({
+        userId,
+        title,
+        message,
+        type,
+        link: siteLink(delivery.link),
+        category: delivery.category ?? null,
+      }),
+    );
+    const newCount = await this.getUnreadCount(userId);
 
     this.gateway.sendNotificationToUser(userId, {
       id: saved.id,
@@ -135,12 +153,26 @@ export class NotificationsService {
     return saved;
   }
 
-  async getUserNotifications(userId: number) {
+  async getUserNotifications(userId: number, page: NotificationsPage = {}) {
     return this.repo.find({
-      where: { userId },
-      select: ["id", "title", "message", "type", "isRead", "createdAt"],
-      order: { createdAt: "DESC" },
-      take: 50,
+      where: {
+        userId,
+        ...(page.before ? { id: LessThan(page.before) } : {}),
+        ...(page.category ? { category: page.category } : {}),
+        ...(page.unread ? { isRead: false } : {}),
+      },
+      select: [
+        "id",
+        "title",
+        "message",
+        "type",
+        "link",
+        "category",
+        "isRead",
+        "createdAt",
+      ],
+      order: { id: "DESC" },
+      take: page.limit ?? 50,
     });
   }
 
@@ -153,19 +185,34 @@ export class NotificationsService {
       { id, userId, isRead: false },
       { isRead: true },
     );
-    const cacheKey = `unread_count:${userId}`;
-    if ((result.affected ?? 0) > 0) {
-      const cached = await this.redisCache.get<number>(cacheKey);
-      if (cached !== null && typeof cached === "number") {
-        await this.redisCache.set(cacheKey, Math.max(0, cached - 1), 60);
-      } else {
-        await this.redisCache.del(cacheKey);
-      }
-    }
+    if (result.affected) await this.tellUnread(userId);
   }
 
   async markAllAsRead(userId: number) {
     await this.repo.update({ userId, isRead: false }, { isRead: true });
-    await this.redisCache.set(`unread_count:${userId}`, 0, 60);
+    await this.tellUnread(userId);
+  }
+
+  async remove(id: number, userId: number) {
+    const result = await this.repo.delete({ id, userId });
+    if (!result.affected) throw new NotFoundException("Notification not found");
+    await this.tellUnread(userId);
+  }
+
+  async removeAll(userId: number) {
+    const result = await this.repo.delete({ userId });
+    await this.tellUnread(userId);
+    return result.affected ?? 0;
+  }
+
+  async forgetOld(now = new Date()) {
+    const result = await this.repo.delete({
+      createdAt: LessThan(new Date(now.getTime() - KEEP_DAYS * 86_400_000)),
+    });
+    return result.affected ?? 0;
+  }
+
+  private async tellUnread(userId: number) {
+    this.gateway.sendUnreadCount(userId, await this.getUnreadCount(userId));
   }
 }

@@ -14,6 +14,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import {
   And,
   In,
+  IsNull,
   LessThan,
   LessThanOrEqual,
   MoreThan,
@@ -47,6 +48,7 @@ import {
   selectProjectFileContext,
 } from "./workspace/project-fragments";
 import { TransactionType } from "../transactions/transaction.entity";
+import { AiUsageService } from "../metrics/ai-usage.service";
 import { UsersService } from "../users/users.service";
 import { PricingService, ModelType } from "./pricing.service";
 import { FalService } from "./fal.service";
@@ -483,6 +485,7 @@ export class ChatService {
     @Optional() private conversationStates?: ConversationStateService,
     @Optional() private artifacts?: ArtifactsService,
     @Optional() private ownKeys?: OwnKeysService,
+    @Optional() private aiUsage?: AiUsageService,
   ) {
     this.integrationTools?.registerBuiltin(
       "genyxo",
@@ -1288,29 +1291,6 @@ export class ChatService {
     return project;
   }
 
-  async listProjects(userId: number) {
-    // Sorted in memory: project rows carry their files' extracted text, too
-    // wide for MySQL's sort buffer.
-    const projects = (await this.projectRepository!.find({ where: { userId } }))
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-      )
-      .slice(0, 50);
-    return projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      instructions: project.instructions,
-      files: (project.files || []).map((file) => ({
-        name: file.name,
-        mime_type: file.mime_type,
-        size: file.size,
-      })),
-      createdAt: project.createdAt,
-      updatedAt: project.updatedAt,
-    }));
-  }
-
   async saveProject(
     userId: number,
     input: {
@@ -1414,17 +1394,6 @@ export class ChatService {
     return this.projectRepository!.save(project);
   }
 
-  async deleteProject(userId: number, id: number) {
-    await this.requireProject(userId, id);
-    await this.conversationRepository.update(
-      { userId, projectId: id },
-      { projectId: null },
-    );
-    await this.projectRepository!.delete({ id, userId });
-    this.conversationMetaCache.clear();
-    return { success: true };
-  }
-
   async setConversationProject(
     userId: number,
     conversationId: number,
@@ -1432,7 +1401,7 @@ export class ChatService {
   ) {
     if (projectId) await this.requireProject(userId, projectId);
     const result = await this.conversationRepository.update(
-      { id: conversationId, userId },
+      { id: conversationId, userId, deletedAt: IsNull() },
       { projectId: projectId || null },
     );
     if (!result.affected) throw new NotFoundException("Chat not found");
@@ -1440,12 +1409,13 @@ export class ChatService {
     return { projectId: projectId || null };
   }
 
-  async listLibrary(userId: number) {
+  async indexLegacyMedia(userId: number) {
     const mediaMessages = await this.messageRepository.find({
       where: {
         userId,
         sender: "bot",
         model: In(["openai/dall-e-3", "kling-video"]),
+        conversation: { userId },
       },
       select: ["id", "content", "model"],
       order: { id: "DESC" },
@@ -1454,6 +1424,7 @@ export class ChatService {
     const existingMedia = await this.libraryRepository!.find({
       where: { userId, type: In(["image", "video"]) },
       select: ["sourceMessageId"],
+      withDeleted: true,
     });
     const indexed = new Set([
       ...existingMedia.map((item) => item.sourceMessageId),
@@ -1479,49 +1450,6 @@ export class ChatService {
       );
       indexed.add(message.id);
     }
-    return this.libraryRepository!.find({
-      where: { userId },
-      select: ["id", "name", "type", "url", "sourceMessageId", "createdAt"],
-      order: { createdAt: "DESC" },
-      take: 100,
-    });
-  }
-
-  async saveDocumentToLibrary(
-    userId: number,
-    input: { name: string; content: string; sourceMessageId?: number },
-  ) {
-    if (!input.name?.trim() || !input.content?.trim())
-      throw new BadRequestException("A name and content are required");
-    if (input.sourceMessageId) {
-      const source = await this.messageRepository.findOne({
-        where: { id: input.sourceMessageId, userId, sender: "bot" },
-      });
-      if (!source) throw new NotFoundException("Source message not found");
-    }
-    return this.libraryRepository!.save(
-      this.libraryRepository!.create({
-        userId,
-        name: input.name.trim(),
-        type: "document",
-        content: input.content,
-        sourceMessageId: input.sourceMessageId || null,
-      }),
-    );
-  }
-
-  async getLibraryDocument(userId: number, id: number) {
-    const item = await this.libraryRepository!.findOne({
-      where: { id, userId, type: "document" },
-    });
-    if (!item) throw new NotFoundException("Document not found");
-    return item;
-  }
-
-  async deleteLibraryItem(userId: number, id: number) {
-    const result = await this.libraryRepository!.delete({ id, userId });
-    if (!result.affected) throw new NotFoundException("Library item not found");
-    return { success: true };
   }
 
   async generateAlternative(userId: number, messageId: number, model: string) {
@@ -1531,7 +1459,12 @@ export class ChatService {
         "Choose a chat model for an alternative answer",
       );
     const original = await this.messageRepository.findOne({
-      where: { id: messageId, userId, sender: "bot" },
+      where: {
+        id: messageId,
+        userId,
+        sender: "bot",
+        conversation: { userId },
+      },
     });
     if (!original || original.alternativeToMessageId)
       throw new NotFoundException("Original answer not found");
@@ -1547,6 +1480,7 @@ export class ChatService {
       order: { id: "DESC" },
     });
     if (!previousUser) throw new NotFoundException("Question not found");
+    await this.aiUsage?.assertOpen(userId, config.cost);
     const deducted =
       config.cost > 0
         ? await this.usersService.deductCredits(userId, config.cost)
@@ -1588,6 +1522,7 @@ export class ChatService {
         model,
         projectContext.text,
       );
+      void this.aiUsage?.note(userId, model, response.tokensUsed);
       const sources = [
         ...new Set([
           ...this.getContextSources(messages),
@@ -1822,6 +1757,7 @@ export class ChatService {
         ),
         this.falService.triggerVideoGeneration(prompt, model),
       ]);
+      void this.aiUsage?.note(userId, model, 0);
 
       const botMsg = this.messageRepository.create({
         content: "🎬 Video generating... Wait 1-2 minutes please.",
@@ -1877,6 +1813,7 @@ export class ChatService {
         userId,
         conversationId: conversation.id,
       });
+      void this.aiUsage?.note(userId, model, aiResponse.tokensUsed);
       const sources =
         modelConfig.type === ModelType.IMAGE
           ? []
@@ -2006,8 +1943,10 @@ export class ChatService {
         ? res
         : end(...args)) as typeof res.end;
     const turn: { conversation?: Conversation; userMessage?: Message } = {};
+    const meter = own ? undefined : this.aiUsage?.turn(userId);
 
     try {
+      if (!own) await this.aiUsage?.assertOpen(userId, cost);
       // What someone says in a call is a conversation, never an image or video
       // prompt: an image model picked in the composer gives way to a chat model.
       if (
@@ -3050,6 +2989,7 @@ export class ChatService {
               for await (const chunk of resultStream.stream) {
                 if (abortController.signal.aborted) break;
                 countPrompt(chunk.usageMetadata?.promptTokenCount);
+                meter?.read(calls, chunk.usageMetadata);
                 let content = "";
                 for (const part of (chunk.candidates?.[0]?.content?.parts ||
                   []) as any[]) {
@@ -3242,6 +3182,7 @@ export class ChatService {
               let stopped = false;
               for await (const chunk of response) {
                 countPrompt(chunk.usage?.prompt_tokens);
+                meter?.read(calls, chunk.usage);
                 const delta = chunk.choices?.[0]?.delta;
                 const content = delta?.content || "";
                 const reasoning =
@@ -3418,6 +3359,7 @@ export class ChatService {
 
       if (!fullReply.trim()) {
         await this.workspaceService?.failRequest(userId, clientRequestId);
+        void meter?.failed(model);
         await this.usersService.refundCredits(
           userId,
           cost,
@@ -3443,6 +3385,7 @@ export class ChatService {
         thoughts = `${thoughts}\n\n${inlineThinking[2]}`.trim();
         fullReply = fullReply.slice(inlineThinking[0].length);
       }
+      void meter?.done(model, firstTokenMs);
       const reasoning: MessageReasoning = {
         steps: timeline,
         ...(thoughts.trim() ? { thoughts: thoughts.trim() } : {}),
@@ -3521,6 +3464,7 @@ export class ChatService {
       }
 
       this.logger.error(`Stream Error: ${error.message}`);
+      if (!(error instanceof HttpException)) void meter?.failed(model);
 
       await this.usersService.refundCredits(
         userId,
@@ -3574,7 +3518,12 @@ export class ChatService {
    */
   async simplifyMessage(userId: number, messageId: number) {
     const message = await this.messageRepository.findOne({
-      where: { id: messageId, userId, sender: "bot" },
+      where: {
+        id: messageId,
+        userId,
+        sender: "bot",
+        conversation: { userId },
+      },
     });
     if (!message) throw new NotFoundException("Answer not found");
     if (message.meta?.simplified?.markdown)
@@ -3609,7 +3558,7 @@ export class ChatService {
           { id: message.id },
           {
             meta: {
-              ...(message.meta || {}),
+              ...(await this.currentMeta(message)),
               simplified: { markdown, model, at: new Date().toISOString() },
             },
           },
@@ -3639,7 +3588,12 @@ export class ChatService {
     instruction: string,
   ) {
     const message = await this.messageRepository.findOne({
-      where: { id: messageId, userId, sender: "bot" },
+      where: {
+        id: messageId,
+        userId,
+        sender: "bot",
+        conversation: { userId },
+      },
     });
     if (!message) throw new NotFoundException("Answer not found");
     const content = String(message.content || "");
@@ -3696,7 +3650,10 @@ export class ChatService {
         ].slice(-10);
         await this.messageRepository.update(
           { id: message.id },
-          { content: revised, meta: { ...(message.meta || {}), revisions } },
+          {
+            content: revised,
+            meta: { ...(await this.currentMeta(message)), revisions },
+          },
         );
         return { content: revised, before, after, canUndo: true };
       } catch (error) {
@@ -3710,10 +3667,51 @@ export class ChatService {
     );
   }
 
+  private async currentMeta(message: Message): Promise<MessageMeta> {
+    const fresh = await this.messageRepository.findOne({
+      where: { id: message.id },
+      select: ["id", "meta"],
+    });
+    return fresh?.meta || message.meta || {};
+  }
+
+  async rateMessage(
+    userId: number,
+    messageId: number,
+    rating: "like" | "dislike" | null,
+  ) {
+    return this.messageRepository.manager.transaction(async (manager) => {
+      const message = await manager.findOne(Message, {
+        where: { id: messageId, userId, sender: "bot" },
+        select: ["id", "meta", "conversationId"],
+        lock: { mode: "pessimistic_write" },
+      });
+      if (
+        !message ||
+        !(await manager.exists(Conversation, {
+          where: { id: message.conversationId, userId },
+        }))
+      )
+        throw new NotFoundException("Answer not found");
+      const { rating: _previous, ...rest } = message.meta || {};
+      await manager.update(
+        Message,
+        { id: messageId, userId },
+        { meta: rating ? { ...rest, rating } : rest },
+      );
+      return { rating };
+    });
+  }
+
   /** Puts back the answer as it was before its last in-place rewrite. */
   async undoRevision(userId: number, messageId: number) {
     const message = await this.messageRepository.findOne({
-      where: { id: messageId, userId, sender: "bot" },
+      where: {
+        id: messageId,
+        userId,
+        sender: "bot",
+        conversation: { userId },
+      },
     });
     if (!message) throw new NotFoundException("Answer not found");
     const revisions = [...(message.meta?.revisions || [])];
@@ -4354,9 +4352,9 @@ export class ChatService {
   }
 
   async deleteConversation(userId: number, id: number) {
-    const result = await this.conversationRepository.delete({ id, userId });
-    if ((result.affected ?? 0) === 0) throw new NotFoundException();
+    if (!this.workspaceService) throw new NotFoundException();
+    const result = await this.workspaceService.deleteConversation(userId, id);
     this.invalidateCachedConversation(id, userId);
-    return { success: true };
+    return result;
   }
 }

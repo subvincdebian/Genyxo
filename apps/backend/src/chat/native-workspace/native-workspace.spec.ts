@@ -272,6 +272,9 @@ describe("native workspace operations", () => {
     updateProject: jest.fn(),
     pins: jest.fn(),
     updatePin: jest.fn(),
+    listTrash: jest.fn(),
+    restoreTrash: jest.fn(),
+    scheduledRuns: jest.fn(),
     stop: jest.fn(),
     plugins: jest.fn(),
     createConnection: jest.fn(),
@@ -795,6 +798,30 @@ describe("native workspace operations", () => {
     );
     expect(result).toMatchObject({ unread: true, repository: "acme/site" });
     expect(JSON.stringify(result)).not.toContain("userId");
+  });
+
+  it("reads the trash and task runs of the caller and restores by a strict request", async () => {
+    const caller = { user: { id: 41 }, headers: {} };
+    workspace.listTrash.mockResolvedValue({ days: 30, items: [] });
+    workspace.scheduledRuns.mockResolvedValue({ items: [] });
+    workspace.restoreTrash.mockResolvedValue({ success: true });
+    await operations.run(41, "trash-list", {});
+    await operations.run(41, "trash-restore", { kind: "chat", id: 5 });
+    await operations.run(41, "scheduled-runs", { id: 9 });
+    expect(workspace.listTrash).toHaveBeenCalledWith(caller);
+    expect(workspace.restoreTrash).toHaveBeenCalledWith(caller, "chat", 5);
+    expect(workspace.scheduledRuns).toHaveBeenCalledWith(caller, 9);
+    for (const [operation, input] of [
+      ["trash-list", { userId: 2 }],
+      ["trash-restore", { kind: "user", id: 5 }],
+      ["trash-restore", { kind: "chat", id: "5" }],
+      ["trash-restore", { kind: "chat", id: 5, userId: 2 }],
+      ["scheduled-runs", { id: 0 }],
+    ] as const)
+      await expect(operations.run(41, operation, input)).rejects.toThrow(
+        BadRequestException,
+      );
+    expect(workspace.restoreTrash).toHaveBeenCalledTimes(1);
   });
 
   it("keeps pins and library uploads inside the signed-in account", async () => {

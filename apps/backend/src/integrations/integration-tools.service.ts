@@ -583,7 +583,7 @@ export class IntegrationToolsService {
         reason: "",
         evaluatedBy: "cedar",
       };
-    let target = tool;
+    let target: ChatTool;
     try {
       target = tool.inner?.(args) ?? tool;
     } catch {

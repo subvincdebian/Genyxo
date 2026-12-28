@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Brackets, In, Repository } from "typeorm";
+import { Brackets, In, MoreThanOrEqual, Repository } from "typeorm";
 import { ChatProject } from "../project.entity";
 import { resolveChatRuntime } from "../chat-runtime";
 import { WebSearchService } from "../web/web-search.service";
@@ -127,6 +127,7 @@ export class KnowledgeService {
   private async requireSource(userId: number, id: number) {
     const source = await this.sources.findOne({ where: { id, userId } });
     if (!source) throw new NotFoundException("Source not found");
+    await this.requireProject(userId, source.projectId);
     return source;
   }
 
@@ -204,18 +205,28 @@ export class KnowledgeService {
         mimeType: file.mime_type,
         size: buffer.length,
         status: "processing",
+        fileData: buffer,
       }),
     );
-    await this.temporal?.startDocumentIngestion({
-      sourceId: source.id,
-      userId,
-      projectId,
-      kind: "file",
-      title: name,
-      mimeType: file.mime_type,
-      fileBase64: file.data,
-      maxCharacters: MAX_CHARACTERS,
-    });
+    try {
+      if (!this.temporal)
+        throw new Error("Document workers are not configured");
+      await this.temporal.startDocumentIngestion({
+        sourceId: source.id,
+        userId,
+        projectId,
+        kind: "file",
+        title: name,
+        mimeType: file.mime_type,
+        maxCharacters: MAX_CHARACTERS,
+      });
+    } catch (error) {
+      await this.markSourceFailed(
+        source.id,
+        error instanceof Error ? error.message : "Ingestion did not start",
+      );
+      return this.serialize(await this.requireSource(userId, source.id));
+    }
     return this.serialize(source);
   }
 
@@ -419,6 +430,15 @@ export class KnowledgeService {
     return this.serialize(await this.requireSource(userId, source.id));
   }
 
+  async storedFile(sourceId: number): Promise<Buffer> {
+    const source = await this.sources.findOne({
+      where: { id: sourceId, status: "processing" },
+      select: { id: true, fileData: true },
+    });
+    if (!source?.fileData) throw new NotFoundException("File not found");
+    return source.fileData;
+  }
+
   async persistIngestedChunks(input: {
     sourceId: number;
     userId: number;
@@ -434,9 +454,21 @@ export class KnowledgeService {
       heading: string | null;
       text: string;
     }[];
+    from?: number;
+    total?: number;
+    embeddingsFailed?: boolean;
   }) {
+    const from = input.from ?? 0;
+    const total = input.total ?? input.chunks.length;
+    if (input.embeddingsFailed)
+      this.logger.warn(
+        `Knowledge source ${input.sourceId} was saved without embeddings`,
+      );
     await this.chunks.manager.transaction(async (manager) => {
-      await manager.delete(KnowledgeChunk, { sourceId: input.sourceId });
+      await manager.delete(KnowledgeChunk, {
+        sourceId: input.sourceId,
+        ordinal: MoreThanOrEqual(from),
+      });
       for (let start = 0; start < input.chunks.length; start += 200) {
         await manager.insert(
           KnowledgeChunk,
@@ -451,6 +483,7 @@ export class KnowledgeService {
           })),
         );
       }
+      if (from + input.chunks.length < total) return;
       await manager.update(
         KnowledgeSource,
         { id: input.sourceId },
@@ -461,9 +494,10 @@ export class KnowledgeService {
           status: "ready",
           error: null,
           pages: input.pages,
-          chunks: input.chunks.length,
+          chunks: total,
           characters: input.characters,
           syncedAt: new Date(),
+          fileData: null,
         },
       );
     });
@@ -475,7 +509,7 @@ export class KnowledgeService {
     );
     await this.sources.update(
       { id: sourceId },
-      { status: "failed", error: UNREADABLE },
+      { status: "failed", error: UNREADABLE, fileData: null },
     );
   }
 

@@ -19,6 +19,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
 import { IsInt, IsOptional, IsString, Matches } from "class-validator";
+import { TrashService } from "./trash.service";
 import { WorkspaceService } from "./workspace.service";
 import { ChatService } from "../chat.service";
 import { ScheduledService } from "../scheduled/scheduled.service";
@@ -57,6 +58,7 @@ export class WorkspaceController {
     private readonly chat: ChatService,
     private readonly scheduledTasks: ScheduledService,
     private readonly shares: ShareService,
+    private readonly trash: TrashService,
   ) {}
 
   /**
@@ -111,7 +113,7 @@ export class WorkspaceController {
     @Request() req: AuthRequest,
     @Param("id", ParseIntPipe) id: number,
   ) {
-    return this.workspace.deleteConversation(req.user.id, id);
+    return this.chat.deleteConversation(req.user.id, id);
   }
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post("conversations/:id/title-generation")
@@ -198,6 +200,31 @@ export class WorkspaceController {
   ) {
     return this.workspace.deleteProject(req.user.id, id);
   }
+  @Get("trash") listTrash(
+    @Request() req: AuthRequest,
+    @Query("kind") kind?: string,
+  ) {
+    return this.trash.list(req.user.id, kind);
+  }
+  @Post("trash/:kind/:id/restore") restoreTrash(
+    @Request() req: AuthRequest,
+    @Param("kind") kind: string,
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.trash.restore(req.user.id, kind, id);
+  }
+  @Delete("trash/:kind/:id") purgeTrash(
+    @Request() req: AuthRequest,
+    @Param("kind") kind: string,
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.trash.purge(req.user.id, kind, id);
+  }
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Delete("trash")
+  emptyTrash(@Request() req: AuthRequest) {
+    return this.trash.empty(req.user.id);
+  }
   @Get("memory") memory(
     @Request() req: AuthRequest,
     @Query("projectId") projectId?: string,
@@ -245,7 +272,7 @@ export class WorkspaceController {
   @Get("library")
   async library(@Request() req: AuthRequest, @Query() query: Input) {
     // Retain indexing of generated images/videos when entering the new route.
-    await this.chat.listLibrary(req.user.id);
+    await this.chat.indexLegacyMedia(req.user.id);
     await this.workspace.indexGeneratedMedia(req.user.id);
     return this.workspace.listLibrary(req.user.id, query);
   }
@@ -348,6 +375,12 @@ export class WorkspaceController {
     @Param("id", ParseIntPipe) id: number,
   ) {
     return this.scheduledTasks.get(req.user.id, id);
+  }
+  @Get("scheduled/:id/runs") scheduledRuns(
+    @Request() req: AuthRequest,
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.scheduledTasks.history(req.user.id, id);
   }
   @Post("scheduled") async createScheduled(
     @Request() req: AuthRequest,

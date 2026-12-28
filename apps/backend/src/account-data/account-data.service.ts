@@ -473,10 +473,8 @@ export class AccountDataService {
       .addSelect("m.model", "model")
       .addSelect("m.content", "content")
       .addSelect("m.createdAt", "createdAt")
-      .addSelect(
-        mysql ? "JSON_EXTRACT(m.files, '$[*].name')" : "NULL",
-        "files",
-      );
+      .addSelect(mysql ? "JSON_EXTRACT(m.files, '$[*].name')" : "NULL", "files")
+      .innerJoin("m.conversation", "c");
     const rows = await this.paged(query, "m", range).getRawMany<{
       id: number;
       content: string;

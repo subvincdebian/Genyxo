@@ -305,6 +305,8 @@ export class AgentOrchestrationService implements OnModuleDestroy {
       throw new NotFoundException(`Agent run ${runId} not found`);
     }
 
+    if (["__proto__", "constructor", "prototype"].includes(payload.key))
+      throw new BadRequestException("This note name is not allowed");
     const snap = entry.snapshot;
     const others = Object.values(snap.scratchpad).filter(
       ({ key }) => key !== payload.key,

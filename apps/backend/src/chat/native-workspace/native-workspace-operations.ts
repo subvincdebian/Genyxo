@@ -583,6 +583,23 @@ export class NativeWorkspaceOperations {
       },
       "scheduled-run": async (caller, input) =>
         this.workspace.runScheduled(caller, identifier(pick(input, ["id"]).id)),
+      "scheduled-runs": async (caller, input) =>
+        this.workspace.scheduledRuns(
+          caller,
+          identifier(pick(input, ["id"]).id),
+        ),
+      "trash-list": async (caller, input) => {
+        pick(input, []);
+        return this.workspace.listTrash(caller);
+      },
+      "trash-restore": async (caller, input) => {
+        const { kind, id } = pick(input, ["kind", "id"]);
+        if (kind !== "chat" && kind !== "project" && kind !== "library")
+          throw new BadRequestException("invalid_request");
+        const item = identifier(id);
+        this.spend("trash-restore", caller.user.id, 60);
+        return this.workspace.restoreTrash(caller, kind, item);
+      },
       "scheduled-delete": async (caller, input) =>
         this.workspace.deleteScheduled(
           caller,

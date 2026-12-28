@@ -37,8 +37,7 @@ export const RECALL_PROMPT =
 function escapeRecallText(value: string, maxLen: number): string {
   return String(value || "")
     .replace(/\p{Cc}+/gu, " ")
-    .replace(/\[/g, "\\[")
-    .replace(/\]/g, "\\]")
+    .replace(/[\\[\]]/g, "\\$&")
     .trim()
     .slice(0, maxLen);
 }
