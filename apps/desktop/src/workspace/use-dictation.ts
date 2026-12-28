@@ -4,8 +4,12 @@ import { getAudioSettings, setAudioSettings, shaped } from "./audio";
 import { interactions } from "./interactions";
 import { encode } from "./attachments";
 
-const format = "audio/webm;codecs=opus";
-export const recordingFormat = format;
+const formats = ["audio/webm;codecs=opus", "audio/mp4"];
+const format =
+  typeof MediaRecorder === "undefined"
+    ? undefined
+    : formats.find((type) => MediaRecorder.isTypeSupported(type));
+export const recordingFormat = format ?? formats[0];
 const longest = 120_000;
 const audible = 0.01;
 const silence = 0.003;
@@ -138,7 +142,7 @@ export function useDictation({
     context.createMediaStreamSource(stream).connect(analyser);
     await context.resume().catch(() => undefined);
     const recorder = new MediaRecorder(shaped(stream, context), {
-      mimeType: format,
+      mimeType: recordingFormat,
       audioBitsPerSecond: 32_000,
     });
     const current: Session = {
@@ -205,7 +209,7 @@ export function useDictation({
       const audio = await new Blob(current.chunks).arrayBuffer();
       const text = await api.transcribe(
         encode(new Uint8Array(audio)),
-        format,
+        recordingFormat,
         interactions().callLanguage,
       );
       if (stale()) return;
@@ -230,8 +234,7 @@ export function useDictation({
     })),
     meter,
     available:
-      typeof MediaRecorder !== "undefined" &&
-      MediaRecorder.isTypeSupported(format),
+      format !== undefined,
     start: () => {
       if (state === "idle") void start();
     },

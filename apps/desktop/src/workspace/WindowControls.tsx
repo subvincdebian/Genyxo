@@ -5,12 +5,13 @@ import {
   isDesktopMenuHost,
   type DesktopWindowState,
 } from "../menu-os";
+import { isMac } from "./platform";
 import { usePreferences } from "./preferences-context";
 
 const actions = ["minimize", "toggle-maximize", "close-window"] as const;
 type Action = (typeof actions)[number];
 
-const run = (action: Action) => void desktopMenuWindow(action).catch(() => {});
+const run = (action: Action | "drag") => void desktopMenuWindow(action).catch(() => {});
 
 function Controls() {
   const { t } = usePreferences();
@@ -113,6 +114,55 @@ function Controls() {
   );
 }
 
+const quiet =
+  "button, a, input, textarea, select, label, dialog, summary, [contenteditable], [popover], [role=button], [role=tab], [role=menu], [role=separator]";
+const bars = ".gx-main, .gx-sidebar > header, .gx-side-head, .gx-sign-in, .gx-talk-head";
+
+function Frame() {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.frame = "mac";
+  }, []);
+  useEffect(() => {
+    let current = true;
+    const read = () =>
+      void desktopWindowState().then(
+        (state) => {
+          if (current)
+            document.documentElement.toggleAttribute(
+              "data-full",
+              state === "fullscreen",
+            );
+        },
+        () => {},
+      );
+    const press = (event: MouseEvent) => {
+      const { target } = event;
+      const line =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.2;
+      if (
+        event.button !== 0 ||
+        event.clientY > line ||
+        !(target instanceof Element) ||
+        !target.closest(bars) ||
+        target.closest(quiet)
+      )
+        return;
+      event.preventDefault();
+      run(event.detail === 2 ? "toggle-maximize" : "drag");
+    };
+    read();
+    window.addEventListener("resize", read);
+    window.addEventListener("mousedown", press);
+    return () => {
+      current = false;
+      window.removeEventListener("resize", read);
+      window.removeEventListener("mousedown", press);
+    };
+  }, []);
+  return null;
+}
+
 export function WindowControls() {
-  return isDesktopMenuHost() ? <Controls /> : null;
+  if (!isDesktopMenuHost()) return null;
+  return isMac ? <Frame /> : <Controls />;
 }

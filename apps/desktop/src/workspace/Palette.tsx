@@ -25,6 +25,7 @@ import {
   Problem,
   ProjectGlyph,
 } from "./ui";
+import { keyText } from "./platform";
 
 const tabs = [
   "all",
@@ -596,7 +597,7 @@ export function Palette({
                     ?.split(" ")
                     .filter(Boolean)
                     .map((part) => (
-                      <kbd key={part}>{part}</kbd>
+                      <kbd key={part}>{keyText(part)}</kbd>
                     ))}
                   <span className="gx-palette-enter" aria-hidden="true">
                     ↵

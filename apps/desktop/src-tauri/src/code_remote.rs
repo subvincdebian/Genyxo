@@ -1,8 +1,8 @@
 use crate::code_workspace::{
     Entry, Finished, Input, MAX_ENTRIES, MAX_MATCHES, MAX_OUTPUT, MAX_READ, MAX_WRITE, Match,
-    RUN_LIMIT, Raw, Reply, SKIPPED, console_text, digest, launch, secret, system_tool,
+    RUN_LIMIT, Raw, Reply, SKIPPED, console_text, digest, launch, secret,
 };
-use crate::menu_folder::local_path;
+use crate::{menu_folder::local_path, os::process::ssh};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -117,7 +117,7 @@ pub(crate) fn connect(host: &str, line: &str) -> Reply<Command> {
     let (address, port) = host
         .split_once(':')
         .map_or((host, None), |(address, port)| (address, Some(port)));
-    let mut command = Command::new(system_tool("OpenSSH\\ssh.exe")?);
+    let mut command = Command::new(ssh()?);
     command.args([
         "-T",
         "-o",
@@ -571,7 +571,7 @@ mod tests {
 
     #[test]
     fn config_lists_only_plain_hosts() {
-        let home = std::env::temp_dir().join(format!(
+        let home = crate::os::files::scratch().join(format!(
             "genyxo-ssh-{}",
             crate::native_windows_auth::random().unwrap()
         ));
@@ -607,7 +607,7 @@ mod tests {
             return;
         }
         unsafe { std::env::set_var("GENYXO_TEST_SHELL", shell) };
-        let folder = std::env::temp_dir().join(format!(
+        let folder = crate::os::files::scratch().join(format!(
             "genyxo-remote-{}",
             crate::native_windows_auth::random().unwrap()
         ));

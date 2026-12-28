@@ -1945,5 +1945,17 @@
   "Download files as PDF, Word, Excel and PowerPoint.": "Файли завантажуються у PDF, Word, Excel і PowerPoint.",
   "All settings are now in the app, along with the pet, themes and work from your phone.": "Усі налаштування тепер у застосунку, а ще улюбленець, теми й робота з телефона.",
   "Create files, tasks and projects with the plus in the sidebar.": "Файли, завдання та проєкти створюються плюсом у бічній панелі.",
-  "Your name, photo and credits are in the sidebar.": "Ім’я, фото й кредити видно в бічній панелі."
+  "Your name, photo and credits are in the sidebar.": "Ім’я, фото й кредити видно в бічній панелі.",
+  "Services": "Служби",
+  "Hide Genyxo": "Сховати Genyxo",
+  "Hide Others": "Сховати інші",
+  "Show All": "Показати всі",
+  "Quit Genyxo": "Завершити Genyxo",
+  "Zoom": "Змінити масштаб",
+  "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.": "Дозвольте Genyxo в «Системні параметри → Приватність і безпека → Доступність». Текст тут.",
+  "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.": "Дозвольте Genyxo в «Системні параметри → Приватність і безпека → Запис екрана та системного звуку» і перезапустіть Genyxo.",
+  "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.": "Genyxo тепер працює на Mac. Це бета: напишіть нам, якщо щось піде не так.",
+  "Lists and headings in documents keep your place while you type.": "Списки й заголовки в документах більше не збивають місце введення.",
+  "Opening your saved sign-in": "Відкриваємо збережений вхід",
+  "If macOS asks about the keychain, enter your Mac password and choose Always Allow. This can happen after an update.": "Якщо macOS запитає про вʼязку ключів, введіть пароль від Mac і натисніть «Завжди дозволяти». Так буває після оновлення."
 }

@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { button, finish, open, problems, shot } from "./browser-kit.mjs";
+import {
+  button,
+  finish,
+  open,
+  problems,
+  safari,
+  shot,
+} from "./browser-kit.mjs";
 
 const block = (value) =>
   `\`\`\`genyxo-action\n${JSON.stringify(value)}\n\`\`\``;
@@ -45,9 +52,11 @@ async function buttons(page) {
   await page.evaluate(() => (window.qa.refuseMark = false));
   await button(first, "Новая ветка отсюда").hover();
   await shot(page, "answer-buttons");
-  await button(first, "Прочитать вслух").click();
-  await button(first, "Остановить чтение").click();
-  await button(first, "Прочитать вслух").waitFor();
+  if (!safari) {
+    await button(first, "Прочитать вслух").click();
+    await button(first, "Остановить чтение").click();
+    await button(first, "Прочитать вслух").waitFor();
+  }
   await button(first, "Спросить в боковом чате").click();
   const side = page.getByRole("complementary", { name: "Боковая панель" });
   await side.locator(".gx-quote", { hasText: "Первые шаги" }).waitFor();

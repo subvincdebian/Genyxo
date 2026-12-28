@@ -35,9 +35,9 @@ flowchart LR
 | Каталог | Файлы | Импорты | Вызовы | Маршруты | HTTP-связи | Сущности |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 26 | 89 | 0 | 7 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 346 | 986 | 4610 | 264 | 0 | 24 |
+| [apps/backend](../../apps/backend) | 346 | 986 | 4612 | 264 | 0 | 24 |
 | [apps/browser](../../apps/browser) | 5 | 5 | 56 | 0 | 0 | 0 |
-| [apps/desktop](../../apps/desktop) | 297 | 1362 | 6343 | 0 | 0 | 0 |
+| [apps/desktop](../../apps/desktop) | 299 | 1397 | 6406 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 3 | 1 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
@@ -124,4 +124,4 @@ flowchart LR
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure 797866684c2080db44e251a6ef1699ecf6935b07caf91c38bc51318e321f343c -->
+<!-- structure 30d42c85d1c312974b444d5befa5bb407e5f5b16db6ae2542cd7cca2ef43c1f7 -->

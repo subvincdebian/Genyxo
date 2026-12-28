@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePreferences } from "./preferences-context";
 import { Button, Icon } from "./ui";
+import { commandKey } from "./platform";
 
 export type Card =
   | Readonly<{ kind: "math"; node: HTMLElement; x: number; y: number }>
@@ -86,7 +87,7 @@ export function DocCard({
         }
         if (
           event.key === "Enter" &&
-          (!math || event.ctrlKey) &&
+          (!math || commandKey(event)) &&
           link !== null
         ) {
           event.preventDefault();

@@ -1,13 +1,7 @@
 //! P03 browser callback envelope. Parsing validates only transport metadata, not identity.
 use std::net::{IpAddr, Ipv4Addr};
 
-#[cfg(any(
-    test,
-    all(
-        windows,
-        any(feature = "native-account", feature = "native-account-lab")
-    )
-))]
+#[cfg(any(test, signed_in))]
 #[path = "native_loopback.rs"]
 pub(crate) mod native_loopback;
 

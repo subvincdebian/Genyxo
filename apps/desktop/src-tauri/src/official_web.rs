@@ -38,3 +38,21 @@ pub(crate) fn open_system_browser(url: &str) -> Result<(), &'static str> {
         Err("Browser unavailable")
     }
 }
+
+#[cfg(product)]
+pub(crate) fn open_folder(folder: &std::path::Path) -> Result<(), &'static str> {
+    #[cfg(windows)]
+    {
+        let folder = folder.to_string_lossy();
+        open_system_browser(&format!("{}\\", folder.trim_end_matches('\\')))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("/usr/bin/open")
+            .args(["-a", "Finder"])
+            .arg(folder)
+            .spawn()
+            .map(|_| ())
+            .map_err(|_| "Folder unavailable")
+    }
+}

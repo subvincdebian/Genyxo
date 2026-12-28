@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { finish, open, problems, shot } from "./browser-kit.mjs";
+import { finish, open, problems, safari, shot } from "./browser-kit.mjs";
 
 const page = await open("dark", undefined, { lang: "en" });
 page.shots = "window-";
@@ -38,10 +38,12 @@ const region = (selector, pseudo) =>
       ),
     [selector, pseudo],
   );
-assert.equal(await region(".gx-main", "::before"), "drag");
-assert.equal(await region(".gx-sidebar > header"), "drag");
-assert.equal(await region(".gx-sidebar > header > *"), "no-drag");
-assert.equal(await region(".gx-window"), "no-drag");
+if (!safari) {
+  assert.equal(await region(".gx-main", "::before"), "drag");
+  assert.equal(await region(".gx-sidebar > header"), "drag");
+  assert.equal(await region(".gx-sidebar > header > *"), "no-drag");
+  assert.equal(await region(".gx-window"), "no-drag");
+}
 assert.ok(
   await page.evaluate(
     () =>

@@ -560,7 +560,7 @@
   "Microphone access is off. Allow it in Windows settings.": "L’accès au micro est désactivé. Autorisez-le dans les paramètres Windows.",
   "Microphone is off": "Le micro est coupé",
   "Microphone volume": "Volume du micro",
-  "Minimize": "Réduire",
+  "Minimize": "Placer dans le Dock",
   "Mode": "Mode",
   "Model": "Modèle",
   "Model for the pet": "Modèle du compagnon",
@@ -1945,5 +1945,17 @@
   "Download files as PDF, Word, Excel and PowerPoint.": "Téléchargez les fichiers en PDF, Word, Excel et PowerPoint.",
   "All settings are now in the app, along with the pet, themes and work from your phone.": "Tous les réglages sont maintenant dans l’application, avec la mascotte, les thèmes et le travail depuis le téléphone.",
   "Create files, tasks and projects with the plus in the sidebar.": "Créez fichiers, tâches et projets avec le plus de la barre latérale.",
-  "Your name, photo and credits are in the sidebar.": "Votre nom, votre photo et vos crédits sont dans la barre latérale."
+  "Your name, photo and credits are in the sidebar.": "Votre nom, votre photo et vos crédits sont dans la barre latérale.",
+  "Services": "Services",
+  "Hide Genyxo": "Masquer Genyxo",
+  "Hide Others": "Masquer les autres",
+  "Show All": "Tout afficher",
+  "Quit Genyxo": "Quitter Genyxo",
+  "Zoom": "Réduire/agrandir",
+  "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.": "Autorisez Genyxo dans Réglages Système → Confidentialité et sécurité → Accessibilité. Le texte est ici.",
+  "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.": "Autorisez Genyxo dans Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran et de l’audio système, puis relancez Genyxo.",
+  "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.": "Genyxo fonctionne maintenant sur Mac. C’est une bêta : dites-nous si quelque chose ne va pas.",
+  "Lists and headings in documents keep your place while you type.": "Les listes et les titres des documents gardent votre position pendant la saisie.",
+  "Opening your saved sign-in": "Ouverture de votre session enregistrée",
+  "If macOS asks about the keychain, enter your Mac password and choose Always Allow. This can happen after an update.": "Si macOS vous interroge sur le trousseau, saisissez le mot de passe de votre Mac et choisissez « Toujours autoriser ». Cela peut arriver après une mise à jour."
 }

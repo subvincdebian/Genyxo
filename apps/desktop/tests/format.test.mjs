@@ -59,6 +59,8 @@ test("a growing answer never fails to parse and ends as written", () => {
     parseMarkdown(settle(sample.slice(0, end)));
   assert.deepEqual(parseMarkdown(settle(sample)), parseMarkdown(sample));
   assert.equal(text(settle("Now **bold")), "Now bold");
+  assert.equal(settle("Press <kbd>Ctrl"), "Press <kbd>Ctrl</kbd>");
+  assert.equal(settle("Press <kbd>"), "Press ");
 });
 
 test("numbers, sorting and spreadsheets", () => {

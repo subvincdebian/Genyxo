@@ -1,9 +1,19 @@
+import { isMac } from "../workspace/platform.ts";
+
+const macKeys: Readonly<Record<string, string>> = {
+  "Ctrl+Y": "Ctrl+Shift+Z",
+  "Ctrl+`": "Control+`",
+  "Alt+←": "Ctrl+[",
+  "Alt+→": "Ctrl+]",
+  F11: "Control+Ctrl+F",
+  F5: "Ctrl+R",
+};
 const item = <I extends string>(
   id: I,
   en: string,
   ru: string,
   key?: string,
-) => ({ id, en, ru, key });
+) => ({ id, en, ru, key: (isMac && key && macKeys[key]) || key });
 export const menuGroups = [
   {
     id: "file",

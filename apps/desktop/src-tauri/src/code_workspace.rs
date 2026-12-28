@@ -1,33 +1,27 @@
+pub(crate) use crate::os::process::{shell, terminate};
 use crate::{
     code_remote::{self, Folders, Hosts, Remote},
     code_tasks::Tasks,
     menu_folder::{local_path, pick, pick_file},
     menu_terminal::process_is_elevated,
-    menu_window::trusted_owner,
+    os::{
+        dialogs::consent,
+        files::linked,
+        process::{oem_text, quiet},
+    },
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
-    env, fs,
+    fs,
     io::{Read, Write},
-    os::windows::{fs::MetadataExt, process::CommandExt},
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex, mpsc},
     time::{Duration, Instant},
 };
 use tauri::{Manager, State, WebviewWindow};
-use windows::{
-    Win32::{
-        Foundation::HWND,
-        UI::WindowsAndMessaging::{
-            IDOK, MB_DEFBUTTON2, MB_ICONQUESTION, MB_ICONWARNING, MB_OKCANCEL, MB_SETFOREGROUND,
-            MESSAGEBOX_STYLE, MessageBoxW,
-        },
-    },
-    core::{PCWSTR, w},
-};
 
 const STORE: &str = "code-projects.json";
 const SSH_FILE: &str = "code-ssh.txt";
@@ -47,8 +41,6 @@ const MAX_COMMAND: usize = 2_000;
 const GIT_LIMIT: Duration = Duration::from_secs(15);
 pub(crate) const CHECKOUT_LIMIT: Duration = Duration::from_secs(180);
 pub(crate) const RUN_LIMIT: Duration = Duration::from_secs(10 * 60);
-pub(crate) const REPARSE: u32 = 0x400;
-pub(crate) const NO_WINDOW: u32 = 0x0800_0000;
 pub(crate) const SKIPPED: [&str; 12] = [
     ".git",
     "node_modules",
@@ -420,9 +412,11 @@ pub(crate) fn secret(name: &str) -> bool {
 
 fn resolve(root: &Path, relative: &str) -> Reply<PathBuf> {
     if relative.len() > 1_024
-        || relative
-            .chars()
-            .any(|c| c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        || relative.chars().any(|c| {
+            c.is_control()
+                || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|')
+                || crate::os::files::unseen(c)
+        })
     {
         return Err("denied");
     }
@@ -436,7 +430,7 @@ fn resolve(root: &Path, relative: &str) -> Reply<PathBuf> {
             return Err("denied");
         }
         path.push(name);
-        if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_attributes() & REPARSE != 0) {
+        if fs::symlink_metadata(&path).is_ok_and(|meta| linked(&meta)) {
             return Err("denied");
         }
     }
@@ -496,7 +490,7 @@ fn list(root: &Path, directory: &str) -> Reply<Vec<Entry>> {
         .filter_map(|item| {
             let meta = item.metadata().ok()?;
             let name = item.file_name().to_str()?.to_owned();
-            if meta.file_attributes() & REPARSE != 0
+            if linked(&meta)
                 || (meta.is_dir() && SKIPPED.contains(&name.as_str()))
                 || (meta.is_file() && secret(&name))
             {
@@ -593,25 +587,6 @@ fn remove(root: &Path, target: &str, expected: &str) -> Reply<()> {
     fs::remove_file(&path).map_err(|_| "failed")
 }
 
-pub(crate) fn system_tool(name: &str) -> Reply<PathBuf> {
-    env::var_os("SystemRoot")
-        .map(|root| PathBuf::from(root).join("System32").join(name))
-        .filter(|path| path.is_file())
-        .ok_or("failed")
-}
-
-pub(crate) fn terminate(pid: u32) {
-    if let Ok(tool) = system_tool("taskkill.exe") {
-        let _ = Command::new(tool)
-            .args(["/T", "/F", "/PID", &pid.to_string()])
-            .creation_flags(NO_WINDOW)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
 fn collect(
     mut source: impl Read + Send + 'static,
     output: Arc<Mutex<(Vec<u8>, bool)>>,
@@ -634,26 +609,6 @@ fn collect(
     });
 }
 
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn MultiByteToWideChar(
-        page: u32,
-        flags: u32,
-        source: *const u8,
-        source_length: i32,
-        target: *mut u16,
-        target_length: i32,
-    ) -> i32;
-}
-
-fn oem_text(raw: &[u8]) -> Option<String> {
-    let length = i32::try_from(raw.len()).ok()?;
-    let mut wide = vec![0u16; raw.len()];
-    let written =
-        unsafe { MultiByteToWideChar(1, 0, raw.as_ptr(), length, wide.as_mut_ptr(), length) };
-    (written > 0).then(|| String::from_utf16_lossy(&wide[..written as usize]))
-}
-
 pub(crate) fn console_text(raw: &[u8]) -> String {
     raw.split_inclusive(|byte| *byte == b'\n')
         .map(|line| match std::str::from_utf8(line) {
@@ -671,8 +626,7 @@ pub(crate) fn launch(
     merged: bool,
     started: impl FnOnce(u32),
 ) -> Reply<Raw> {
-    let mut child = command
-        .creation_flags(NO_WINDOW)
+    let mut child = quiet(&mut command)
         .stdin(match input {
             Input::Closed => Stdio::null(),
             Input::Held | Input::Bytes(_) => Stdio::piped(),
@@ -1252,25 +1206,7 @@ pub(crate) fn desktop_code_reveal(
     if !root.is_dir() {
         return Err("missing");
     }
-    let folder = format!("{}\\", root.to_string_lossy().trim_end_matches('\\'));
-    crate::official_web::open_system_browser(&folder).map_err(|_| "failed")
-}
-
-async fn consent(window: &WebviewWindow, text: &str, icon: MESSAGEBOX_STYLE) -> Reply<bool> {
-    let owner = trusted_owner(window)?;
-    let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
-    blocking(move || {
-        let answer = unsafe {
-            MessageBoxW(
-                Some(HWND(owner as *mut _)),
-                PCWSTR(text.as_ptr()),
-                w!("Genyxo Desktop"),
-                MB_OKCANCEL | MB_DEFBUTTON2 | icon | MB_SETFOREGROUND,
-            )
-        };
-        Ok(answer == IDOK)
-    })
-    .await
+    crate::official_web::open_folder(&root).map_err(|_| "failed")
 }
 
 #[tauri::command]
@@ -1300,7 +1236,7 @@ pub(crate) async fn desktop_code_mode(
                 "Give the agent full access?\n\n{root}\n\nThe agent will change files and run any command without asking. Commands run with your account permissions, without isolation: they can change or delete files outside this folder and use the internet.\n\nThis applies only to this folder. You can bring confirmations back at any time."
             )
         };
-        if !consent(&window, &text, MB_ICONWARNING).await? {
+        if !consent(&window, &text, true).await? {
             return Ok(false);
         }
     }
@@ -1516,7 +1452,7 @@ pub(crate) async fn desktop_code_trust(
             "Trust this folder?\n\n{root}\n\nGenyxo will be able to read project files, run Git and, depending on the mode you choose, change files and run commands. By default you confirm each action. Commands run with your account permissions, without isolation. Files the agent reads are sent to Genyxo and the selected model."
         )
     };
-    let accepted = consent(&window, &text, MB_ICONQUESTION).await?;
+    let accepted = consent(&window, &text, false).await?;
     if accepted {
         let mut state = code.projects.lock().map_err(|_| "failed")?;
         state.known.get_mut(&project).ok_or("missing")?.trusted = true;
@@ -1645,26 +1581,12 @@ pub(crate) async fn desktop_code_remove(
     .await
 }
 
-fn valid_command(line: &str) -> Reply<()> {
+pub(crate) fn valid_command(line: &str) -> Reply<()> {
     if line.trim().is_empty() || line.len() > MAX_COMMAND || line.chars().any(char::is_control) {
         Err("invalid")
     } else {
         Ok(())
     }
-}
-
-pub(crate) fn shell(root: &Path, line: &str) -> Reply<Command> {
-    valid_command(line)?;
-    let program = system_tool("cmd.exe")?;
-    let mut command = Command::new(&program);
-    command
-        .raw_arg(format!(
-            "/D /V:ON /S /C \"chcp 65001 >nul & \"{}\" /D /V:OFF /S /C \"!GENYXO_COMMAND!\"\"",
-            program.display()
-        ))
-        .env("GENYXO_COMMAND", line)
-        .current_dir(root);
-    Ok(command)
 }
 
 pub(crate) fn background(project: &Project, line: &str) -> Reply<Command> {
@@ -1751,7 +1673,8 @@ mod tests {
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {
-            let root = env::temp_dir().join(format!("genyxo-code-{}", random().unwrap()));
+            let root =
+                crate::os::files::scratch().join(format!("genyxo-code-{}", random().unwrap()));
             fs::create_dir_all(root.join("src")).unwrap();
             fs::write(root.join("src/sum.ts"), "return a - b;\r\n").unwrap();
             fs::write(root.join(".env"), "TOKEN=fixture").unwrap();
@@ -1838,19 +1761,29 @@ mod tests {
         assert!(remove(&root.0, "src/sum.ts", &after).is_ok());
     }
 
+    #[cfg(windows)]
+    const HELLO: &str = "echo \"привет\" & exit 3";
+    #[cfg(windows)]
+    const EXACT: &str = "echo \"a&b|c\" 100%! x^&y 日本€ & echo next>made.txt & exit 4";
+    #[cfg(windows)]
+    const SLOW: &str = "ping -n 30 127.0.0.1";
+    #[cfg(not(windows))]
+    const HELLO: &str = "echo привет; exit 3";
+    #[cfg(not(windows))]
+    const EXACT: &str = "echo '\"a&b|c\" 100%! x&y 日本€'; echo next>made.txt; exit 4";
+    #[cfg(not(windows))]
+    const SLOW: &str = "sleep 30";
+
     #[test]
     fn command_reports_exit_code_output_and_timeout() {
         let root = Fixture::new();
         let run = |line: &str, limit| {
             execute(shell(&root.0, line).unwrap(), limit, 1_024, |_| ()).unwrap()
         };
-        let ok = run("echo \"привет\" & exit 3", Duration::from_secs(10));
+        let ok = run(HELLO, Duration::from_secs(10));
         assert_eq!(ok.exit_code, Some(3));
         assert!(ok.output.contains("привет"));
-        let exact = run(
-            "echo \"a&b|c\" 100%! x^&y 日本€ & echo next>made.txt & exit 4",
-            Duration::from_secs(10),
-        );
+        let exact = run(EXACT, Duration::from_secs(10));
         assert_eq!(exact.exit_code, Some(4));
         assert_eq!(exact.output.trim(), "\"a&b|c\" 100%! x&y 日本€");
         assert_eq!(
@@ -1858,7 +1791,7 @@ mod tests {
             "next"
         );
         assert_eq!(console_text("путь\n".as_bytes()), "путь\n");
-        let slow = run("ping -n 30 127.0.0.1", Duration::from_millis(400));
+        let slow = run(SLOW, Duration::from_millis(400));
         assert!(slow.timed_out);
         assert!(shell(&root.0, "a\nb").is_err());
     }

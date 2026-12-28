@@ -93,6 +93,10 @@ async function move() {
     const last = window.qa.pet.filter(([name]) => name === "pet_zones").at(-1);
     return last[1].holding;
   });
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".gx-pet-body").getBoundingClientRect().left < 600,
+  );
   await page.mouse.up();
   await page.waitForFunction(() => {
     const { x } = JSON.parse(localStorage.getItem("genyxo.pet") ?? "{}");

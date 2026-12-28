@@ -142,28 +142,36 @@ export class DocHistory<S extends Readonly<{ text: string }> = Snapshot> {
   }
 }
 
+function markAt(node: Node, offset: number) {
+  const after = node.childNodes[offset];
+  const beside = after ?? node.childNodes[offset - 1];
+  return (root: HTMLElement): [Node, number] | null => {
+    if (root.contains(node)) return [node, within(node, offset)];
+    const parent = beside?.parentNode;
+    if (!parent || !root.contains(parent)) return null;
+    const at = Array.prototype.indexOf.call(parent.childNodes, beside);
+    return [parent, after ? at : at + 1];
+  };
+}
 function keeping(root: HTMLElement, change: () => void) {
   const range = rangeIn(root);
-  const marks = range && {
-    start: range.startContainer,
-    from: range.startOffset,
-    end: range.endContainer,
-    to: range.endOffset,
-  };
+  const start = range && markAt(range.startContainer, range.startOffset);
+  const end = range && markAt(range.endContainer, range.endOffset);
   change();
-  if (!marks || !root.contains(marks.start) || !root.contains(marks.end))
-    return;
+  const from = start?.(root);
+  const to = end?.(root);
+  if (!from || !to) return;
   const now = rangeIn(root);
   if (
-    now?.startContainer === marks.start &&
-    now.startOffset === marks.from &&
-    now.endContainer === marks.end &&
-    now.endOffset === marks.to
+    now?.startContainer === from[0] &&
+    now.startOffset === from[1] &&
+    now.endContainer === to[0] &&
+    now.endOffset === to[1]
   )
     return;
   const next = document.createRange();
-  next.setStart(marks.start, within(marks.start, marks.from));
-  next.setEnd(marks.end, within(marks.end, marks.to));
+  next.setStart(...from);
+  next.setEnd(...to);
   const selection = getSelection();
   selection?.removeAllRanges();
   selection?.addRange(next);

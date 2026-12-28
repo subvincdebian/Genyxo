@@ -7,6 +7,7 @@ import {
   text,
   type Row,
 } from "./values.ts";
+import { isMac } from "./platform.ts";
 
 export const awakeModes = ["off", "working", "always"] as const;
 export type Awake = (typeof awakeModes)[number];
@@ -37,9 +38,9 @@ export const desktopDefaults: DesktopPrefs = {
   startHidden: false,
   awake: "off",
   quick: false,
-  quickKey: "Ctrl+Alt+Space",
+  quickKey: isMac ? "Alt+Space" : "Ctrl+Alt+Space",
   dictate: false,
-  dictateKey: "Ctrl+Alt+KeyD",
+  dictateKey: isMac ? "Alt+Shift+KeyD" : "Ctrl+Alt+KeyD",
   downloads: null,
   askWhere: false,
   cacheLimit: 0,

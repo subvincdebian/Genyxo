@@ -229,7 +229,12 @@ pub(crate) async fn desktop_update_restart(
     });
     if let Some((update, bytes)) = chosen {
         let installer = update.clone();
-        let _ = tauri::async_runtime::spawn_blocking(move || installer.install(bytes)).await;
+        let installed =
+            tauri::async_runtime::spawn_blocking(move || installer.install(bytes)).await;
+        if cfg!(target_os = "macos") && matches!(installed, Ok(Ok(()))) {
+            app.request_restart();
+            return Ok(updates.view(&app));
+        }
         updates.change(&app, |phase| {
             *phase = Phase::Failed(update);
             true

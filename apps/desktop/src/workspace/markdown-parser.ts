@@ -655,7 +655,11 @@ export function settle(source: string): string {
     tail = lines.slice(0, first).join("\n");
   tail = tail
     .replace(/(^|\n)\s*(?:`{1,2}|~{1,2}|#{1,6}|[-+*]|\d+[.)]|> ?\[!\w*)$/, "$1")
-    .replace(/<\/?\w*$/, "");
+    .replace(/<\/?\w*$/, "")
+    .replace(
+      /<(kbd|sup|sub|mark|b|strong|i|em|s|u|del)>([^<\n]*)$/,
+      (all, tag: string, inner: string) => (inner ? `${all}</${tag}>` : ""),
+    );
   if (/`/.test(tail)) {
     const open = tail.replace(/(`+)[\s\S]*?[^`]\1(?!`)/g, "");
     if (/`[^`]*$/.test(open))

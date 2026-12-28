@@ -1,4 +1,5 @@
 import { allCommands, type Command } from "../native-workspace/menu-items.ts";
+import { isMac, keySign, keyText } from "./platform.ts";
 
 const native: readonly Command[] = [
   "undo",
@@ -28,20 +29,22 @@ export type KeyPress = Readonly<{
   ctrlKey: boolean;
   altKey: boolean;
   shiftKey: boolean;
+  metaKey?: boolean;
 }>;
 
 export function pressOf(shortcut: string): KeyPress {
   const plus = shortcut.endsWith("++");
   const parts = (plus ? shortcut.slice(0, -2) : shortcut).split("+");
   const key = plus ? "+" : (parts.pop() ?? "");
+  const code =
+    codes[key] ??
+    (/^[A-Z]$/.test(key)
+      ? `Key${key}`
+      : /^\d$/.test(key)
+        ? `Digit${key}`
+        : key);
   return {
-    code:
-      codes[key] ??
-      (/^[A-Z]$/.test(key)
-        ? `Key${key}`
-        : /^\d$/.test(key)
-          ? `Digit${key}`
-          : key),
+    code: parts.includes("Control") ? `⌃${code}` : code,
     ctrlKey: parts.includes("Ctrl"),
     altKey: parts.includes("Alt"),
     shiftKey: parts.includes("Shift"),
@@ -72,16 +75,16 @@ export type Keys = Readonly<
     Readonly<{ binding: string; enabled: boolean; more?: readonly string[] }>
   >
 >;
-export const goFileKey = "Ctrl+P";
-export const fileTreeKey = "Ctrl+Shift+Y";
-export const sidePanelKey = "Ctrl+.";
-export const activityKey = "Ctrl+Shift+A";
-export const wideKey = "Ctrl+Shift+\\";
+export const goFileKey = keyText("Ctrl+P");
+export const fileTreeKey = keyText("Ctrl+Shift+Y");
+export const sidePanelKey = keyText("Ctrl+.");
+export const activityKey = keyText("Ctrl+Shift+A");
+export const wideKey = keyText("Ctrl+Shift+\\");
 const extra: readonly (readonly [string, AppCommand])[] = [
-  [sidePanelKey, "side-panel"],
-  [wideKey, "wide"],
-  [goFileKey, "go-file"],
-  [fileTreeKey, "file-tree"],
+  ["Ctrl+.", "side-panel"],
+  ["Ctrl+Shift+\\", "wide"],
+  ["Ctrl+P", "go-file"],
+  ["Ctrl+Shift+Y", "file-tree"],
   ["Ctrl+R", "reload"],
   ["Ctrl+Shift++", "zoom-in"],
   ["Ctrl+NumpadAdd", "zoom-in"],
@@ -168,8 +171,23 @@ export function bindKeys(keys: Keys) {
   );
 }
 
-const plain = (press: KeyPress): KeyPress =>
-  press.code === "NumpadEnter" ? { ...press, code: "Enter" } : press;
+const plain = ({
+  code: name,
+  ctrlKey,
+  altKey,
+  shiftKey,
+  metaKey,
+}: KeyPress) => {
+  const code = name === "NumpadEnter" ? "Enter" : name;
+  return isMac && metaKey !== undefined
+    ? {
+        code: ctrlKey ? `⌃${code}` : code,
+        ctrlKey: metaKey,
+        altKey,
+        shiftKey,
+      }
+    : { code, ctrlKey, altKey, shiftKey };
+};
 export const commandOf = (press: KeyPress): AppCommand | undefined => {
   const mark = signature(plain(press));
   return custom.get(mark) ?? fixed.get(mark);
@@ -207,15 +225,40 @@ const names: Readonly<Record<string, string>> = {
   ArrowDown: "↓",
   Quote: "'",
 };
+const macOrder = ["Control", "Alt", "Shift", "Ctrl"];
+const rank = (part: string) =>
+  macOrder.includes(part) ? macOrder.indexOf(part) : macOrder.length;
+const ordered = (parts: readonly string[]) =>
+  isMac ? [...parts].sort((left, right) => rank(left) - rank(right)) : parts;
 export const keyCaps = (binding: string): readonly string[] =>
-  binding
-    .split("+")
-    .map((part) => names[part] ?? part.replace(/^(Key|Digit)/, ""));
+  ordered(binding.split("+")).map(
+    (part) => names[part] ?? keySign(part.replace(/^(Key|Digit)/, "")),
+  );
 export function keyOf(command: AppCommand, fallback = ""): string {
   const id = Object.keys(chosen).find((name) => chosen[name] === command);
   const key = id ? current[id] : undefined;
-  if (!id || !key) return fallback;
-  return key.enabled ? keyCaps(bindingHere(id, key.binding)).join("+") : "";
+  if (!id || !key) return keyText(fallback);
+  return key.enabled
+    ? keyCaps(bindingHere(id, key.binding)).join(isMac ? "" : "+")
+    : "";
+}
+export function acceleratorOf(command: AppCommand, fallback = ""): string {
+  const id = Object.keys(chosen).find((name) => chosen[name] === command);
+  const key = id ? current[id] : undefined;
+  const text =
+    !id || !key ? fallback : key.enabled ? bindingHere(id, key.binding) : "";
+  if (!text) return "";
+  const press = pressOf(text);
+  const control = press.code.startsWith("⌃");
+  return [
+    control && "Ctrl",
+    press.ctrlKey && "Cmd",
+    press.altKey && "Alt",
+    press.shiftKey && "Shift",
+    control ? press.code.slice(1) : press.code,
+  ]
+    .filter(Boolean)
+    .join("+");
 }
 export const withKey = (label: string, command: AppCommand) => {
   const key = keyOf(command);

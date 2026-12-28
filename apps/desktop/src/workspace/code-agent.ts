@@ -1,4 +1,5 @@
 import { isRow, text } from "./values.ts";
+import { isMac } from "./platform.ts";
 
 export type Action =
   | Readonly<{ tool: "list"; path: string }>
@@ -75,7 +76,7 @@ export function protocol(
 ): string {
   const folders = input.folders ?? [];
   if (input.helper) return helperProtocol(input, folders);
-  return `You are the coding agent of Genyxo Desktop. You work in ${folders.length ? "several project folders" : "one project folder"} on ${input.remote ? `a Linux server the user connected over SSH (${input.remote})` : "the user's Windows computer"}.
+  return `You are the coding agent of Genyxo Desktop. You work in ${folders.length ? "several project folders" : "one project folder"} on ${input.remote ? `a Linux server the user connected over SSH (${input.remote})` : isMac ? "the user's Mac" : "the user's Windows computer"}.
 
 Project: ${input.name}
 Branch: ${input.branch ?? "no Git repository"}
@@ -94,7 +95,7 @@ Tools:
 - {"tool": "search", "query": "text"} finds a plain text fragment in project files.
 - {"tool": "edit", "path": "src/index.ts", "search": "exact old text", "replace": "new text"} changes one place. "search" must match the file exactly and occur once.
 - {"tool": "write", "path": "src/new.ts", "content": "full text"} creates a file or replaces it completely.
-- {"tool": "run", "command": "pnpm test"} runs a command in ${input.remote ? "sh" : "cmd.exe"} from the project root and waits up to 10 minutes.
+- {"tool": "run", "command": "pnpm test"} runs a command in ${input.remote ? "sh" : isMac ? "zsh" : "cmd.exe"} from the project root and waits up to 10 minutes.
 - {"tool": "run", "command": "pnpm dev", "title": "Dev server", "background": true} starts a long command or a server and returns its task number at once. "title" is a short name in the user's language.
 - {"tool": "task", "id": 1} shows the state and the latest output of a background task. Add "stop": true to stop it.
 - {"tool": "agent", "title": "Find the settings code", "task": "Full task with everything the helper must know"} gives one independent study task to a helper agent. It can only list, read and search, and does not see this chat. You get its report. Send up to ${MAX_HELPERS} agent blocks in one reply to run them at the same time. Every helper costs the user credits: use helpers only for wide searches in several unrelated places, never for something you can do in a few steps yourself.${

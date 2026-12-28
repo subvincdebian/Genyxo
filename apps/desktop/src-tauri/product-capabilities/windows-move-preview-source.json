@@ -3,6 +3,6 @@
   "description": "Only the main UI may request moving a bounded local preview into a new Code window.",
   "windows": ["main"],
   "local": true,
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": ["allow-desktop-menu-move-preview"]
 }

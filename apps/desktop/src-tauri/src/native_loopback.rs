@@ -37,10 +37,7 @@ pub(crate) enum TransportError {
 // exchange could use this value, together with the pending PKCE verifier.
 pub(crate) struct ReplyCode(String);
 
-#[cfg(all(
-    windows,
-    any(feature = "native-account", feature = "native-account-lab")
-))]
+#[cfg(signed_in)]
 impl ReplyCode {
     pub(crate) fn as_str(&self) -> &str {
         &self.0

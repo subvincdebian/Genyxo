@@ -3,7 +3,7 @@
   "description": "Windows product Account: consented workspace operations with a fixed list, streamed chat and confirmed work in a folder the person selected.",
   "windows": ["main"],
   "local": true,
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": [
     "allow-desktop-account-status",
     "allow-desktop-account-begin",
@@ -69,6 +69,7 @@
     "allow-desktop-storage-clear",
     "allow-desktop-storage-open",
     "allow-desktop-restart",
+    "allow-desktop-menu-bar",
     "allow-desktop-quick-take",
     "allow-desktop-code-worktrees",
     "allow-desktop-code-worktree-remove",

@@ -104,6 +104,16 @@ async function one<T>(
   return parsed;
 }
 
+export type BarRow = Readonly<{ id: string; title: string; keys: string }>;
+export type MenuBar = Readonly<{
+  app: readonly BarRow[];
+  words: readonly string[];
+  groups: readonly Readonly<{
+    id: string;
+    title: string;
+    rows: readonly (BarRow | null)[];
+  }>[];
+}>;
 export type TurnFile = Readonly<{
   name: string;
   mime_type: string;
@@ -350,6 +360,13 @@ export const api = {
   onTray: async (handle: (id: string) => void) => {
     if (!isTauri()) return () => {};
     return listen<unknown>("desktop:tray", ({ payload }) =>
+      handle(text(payload)),
+    );
+  },
+  menuBar: (bar: MenuBar) => command("desktop_menu_bar", { bar }),
+  onMenu: async (handle: (id: string) => void) => {
+    if (!isTauri()) return () => {};
+    return listen<unknown>("desktop:menu", ({ payload }) =>
       handle(text(payload)),
     );
   },

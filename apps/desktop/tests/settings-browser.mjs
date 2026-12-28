@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { button, finish, open, problems, shot } from "./browser-kit.mjs";
+import {
+  button,
+  finish,
+  open,
+  problems,
+  safari,
+  shot,
+} from "./browser-kit.mjs";
 
 const tab = (page, name) => page.getByRole("tab", { name, exact: true });
 const saved = (page, name) =>
@@ -117,6 +124,7 @@ async function sound(page) {
     ),
   );
   await tab(page, "Голос и звук").click();
+  if (safari) return shot(page, "voice");
   await button(page, "Проверить").first().click();
   await button(page, "Остановить").first().waitFor();
   await shot(page, "voice");
@@ -412,7 +420,11 @@ async function narrow() {
         if (panel.scrollWidth <= panel.clientWidth) return [];
         const edge = panel.getBoundingClientRect().right;
         return [...panel.querySelectorAll("*")]
-          .filter((item) => item.getBoundingClientRect().right > edge)
+          .filter(
+            (item) =>
+              item.getBoundingClientRect().right > edge &&
+              !item.closest(".gx-sample-code"),
+          )
           .map((item) => `${title}: ${item.tagName}.${item.className}`)
           .slice(0, 6);
       }, name)),

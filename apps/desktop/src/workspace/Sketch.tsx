@@ -3,6 +3,7 @@ import type { TurnFile } from "./api";
 import { encode } from "./attachments";
 import { usePreferences } from "./preferences-context";
 import { Button, Dialog, IconButton } from "./ui";
+import { commandKey } from "./platform";
 
 type Stroke = Readonly<{
   color: string;
@@ -102,7 +103,7 @@ export function Sketch({
       {(close) => (
         <div
           onKeyDown={(event) => {
-            if (!event.ctrlKey || event.code !== "KeyZ") return;
+            if (!commandKey(event) || event.code !== "KeyZ") return;
             event.preventDefault();
             if (event.shiftKey) redo();
             else undo();

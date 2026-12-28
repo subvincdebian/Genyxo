@@ -19,6 +19,10 @@ on:
         description: "Retain unsigned installers as CI run artifacts for 3 days"
         type: boolean
         default: false
+      skip_installers:
+        description: "Run only the Safari engine scenarios and the driven Mac app"
+        type: boolean
+        default: false
 
 # No release, signing, production credentials or deployment.
 permissions:
@@ -29,8 +33,106 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  safari:
+    name: Interface in the Safari engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GENYXO_BROWSER: webkit
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm --filter @genyxo/desktop... --filter genyxo-frontend --filter subscription-api-backend install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @genyxo/desktop run build
+      - run: pnpm --filter genyxo-frontend exec playwright install --with-deps webkit
+      - name: Run the scenarios
+        working-directory: apps/desktop
+        run: |
+          mkdir "$RUNNER_TEMP/safari"
+          failed=0
+          printf '%s\n' mac window look languages settings chat code plugins quick format activity pet files sheet slides |
+            xargs -P 3 -I{} sh -c 'mkdir "$RUNNER_TEMP/safari/{}"; if timeout 240 node tests/{}-browser.mjs "$RUNNER_TEMP/safari/{}" > "$RUNNER_TEMP/safari/{}.log" 2>&1; then echo "ok {}"; else echo "FAILED {}"; exit 1; fi' || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: desktop-safari-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/safari
+          if-no-files-found: ignore
+          retention-days: 3
+
+  drive:
+    name: Signed-in Mac app against a test server
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm --filter @genyxo/desktop... --filter subscription-api-backend install --frozen-lockfile --ignore-scripts
+      - run: pnpm run build
+      - name: Build an old and a new version for the test server
+        run: |
+          key="$RUNNER_TEMP/rehearsal.key"
+          pnpm exec tauri signer generate --ci --password rehearsal --write-keys "$key" > /dev/null
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=rehearsal
+          real=$(node -p 'require("./package.json").version')
+          bundle=src-tauri/target/debug/bundle/macos
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/old"
+          for version in 9.9.9 "$real"; do
+            VERSION="$version" KEY="$(cat "$key.pub")" node -e '
+              require("node:fs").writeFileSync(`${process.env.RUNNER_TEMP}/drive.json`, JSON.stringify({
+                version: process.env.VERSION,
+                build: { beforeBuildCommand: "" },
+                bundle: { createUpdaterArtifacts: true },
+                plugins: { updater: {
+                  pubkey: process.env.KEY.trim(),
+                  endpoints: ["http://127.0.0.1:38600/desktop/latest.json"],
+                  dangerousInsecureTransportProtocol: true,
+                } },
+              }))'
+            pnpm exec tauri build --debug --bundles app --config "$RUNNER_TEMP/drive.json" --features native-account-dev
+            if [[ "$version" == 9.9.9 ]]; then
+              cp "$bundle/"*.app.tar.gz "$RUNNER_TEMP/new/update.tar.gz"
+              SIGNATURE="$(cat "$bundle/"*.app.tar.gz.sig)" node -e '
+                const file = { signature: process.env.SIGNATURE, url: "http://127.0.0.1:38600/desktop/update.tar.gz" };
+                require("node:fs").writeFileSync(`${process.env.RUNNER_TEMP}/new/latest.json`, JSON.stringify({
+                  version: "9.9.9", notes: "Test", pub_date: new Date().toISOString(),
+                  platforms: { "darwin-aarch64": file, "darwin-x86_64": file },
+                }))'
+            fi
+          done
+          ditto "$bundle/Genyxo Desktop.app" "$RUNNER_TEMP/old/Genyxo Desktop.app"
+      - name: Drive the app
+        run: node tests/mac-app.mjs "$RUNNER_TEMP/old/Genyxo Desktop.app" "$RUNNER_TEMP/new/latest.json" "$RUNNER_TEMP/new/update.tar.gz" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: desktop-drive-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 3
+
   verify:
     name: Desktop / ${{ matrix.host }} / ${{ matrix.profile }}
+    if: github.event_name != 'workflow_dispatch' || !inputs.skip_installers
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -55,17 +157,25 @@ jobs:
             bundle: dmg
             suffix: dmg
             profile: shell
+          - runner: macos-15
+            host: aarch64-apple-darwin
+            arch: arm64
+            bundle: dmg
+            suffix: dmg
+            profile: account-compiled
+            target: universal-apple-darwin
     env:
       CARGO_INCREMENTAL: "0"
       DESKTOP: apps/desktop
       EXPECTED_HOST: ${{ matrix.host }}
       EXPECTED_ARCH: ${{ matrix.arch }}
       DESKTOP_PROFILE: ${{ matrix.profile }}
-      # Compile the real Windows integration in its own lane. CI's installed
+      BUNDLE_TARGET: ${{ matrix.target }}
+      # Compile the real system integration in its own lane. CI's installed
       # smoke must not activate real Account, remote models or credit spend.
       GENYXO_DESKTOP_ENABLE_NATIVE_ACCOUNT: "0"
       BUNDLE: ${{ matrix.bundle }}
-      INSTALLER_GLOB: apps/desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.suffix }}
+      INSTALLER_GLOB: apps/desktop/src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle/${{ matrix.bundle }}/*.${{ matrix.suffix }}
     defaults:
       run:
         shell: bash
@@ -112,9 +222,14 @@ jobs:
       - name: Bundle with the workspace CLI
         run: |
           start=$SECONDS
-          args=(--bundles "$BUNDLE" --no-sign)
+          args=(--bundles "$BUNDLE")
+          if [[ "$RUNNER_OS" != macOS ]]; then args+=(--no-sign); fi
           if [[ "$DESKTOP_PROFILE" == account-compiled ]]; then
             args+=(--features native-account)
+          fi
+          if [[ -n "$BUNDLE_TARGET" ]]; then
+            (cd "$DESKTOP/src-tauri" && rustup target add aarch64-apple-darwin x86_64-apple-darwin)
+            args+=(--target "$BUNDLE_TARGET")
           fi
           pnpm --filter @genyxo/desktop exec tauri build "${args[@]}" -- --locked
           echo "PACK_SECONDS=$((SECONDS-start))" >> "$GITHUB_ENV"
@@ -174,6 +289,7 @@ jobs:
           executable="$app/Contents/MacOS/$binary"
           test -x "$executable"
           lipo "$executable" -verify_arch arm64
+          if [[ -n "$BUNDLE_TARGET" ]]; then lipo "$executable" -verify_arch x86_64; fi
           for run in 1 2; do
             open -n "$app"
             pid=''
@@ -183,8 +299,9 @@ jobs:
             done
             test -n "$pid"
             ps -p "$pid" -o command= | grep -F -- "$executable"
-            sleep 2
+            sleep 8
             kill -0 "$pid"
+            screencapture -x "$RUNNER_TEMP/mac-window-$run.png" || true
             osascript -e 'with timeout of 15 seconds' -e 'tell application id "com.genyxo.desktop" to quit' -e 'end timeout'
             for _ in {1..20}; do
               if ! kill -0 "$pid" 2>/dev/null; then break; fi
@@ -192,6 +309,25 @@ jobs:
             done
             if kill -0 "$pid" 2>/dev/null; then echo "Did not quit on run $run"; exit 1; fi
           done
+      - name: Rehearse the signed update with a throwaway key
+        if: matrix.target == 'universal-apple-darwin'
+        run: |
+          key="$RUNNER_TEMP/rehearsal.key"
+          pnpm --filter @genyxo/desktop exec tauri signer generate --ci --password rehearsal --write-keys "$key" > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=rehearsal \
+            pnpm --filter @genyxo/desktop exec tauri bundle --bundles app --target "$BUNDLE_TARGET" --config src-tauri/tauri.release.conf.json --features native-account
+          bundle="$DESKTOP/src-tauri/target/$BUNDLE_TARGET/release/bundle/macos"
+          ls -la "$bundle"
+          test -s "$(echo "$bundle"/*.app.tar.gz)"
+          test -s "$(echo "$bundle"/*.app.tar.gz.sig)"
+      - name: Keep pictures of the opened window
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-window-${{ matrix.profile }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mac-window-*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Retain test installer only when explicitly requested
         if: github.event_name == 'workflow_dispatch' && inputs.keep_installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

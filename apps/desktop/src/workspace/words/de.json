@@ -560,7 +560,7 @@
   "Microphone access is off. Allow it in Windows settings.": "Der Mikrofonzugriff ist aus. Erlauben Sie ihn in den Windows-Einstellungen.",
   "Microphone is off": "Mikrofon ist aus",
   "Microphone volume": "Mikrofonlautstärke",
-  "Minimize": "Minimieren",
+  "Minimize": "Im Dock ablegen",
   "Mode": "Modus",
   "Model": "Modell",
   "Model for the pet": "Modell des Haustiers",
@@ -1945,5 +1945,17 @@
   "Download files as PDF, Word, Excel and PowerPoint.": "Dateien lassen sich als PDF, Word, Excel und PowerPoint herunterladen.",
   "All settings are now in the app, along with the pet, themes and work from your phone.": "Alle Einstellungen sind jetzt in der App, dazu das Haustier, Designs und die Arbeit vom Handy.",
   "Create files, tasks and projects with the plus in the sidebar.": "Dateien, Aufgaben und Projekte erstellen Sie mit dem Plus in der Seitenleiste.",
-  "Your name, photo and credits are in the sidebar.": "Name, Foto und Credits stehen in der Seitenleiste."
+  "Your name, photo and credits are in the sidebar.": "Name, Foto und Credits stehen in der Seitenleiste.",
+  "Services": "Dienste",
+  "Hide Genyxo": "Genyxo ausblenden",
+  "Hide Others": "Andere ausblenden",
+  "Show All": "Alle einblenden",
+  "Quit Genyxo": "Genyxo beenden",
+  "Zoom": "Zoomen",
+  "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.": "Erlauben Sie Genyxo unter „Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen“. Der Text ist hier.",
+  "Allow Genyxo in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Genyxo.": "Erlauben Sie Genyxo unter „Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme“ und starten Sie Genyxo neu.",
+  "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.": "Genyxo läuft jetzt auf dem Mac. Es ist eine Beta: Sag uns, wenn etwas nicht klappt.",
+  "Lists and headings in documents keep your place while you type.": "Listen und Überschriften in Dokumenten behalten beim Tippen die Schreibposition.",
+  "Opening your saved sign-in": "Deine gespeicherte Anmeldung wird geöffnet",
+  "If macOS asks about the keychain, enter your Mac password and choose Always Allow. This can happen after an update.": "Wenn macOS nach dem Schlüsselbund fragt, gib dein Mac-Passwort ein und wähle „Immer erlauben“. Das kann nach einem Update passieren."
 }

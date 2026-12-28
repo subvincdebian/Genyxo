@@ -3,7 +3,7 @@
   "description": "The second bundled window runs the same workspace as the main one: the same fixed list, no arbitrary commands.",
   "windows": ["code-window"],
   "local": true,
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": [
     "allow-desktop-version",
     "core:event:allow-listen",
@@ -72,6 +72,7 @@
     "allow-desktop-storage-clear",
     "allow-desktop-storage-open",
     "allow-desktop-restart",
+    "allow-desktop-menu-bar",
     "allow-desktop-code-worktrees",
     "allow-desktop-code-worktree-remove",
     "allow-desktop-code-move",

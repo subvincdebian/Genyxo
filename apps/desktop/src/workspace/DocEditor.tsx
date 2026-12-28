@@ -49,6 +49,7 @@ import { openExternal } from "./Markdown";
 import { loadMath, watchMath } from "./math-engine";
 import { usePreferences } from "./preferences-context";
 import { useFeedback } from "./ui";
+import { commandKey } from "./platform";
 
 export type DocHandle = Readonly<{
   undo: () => void;
@@ -326,7 +327,7 @@ export function DocEditor({
   function press(event: KeyboardEvent<HTMLDivElement>) {
     const root = host.current;
     if (!root || !editable) return;
-    const command = event.ctrlKey || event.metaKey;
+    const command = commandKey(event);
     const stop = () => {
       event.preventDefault();
       event.stopPropagation();
@@ -446,7 +447,7 @@ export function DocEditor({
     const link = target.closest("a");
     if (link) {
       event.preventDefault();
-      if (event.ctrlKey || !editable) openExternal(link.href);
+      if (commandKey(event) || !editable) openExternal(link.href);
     }
     if (!editable) return;
     const math = target.closest<HTMLElement>("[data-tex]");

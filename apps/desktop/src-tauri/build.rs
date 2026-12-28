@@ -1,9 +1,23 @@
 fn main() {
-    let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
+    let system = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let windows = system == "windows";
+    let desk = windows || system == "macos";
     let lab = windows && std::env::var_os("CARGO_FEATURE_NATIVE_ACCOUNT_LAB").is_some();
-    let account = windows && std::env::var_os("CARGO_FEATURE_NATIVE_ACCOUNT").is_some();
+    let account = desk && std::env::var_os("CARGO_FEATURE_NATIVE_ACCOUNT").is_some();
+    for (name, on) in [
+        ("desk", desk),
+        ("menus", desk && !lab),
+        ("product", account),
+        ("signed_in", account || lab),
+        ("old_menu", !windows && !account || lab),
+    ] {
+        println!("cargo:rustc-check-cfg=cfg({name})");
+        if on {
+            println!("cargo:rustc-cfg={name}");
+        }
+    }
     let mut commands = vec!["desktop_version"];
-    if windows {
+    if desk {
         commands.extend([
             "desktop_menu_window",
             "desktop_window_state",
@@ -91,6 +105,7 @@ fn main() {
             "desktop_storage_clear",
             "desktop_storage_open",
             "desktop_restart",
+            "desktop_menu_bar",
             "desktop_quick_state",
             "desktop_quick_hide",
             "desktop_quick_edit",

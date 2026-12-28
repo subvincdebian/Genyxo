@@ -12,6 +12,7 @@ import {
 } from "./shortcuts";
 import { Button, CopyButton, Dialog, Loading, Problem } from "./ui";
 import { checkUpdate, downloadUpdate, useUpdate } from "./update-store";
+import { isMac } from "./platform";
 
 export type MenuDialogId =
   | "browser"
@@ -154,6 +155,19 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.4.0",
+      items: [
+        t(
+          "Genyxo now runs on Mac. It is a beta: tell us if something goes wrong.",
+          "Genyxo теперь работает на Mac. Это бета: напишите нам, если что-то пойдёт не так.",
+        ),
+        t(
+          "Lists and headings in documents keep your place while you type.",
+          "Списки и заголовки в документах больше не сбивают место ввода.",
+        ),
+      ],
+    },
+    {
       version: "0.3.0",
       items: [
         t(
@@ -260,7 +274,9 @@ function Troubleshoot() {
         current &&
         setFacts([
           [t("Version", "Версия"), version || "—"],
-          ["WebView2", /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"],
+          isMac
+            ? ["WebKit", /WebKit\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"]
+            : ["WebView2", /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"],
           [t("Account", "Аккаунт"), account],
           [t("Models", "Модели"), models],
           [t("Chats", "Чаты"), chats],

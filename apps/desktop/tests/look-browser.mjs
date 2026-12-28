@@ -112,6 +112,9 @@ await page.keyboard.press("Escape");
 await settings.waitFor({ state: "hidden" });
 
 await page.keyboard.press("Control+k");
+await finder.waitFor();
+await page.keyboard.press("Escape");
+await page.keyboard.press("Control+k");
 await finder.getByRole("tab", { name: "Settings" }).click();
 assert.ok((await finder.getByRole("option").count()) > 15);
 await shot(page, "search-all-settings");

@@ -71,6 +71,10 @@ function Quick() {
       "This is a password field. Genyxo does not type there.",
       "Это поле пароля. Туда Genyxo не печатает.",
     ),
+    access: t(
+      "Allow Genyxo in System Settings → Privacy & Security → Accessibility. The text is here.",
+      "Разрешите Genyxo в «Настройки → Конфиденциальность и безопасность → Универсальный доступ». Текст здесь.",
+    ),
     blocked: t(
       "This program does not accept typing. Copy the text.",
       "Эта программа не принимает ввод. Скопируйте текст.",

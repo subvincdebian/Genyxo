@@ -1,11 +1,11 @@
 use crate::code_workspace::{
-    CodeState, MAX_ENTRIES, REPARSE, Reply, SKIPPED, allowed, blocking, resolve_file, secret,
+    CodeState, MAX_ENTRIES, Reply, SKIPPED, allowed, blocking, resolve_file, secret,
 };
+use crate::os::files::linked;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
 use std::{
     fs,
-    os::windows::fs::MetadataExt,
     path::Path,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -53,7 +53,7 @@ fn changed(root: &Path, since: SystemTime) -> Vec<Found> {
             ) else {
                 continue;
             };
-            if meta.file_attributes() & REPARSE != 0 {
+            if linked(&meta) {
                 continue;
             }
             let path = format!("{prefix}{name}");
@@ -138,7 +138,8 @@ mod tests {
 
     #[test]
     fn only_fresh_documents_are_found_and_read() {
-        let root = std::env::temp_dir().join(format!("genyxo-documents-{}", std::process::id()));
+        let root =
+            crate::os::files::scratch().join(format!("genyxo-documents-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for folder in ["out", "node_modules/pkg", ".hidden"] {
             fs::create_dir_all(root.join(folder)).unwrap();

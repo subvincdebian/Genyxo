@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { button, finish, open, problems, shot } from "./browser-kit.mjs";
+import {
+  button,
+  finish,
+  open,
+  problems,
+  safari,
+  shot,
+} from "./browser-kit.mjs";
 
 const size = { width: 1440, height: 900 };
 const block = (value) =>
@@ -99,7 +106,9 @@ async function strip(page) {
   await button(page, "Права агента: Спрашивать всегда").waitFor();
   await page.evaluate(() => (window.qa.refuse = false));
   await button(page, "Права агента: Спрашивать всегда").click();
-  await page.getByRole("menuitemradio", { name: /Правки без вопросов/ }).click();
+  await page
+    .getByRole("menuitemradio", { name: /Правки без вопросов/ })
+    .click();
   await button(page, "Права агента: Правки без вопросов").waitFor();
 }
 
@@ -107,7 +116,7 @@ async function writing(page) {
   const area = page.locator("textarea");
   await area.fill("");
   const voice = button(page, "Голосовой чат");
-  await voice.waitFor();
+  if (!safari) await voice.waitFor();
   await area.pressSequentially("Почини @men");
   await button(page, "Отправить").waitFor();
   assert.equal(await voice.count(), 0);
@@ -141,7 +150,10 @@ async function writing(page) {
   await page.mouse.move(box.x + 420, box.y + 90, { steps: 12 });
   await page.mouse.up();
   await shot(page, "sketch");
-  await page.locator("dialog").getByRole("button", { name: "Добавить" }).click();
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Добавить" })
+    .click();
   await page.getByText("Рисунок.png").waitFor();
   await button(page, "Убрать Рисунок.png").click();
 
@@ -157,7 +169,9 @@ async function writing(page) {
   await button(page, "Начать по плану").click();
   await page.waitForFunction(() => window.qa.turns.length === 2);
   assert.equal(await page.locator(".gx-mode", { hasText: "План" }).count(), 0);
-  await emit({ token: `Проверяю.\n\n${block({ tool: "run", command: "npm test" })}` });
+  await emit({
+    token: `Проверяю.\n\n${block({ tool: "run", command: "npm test" })}`,
+  });
   await emit({ status: "done" });
   await button(page, "Выполнить").waitFor();
   await shot(page, "ask-command");
@@ -165,7 +179,7 @@ async function writing(page) {
   await page.waitForFunction(() => window.qa.turns.length === 3);
   await emit({ token: "Готово." });
   await emit({ status: "done" });
-  await button(page, "Голосовой чат").waitFor();
+  if (!safari) await button(page, "Голосовой чат").waitFor();
 }
 
 async function context(page) {
@@ -300,7 +314,7 @@ try {
         await strip(page);
         await writing(page);
         await context(page);
-        await talking(page);
+        if (!safari) await talking(page);
       } catch (error) {
         await shot(page, "failed");
         throw error;

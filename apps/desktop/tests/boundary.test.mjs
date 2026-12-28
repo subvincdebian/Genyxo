@@ -23,7 +23,7 @@ test('capability is local-only, scoped to the main shell, without general purpos
     '"desktop_version"'
   ]);
   assert.match(nativeMain, /generate_handler!\[\s*desktop_version,/);
-  assert.match(nativeMain, /#\[cfg\(all\(windows, feature = "native-account"\)\)\]\s*native_account::desktop_account_status,/);
+  assert.match(nativeMain, /#\[cfg\(product\)\]\s*native_account::desktop_account_status,/);
   assert.match(nativeMain, /#\[cfg\(all\(windows, feature = "native-account-lab"\)\)\]\s*native_account_lab::desktop_lab_auth_status,/);
 });
 test('updates come only over HTTPS from the product site and must be signed for their version', () => {
@@ -101,6 +101,7 @@ test('browser launch is not exposed in normal IPC; native Account and LAB are di
     "allow-desktop-code-write",
     "allow-desktop-flash",
     "allow-desktop-font",
+    "allow-desktop-menu-bar",
     "allow-desktop-notify",
     "allow-desktop-open-link",
     "allow-desktop-pet-show",

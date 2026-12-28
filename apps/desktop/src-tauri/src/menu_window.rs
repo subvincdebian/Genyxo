@@ -6,10 +6,12 @@ use tauri::{
     Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     webview::NewWindowResponse,
 };
+#[cfg(windows)]
 use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::GetForegroundWindow};
 
 pub(crate) const CODE: &str = "code-window";
-pub(crate) const OWN_FRAME: bool = cfg!(not(feature = "native-account-lab")) && !tauri::is_dev();
+pub(crate) const OWN_FRAME: bool =
+    cfg!(windows) && cfg!(not(feature = "native-account-lab")) && !tauri::is_dev();
 static MENU_BUSY: AtomicBool = AtomicBool::new(false);
 
 pub(crate) struct MenuLease;
@@ -28,10 +30,12 @@ impl Drop for MenuLease {
 }
 pub(crate) const BACKGROUND: &str = "desktop-menu-background";
 
+#[cfg(windows)]
 fn owns_foreground(owner: HWND, foreground: HWND) -> bool {
     !owner.0.is_null() && owner == foreground
 }
 
+#[cfg(windows)]
 pub(crate) fn still_foreground(owner: HWND) -> bool {
     owns_foreground(owner, unsafe { GetForegroundWindow() })
 }
@@ -45,13 +49,24 @@ pub(crate) fn trusted_owner(window: &WebviewWindow) -> Result<isize, &'static st
     {
         return Err("desktop-menu-untrusted");
     }
-    let hwnd = window.hwnd().map_err(|_| "desktop-menu-untrusted")?;
+    let id = native_id(window).ok_or("desktop-menu-untrusted")?;
     // The OS foreground top-level window is authoritative. Tao's cached focus can lag a
     // WebView2 file picker or a browser child-control focus transition in the same window.
-    if !still_foreground(hwnd) {
+    #[cfg(windows)]
+    let front = still_foreground(HWND(id as *mut _));
+    #[cfg(not(windows))]
+    let front = window.is_focused().unwrap_or(false);
+    if !front {
         return Err(BACKGROUND);
     }
-    Ok(hwnd.0 as isize)
+    Ok(id)
+}
+
+pub(crate) fn native_id(window: &WebviewWindow) -> Option<isize> {
+    #[cfg(windows)]
+    return window.hwnd().ok().map(|hwnd| hwnd.0 as isize);
+    #[cfg(not(windows))]
+    window.ns_window().ok().map(|pointer| pointer as isize)
 }
 
 #[cfg(test)]
@@ -66,6 +81,7 @@ mod tests {
         assert_eq!(inside(50, 2000, 0, 1020), 0);
     }
 
+    #[cfg(windows)]
     #[test]
     fn only_current_exact_non_null_native_window_is_foreground() {
         let main = HWND(std::ptr::without_provenance_mut(10));
@@ -86,6 +102,7 @@ pub(crate) enum WindowAction {
     Minimize,
     ToggleMaximize,
     CloseWindow,
+    Drag,
     Exit,
 }
 
@@ -98,7 +115,10 @@ pub(crate) fn focus(window: &WebviewWindow) -> Result<(), &'static str> {
 }
 
 pub(crate) fn create_code(app: &tauri::AppHandle) -> Result<WebviewWindow, &'static str> {
-    WebviewWindowBuilder::new(app, CODE, WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, CODE, WebviewUrl::App("index.html".into()));
+    #[cfg(target_os = "macos")]
+    let builder = crate::os::frame::native(builder);
+    builder
         .title("Genyxo Desktop")
         .inner_size(1024.0, 704.0)
         .min_inner_size(480.0, 360.0)
@@ -184,6 +204,11 @@ pub(crate) async fn desktop_menu_window(
         WindowAction::ToggleMaximize => {
             return toggle_size(&window).map_err(|_| "Window could not resize");
         }
+        WindowAction::Drag => {
+            return window
+                .start_dragging()
+                .map_err(|_| "Window could not be moved");
+        }
         WindowAction::CloseWindow => {
             return window.close().map_err(|_| "Window could not close");
         }
@@ -203,7 +228,10 @@ pub(crate) async fn desktop_menu_window(
             .is_fullscreen()
             .and_then(|value| window.set_fullscreen(!value))
             .map_err(|_| "Fullscreen unavailable"),
-        WindowAction::Minimize | WindowAction::ToggleMaximize | WindowAction::CloseWindow => Ok(()),
+        WindowAction::Minimize
+        | WindowAction::ToggleMaximize
+        | WindowAction::CloseWindow
+        | WindowAction::Drag => Ok(()),
         WindowAction::Exit => {
             app.exit(0);
             Ok(())

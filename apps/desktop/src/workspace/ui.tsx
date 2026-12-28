@@ -15,7 +15,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { canRetry, readFailure } from "./contracts";
 import type { FilterGroup } from "./catalog-filters";
 import { Icon, type IconName } from "./icons";
@@ -24,6 +24,7 @@ import { usePreferences } from "./preferences-context";
 import { copyRich } from "./rich-copy";
 import { useSignal } from "./signals";
 import { useKeptScroll } from "./use-kept";
+import { keyText } from "./platform";
 
 export { Icon, type IconName };
 
@@ -146,6 +147,27 @@ export type PopoverHandle = Readonly<{
   openAt: (x: number, y: number) => void;
 }>;
 
+let held = false;
+const releases = ["pointerup", "pointercancel"] as const;
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", () => (held = true), true);
+  for (const name of releases)
+    window.addEventListener(name, () => (held = false), true);
+}
+function afterPress(show: () => void) {
+  if (!held) return show();
+  const wait = new AbortController();
+  for (const name of releases)
+    window.addEventListener(
+      name,
+      () => {
+        wait.abort();
+        setTimeout(show);
+      },
+      { capture: true, signal: wait.signal },
+    );
+}
+
 export function Popover({
   trigger,
   className = "",
@@ -178,11 +200,13 @@ export function Popover({
 
   const point = useRef<DOMRect | null>(null);
   useImperativeHandle(handle, () => ({
-    openAt: (x, y) => {
-      if (popup.current?.matches(":popover-open")) popup.current.hidePopover();
-      point.current = new DOMRect(x, y, 0, 0);
-      popup.current?.showPopover();
-    },
+    openAt: (x, y) =>
+      afterPress(() => {
+        if (popup.current?.matches(":popover-open"))
+          popup.current.hidePopover();
+        point.current = new DOMRect(x, y, 0, 0);
+        popup.current?.showPopover();
+      }),
   }));
 
   function position() {
@@ -353,6 +377,12 @@ export function Menu({
   );
 }
 
+const dialogs = new Map<HTMLDialogElement, () => void>();
+export function finishClosing() {
+  const leaving = [...dialogs].filter(([element]) => !element.open);
+  if (leaving.length) flushSync(() => leaving.forEach(([, leave]) => leave()));
+}
+
 export function Dialog({
   title,
   onClose,
@@ -378,14 +408,17 @@ export function Dialog({
     const element = dialog.current;
     if (!element) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const leave = () => finish.current();
     const closed = () => {
-      timer = setTimeout(() => finish.current(), closing);
+      timer = setTimeout(leave, closing);
     };
     element.showModal();
+    dialogs.set(element, leave);
     element.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     element.addEventListener("close", closed);
     return () => {
       clearTimeout(timer);
+      dialogs.delete(element);
       element.removeEventListener("close", closed);
       element.close();
     };
@@ -1027,7 +1060,7 @@ export function SearchButton({
         type="button"
         className="gx-icon-button gx-filter"
         aria-label={label}
-        title={`${label} (Ctrl+F)`}
+        title={keyText(`${label} (Ctrl+F)`)}
         onClick={() => setOpened("click")}
       >
         <Icon name="search" />

@@ -3,7 +3,7 @@
   "description": "The see-through pet window: a short chat with a fixed list, a picture of the screen only after the person chooses it, no folders, terminal or account changes.",
   "windows": ["pet"],
   "local": true,
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

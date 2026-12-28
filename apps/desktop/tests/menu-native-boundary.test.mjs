@@ -9,7 +9,7 @@ test("both menu windows have only fixed local operations and separate scopes", (
     source("src-tauri/product-capabilities/windows-menu.json"),
   );
   assert.deepEqual(cap.windows, ["main", "code-window"]);
-  assert.deepEqual(cap.platforms, ["windows"]);
+  assert.deepEqual(cap.platforms, ["windows", "macOS"]);
   assert.equal(cap.local, true);
   assert.equal(cap.remote, undefined);
   assert.deepEqual([...cap.permissions].sort(), [
@@ -36,7 +36,7 @@ test("the second window gets exactly the main window's fixed commands and nothin
     source("src-tauri/product-capabilities/windows-second-window.json"),
   );
   assert.deepEqual(second.windows, ["code-window"]);
-  assert.deepEqual(second.platforms, ["windows"]);
+  assert.deepEqual(second.platforms, ["windows", "macOS"]);
   assert.equal(second.local, true);
   assert.equal(second.remote, undefined);
   assert.deepEqual(
@@ -65,7 +65,7 @@ test("the pet window has a short fixed list without folders, terminal or account
     source("src-tauri/product-capabilities/windows-pet.json"),
   );
   assert.deepEqual(pet.windows, ["pet"]);
-  assert.deepEqual(pet.platforms, ["windows"]);
+  assert.deepEqual(pet.platforms, ["windows", "macOS"]);
   assert.equal(pet.local, true);
   assert.equal(pet.remote, undefined);
   assert.deepEqual(
@@ -114,13 +114,23 @@ test("the quick window only hands over a question and types dictated words", () 
   const type = rust.slice(rust.indexOf("async fn desktop_quick_type"));
   assert.ok(
     type.indexOf("secret_field()") > 0 &&
-      type.indexOf("secret_field()") < type.indexOf("SendInput"),
+      type.indexOf("secret_field()") < type.indexOf("type_text("),
   );
+  for (const system of ["windows", "macos"])
+    assert.match(
+      source(`src-tauri/src/${system}/keys.rs`),
+      /for part in [^{]+\{\s*if !still\(\) \{\s*return "moved";/,
+    );
   assert.doesNotMatch(source("src/workspace/quick/QuickApp.tsx"), /localStorage/);
 });
 test("pictures of the screen are never written to disk or taken without a chosen source", () => {
   const rust = source("src-tauri/src/screen_view.rs");
-  assert.doesNotMatch(rust, /std::fs|File::create|fs::write/);
+  for (const text of [
+    rust,
+    source("src-tauri/src/windows/screen.rs"),
+    source("src-tauri/src/macos/screen.rs"),
+  ])
+    assert.doesNotMatch(text, /std::fs|File::create|fs::write/);
   assert.match(rust, /companion_window/);
 });
 test("native Code has a single fixed bundled URL, same navigation restrictions and no browser popups", () => {
@@ -142,20 +152,24 @@ test("manual console is one locally consented action, not access to a shell", ()
     source("src-tauri/product-capabilities/windows-manual-terminal.json"),
   );
   assert.deepEqual(permissions.windows, ["main", "code-window"]);
-  assert.deepEqual(permissions.platforms, ["windows"]);
+  assert.deepEqual(permissions.platforms, ["windows", "macOS"]);
   assert.equal(permissions.local, true);
   assert.equal(permissions.remote, undefined);
   assert.deepEqual(permissions.permissions, ["allow-desktop-menu-open-terminal"]);
-  assert.match(main, /#\[cfg\(all\(windows, not\(feature = "native-account-lab"\)\)\)\]\s+menu_terminal::desktop_menu_open_terminal/);
-  assert.match(main, /#\[cfg\(all\(windows, not\(feature = "native-account-lab"\)\)\)\]\s+\{?\s*app\.add_capability\(include_str!\(\s*"\.\.\/product-capabilities\/windows-manual-terminal\.json"/);
+  assert.match(main, /#\[cfg\(menus\)\]\s+menu_terminal::desktop_menu_open_terminal/);
+  assert.match(main, /#\[cfg\(menus\)\]\s+\{?\s*app\.add_capability\(include_str!\(\s*"\.\.\/product-capabilities\/windows-manual-terminal\.json"/);
 
   const rust = source("src-tauri/src/menu_terminal.rs");
   assert.match(rust, /desktop_menu_open_terminal\(\s*window: WebviewWindow,?\s*\)/);
   assert.match(rust, /let owner = trusted_owner\(&window\)\?/);
-  assert.match(rust, /if process_is_elevated\(\)\?/);
-  assert.match(rust, /MB_OKCANCEL \| MB_DEFBUTTON2/);
-  assert.match(rust, /IDCANCEL => return Ok\(false\)/);
-  assert.match(rust, /None,\s+None,\s+false,\s+CREATE_NEW_CONSOLE \| CREATE_UNICODE_ENVIRONMENT/);
+  const windows = source("src-tauri/src/windows/console.rs");
+  assert.match(windows, /MB_OKCANCEL \| MB_DEFBUTTON2/);
+  assert.match(windows, /IDCANCEL => return Ok\(false\)/);
+  assert.match(windows, /None,\s+None,\s+false,\s+CREATE_NEW_CONSOLE \| CREATE_UNICODE_ENVIRONMENT/);
+  const mac = source("src-tauri/src/macos/console.rs");
+  assert.match(mac, /if !ask\([\s\S]+?return Ok\(false\);[\s\S]+?\.args\(\["-a", "Terminal"\]\)/);
+  for (const text of [windows, mac])
+    assert.match(text, /if process_is_elevated\(\)\?/);
   assert.doesNotMatch(rust, /std::env|std::process|\.output\(|\.stdin\(|\.stdout\(/);
   assert.match(source("src/menu-os.ts"), /invoke<unknown>\("desktop_menu_open_terminal"\)/);
 });
@@ -168,19 +182,28 @@ test("preview move has separate local source and recipient scopes without genera
   assert.deepEqual(target.windows, ["code-window"]);
   assert.deepEqual(target.permissions, ["allow-desktop-menu-receive-preview", "allow-desktop-menu-confirm-preview"]);
   for (const capability of [start, target]) {
-    assert.deepEqual(capability.platforms, ["windows"]);
+    assert.deepEqual(capability.platforms, ["windows", "macOS"]);
     assert.equal(capability.local, true);
     assert.equal(capability.remote, undefined);
   }
   for (const command of ["move", "receive", "confirm"])
-    assert.match(main, new RegExp(String.raw`#\[cfg\(all\(windows, not\(feature = "native-account-lab"\)\)\)\]\s+menu_preview_move::desktop_menu_${command}_preview`));
+    assert.match(main, new RegExp(String.raw`#\[cfg\(menus\)\]\s+menu_preview_move::desktop_menu_${command}_preview`));
   const rust = source("src-tauri/src/menu_preview_move.rs");
   assert.match(rust, /deny_unknown_fields/);
   assert.match(rust, /window\.label\(\) != "main"/);
   assert.match(rust, /let owner = trusted_owner\(&window\)\?/);
   assert.match(rust, /window\.label\(\) != CODE/);
-  assert.match(rust, /MB_OKCANCEL \| MB_DEFBUTTON2/);
+  assert.match(source("src-tauri/src/windows/requests.rs"), /MB_OKCANCEL \| MB_DEFBUTTON2/);
   assert.match(rust, /recv_timeout\(DEADLINE\)/);
   assert.match(rust, /preview: pending\.preview\.take\(\)\?/);
   assert.doesNotMatch(rust, /std::fs|std::process|emit_to\(|eval\(|localStorage/);
+});
+test("a Mac asks in a sheet where Return means Cancel, and its menu takes only known rows", () => {
+  const dialogs = source("src-tauri/src/macos/dialogs.rs");
+  assert.match(dialogs, /from_str\(agree\)\)\s*\.setKeyEquivalent\(&NSString::from_str\(""\)\)/);
+  assert.match(dialogs, /from_str\(cancel\)\)\s*\.setKeyEquivalent\(&NSString::from_str\("\\r"\)\)/);
+  assert.match(dialogs, /\.unwrap_or\(false\)/);
+  const bar = source("src-tauri/src/menu_bar.rs");
+  assert.match(bar, /!packaged_workspace_window\(&window\) \|\| !bar\.valid\(\)/);
+  assert.doesNotMatch(bar, /std::fs|std::process|Command::new/);
 });

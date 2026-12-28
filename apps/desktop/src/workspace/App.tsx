@@ -39,6 +39,7 @@ import { tellTask, useDesk } from "./use-desk";
 import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
 import { TooltipLayer } from "./Tooltip";
+import { useMenuBar } from "./use-menu-bar";
 import { WindowControls } from "./WindowControls";
 import { useCommands } from "./use-commands";
 import { isMainWindow } from "./windows";
@@ -51,6 +52,8 @@ import "./window.css";
 import "./artifact.css";
 import "./sheet.css";
 import "./slides.css";
+import { isMac } from "./platform";
+import logo from "../../../web/public/images/logo.svg";
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
@@ -126,7 +129,8 @@ function Shell() {
   const closeOnNarrow = useCallback(() => {
     if (narrow()) setOpen(false);
   }, []);
-  const menu = <AppMenu {...commands} />;
+  const menu = isMac ? null : <AppMenu {...commands} />;
+  useMenuBar(commands);
 
   return (
     <div className="gx-shell" data-sidebar={open ? "open" : "closed"}>
@@ -232,6 +236,36 @@ function Shell() {
   );
 }
 
+function Opening() {
+  const { t } = usePreferences();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!isMac) return;
+    const timer = setTimeout(() => setSlow(true), 1_500);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <main className="gx-sign-in" aria-busy>
+      {slow && (
+        <>
+          <img src={logo} alt="Genyxo" />
+          <div role="status">
+            <h1>
+              {t("Opening your saved sign-in", "Открываем сохранённый вход")}
+            </h1>
+            <p>
+              {t(
+                "If macOS asks about the keychain, enter your Mac password and choose Always Allow. This can happen after an update.",
+                "Если macOS спросит про связку ключей, введите пароль от Mac и нажмите «Разрешать всегда». Так бывает после обновления.",
+              )}
+            </p>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
+
 function Gate() {
   const [account, setAccount] = useState<Account>(loadingAccount);
   const signedOut = useCallback(
@@ -281,7 +315,7 @@ function Gate() {
     codeStore.clear();
     forgetDocuments();
   }, [state]);
-  if (state === "loading") return <main className="gx-sign-in" aria-busy />;
+  if (state === "loading") return <Opening />;
   if (state === "signed-in" && account.workspace)
     return (
       <WorkspaceProvider onSignedOut={signedOut}>

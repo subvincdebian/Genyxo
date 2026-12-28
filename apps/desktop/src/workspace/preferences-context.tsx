@@ -19,6 +19,7 @@ import {
 import { Failure, readFailure } from "./contracts";
 import { hasLanguage, loadLanguage, locales, translate } from "./languages";
 import { onOwn } from "./own-settings";
+import { systemText } from "./platform";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme";
 
 type Stored = Readonly<{
@@ -137,7 +138,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
   const value = useMemo<Preferences>(() => {
     const t: Text = (en, ru) =>
-      stored.lang === "ru" ? ru : translate(stored.lang, en);
+      systemText(stored.lang === "ru" ? ru : translate(stored.lang, en), ru);
     return {
       ...stored,
       t,
