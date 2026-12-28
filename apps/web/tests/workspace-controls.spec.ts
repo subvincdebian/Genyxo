@@ -36,7 +36,7 @@ test("More opens beside its trigger and repeated clicks close menus", async ({ p
   await page.screenshot({ path: "test-results/design/workspace-premium-controls.png", animations: "disabled" });
 });
 
-test.fixme("icon controls have accessible tooltips with an exit transition and hover-only motion", async ({ page }) => {
+test("icon controls have accessible tooltips with an exit transition and hover-only motion", async ({ page }) => {
   await page.goto("/plugins");
   const settings = page.getByRole("button", { name: "Integration settings", exact: true });
   await settings.hover();
@@ -52,7 +52,7 @@ test.fixme("icon controls have accessible tooltips with an exit transition and h
   const transition = await tooltip.evaluate(element => getComputedStyle(element).transitionDuration);
   expect(transition.split(",").some(duration => Number.parseFloat(duration) > 0)).toBe(true);
   await page.screenshot({ path: "test-results/design/workspace-premium-tooltip.png", animations: "disabled" });
-  await page.mouse.move(1100, 750);
+  await page.mouse.move(640, 700);
   // Closing hints leave the accessibility tree immediately, then unmount after motion.
   await expect(page.locator(`[id="${tooltipId}"]`)).toHaveCount(0);
   await expect(tooltip).toHaveCount(0);

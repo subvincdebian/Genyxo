@@ -105,7 +105,8 @@ test("an own model is picked and sent, and its failure is explained", async ({ p
   await page.goto("/chat");
   await expect(page.locator("#userInput")).toBeEnabled();
   await page.locator("#customModelSelect").click();
-  const option = page.getByRole("option", { name: "Large 1" });
+  const option = page.locator('.model-provider-options li[data-value]', { hasText: "Large 1" });
+  await page.locator(".model-picker-search").fill("Large 1");
   await expect(option).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("picker.png") });
   await option.click();

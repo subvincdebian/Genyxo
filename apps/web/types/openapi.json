@@ -274,9 +274,9 @@
         "tags": ["Analytics"]
       }
     },
-    "/are-you-sure-you-want-to-admin/audit-logs": {
+    "/staff-api/audit-logs": {
       "get": {
-        "operationId": "AuditController_getAuditLogs",
+        "operationId": "AuditController_getAuditLogs[0]",
         "parameters": [],
         "responses": {
           "200": {
@@ -292,9 +292,87 @@
         "tags": ["Audit"]
       }
     },
+    "/are-you-sure-you-want-to-admin/audit-logs": {
+      "get": {
+        "operationId": "AuditController_getAuditLogs[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Query immutable audit logs",
+        "tags": ["Audit"]
+      }
+    },
+    "/staff-api/audit-logs/export": {
+      "get": {
+        "operationId": "AuditController_exportAuditLogs[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Audit"]
+      }
+    },
+    "/are-you-sure-you-want-to-admin/audit-logs/export": {
+      "get": {
+        "operationId": "AuditController_exportAuditLogs[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Audit"]
+      }
+    },
+    "/staff-api/audit-logs/{id}": {
+      "get": {
+        "operationId": "AuditController_getAuditLogById[0]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Audit"]
+      }
+    },
     "/are-you-sure-you-want-to-admin/audit-logs/{id}": {
       "get": {
-        "operationId": "AuditController_getAuditLogById",
+        "operationId": "AuditController_getAuditLogById[1]",
         "parameters": [
           {
             "name": "id",
@@ -966,6 +1044,38 @@
           }
         },
         "summary": "Rewrite the selected part of an answer in place",
+        "tags": ["Chat"]
+      }
+    },
+    "/chat/messages/{id}/rating": {
+      "post": {
+        "operationId": "ChatController_rate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Rate an answer or clear its rating",
         "tags": ["Chat"]
       }
     },
@@ -2485,6 +2595,115 @@
         "tags": ["Chat Workspace"]
       }
     },
+    "/chat/workspace/trash": {
+      "get": {
+        "operationId": "WorkspaceController_listTrash",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      },
+      "delete": {
+        "operationId": "WorkspaceController_emptyTrash",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/trash/{kind}/{id}/restore": {
+      "post": {
+        "operationId": "WorkspaceController_restoreTrash",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
+    "/chat/workspace/trash/{kind}/{id}": {
+      "delete": {
+        "operationId": "WorkspaceController_purgeTrash",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
     "/chat/workspace/memory": {
       "get": {
         "operationId": "WorkspaceController_memory",
@@ -3094,6 +3313,32 @@
         "tags": ["Chat Workspace"]
       }
     },
+    "/chat/workspace/scheduled/{id}/runs": {
+      "get": {
+        "operationId": "WorkspaceController_scheduledRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Chat Workspace"]
+      }
+    },
     "/chat/workspace/scheduled/{id}/run": {
       "post": {
         "operationId": "WorkspaceController_runScheduled",
@@ -3544,6 +3789,21 @@
         ],
         "summary": "Get all notifications for authenticated user",
         "tags": ["Notifications"]
+      },
+      "delete": {
+        "operationId": "NotificationsController_removeAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Notifications"]
       }
     },
     "/notifications/unread-count": {
@@ -3566,6 +3826,32 @@
     "/notifications/{id}/read": {
       "patch": {
         "operationId": "NotificationsController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Notifications"]
+      }
+    },
+    "/notifications/{id}": {
+      "delete": {
+        "operationId": "NotificationsController_remove",
         "parameters": [
           {
             "name": "id",
@@ -4063,10 +4349,101 @@
         "tags": ["Support"]
       }
     },
-    "/support/admin/all": {
+    "/support/tickets": {
       "get": {
-        "operationId": "SupportController_getAllTickets",
+        "operationId": "SupportController_tickets",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Search the user's support requests",
+        "tags": ["Support"]
+      }
+    },
+    "/support/tickets/{id}": {
+      "get": {
+        "operationId": "SupportController_conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Read one support conversation",
+        "tags": ["Support"]
+      }
+    },
+    "/support/tickets/{id}/messages": {
+      "post": {
+        "operationId": "SupportController_reply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Reply in a support conversation",
+        "tags": ["Support"]
+      }
+    },
+    "/support/tickets/{id}/close": {
+      "post": {
+        "operationId": "SupportController_close",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -4080,22 +4457,47 @@
         "tags": ["Support"]
       }
     },
-    "/support/admin/resolve": {
+    "/support/tickets/{id}/reopen": {
       "post": {
-        "operationId": "SupportController_resolveTicket",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResolveTicketDto"
-              }
+        "operationId": "SupportController_reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
             }
           }
-        },
+        ],
         "responses": {
-          "201": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "tags": ["Support"]
+      }
+    },
+    "/support/files/{id}": {
+      "get": {
+        "operationId": "SupportController_file",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -4179,7 +4581,14 @@
       },
       "RateAnswerDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "rating": {
+            "type": "string",
+            "enum": ["like", "dislike"],
+            "nullable": true
+          }
+        },
+        "required": ["rating"]
       },
       "OwnerProofDto": {
         "type": "object",
@@ -4366,7 +4775,7 @@
         "type": "object",
         "properties": {}
       },
-      "ResolveTicketDto": {
+      "TicketMessageDto": {
         "type": "object",
         "properties": {}
       }

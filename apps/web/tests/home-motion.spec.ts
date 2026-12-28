@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockApi } from './fixtures';
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 test('homepage motion follows scroll and respects reduced motion', async ({page}) => {
   await mockApi(page);
   await page.goto('/');
@@ -21,7 +20,7 @@ test('homepage motion follows scroll and respects reduced motion', async ({page}
   await expect(page.locator('.navbar a[href="#products"]')).toHaveAttribute('aria-current','location');
   await page.locator('#about').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY));
   await expect(page.locator('.navbar a[href="#about"]')).toHaveAttribute('aria-current','location');
-  await expect(page.locator('.gx-footer-column a[href="/policies/privacy-policy.html"]')).toHaveText('Privacy policy');
+  await expect(page.locator('.gx-footer-column a[href="/policies/privacy-policy"]')).toHaveText('Privacy policy');
 });
 test('homepage defaults to English and fits a narrow screen',async({page})=>{
   await mockApi(page);

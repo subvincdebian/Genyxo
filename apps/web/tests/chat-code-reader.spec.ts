@@ -1,7 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 
 const fence = "```";
 const chat = { id: 47, title: "Code", projectId: null, pinnedAt: null, archivedAt: null, updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
@@ -35,34 +34,34 @@ test("code blocks number their lines, wrap on request, and mark lines and diffs"
     " export { total };",
     fence,
   ].join("\n")));
-  const [python, diff] = [page.locator("#chatBox .ai-code-block").nth(0), page.locator("#chatBox .ai-code-block").nth(1)];
-  const lines = python.locator(".ai-code-line");
+  const [python, diff] = [page.locator("#chatBox [data-answer] figure").nth(0), page.locator("#chatBox [data-answer] figure").nth(1)];
+  const lines = python.locator("[data-line]");
   await expect(lines).toHaveCount(3);
-  await expect(python).toHaveClass(/has-gutter/);
-  expect(await lines.evaluateAll((items) => items.map((item) => item.getAttribute("data-n")))).toEqual(["1", "2", "3"]);
-  await expect(lines.nth(1)).toHaveClass(/is-marked/);
-  await expect(lines.nth(0)).not.toHaveClass(/is-marked/);
+  await expect(python.locator("[data-numbers]")).toHaveCount(1);
+  expect(await lines.evaluateAll((items) => items.map((item) => item.getAttribute("data-line")))).toEqual(["1", "2", "3"]);
+  await expect(lines.nth(1)).toHaveAttribute("data-marked", "true");
+  await expect(lines.nth(0)).not.toHaveAttribute("data-marked", "true");
   // Line numbers are not part of the copied text.
   expect(await lines.nth(0).evaluate((line) => getComputedStyle(line, "::before").userSelect)).toBe("none");
 
-  const wrap = python.getByRole("button", { name: "Wrap long lines" });
+  const wrap = python.getByRole("button", { name: "Wrap lines" });
   await expect(wrap).toHaveAttribute("aria-pressed", "false");
   const scrollWidth = () => python.locator("pre").evaluate((pre) => pre.scrollWidth - pre.clientWidth);
   expect(await scrollWidth()).toBeGreaterThan(0);
   await wrap.click();
-  await expect(python).toHaveClass(/is-wrapped/);
+  await expect(python.locator("pre")).toHaveAttribute("data-wrap", "true");
   await expect(wrap).toHaveAttribute("aria-pressed", "true");
   // Every block follows, and the choice is remembered.
-  await expect(diff).toHaveClass(/is-wrapped/);
+  await expect(diff.locator("pre")).toHaveAttribute("data-wrap", "true");
   expect(await scrollWidth()).toBeLessThanOrEqual(1);
   await page.goto("/chat?id=47");
-  await expect(page.locator("#chatBox .ai-code-block").first()).toHaveClass(/is-wrapped/);
+  await expect(page.locator("#chatBox [data-answer] figure pre").first()).toHaveAttribute("data-wrap", "true");
 
-  const diffLines = page.locator("#chatBox .ai-code-block").nth(1).locator(".ai-code-line");
-  await expect(diffLines.nth(0)).toHaveClass(/is-hunk/);
-  await expect(diffLines.nth(1)).toHaveClass(/is-removed/);
-  await expect(diffLines.nth(2)).toHaveClass(/is-added/);
-  await expect(diffLines.nth(3)).not.toHaveClass(/is-added|is-removed/);
+  const diffLines = page.locator("#chatBox [data-answer] figure").nth(1).locator("[data-line]");
+  await expect(diffLines.nth(0)).toHaveAttribute("data-kind", "hunk");
+  await expect(diffLines.nth(1)).toHaveAttribute("data-kind", "remove");
+  await expect(diffLines.nth(2)).toHaveAttribute("data-kind", "add");
+  await expect(diffLines.nth(3)).not.toHaveAttribute("data-kind", /add|remove/);
 });
 
 test("a revised version of earlier code shows what changed", async ({ page }) => {
@@ -74,18 +73,18 @@ test("a revised version of earlier code shows what changed", async ({ page }) =>
     { id: 3, sender: "user", content: "Use prices" },
     { id: 4, sender: "bot", content: `Updated:\n\n${fence}python\n${v2}\n${fence}` },
   ]);
-  const revised = page.locator("#chatBox .bot-message").nth(1).locator(".ai-code-block");
-  await expect(revised.locator(".ai-code-changes")).toHaveText("+2 −2");
-  await expect(revised.locator(".ai-code-line.is-changed")).toHaveCount(2);
-  await expect(revised.locator(".ai-code-line.is-changed").first()).toContainText("s += i.price");
+  const revised = page.locator("#chatBox .bot-message").nth(1).locator("[data-answer] figure");
+  await expect(revised.getByRole("button", { name: "Show changes" })).toHaveText("+2 −2");
+  await expect(revised.locator("[data-changed]")).toHaveCount(2);
+  await expect(revised.locator("[data-changed]").first()).toContainText("s += i.price");
   // The first version has nothing to compare with.
-  await expect(page.locator("#chatBox .bot-message").nth(0).locator(".ai-code-changes")).toHaveCount(0);
+  await expect(page.locator("#chatBox .bot-message").nth(0).getByRole("button", { name: "Show changes" })).toHaveCount(0);
 
   await revised.getByRole("button", { name: "Show changes" }).click();
-  await expect(revised.locator(".ai-code-line.is-removed")).toHaveText(["        s += i", "    return s"]);
-  await expect(revised.locator(".ai-code-line.is-added")).toHaveText(["        s += i.price", "    return round(s, 2)"]);
+  await expect(revised.locator("[data-kind=remove]")).toHaveText(["        s += i", "    return s"]);
+  await expect(revised.locator("[data-kind=add]")).toHaveText(["        s += i.price", "    return round(s, 2)"]);
   await revised.getByRole("button", { name: "Hide changes" }).click();
-  await expect(revised.locator(".ai-code-line.is-removed")).toHaveCount(0);
+  await expect(revised.locator("[data-kind=remove]")).toHaveCount(0);
 });
 
 test("JavaScript runs in an isolated worker, and an endless loop never freezes the chat", async ({ page }) => {
@@ -103,15 +102,15 @@ test("JavaScript runs in an isolated worker, and an endless loop never freezes t
     "while (true) {}",
     fence,
   ].join("\n")));
-  const block = page.locator("#chatBox .ai-code-block").first();
+  const block = page.locator("#chatBox [data-answer] figure").first();
   await block.getByRole("button", { name: "Run code" }).click();
   const output = block.getByRole("region", { name: "Output" });
   await expect(output).toContainText("Finished with errors");
-  await expect(output.locator(".ai-code-output-line")).toHaveText(["sum 6", "{ a: 1, list: [1, 2] }", "careful", "undefined undefined undefined", "after await"]);
-  await expect(output.locator(".ai-code-output-line.is-err")).toHaveText("careful");
-  await expect(output.locator(".ai-code-output-time")).toHaveText(/\d+ ms|\d\.\d\d s/);
+  await expect(output.locator("pre > span")).toHaveText(["sum 6", "{ a: 1, list: [1, 2] }", "careful", "undefined undefined undefined", "after await"]);
+  await expect(output.locator("[data-stream=err]")).toHaveText("careful");
+  await expect(output.locator("small")).toHaveText(/\d+ ms|\d\.\d\d s/);
 
-  const loop = page.locator("#chatBox .ai-code-block").nth(1);
+  const loop = page.locator("#chatBox [data-answer] figure").nth(1);
   await loop.getByRole("button", { name: "Run code" }).click();
   await expect(loop.getByRole("region", { name: "Output" })).toContainText("Running");
   // The page keeps answering while the loop spins in its worker.
@@ -132,24 +131,24 @@ test("Python runs in the server sandbox with its plots, and HTML previews in a s
     await route.fulfill({ json: { ok: true, stdout: "5\n", stderr: "", error: null, seconds: 0.12, files: [{ name: "plot.png", mime: "image/png", size: 70, data: pixel }] } });
     return true;
   });
-  const python = page.locator("#chatBox .ai-code-block").first();
+  const python = page.locator("#chatBox [data-answer] figure").first();
   await python.getByRole("button", { name: "Run code" }).click();
   const output = python.getByRole("region", { name: "Output" });
   await expect(output).toContainText("Finished");
-  await expect(output.locator(".ai-code-output-line")).toHaveText(["5"]);
-  await expect(output.locator(".ai-code-output-time")).toHaveText("120 ms");
+  await expect(output.locator("pre > span")).toHaveText(["5"]);
+  await expect(output.locator("small")).toHaveText("120 ms");
   await expect(output.getByRole("img", { name: "plot.png" })).toBeVisible();
   expect(body).toEqual({ language: "python", code: "print(2 + 3)" });
   await output.getByRole("button", { name: "Run again" }).click();
-  await expect(output.locator(".ai-code-output-line")).toHaveText(["5"]);
+  await expect(output.locator("pre > span")).toHaveText(["5"]);
   await output.getByRole("button", { name: "Close output" }).click();
   await expect(output).toHaveCount(0);
 
-  const html = page.locator("#chatBox .ai-code-block").nth(1);
+  const html = page.locator("#chatBox [data-answer] figure").nth(1);
   await html.getByRole("button", { name: "Preview" }).click();
-  const frame = html.locator("iframe.ai-code-preview");
-  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
-  await expect(html.frameLocator("iframe.ai-code-preview").locator("#hello")).toHaveText("Hello");
+  const frame = page.locator("iframe[sandbox]");
+  await expect(frame).toHaveAttribute("sandbox", /^(?!.*allow-same-origin).*allow-scripts/);
+  await expect(page.frameLocator("iframe[sandbox]").locator("#hello")).toHaveText("Hello");
 });
 
 test("how the model got there: timed steps and its reasoning, outside the answer", async ({ page }) => {
@@ -171,7 +170,7 @@ test("how the model got there: timed steps and its reasoning, outside the answer
   const toggle = bot.getByRole("button", { name: /Thought for 4\.2 s/ });
   await expect(toggle).toContainText("2 steps");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(bot.locator(".bot-message-text")).toHaveText("Next.js 16 uses Turbopack by default.");
+  await expect(bot.locator("[data-answer]")).toHaveText("Next.js 16 uses Turbopack by default.");
   await toggle.click();
   const panel = bot.getByRole("region", { name: "How the model got to the answer" });
   const steps = panel.locator("ol > li");
@@ -203,14 +202,14 @@ test("a streamed answer shows its steps and thoughts, and inline <think> stays o
     return true;
   });
   const inline = page.locator("#chatBox .bot-message").first();
-  await expect(inline.locator(".bot-message-text")).toHaveText("There are 3.");
+  await expect(inline.locator("[data-answer]")).toHaveText("There are 3.");
   await inline.getByRole("button", { name: /Thought process/ }).click();
   await expect(inline.getByRole("region", { name: "How the model got to the answer" })).toContainText("Strawberry has r at 3, 8 and 9.");
 
   await page.locator("#userInput").fill("Weather?");
   await page.keyboard.press("Enter");
   const streamed = page.locator("#chatBox .bot-message").nth(1);
-  await expect(streamed.locator(".bot-message-text")).toHaveText("Take an umbrella.");
+  await expect(streamed.locator("[data-answer]")).toHaveText("Take an umbrella.");
   const toggle = streamed.getByRole("button", { name: /Thought for 2\.4 s/ });
   await expect(toggle).toContainText("1 step");
   await toggle.click();

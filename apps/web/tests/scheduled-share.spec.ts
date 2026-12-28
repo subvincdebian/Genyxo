@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 
 type Task = { id: number; title?: string; prompt?: string; status: string; schedule: Record<string, string | undefined>; [key: string]: unknown };
 type Body = Record<string, string | undefined> & { location?: unknown };
@@ -46,7 +45,7 @@ async function setup(page: Page, options: { history?: object[]; reply?: string; 
       await route.fulfill({ json: share });
       return true;
     }
-    if (path === "/chat/stream") { await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: options.reply ?? "ok", conversationId: 41 }, { done: true, conversationId: 41 }) }); return true; }
+    if (path === "/chat/stream") { await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: options.reply ?? "ok", conversationId: 41 }, { status: "done", messageId: 9001, creditBalance: 100, conversationId: 41 }) }); return true; }
     return false;
   });
   return { calls, tasks };
@@ -104,10 +103,12 @@ test("Scheduled lists tasks by state and adds a recommendation with the user's l
   await expect(page.getByRole("menuitemradio", { name: "All" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("menuitemradio", { name: "Active" }).click();
   await expect(rows).toHaveCount(1);
+  await page.keyboard.press("Control+f");
   await search.fill("nothing like this");
   await page.getByRole("button", { name: "Reset" }).click();
-  await expect(search).toHaveValue("");
+  await expect(search).toHaveCount(0);
   await expect(rows).toHaveCount(2);
+  await page.keyboard.press("Control+f");
   await search.fill("OLD REM");
   await expect(rows).toHaveCount(1);
   await search.fill("");
@@ -124,11 +125,12 @@ test("Scheduled lists tasks by state and adds a recommendation with the user's l
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await page.getByRole("button", { name: "Add Morning briefing" }).click();
+  await page.getByRole("button", { name: /^Morning briefing/ }).click();
+  await page.getByRole("dialog", { name: "New task" }).getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Scheduled task" })).toBeVisible();
   const created = calls.find((call) => call.method === "POST")!;
   expect(created.body).toMatchObject({ title: "Morning briefing", repeat: "weekdays", time: "08:00", location: { lat: 50.45, lng: 30.52 } });
-  await expect(page.getByRole("button", { name: "Add Morning briefing" })).toHaveCount(0);
+  await expect(page.locator(".gx-sched-section").last().getByRole("button", { name: /^Morning briefing/ })).toHaveCount(0);
 });
 
 test("Share creates a public link with a preview and share targets", async ({ page }) => {

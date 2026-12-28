@@ -1,8 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 const chat = { id: 51, title: "Next", projectId: null, pinnedAt: null, archivedAt: null, updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
 const NEXT = ["Show an example in Python", "Compare it with recursion", "Quiz me on this"];
 const REPLY = `A loop repeats a block while a condition holds.\n\n\`\`\`genyxo-next\n${JSON.stringify(NEXT)}\n\`\`\``;
@@ -12,7 +10,7 @@ const stream = () =>
     { conversationId: 51, messageId: 8 },
     ...(REPLY.match(/[\s\S]{1,7}/g) || []).map((token) => ({ token })),
     { status: "next", suggestions: NEXT },
-    { status: "done", creditBalance: 90 },
+    { status: "done", messageId: 501, creditBalance: 90 },
   ]
     .map((event) => `data: ${JSON.stringify(event)}\n\n`)
     .join("");
@@ -46,10 +44,9 @@ test("after an answer, the composer offers what to send next: Tab takes it, ↓ 
   await expect(page.locator("#chatBox .user-message")).toHaveCount(2);
 
   const answer = page.locator("#chatBox .bot-message").last();
-  await expect(answer.locator(".bot-message-text")).toHaveText("A loop repeats a block while a condition holds.");
+  await expect(answer.locator("[data-answer]")).toHaveText("A loop repeats a block while a condition holds.");
   // The block never shows in the answer, not even as a code block while it streamed.
   await expect(answer.locator(".ai-code-block, pre")).toHaveCount(0);
-  expect(await answer.evaluate((element) => (element as HTMLElement & { _botText?: string })._botText)).toBe("A loop repeats a block while a condition holds.");
 
   const input = page.locator("#userInput");
   await expect(ghost(page)).toBeVisible();
@@ -58,7 +55,7 @@ test("after an answer, the composer offers what to send next: Tab takes it, ↓ 
   await expect(input).toHaveClass(/has-next/);
   await expect(input).toHaveAttribute("aria-describedby", "gxNextSuggestion");
   // The usual placeholder gives way to it instead of showing underneath.
-  expect(await input.evaluate((element) => getComputedStyle(element, "::placeholder").opacity)).toBe("0");
+  await expect.poll(() => input.evaluate((element) => getComputedStyle(element, "::placeholder").opacity)).toBe("0");
 
   await input.focus();
   await page.keyboard.press("ArrowDown");
@@ -103,7 +100,7 @@ test("sending a message clears the suggestion until the next answer", async ({ p
   ], async (route, path) => {
     if (path !== "/chat/stream") return false;
     await new Promise((resolve) => setTimeout(resolve, 400));
-    await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ conversationId: 51, messageId: 9 })}\n\ndata: ${JSON.stringify({ token: "Sure." })}\n\ndata: ${JSON.stringify({ status: "done", creditBalance: 90 })}\n\n` });
+    await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ conversationId: 51, messageId: 9 })}\n\ndata: ${JSON.stringify({ token: "Sure." })}\n\ndata: ${JSON.stringify({ status: "done", messageId: 501, creditBalance: 90 })}\n\n` });
     return true;
   });
   await expect(ghost(page)).toBeVisible();

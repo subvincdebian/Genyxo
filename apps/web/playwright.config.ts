@@ -14,6 +14,7 @@ export default defineConfig({
   workers: 3,
   use: {
     baseURL,
+    serviceWorkers: "block",
     ...devices["Desktop Chrome"],
     // Voice tests synthesise the microphone with Web Audio after a few awaits
     // following the click; headless Chromium on Linux CI may otherwise keep

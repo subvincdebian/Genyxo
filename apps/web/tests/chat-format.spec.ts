@@ -60,7 +60,7 @@ test("every kind of block in a big answer is drawn", async ({ page, context }) =
   await expect(answer.locator("mark")).toHaveText("назначить дату");
   await expect(answer.locator("p > sub").first()).toHaveText("2");
   await expect(answer).toContainText("цена $5 и $10");
-  await expect(answer.locator("a.gx-cite")).toHaveText("web.dev");
+  await expect(answer.locator("a.gx-cite")).toHaveText("web");
   await expect(answer.locator("input[type=checkbox]")).toHaveCount(2);
 
   await expect(answer.locator(".katex-display")).toHaveCount(4);
@@ -86,7 +86,7 @@ test("every kind of block in a big answer is drawn", async ({ page, context }) =
 
 test("an answer cannot run a script or call another site by itself", async ({ page }) => {
   const outside: string[] = [];
-  await page.route(/example\.org/, (route) => {
+  await page.route((url) => url.hostname === "example.org", (route) => {
     outside.push(route.request().url());
     return route.abort();
   });

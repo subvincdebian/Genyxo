@@ -57,7 +57,7 @@ test("library shows generated media in a masonry and opens a full-screen viewer"
   await expect(page.getByRole("button", { name: "Open Calm piano loop", exact: true })).toBeFocused();
 });
 
-test.fixme("asking about a file starts a new chat with the file attached", async ({ page }) => {
+test("asking about a file starts a new chat with the file attached", async ({ page }) => {
   await library(page);
   let sent: { message?: string; files?: unknown[] } | null = null;
   await page.route("**/api/chat/stream", async (route) => {

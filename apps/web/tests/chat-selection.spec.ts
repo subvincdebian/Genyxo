@@ -1,8 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 const chat = { id: 49, title: "Selection", projectId: null, pinnedAt: null, archivedAt: null, updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
 const ANSWER = [
   "Photosynthesis turns light into chemical energy. Plants capture light with chlorophyll.",
@@ -13,7 +11,7 @@ const ANSWER = [
 ].join("\n");
 const LONG = `${"Chloroplasts are organelles that conduct photosynthesis, capturing the energy of sunlight. ".repeat(7)}`.trim();
 const sse = (text: string) =>
-  [{ conversationId: 49, messageId: 9 }, { token: text }, { status: "done", creditBalance: 90 }].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+  [{ conversationId: 49, messageId: 9 }, { token: text }, { status: "done", messageId: 501, creditBalance: 90 }].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 
 async function open(page: Page, extra?: (route: Route, path: string) => Promise<boolean>, content = ANSWER) {
   await authenticate(page);
@@ -25,7 +23,7 @@ async function open(page: Page, extra?: (route: Route, path: string) => Promise<
   });
   await page.goto("/chat?id=49");
   await expect(page.locator("#chatBox .bot-message")).toHaveCount(1);
-  return page.locator("#chatBox .bot-message .bot-message-text p");
+  return page.locator("#chatBox .bot-message [data-answer] p");
 }
 
 /** Selects an element's text by dragging across it, as a person would. */
@@ -70,7 +68,7 @@ test("only the actions that fit the selection are offered", async ({ page }) => 
   await selectText(paragraphs.nth(3), 0, 600);
   await expect(toolbar(page).getByRole("button")).toHaveText(["Simpler", "Translate", "Ask…"]);
   // Code is explained, not translated.
-  await selectText(page.locator("#chatBox .ai-code-line").first(), 0, 9);
+  await selectText(page.locator("#chatBox [data-answer] pre code > span").first(), 0, 9);
   await expect(toolbar(page).getByRole("button")).toHaveText(["Explain", "Ask…"]);
 });
 

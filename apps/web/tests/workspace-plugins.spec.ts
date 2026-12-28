@@ -190,7 +190,7 @@ test("Manage opens plugin settings: Allow policy, account, uses, tools and data;
   expect(state.requests).toContain("DELETE /integrations/linear");
 });
 
-test.fixme("Try in chat and banner prompts open a new chat with the prompt, never sent", async ({ page }) => {
+test("Try in chat and banner prompts open a new chat with the prompt, never sent", async ({ page }) => {
   await plugins(page, { connected: ["linear"] });
   let sent = false;
   await page.route("**/api/chat/stream", (route) => { sent = true; return route.abort(); });

@@ -710,11 +710,12 @@ test("workspace theme overrides preserve Your theme across routes and reloads", 
   await expect.poll(background).toBe("rgb(46, 52, 64)");
 });
 
-test.fixme("custom theme contrast reaches credits, notifications and support while Home stays static", async ({
+test("custom theme contrast reaches credits, notifications and support while Home stays static", async ({
   page,
 }) => {
   await page.goto("/chat");
-  await expect(page.locator("#creditBalance")).toHaveText("150");
+  const account = page.getByRole("button", { name: /150 credits, Menu$/ });
+  await expect(account).toBeVisible();
   await page.evaluate((value) => {
     const custom = {
       ...value,
@@ -729,9 +730,9 @@ test.fixme("custom theme contrast reaches credits, notifications and support whi
     localStorage.setItem("theme", "light");
     document.dispatchEvent(new Event("genyxo:theme"));
   }, defaultAppearance);
-  const credit = await page.locator("#creditBalance").evaluate((element) => ({
+  const credit = await account.getByText("150 credits").evaluate((element) => ({
     text: getComputedStyle(element).color,
-    background: getComputedStyle(element.closest("button")!).backgroundColor,
+    background: getComputedStyle(element.closest("aside")!).backgroundColor,
   }));
   const hex = (rgb: string) =>
     "#" +
@@ -749,10 +750,10 @@ test.fixme("custom theme contrast reaches credits, notifications and support whi
     "rgb(46, 52, 64)",
   );
   await expect(
-    page.getByRole("heading", { name: "Your Notifications", exact: true }),
+    page.getByRole("heading", { name: "Notifications", exact: true }),
   ).toHaveCSS("color", "rgb(243, 245, 244)");
   await expect(
-    page.getByText("No notifications yet.", { exact: true }),
+    page.getByText("No notifications yet", { exact: true }),
   ).toBeVisible();
   await page.goto("/support");
   await expect(page.locator("body")).toHaveCSS(
@@ -811,7 +812,7 @@ test("Language in the shared profile menu opens General and focuses interface la
   await page.getByRole("menuitem", { name: "Language", exact: true }).click();
   await expect(control).toBeFocused();
   await page.goto("/notifications");
-  await page.getByRole("button", { name: "Profile menu", exact: true }).click();
+  await page.getByRole("button", { name: /credits, Menu$/ }).click();
   await page.getByRole("menuitem", { name: "Language", exact: true }).click();
   await expect(page).toHaveURL(/\/profile#language$/);
   await expect(control).toBeFocused();

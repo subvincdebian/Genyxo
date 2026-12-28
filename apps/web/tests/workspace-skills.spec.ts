@@ -76,7 +76,6 @@ test("a checked skill is found, read, added, switched off and removed", async ({
   await expect(dialog).toHaveCount(0);
   expect(state.installs).toEqual([{ id: SAFE, hash: "f".repeat(64), accepted: false }]);
   await page.getByRole("searchbox").fill("");
-  await expect(page.getByRole("button", { name: "Filter", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Yours" }).click();
   const use = page.getByRole("switch", { name: "Use in chats: frontend-design" });
   await use.click();

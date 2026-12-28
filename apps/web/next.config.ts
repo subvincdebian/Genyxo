@@ -11,7 +11,6 @@ const legacyPages = [
   "profile",
   "notifications",
   "support",
-  "dashboard",
 ];
 const policyPages = [
   "policies",
@@ -132,13 +131,6 @@ const config: NextConfig = {
           destination:
             "https://github.com/subvincdebian/Genyxo/releases/download/desktop-latest/latest.json",
           permanent: false,
-        },
-        { source: "/gate.html", destination: "/admin", permanent: true },
-        { source: "/admin.html", destination: "/admin", permanent: true },
-        {
-          source: "/are-you-sure-you-want-to-admin/panel",
-          destination: "/admin",
-          permanent: true,
         },
       ];
   },

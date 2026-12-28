@@ -14,7 +14,6 @@ const pages = [
   "/profile",
   "/notifications",
   "/support",
-  "/dashboard",
   "/checkout",
   "/policies/faq",
   "/policies/privacy-policy",

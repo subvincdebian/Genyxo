@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { authenticate, mockApi, tokenColor } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 test("composer stays compact and uses a themed scrollbar and attachment icon", async ({ page }) => {
   await authenticate(page);
   await page.addInitScript(() => localStorage.setItem("theme", "dark"));
@@ -81,11 +79,13 @@ test("compact composer, voice input and grouped model favorites", async ({ page 
   await page.locator("#userInput").fill("");
   await expect(page.locator("#sendBtn")).toHaveAttribute("aria-hidden", "true");
   await page.locator("#voiceBtn").click();
-  await expect(page.locator("#voiceBtn")).toHaveClass(/is-listening/);
+  const dictation = page.getByRole("group", { name: "Dictation" });
+  const finish = dictation.getByRole("button", { name: /Finish dictation/ });
+  await expect(finish).toBeEnabled();
   await page.waitForTimeout(1600);
-  await page.locator("#voiceBtn").click();
+  await finish.click();
   await expect(page.locator("#userInput")).toHaveValue("Spoken message");
-  await expect(page.locator("#voiceBtn")).not.toHaveClass(/is-listening|is-transcribing/);
+  await expect(dictation).toHaveCount(0);
   expect(dictated!.mimeType).toMatch(/^audio\//);
   await page.locator("#userInput").fill("");
   await page.locator("#fileInput").setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("Notes") });
@@ -210,13 +210,15 @@ test("projects, alternatives, comparison and library stay connected", async ({ p
   await expect(page.getByRole("region", { name: "Recent", exact: true })).not.toContainText("Question");
   expect(streamPayload.projectId).toBe(5);
   await page.getByRole("button", { name: "Answer with another model" }).click();
-  await page.getByRole("button", { name: "Generate alternative" }).click();
+  await page.getByRole("dialog", { name: "Answer with another model" }).getByRole("button", { name: /Gemini 2.5 Flash/ }).first().click();
   await expect(page.locator("#chatBox")).toContainText("Alternative answer");
   await page.getByRole("button", { name: "Compare answers" }).first().click();
-  await expect(page.locator(".answer-comparison")).toContainText("Original answer");
-  await expect(page.locator(".answer-comparison")).toContainText("Alternative answer");
-  await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("button", { name: "Save as document" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Compare answers" })).toContainText("Original answer");
+  await expect(page.getByRole("dialog", { name: "Compare answers" })).toContainText("Alternative answer");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Compare answers" })).toHaveCount(0);
+  await page.locator("#chatBox .bot-message").first().getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Save as document" }).first().click();
   await page.locator(".workspace-sidebar").getByRole("link", { name: "Library", exact: true }).click();
   await expect(page.locator(".lb-tile")).toHaveCount(1);
 });

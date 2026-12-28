@@ -3,8 +3,6 @@ import path from "path";
 import { expect, test } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 const IMAGE = "11111111-1111-4111-8111-111111111111";
 const SPEECH = "22222222-2222-4222-8222-222222222222";
 const VIDEO = "33333333-3333-4333-8333-333333333333";
@@ -63,13 +61,13 @@ test("generated images show inline, audio plays in a card and video appears when
 
   const speech = page.locator('.gx-media-card[data-kind="speech"]');
   await expect(speech).toHaveAttribute("data-status", "ready");
-  await expect(speech.locator(".gx-media-kind")).toHaveText("Voice-over");
+  await expect(speech.locator(".gx-media-kind")).toHaveText("Speech");
   await expect(speech.locator("audio")).toHaveAttribute("src", `/api/chat/media/${SPEECH}`);
   await expect(speech.getByRole("link", { name: "Download" })).toHaveAttribute("href", `/api/chat/media/${SPEECH}`);
 
   const video = page.locator('.gx-media-card[data-kind="video"]');
   await expect(video).toHaveAttribute("data-status", "pending");
-  await expect(video).toContainText("Rendering video");
+  await expect(video).toContainText("This takes one to three minutes");
   await page.screenshot({ path: "test-results/design/chat-media.png", animations: "disabled" });
   await expect(video).toHaveAttribute("data-status", "ready", { timeout: 20_000 });
   await expect(video.locator("video")).toHaveAttribute("src", `/api/chat/media/${VIDEO}`);
