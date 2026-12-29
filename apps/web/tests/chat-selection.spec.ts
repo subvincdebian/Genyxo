@@ -23,7 +23,23 @@ async function open(page: Page, extra?: (route: Route, path: string) => Promise<
   });
   await page.goto("/chat?id=49");
   await expect(page.locator("#chatBox .bot-message")).toHaveCount(1);
+  await settled(page.locator("#chatBox .bot-message [data-answer] p").last());
   return page.locator("#chatBox .bot-message [data-answer] p");
+}
+
+/** Waits until the text has stopped moving after the page loads. */
+async function settled(target: Locator) {
+  await target.evaluate(async (element) => {
+    await document.fonts.ready;
+    let last = "";
+    for (let still = 0; still < 20; ) {
+      await new Promise(requestAnimationFrame);
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const now = [x, y, width, height].join();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+  });
 }
 
 /** Selects an element's text by dragging across it, as a person would. */
@@ -151,6 +167,7 @@ test("the toolbar works from the keyboard: Tab in, arrows, letters, the list and
   await page.keyboard.press("ArrowLeft");
   await expect(toolbar(page).getByRole("button", { name: "Translate" })).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(languages.getByRole("menuitem").first()).toBeFocused();
   await languages.getByRole("menuitem", { name: "French" }).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => sent.message).toMatch(/^> The C?\n\nTranslate this into French\.$/);

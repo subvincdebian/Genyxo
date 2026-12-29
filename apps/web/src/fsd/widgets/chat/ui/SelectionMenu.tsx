@@ -105,6 +105,7 @@ export function SelectionMenu() {
   const snapRef = useRef<Snapshot | null>(null);
   const viewRef = useRef<View>("main");
   const morphFrom = useRef<DOMRect | null>(null);
+  const returnTo = useRef("");
   const exitTimer = useRef(0);
 
   // Synced before the menu is measured and placed (the layout effect below).
@@ -325,13 +326,12 @@ export function SelectionMenu() {
     goTo("main");
     setDraft("");
     setMode("ask");
-    requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>(`[data-item="${focus}"]`)?.focus());
+    returnTo.current = focus;
   };
   const switchMode = (next: Mode) => {
     if (next === mode) return;
     morphFrom.current = menu.current?.getBoundingClientRect() ?? null;
     setMode(next);
-    requestAnimationFrame(() => menu.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
   };
 
   const languageName = useMemo(() => {
@@ -364,10 +364,11 @@ export function SelectionMenu() {
   ];
 
   // The list opens with its first choice focused; Ask with its field focused.
-  useEffect(() => {
-    if (view === "translate") requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus());
-    if (view === "ask") requestAnimationFrame(() => menu.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
-  }, [view]);
+  useLayoutEffect(() => {
+    const target = view === "translate" ? "[role='menuitem']" : view === "ask" ? "textarea" : returnTo.current && `[data-item="${returnTo.current}"]`;
+    returnTo.current = "";
+    if (target) menu.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }, [view, mode]);
 
   /** The hover pill glides to the item under the pointer or with focus (not under Ask, which has its own colour). */
   const glideTo = (target: HTMLElement) => {
