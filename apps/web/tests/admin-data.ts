@@ -1,7 +1,48 @@
 import type { Page } from "@playwright/test";
 import type { StaffRole } from "../src/fsd/features/admin/model/types";
-import { permissionsOf } from "../../backend/src/staff/staff-roles";
 import { adminSession, authenticate, mockApi } from "./fixtures";
+
+const STAFF_PERMISSIONS = [
+  "metrics.read",
+  "metrics.export",
+  "revenue.read",
+  "prices.read",
+  "board.read",
+  "users.read",
+  "users.contacts",
+  "users.manage",
+  "credits.give",
+  "payments.read",
+  "payments.decide",
+  "payments.export",
+  "tickets.read",
+  "tickets.write",
+  "audit.read",
+  "audit.export",
+  "team.read",
+  "team.manage",
+  "system.read",
+  "system.manage",
+  "spend.manage",
+] as const;
+const GRANTS: Readonly<Record<StaffRole, readonly string[]>> = {
+  owner: STAFF_PERMISSIONS,
+  admin: STAFF_PERMISSIONS.filter((name) => name !== "spend.manage"),
+  finance: [
+    "revenue.read",
+    "prices.read",
+    "users.contacts",
+    "credits.give",
+    "payments.read",
+    "payments.decide",
+    "payments.export",
+  ],
+  support: ["users.read", "credits.give", "tickets.read", "tickets.write"],
+  analyst: ["metrics.read", "metrics.export", "revenue.read", "prices.read"],
+  investor: ["board.read"],
+};
+
+const permissionsOf = (role: StaffRole) => GRANTS[role];
 
 const DAY = 86_400_000;
 const START = Date.parse("2026-12-01T00:00:00Z");
