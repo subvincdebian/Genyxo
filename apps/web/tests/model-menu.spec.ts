@@ -50,3 +50,24 @@ for (const preview of [false, true]) {
     },
   );
 }
+
+test("keyboard entry, pinning and model history",async ({page})=>{
+  await mockApi(page);
+  await page.goto("/chat");
+  await expect(page.locator("#userInput")).toBeEnabled();
+  const trigger=page.locator("#customModelSelect");
+  await trigger.press("Enter");
+  const menu=page.locator('[data-preview="false"][data-open="true"]');
+  await expect(menu.getByRole("searchbox")).toBeFocused();
+  await menu.getByRole("searchbox").fill("Hydrogen");
+  await menu.getByRole("button",{name:/Favorite · Gemini 4 Hydrogen/}).click();
+  await menu.getByRole("searchbox").clear();
+  await expect(menu.locator('[data-provider="Favorites"]')).toBeVisible();
+  await menu.getByRole("searchbox").fill("Flash-Lite");
+  await menu.getByRole("searchbox").press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await trigger.click();
+  await expect(menu.locator('[data-provider="Recent"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

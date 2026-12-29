@@ -73,7 +73,7 @@ export function PoliciesLegalContentWrapper({
                 }
               </p>
               {"\n                "}
-              <a href="#">{"Find out what we're doing to protect you"}</a>
+              <a href="/policies/privacy-policy#security">{"Find out what we're doing to protect you"}</a>
               {"\n                "}
             </div>
             {"\n            "}

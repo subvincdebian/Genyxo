@@ -239,3 +239,9 @@ The canonical portable snapshot is versioned JSON with format `genyxo-theme`, bo
 Select menus follow their visible trigger during scrolling. When a trigger leaves the viewport or is fully clipped by a scrolling ancestor, its menu closes without restoring focus or scrolling the page back to the trigger.
 
 Chat quick theme selection persists separately as `genyxo.workspace.theme`; account mode remains in `theme` and palettes in `genyxo.appearance`. Your theme removes the workspace override. Reloads, route changes, OS changes and storage events keep the selected mode and palette synchronized. Other application pages use account appearance; Home clears override tokens. Credit amounts use foreground contrast, while action labels use on-accent contrast. `#language` resolves to Appearance, expands Additional settings, waits for its reveal, then scrolls and focuses the interface-language control, including repeated same-page menu clicks and reduced motion.
+
+## Workspace controls and mobile navigation
+
+Opening the model picker from the keyboard moves focus into search. Escape restores the trigger. Favorites and the four most recent explicit choices are device preferences scoped to the current account. They never change a model ID, its price or the landing demo. Tab exits the add menu without invoking its highlighted action.
+
+On small screens the settings chooser presents groups and setting-level search in a modal sheet. It uses the existing navigation and unsaved-change guard. An empty inbox has no bulk read action. Legal navigation keeps a 44 px target separate from the wordmark, and document links lead to named sections. The scheduled task preview follows the server's wall-clock schedule in the selected time zone, including month ends. Only the server schedules execution.

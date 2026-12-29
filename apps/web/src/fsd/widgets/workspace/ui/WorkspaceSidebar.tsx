@@ -1129,7 +1129,7 @@ export function WorkspaceSidebar({
           </div>
         ) : (
           <>
-            {prefs.showProjects && (
+            {prefs.showProjects && visibleProjects.length > 0 && (
               <section
                 className="ws-sidebar-projects"
                 aria-label={label("projects")}
@@ -1161,9 +1161,7 @@ export function WorkspaceSidebar({
                   inert={!projectTreeShown}
                 >
                   <div className="ws-collapsible-inner">
-                  {visibleProjects.length === 0 && (
-                    <p className="ws-sidebar-empty">{label("noProjects")}</p>
-                  )}
+
                   {visibleProjects.map((project) => {
                     const entity: Entity = { kind: "project", item: project };
                     const editing =

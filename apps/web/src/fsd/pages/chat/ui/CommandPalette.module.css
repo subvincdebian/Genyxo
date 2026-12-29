@@ -81,6 +81,13 @@
   font: 450 16px/1 var(--gx-font, inherit);
   letter-spacing: -0.01em;
 }
+.palette .field input[role="combobox"]:focus-visible {
+  outline: none !important;
+}
+.field:focus-within {
+  border-color: var(--gx-accent);
+  box-shadow: inset 0 -1px var(--gx-accent);
+}
 .field input::placeholder {
   color: var(--pal-muted);
 }

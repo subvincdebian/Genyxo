@@ -1057,6 +1057,8 @@
   .ag-page {
     padding: 14px 12px 24px;
   }
+  .ag-composer-row .ag-input { flex: none; min-height: 48px; min-width:0; font-size:16px; }
+  .ag-composer-row .ag-btn-primary { min-height:44px; }
   .ag-composer-row {
     flex-direction: column;
     align-items: stretch;
@@ -1073,3 +1075,13 @@
     transition: none;
   }
 }
+
+
+.ag-page .ag-mode-badge {
+  color:var(--gx-text); background:var(--gx-accent-soft);
+  border-color:var(--gx-border); font:550 13px/1.45 var(--gx-font);
+}
+.ag-details summary {cursor:pointer; color:var(--gx-text-2); font-weight:550; padding:12px 0}
+.ag-details code {display:block; overflow-wrap:anywhere; margin-bottom:12px;}
+.ag-details .ag-kpi.is-highlight {background:var(--gx-accent-soft);color:var(--gx-text)}
+.ag-details .ag-kpi.is-highlight .ag-kpi-value { color:var(--gx-text) }

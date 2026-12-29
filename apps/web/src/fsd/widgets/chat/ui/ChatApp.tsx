@@ -1044,7 +1044,10 @@ export function ChatApp({
               onClick={() => setModelMenuOpen(open => !open)}>
               <span className="current-model-name">
                 <ModelMark model={activeModelMeta} />
-                <span className="model-option-label">{activeModelMeta.label}</span>
+                <span className="model-option-label">
+                  {activeModelMeta.label.startsWith("Gemini ") && <span className="model-prefix">Gemini </span>}
+                  {activeModelMeta.label.replace(/^Gemini /, "")}
+                </span>
               </span>
               <span className="caret gx-caret"><WorkspaceIcon name="chevron-down" size={16} /></span>
             </button>

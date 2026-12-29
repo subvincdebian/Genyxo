@@ -130,9 +130,9 @@ export function TermsOfServicePrivacyLayout({
             {"\n                    "}
             <p>
               {"These Terms of Service reflect "}
-              <a href="#">{"Genyxo's bussiness model"}</a>
+              <a href="#credits">{"Genyxo's business model"}</a>
               {", applicable law, and"}
-              <a href="#">{" our company principles"}</a>
+              <a href="#about">{" our company principles"}</a>
               {
                 ". These Terms therefore govern your relationship with Genyxo when using our services. These Terms include the following sections:"
               }
@@ -142,7 +142,7 @@ export function TermsOfServicePrivacyLayout({
               {"\n                        "}
               <li>
                 {"\n                            "}
-                <a href="#">{"What We Do for You"}</a>
+                <a href="#service-promises">{"What We Do for You"}</a>
                 {
                   ". This section explains how we provide and develop our services.\n                        "
                 }
@@ -150,7 +150,7 @@ export function TermsOfServicePrivacyLayout({
               {"\n                        "}
               <li>
                 {"\n                            "}
-                <a href="#">{"What we expect from you"}</a>
+                <a href="#responsibilities">{"What we expect from you"}</a>
                 {
                   ".  Here are the rules for using our services.\n                        "
                 }
@@ -158,7 +158,7 @@ export function TermsOfServicePrivacyLayout({
               {"\n                        "}
               <li>
                 {"\n                            "}
-                <a href="#">{"Content on Genyxo Services"}</a>
+                <a href="#content-rights">{"Content on Genyxo Services"}</a>
                 {
                   ". This section explains the intellectual property rights associated with content published by you, other users, or Genyxo on our services.\n                        "
                 }
@@ -166,7 +166,7 @@ export function TermsOfServicePrivacyLayout({
               {"\n                        "}
               <li>
                 {"\n                            "}
-                <a href="#">{"Problems and Disputes"}</a>
+                <a href="#support">{"Problems and Disputes"}</a>
                 {
                   ". This section describes your other legal rights and what to do if you violate these terms.\n                        "
                 }
@@ -193,11 +193,11 @@ export function TermsOfServicePrivacyLayout({
             <h2>{"Terms of Use"}</h2>
             {"\n\n                    "}
             {"\n\n                    "}
-            <h3>{"Age restrictions"}</h3>
+            <h3 id="age">{"Age restrictions"}</h3>
             {"\n                    "}
             <p>
               {"If you are not yet "}
-              <a href="#">{"old enough to manage Genyxo Account"}</a>
+              <a href="#age">{"old enough to manage Genyxo Account"}</a>
               {
                 ", you may use it only with permission from a parent or legal guardian. To do so, your parent or legal guardian must review these terms with you."
               }
@@ -207,7 +207,7 @@ export function TermsOfServicePrivacyLayout({
               {
                 "If you are a parent or legal guardian of a child and allow them to use "
               }
-              <a href="#">{"Genyxo services"}</a>
+              <a href="#service-specifics">{"Genyxo services"}</a>
               {
                 ", these terms apply to you and you are responsible for your child's activities on our services."
               }
@@ -217,7 +217,7 @@ export function TermsOfServicePrivacyLayout({
               {
                 "Some Genyxo services have specific age restrictions. These are specified in "
               }
-              <a href="#">
+              <a href="#service-specifics">
                 {"the additional terms and conditions for each service"}
               </a>
               {"."}
@@ -243,7 +243,7 @@ export function TermsOfServicePrivacyLayout({
             {"\n                    "}
             <div className="relation-block">
               {"\n                        "}
-              <h3>{"What you can expect from us"}</h3>
+              <h3 id="service-promises">{"What you can expect from us"}</h3>
               {"\n                        "}
               <p>
                 {
@@ -280,7 +280,7 @@ export function TermsOfServicePrivacyLayout({
             {"\n\n                    "}
             <div className="relation-block">
               {"\n                        "}
-              <h3>{"What we expect from you"}</h3>
+              <h3 id="responsibilities">{"What we expect from you"}</h3>
               {"\n                        "}
               <p>
                 {
@@ -335,7 +335,7 @@ export function TermsOfServicePrivacyLayout({
           {"\n\n                "}
           <div className="relation-block">
             {"\n                    "}
-            <h3>{"Content in Genyxo services"}</h3>
+            <h3 id="content-rights">{"Content in Genyxo services"}</h3>
             {"\n                    "}
             <p>
               {

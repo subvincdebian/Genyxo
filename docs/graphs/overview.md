@@ -42,7 +42,7 @@ flowchart LR
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 40 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 3 | 3 | 6 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 485 | 1191 | 5083 | 0 | 45 | 0 |
+| [apps/web](../../apps/web) | 485 | 1194 | 5107 | 0 | 45 | 0 |
 | [apps/workers](../../apps/workers) | 13 | 20 | 55 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 2 | 2 | 12 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -124,4 +124,4 @@ flowchart LR
 
 Тип и направление отношения доступны в `relations`. Наличие декоратора не подтверждает внешний ключ в конкретной БД.
 
-<!-- structure 30d42c85d1c312974b444d5befa5bb407e5f5b16db6ae2542cd7cca2ef43c1f7 -->
+<!-- structure 0c3adc9e51b2c0a9d7c263caa859ae5618f5f8c8d8430c62474dd3d526bf73fe -->

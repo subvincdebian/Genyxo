@@ -65,6 +65,8 @@ location|Місце|Ubicación|Standort|Position
 locationSaved|Збережено для карт і погоди|Guardada para mapas y tiempo|Für Karten und Wetter gespeichert|Enregistrée pour les cartes et la météo
 lastRun|Останній запуск|Última ejecución|Letzter Lauf|Dernière exécution
 runs|Запусків|Ejecuciones|Läufe|Exécutions
+nextRun|Наступний запуск|Próxima ejecución|Nächste Ausführung|Prochaine exécution
+pastRun|Оберіть час у майбутньому|Elige una hora futura|Wähle einen zukünftigen Zeitpunkt|Choisissez une heure ultérieure
 next|Наступний|Próxima|Nächster|Prochaine
 previousMonth|Попередній місяць|Mes anterior|Vorheriger Monat|Mois précédent
 nextMonth|Наступний місяць|Mes siguiente|Nächster Monat|Mois suivant

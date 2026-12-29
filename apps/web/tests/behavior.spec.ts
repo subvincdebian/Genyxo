@@ -483,17 +483,20 @@ test("React language switch preserves form drafts and handles failed dictionarie
   await expect(page.locator("#ticketSubject")).toHaveValue("Saved draft");
 });
 
-test.fixme("policy mobile menu opens and closes without missing DOM references", async ({
-  page,
-}) => {
+test("policy mobile menu leaves room for the brand and restores focus", async ({ page }) => {
+  await mockApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/policies/privacy-policy.html");
-  await page.locator("#toggleMobileMenu").click();
-  await expect(page.locator("#mobileSidebar")).toHaveClass(/active/);
-  await page
-    .locator("#sidebar-overlay")
-    .click({ position: { x: 380, y: 400 } });
-  await expect(page.locator("#mobileSidebar")).not.toHaveClass(/active/);
+  await page.goto("/policies/privacy-policy");
+  const toggle = page.locator("#toggleMobileMenu");
+  await expect(toggle).toBeEnabled();
+  const box = await toggle.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.x + box!.width).toBeLessThanOrEqual((await page.locator(".navbar .nav-logo").boundingBox())!.x);
+  await toggle.click();
+  await expect(page.locator("#mobileSidebar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(page.locator('footer a[href="#"],footer a[href*="/username"],footer a[href*="/phonenumber"]')).toHaveCount(0);
 });
 
 test("checkout lets guests compare packs before signing in", async ({ page }) => {

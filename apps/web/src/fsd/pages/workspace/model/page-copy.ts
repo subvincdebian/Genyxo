@@ -298,6 +298,8 @@ skillAdded|Додано|Añadida|Hinzugefügt|Ajoutée
 skillsFailed|Навички не завантажилися|No se pudieron cargar las habilidades|Fähigkeiten wurden nicht geladen|Les compétences n’ont pas pu être chargées
 skillsOffTitle|Каталог навичок ще не підключено|El catálogo de habilidades aún no está conectado|Der Fähigkeitenkatalog ist noch nicht verbunden|Le catalogue de compétences n’est pas encore connecté
 skillsOffText|Навичку можна додати з GitHub або створити власну.|Puedes añadir una habilidad desde GitHub o crear la tuya.|Du kannst eine Fähigkeit von GitHub hinzufügen oder eine eigene erstellen.|Vous pouvez ajouter une compétence depuis GitHub ou créer la vôtre.
+noSkillsYet|Поки немає навичок|Aún no hay habilidades|Noch keine Skills|Aucune compétence pour le moment
+addFirstSkill|Додайте навичку з GitHub.|Añade una habilidad desde GitHub.|Füge einen Skill von GitHub hinzu.|Ajoutez une compétence depuis GitHub.
 skillsSearchHint|Спробуйте інше слово або додайте навичку з GitHub.|Prueba con otra palabra o añade una habilidad desde GitHub.|Versuche ein anderes Wort oder füge eine Fähigkeit von GitHub hinzu.|Essayez un autre mot ou ajoutez une compétence depuis GitHub.
 skillUseInChats|Використовувати в чатах|Usar en los chats|In Chats verwenden|Utiliser dans les chats
 skillUpdated|оновлено|actualizada|aktualisiert|mise à jour

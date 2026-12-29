@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLanguage } from "@/shared/i18n";
 import "./agents-page.css";
 
 type SubAgentRole =
@@ -383,7 +384,16 @@ function formatTokens(n: number): string {
   return String(n);
 }
 
+const agentCopy = {
+  en: ["Agents", "Describe your goal. Assign tasks to agents and review their results here.", "Example task", "Run details", "What should the agents do?"],
+  uk: ["Агенти", "Опишіть мету, доручіть завдання агентам і перевірте результати.", "Приклад завдання", "Деталі запуску", "Що мають зробити агенти?"],
+  es: ["Agentes", "Describe tu objetivo, asigna tareas y revisa los resultados.", "Tarea de ejemplo", "Detalles de ejecución", "¿Qué deben hacer los agentes?"],
+  de: ["Agenten", "Beschreibe dein Ziel, verteile Aufgaben und prüfe die Ergebnisse.", "Beispielaufgabe", "Ausführungsdetails", "Was sollen die Agenten tun?"],
+  fr: ["Agents", "Décrivez votre objectif, confiez des tâches aux agents et consultez les résultats.", "Exemple de tâche", "Détails de l’exécution", "Que doivent faire les agents ?"],
+};
 export function WorkspaceAgentsPage() {
+  const { lang } = useLanguage();
+  const copy = agentCopy[lang as keyof typeof agentCopy] ?? agentCopy.en;
   const [graph, setGraph] = useState<ExecutionGraphSnapshot>(createInitialPreviewGraph);
   const [selectedNodeId, setSelectedNodeId] = useState<string>("sub-browser");
   const [inspectorTab, setInspectorTab] = useState<"computer" | "scratchpad" | "artifacts">(
@@ -693,28 +703,22 @@ export function WorkspaceAgentsPage() {
       {/* Header */}
       <header className="ag-header">
         <div className="ag-title-group">
-          <span className="ag-eyebrow">
-            <span className="ag-eyebrow-dot" />
-            Temporal Multi-Agent + Computer Use
-          </span>
-          <h1 className="ag-title">Agent Orchestration Studio</h1>
-          <p className="ag-subtitle">
-            Parallel Temporal child workflows with shared scratchpad compaction,
-            artifact-by-reference passing, and live Computer Use telemetry.
-          </p>
+          <h1 className="ag-title">{copy[0]}</h1>
+          <p className="ag-subtitle">{copy[1]}</p>
         </div>
         <span className="ag-mode-badge">
           {modeLabel === "temporal"
             ? "Temporal Live"
             : modeLabel === "local"
               ? "Local Parallel Engine"
-              : "Interactive Preview"}
-          {" · "}
-          {graph.runId}
+              : copy[2]}
         </span>
       </header>
 
       {/* Token & AI Optimization Telemetry Strip */}
+      <details className="ag-details" key={modeLabel} open={modeLabel !== "preview"}>
+        <summary>{copy[3]}</summary>
+        {modeLabel !== "preview" && <code>{graph.runId}</code>}
       <section className="ag-telemetry" aria-label="Orchestration telemetry">
         <div className="ag-kpi">
           <span className="ag-kpi-label">Workflow Status</span>
@@ -756,6 +760,8 @@ export function WorkspaceAgentsPage() {
           </span>
         </div>
       </section>
+
+      </details>
 
       {/* Mission Composer */}
       <form
@@ -970,8 +976,8 @@ export function WorkspaceAgentsPage() {
             type="text"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe a mission (e.g., audit live UI in Computer Use, verify in sandbox, synthesize report)..."
-            aria-label="Multi-agent mission prompt"
+            placeholder={copy[4]}
+            aria-label={copy[4]}
           />
           <button
             className="ag-btn-primary"

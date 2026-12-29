@@ -6,7 +6,7 @@ import {
   searchSettings,
   type SearchHit,
 } from "../model/settings-search";
-import { Select } from "@/shared/ui/Select";
+
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   WorkspaceDialog,
@@ -238,6 +238,30 @@ export function ProfilePage() {
   });
   const { section: active, view } = place;
   const [search, setSearch] = useState("");
+  const sheet = useRef<HTMLDialogElement>(null);
+  const groups = [
+    ["general", "profile", "personalization", "abilities", "pets"],
+    ["appearance", "notifications", "wellbeing", "voice", "keyboard"],
+    ["security", "data", "archive"],
+    ["billing", "usage", "referrals"],
+  ];
+  const groupTitles = ({
+    en: ["Personal", "Experience", "Privacy & security", "Credits & billing"],
+    uk: ["Особисте", "Інтерфейс", "Конфіденційність і безпека", "Кредити й оплата"],
+    de: ["Persönlich", "Bedienung", "Datenschutz und Sicherheit", "Credits und Zahlungen"],
+    es: ["Personal", "Interfaz", "Privacidad y seguridad", "Créditos y pagos"],
+    fr: ["Personnel", "Interface", "Confidentialité et sécurité", "Crédits et facturation"],
+  } as Record<string, string[]>)[lang];
+  useEffect(() => {
+    const desktop = matchMedia("(min-width: 761px)");
+    const dismiss = () => sheet.current?.close();
+    desktop.addEventListener("change", dismiss);
+    window.addEventListener("popstate", dismiss);
+    return () => {
+      desktop.removeEventListener("change", dismiss);
+      window.removeEventListener("popstate", dismiss);
+    };
+  }, []);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarSize = useSettingsSidebar(collapsed, setCollapsed);
   const [dirty, setDirty] = useState(false);
@@ -376,7 +400,10 @@ export function ProfilePage() {
         event.preventDefault();
         setCollapsed(false);
         localStorage.setItem("genyxo.settings.sidebarCollapsed", "false");
-        requestAnimationFrame(() => searchInput.current?.focus());
+        if (matchMedia("(max-width: 760px)").matches) {
+          sheet.current?.showModal();
+          sheet.current?.querySelector("input")?.focus();
+        } else requestAnimationFrame(() => searchInput.current?.focus());
       }
     };
     document.addEventListener("keydown", keyboard);
@@ -702,18 +729,45 @@ export function ProfilePage() {
           <label htmlFor="account-section">
             {text("settings", "Settings")}
           </label>
-          <Select
-            id="account-section"
-            disabled={saving}
-            value={active}
-            onChange={(event) => navigate(event.target.value)}
-          >
-            {sections.map((item) => (
-              <option key={item.id} value={item.id}>
-                {labels(item.id, item.title)}
-              </option>
-            ))}
-          </Select>
+          <button type="button" id="account-section" className={styles.sectionPicker} disabled={saving} aria-haspopup="dialog"
+            onClick={() => {
+              sheet.current?.showModal();
+              sheet.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});
+            }}>
+            {sectionTitle(active)} <WorkspaceIcon name="chevron-down" size={16} />
+          </button>
+          <dialog ref={sheet} aria-label={text("settings","Settings")} className={styles.sectionSheet}
+            onClose={() => setSearch("")}
+            onClick={event => {
+              if (event.target === event.currentTarget && event.clientY < event.currentTarget.getBoundingClientRect().top)
+                event.currentTarget.close();
+            }}>
+            <div className={styles.sheetBar}>
+              <strong>{text("settings","Settings")}</strong>
+              <button type="button" aria-label={text("close","Close")} onClick={() => sheet.current?.close()}><WorkspaceIcon name="close" size={19}/></button>
+            </div>
+            <label className={styles.search}>
+              <WorkspaceIcon name="search" size={17}/>
+              <input type="search" value={search} placeholder={text("search_settings","Search settings")} aria-label={text("search_settings","Search settings")} onChange={e => setSearch(e.target.value)} />
+            </label>
+            <div className={styles.sheetList}>
+              {groups.map((ids,i) => {
+                const entries = visible.filter(item => ids.includes(item.id));
+                return entries.length > 0 && <div key={ids[0]}>
+                  <h3>{groupTitles?.[i] || sectionTitle(ids[0])}</h3>
+                  {entries.map(item => <button key={item.id} type="button" aria-current={item.id === active ? "page" : undefined}
+                    onClick={() => {sheet.current?.close();navigate(item.id);}}>
+                    <AccountNavIcon section={item.id} />
+                    <span>{sectionTitle(item.id)}</span>
+                    {item.id === active && <WorkspaceIcon name="check" size={18}/>}
+                  </button>)}
+                </div>
+              })}
+              {hits.map(hit => <button key={hit.section + hit.title} type="button" onClick={() => {sheet.current?.close();openSetting(hit);}}>
+                <AccountNavIcon section={hit.section}/><span>{hit.title}<small>{sectionTitle(hit.section)}</small></span></button>)}
+              {!visible.length && !hits.length && <p>{text("no_results","No results found")}</p>}
+            </div>
+          </dialog>
         </div>
         <main id="account-content" className={styles.main} tabIndex={-1}>
           <div className={styles.pageHeading}>

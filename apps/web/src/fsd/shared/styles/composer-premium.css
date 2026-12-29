@@ -14,7 +14,7 @@
 
 /* Composer palette: "+", "@" and "/" share one ChatGPT-style list.
    One line per row: icon, name, muted hint; the highlighted row follows keys and pointer. */
-.gx-cp { position: fixed; z-index: var(--z-dropdown); display: flex; flex-direction: column; padding: 6px; overflow: hidden; border: 1px solid var(--gx-border-strong); border-radius: 22px; color: var(--gx-text); background: color-mix(in srgb, var(--gx-surface-2, #212121) 92%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font-family: var(--gx-font); transform-origin: top center; animation: gx-cp-in-down 200ms cubic-bezier(.2, .8, .2, 1) both; }
+.gx-cp { position: fixed; z-index: var(--z-dropdown); display: flex; flex-direction: column; padding: 6px; overflow: hidden; border: 1px solid var(--gx-border-strong); border-radius: 22px; color: var(--gx-text); background: color-mix(in srgb, var(--gx-surface-2, #212121) 98%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font-family: var(--gx-font); transform-origin: top center; animation: gx-cp-in-down 200ms cubic-bezier(.2, .8, .2, 1) both; }
 .gx-cp[data-side="top"] { transform-origin: bottom center; animation-name: gx-cp-in-up; }
 .gx-cp[data-state="closing"] { pointer-events: none; animation: gx-cp-out 120ms ease-in both; }
 .gx-cp.is-compact { border-radius: 20px; }

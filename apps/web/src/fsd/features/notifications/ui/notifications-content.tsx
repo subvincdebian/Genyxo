@@ -31,7 +31,7 @@ export function NotificationsContent() {
         <h1 data-i18n="notifications.header_title">
           <span>{t("notifications.header_title", "Your Notifications")}</span>
         </h1>
-        <button
+        {status === "ready" && items.some((item) => !item.isRead) && <button
           className="mark-all-btn"
           aria-label="Mark All Read"
           disabled={readingAll || reading.length > 0}
@@ -47,7 +47,7 @@ export function NotificationsContent() {
           <span data-i18n="notifications.mark_all_btn">
             {t("notifications.mark_all_btn", "Mark all read")}
           </span>
-        </button>
+        </button>}
       </div>
       <div id="notifList" aria-live="polite">
         {status === "loading" && (

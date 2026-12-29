@@ -44,3 +44,28 @@ test("reading notifications updates the open account menu across tabs", async ({
   await expect(badge).toHaveCount(0);
   await expect(observer.locator(".notif-card.unread")).toHaveCount(0);
 });
+
+test("empty inbox has no bulk action", async ({page}) => {
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto("/notifications");
+  await expect(page.locator("#notifList")).toContainText("No notifications yet");
+  await expect(page.locator(".mark-all-btn")).toHaveCount(0);
+});
+
+test("mobile settings search opens a section and respects dismissal", async ({page}) => {
+  await authenticate(page);
+  await mockApi(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/profile");
+  const trigger = page.locator("#account-section");
+  await trigger.click();
+  const panel = page.getByRole("dialog",{name:"Settings"});
+  await panel.getByRole("searchbox").fill("Keyboard");
+  await panel.getByRole("button",{name:"Keyboard",exact:true}).click();
+  await expect(page).toHaveURL(/#keyboard$/);
+  await trigger.click();
+  await expect(panel.getByRole("searchbox")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

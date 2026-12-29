@@ -69,7 +69,7 @@ export function CreateProjectDialog({ onClose, onCreated, moveChatId }: { onClos
       <textarea className="pc-brief" id="workspace-project-instructions" rows={3} value={instructions} maxLength={8000} disabled={busy} placeholder={copy("workOnHint", "Genyxo will keep this in mind in every chat of the project")} onChange={(event) => setInstructions(event.target.value)} />
       <p className="pc-label" id="workspace-project-context">{copy("contextOptional", "Context (optional)")}</p>
       <div className="pc-context" role="group" aria-labelledby="workspace-project-context" {...drop}>
-        {chips.length ? <ContextChips items={chips} disabled={busy} /> : <p>{copy("dropHere", "Drop files or a folder here, or add…")}</p>}
+        {chips.length ? <ContextChips items={chips} disabled={busy} /> : <p>{copy("dropHere", "Add files or a folder")}</p>}
         <AddContext taken={taken} repository={context.repository} onAdd={add} busy={busy} />
       </div>
       {error && <p id="workspace-project-error" role="alert" className="ws-inline-error">{error}</p>}

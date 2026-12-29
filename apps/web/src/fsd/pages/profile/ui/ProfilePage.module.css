@@ -2769,3 +2769,37 @@
     transform: translateY(-3px);
   }
 }
+
+
+.sectionPicker,.sectionSheet button {
+  background:transparent; color:var(--gx-text); border:none; border-radius:13px;
+  min-height:46px; padding:0 12px; display:flex; align-items:center; gap:12px;
+  text-align:left; font:500 15px/1.4 var(--gx-font); cursor:pointer;
+  transition:background-color 140ms;
+}
+.sectionPicker { border:1px solid var(--gx-border); background:var(--gx-surface-2); }
+.sectionSheet {
+  box-sizing:border-box; width:min(100%,550px); max-width:100%; height:min(82dvh,760px);
+  max-height:calc(100dvh - env(safe-area-inset-top) - 16px);
+  margin:auto auto 0; padding:10px 16px max(16px,env(safe-area-inset-bottom));
+  background:color-mix(in srgb,var(--gx-bg) 94%,transparent); backdrop-filter:blur(26px) saturate(140%);
+  border:1px solid var(--gx-border); border-radius:26px 26px 0 0;
+  color:var(--gx-text); box-shadow:var(--gx-shadow-lg); overflow:hidden;
+  opacity:0; transform:translateY(100%);
+  transition:transform 280ms cubic-bezier(.22,.82,.24,1), opacity 160ms, display 280ms allow-discrete, overlay 280ms allow-discrete;
+}
+.sectionSheet[open] {display:flex;flex-direction:column;opacity:1;transform:translateY(0)}
+@starting-style { .sectionSheet[open] {opacity:0;transform:translateY(100%)} }
+.sectionSheet::backdrop { background:rgb(0 0 0 / 38%); backdrop-filter:blur(4px) }
+.sheetBar {display:flex;align-items:center;justify-content:space-between;padding-left:10px;margin-bottom:8px;font-size:19px}
+.sectionSheet .search {display:flex;flex:none;margin:0 0 6px;min-height:44px;}
+.sectionSheet .search input:focus {outline:none !important; box-shadow:none !important}
+.sectionSheet .search input {font-size:16px}
+.sheetList { overflow-y:auto; overscroll-behavior:contain; min-height:0 }
+.sheetList h3 { margin:20px 12px 6px; font-size:13px; font-weight:550; color:var(--gx-text-2) }
+.sheetList button { width:100%; padding-block:8px }
+.sheetList button span {flex:1}
+.sheetList small {display:block;color:var(--gx-text-2)}
+.sheetList button[aria-current] {background:var(--gx-accent-soft)}
+@media (hover:hover) { .sectionSheet button:hover,.sectionPicker:hover {background:var(--gx-hover)} }
+@media(prefers-reduced-motion: reduce){.sectionSheet,.sectionSheet button,.sectionPicker{transition:none}}

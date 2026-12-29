@@ -22,7 +22,7 @@ workOn|Над чим працюєте? (необов’язково)|¿En qué q
 workOnHint|Genyxo врахує це в кожному чаті проєкту|Genyxo lo tendrá en cuenta en cada chat del proyecto|Genyxo berücksichtigt das in jedem Chat des Projekts|Genyxo en tiendra compte dans chaque chat du projet
 context|Контекст|Contexto|Kontext|Contexte
 contextOptional|Контекст (необов’язково)|Contexto (opcional)|Kontext (optional)|Contexte (facultatif)
-dropHere|Перетягніть файли чи теку або додайте…|Arrastra archivos o una carpeta, o añade…|Dateien oder einen Ordner hierher ziehen oder hinzufügen…|Déposez des fichiers ou un dossier, ou ajoutez…
+dropHere|Додайте файли або теку|Añade archivos o una carpeta|Dateien oder Ordner hinzufügen|Ajouter des fichiers ou un dossier
 addContext|Додати контекст|Añadir contexto|Kontext hinzufügen|Ajouter du contexte
 addRepository|Додати репозиторій|Añadir repositorio|Repository hinzufügen|Ajouter un dépôt
 changeRepository|Змінити репозиторій|Cambiar repositorio|Repository ändern|Changer de dépôt

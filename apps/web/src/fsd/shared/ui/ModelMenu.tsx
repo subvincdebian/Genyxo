@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { tokenOwner } from "@/shared/lib/interaction-settings";
 import { useTopLayer } from "@/shared/lib/top-layer";
 import {
   applyAppearance,
@@ -78,6 +79,44 @@ export function ModelMark({ model }: { model: ChatModelOption }) {
   );
 }
 
+const shortcuts = {
+  en: ["Favorites", "Recent", "Favorite"],
+  uk: ["Обрані", "Нещодавні", "До обраних"],
+  es: ["Favoritos", "Recientes", "Favorito"],
+  de: ["Favoriten", "Zuletzt verwendet", "Favorit"],
+  fr: ["Favoris", "Récents", "Favori"],
+};
+
+function preferenceKey() {
+  try {
+    const owner = tokenOwner(localStorage.getItem("authToken") || "");
+    return /^\d+$/.test(owner) ? "genyxo.models:" + owner : "";
+  } catch { return ""; }
+}
+
+function readShortcuts() {
+  try {
+    const key = preferenceKey();
+    return key ? localStorage.getItem(key) || "" : "";
+  } catch { return ""; }
+}
+function watchShortcuts(update: () => void) {
+  window.addEventListener("storage", update);
+  window.addEventListener("genyxo:models", update);
+  return () => {
+    window.removeEventListener("storage", update);
+    window.removeEventListener("genyxo:models", update);
+  };
+}
+function parseShortcuts(value: string) {
+  try {
+    const data = JSON.parse(value || "{}");
+    const ids = (list: unknown): string[] =>
+      Array.isArray(list) ? list.filter((id) => typeof id === "string") : [];
+    return { pins: ids(data?.pins), recent: ids(data?.recent) };
+  } catch { return { pins: [] as string[], recent: [] as string[] }; }
+}
+
 export function ModelMenu({
   open,
   selected,
@@ -97,6 +136,30 @@ export function ModelMenu({
 }) {
   const { lang } = useLanguage();
   const text = labels[lang as keyof typeof labels] ?? labels.en;
+  const [favorites, recentTitle, favorite] = shortcuts[lang as keyof typeof shortcuts] ?? shortcuts.en;
+  const snapshot = useSyncExternalStore(watchShortcuts, readShortcuts, () => "");
+  const { pins, recent } = parseShortcuts(preview ? "" : snapshot);
+  const [localPins, setLocalPins] = useState<string[]>([]);
+  const [localRecent, setLocalRecent] = useState<string[]>([]);
+  const account = useSyncExternalStore(watchShortcuts, preferenceKey, () => "");
+  const saved = account ? pins : localPins;
+  const history = account ? recent : localRecent;
+  function remember(id: string, pin: boolean) {
+    if (preview || id === "auto" || preferenceKey() !== account) return;
+    const next = {
+      pins: pin ? saved.includes(id) ? saved.filter(x => x !== id) : [id, ...saved] : saved,
+      recent: pin ? history : [id, ...history.filter(x => x !== id)].slice(0, 4),
+    };
+    if (!account) {
+      setLocalPins(next.pins);
+      setLocalRecent(next.recent);
+      return;
+    }
+    try {
+      localStorage.setItem(account, JSON.stringify(next));
+      window.dispatchEvent(new Event("genyxo:models"));
+    } catch { /* Model selection works even with storage disabled. */ }
+  }
   const [mode, setMode] = useState(getModelMeta(selected).mode);
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -148,10 +211,15 @@ export function ModelMenu({
       node.style.maxHeight = "min(560px, calc(100dvh - " + (top + 12) + "px))";
     };
     place();
+    const focusSearch = () => {
+      if (anchor.matches(":focus-visible")) node.querySelector("input")?.focus({ preventScroll: true });
+    };
+    const frame = requestAnimationFrame(focusSearch);
     const observer = new ResizeObserver(place);
     observer.observe(anchor);
     window.addEventListener("resize", place);
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", place);
     };
@@ -167,13 +235,21 @@ export function ModelMenu({
   }
   const q = query.trim().toLowerCase();
   const groups = new Map<string, ChatModelOption[]>();
-  for (const m of models) {
+  const priority = q ? [] : [...new Set([...saved, ...history])];
+  const byId = new Map(models.map(m => [m.id, m]));
+  const ordered = [
+    ...models.filter(m => m.id === "auto"),
+    ...priority.flatMap(id => byId.get(id) || []),
+    ...models.filter(m => m.id !== "auto" && !priority.includes(m.id)),
+  ];
+  for (const m of ordered) {
     if (
       m.mode !== mode ||
       ![m.label, m.provider, m.id].join(" ").toLowerCase().includes(q)
     )
       continue;
-    const key = m.id === "auto" ? "" : m.provider;
+    const key = m.id === "auto" ? "" : !q && saved.includes(m.id) ? favorites :
+      !q && history.includes(m.id) ? recentTitle : m.provider;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(m);
   }
@@ -271,14 +347,15 @@ export function ModelMenu({
               <div className={styles.family} inert={!expanded}>
                 <div>
                   {items.map((model) => (
+                    <div key={model.id} className={styles.choice}>
                     <button
                       type="button"
                       disabled={!expanded}
                       className={styles.row}
-                      key={model.id}
                       data-id={model.id}
                       aria-pressed={selected === model.id}
                       onClick={() => {
+                        remember(model.id, false);
                         onSelect(model.id);
                         restore();
                       }}
@@ -295,6 +372,22 @@ export function ModelMenu({
                         <GenyxoIcon name="check" size={16} />
                       )}
                     </button>
+                    {!preview && model.id !== "auto" && (
+                      <button type="button" className={styles.favorite} disabled={!expanded}
+                        aria-pressed={saved.includes(model.id)} aria-label={favorite + " · " + model.label}
+                        onClick={() => {
+                          remember(model.id, true);
+                          requestAnimationFrame(() => {
+                            const match = Array.from(panel.current?.querySelectorAll<HTMLButtonElement>("button[data-id]") ?? []).find(row => row.dataset.id === model.id);
+                            (match?.nextElementSibling as HTMLElement | null)?.focus({preventScroll:true});
+                          });
+                        }}>
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill={saved.includes(model.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                          <path d="m12 3 2.85 5.8 6.4.92-4.63 4.51 1.1 6.37L12 17.6l-5.72 3 1.1-6.37-4.63-4.51 6.4-.92Z"/>
+                        </svg>
+                      </button>
+                    )}
+                    </div>
                   ))}
                 </div>
               </div>
