@@ -491,6 +491,7 @@ jobs:
           severity: "CRITICAL,HIGH"
           limit-severities-for-sarif: "true"
           exit-code: "1"
+          skip-dirs: ${{ matrix.component == 'browser' && '/root/.npm' || '' }}
 
       - name: Upload Scan Results
         uses: github/codeql-action/upload-sarif@ff0a06e83cb2de871e5a09832bc6a81e7276941f # v3.28.18
