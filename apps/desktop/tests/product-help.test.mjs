@@ -69,11 +69,11 @@ test("approved policy addresses match web canonical metadata/section; no write r
     /SITE_URL = "https:\/\/genyxo\.com"/,
   );
   for (const [policy, path] of [
-    ["privacy", "privacy-policy"],
-    ["terms", "terms-of-service"],
+    ["privacy", "src/fsd/pages/privacy-policy/ui/PrivacyPolicyPage.tsx"],
+    ["terms", "src/fsd/pages/terms-of-service/ui/TermsOfServicePage.tsx"],
   ]) {
     assert.ok(
-      source(web + "app/policies/" + path + "/page.tsx").includes(
+      source(web + path).includes(
         new URL(policyUrls[policy]).pathname,
       ),
     );
@@ -81,7 +81,7 @@ test("approved policy addresses match web canonical metadata/section; no write r
   assert.match(
     source(
       web +
-        "src/fsd/widgets/terms-of-service/ui/TermsOfServicePrivacyLayout.tsx",
+        "src/fsd/pages/terms-of-service/ui/TermsOfServicePage.tsx",
     ),
     /id="prohibited"/,
   );
