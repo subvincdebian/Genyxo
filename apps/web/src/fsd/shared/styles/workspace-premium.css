@@ -55,6 +55,9 @@
 .ws-sidebar-inner .ws-section-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .ws-sidebar-section-heading .ws-section-actions { opacity: .0; transition: opacity 160ms; }
 .ws-sidebar-section-heading:hover .ws-section-actions, .ws-sidebar-section-heading:focus-within .ws-section-actions { opacity: 1; }
+@media (hover: none) {
+  .ws-sidebar-section-heading .ws-section-actions { opacity: 1; }
+}
 .ws-sidebar-section-heading > .ws-tooltip-owner .ws-sidebar-icon, .ws-sidebar-section-heading > .ws-sidebar-icon { opacity: .7; }
 .ws-date-label { margin: 14px 0 4px; padding: 0 10px; color: var(--gx-muted); font-size: 11.5px; font-weight: 520; letter-spacing: .02em; }
 .ws-sidebar-inner .ws-sidebar-row { border-radius: 10px; transition: background 140ms ease; }

@@ -56,7 +56,7 @@ test("checkout uses the language dictionary and supports older translated credit
   await page.locator(".gx-view-packs").click();
   await page.locator('.buy-btn[href="/checkout?pack=6"]').click();
   await expect(page).toHaveURL(/\/checkout\?pack=6$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Оберіть кредити");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Купити кредити");
   await expect(page.locator('[role="radio"][aria-checked="true"]').first()).toContainText("45");
 });
 
@@ -197,8 +197,8 @@ test("login establishes one session and checkout uses its current Bearer token",
   await expect(page).toHaveURL(/\/checkout\?pack=1$/);
   const pay = page.getByRole("button", { name: "Перейти до оплати" });
   await pay.click();
-  await expect(page.getByRole("alert").filter({ hasText: "Не вдалося відкрити сторінку оплати" })).toBeVisible();
-  await expect(pay).toBeEnabled();
+  await expect(page.getByRole("alert").filter({ hasText: "Оплата недоступна. Спробуйте пізніше." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Спробувати ще раз" })).toBeEnabled();
   expect(paymentHeader).toBe("Bearer " + token);
   // Crypto is the default checkout method; card is chosen on the checkout page.
   expect(paymentBody).toEqual({ packId: 1, method: "crypto" });

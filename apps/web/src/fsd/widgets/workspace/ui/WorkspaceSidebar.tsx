@@ -1132,7 +1132,7 @@ export function WorkspaceSidebar({
           </div>
         ) : (
           <>
-            {prefs.showProjects && visibleProjects.length > 0 && (
+            {prefs.showProjects && (
               <section
                 className="ws-sidebar-projects"
                 aria-label={label("projects")}

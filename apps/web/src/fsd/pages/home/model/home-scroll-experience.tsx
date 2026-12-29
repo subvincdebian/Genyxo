@@ -159,10 +159,13 @@ function run({ Lenis, gsap, ScrollTrigger }: Engine) {
           for (const card of [".gx-story-one", ".gx-story-two", ".gx-story-three", ".gx-story-four"]) fadeUp(card, 32);
         }
         const grid = document.getElementById("productsGrid");
-        if (grid && grid.getBoundingClientRect().top >= window.innerHeight) gsap.fromTo(grid, { opacity: 0, y: 12 }, {
-          opacity: 1, y: 0, duration: .42, ease: "power2.out", clearProps: "opacity,transform",
-          scrollTrigger: { trigger: "#productsGrid", start: "top 94%", once: true },
-        });
+        // The expandable row has its own entrance. Keep transforms free for hover.
+        if (grid && grid.getBoundingClientRect().top >= window.innerHeight) {
+          gsap.fromTo(grid.querySelectorAll(":scope > .pack-row .product-card"), { opacity: 0 }, {
+            opacity: 1, duration: .42, stagger: .045, ease: "power2.out",
+            scrollTrigger: { trigger: grid, start: "top 94%", toggleActions: REVEAL },
+          });
+        }
       }, root);
 
       // Trigger positions go stale whenever anything changes the page height

@@ -1,5 +1,4 @@
 "use client";
-import { useHydrated } from "@/shared/lib/use-hydrated";
 import { useLayoutEffect } from "react";
 
 export type RouteScopeName =
@@ -14,7 +13,6 @@ export type RouteScopeName =
 const mounted = new Map<string, number>();
 
 export function RouteScopeMarker({ name }: { name: RouteScopeName }) {
-  const hydrated = useHydrated();
   const scope = `gx-scope-${name}`;
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -26,10 +24,6 @@ export function RouteScopeMarker({ name }: { name: RouteScopeName }) {
       if (!left) root.classList.remove(scope);
     };
   }, [scope]);
-  // Only the initial HTML needs a parser-time script. On client navigation
-  // the layout effect applies the class before paint.
-  if (hydrated) return null;
-  return <script dangerouslySetInnerHTML={{
-    __html: `document.documentElement.classList.add(${JSON.stringify(scope)})`,
-  }} />;
+  // RouteScopeScript already provides the nonce-bearing first-paint script.
+  return null;
 }
