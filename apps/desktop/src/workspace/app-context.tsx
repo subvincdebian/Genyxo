@@ -22,17 +22,23 @@ import type {
   ChatSection,
   Conversation,
   Models,
+  OwnModel,
   Project,
   Rating,
   SkillView,
 } from "./contracts";
+import { useDeleted } from "./restore";
 import { linkFolder } from "./local-marks";
 import { announce } from "./notices";
 import { signal } from "./signals";
 import { usePreferences } from "./preferences-context";
+import { welcomeKey } from "./welcome-answers";
+import { isOwnModel } from "./own-keys";
 import { useFeedback } from "./ui";
+import { meeting } from "./meeting-recorder";
 import { forgetKept } from "./use-kept";
 import { keepLayout } from "./local-marks";
+import { change, firstVisit, visit, type Going } from "./visits";
 
 export type SkillScope = SkillView | "personal";
 export type PluginsLocation = Readonly<{
@@ -66,6 +72,7 @@ export type SettingsTab =
   | "desktop"
   | "code"
   | "capabilities"
+  | "keys"
   | "data"
   | "wellbeing"
   | "account"
@@ -79,12 +86,13 @@ export type SettingsTab =
 export const chats = new ChatStore(api);
 export const artifacts = new ArtifactStore(api);
 const modelKey = "genyxo.desktop.model.v1";
+const noOwnModels: readonly OwnModel[] = [];
 
 type Workspace = Readonly<{
   chats: ChatStore;
   view: View;
   code: boolean;
-  navigate: (view: View) => void;
+  navigate: (view: View, going?: Going) => void;
   back: (() => void) | null;
   forward: (() => void) | null;
   newChat: (projectId?: number | null) => void;
@@ -128,7 +136,10 @@ type Workspace = Readonly<{
   refreshProjects: () => Promise<void>;
   changeProject: (project: Project, patch: ProjectPatch) => Promise<void>;
   deleteProject: (project: Project) => void;
+  deleteProjects: (projects: readonly Project[]) => void;
   models: Models | null;
+  ownModels: readonly OwnModel[];
+  setOwnModels: (models: readonly OwnModel[]) => void;
   model: string;
   setModel: (id: string) => void;
   setDefaultModel: (id: string | null) => void;
@@ -143,12 +154,6 @@ type Workspace = Readonly<{
 }>;
 const WorkspaceContext = createContext<Workspace | null>(null);
 
-const inCode = (views: readonly View[], index: number) =>
-  views
-    .slice(0, index + 1)
-    .filter(({ page }) => page === "chat" || page === "code")
-    .at(-1)?.page === "code";
-
 const byActivity = (left: Conversation, right: Conversation) =>
   Number(right.pinned) - Number(left.pinned) ||
   right.lastActivityAt.localeCompare(left.lastActivityAt);
@@ -161,18 +166,14 @@ export function WorkspaceProvider({
   onSignedOut: () => void;
 }) {
   const { t } = usePreferences();
-  const { notify, report, confirm } = useFeedback();
-  const [history, setHistory] = useState<{
-    views: readonly View[];
-    index: number;
-  }>(() => ({
-    views: [
+  const { notify, report } = useFeedback();
+  const [history, setHistory] = useState(() =>
+    firstVisit(
       isTauri() && getCurrentWindow().label === "code-window"
         ? { page: "code" }
         : { page: "chat", key: chats.create() },
-    ],
-    index: 0,
-  }));
+    ),
+  );
   const [conversations, setConversations] = useState<
     readonly Conversation[] | null
   >(null);
@@ -182,6 +183,7 @@ export function WorkspaceProvider({
   const [projectsFailed, setProjectsFailed] = useState(false);
   const [sections, setSections] = useState<readonly ChatSection[]>([]);
   const [models, setModels] = useState<Models | null>(null);
+  const [ownModels, setOwnModels] = useState<readonly OwnModel[] | null>(null);
   const [model, chooseModel] = useState(
     () => localStorage.getItem(modelKey) ?? "auto",
   );
@@ -201,15 +203,8 @@ export function WorkspaceProvider({
   const shareChange = useRef<() => void>(() => {});
   const usual = useRef<string | null>(null);
 
-  const navigate = useCallback((view: View) => {
-    setHistory((current) => {
-      const now = current.views[current.index];
-      if (JSON.stringify(now) === JSON.stringify(view)) return current;
-      const views = [...current.views.slice(0, current.index + 1), view].slice(
-        -50,
-      );
-      return { views, index: views.length - 1 };
-    });
+  const navigate = useCallback((view: View, going?: Going) => {
+    setHistory((current) => visit(current, view, going));
   }, []);
 
   const refreshConversations = useCallback(async (nameId?: number | null) => {
@@ -292,41 +287,58 @@ export function WorkspaceProvider({
     [notify, report, t],
   );
 
-  const deleteProject = useCallback<Workspace["deleteProject"]>(
-    (project) =>
-      confirm({
-        title: t("Delete project?", "Удалить проект?"),
-        text: t(
-          `“${project.name}”, its files and instructions will be deleted permanently. Chats stay in the history.`,
-          `«${project.name}», его файлы и инструкции удалятся без возможности восстановления. Чаты останутся в истории.`,
-        ),
-        action: t("Delete", "Удалить"),
-        onConfirm: function remove() {
-          void api.deleteProject(project.id).then(
-            () => {
-              linkFolder(project.id, null);
-              setProjects(
-                (current) =>
-                  current?.filter((item) => item.id !== project.id) ?? null,
-              );
-              setHistory((current) => {
-                const gone = (view: View) =>
-                  view.page === "project" && view.id === project.id;
-                if (!current.views.some(gone)) return current;
-                return {
-                  ...current,
-                  views: current.views.map((view) =>
-                    gone(view) ? { page: "projects" } : view,
-                  ),
-                };
-              });
-              void refreshConversations();
-            },
-            (error: unknown) => report(error, remove),
+  const deleted = useDeleted();
+  const deleteProjects = useCallback<Workspace["deleteProjects"]>(
+    (list) => {
+      void Promise.allSettled(list.map(({ id }) => api.deleteProject(id))).then(
+        (results) => {
+          const gone = list
+            .filter((_, index) => results[index].status === "fulfilled")
+            .map(({ id }) => id);
+          for (const id of gone) linkFolder(id, null);
+          setProjects(
+            (current) =>
+              current?.filter((item) => !gone.includes(item.id)) ?? null,
           );
+          setHistory((current) =>
+            change(
+              current,
+              (view) =>
+                view.page === "project" && gone.includes(view.id)
+                  ? { page: "projects" }
+                  : view,
+              () => ({ page: "projects" }),
+            ),
+          );
+          void refreshConversations();
+          const failure = results.find((item) => item.status === "rejected");
+          if (failure)
+            report(failure.reason, () =>
+              deleteProjects(list.filter(({ id }) => !gone.includes(id))),
+            );
+          else
+            deleted(
+              "project",
+              gone,
+              gone.length === 1
+                ? t("Project deleted", "Проект удалён")
+                : t(
+                    `Projects deleted: ${gone.length}`,
+                    `Удалено проектов: ${gone.length}`,
+                  ),
+              () => {
+                void refreshProjects().catch(() => {});
+                void refreshConversations();
+              },
+            );
         },
-      }),
-    [confirm, refreshConversations, report, t],
+      );
+    },
+    [deleted, refreshConversations, refreshProjects, report, t],
+  );
+  const deleteProject = useCallback<Workspace["deleteProject"]>(
+    (project) => deleteProjects([project]),
+    [deleteProjects],
   );
 
   const replied = useRef<(chat: Chat) => void>(() => {});
@@ -409,6 +421,10 @@ export function WorkspaceProvider({
     void refreshProjects().catch(() => {});
     void refreshProfile().catch(() => {});
     void api.models().then(setModels, () => {});
+    void api.ownKeys().then(
+      (keys) => setOwnModels(keys.models),
+      () => {},
+    );
     const loadSections = () =>
       void api.preferences().then(
         (value) => {
@@ -593,20 +609,7 @@ export function WorkspaceProvider({
 
   const deleteConversation = useCallback<Workspace["deleteConversation"]>(
     (conversation) => {
-      const open = chats.find(conversation.id);
-      const name =
-        conversation.title ||
-        (open && chats.get(open)?.title) ||
-        t("New chat", "Новый чат");
-      confirm({
-        title: t("Delete chat?", "Удалить чат?"),
-        text: t(
-          `“${name}” will be deleted permanently.`,
-          `«${name}» удалится без возможности восстановления.`,
-        ),
-        action: t("Delete", "Удалить"),
-        onConfirm: remove,
-      });
+      remove();
       function remove() {
         const helpers = helpersOf(conversation.id);
         void api.deleteConversation(conversation.id).then(
@@ -618,33 +621,44 @@ export function WorkspaceProvider({
               (current) =>
                 current?.filter((item) => item.id !== conversation.id) ?? null,
             );
+            deleted(
+              "chat",
+              [conversation.id, ...helpers],
+              t("Chat deleted", "Чат удалён"),
+              () => void refreshConversations(),
+            );
             const opened = chats.find(conversation.id);
             if (!opened) return;
             chats.remove(conversation.id);
-            setHistory((current) => {
-              const now = current.views[current.index];
-              const views = current.views.filter(
-                (view) => view.page !== "chat" || view.key !== opened,
-              );
-              if (now.page === "chat" && now.key === opened)
-                return {
-                  views: [...views, { page: "chat", key: chats.create() }],
-                  index: views.length,
-                };
-              return { views, index: views.indexOf(now) };
-            });
+            const fresh = chats.create();
+            setHistory((current) =>
+              change(
+                current,
+                (view) =>
+                  (view.page === "chat" && view.key === opened) ||
+                  (view.page === "code" && view.task === opened)
+                    ? null
+                    : view,
+                () =>
+                  current.list[current.index].code
+                    ? { page: "code" }
+                    : { page: "chat", key: fresh },
+              ),
+            );
           },
           (error: unknown) => report(error, remove),
         );
       }
     },
-    [confirm, report, t],
+    [deleted, refreshConversations, report, t],
   );
 
   const signOut = useCallback(async () => {
     await api.account("logout");
     forgetKept();
+    meeting.clear();
     keepLayout(null);
+    localStorage.removeItem(welcomeKey);
     onSignedOut();
   }, [onSignedOut]);
 
@@ -657,21 +671,24 @@ export function WorkspaceProvider({
   }, []);
 
   const current =
-    models && model !== models.auto && !models.items.some((m) => m.id === model)
+    models &&
+    model !== models.auto &&
+    !(isOwnModel(model)
+      ? !ownModels || ownModels.some((m) => m.id === model)
+      : models.items.some((m) => m.id === model))
       ? models.auto
       : model;
   const value = useMemo<Workspace>(
     () => ({
       chats,
-      view: history.views[history.index],
-      code: inCode(history.views, history.index),
+      ...history.list[history.index],
       navigate,
       back:
         history.index > 0
           ? () => setHistory((now) => ({ ...now, index: now.index - 1 }))
           : null,
       forward:
-        history.index < history.views.length - 1
+        history.index < history.list.length - 1
           ? () => setHistory((now) => ({ ...now, index: now.index + 1 }))
           : null,
       newChat,
@@ -693,7 +710,10 @@ export function WorkspaceProvider({
       refreshProjects,
       changeProject,
       deleteProject,
+      deleteProjects,
       models,
+      ownModels: ownModels ?? noOwnModels,
+      setOwnModels,
       model: current,
       setModel,
       setDefaultModel,
@@ -710,6 +730,7 @@ export function WorkspaceProvider({
       changeConversation,
       changeProject,
       deleteProject,
+      deleteProjects,
       conversations,
       conversationsFailed,
       credits,
@@ -720,6 +741,7 @@ export function WorkspaceProvider({
       loadMoreConversations,
       markMessage,
       models,
+      ownModels,
       navigate,
       newChat,
       createFile,

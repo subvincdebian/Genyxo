@@ -20,8 +20,8 @@ const zones = () => {
   const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
   return [...new Set([here(), "UTC", ...all])];
 };
-const offset = (timeZone: string) => {
-  try { return new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value || ""; }
+const offset = (timeZone: string, instant: string) => {
+  try { return new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "shortOffset" }).formatToParts(new Date(instant)).find((part) => part.type === "timeZoneName")?.value || ""; }
   catch { return ""; }
 };
 
@@ -122,9 +122,9 @@ export function TaskDialog({ draft, onClose, onCreated }: { draft: TaskDraft; on
         <div className={styles.row}><span>{text("repeat", "Repeat")}</span><Choice label={text("repeat", "Repeat")} value={repeat} options={REPEATS.map((value) => ({ value, label: repeatLabel(value) }))} onChange={setRepeat} disabled={busy} /></div>
         {dated && <label className={styles.row}><span>{repeat === "once" ? text("date", "Date") : text("starts", "Starts")}</span><input type="date" required value={date} min={dayAfter(0)} disabled={busy} onChange={(event) => event.target.value && setDate(event.target.value)} /></label>}
         <label className={styles.row}><span>{text("time", "Time")}</span><input type="time" required value={time} disabled={busy} onChange={(event) => event.target.value && setTime(event.target.value)} /></label>
-        <label className={styles.row}><span>{text("timezone", "Time zone")}</span><select value={timezone} disabled={busy} onChange={(event) => setTimezone(event.target.value)}>{zoneList.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, " ")}{zone === timezone ? ` · ${offset(zone)}` : ""}</option>)}</select></label>
+        <label className={styles.row}><span>{text("timezone", "Time zone")}</span><select value={timezone} disabled={busy} onChange={(event) => setTimezone(event.target.value)}>{zoneList.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, " ")}</option>)}</select></label>
       </section>
-      <p className={styles.nextRun} role="status">{next ? <>{text("nextRun","Next run")} <time dateTime={next}>{run(next,timezone)} · {timezone.replace(/_/g," ")}</time></> : text("pastRun","Choose a future time")}</p>
+      <p className={styles.nextRun} role="status">{next ? <>{text("nextRun","Next run")} <time dateTime={next}>{run(next,timezone)} · {timezone.replace(/_/g," ")} ({offset(timezone, next)})</time></> : text("pastRun","Choose a future time")}</p>
       <button type="button" className={styles.more} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>{text("advanced", "Advanced")}<WorkspaceIcon name="chevron-down" size={14} /></button>
       {advanced && <section className={styles.group} aria-label={text("advanced", "Advanced")}>
         <div className={styles.row}><span>{text("project", "Project")}</span><Choice label={text("project", "Project")} value={projectId} disabled={busy} onChange={setProjectId} options={[{ value: "", label: text("noProject", "No project") }, ...projects.filter((project) => !project.archivedAt).map((project) => ({ value: String(project.id), label: project.name, icon: <ProjectGlyph icon={project.icon} color={project.color} size={16} /> }))]} /></div>

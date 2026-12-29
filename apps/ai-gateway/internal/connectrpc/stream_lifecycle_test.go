@@ -77,13 +77,13 @@ func TestOwnedAndResumableStreamLifetimes(t *testing.T) {
 			defer srv.Close()
 
 			for _, key := range []string{"stream_id", "last_event_id"} {
-				res := postStream(t, srv.URL, map[string]any{"model": "example", "cancel_on_disconnect": true, key: "existing"})
+				res := postStream(t, srv.URL, map[string]any{"model": "example", "user_id": "7", "cancel_on_disconnect": true, key: "existing"})
 				res.Body.Close()
 				if res.StatusCode != 400 || eng.ActiveStreams() != 0 {
 					t.Fatal("owned mode accepted existing stream")
 				}
 			}
-			data := map[string]any{"model": "example"}
+			data := map[string]any{"model": "example", "user_id": "7"}
 			if owned {
 				data["cancel_on_disconnect"] = true
 			}

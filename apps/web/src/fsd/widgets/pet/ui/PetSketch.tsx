@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import styles from "./PetComposer.module.css";
 
@@ -17,6 +18,7 @@ export function PetSketch({ accent, onClose, onAttach }: { accent: string; onClo
   const [size, setSize] = useState(5);
   const [eraser, setEraser] = useState(false);
   const [steps, setSteps] = useState(0);
+  const { t } = useLanguage();
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
@@ -78,15 +80,15 @@ export function PetSketch({ accent, onClose, onAttach }: { accent: string; onClo
 
   return createPortal(
     <div className={styles.sketchScrim} data-pet-layer="" data-state={closing ? "closing" : "open"} onPointerDown={(event) => event.target === event.currentTarget && close()}>
-      <div className={styles.sketch} role="dialog" aria-modal="true" aria-label="Draw a sketch" style={{ "--pet-accent": accent } as CSSProperties}>
+      <div className={styles.sketch} role="dialog" aria-modal="true" aria-label={t("pets.sketch", "Draw a sketch")} style={{ "--pet-accent": accent } as CSSProperties}>
         <header>
-          <strong>Draw a sketch</strong>
-          <button type="button" className={styles.iconButton} aria-label="Close" onClick={close}>
+          <strong>{t("pets.sketch", "Draw a sketch")}</strong>
+          <button type="button" className={styles.iconButton} aria-label={t("pets.close", "Close")} onClick={close}>
             <WorkspaceIcon name="close" size={16} />
           </button>
         </header>
         <div className={styles.sketchTools}>
-          <div className={styles.swatches} role="radiogroup" aria-label="Colour">
+          <div className={styles.swatches} role="radiogroup" aria-label={t("pets.colour", "Colour")}>
             {COLORS.map((value) => (
               <button
                 key={value}
@@ -102,15 +104,15 @@ export function PetSketch({ accent, onClose, onAttach }: { accent: string; onClo
               />
             ))}
           </div>
-          <input type="range" min={2} max={24} value={size} aria-label="Brush size" onChange={(event) => setSize(Number(event.target.value))} />
+          <input type="range" min={2} max={24} value={size} aria-label={t("pets.brush", "Brush size")} onChange={(event) => setSize(Number(event.target.value))} />
           <button type="button" className={styles.toolButton} aria-pressed={eraser} onClick={() => setEraser((value) => !value)}>
-            Eraser
+            {t("pets.eraser", "Eraser")}
           </button>
           <button type="button" className={styles.toolButton} disabled={!steps} onClick={undo}>
-            Undo
+            {t("pets.undo", "Undo")}
           </button>
           <button type="button" className={styles.toolButton} onClick={clear}>
-            Clear
+            {t("pets.clear", "Clear")}
           </button>
         </div>
         <canvas
@@ -133,10 +135,10 @@ export function PetSketch({ accent, onClose, onAttach }: { accent: string; onClo
         />
         <footer>
           <button type="button" className={styles.toolButton} onClick={close}>
-            Cancel
+            {t("pets.cancel", "Cancel")}
           </button>
           <button type="button" className={styles.primary} onClick={attach}>
-            Attach drawing
+            {t("pets.attach_drawing", "Attach drawing")}
           </button>
         </footer>
       </div>

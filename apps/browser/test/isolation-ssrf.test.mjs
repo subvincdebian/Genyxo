@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
-import { describe, it } from "node:test";
+import test, { describe, it } from "node:test";
 import { EphemeralBrowserPool, ISOLATED_CHROMIUM_ARGS } from "../ephemeral-pool.mjs";
 import { createEgressProxy } from "../egress-proxy.mjs";
 import { privateAddress, resolveAndValidateHost } from "../security.mjs";
@@ -212,4 +212,51 @@ describe("SSRF, IMDS, IPv4-mapped IPv6, DNS Rebinding, and 3xx Redirect defenses
       upstream.close();
     }
   });
+});
+
+test("one person's sessions never push out another person's", async () => {
+  const closed = [];
+  const launcher = {
+    launch: async () => ({
+      newContext: async () => ({ newPage: async () => ({ setDefaultTimeout() {} }), close: async () => {} }),
+      close: async () => closed.push(1),
+    }),
+  };
+  const pool = new EphemeralBrowserPool({ launcher, maxSessions: 3, maxPerTenant: 2, egressProxyUrl: "http://127.0.0.1:1" });
+  await pool.acquire("a1", { tenantId: "a" });
+  await pool.acquire("a2", { tenantId: "a" });
+  await pool.acquire("a3", { tenantId: "a" });
+  assert.deepEqual([...pool.sessions.keys()], ["a2", "a3"]);
+  await pool.acquire("b1", { tenantId: "b" });
+  await assert.rejects(pool.acquire("c1", { tenantId: "c" }), { status: 429 });
+  assert.deepEqual([...pool.sessions.keys()], ["a2", "a3", "b1"]);
+  assert.equal(closed.length, 1);
+});
+
+test("the shared proxy asks for a password and opens only web ports", async () => {
+  await assert.rejects(createEgressProxy({ host: "0.0.0.0" }), /password/);
+  const proxy = await createEgressProxy({ password: "secret", lookupFn: async () => [{ address: "203.0.113.5", family: 4 }] });
+  const ask = (target, password) =>
+    new Promise((resolve, reject) => {
+      http
+        .request({
+          port: proxy.port,
+          method: "CONNECT",
+          path: target,
+          headers: password ? { "Proxy-Authorization": `Basic ${Buffer.from(`genyxo:${password}`).toString("base64")}` } : {},
+        })
+        .on("connect", (response, socket) => {
+          socket.destroy();
+          resolve(response.statusCode);
+        })
+        .on("error", reject)
+        .end();
+    });
+  try {
+    assert.equal(await ask("example.com:443"), 407);
+    assert.equal(await ask("example.com:443", "wrong"), 407);
+    assert.equal(await ask("example.com:22", "secret"), 403);
+  } finally {
+    await proxy.close();
+  }
 });

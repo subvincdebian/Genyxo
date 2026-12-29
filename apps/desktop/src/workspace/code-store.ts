@@ -660,8 +660,9 @@ export class CodeStore {
           ? await this.delegate(key, session, action, id)
           : await this.perform(session.project, session.extra, action, id);
     } catch (error) {
+      const refused = error instanceof CodeFailure && error.code === "refused";
       next = {
-        ...step("failed"),
+        ...step(refused ? "rejected" : "failed"),
         output: reason(error instanceof CodeFailure ? error.code : "failed"),
       };
     }
@@ -1063,6 +1064,7 @@ const reason = (code: string) =>
     large: "the file is too large",
     changed: "the file changed on disk, read it again",
     untrusted: "the user has not trusted this folder",
+    refused: "the user did not allow commands in this folder",
     elevated: "commands are off while the app runs as administrator",
     invalid: "the request is not valid",
     tasks: "too many background tasks are running, stop one first",

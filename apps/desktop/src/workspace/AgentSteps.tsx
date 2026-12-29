@@ -260,7 +260,12 @@ export function ActionRow({
                       "Runs with your Windows rights, without isolation",
                       "Выполнится с вашими правами Windows, без изоляции",
                     )
-                : t("You can undo this later", "Потом можно отменить")}
+                : action.tool === "remember"
+                  ? t(
+                      "New chats of this folder will see this note",
+                      "Эту заметку увидят новые чаты папки",
+                    )
+                  : t("You can undo this later", "Потом можно отменить")}
             </small>
             <Button onClick={() => codeStore.reject(chatKey, index)}>
               {t("Reject", "Отклонить")}
@@ -271,7 +276,9 @@ export function ActionRow({
             >
               {action.tool === "run"
                 ? t("Run", "Выполнить")
-                : t("Apply", "Применить")}
+                : action.tool === "remember"
+                  ? t("Save", "Сохранить")
+                  : t("Apply", "Применить")}
             </Button>
           </footer>
         </>

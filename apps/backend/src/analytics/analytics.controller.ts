@@ -1,18 +1,10 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-  Query,
-  UseGuards,
-} from "@nestjs/common";
-import { AuthGuard } from "@nestjs/passport";
+import { Body, Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { ApiTags } from "@nestjs/swagger";
-import { Roles } from "../auth/decorators/roles.decorator";
-import { RolesGuard } from "../auth/guards/roles.guard";
-import { Role } from "../users/role.enum";
+import {
+  StaffOnly,
+  StaffPermission,
+} from "../staff/staff-permission.decorator";
 import { AnalyticsService } from "./analytics.service";
 import { parseFunnelHits } from "./funnel-events";
 
@@ -31,8 +23,8 @@ export class AnalyticsController {
 
   /** The marketing funnel for the last N days (admins only). */
   @Get("funnel")
-  @UseGuards(AuthGuard("jwt"), RolesGuard)
-  @Roles(Role.ADMIN)
+  @StaffOnly()
+  @StaffPermission("metrics.read")
   funnel(@Query("days") days?: string) {
     return this.analytics.funnel(Number(days) || 30);
   }

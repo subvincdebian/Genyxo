@@ -75,7 +75,7 @@ export class LanguageProfileService {
     }
     if (cached) this.cache.delete(userId);
     const rows = await this.messages.find({
-      where: { userId, sender: "user" },
+      where: { userId, sender: "user", conversation: { userId } },
       select: { id: true, content: true },
       order: { id: "DESC" },
       take: 60,

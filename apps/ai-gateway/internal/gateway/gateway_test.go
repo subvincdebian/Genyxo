@@ -91,6 +91,7 @@ func TestResumableSSE_DisconnectAndReconnect(t *testing.T) {
 
 	// Phase 1: Client reads first 12 delta tokens, then abruptly disconnects.
 	ctx1, cancel1 := context.WithCancel(context.Background())
+	defer cancel1()
 	ch1, err := eng.Subscribe(ctx1, streamID, "")
 	if err != nil {
 		t.Fatalf("Subscribe phase 1 failed: %v", err)
@@ -157,7 +158,7 @@ func TestHedgedFailover_SlowPrimary(t *testing.T) {
 	})
 
 	var out strings.Builder
-	usage, prov, _, err := router.Stream(context.Background(), providers.Request{
+	res, err := router.Stream(context.Background(), providers.Request{
 		Model:          "gpt-4o",
 		FallbackModels: []string{"claude-3-7-sonnet"},
 		Messages:       []providers.Message{{Role: "user", Content: "ping"}},
@@ -168,14 +169,14 @@ func TestHedgedFailover_SlowPrimary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hedged stream failed: %v", err)
 	}
-	if prov != "anthropic" {
-		t.Fatalf("expected backup provider anthropic to win hedge, got %q", prov)
+	if res.Provider != "anthropic" || res.Model != "claude-3-7-sonnet" {
+		t.Fatalf("expected backup provider anthropic to win hedge, got %+v", res)
 	}
 	if out.String() != "fast-backup" {
 		t.Fatalf("unexpected output: %q", out.String())
 	}
-	if usage.CachedInputTokens != 6 {
-		t.Fatalf("expected cached input tokens = 6, got %d", usage.CachedInputTokens)
+	if res.Usage.CachedInputTokens != 6 {
+		t.Fatalf("expected cached input tokens = 6, got %d", res.Usage.CachedInputTokens)
 	}
 }
 
@@ -232,6 +233,7 @@ func TestConcurrent5000Streams_Under500MBRAM(t *testing.T) {
 			defer wg.Done()
 			id, err := eng.StartStream(context.Background(), providers.Request{
 				StreamID: fmt.Sprintf("bench_%d", idx),
+				UserID:   "1",
 				Model:    "gpt-4o",
 				Messages: []providers.Message{{Role: "user", Content: "hi"}},
 			})

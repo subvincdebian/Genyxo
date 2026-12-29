@@ -14,7 +14,6 @@ import {
   WorkspaceTooltip,
 } from "@/shared/ui/workspace";
 import { AvatarNavbar } from "@/entities/session";
-import { useLocalizedMetadata } from "@/shared/i18n";
 import { signOut, useAccountResource, type Account } from "../model/account";
 import { AccountOverview } from "./AccountOverview";
 import { AccountGeneral } from "./AccountGeneral";
@@ -33,11 +32,13 @@ import {
   SharedChats,
 } from "./AccountData";
 import { AccountFeedback } from "./AccountFeedback";
+import { SectionBoundary } from "./SectionBoundary";
 import { MemoryFacts } from "./AccountMemory";
 import { AccountUsage } from "./AccountUsage";
 import { AccountWellbeing } from "./AccountWellbeing";
 import { AccountVoice } from "./AccountVoice";
 import { AccountKeyboard } from "./AccountKeyboard";
+import { AccountKeys } from "./AccountKeys";
 import { AccountSecurity } from "./AccountSecurity";
 import { AccountBilling, AccountReferrals } from "./AccountActivity";
 import { Action, AccountNavIcon, State, useAccountText } from "./account-ui";
@@ -50,7 +51,6 @@ const EXTERNAL_PAGES = [
   "/#products",
   "/notifications",
   "/support",
-  "/admin",
 ] as const;
 
 const sections = [
@@ -77,6 +77,12 @@ const sections = [
     icon: "sparkles",
     title: "Abilities",
     description: "What Genyxo may use to help you.",
+  },
+  {
+    id: "keys",
+    icon: "lock",
+    title: "Your API keys",
+    description: "Use models with your own account at a provider.",
   },
   {
     id: "pets",
@@ -214,12 +220,46 @@ const viewKeys: Readonly<Record<string, readonly [string, string]>> = {
   about: ["about_data", ""],
   delete: ["delete_account", "delete_account_help"],
 };
+const aliases: Readonly<Record<string, string>> = {
+  language: "general",
+  account: "profile",
+  settings: "general",
+  memory: "personalization/facts",
+  memories: "personalization/facts",
+  facts: "personalization/facts",
+  instructions: "personalization",
+  tools: "abilities",
+  skills: "abilities",
+  sites: "abilities/sites",
+  "api-keys": "keys",
+  api: "keys",
+  pet: "pets",
+  theme: "appearance",
+  password: "security",
+  sessions: "security/sessions",
+  devices: "security/sessions",
+  shortcuts: "keyboard",
+  privacy: "data",
+  export: "data/export",
+  shared: "data/shared",
+  files: "data/files",
+  delete: "data/delete",
+  credits: "billing",
+  payment: "billing",
+  payments: "billing",
+  transactions: "billing",
+  subscription: "billing",
+  subscriptions: "billing",
+  statistics: "usage",
+  affiliate: "referrals",
+  invite: "referrals",
+};
 const placeOf = (hash: string): Place => {
-  const [name, view = ""] = hash.replace(/^#/, "").split("/");
-  const section =
-    name === "language"
-      ? "general"
-      : (sections.find((item) => item.id === name)?.id ?? "profile");
+  const address = hash.replace(/^#/, "").toLowerCase();
+  const [name, view = ""] = (
+    Object.hasOwn(aliases, address) ? aliases[address] : address
+  ).split("/");
+  const section = sections.find((item) => item.id === name)?.id ?? "profile";
   return {
     section,
     view: Object.hasOwn(views[section] ?? {}, view) ? view : null,
@@ -229,7 +269,6 @@ const hashOf = ({ section, view }: Place) =>
   `#${section}${view ? `/${view}` : ""}`;
 
 export function ProfilePage() {
-  useLocalizedMetadata("profile.title", "profile.description");
   const { text, lang } = useAccountText();
   const account = useAccountResource<Account>("profile");
   const [place, setPlace] = useState<Place>({
@@ -359,6 +398,19 @@ export function ProfilePage() {
   const inner = view ? views[active]?.[view] : undefined;
   const shown = view && inner ? { id: view, ...inner } : null;
   const labels = (id: string, fallback: string) => text(id, fallback);
+  const shownTitle = shown
+    ? text(viewKeys[shown.id][0], shown.title)
+    : labels(current.id, current.title);
+  useEffect(() => {
+    const title = `${shownTitle} | Genyxo`;
+    const apply = () => {
+      if (document.title !== title) document.title = title;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [shownTitle]);
   useEffect(() => {
     queueMicrotask(() => {
       setPlace(placeOf(location.hash));
@@ -783,9 +835,7 @@ export function ProfilePage() {
               </nav>
             )}
             <h1 tabIndex={-1} ref={heading}>
-              {shown
-                ? text(viewKeys[shown.id][0], shown.title)
-                : labels(current.id, current.title)}
+              {shownTitle}
             </h1>
             <p>
               {shown
@@ -806,6 +856,7 @@ export function ProfilePage() {
             >
               {account.data && (
                 <AccountFeedback>
+                  <SectionBoundary>
                   {active === "general" && <AccountGeneral />}
                   {active === "profile" && (
                     <AccountOverview
@@ -839,6 +890,7 @@ export function ProfilePage() {
                     ) : (
                       <AccountAbilities open={openView} />
                     ))}
+                  {active === "keys" && <AccountKeys />}
                   {active === "wellbeing" && <AccountWellbeing />}
                   {active === "data" && !view && (
                     <AccountData open={openView} />
@@ -871,6 +923,7 @@ export function ProfilePage() {
                     <AccountUsage account={account.data} />
                   )}
                   {active === "referrals" && <AccountReferrals />}
+                  </SectionBoundary>
                 </AccountFeedback>
               )}
             </State>

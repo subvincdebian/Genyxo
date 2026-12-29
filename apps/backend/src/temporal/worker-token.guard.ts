@@ -14,10 +14,7 @@ export class WorkerTokenGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const expected = this.config.get<string>("INTERNAL_WORKER_TOKEN")?.trim();
     if (!expected) {
-      if (process.env.NODE_ENV === "production") {
-        throw new UnauthorizedException("Worker token is not configured");
-      }
-      return true;
+      throw new UnauthorizedException("Worker token is not configured");
     }
 
     const req = context.switchToHttp().getRequest();

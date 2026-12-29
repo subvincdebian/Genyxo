@@ -1,5 +1,5 @@
 "use client";
-import { CHAT_MODELS } from "@/shared/lib/model-catalog";
+import { CHAT_MODELS } from "@/entities/chat-model";
 import { ModelMenu, ModelMark } from "@/shared/ui/ModelMenu";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -592,7 +592,7 @@ export function HomeWorkspaceDemo() {
               <span className="gxd-model-logo" key={model.id}><ModelMark model={selected} /></span>
               <span className="gxd-model-name" key={`n-${model.id}`}>{model.name}</span><Chevron open={menuOpen} />
             </button>
-            <ModelMenu preview open={menuOpen} selected={selected.id}
+            <ModelMenu models={CHAT_MODELS} preview open={menuOpen} selected={selected.id}
               onClose={() => setMenuOpen(false)}
               onSelect={id => {
                 storyMenu.current = false;

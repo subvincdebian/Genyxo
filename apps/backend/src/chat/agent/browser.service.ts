@@ -35,17 +35,31 @@ export class BrowserService implements OnModuleInit {
       "browser",
       "Browser",
       async (userId, tool, args) => {
-        if (tool !== "browser_click") throw new Error("Unknown browser action");
         const session = String(args.session || "");
         if (!new RegExp(`^u${userId}-c\\d+$`).test(session)) {
           throw new Error("Invalid browser session for this user");
         }
-        return this.call(session, "click", {
+        if (tool === "browser_click")
+          return this.call(session, "click", {
+            ref: args.ref,
+            confirmToken: args.confirmToken,
+          });
+        if (tool !== "browser_type") throw new Error("Unknown browser action");
+        const done = await this.call(session, "type", {
           ref: args.ref,
-          confirmed: true,
+          text: args.text,
+          site: args.site,
         });
+        if (this.typed.size > 5_000) this.typed.clear();
+        this.typed.add(`${session} ${String(args.site)}`);
+        return done;
       },
     );
+  }
+
+  private readonly typed = new Set<string>();
+  typedOn(session: string, site: string) {
+    return this.typed.has(`${session} ${site}`);
   }
 
   private get url() {
@@ -72,6 +86,7 @@ export class BrowserService implements OnModuleInit {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-User-Id": /^u(\d+)-/.exec(session)?.[1] ?? "",
           Authorization: `Bearer ${this.config.get<string>("BROWSER_TOKEN")}`,
         },
         body: JSON.stringify(body),

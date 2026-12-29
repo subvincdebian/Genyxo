@@ -266,7 +266,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: apps/ai-gateway/go.mod
           cache: false
@@ -274,6 +274,10 @@ jobs:
       - name: Run Go Race Tests
         working-directory: ./apps/ai-gateway
         run: go test -race ./...
+
+      - name: Check Known Go Vulnerabilities
+        working-directory: ./apps/ai-gateway
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   synthetics:
     name: Synthetics Runner (Go)
@@ -288,7 +292,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: apps/synthetics/go.mod
           cache: false
@@ -342,6 +346,8 @@ jobs:
       nginx: ${{ steps.images.outputs.nginx }}
       sandbox: ${{ steps.images.outputs.sandbox }}
       browser: ${{ steps.images.outputs.browser }}
+      ai-gateway: ${{ steps.images.outputs.ai-gateway }}
+      workers: ${{ steps.images.outputs.workers }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -358,6 +364,8 @@ jobs:
           printf 'nginx=ghcr.io/%s/genyxo-nginx\n' "$repository" >> "$GITHUB_OUTPUT"
           printf 'sandbox=ghcr.io/%s/genyxo-sandbox\n' "$repository" >> "$GITHUB_OUTPUT"
           printf 'browser=ghcr.io/%s/genyxo-browser\n' "$repository" >> "$GITHUB_OUTPUT"
+          printf 'ai-gateway=ghcr.io/%s/genyxo-ai-gateway\n' "$repository" >> "$GITHUB_OUTPUT"
+          printf 'workers=ghcr.io/%s/genyxo-workers\n' "$repository" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
@@ -425,6 +433,26 @@ jobs:
           cache-from: type=gha,scope=browser
           cache-to: type=gha,mode=max,scope=browser
 
+      - name: Build & Push AI Gateway Image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
+        with:
+          context: ./apps/ai-gateway
+          file: ./apps/ai-gateway/Dockerfile
+          push: true
+          tags: ${{ steps.images.outputs.ai-gateway }}:${{ github.sha }}
+          cache-from: type=gha,scope=ai-gateway
+          cache-to: type=gha,mode=max,scope=ai-gateway
+
+      - name: Build & Push Workers Image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
+        with:
+          context: ./apps/workers
+          file: ./apps/workers/Dockerfile
+          push: true
+          tags: ${{ steps.images.outputs.workers }}:${{ github.sha }}
+          cache-from: type=gha,scope=workers
+          cache-to: type=gha,mode=max,scope=workers
+
   # ==============================================================
   # Job 3: Security, SBOM (Syft), Cosign & SLSA Provenance
   # ==============================================================
@@ -445,7 +473,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend, frontend, nginx, sandbox, browser]
+        component:
+          [backend, frontend, nginx, sandbox, browser, ai-gateway, workers]
     steps:
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
@@ -463,6 +492,7 @@ jobs:
           severity: "CRITICAL,HIGH"
           limit-severities-for-sarif: "true"
           exit-code: "1"
+          skip-dirs: ${{ matrix.component == 'browser' && '/root/.npm' || '' }}
 
       - name: Upload Scan Results
         uses: github/codeql-action/upload-sarif@ff0a06e83cb2de871e5a09832bc6a81e7276941f # v3.28.18
@@ -472,14 +502,14 @@ jobs:
           category: "trivy-${{ matrix.component }}"
 
       - name: Generate CycloneDX SBOM with Syft
-        uses: anchore/sbom-action@v0.17.9
+        uses: anchore/sbom-action@df80a981bc6edbc4e220a492d3cbe9f5547a6e75 # v0.17.9
         with:
           image: "${{ needs.build-and-push.outputs[matrix.component] }}:${{ github.sha }}"
           format: cyclonedx-json
           output-file: "sbom-${{ matrix.component }}.cdx.json"
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v3.7.0
+        uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
 
       - name: Resolve Image Digest & Sign with Cosign (Keyless OIDC)
         id: sign
@@ -494,7 +524,7 @@ jobs:
           cosign attest --yes --predicate "sbom-${{ matrix.component }}.cdx.json" --type cyclonedx "${{ needs.build-and-push.outputs[matrix.component] }}@${digest}"
 
       - name: Generate SLSA Build Provenance Attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-name: "${{ needs.build-and-push.outputs[matrix.component] }}"
           subject-digest: "${{ steps.sign.outputs.digest }}"
@@ -526,9 +556,11 @@ jobs:
           NGINX_IMAGE: ${{ needs.build-and-push.outputs.nginx }}
           SANDBOX_IMAGE: ${{ needs.build-and-push.outputs.sandbox }}
           BROWSER_IMAGE: ${{ needs.build-and-push.outputs.browser }}
+          AI_GATEWAY_IMAGE: ${{ needs.build-and-push.outputs.ai-gateway }}
+          WORKERS_IMAGE: ${{ needs.build-and-push.outputs.workers }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           set -euo pipefail
-          for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE" "$NGINX_IMAGE" "$SANDBOX_IMAGE" "$BROWSER_IMAGE"; do
+          for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE" "$NGINX_IMAGE" "$SANDBOX_IMAGE" "$BROWSER_IMAGE" "$AI_GATEWAY_IMAGE" "$WORKERS_IMAGE"; do
             docker buildx imagetools create -t "${image}:latest" "${image}:${IMAGE_TAG}"
           done

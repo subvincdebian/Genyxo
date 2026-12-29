@@ -36,6 +36,7 @@ import type { ChatSection, Conversation } from "./contracts";
 import { NameDialog } from "./NameDialog";
 import { usePreferences } from "./preferences-context";
 import { withKey } from "./shortcuts";
+import { isMainWindow } from "./windows";
 import {
   Button,
   FilterMenu,
@@ -331,13 +332,15 @@ export function Sidebar({
   const [folders, setFolders] = useState<readonly CodeProject[]>([]);
   const end = useRef<HTMLDivElement>(null);
   const loading = useRef(false);
-  const openId =
-    view.page === "chat"
-      ? (chats.get(view.key)?.conversationId ?? null)
-      : view.page === "code"
-        ? (chats.get(view.task ?? currentCodeTask() ?? "")?.conversationId ??
-          null)
-        : null;
+  const openId = useSyncExternalStore(chats.subscribe, () => {
+    const key =
+      view.page === "chat"
+        ? view.key
+        : view.page === "code"
+          ? (view.task ?? currentCodeTask())
+          : null;
+    return (key && chats.get(key)?.conversationId) || null;
+  });
 
   useEffect(() => {
     void reloadArchive();
@@ -692,6 +695,15 @@ export function Sidebar({
                     onNavigate();
                   },
                 }))
+              : []),
+            ...(isMainWindow
+              ? [
+                  {
+                    label: t("Record a meeting", "Записать встречу"),
+                    icon: "record" as const,
+                    onSelect: () => signal("meeting"),
+                  },
+                ]
               : []),
             {
               label: t("Skills", "Навыки"),

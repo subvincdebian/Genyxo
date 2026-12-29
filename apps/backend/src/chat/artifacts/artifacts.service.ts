@@ -1,12 +1,14 @@
+import { StorageQuota } from "../../common/limits/storage-quota.service";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
-import { In, type EntityManager, type Repository } from "typeorm";
+import { In, IsNull, Not, type EntityManager, type Repository } from "typeorm";
 import { Conversation } from "../conversation.entity";
 import { DESKTOP_FILE, MEDIA_URL_PREFIX } from "../library-files";
 import { ChatLibraryItem } from "../library-item.entity";
@@ -34,6 +36,12 @@ import { renderPdf } from "./render/pdf";
 import { renderPptx } from "./render/pptx";
 import { renderSlidesPdf } from "./render/slides-pdf";
 import { renderCsv, renderXlsx } from "./render/xlsx";
+import {
+  renderScenePdf,
+  renderSceneSvg,
+  scenePictures,
+  scenesOf,
+} from "./render/scene";
 import { parseBook } from "@genyxo/contracts";
 import { parseDeck } from "@genyxo/contracts";
 
@@ -48,6 +56,7 @@ const MIME: Readonly<Record<ArtifactFormat, string>> = {
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   csv: "text/csv; charset=utf-8",
+  svg: "image/svg+xml",
 };
 
 export type ArtifactInput = Readonly<{
@@ -70,6 +79,7 @@ export class ArtifactsService {
     private readonly conversations: Repository<Conversation>,
     @InjectRepository(GeneratedMedia)
     private readonly media: Repository<GeneratedMedia>,
+    @Optional() private readonly quota?: StorageQuota,
   ) {}
 
   private async owned(userId: number, id: unknown) {
@@ -308,6 +318,18 @@ export class ArtifactsService {
 
   async remove(userId: number, id: unknown) {
     const row = await this.owned(userId, id);
+    await this.setDeleted(row, new Date());
+    return { success: true };
+  }
+
+  async restore(userId: number, id: string) {
+    const row = await this.trashed(userId, id);
+    if (row) await this.setDeleted(row, null);
+  }
+
+  async purge(userId: number, id: string) {
+    const row = await this.trashed(userId, id);
+    if (!row) return;
     await this.artifacts.manager.transaction(async (manager) => {
       await manager
         .getRepository(ChatArtifactVersion)
@@ -317,7 +339,30 @@ export class ArtifactsService {
         .getRepository(ChatLibraryItem)
         .delete({ userId, url: artifactUrl(row.kind, row.id) });
     });
-    return { success: true };
+  }
+
+  private trashed(userId: number, id: string) {
+    return this.artifacts.findOne({
+      where: { id, userId, deletedAt: Not(IsNull()) },
+      withDeleted: true,
+    });
+  }
+
+  private setDeleted(row: ChatArtifact, deletedAt: Date | null) {
+    return this.artifacts.manager.transaction(async (manager) => {
+      await manager
+        .getRepository(ChatArtifact)
+        .update(
+          { id: row.id, userId: row.userId },
+          { deletedAt, updatedAt: row.updatedAt },
+        );
+      await manager
+        .getRepository(ChatLibraryItem)
+        .update(
+          { userId: row.userId, url: artifactUrl(row.kind, row.id) },
+          { deletedAt },
+        );
+    });
   }
 
   async contents(userId: number, ids: readonly string[]) {
@@ -338,6 +383,7 @@ export class ArtifactsService {
         : null;
     const size = bytes && pictureSize(bytes);
     if (!bytes || !size) throw new BadRequestException("Unsupported image");
+    await this.quota?.reserve(userId, bytes.length);
     const id = randomUUID();
     const name = `image.${size.type}`;
     await this.media.insert({
@@ -385,6 +431,15 @@ export class ArtifactsService {
       return format === "pdf"
         ? renderSlidesPdf(row.title, deck, pictures)
         : renderPptx(row.title, deck, pictures);
+    }
+    if (row.kind !== "doc") {
+      if (format === "csv")
+        return renderCsv(parseBook(row.content.replace(/^%%.*\n?/gm, "")));
+      const scenes = scenesOf(row.kind, row.content);
+      const pictures = await this.pictures(row.userId, scenePictures(scenes));
+      return format === "svg"
+        ? renderSceneSvg(scenes, pictures)
+        : renderScenePdf(row.title, scenes, pictures);
     }
     const model = readDocument(row.content);
     const input = {

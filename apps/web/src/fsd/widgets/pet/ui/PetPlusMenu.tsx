@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { workspaceRequest } from "@/features/workspace";
 import { PluginLogo } from "@/shared/ui/plugin-logos";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { IMAGE_MODEL } from "../model/pet-models";
 import styles from "./PetComposer.module.css";
@@ -107,6 +108,7 @@ export function PetPlusMenu({
   onError: (message: string) => void;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [page, setPage] = useState<Page>("root");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -144,7 +146,7 @@ export function PetPlusMenu({
       const full = item.content !== undefined || item.url ? item : await workspaceRequest<LibraryItem>(`library/${item.id}`);
       if (full.type === "image" && full.url) {
         const blob = await fetch(full.url).then((response) => {
-          if (!response.ok) throw new Error("Image could not be loaded");
+          if (!response.ok) throw new Error(t("pets.image_failed", "Image could not be loaded"));
           return response.blob();
         });
         onAttach([new File([blob], full.name || "image.png", { type: blob.type || "image/png" })]);
@@ -154,7 +156,7 @@ export function PetPlusMenu({
       }
       onClose();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Unable to attach");
+      onError(error instanceof Error ? error.message : t("pets.attach_failed", "Unable to attach"));
     } finally {
       setBusyId(null);
     }
@@ -173,7 +175,7 @@ export function PetPlusMenu({
     id: `skill-${preset.id}`,
     icon: icon("sparkles"),
     title: preset.name,
-    hint: preset.description || "Skill",
+    hint: preset.description || t("pets.skill", "Skill"),
     keywords: "skill",
     current: preset.id === presetId,
     run: () => done(() => onSkill(preset.id === presetId ? null : preset)),
@@ -182,7 +184,7 @@ export function PetPlusMenu({
     id: `project-${project.id}`,
     icon: icon("folder"),
     title: project.name,
-    hint: "Project files and instructions apply",
+    hint: t("pets.project_applies", "Project files and instructions apply"),
     current: project.id === projectId,
     run: () => done(() => onProject(project)),
   }));
@@ -190,7 +192,7 @@ export function PetPlusMenu({
     id: `library-${item.id}`,
     icon: icon(item.type === "image" ? "image" : "file"),
     title: item.name,
-    hint: item.type === "image" ? "Image" : "Document",
+    hint: item.type === "image" ? t("pets.image", "Image") : t("pets.document", "Document"),
     busy: busyId === item.id,
     run: () => void attachLibraryItem(item),
   }));
@@ -199,15 +201,15 @@ export function PetPlusMenu({
 
   let sections: Section[];
   if (page === "library")
-    sections = [{ id: "library", loading: !library, empty: "Your Library is empty. Save answers or canvas documents to reuse them here.", entries: libraryEntries }];
+    sections = [{ id: "library", loading: !library, empty: t("pets.library_empty", "Your Library is empty. Save answers or canvas documents to reuse them here."), entries: libraryEntries }];
   else if (page === "project")
     sections = [
       {
         id: "projects",
         loading: !projects,
-        empty: "No projects yet. Create one from the sidebar.",
+        empty: t("pets.projects_empty", "No projects yet. Create one from the sidebar."),
         entries: [
-          { id: "project-none", icon: icon("close"), title: "No project", hint: "Chat without project context", current: !projectId, run: () => done(() => onProject(null)) },
+          { id: "project-none", icon: icon("close"), title: t("pets.no_project", "No project"), hint: t("pets.no_project_hint", "Chat without project context"), current: !projectId, run: () => done(() => onProject(null)) },
           ...projectEntries,
         ],
       },
@@ -217,8 +219,8 @@ export function PetPlusMenu({
       {
         id: "skills",
         loading: !presets,
-        empty: "No skills yet.",
-        entries: [...skillEntries, { id: "skills-manage", icon: icon("settings"), title: "Manage skills", hint: "Create and edit skills", run: () => done(() => router.push("/plugins?tab=skills")) }],
+        empty: t("pets.skills_empty", "No skills yet."),
+        entries: [...skillEntries, { id: "skills-manage", icon: icon("settings"), title: t("pets.manage_skills", "Manage skills"), hint: t("pets.manage_skills_hint", "Create and edit skills"), run: () => done(() => router.push("/plugins?tab=skills")) }],
       },
     ];
   else if (page === "plugin")
@@ -228,7 +230,7 @@ export function PetPlusMenu({
         loading: !plugins,
         entries: [
           ...pluginEntries,
-          { id: "plugins-manage", icon: icon("settings"), title: pluginEntries.length ? "Manage plugins" : "Connect a plugin", hint: "GitHub, Notion, Gmail and more", run: () => done(() => router.push("/plugins")) },
+          { id: "plugins-manage", icon: icon("settings"), title: pluginEntries.length ? t("pets.manage_plugins", "Manage plugins") : t("pets.connect_plugin", "Connect a plugin"), hint: t("pets.plugin_more", "GitHub, Notion, Gmail and more"), run: () => done(() => router.push("/plugins")) },
         ],
       },
     ];
@@ -237,39 +239,39 @@ export function PetPlusMenu({
       {
         id: "add",
         entries: [
-          { id: "files", icon: icon("upload"), title: "Photos & files", hint: "Upload from your device", keywords: "attach upload image pdf document", run: () => done(onUpload) },
-          { id: "library", icon: icon("library"), title: "From Library", hint: "Saved documents and images", keywords: "attach saved", submenu: true, run: () => go("library") },
-          { id: "sketch", icon: icon("draw"), title: "Draw", hint: "Sketch and attach it as an image", keywords: "sketch drawing", run: () => done(onSketch) },
+          { id: "files", icon: icon("upload"), title: t("pets.photos", "Photos & files"), hint: t("pets.photos_hint", "Upload from your device"), keywords: "attach upload image pdf document", run: () => done(onUpload) },
+          { id: "library", icon: icon("library"), title: t("pets.from_library", "From Library"), hint: t("pets.from_library_hint", "Saved documents and images"), keywords: "attach saved", submenu: true, run: () => go("library") },
+          { id: "sketch", icon: icon("draw"), title: t("pets.draw", "Draw"), hint: t("pets.draw_hint", "Sketch and attach it as an image"), keywords: "sketch drawing", run: () => done(onSketch) },
         ],
       },
       {
         id: "research",
         entries: [
-          { id: "web-search", icon: modeIcon("search"), title: "Web search", hint: "Search for current news and information", keywords: "internet browse google news online", current: mode === "search", run: () => toggleMode("search") },
-          { id: "deep-research", icon: modeIcon("research"), title: "Deep research", hint: "Get a detailed report with sources", keywords: "report analysis investigate study", current: mode === "research", run: () => toggleMode("research") },
+          { id: "web-search", icon: modeIcon("search"), title: t("pets.mode_search", "Web search"), hint: t("pets.mode_search_hint", "Search for current news and information"), keywords: "internet browse google news online", current: mode === "search", run: () => toggleMode("search") },
+          { id: "deep-research", icon: modeIcon("research"), title: t("pets.mode_research", "Deep research"), hint: t("pets.mode_research_hint", "Get a detailed report with sources"), keywords: "report analysis investigate study", current: mode === "research", run: () => toggleMode("research") },
         ],
       },
       {
         id: "create",
         entries: [
-          { id: "image", icon: icon("image"), title: "Create an image", hint: "Free with FLUX", keywords: "picture generate draw", current: model === IMAGE_MODEL, run: () => done(() => onModel(IMAGE_MODEL)) },
+          { id: "image", icon: icon("image"), title: t("pets.create_image", "Create an image"), hint: t("pets.image_hint", "Free with FLUX"), keywords: "picture generate draw", current: model === IMAGE_MODEL, run: () => done(() => onModel(IMAGE_MODEL)) },
         ],
       },
       {
         id: "work",
         entries: [
-          { id: "project", icon: icon("folder"), title: "Project", hint: activeProject ? `In ${activeProject.name}` : "Use a project's files and instructions", keywords: "work in", submenu: true, run: () => go("project") },
-          { id: "plugins", icon: icon("plugins"), title: "Plugins", hint: "Use a connected app", keywords: "apps integrations", submenu: true, run: () => go("plugin") },
-          { id: "skills", icon: icon("sparkles"), title: "Skills", hint: "Apply your saved instructions", keywords: "preset", submenu: true, run: () => go("skill") },
+          { id: "project", icon: icon("folder"), title: t("pets.project", "Project"), hint: activeProject ? activeProject.name : t("pets.project_hint", "Use a project's files and instructions"), keywords: "work in", submenu: true, run: () => go("project") },
+          { id: "plugins", icon: icon("plugins"), title: t("pets.plugins", "Plugins"), hint: t("pets.plugins_hint", "Use a connected app"), keywords: "apps integrations", submenu: true, run: () => go("plugin") },
+          { id: "skills", icon: icon("sparkles"), title: t("pets.skills", "Skills"), hint: t("pets.skills_hint", "Apply your saved instructions"), keywords: "preset", submenu: true, run: () => go("skill") },
         ],
       },
       // A search also finds what lives a level down.
       ...(needle
         ? [
-            { id: "found-plugins", label: "Plugins", loading: !plugins, entries: pluginEntries },
-            { id: "found-skills", label: "Skills", loading: !presets, entries: skillEntries },
-            { id: "found-projects", label: "Projects", loading: !projects, entries: projectEntries },
-            { id: "found-library", label: "Library", loading: !library, entries: libraryEntries },
+            { id: "found-plugins", label: t("pets.plugins", "Plugins"), loading: !plugins, entries: pluginEntries },
+            { id: "found-skills", label: t("pets.skills", "Skills"), loading: !presets, entries: skillEntries },
+            { id: "found-projects", label: t("pets.projects", "Projects"), loading: !projects, entries: projectEntries },
+            { id: "found-library", label: t("pets.library", "Library"), loading: !library, entries: libraryEntries },
           ]
         : []),
     ];
@@ -307,17 +309,17 @@ export function PetPlusMenu({
             setActive(0);
           }}
           onKeyDown={keys}
-          placeholder={page === "root" ? "Search" : `Search ${TITLES[page].toLowerCase()}`}
-          aria-label="Search the add menu"
+          placeholder={page === "root" ? t("pets.search", "Search") : `${t("pets.search", "Search")}: ${t(`pets.${TITLES[page].toLowerCase()}`, TITLES[page])}`}
+          aria-label={t("pets.search_menu", "Search the add menu")}
         />
       </label>
       {page !== "root" && (
         <button type="button" className={styles.back} onClick={() => go("root")}>
           <WorkspaceIcon name="arrow-left" size={16} />
-          <span>{TITLES[page]}</span>
+          <span>{t(`pets.${TITLES[page].toLowerCase()}`, TITLES[page])}</span>
         </button>
       )}
-      <div ref={list} key={page} className={styles.list} data-sub={page !== "root" || undefined} role="listbox" aria-label={page === "root" ? "Add to your message" : TITLES[page]}>
+      <div ref={list} key={page} className={styles.list} data-sub={page !== "root" || undefined} role="listbox" aria-label={page === "root" ? t("pets.add_to_message", "Add to your message") : t(`pets.${TITLES[page].toLowerCase()}`, TITLES[page])}>
         {sections.map((section) =>
           section.entries.length || section.loading || section.empty ? (
             <div key={section.id} className={styles.section} role="group" aria-label={section.label}>
@@ -354,7 +356,7 @@ export function PetPlusMenu({
                 );
               })}
               {section.loading && !section.entries.length && (
-                <SkeletonShell label="Loading">{bones(3, (index) => <span key={index} style={{ display: "flex", alignItems: "center", gap: 10, height: 34, padding: "0 10px" }}><Bone width={18} height={18} radius={6} /><Bone width={`${34 + index * 13}%`} height={11} /></span>)}</SkeletonShell>
+                <SkeletonShell label={t("pets.loading", "Loading")}>{bones(3, (index) => <span key={index} style={{ display: "flex", alignItems: "center", gap: 10, height: 34, padding: "0 10px" }}><Bone width={18} height={18} radius={6} /><Bone width={`${34 + index * 13}%`} height={11} /></span>)}</SkeletonShell>
               )}
               {section.empty && !section.loading && !section.entries.length && <p className={styles.empty}>{section.empty}</p>}
             </div>

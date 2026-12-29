@@ -36,6 +36,16 @@ export function useExplain() {
             "Trust this folder first.",
             "Сначала подтвердите доверие к папке.",
           );
+        case "refused":
+          return t(
+            "You did not allow commands in this folder.",
+            "Вы не разрешили команды в этой папке.",
+          );
+        case "filters":
+          return t(
+            "This folder has its own Git filters that start a program. Switch the branch in the terminal if you trust them.",
+            "В этой папке свои фильтры Git, которые запускают программу. Если доверяете им, переключите ветку в терминале.",
+          );
         case "elevated":
           return t(
             "Restart Genyxo without administrator rights.",

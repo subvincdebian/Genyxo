@@ -1,3 +1,5 @@
+import { isOwnModel } from "../own-keys/own-models";
+
 /**
  * Model ids name their provider: "groq/…" runs on Groq, "cf/…" on Cloudflare
  * Workers AI, "nim/…" on NVIDIA NIM, "mistral/…" on Mistral, "google/gemini…"
@@ -7,9 +9,16 @@
  * so only the earlier, free Gemini models use the Gemini API key.
  */
 export type ChatProvider =
-  "gemini" | "openrouter" | "groq" | "cloudflare" | "nvidia" | "mistral";
+  | "gemini"
+  | "openrouter"
+  | "groq"
+  | "cloudflare"
+  | "nvidia"
+  | "mistral"
+  | "own";
 
 export function providerOf(model: string): ChatProvider {
+  if (isOwnModel(model)) return "own";
   if (model.startsWith("google/gemini-4")) return "openrouter";
   if (model.startsWith("google/gemini")) return "gemini";
   if (model.startsWith("groq/")) return "groq";

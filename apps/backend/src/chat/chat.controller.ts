@@ -12,7 +12,7 @@ import {
   Delete,
   NotFoundException,
   InternalServerErrorException,
-  Headers,
+  HttpCode,
   Query,
   ParseIntPipe,
   Res,
@@ -21,14 +21,26 @@ import {
 import type { FastifyReply } from "fastify";
 import { ConfigService } from "@nestjs/config";
 import { AuthGuard } from "@nestjs/passport";
+import { LimitPerUser } from "../common/limits/user-limit.interceptor";
+import { UserLimits } from "../common/limits/user-limits.service";
+import {
+  AI_HELP_LIMIT,
+  AI_LIMIT,
+  OPEN_ANSWERS,
+  OPEN_ANSWER_SECONDS,
+} from "./ai-limits";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
-import { TransactionType } from "../transactions/transaction.entity";
+import { AiUsageService } from "../metrics/ai-usage.service";
 import { UsersService } from "../users/users.service";
 import { ChatService } from "./chat.service";
+import { isOwnModel } from "./own-keys/own-models";
+import { OwnKeysService } from "./own-keys/own-keys.service";
 import { FalService } from "./fal.service";
+import { FalAnswerDto, videoAddress } from "./dto/fal-answer.dto";
 import { PricingService } from "./pricing.service";
 import { SendMessageDto } from "./dto/send-message.dto";
 import {
+  RateAnswerDto,
   RecallDto,
   FactCheckDto,
   RunSnippetDto,
@@ -49,7 +61,6 @@ import {
   ProjectDto,
   SaveLibraryItemDto,
 } from "./dto/chat-workspace.dto";
-import * as crypto from "crypto";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { WorkspaceService } from "./workspace/workspace.service";
 
@@ -65,6 +76,9 @@ export class ChatController {
     @Optional() private workspaceService?: WorkspaceService,
     @Optional() private factCheckService?: FactCheckService,
     @Optional() private recallService?: RecallService,
+    @Optional() private ownKeys?: OwnKeysService,
+    @Optional() private limits?: UserLimits,
+    @Optional() private aiUsage?: AiUsageService,
   ) {}
 
   @Get("credit-examples")
@@ -85,8 +99,15 @@ export class ChatController {
     });
   }
 
+  private get workspace(): WorkspaceService {
+    if (!this.workspaceService)
+      throw new BadRequestException("The workspace is not available");
+    return this.workspaceService;
+  }
+
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Answer a question from the user's earlier chats" })
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("recall")
   recall(@Body() dto: RecallDto, @Request() req) {
     if (!this.recallService)
@@ -121,6 +142,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Preview the model Auto mode would pick" })
   @SkipThrottle()
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("route")
   previewRoute(@Body() dto: RoutePreviewDto, @Request() req) {
     return this.route(req.user.id, dto);
@@ -129,6 +151,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Run a code block from an answer in the sandbox" })
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("run")
   runSnippet(@Body() dto: RunSnippetDto) {
     return this.chatService.runSnippet(dto.code);
@@ -139,6 +162,7 @@ export class ChatController {
     summary: "Rewrite an answer in plain language (Reading mode)",
   })
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("messages/:id/simplify")
   simplify(@Param("id") id: number, @Request() req) {
     return this.chatService.simplifyMessage(req.user.id, Number(id));
@@ -147,6 +171,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Rewrite the selected part of an answer in place" })
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("messages/:id/revise")
   revise(
     @Param("id") id: number,
@@ -162,6 +187,18 @@ export class ChatController {
   }
 
   @UseGuards(AuthGuard("jwt"))
+  @ApiOperation({ summary: "Rate an answer or clear its rating" })
+  @HttpCode(200)
+  @Post("messages/:id/rating")
+  rate(
+    @Param("id", ParseIntPipe) id: number,
+    @Body() dto: RateAnswerDto,
+    @Request() req,
+  ) {
+    return this.chatService.rateMessage(req.user.id, id, dto.rating);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Undo the last in-place rewrite of an answer" })
   @Post("messages/:id/revise/undo")
   undoRevision(@Param("id") id: number, @Request() req) {
@@ -170,6 +207,7 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Fact-check an answer with a second model" })
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("messages/:id/fact-check")
   async factCheck(
     @Param("id") id: number,
@@ -227,7 +265,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @Get("projects")
   listProjects(@Request() req) {
-    return this.chatService.listProjects(req.user.id);
+    return this.workspace.listProjects(req.user.id);
   }
 
   @UseGuards(AuthGuard("jwt"))
@@ -249,7 +287,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @Delete("projects/:id")
   deleteProject(@Param("id") id: number, @Request() req) {
-    return this.chatService.deleteProject(req.user.id, Number(id));
+    return this.workspace.deleteProject(req.user.id, Number(id));
   }
 
   @UseGuards(AuthGuard("jwt"))
@@ -266,6 +304,7 @@ export class ChatController {
     );
   }
 
+  @LimitPerUser(AI_LIMIT)
   @UseGuards(AuthGuard("jwt"))
   @Post("alternative")
   alternative(@Body() dto: AlternativeDto, @Request() req) {
@@ -278,28 +317,34 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @Get("library")
-  listLibrary(@Request() req) {
-    return this.chatService.listLibrary(req.user.id);
+  async listLibrary(@Request() req) {
+    await this.chatService.indexLegacyMedia(req.user.id);
+    return (await this.workspace.listLibrary(req.user.id, { limit: 100 }))
+      .items;
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Get("library/document/:id")
-  getLibraryDocument(@Param("id") id: number, @Request() req) {
-    return this.chatService.getLibraryDocument(req.user.id, Number(id));
+  async getLibraryDocument(@Param("id") id: number, @Request() req) {
+    const item = await this.workspace.getLibraryItem(req.user.id, Number(id));
+    if (item.type !== "document")
+      throw new NotFoundException("Document not found");
+    return item;
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Post("library")
   saveLibraryItem(@Body() dto: SaveLibraryItemDto, @Request() req) {
-    return this.chatService.saveDocumentToLibrary(req.user.id, dto);
+    return this.workspace.saveLibrary(req.user.id, { ...dto });
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Delete("library/:id")
   deleteLibraryItem(@Param("id") id: number, @Request() req) {
-    return this.chatService.deleteLibraryItem(req.user.id, Number(id));
+    return this.workspace.deleteLibrary(req.user.id, Number(id));
   }
 
+  @LimitPerUser(AI_LIMIT)
   @UseGuards(AuthGuard("jwt"))
   @Post("stream")
   async streamMessage(
@@ -307,6 +352,19 @@ export class ChatController {
     @Request() req,
     @Res({ passthrough: false }) res: FastifyReply,
   ) {
+    const work = () => this.answer(dto, req, res);
+    return this.limits
+      ? this.limits.holding(
+          req.user.id,
+          "answers",
+          OPEN_ANSWERS,
+          OPEN_ANSWER_SECONDS,
+          work,
+        )
+      : work();
+  }
+
+  private async answer(dto: StreamMessageDto, req: any, res: FastifyReply) {
     const userId = req.user.id;
     const {
       message,
@@ -333,12 +391,16 @@ export class ChatController {
       route?.model || model || "google/gemini-3.5-flash-lite";
     if (route?.search && !dto.mode) dto.mode = "search";
 
+    const ownModel = isOwnModel(selectedModel);
     const modelConfig = this.pricingService.getModelConfig(selectedModel);
-    if (!modelConfig)
+    if (!modelConfig && !(ownModel && this.ownKeys))
       throw new BadRequestException(`Model ${selectedModel} not supported`);
 
     if (!message?.trim() && !files?.length)
       throw new BadRequestException("Message or files must be provided");
+    const own = ownModel
+      ? await this.ownKeys?.open(userId, selectedModel)
+      : undefined;
     await this.workspaceService?.validateChatInput(userId, dto);
     const claimed = clientRequestId
       ? await this.workspaceService?.claimRequest(userId, clientRequestId, dto)
@@ -361,7 +423,7 @@ export class ChatController {
       return;
     }
 
-    const cost = modelConfig.cost;
+    const cost = modelConfig?.cost ?? 0;
     const isDeducted =
       cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
     if (!isDeducted) {
@@ -404,10 +466,12 @@ export class ChatController {
         artifactKind: dto.artifactKind,
         mode: dto.mode,
         route: route || undefined,
+        own,
       },
     );
   }
 
+  @LimitPerUser(AI_LIMIT)
   @UseGuards(AuthGuard("jwt"))
   @Post("message")
   async sendMessage(@Body() dto: SendMessageDto, @Request() req) {
@@ -437,6 +501,7 @@ export class ChatController {
       : null;
     if (claimed?.replay) return claimed.replay;
 
+    await this.aiUsage?.assertOpen(userId, cost);
     const isDeducted =
       cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
     if (!isDeducted) {
@@ -466,15 +531,11 @@ export class ChatController {
       return result;
     } catch (_error) {
       await this.workspaceService?.failRequest(userId, clientRequestId);
-      await Promise.all([
-        this.usersService.addCredits(userId, cost),
-        this.usersService.logTransaction(
-          userId,
-          cost,
-          TransactionType.REFUND,
-          `Refund for failed ${model} request`,
-        ),
-      ]);
+      await this.usersService.refundCredits(
+        userId,
+        cost,
+        `Refund for failed ${model} request`,
+      );
       throw new InternalServerErrorException(
         "The AI service is temporarily unavailable.",
       );
@@ -501,30 +562,18 @@ export class ChatController {
   @SkipThrottle()
   @Post("webhook/video")
   async handleFalWebhook(
-    @Body() data: any,
-    @Headers("x-webhook-secret") headerSecret?: string,
-    @Query("secret") querySecret?: unknown,
+    @Body() data: FalAnswerDto,
+    @Query("job") job?: string,
+    @Query("proof") proof?: string,
   ) {
-    // FAL returns to the configured URL and does not add our custom header.
-    const secret =
-      headerSecret ??
-      (typeof querySecret === "string" ? querySecret : undefined);
-    const configSecret = this.configService.get<string>("WEBHOOK_SECRET");
-
-    if (!secret || !configSecret) {
-      throw new ForbiddenException("Invalid webhook secret");
-    }
-    const supplied = Buffer.from(secret);
-    const expected = Buffer.from(configSecret);
-    if (supplied.length !== expected.length) {
-      throw new ForbiddenException("Invalid webhook secret");
-    }
-    const isMatch = crypto.timingSafeEqual(supplied, expected);
-    if (!isMatch) throw new ForbiddenException("Invalid webhook secret");
-
     const { request_id, status, payload } = data;
-    if (status === "COMPLETED" && payload?.video?.url) {
-      await this.chatService.updateVideoUrl(request_id, payload.video.url);
+    if (!(await this.falService.isAnswerTo(job, proof, request_id)))
+      throw new ForbiddenException("Invalid webhook proof");
+    if (status === "COMPLETED" && videoAddress(payload)) {
+      await this.chatService.updateVideoUrl(
+        request_id,
+        videoAddress(payload) as string,
+      );
     } else if (status === "ERROR") {
       await this.chatService.updateVideoUrl(
         request_id,

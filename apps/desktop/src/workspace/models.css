@@ -1,0 +1,152 @@
+.gx-model-mark {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  object-fit: contain;
+  transition: transform 200ms var(--ease-out);
+}
+.gx-model-mark.is-plain {
+  background: currentColor;
+  mask: var(--mark) center / contain no-repeat;
+}
+.gx-picker.gx-model-trigger {
+  gap: 0.4rem;
+}
+.gx-picker.gx-model-trigger > .gx-model-mark {
+  max-width: none;
+  animation: gx-model-in 220ms var(--ease-out) both;
+}
+.gx-popover.gx-models {
+  width: 20rem;
+}
+.gx-routes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0.2rem 0.35rem 0.5rem;
+  padding: 2px;
+  border-radius: 0.6rem;
+  background: var(--press);
+}
+.gx-routes::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 0.5rem;
+  background: var(--float);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 220ms var(--ease-out);
+}
+.gx-routes > button {
+  text-align: center;
+  position: relative;
+  min-height: 1.6rem;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  transition: color 140ms ease;
+}
+.gx-routes > button[aria-checked="true"] {
+  color: var(--ink);
+}
+.gx-family-head > .gx-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  transition: transform 220ms var(--ease-out);
+}
+.gx-family[data-open] > .gx-family-head > .gx-icon {
+  transform: rotate(180deg);
+}
+.gx-family-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms var(--ease-drawer),
+    opacity 140ms ease;
+}
+.gx-family[data-open] > .gx-family-fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.gx-family-fold > div {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline-start: 0.6rem;
+}
+.gx-model-row {
+  position: relative;
+}
+.gx-model-row > .gx-item {
+  padding-inline-end: 2.2rem;
+}
+.gx-model-row > .gx-item:active .gx-model-mark {
+  transform: scale(0.9);
+}
+.gx-model-star {
+  position: absolute;
+  inset-block: 0;
+  right: 0.25rem;
+  display: grid;
+  width: 1.75rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  opacity: 0;
+  transition:
+    opacity 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-model-star > .gx-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.gx-model-star:active {
+  transform: scale(0.88);
+}
+.gx-model-star[aria-pressed="true"],
+.gx-model-star:focus-visible,
+.gx-model-row:focus-within > .gx-model-star {
+  opacity: 1;
+}
+.gx-model-star[aria-pressed="true"] {
+  color: var(--ink);
+}
+.gx-model-star[aria-pressed="true"] > .gx-icon {
+  fill: currentColor;
+  animation: gx-model-in 220ms var(--ease-out);
+}
+@keyframes gx-model-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@media (hover: none) {
+  .gx-model-star {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-model-row:hover > .gx-model-star {
+    opacity: 1;
+  }
+  .gx-model-row > .gx-item:hover .gx-model-mark,
+  .gx-family-head:hover .gx-model-mark {
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-model-mark,
+  .gx-routes::before,
+  .gx-family-fold,
+  .gx-family-head > .gx-icon {
+    transition: none;
+  }
+  .gx-picker.gx-model-trigger > .gx-model-mark,
+  .gx-model-star[aria-pressed="true"] > .gx-icon {
+    animation: none;
+  }
+}

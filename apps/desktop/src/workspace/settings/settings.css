@@ -83,7 +83,7 @@
   padding: 0 0.4rem 1rem;
   overflow: auto;
 }
-.gx-settings-tabs h4 {
+.gx-settings-tabs p {
   margin: 0.9rem 0.65rem 0.3rem;
   color: var(--muted);
   font-size: 0.75rem;
@@ -182,7 +182,7 @@
   min-height: 2rem;
   margin-bottom: 0.5rem;
 }
-.gx-set h3 {
+.gx-set > header h2 {
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -276,6 +276,15 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
+}
+.gx-value > .gx-level {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.gx-slider input {
+  min-width: 4rem;
 }
 .gx-slider output {
   min-width: 3.2rem;

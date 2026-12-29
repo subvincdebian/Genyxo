@@ -105,6 +105,11 @@
   color: var(--accent);
   text-decoration: none;
 }
+.gx-prose :is(p, li, td) a:not([class]) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
 .gx-prose .gx-cite {
   display: inline-block;
   max-width: 14em;
@@ -190,7 +195,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--tone);
+  color: color-mix(in srgb, var(--tone) 82%, var(--ink));
   font-weight: 600;
 }
 .gx-callout-title .gx-icon {

@@ -87,7 +87,12 @@ describe("Reading mode's simple version", () => {
       "Answer not found",
     );
     expect(findOne).toHaveBeenCalledWith({
-      where: { id: 7, userId: 4, sender: "bot" },
+      where: {
+        id: 7,
+        userId: 4,
+        sender: "bot",
+        conversation: { userId: 4 },
+      },
     });
   });
 });

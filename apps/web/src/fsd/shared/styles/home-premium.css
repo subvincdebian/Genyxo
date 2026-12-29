@@ -84,17 +84,17 @@ h2.gx-eyebrow{margin:0;line-height:inherit}
 @media(max-width:600px){.gx-home .gx-about{padding:70px 6%}.gx-about-intro h2{font-size:46px}.gx-about-step{grid-template-columns:50px 1fr}.gx-home .gx-footer{padding:65px 6% 25px}.gx-footer-top{grid-template-columns:repeat(2,1fr);gap:45px 20px;padding-bottom:65px}.gx-footer-top>div:first-child{grid-column:1/-1}}
 
 /* Scroll choreography keeps semantic text in the DOM while each hero line has its own reveal mask. */
-.gx-title-line{display:block;overflow:hidden;padding-bottom:.07em;margin-bottom:-.07em}
+.gx-title-line{display:block;padding-bottom:.07em;margin-bottom:-.07em}
 .gx-title-line>span{display:block;animation:gx-line-in 1.25s cubic-bezier(.22,1,.36,1) .16s both}
 .gx-title-line+.gx-title-line>span{animation-delay:.29s}
 .gx-hero-copy .gx-brain{animation:gx-rise .9s cubic-bezier(.22,1,.36,1) .08s both}
 .gx-hero-copy .gx-eyebrow{animation:gx-rise .9s cubic-bezier(.22,1,.36,1) .2s both}
 .gx-hero-copy .gx-intro{animation:gx-rise 1s cubic-bezier(.22,1,.36,1) .35s both}
 .gx-hero-copy .gx-actions{animation:gx-rise 1s cubic-bezier(.22,1,.36,1) .47s both}
-@keyframes gx-rise{from{opacity:0;transform:translateY(26px)}}
+@keyframes gx-rise{from{transform:translateY(18px)}}
 /* The title is the LCP element: it is painted on the first frame (never from
    opacity 0) and rises into focus, so the intro does not delay LCP. */
-@keyframes gx-line-in{from{opacity:.2;transform:translateY(62%);filter:blur(14px)}}
+@keyframes gx-line-in{from{transform:translateY(24px)}}
 .gx-hero-copy .gx-brain,.gx-hero-copy .gx-eyebrow,.gx-hero-copy .gx-intro,.gx-hero-copy .gx-actions,.gx-scene-heading>* ,.gx-scene-footer,.gx-product-statement h2,.gx-product-statement .gx-eyebrow,.gx-home .section-title,.gx-home .products .search-container,.gx-about-intro>* ,.gx-about-step,.gx-footer-top>div,.gx-footer-bottom,.gx-home .product-card{will-change:transform,opacity}
 @media(min-width:601px) and (max-width:850px){.gx-workspace-scene{height:175vh;min-height:1050px}}
 @media(max-width:600px){.gx-workspace-scene{height:auto;min-height:0}.gx-workspace-frame{transform-origin:center center}}
@@ -140,7 +140,8 @@ h2.gx-eyebrow{margin:0;line-height:inherit}
 .gx-footer-column a{font-size:17px;font-weight:520;letter-spacing:-.025em;line-height:1.35;color:#e2f2e6}
 .gx-footer-column a:hover{color:#9af0bc;transform:translateX(4px)}
 .gx-footer-bottom{max-width:none;display:flex;align-items:center;justify-content:space-between;padding:22px 0 0;border-top:1px solid #add6bb25;color:#9fbea9;font-size:12px}
-.gx-footer-bottom a{display:inline-flex;align-items:center;gap:12px;color:#d7ecdf;font-size:13px}
+.gx-footer-column a{display:inline-flex;align-items:center;min-height:26px}
+.gx-footer-bottom a{display:inline-flex;min-height:28px;align-items:center;gap:12px;color:#d7ecdf;font-size:13px}
 .gx-footer-bottom svg{width:17px;height:17px;transform:rotate(-45deg)}
 .gx-footer-wordmark{display:block;position:relative;width:100%;margin-top:65px;padding-right:.075em;font-size:28.4vw;line-height:1.03;font-weight:650;letter-spacing:-.075em;text-align:center;color:#bce8ce;user-select:none;will-change:transform,opacity}
 @media(min-width:800px) and (max-width:1100px){.gx-footer-top{gap:6%;grid-template-columns:minmax(210px,.85fr) minmax(0,1.65fr)}.gx-footer-nav{gap:18px}.gx-footer-column a{font-size:15px}.gx-footer-top .gx-footer-identity>p{font-size:21px}}
@@ -187,7 +188,7 @@ h2.gx-eyebrow{margin:0;line-height:inherit}
   .gx-home .navbar{top:10px;display:flex;align-items:center;width:calc(100% - 24px);height:66px;padding:8px 14px}
   .gx-home .navbar .nav-container{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;width:100%}
   .gx-home .navbar .nav-links{display:none}
-  .gx-home .burger{display:flex;flex:0 0 30px;flex-direction:column;justify-content:space-between;width:30px;height:22px;gap:5px;padding:0}
+  .gx-home .burger{display:flex;flex:0 0 44px;flex-direction:column;justify-content:space-between;box-sizing:border-box;width:44px;height:44px;gap:5px;margin:0 -8px;padding:11px 8px}
   .gx-home .burger span{display:block;width:28px;height:3px;background:var(--ink)}
   .gx-home .left-side{display:flex;align-items:center;flex:0 1 auto;min-width:0;margin:0;gap:8px}
   .gx-home .nav-logo{opacity:1;transform:none;white-space:nowrap}

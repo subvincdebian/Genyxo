@@ -14,11 +14,12 @@ import type {
   MessageResponse,
   MessageStreamChunk,
   MessageUsage,
+  ModelInfo,
   RequestOptions,
 } from './types.js';
 
-const DEFAULT_BASE_URL = 'https://api.genyxo.com';
 const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_RETRIES = 2;
 const RETRYABLE_STATUSES = new Set([408, 409, 429, 500, 502, 503, 504]);
 
@@ -87,26 +88,42 @@ function mapHttpError(status: number, bodyText: string, headers: Headers): Genyx
   return new APIError(message, { status, ...baseOpts });
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function streamError(eventType: string | undefined, raw: unknown): APIError | undefined {
+  if (!isRecord(raw)) {
+    return eventType === 'error' ? new APIError('The stream failed', { status: 502 }) : undefined;
+  }
+  const details = isRecord(raw['error']) ? raw['error'] : undefined;
+  if (eventType !== 'error' && raw['type'] !== 'error' && !details) return undefined;
+  const message = details?.['message'] ?? raw['error_message'];
+  const code = details?.['type'] ?? raw['error_code'];
+  return new APIError(typeof message === 'string' && message ? message : 'The stream failed', {
+    status: 502,
+    ...(typeof code === 'string' ? { code } : {}),
+  });
+}
+
 function extractStreamChunk(eventId: string | undefined, eventType: string | undefined, raw: unknown): MessageStreamChunk {
   const chunk: MessageStreamChunk = { raw };
   if (eventId !== undefined) chunk.eventId = eventId;
   if (eventType !== undefined) chunk.eventType = eventType;
+  if (!isRecord(raw)) return chunk;
 
-  if (raw && typeof raw === 'object') {
-    const obj = raw as Record<string, unknown>;
-    const deltaObj = obj['delta'];
-    if (deltaObj && typeof deltaObj === 'object') {
-      const d = deltaObj as Record<string, unknown>;
-      if (typeof d['text'] === 'string') chunk.delta = d['text'];
-      if (typeof d['stop_reason'] === 'string') chunk.finishReason = d['stop_reason'];
-    }
-    if (typeof obj['text'] === 'string' && chunk.delta === undefined) {
-      chunk.delta = obj['text'];
-    }
-    if (obj['usage'] && typeof obj['usage'] === 'object') {
-      chunk.usage = obj['usage'] as MessageUsage;
-    }
+  const choice: unknown = Array.isArray(raw['choices']) ? raw['choices'][0] : undefined;
+  const source = isRecord(choice) ? choice : raw;
+  const delta = source['delta'];
+  if (isRecord(delta)) {
+    const text = delta['text'] ?? delta['content'];
+    if (typeof text === 'string') chunk.delta = text;
   }
+  if (typeof raw['text'] === 'string' && chunk.delta === undefined) chunk.delta = raw['text'];
+
+  const reason = (isRecord(delta) ? delta['stop_reason'] : undefined) ?? raw['stop_reason'] ?? source['finish_reason'];
+  if (typeof reason === 'string' && reason) chunk.finishReason = reason;
+  if (isRecord(raw['usage'])) chunk.usage = raw['usage'] as unknown as MessageUsage;
   return chunk;
 }
 
@@ -151,20 +168,7 @@ export class MessagesResource {
       options,
     });
 
-    if (!res.body) {
-      throw new APIConnectionError('Empty response body for SSE stream');
-    }
-
-    for await (const evt of parseSSEStream(res.body, options?.signal)) {
-      if (evt.data === '[DONE]') break;
-      let parsed: unknown = evt.data;
-      try {
-        parsed = JSON.parse(evt.data);
-      } catch {
-        // non-JSON data payload
-      }
-      yield extractStreamChunk(evt.id, evt.event, parsed);
-    }
+    yield* this.read(res, options);
   }
 
   async *resumeStream(
@@ -179,28 +183,51 @@ export class MessagesResource {
       options,
     });
 
+    yield* this.read(res, options);
+  }
+
+  private async *read(res: Response, options?: RequestOptions): AsyncGenerator<MessageStreamChunk, void, unknown> {
     if (!res.body) {
-      throw new APIConnectionError('Empty response body for resumed SSE stream');
+      throw new APIConnectionError('Empty response body for SSE stream');
     }
 
-    for await (const evt of parseSSEStream(res.body, options?.signal)) {
-      if (evt.data === '[DONE]') break;
+    const idleTimeoutMs = options?.idleTimeoutMs ?? this.client.idleTimeoutMs;
+    for await (const evt of parseSSEStream(res.body, options?.signal, idleTimeoutMs)) {
+      if (evt.data === '[DONE]') return;
       let parsed: unknown = evt.data;
       try {
         parsed = JSON.parse(evt.data);
       } catch {
-        // non-JSON data payload
+        parsed = evt.data;
       }
+      const failure = streamError(evt.event, parsed);
+      if (failure) throw failure;
       yield extractStreamChunk(evt.id, evt.event, parsed);
+      if (evt.event === 'message_stop' || (isRecord(parsed) && parsed['type'] === 'message_stop')) return;
     }
+    if (!options?.signal?.aborted) {
+      throw new APIConnectionError('The stream ended before the answer was finished');
+    }
+  }
+}
+
+export class ModelsResource {
+  constructor(private readonly client: Genyxo) {}
+
+  async list(options?: RequestOptions): Promise<ModelInfo[]> {
+    const res = await this.client.request('/v1/models', { method: 'GET', options });
+    const body = (await res.json()) as { data?: ModelInfo[] };
+    return body.data ?? [];
   }
 }
 
 export class Genyxo {
   public readonly messages: MessagesResource;
+  public readonly models: ModelsResource;
+  public readonly idleTimeoutMs: number;
 
   private readonly apiKey: string;
-  private readonly baseURL: string;
+  public readonly baseURL: string;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly defaultHeaders: Record<string, string>;
@@ -215,12 +242,21 @@ export class Genyxo {
     }
 
     this.apiKey = resolvedKey;
-    this.baseURL = (options.baseURL ?? process.env['GENYXO_BASE_URL'] ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+    const baseURL = (options.baseURL ?? process.env['GENYXO_BASE_URL'] ?? '').trim();
+    if (!baseURL) {
+      throw new GenyxoError('Missing Genyxo API address. Pass { baseURL } or set GENYXO_BASE_URL.');
+    }
+    if (!URL.canParse(baseURL) || !/^https?:$/.test(new URL(baseURL).protocol)) {
+      throw new GenyxoError('The Genyxo API address must be a full http(s) URL.');
+    }
+    this.baseURL = baseURL.replace(/\/+$/, '');
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
     this.maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.defaultHeaders = options.defaultHeaders ?? {};
     this.fetchImpl = options.fetch ?? globalThis.fetch;
     this.messages = new MessagesResource(this);
+    this.models = new ModelsResource(this);
   }
 
   /** @internal */
@@ -248,6 +284,8 @@ export class Genyxo {
     }
     if (init.options?.idempotencyKey) {
       headers.set('Idempotency-Key', init.options.idempotencyKey);
+    } else if (init.method === 'POST' && !headers.has('Idempotency-Key')) {
+      headers.set('Idempotency-Key', globalThis.crypto.randomUUID());
     }
     if (init.options?.lastEventId) {
       headers.set('Last-Event-ID', init.options.lastEventId);

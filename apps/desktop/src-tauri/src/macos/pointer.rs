@@ -1,9 +1,21 @@
+use crate::quick_window::near;
 use objc2_core_graphics::{CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use tauri::{LogicalPosition, LogicalSize, Manager, Monitor, WebviewWindow};
 
-fn cursor() -> Option<(f64, f64)> {
+pub(crate) fn cursor() -> Option<(f64, f64)> {
     let point = CGEvent::location(Some(&*CGEvent::new(None)?));
     Some((point.x, point.y))
+}
+
+pub(crate) fn right() -> bool {
+    CGEventSource::button_state(
+        CGEventSourceStateID::CombinedSessionState,
+        CGMouseButton::Right,
+    )
+}
+
+pub(crate) fn here() -> Option<(f64, f64)> {
+    cursor()
 }
 
 pub(crate) fn pressed() -> bool {
@@ -44,16 +56,36 @@ pub(crate) fn monitor_under_cursor(window: &WebviewWindow) -> Option<Monitor> {
         })
 }
 
+pub(crate) fn beside(window: &WebviewWindow, size: (f64, f64)) -> bool {
+    let place = || {
+        let at = cursor()?;
+        let (start, room) = work_area(&monitor_under_cursor(window)?);
+        let (spot, above) = near(at, [start.x, start.y, room.width, room.height], size);
+        window.set_size(LogicalSize::new(size.0, size.1)).ok()?;
+        window
+            .set_position(LogicalPosition::new(spot.0, spot.1))
+            .ok()?;
+        Some(above)
+    };
+    place().unwrap_or(false)
+}
+
 pub(crate) fn cover(window: &WebviewWindow, by_pointer: bool) {
     let monitor = if by_pointer {
         monitor_under_cursor(window)
     } else {
         window.current_monitor().ok().flatten()
     };
-    let (Some(monitor), Ok(scale)) = (monitor, window.scale_factor()) else {
+    if let Some(monitor) = monitor {
+        cover_near(window, &monitor);
+    }
+}
+
+pub(crate) fn cover_near(window: &WebviewWindow, monitor: &Monitor) {
+    let Ok(scale) = window.scale_factor() else {
         return;
     };
-    let (position, size) = work_area(&monitor);
+    let (position, size) = work_area(monitor);
     let near = |a: f64, b: f64| (a - b).abs() < 1.0;
     if !window.outer_position().is_ok_and(|now| {
         let now = now.to_logical::<f64>(scale);

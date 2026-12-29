@@ -1,6 +1,7 @@
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   PrimaryColumn,
@@ -37,6 +38,10 @@ export class ChatArtifact {
 
   @Column({ type: "int", nullable: true })
   conversationId!: number | null;
+
+  @Index("IDX_chat_artifacts_deleted")
+  @DeleteDateColumn({ type: Date, nullable: true })
+  deletedAt!: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

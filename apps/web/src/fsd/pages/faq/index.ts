@@ -1,1 +1,1 @@
-export { FaqPage } from "./ui/FaqPage";
+export { FaqPage, faqMetadata } from "./ui/FaqPage";

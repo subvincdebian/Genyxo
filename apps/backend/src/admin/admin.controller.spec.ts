@@ -1,28 +1,33 @@
-import { Test } from "@nestjs/testing";
+import { ConfigService } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
+import { PassportModule } from "@nestjs/passport";
 import {
   FastifyAdapter,
   type NestFastifyApplication,
 } from "@nestjs/platform-fastify";
-import { PassportModule } from "@nestjs/passport";
-import { ConfigService } from "@nestjs/config";
-import { JwtService } from "@nestjs/jwt";
+import { Test } from "@nestjs/testing";
+import { AuditService } from "../audit/audit.service";
+import { AlertsService } from "../alerts/alerts.service";
+import { JwtStrategy } from "../auth/jwt.strategy";
+import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
+import { InvoicesService } from "../invoices/invoices.service";
+import { AiUsageService } from "../metrics/ai-usage.service";
+import { PaymentService } from "../payment/payment.service";
+import { StaffAccess } from "../staff/staff-access.service";
+import { Role } from "../users/role.enum";
+import { UsersService } from "../users/users.service";
 import { AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
-import { AlertsService } from "../alerts/alerts.service";
-import { InvoicesService } from "../invoices/invoices.service";
-import { PaymentService } from "../payment/payment.service";
-import { JwtStrategy } from "../auth/jwt.strategy";
-import { UsersService } from "../users/users.service";
-import { Role } from "../users/role.enum";
-import { IdempotencyInterceptor } from "../common/interceptors/idempotency.interceptor";
+import { SystemService } from "./system.service";
 
-describe("Admin API authorization after removing legacy HTML", () => {
+describe("Admin API sign-in", () => {
   let app: NestFastifyApplication;
+  let elevated = true;
   const secret = "isolated-regression-test-secret";
   const jwt = new JwtService({ secret });
-  const originalFrontend = process.env.FRONTEND_URL;
+  const paths = ["staff-api/users", "are-you-sure-you-want-to-admin/users"];
+
   beforeAll(async () => {
-    process.env.FRONTEND_URL = "http://localhost:3001";
     const module = await Test.createTestingModule({
       imports: [PassportModule],
       controllers: [AdminController],
@@ -35,27 +40,43 @@ describe("Admin API authorization after removing legacy HTML", () => {
             trackSession: async () => "fixture-session",
             verifySession: async () => "fixture-session",
             getSessionVersion: async () => 0,
+            currentRole: async () => Role.ADMIN,
             findAuthUserById: async (id: number) => ({
               id,
               email: "fixture@example.test",
-              role: id === 1 ? Role.ADMIN : Role.USER,
+              role: Role.ADMIN,
             }),
+          },
+        },
+        {
+          provide: StaffAccess,
+          useValue: {
+            member: async (userId: number) =>
+              userId === 1
+                ? { userId, role: "admin", status: "active", accessVersion: 1 }
+                : null,
+            pass: async () => (elevated ? { fresh: true } : null),
           },
         },
         {
           provide: AdminService,
           useValue: { getAllUsers: () => ({ data: [], meta: { total: 0 } }) },
         },
-        { provide: PaymentService, useValue: {} },
-        { provide: InvoicesService, useValue: {} },
-        {
-          provide: AlertsService,
-          useValue: { alert: jest.fn(), channels: jest.fn() },
-        },
+        ...[
+          PaymentService,
+          InvoicesService,
+          AlertsService,
+          SystemService,
+          AiUsageService,
+          AuditService,
+        ].map((provide) => ({ provide, useValue: {} })),
       ],
     })
       .overrideInterceptor(IdempotencyInterceptor)
-      .useValue({ intercept: (_ctx: any, next: any) => next.handle() })
+      .useValue({
+        intercept: (_context: unknown, next: { handle(): unknown }) =>
+          next.handle(),
+      })
       .compile();
     app = module.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -63,49 +84,39 @@ describe("Admin API authorization after removing legacy HTML", () => {
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
-  afterAll(async () => {
-    await app?.close();
-    if (originalFrontend === undefined) delete process.env.FRONTEND_URL;
-    else process.env.FRONTEND_URL = originalFrontend;
+  afterAll(() => app?.close());
+  beforeEach(() => {
+    elevated = true;
   });
-  it.each(["panel", "users"])(
-    "rejects missing JWT for %s",
-    async (endpoint) => {
-      const response = await app.inject({
-        method: "GET",
-        url: "/are-you-sure-you-want-to-admin/" + endpoint,
-      });
-      expect(response.statusCode).toBe(401);
-    },
-  );
-  it.each(["panel", "users"])(
-    "rejects a non-admin even when the JWT claims admin for %s",
-    async (endpoint) => {
-      const token = jwt.sign({
-        sub: 2,
-        email: "fixture@example.test",
-        role: Role.ADMIN,
-      });
-      const response = await app.inject({
-        method: "GET",
-        url: "/are-you-sure-you-want-to-admin/" + endpoint,
-        headers: { authorization: "Bearer " + token },
-      });
-      expect(response.statusCode).toBe(403);
-    },
-  );
-  it("redirects an authorized administrator to Next instead of reading deleted HTML", async () => {
-    const token = jwt.sign({
-      sub: 1,
-      email: "fixture@example.test",
-      role: Role.ADMIN,
-    });
-    const response = await app.inject({
+
+  const get = (path: string, sub?: number) =>
+    app.inject({
       method: "GET",
-      url: "/are-you-sure-you-want-to-admin/panel",
-      headers: { authorization: "Bearer " + token },
+      url: `/${path}`,
+      headers: sub
+        ? {
+            authorization: `Bearer ${jwt.sign({ sub, email: "fixture@example.test", role: Role.ADMIN })}`,
+          }
+        : {},
     });
-    expect(response.statusCode).toBe(302);
-    expect(response.headers.location).toBe("http://localhost:3001/admin");
+
+  it.each(paths)("needs a session at %s", async (path) => {
+    expect((await get(path)).statusCode).toBe(401);
+  });
+
+  it.each(paths)(
+    "answers 404 at %s to an account that is not on the team, whatever its role says",
+    async (path) => {
+      expect((await get(path, 2)).statusCode).toBe(404);
+    },
+  );
+
+  it.each(paths)("answers a member at %s after the code", async (path) => {
+    elevated = false;
+    expect((await get(path, 1)).statusCode).toBe(428);
+    elevated = true;
+    const response = await get(path, 1);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
   });
 });

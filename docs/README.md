@@ -14,7 +14,7 @@
 ## Быстрый поиск
 
 - [Агенты](agents/onboarding.md) · [Выбор контекста](agents/task-routing.md) · [Проверки](agents/verification.md)
-- [Домены backend](domains/README.md) · [Сервисы](architecture/services.md) · [Контекст](architecture/system-context.md) · [Потоки](architecture/data-flow.md) · [Правила зависимостей](architecture/dependency-rules.md)
+- [Домены backend](domains/README.md) · [Портал команды](domains/admin.md) · [Сервисы](architecture/services.md) · [Контекст](architecture/system-context.md) · [Потоки](architecture/data-flow.md) · [Правила зависимостей](architecture/dependency-rules.md)
 - [Граф и анализ изменений](graphs/README.md) · [Схема пакетов и сущностей](graphs/overview.md)
 - [API](api/README.md) · [Базы данных](database/README.md) · [Безопасность](security/README.md) · [Тесты](testing/README.md)
 - [Эксплуатация](operations/README.md) · [Диагностика](runbooks/README.md)

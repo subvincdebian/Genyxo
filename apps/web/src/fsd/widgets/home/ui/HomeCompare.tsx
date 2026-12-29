@@ -127,7 +127,7 @@ export function HomeCompare() {
       <div className="gx-cmp-beam" aria-hidden="true"><i /><i /><i /></div>
     </div>
 
-    <div className="gx-cmp-stage" key={`${lang}-${question}`}>
+    <div className="gx-cmp-stage" role="region" tabIndex={0} aria-labelledby="gx-cmp-title" key={`${lang}-${question}`}>
       {compareModels.map((model, index) => <Card key={model.id} model={model} index={index} answer={current.answers[model.id]} tag={copy.tags[model.id]} best={copy.best[model.id]} price={`${model.credits} ${copy.perMessage}`} thought={copy.thought}
         elapsed={start === null ? -Infinity : answering} live={live || start === null} />)}
     </div>

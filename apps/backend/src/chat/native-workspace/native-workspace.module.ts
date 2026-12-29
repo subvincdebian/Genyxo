@@ -7,6 +7,7 @@ import {
   Injectable,
   Module,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Req,
@@ -38,6 +39,7 @@ import { InvoicesModule } from "../../invoices/invoices.module";
 import { ProfileModule } from "../../profile/profile.module";
 import { UsersModule } from "../../users/users.module";
 import { AccountDataModule } from "../../account-data/account-data.module";
+import { ActivityService } from "../../metrics/activity.service";
 import { ChatController } from "../chat.controller";
 import { ChatModule } from "../chat.module";
 import { SkillsController } from "../skills/skills.controller";
@@ -60,6 +62,7 @@ export class NativeWorkspaceGuard implements CanActivate {
       RealNativeAccountSessions,
       "fromNativeBearer" | "permitsWorkspace"
     >,
+    @Optional() private readonly activity?: ActivityService,
   ) {}
 
   async canActivate(context: ExecutionContext) {
@@ -92,6 +95,7 @@ export class NativeWorkspaceGuard implements CanActivate {
     )
       throw new ForbiddenException("native_workspace_consent_required");
     req.nativeAccountId = principal.accountId;
+    void this.activity?.seen(principal.accountId, "desktop");
     return true;
   }
 

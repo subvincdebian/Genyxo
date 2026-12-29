@@ -20,6 +20,7 @@ export type AccountDropdownProfile = {
   avatar?: string;
   credits: number | string;
   role?: string;
+  staff?: boolean;
 };
 type Props = {
   profile?: AccountDropdownProfile | null;
@@ -122,6 +123,32 @@ export function AccountDropdown({
   const back = () => {
     setFailed(null);
     setPage("main");
+  };
+  const [opening, setOpening] = useState(false);
+  const openPortal = async () => {
+    setOpening(true);
+    const url = await fetch("/api/staff-api/portal-link", {
+      method: "POST",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const answer = (await response.json()) as { url?: string };
+        return response.ok ? answer.url : undefined;
+      })
+      .catch(() => undefined);
+    if (url) {
+      window.location.assign(url);
+      return;
+    }
+    setOpening(false);
+    document.dispatchEvent(
+      new CustomEvent("genyxo:toast", {
+        detail: {
+          message: t("staff.error_general", "Something went wrong. Try again."),
+          type: "error",
+        },
+      }),
+    );
   };
   const select = async (code: Choice) => {
     if (pending) return;
@@ -255,11 +282,18 @@ export function AccountDropdown({
               <span>{help}</span>
               {chevron}
             </button>
-            {profile?.role === "admin" && (
-              <a {...link("/admin")} className={styles.item}>
-                <WorkspaceIcon name="settings" size={18} />
-                {t("account.admin_dashboard", "Admin dashboard")}
-              </a>
+            {profile?.staff && (
+              <button
+                type="button"
+                role="menuitem" tabIndex={-1}
+                className={styles.item}
+                disabled={opening}
+                aria-busy={opening}
+                onClick={() => void openPortal()}
+              >
+                <WorkspaceIcon name="settings" size={19} />
+                <span>{t("account.admin_dashboard", "Admin dashboard")}</span>
+              </button>
             )}
             <div className={styles.divider} role="separator" />
             <button

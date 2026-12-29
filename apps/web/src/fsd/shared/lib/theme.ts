@@ -9,6 +9,7 @@ import { personalSettings, scheduledTone } from "./personal-settings";
 export type Theme = "system" | "light" | "dark";
 export type WorkspaceTheme = "your" | "light" | "dark";
 const workspaceKey = "genyxo.workspace.theme";
+const isHomePath = (path: string) => /^\/(?:(?:uk|de|es|fr)\/?)?$/.test(path);
 const isWorkspacePath = (path: string) =>
   /^\/(chat|c|library|plugins|scheduled|maps|agents|projects)(\/|$)/.test(path);
 export function readAccountTheme(): Theme {
@@ -28,7 +29,7 @@ export function readWorkspaceTheme(): WorkspaceTheme {
   }
 }
 export function paintSiteAppearance() {
-  if (location.pathname === "/") {
+  if (isHomePath(location.pathname)) {
     clearAppearance();
     return;
   }
@@ -46,7 +47,7 @@ export function paintSiteAppearance() {
   );
 }
 export function syncSiteTheme() {
-  if (location.pathname === "/") {
+  if (isHomePath(location.pathname)) {
     clearAppearance();
     document.documentElement.removeAttribute("data-theme");
     return;

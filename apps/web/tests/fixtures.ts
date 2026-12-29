@@ -10,7 +10,7 @@ export const user = {
   avatar: "/images/logo.svg",
   isEmailVerified: true,
 };
-export const token = `header.${Buffer.from(JSON.stringify({ id: 7, role: "user" })).toString("base64url")}.signature`;
+export const token = `header.${Buffer.from(JSON.stringify({ sub: 7, id: 7, role: "user" })).toString("base64url")}.signature`;
 export async function authenticate(page: Page, role = "user") {
   await page.addInitScript(
     ({ user, token, role }) => {
@@ -34,8 +34,8 @@ export async function authenticate(page: Page, role = "user") {
 /** The URL key the fixture API gives chat `id`, as the backend's /c/<uuid>. */
 /**
  * The session cookie the run's fake backend confirms as an administrator, so
- * the server-side admin check lets /admin render. The page still checks the
- * role through the (mocked) API.
+ * the server-side admin check lets /admin render. The page itself reads the
+ * role and the numbers through the (mocked) API.
  */
 export async function adminSession(page: Page, baseURL: string | undefined) {
   await page.context().addCookies([{ ...ADMIN_SESSION, url: baseURL || "http://127.0.0.1:3001" }]);
@@ -71,12 +71,10 @@ export async function mockApi(
     else if (path === "/notifications/unread-count") json = { count: 0 };
     else if (
       path === "/notifications" ||
-      path === "/support/my-tickets" ||
       path === "/chat/conversations"
     )
       json = [];
-    else if (path.includes("/are-you-sure-you-want-to-admin/"))
-      json = { data: [], meta: { page: 1, lastPage: 1, total: 0 } };
+    else if (path === "/support/tickets") json = { items: [], next: null };
     else if (/^\/chat\/workspace\/conversations\/\d+\/key$/.test(path)) {
       const id = Number(path.split("/")[4]);
       json = { id, publicId: chatKey(id) };

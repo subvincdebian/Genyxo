@@ -3,6 +3,8 @@ import type { AccountFile, Rated, SharedChat } from "../account-records";
 import { api } from "../api";
 import { download } from "../download-item";
 import { chats, useWorkspace } from "../app-context";
+import { handoff } from "../handoff-sync";
+import { updateInteractions, useInteractions } from "../interactions";
 import { openExternal } from "../Markdown";
 import { usePreferences } from "../preferences-context";
 import { saveFile } from "../save-file";
@@ -24,10 +26,12 @@ import {
   type ExportFormat,
   type ExportPart,
 } from "./export-data";
+import { Deleted } from "./Deleted";
 import { Loaded, Section, Setting, SubLink, useDates, useSize } from "./parts";
 import { usePlace } from "./place";
 import { Records, type Column, type Filter } from "./Records";
 import { TextDialog } from "./TextDialog";
+import { useOwnerCode } from "./use-owner-code";
 
 const DAY = 86_400_000;
 const MAX_EXPORT = 34_000_000;
@@ -340,8 +344,8 @@ function Files() {
               `Удалить файлы: ${items.length}?`,
             ),
       text: t(
-        "Files disappear from the library and cannot be restored. Chats stay.",
-        "Файлы исчезнут из библиотеки, восстановить их нельзя. Чаты останутся.",
+        "Files disappear from the library. You can restore them for 30 days. Chats stay.",
+        "Файлы исчезнут из библиотеки. Их можно вернуть в течение 30 дней. Чаты останутся.",
       ),
       action: t("Delete", "Удалить"),
       onConfirm: () => {
@@ -626,6 +630,7 @@ function Export() {
   const [format, setFormat] = useState<ExportFormat>("json");
   const [count, setCount] = useState<number | null>(null);
   const work = useRef<AbortController | null>(null);
+  const owner = useOwnerCode();
   const names: Readonly<Record<ExportPart, string>> = {
     chats: t("Chats and messages", "Чаты и сообщения"),
     profile: t("Profile and settings", "Профиль и настройки"),
@@ -633,6 +638,7 @@ function Export() {
     memory: t("Memory", "Память"),
     skills: t("Skills", "Навыки"),
     tasks: t("Scheduled tasks", "Запланированные задачи"),
+    drafts: t("Unsent drafts", "Неотправленные черновики"),
     files: t("File list and texts", "Список файлов и тексты"),
     payments: t("Balance history", "История баланса"),
   };
@@ -750,8 +756,9 @@ function Export() {
           <Button
             tone="primary"
             icon="download"
+            busy={owner.busy}
             disabled={!parts.size || wrong}
-            onClick={() => void run()}
+            onClick={() => owner.ask(() => void run())}
           >
             {t("Save to a file", "Сохранить в файл")}
           </Button>
@@ -768,6 +775,7 @@ function Export() {
           </>
         )}
       </div>
+      {owner.dialog}
     </>
   );
 }
@@ -817,6 +825,7 @@ function DeleteAccount() {
   const state = useRemote(loadDeletion);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const owner = useOwnerCode();
   const act = async (action: "request" | "cancel", email?: string) => {
     setBusy(true);
     try {
@@ -900,7 +909,7 @@ function DeleteAccount() {
               </Button>
               <Button
                 tone="danger"
-                busy={busy}
+                busy={busy || owner.busy}
                 disabled={!profile}
                 onClick={() => setAsking(true)}
               >
@@ -930,11 +939,12 @@ function DeleteAccount() {
                 }
                 onSave={(value) => {
                   setAsking(false);
-                  void act("request", value);
+                  owner.ask(() => void act("request", value));
                 }}
                 onClose={() => setAsking(false)}
               />
             )}
+            {owner.dialog}
           </>
         )
       }
@@ -949,15 +959,15 @@ function AboutData() {
     [
       t("In your account", "В вашем аккаунте"),
       t(
-        "Chats, files, projects, memory and settings. They are the same here and on the site.",
-        "Чаты, файлы, проекты, память и настройки. Они одни и те же здесь и на сайте.",
+        "Chats, unsent drafts, files, projects, memory and settings. They are the same here and on the site. Drafts are deleted after 14 days.",
+        "Чаты, неотправленные черновики, файлы, проекты, память и настройки. Они одни и те же здесь и на сайте. Черновики удаляются через 14 дней.",
       ),
     ],
     [
       t("Only on this computer", "Только на этом компьютере"),
       t(
-        "Code folders, drafts, folder notes, time balance and the look of the app. Files of a folder leave the computer only when the agent reads them for your task.",
-        "Папки кода, черновики, заметки папок, баланс времени и вид приложения. Файлы папки покидают компьютер, только когда агент читает их для вашей задачи.",
+        "Code folders, folder notes, time balance and the look of the app. Files of a folder leave the computer only when the agent reads them for your task.",
+        "Папки кода, заметки папок, баланс времени и вид приложения. Файлы папки покидают компьютер, только когда агент читает их для вашей задачи.",
       ),
     ],
     [
@@ -1000,12 +1010,15 @@ const pages: Readonly<Record<string, () => ReactNode>> = {
   shared: SharedChats,
   files: Files,
   ratings: Ratings,
+  deleted: Deleted,
   export: Export,
   "delete-account": DeleteAccount,
   "about-data": AboutData,
 };
 export function DataSettings() {
   const { t } = usePreferences();
+  const { report } = useFeedback();
+  const { settings } = useInteractions();
   const { sub } = usePlace();
   const Inner = sub ? pages[sub] : undefined;
   if (Inner) return <Inner />;
@@ -1039,6 +1052,40 @@ export function DataSettings() {
             "Ответы, которые вы отметили как хорошие или плохие",
           )}
         />
+        <SubLink
+          id="deleted"
+          to="deleted"
+          label={t("Recently deleted", "Недавно удалённые")}
+          note={t(
+            "Chats, projects and files from the last 30 days",
+            "Чаты, проекты и файлы за последние 30 дней",
+          )}
+        />
+      </Section>
+      <Section>
+        <Setting
+          id="handoff"
+          label={t(
+            "Continue on another device",
+            "Продолжать на другом устройстве",
+          )}
+          note={t(
+            "The open chat and unsent drafts with files appear where you signed in",
+            "Открытый чат и неотправленные черновики с файлами появятся там, где вы вошли",
+          )}
+        >
+          <Switch
+            label={t(
+              "Continue on another device",
+              "Продолжать на другом устройстве",
+            )}
+            checked={settings.handoff}
+            onChange={(on) => {
+              if (!on) void handoff.forget().catch(report);
+              updateInteractions({ handoff: on });
+            }}
+          />
+        </Setting>
       </Section>
       <Section>
         <SubLink

@@ -13,9 +13,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
-    io::{Read, Write},
+    io::{ErrorKind, Read, Seek, Write},
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex, mpsc},
@@ -147,6 +147,7 @@ struct Projects {
 pub(crate) struct CodeState {
     projects: Arc<Mutex<Projects>>,
     running: Arc<Mutex<HashMap<String, u32>>>,
+    permits: Arc<Mutex<HashSet<String>>>,
     pub(crate) tasks: Tasks,
 }
 
@@ -382,6 +383,23 @@ impl CodeState {
             .and_then(|project| project.trusted.then_some(project).ok_or("untrusted"))
     }
 
+    fn permit(&self, id: &str) -> Reply<()> {
+        self.permits
+            .lock()
+            .map_err(|_| "failed")?
+            .insert(id.to_owned());
+        Ok(())
+    }
+
+    fn revoke(&self, id: &str) -> Reply<()> {
+        self.permits.lock().map_err(|_| "failed")?.remove(id);
+        Ok(())
+    }
+
+    fn permitted(&self, id: &str, project: &Project) -> Reply<bool> {
+        Ok(project.mode == Mode::Full || self.permits.lock().map_err(|_| "failed")?.contains(id))
+    }
+
     pub(crate) fn trusted_local(&self, id: &str) -> Reply<Project> {
         self.trusted(id)
             .and_then(|project| project.host.is_none().then_some(project).ok_or("remote"))
@@ -558,23 +576,47 @@ fn search(root: &Path, query: &str) -> Reply<Vec<Match>> {
     Ok(found)
 }
 
+fn inside(root: &Path, file: &fs::File) -> bool {
+    let (Ok(root), Some(place)) = (root.canonicalize(), crate::os::files::place(file)) else {
+        return false;
+    };
+    file.metadata().is_ok_and(|meta| meta.is_file()) && place.starts_with(root)
+}
+
 fn write(root: &Path, target: &str, content: &str, expected: Option<&str>) -> Reply<String> {
     if content.len() > MAX_WRITE || content.contains('\0') {
         return Err("large");
     }
     let path = resolve_file(root, target)?;
-    let current = match fs::read(&path) {
-        Ok(raw) => Some(digest(&raw)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(_) => return Err("failed"),
-    };
-    if current.as_deref() != expected {
-        return Err("changed");
-    }
-    if let Some(parent) = path.parent() {
+    if expected.is_none()
+        && let Some(parent) = path.parent()
+    {
         fs::create_dir_all(parent).map_err(|_| "failed")?;
     }
-    fs::write(&path, content).map_err(|_| "failed")?;
+    let mut options = fs::OpenOptions::new();
+    options
+        .read(true)
+        .write(true)
+        .create_new(expected.is_none());
+    crate::os::files::stay(&mut options);
+    let mut file = options.open(&path).map_err(|error| match error.kind() {
+        ErrorKind::NotFound | ErrorKind::AlreadyExists => "changed",
+        _ => "failed",
+    })?;
+    if !inside(root, &file) {
+        return Err("denied");
+    }
+    if let Some(expected) = expected {
+        let mut raw = Vec::new();
+        file.read_to_end(&mut raw).map_err(|_| "failed")?;
+        if digest(&raw) != expected {
+            return Err("changed");
+        }
+        file.set_len(0)
+            .and_then(|()| file.rewind())
+            .map_err(|_| "failed")?;
+    }
+    file.write_all(content.as_bytes()).map_err(|_| "failed")?;
     Ok(digest(content.as_bytes()))
 }
 
@@ -809,8 +851,32 @@ fn checkout_failure(result: &Raw) -> &'static str {
     }
 }
 
+fn foreign_filters(project: &Project) -> Reply<bool> {
+    let found = git_raw(
+        project,
+        &[
+            "config",
+            "--local",
+            "--includes",
+            "--get-regexp",
+            r"^filter\..*\.(smudge|process)$",
+        ],
+        16 * 1024,
+        GIT_LIMIT,
+    )?;
+    Ok(console_text(&found.output).lines().any(|line| {
+        line.split_once(' ')
+            .is_some_and(|(_, value)| !value.trim_start().starts_with("git-lfs "))
+    }))
+}
+
 pub(crate) fn checkout(project: &Project, arguments: &[&str]) -> Reply<()> {
-    let result = git_raw(project, arguments, 64 * 1024, CHECKOUT_LIMIT)?;
+    if foreign_filters(project)? {
+        return Err("filters");
+    }
+    let quiet = ["-c", "core.hooksPath=/dev/null"];
+    let arguments = [&quiet, arguments].concat();
+    let result = git_raw(project, &arguments, 64 * 1024, CHECKOUT_LIMIT)?;
     if result.exit_code == Some(0) {
         Ok(())
     } else {
@@ -1240,6 +1306,7 @@ pub(crate) async fn desktop_code_mode(
             return Ok(false);
         }
     }
+    code.revoke(&project)?;
     let mut state = code.projects.lock().map_err(|_| "failed")?;
     state.known.get_mut(&project).ok_or("missing")?.mode = mode;
     CodeState::persist(&state, &store_path(&window)?)?;
@@ -1343,7 +1410,7 @@ pub(crate) async fn desktop_code_files(
     project: String,
 ) -> Reply<Vec<String>> {
     allowed(&window)?;
-    let project = code.project(&project)?;
+    let project = code.trusted(&project)?;
     blocking(move || files(&project)).await
 }
 
@@ -1492,7 +1559,7 @@ pub(crate) async fn desktop_code_list(
     path: String,
 ) -> Reply<Vec<Entry>> {
     allowed(&window)?;
-    let project = code.project(&project)?;
+    let project = code.trusted(&project)?;
     blocking(move || match project.remote() {
         Some(remote) => remote.list(&path),
         None => list(&project.root, &path),
@@ -1508,7 +1575,7 @@ pub(crate) async fn desktop_code_read(
     path: String,
 ) -> Reply<Document> {
     allowed(&window)?;
-    let project = code.project(&project)?;
+    let project = code.trusted(&project)?;
     blocking(move || {
         if let Some(remote) = project.remote() {
             let (content, digest) = remote.read(&path)?;
@@ -1538,7 +1605,7 @@ pub(crate) async fn desktop_code_search(
     query: String,
 ) -> Reply<Vec<Match>> {
     allowed(&window)?;
-    let project = code.project(&project)?;
+    let project = code.trusted(&project)?;
     blocking(move || match project.remote() {
         Some(remote) => remote.search(&query),
         None => search(&project.root, &query),
@@ -1597,6 +1664,54 @@ pub(crate) fn background(project: &Project, line: &str) -> Reply<Command> {
     }
 }
 
+pub(crate) async fn permission(
+    window: &WebviewWindow,
+    code: &CodeState,
+    id: &str,
+    line: Option<&str>,
+    russian: bool,
+) -> Reply<()> {
+    let project = code.trusted(id)?;
+    if code.permitted(id, &project)? {
+        return Ok(());
+    }
+    let root = project.place();
+    let first = line.map_or_else(String::new, |line| {
+        if russian {
+            format!("Сейчас выполнится:\n{line}\n\n")
+        } else {
+            format!("This will run now:\n{line}\n\n")
+        }
+    });
+    let text = if russian {
+        format!(
+            "Разрешить команды в этой папке?\n\n{root}\n\n{first}Разрешение действует, пока открыт Genyxo: для терминала и для команд, которые вы подтверждаете в чате или с подключённого телефона. Команды работают с правами вашей учётной записи, без изоляции."
+        )
+    } else {
+        format!(
+            "Allow commands in this folder?\n\n{root}\n\n{first}This lasts until you close Genyxo. It covers the terminal and the commands you approve in the chat or on a linked phone. Commands run with your account permissions, without isolation."
+        )
+    };
+    if !consent(window, &text, true).await? {
+        return Err("refused");
+    }
+    code.permit(id)
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_code_permit(
+    window: WebviewWindow,
+    code: State<'_, CodeState>,
+    project: String,
+    russian: bool,
+) -> Reply<()> {
+    allowed(&window)?;
+    if process_is_elevated()? {
+        return Err("elevated");
+    }
+    permission(&window, &code, &project, None, russian).await
+}
+
 #[tauri::command]
 pub(crate) async fn desktop_code_run(
     window: WebviewWindow,
@@ -1604,11 +1719,14 @@ pub(crate) async fn desktop_code_run(
     project: String,
     run: String,
     command: String,
+    russian: bool,
 ) -> Reply<Finished> {
     allowed(&window)?;
     if process_is_elevated()? {
         return Err("elevated");
     }
+    valid_command(&command)?;
+    permission(&window, &code, &project, Some(&command), russian).await?;
     let project = code.trusted(&project)?;
     let running = code.running.clone();
     blocking(move || {
@@ -1794,6 +1912,58 @@ mod tests {
         let slow = run(SLOW, Duration::from_millis(400));
         assert!(slow.timed_out);
         assert!(shell(&root.0, "a\nb").is_err());
+    }
+
+    #[test]
+    fn a_file_reached_through_a_link_is_not_written() {
+        let root = Fixture::new();
+        let outside = Fixture::new();
+        let own = fs::File::open(root.0.join("src/sum.ts")).unwrap();
+        let other = fs::File::open(outside.0.join("src/sum.ts")).unwrap();
+        assert!(inside(&root.0, &own));
+        assert!(!inside(&root.0, &other));
+        assert_eq!(write(&root.0, "gone.ts", "x", Some("0")), Err("changed"));
+        assert!(!root.0.join("gone.ts").exists());
+    }
+
+    #[test]
+    fn commands_need_a_permission_that_the_program_gave() {
+        let root = Fixture::new();
+        let code = CodeState::default();
+        let mut project = local(&root.0);
+        for mode in [Mode::Ask, Mode::Edits] {
+            project.mode = mode;
+            assert_eq!(code.permitted("a", &project), Ok(false));
+        }
+        code.permit("a").unwrap();
+        assert_eq!(code.permitted("a", &project), Ok(true));
+        assert_eq!(code.permitted("b", &project), Ok(false));
+        code.revoke("a").unwrap();
+        assert_eq!(code.permitted("a", &project), Ok(false));
+        project.mode = Mode::Full;
+        assert_eq!(code.permitted("a", &project), Ok(true));
+    }
+
+    #[test]
+    fn switching_a_branch_runs_no_program_from_the_folder() {
+        let root = Fixture::new();
+        let project = repository(&root);
+        let hook = root.0.join(".git/hooks/post-checkout");
+        fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        fs::write(&hook, "#!/bin/sh\necho ran > ran.txt\n").unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        switch(&project, "quiet", true).unwrap();
+        assert!(!root.0.join("ran.txt").exists());
+        git(
+            &project,
+            &["config", "filter.lfs.smudge", "git-lfs smudge -- %f"],
+            64,
+        )
+        .unwrap();
+        switch(&project, "large", true).unwrap();
+        git(&project, &["config", "filter.odd.smudge", "sh run.sh"], 64).unwrap();
+        assert_eq!(switch(&project, "odd", true), Err("filters"));
     }
 
     #[test]

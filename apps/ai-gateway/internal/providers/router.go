@@ -18,12 +18,12 @@ var (
 // Router routes unified requests to Anthropic, OpenAI, Gemini, or OpenRouter
 // with circuit breakers, hedged failover, prompt caching keys, and exact token accounting.
 type Router struct {
-	mu           sync.RWMutex
-	providers    map[string]Provider
-	breakers     map[string]*CircuitBreaker
-	hedgeDelay   time.Duration
-	failThresh   int
-	openTimeout  time.Duration
+	mu          sync.RWMutex
+	providers   map[string]Provider
+	breakers    map[string]*CircuitBreaker
+	hedgeDelay  time.Duration
+	failThresh  int
+	openTimeout time.Duration
 }
 
 func NewRouter(hedgeDelay time.Duration, failThreshold int, openTimeout time.Duration) *Router {
@@ -93,11 +93,74 @@ func (r *Router) candidates(req Request) []routeCandidate {
 	return out
 }
 
+// Result describes the answer of the candidate that served the request.
+type Result struct {
+	Usage        Usage
+	Provider     string
+	Model        string
+	FinishReason string
+}
+
+type attempt struct {
+	idx    int
+	result Result
+	err    error
+}
+
+type race struct {
+	mu      sync.Mutex
+	winner  int
+	closed  bool
+	cancels map[int]context.CancelFunc
+	onChunk func(Chunk) error
+}
+
+func (r *race) claimLocked(idx int) bool {
+	if r.closed || (r.winner != -1 && r.winner != idx) {
+		return false
+	}
+	if r.winner == -1 {
+		r.winner = idx
+		for other, cancel := range r.cancels {
+			if other != idx {
+				cancel()
+			}
+		}
+	}
+	return true
+}
+
+func (r *race) claim(idx int) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.claimLocked(idx)
+}
+
+func (r *race) deliver(idx int, ch Chunk) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.claimLocked(idx) {
+		return errLostRace
+	}
+	return r.onChunk(ch)
+}
+
+func (r *race) leader() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.winner
+}
+
+func (r *race) close() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.closed = true
+}
+
 // Stream executes a streaming request with circuit-breaker protection and
-// hedged failover: if the primary fails or stalls before emitting its first
-// token within hedgeDelay, the backup candidate is raced and the first to emit
-// a valid chunk wins.
-func (r *Router) Stream(ctx context.Context, req Request, onChunk func(Chunk) error) (Usage, string, string, error) {
+// hedged failover. Another candidate may take over only until the first chunk
+// reaches the caller; after that a failure ends the answer.
+func (r *Router) Stream(ctx context.Context, req Request, onChunk func(Chunk) error) (Result, error) {
 	if req.EnablePromptCache && req.PromptCacheKey == "" {
 		var cachedParts []string
 		for _, m := range req.Messages {
@@ -110,169 +173,125 @@ func (r *Router) Stream(ctx context.Context, req Request, onChunk func(Chunk) er
 
 	cands := r.candidates(req)
 	if len(cands) == 0 {
-		return Usage{}, "", "", ErrNoProviderAvailable
+		return Result{}, ErrNoProviderAvailable
 	}
 
-	// Filter by circuit breaker state.
-	healthy := make([]routeCandidate, 0, len(cands))
-	for _, c := range cands {
-		if c.breaker.Allow() {
-			healthy = append(healthy, c)
+	contest := &race{winner: -1, cancels: make(map[int]context.CancelFunc), onChunk: onChunk}
+	defer contest.close()
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+
+	finished := make(chan attempt, len(cands))
+	next, running := 0, 0
+	launch := func() bool {
+		for next < len(cands) {
+			idx := next
+			next++
+			if !cands[idx].breaker.Allow() {
+				continue
+			}
+			attemptCtx, cancel := context.WithCancel(ctx)
+			contest.mu.Lock()
+			contest.cancels[idx] = cancel
+			contest.mu.Unlock()
+			running++
+			go func() {
+				defer cancel()
+				finished <- run(attemptCtx, req, idx, cands[idx], contest)
+			}()
+			return true
 		}
-	}
-	if len(healthy) == 0 {
-		return Usage{}, "", "", fmt.Errorf("%w: all circuits open", ErrNoProviderAvailable)
+		return false
 	}
 
-	// If we have >= 2 healthy candidates, run hedged execution between primary & secondary.
-	if len(healthy) >= 2 {
-		usage, prov, finish, err := r.streamHedged(ctx, req, healthy[0], healthy[1], onChunk)
-		if err == nil {
-			return usage, prov, finish, nil
-		}
-		// Fall through to remaining fallbacks if both hedged attempts failed before emitting.
-		healthy = healthy[2:]
+	if !launch() {
+		return Result{}, fmt.Errorf("%w: all circuits open", ErrNoProviderAvailable)
 	}
+
+	hedge := time.NewTimer(r.hedgeDelay)
+	defer hedge.Stop()
 
 	var lastErr error
-	for _, c := range healthy {
-		subReq := req
-		subReq.Model = c.model
-		start := time.Now()
-		usage, finish, err := c.provider.Stream(ctx, subReq, onChunk)
-		if err == nil {
-			c.breaker.RecordSuccess(time.Since(start))
-			return normalizeUsage(req, usage), c.providerName, finish, nil
+	for running > 0 {
+		select {
+		case <-ctx.Done():
+			return Result{}, ctx.Err()
+		case <-hedge.C:
+			if contest.leader() == -1 {
+				launch()
+			}
+		case done := <-finished:
+			running--
+			if done.err == nil {
+				return done.result, nil
+			}
+			if contest.leader() == done.idx {
+				return done.result, fmt.Errorf("%w: %w", ErrStreamInterrupted, done.err)
+			}
+			if !errors.Is(done.err, errLostRace) && !errors.Is(done.err, context.Canceled) {
+				lastErr = done.err
+			}
+			if running == 0 && contest.leader() == -1 {
+				launch()
+			}
 		}
-		c.breaker.RecordFailure()
-		lastErr = err
 	}
 
 	if lastErr == nil {
 		lastErr = ErrNoProviderAvailable
 	}
-	return Usage{}, "", "", lastErr
+	return Result{}, lastErr
 }
 
-type hedgeResult struct {
-	idx      int
-	usage    Usage
-	provider string
-	finish   string
-	err      error
+func run(ctx context.Context, req Request, idx int, c routeCandidate, contest *race) attempt {
+	sub := req
+	sub.Model = c.model
+	out := attempt{idx: idx, result: Result{Provider: c.providerName, Model: c.model}}
+	start := time.Now()
+	var refused error
+	usage, finish, err := c.provider.Stream(ctx, sub, func(ch Chunk) error {
+		ch.Provider = c.providerName
+		ch.Model = c.model
+		refused = contest.deliver(idx, ch)
+		return refused
+	})
+	if err == nil {
+		usage = normalizeUsage(req, usage)
+		c.breaker.RecordSuccess(time.Since(start), usage)
+		if !contest.claim(idx) {
+			out.err = errLostRace
+			return out
+		}
+		out.result.Usage = usage
+		out.result.FinishReason = finish
+		return out
+	}
+
+	out.err = err
+	switch {
+	case refused != nil || ctx.Err() != nil || errors.Is(err, context.Canceled):
+		c.breaker.Release()
+	case providerAtFault(err):
+		c.breaker.RecordFailure()
+	default:
+		c.breaker.RecordRejection()
+	}
+	return out
 }
 
-func (r *Router) streamHedged(
-	ctx context.Context,
-	req Request,
-	primary, backup routeCandidate,
-	onChunk func(Chunk) error,
-) (Usage, string, string, error) {
-	pCtx, pCancel := context.WithCancel(ctx)
-	bCtx, bCancel := context.WithCancel(ctx)
-	defer pCancel()
-	defer bCancel()
-
-	var (
-		winMu  sync.Mutex
-		winner = -1 // 0 = primary, 1 = backup
-	)
-	firstTokenCh := make(chan struct{}, 1)
-	resCh := make(chan hedgeResult, 2)
-
-	runCandidate := func(idx int, cCtx context.Context, cancelOther context.CancelFunc, c routeCandidate) {
-		subReq := req
-		subReq.Model = c.model
-		start := time.Now()
-		usage, finish, err := c.provider.Stream(cCtx, subReq, func(ch Chunk) error {
-			winMu.Lock()
-			if winner == -1 {
-				winner = idx
-				cancelOther()
-				select {
-				case firstTokenCh <- struct{}{}:
-				default:
-				}
-			}
-			isWinner := winner == idx
-			winMu.Unlock()
-			if !isWinner {
-				return context.Canceled
-			}
-			return onChunk(ch)
-		})
-		if err == nil {
-			c.breaker.RecordSuccess(time.Since(start))
-		} else if !errors.Is(err, context.Canceled) {
-			c.breaker.RecordFailure()
+// Ready reports whether at least one configured provider can take a request.
+func (r *Router) Ready() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for name, p := range r.providers {
+		if c, ok := p.(interface{ Configured() bool }); ok && !c.Configured() {
+			continue
 		}
-		resCh <- hedgeResult{idx: idx, usage: usage, provider: c.providerName, finish: finish, err: err}
-	}
-
-	go runCandidate(0, pCtx, bCancel, primary)
-
-	timer := time.NewTimer(r.hedgeDelay)
-	defer timer.Stop()
-
-	backupStarted := false
-	select {
-	case <-firstTokenCh:
-		// Primary emitted first token within hedgeDelay; wait for primary to finish.
-		res := <-resCh
-		if res.err != nil {
-			return Usage{}, "", "", res.err
-		}
-		return normalizeUsage(req, res.usage), res.provider, res.finish, nil
-	case res := <-resCh:
-		// Primary finished or failed before hedgeDelay.
-		if res.err == nil {
-			return normalizeUsage(req, res.usage), res.provider, res.finish, nil
-		}
-		// Primary failed fast -> immediately launch backup.
-		backupStarted = true
-		go runCandidate(1, bCtx, pCancel, backup)
-	case <-timer.C:
-		// Primary stalled past hedgeDelay -> launch hedged backup.
-		backupStarted = true
-		go runCandidate(1, bCtx, pCancel, backup)
-	case <-ctx.Done():
-		return Usage{}, "", "", ctx.Err()
-	}
-
-	if !backupStarted {
-		return Usage{}, "", "", ErrNoProviderAvailable
-	}
-
-	// Collect remaining results (1 if primary already returned, 2 if both are running).
-	var firstErr error
-	pending := 1
-	winMu.Lock()
-	if winner == -1 {
-		// Check if primary already sent its result; if we entered via timer.C, 2 are pending.
-		pending = 2
-	}
-	winMu.Unlock()
-
-	// Drain until we get a successful winner or all launched goroutines finish.
-	received := 0
-	for received < pending {
-		select {
-		case res := <-resCh:
-			received++
-			if res.err == nil {
-				return normalizeUsage(req, res.usage), res.provider, res.finish, nil
-			}
-			if !errors.Is(res.err, context.Canceled) {
-				firstErr = res.err
-			}
-		case <-ctx.Done():
-			return Usage{}, "", "", ctx.Err()
+		if r.breakers[name].Reachable() {
+			return true
 		}
 	}
-	if firstErr == nil {
-		firstErr = ErrNoProviderAvailable
-	}
-	return Usage{}, "", "", firstErr
+	return false
 }
 
 // Health returns circuit-breaker and latency snapshots for all registered providers.

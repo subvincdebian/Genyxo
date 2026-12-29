@@ -1,7 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { tokenOwner } from "@/shared/lib/interaction-settings";
+import { useLayoutEffect, useRef, useState } from "react";
+import { shortcuts, useModelShortcuts } from "@/shared/lib/model-shortcuts";
 import { useTopLayer } from "@/shared/lib/top-layer";
 import {
   applyAppearance,
@@ -9,11 +9,7 @@ import {
   readAppearance,
 } from "@/shared/lib/appearance";
 import { readAccountTheme, readWorkspaceTheme } from "@/shared/lib/theme";
-import {
-  CHAT_MODELS,
-  getModelMeta,
-  type ChatModelOption,
-} from "@/shared/lib/model-catalog";
+import type { ChatModelOption } from "@/shared/lib/model-catalog";
 import { useLanguage } from "@/shared/i18n";
 import { GenyxoIcon } from "./genyxo-icons";
 import { SafeImage } from "./SafeImage";
@@ -79,50 +75,12 @@ export function ModelMark({ model }: { model: ChatModelOption }) {
   );
 }
 
-const shortcuts = {
-  en: ["Favorites", "Recent", "Favorite"],
-  uk: ["Обрані", "Нещодавні", "До обраних"],
-  es: ["Favoritos", "Recientes", "Favorito"],
-  de: ["Favoriten", "Zuletzt verwendet", "Favorit"],
-  fr: ["Favoris", "Récents", "Favori"],
-};
-
-function preferenceKey() {
-  try {
-    const owner = tokenOwner(localStorage.getItem("authToken") || "");
-    return /^\d+$/.test(owner) ? "genyxo.models:" + owner : "";
-  } catch { return ""; }
-}
-
-function readShortcuts() {
-  try {
-    const key = preferenceKey();
-    return key ? localStorage.getItem(key) || "" : "";
-  } catch { return ""; }
-}
-function watchShortcuts(update: () => void) {
-  window.addEventListener("storage", update);
-  window.addEventListener("genyxo:models", update);
-  return () => {
-    window.removeEventListener("storage", update);
-    window.removeEventListener("genyxo:models", update);
-  };
-}
-function parseShortcuts(value: string) {
-  try {
-    const data = JSON.parse(value || "{}");
-    const ids = (list: unknown): string[] =>
-      Array.isArray(list) ? list.filter((id) => typeof id === "string") : [];
-    return { pins: ids(data?.pins), recent: ids(data?.recent) };
-  } catch { return { pins: [] as string[], recent: [] as string[] }; }
-}
-
 export function ModelMenu({
   open,
   selected,
   onSelect,
   onClose,
-  models = CHAT_MODELS,
+  models,
   videoUnavailable,
   preview = false,
 }: {
@@ -130,37 +88,15 @@ export function ModelMenu({
   selected: string;
   onSelect: (id: string) => void;
   onClose: () => void;
-  models?: readonly ChatModelOption[];
+  models: readonly ChatModelOption[];
   videoUnavailable?: string;
   preview?: boolean;
 }) {
   const { lang } = useLanguage();
   const text = labels[lang as keyof typeof labels] ?? labels.en;
   const [favorites, recentTitle, favorite] = shortcuts[lang as keyof typeof shortcuts] ?? shortcuts.en;
-  const snapshot = useSyncExternalStore(watchShortcuts, readShortcuts, () => "");
-  const { pins, recent } = parseShortcuts(preview ? "" : snapshot);
-  const [localPins, setLocalPins] = useState<string[]>([]);
-  const [localRecent, setLocalRecent] = useState<string[]>([]);
-  const account = useSyncExternalStore(watchShortcuts, preferenceKey, () => "");
-  const saved = account ? pins : localPins;
-  const history = account ? recent : localRecent;
-  function remember(id: string, pin: boolean) {
-    if (preview || id === "auto" || preferenceKey() !== account) return;
-    const next = {
-      pins: pin ? saved.includes(id) ? saved.filter(x => x !== id) : [id, ...saved] : saved,
-      recent: pin ? history : [id, ...history.filter(x => x !== id)].slice(0, 4),
-    };
-    if (!account) {
-      setLocalPins(next.pins);
-      setLocalRecent(next.recent);
-      return;
-    }
-    try {
-      localStorage.setItem(account, JSON.stringify(next));
-      window.dispatchEvent(new Event("genyxo:models"));
-    } catch { /* Model selection works even with storage disabled. */ }
-  }
-  const [mode, setMode] = useState(getModelMeta(selected).mode);
+  const { saved, history, remember } = useModelShortcuts(preview);
+  const [mode, setMode] = useState(models.find(m => m.id === selected)?.mode ?? "chat");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const panel = useRef<HTMLDivElement>(null);
@@ -229,7 +165,7 @@ export function ModelMenu({
     setWasOpen(open);
     if (open) {
       setQuery("");
-      setMode(getModelMeta(selected).mode);
+      setMode(models.find(m => m.id === selected)?.mode ?? "chat");
       setCollapsed({});
     }
   }

@@ -83,19 +83,31 @@
 .tool { display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; color: var(--gx-muted); background: transparent; cursor: pointer; transition: background-color 120ms ease, color 120ms ease, opacity 140ms ease, transform 120ms var(--gx-ease); }
 .tool:active { transform: scale(.94); }
 .tool:is([aria-pressed="true"], [data-copied]) { color: var(--link); }
-.code pre { max-width: none; margin: 0; padding: 4px 0 14px; overflow: auto; border: 0; border-radius: 0; background: none; font-size: var(--gx-code-size, 13px); line-height: 1.6; tab-size: 4; counter-reset: line; scrollbar-width: thin; }
+.code pre { max-width: none; margin: 0; padding: 4px 0 14px; overflow: auto; border: 0; border-radius: 0; background: none; font-size: var(--gx-code-size, 13px); line-height: 1.6; tab-size: 4; scrollbar-width: thin; }
 .code pre code { display: block; width: max-content; min-width: 100%; padding: 0; color: var(--gx-text); background: none; font-family: var(--mono); font-size: inherit; white-space: pre; }
 .code pre[data-wrap] code { width: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 .code pre code * { font-family: inherit; }
 .line { position: relative; display: block; padding-inline: 15px; }
-.code [data-numbers] .line { padding-left: 50px; counter-increment: line; }
-.code [data-numbers] .line::before { position: absolute; left: 0; width: 35px; color: var(--gx-muted); content: counter(line); opacity: .65; text-align: right; user-select: none; }
+.code [data-numbers] .line { padding-left: 50px; }
+.code [data-numbers] .line::before { position: absolute; left: 0; width: 35px; color: var(--gx-muted); content: attr(data-line); opacity: .65; text-align: right; user-select: none; }
 .token { color: var(--shiki-dark); }
-:global([data-theme="light"]) .token { color: var(--shiki-light); }
+:global([data-theme="light"]) .token { color: color-mix(in srgb, var(--shiki-light) 86%, #000); }
 .line[data-kind="add"] { color: #56c878; background: rgb(46 160 67 / .14); }
 .line[data-kind="remove"] { color: #f58a84; background: rgb(248 81 73 / .13); }
 :global([data-theme="light"]) .line[data-kind="add"] { color: #1a6b35; }
 :global([data-theme="light"]) .line[data-kind="remove"] { color: #b3232b; }
+.line[data-marked] { background: color-mix(in srgb, var(--gx-accent) 13%, transparent); box-shadow: inset 3px 0 0 var(--gx-accent); }
+.line[data-changed] { box-shadow: inset 3px 0 0 rgb(46 160 67 / .75); }
+.changes { flex: none; height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; font: 600 12px/1 var(--mono); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 120ms ease, transform 120ms var(--gx-ease); }
+.changes:active { transform: scale(.96); }
+.changes[aria-pressed="true"] { background: var(--gx-active); }
+.changes i { font-style: normal; }
+.changes b { color: #56c878; }
+.changes i { color: #f58a84; }
+:global([data-theme="light"]) .changes b { color: #1a6b35; }
+:global([data-theme="light"]) .changes i { color: #b3232b; }
+.code [data-numbers] .line[data-kind="remove"]:not([data-line])::before { content: "−"; }
+:global(html[data-gx-diff="markers"]) .line[data-kind] { background: none; }
 .line[data-kind="hunk"], .line[data-kind="meta"] { color: var(--gx-muted); }
 .code[data-folded] pre { max-height: 26rem; overflow-y: hidden; mask-image: linear-gradient(#000 70%, transparent); }
 .more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 40px; padding: 0; border: 0; color: var(--gx-text-2); background: transparent; font: 500 13px/1 var(--gx-font); cursor: pointer; transition: color 120ms ease; }
@@ -114,7 +126,7 @@
   .text a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .text a:global(.gx-cite):hover { color: var(--gx-text); background: var(--gx-border-strong); text-decoration: none; }
   .tool:hover, .more:hover, .thinking > summary:hover { color: var(--gx-text); }
-  .tool:hover, .fold > summary:hover { background: var(--gx-hover); }
+  .tool:hover, .changes:hover, .fold > summary:hover { background: var(--gx-hover); }
   .formula:hover > .tool { opacity: 1; }
 }
 @media (hover: none) { .formula > .tool { opacity: .7; } .tool { width: 36px; height: 36px; } }

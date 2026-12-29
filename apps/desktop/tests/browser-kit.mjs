@@ -106,6 +106,7 @@ export async function open(
       options.label,
     );
   await page.addInitScript(bridge, catalog());
+  if (options.prepare) await page.addInitScript(options.prepare);
   if (options.noProfile)
     await page.addInitScript(() => (window.qa.noProfile = true));
   await page.addInitScript(

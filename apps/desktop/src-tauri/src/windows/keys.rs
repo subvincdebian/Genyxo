@@ -1,4 +1,4 @@
-use crate::quick_window::{Key, Quick, REFUSED, Reply, ask, dictate};
+use crate::quick_window::{Key, Quick, REFUSED, Reply, ask, dictate, select, talk};
 use std::{
     sync::{
         Mutex,
@@ -32,14 +32,18 @@ use windows::Win32::{
 
 const ASK: i32 = 1;
 const DICTATE: i32 = 2;
+const TALK: i32 = 3;
+const SELECT: i32 = 4;
 
 enum Order {
-    Keys(Option<Key>, Option<Key>, Sender<Vec<&'static str>>),
+    Keys([Option<Key>; 4], Sender<Vec<&'static str>>),
     Awake(bool),
 }
 
 pub(crate) const ASK_KEYS: &str = "Ctrl+Alt+Space";
 pub(crate) const DICTATE_KEYS: &str = "Ctrl+Alt+KeyD";
+pub(crate) const TALK_KEYS: &str = "Ctrl+Alt+KeyG";
+pub(crate) const SELECT_KEYS: &str = "Ctrl+Alt+KeyW";
 
 #[derive(Default)]
 pub(crate) struct Keys {
@@ -66,17 +70,21 @@ fn register(id: i32, name: &'static str, key: Option<Key>, refused: &mut Vec<&'s
 
 fn serve(app: &AppHandle, orders: &Receiver<Order>) {
     let mut hold = None;
+    let mut speak = None;
     let mut message = MSG::default();
     while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
         match message.message {
             WM_APP => {
                 while let Ok(order) = orders.try_recv() {
                     match order {
-                        Order::Keys(ask, dictate, reply) => {
+                        Order::Keys([ask, dictate, talk, select], reply) => {
                             let mut refused = Vec::new();
                             register(ASK, "quick", ask, &mut refused);
                             register(DICTATE, "dictate", dictate, &mut refused);
+                            register(TALK, "talk", talk, &mut refused);
+                            register(SELECT, "select", select, &mut refused);
                             hold = dictate;
+                            speak = talk;
                             let _ = reply.send(refused);
                         }
                         Order::Awake(on) => {
@@ -90,9 +98,15 @@ fn serve(app: &AppHandle, orders: &Receiver<Order>) {
                 }
             }
             WM_HOTKEY if message.wParam.0 as i32 == ASK => ask(app),
+            WM_HOTKEY if message.wParam.0 as i32 == SELECT => select(app),
             WM_HOTKEY if message.wParam.0 as i32 == DICTATE => {
                 if let Some(key) = hold {
                     dictate(app, key);
+                }
+            }
+            WM_HOTKEY if message.wParam.0 as i32 == TALK => {
+                if let Some(key) = speak {
+                    talk(app, key);
                 }
             }
             _ => {}
@@ -142,13 +156,9 @@ pub(crate) fn stay_awake(app: &AppHandle, on: bool) {
     let _ = order(app, Order::Awake(on));
 }
 
-pub(crate) fn listen(
-    app: &AppHandle,
-    ask: Option<Key>,
-    dictate: Option<Key>,
-) -> Reply<Vec<&'static str>> {
+pub(crate) fn listen(app: &AppHandle, keys: [Option<Key>; 4]) -> Reply<Vec<&'static str>> {
     let (reply, answer) = channel();
-    order(app, Order::Keys(ask, dictate, reply))?;
+    order(app, Order::Keys(keys, reply))?;
     answer
         .recv_timeout(Duration::from_secs(2))
         .map_err(|_| REFUSED)
@@ -217,7 +227,7 @@ pub(crate) fn modifiers_down() -> bool {
         .any(|key| pressed(key.0))
 }
 
-fn strokes(text: &str) -> Vec<INPUT> {
+pub(crate) fn strokes(text: &str, mark: usize) -> Vec<INPUT> {
     let press = |unit: u16, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
@@ -230,7 +240,7 @@ fn strokes(text: &str) -> Vec<INPUT> {
                     KEYEVENTF_UNICODE
                 },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: mark,
             },
         },
     };
@@ -240,7 +250,7 @@ fn strokes(text: &str) -> Vec<INPUT> {
 }
 
 pub(crate) fn type_text(text: &str, still: impl Fn() -> bool) -> &'static str {
-    for part in strokes(text).chunks(64) {
+    for part in strokes(text, 0).chunks(64) {
         if !still() {
             return "moved";
         }
@@ -257,7 +267,7 @@ mod tests {
 
     #[test]
     fn typed_text_never_presses_a_named_key() {
-        let sent = strokes("ё😀");
+        let sent = strokes("ё😀", 0);
         assert_eq!(sent.len(), 6);
         assert!(
             sent.iter()

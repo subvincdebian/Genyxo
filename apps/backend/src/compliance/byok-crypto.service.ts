@@ -27,8 +27,9 @@ export interface EncryptedEnvelope {
  */
 class LocalEnvelopeKmsProvider implements KmsProvider {
   private deriveKek(kmsKeyArn: string): Buffer {
-    const masterSecret =
-      process.env.BYOK_LOCAL_MASTER_SECRET || "genyxo-local-kms-master";
+    const masterSecret = process.env.BYOK_LOCAL_MASTER_SECRET || "";
+    if (masterSecret.length < 32)
+      throw new Error("BYOK_LOCAL_MASTER_SECRET is not configured");
     return createHash("sha256")
       .update(`${masterSecret}:${kmsKeyArn}`, "utf8")
       .digest();

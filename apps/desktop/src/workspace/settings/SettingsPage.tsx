@@ -24,6 +24,7 @@ import { DataSettings } from "./Data";
 import { DesktopApp } from "./DesktopApp";
 import { General } from "./General";
 import { Keyboard } from "./Keyboard";
+import { Keys } from "./Keys";
 import { Notifications } from "./Notifications";
 import { Personalization } from "./Personalization";
 import { Pets } from "./Pets";
@@ -45,6 +46,7 @@ const pages: Readonly<Record<SettingsTab, FC>> = {
   desktop: DesktopApp,
   code: CodeSettings,
   capabilities: Capabilities,
+  keys: Keys,
   data: DataSettings,
   wellbeing: Wellbeing,
   account: Account,
@@ -250,7 +252,7 @@ export function SettingsDialog({ tab }: { tab: SettingsTab }) {
               >
                 {groups.map((group) => (
                   <div key={group.label[0]} role="presentation">
-                    <h4>{t(...group.label)}</h4>
+                    <p aria-hidden="true">{t(...group.label)}</p>
                     {group.tabs.map((item) => (
                       <button
                         key={item.id}

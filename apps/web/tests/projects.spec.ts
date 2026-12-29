@@ -158,8 +158,9 @@ test("library items are selected, added to a project and deleted together", asyn
   await page.locator(".lb-tile", { hasText: "Notes" }).hover();
   await page.getByRole("checkbox", { name: "Select Notes" }).click();
   await page.getByRole("toolbar").getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.locator(".lb-tile")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".lb-tile")).toHaveCount(2);
 });
 
 test("projects page fits light, dark and small screens", async ({ page }) => {

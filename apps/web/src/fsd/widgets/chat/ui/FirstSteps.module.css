@@ -1,0 +1,200 @@
+.card {
+  order: 2;
+  width: min(100%, 790px);
+  margin-top: 20px;
+  padding: 0 6px;
+  color: var(--gx-text);
+  text-align: left;
+  opacity: 1;
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+  .card {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.head small,
+.note {
+  color: var(--gx-text-2);
+  font-size: 13px;
+}
+.note {
+  margin: 10px 0 0;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--gx-text-2);
+  cursor: pointer;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.chips > button,
+.done,
+.skip {
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid var(--gx-border);
+  border-radius: 19px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+}
+.chips > .skip,
+.skip {
+  border-color: transparent;
+  color: var(--gx-text-2);
+}
+.chips > button:active,
+.done:active,
+.skip:active,
+.close:active {
+  transform: scale(0.97);
+}
+.form {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.done {
+  border-color: transparent;
+  background: var(--gx-text);
+  color: var(--gx-bg);
+}
+.list {
+  display: grid;
+  margin: 2px -12px 0;
+}
+.list button {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--gx-text-2);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.card :is(button, input):focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chips > button:hover,
+  .skip:hover,
+  .close:hover,
+  .list button:hover {
+    background: var(--gx-hover);
+    color: var(--gx-text);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .chips > button,
+  .done,
+  .skip {
+    transform: none !important;
+  }
+}
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 15px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.chat:active {
+  transform: scale(0.985);
+}
+.chat svg {
+  flex: none;
+  color: var(--gx-text-2);
+}
+.chat span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.chat strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat small {
+  color: var(--gx-text-2);
+  font-size: 13px;
+}
+.chat small::first-letter {
+  text-transform: uppercase;
+}
+.chat b {
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chat:hover {
+    background: var(--gx-hover);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat:active {
+    transform: none;
+  }
+}

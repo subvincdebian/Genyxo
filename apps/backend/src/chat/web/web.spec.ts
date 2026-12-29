@@ -1,3 +1,5 @@
+import { carriesSecret } from "./web-search.service";
+import { limitedText, partnerFetch } from "./public-fetch";
 import { publicGet } from "./public-fetch";
 import { deepResearch, parseQueries, pickPages } from "./deep-research";
 import { runMemoryTool } from "./memory-tools";
@@ -280,5 +282,46 @@ describe("memory tools", () => {
     });
     expect(store.deleteRecord).toHaveBeenCalledWith(7, "memory", 3);
     expect(result.output).toEqual({ forgotten: 1 });
+  });
+});
+
+describe("what leaves the server", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("keeps signed and one-time links away from the reading service", () => {
+    for (const link of [
+      "https://a.example/reset?token=1",
+      "https://a.example/f?X-Amz-Signature=1",
+      "https://a.example/d?x=0a9b8c7d6e5f4a3b2c1d0a9b8c7d6e5f",
+      "https://a.example/s/0a9b8c7d6e5f4a3b2c1d0a9b8c7d6e5f",
+    ])
+      expect(carriesSecret(new URL(link))).toBe(true);
+    for (const link of [
+      "https://a.example/news/2026/how-to-write-a-very-long-article-title-10",
+      "https://a.example/search?q=summer&page=2",
+    ])
+      expect(carriesSecret(new URL(link))).toBe(false);
+  });
+
+  it("does not follow a plugin server to another host or inside", async () => {
+    const fetched = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(null, {
+        status: 307,
+        headers: { location: "https://other.invalid/" },
+      }),
+    );
+    await expect(partnerFetch("https://a.invalid/mcp")).rejects.toThrow(
+      "elsewhere",
+    );
+    await expect(partnerFetch("https://127.0.0.1/mcp")).rejects.toThrow();
+    await expect(partnerFetch("http://a.invalid/mcp")).rejects.toThrow();
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops reading a long answer", async () => {
+    await expect(limitedText(new Response("12345"), 5)).resolves.toBe("12345");
+    await expect(limitedText(new Response("123456"), 5)).rejects.toThrow(
+      "too long",
+    );
   });
 });

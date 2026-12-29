@@ -1,3 +1,4 @@
+import { plainLinks, replaceFences } from "../../common/plain-text";
 import {
   BadRequestException,
   Injectable,
@@ -8,14 +9,18 @@ import {
 import { ModuleRef } from "@nestjs/core";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "crypto";
+import { afterResponse } from "../../common/after-response";
 import { Writable } from "stream";
 import type { ServerResponse } from "http";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import { Conversation } from "../conversation.entity";
 import { ChatProject } from "../project.entity";
 import { WorkspaceRecord } from "../workspace/workspace-record.entity";
 import { UsersService } from "../../users/users.service";
-import { NotificationsService } from "../../notifications/notifications.service";
+import {
+  NotificationsService,
+  type NotifyInput,
+} from "../../notifications/notifications.service";
 import { PricingService } from "../pricing.service";
 import { resolveChatRuntime } from "../chat-runtime";
 import {
@@ -51,11 +56,21 @@ type TaskData = {
   lastRunAt?: string | null;
   lastError?: string | null;
   runs?: number;
+  failures?: number;
+  history?: TaskRun[];
   runningSince?: string | null;
   runningLease?: string;
   projectId?: number | null;
   newChat?: boolean;
   notify?: TaskNotify;
+};
+type TaskRun = {
+  at: string;
+  finishedAt: string;
+  status: "ok" | "failed";
+  error: string | null;
+  cost: number;
+  conversationId: number | null;
 };
 type Input = Record<string, any>;
 
@@ -63,6 +78,8 @@ const DEFAULT_MODEL = "google/gemini-3.5-flash-lite";
 /** A run that never finished (a restart mid-run) is retried after this. */
 const STALE_RUN_MS = 15 * 60_000;
 const MAX_TASKS = 50;
+const KEPT_RUNS = 20;
+const MAX_FAILURES = 5;
 
 function changesTiming(input: Input) {
   return ["repeat", "time", "date", "inMinutes", "timezone"].some(
@@ -72,9 +89,7 @@ function changesTiming(input: Input) {
 
 /** Plain opening of an answer for a reminder bubble: no Markdown, code or cards. */
 export function answerPreview(markdown: string) {
-  const text = markdown
-    .replace(/```[\s\S]*?(```|$)/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+  const text = plainLinks(replaceFences(markdown, " ", true))
     .replace(/[*_#>`~|]+/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -135,6 +150,7 @@ export class ScheduledService {
       lastRunAt: data.lastRunAt || null,
       lastError: data.lastError || null,
       runs: data.runs || 0,
+      failures: data.failures || 0,
       projectId: data.projectId ?? null,
       newChat: Boolean(data.newChat),
       notify: data.notify || "all",
@@ -166,6 +182,35 @@ export class ScheduledService {
 
   async get(userId: number, id: number) {
     return this.serialize(await this.row(userId, id));
+  }
+
+  async history(userId: number, id: number) {
+    const runs = ((await this.row(userId, id)).data as TaskData).history ?? [];
+    const ids = [
+      ...new Set(
+        runs.flatMap((run) => (run.conversationId ? [run.conversationId] : [])),
+      ),
+    ];
+    const chats = ids.length
+      ? await this.conversations.find({
+          where: { id: In(ids), userId },
+          select: ["id", "publicId"],
+        })
+      : [];
+    const keys = new Map(chats.map((chat) => [chat.id, chat.publicId]));
+    return {
+      items: runs.map((run) => {
+        const key = run.conversationId ? keys.get(run.conversationId) : null;
+        return {
+          ...run,
+          conversationId:
+            run.conversationId && keys.has(run.conversationId)
+              ? run.conversationId
+              : null,
+          link: key ? `/c/${key}` : null,
+        };
+      }),
+    };
   }
 
   /** The earliest upcoming run, so an open page knows when to look for a new answer. */
@@ -400,6 +445,7 @@ export class ScheduledService {
       if (!["active", "paused"].includes(input.status))
         throw new BadRequestException("status must be active or paused");
       data.status = input.status;
+      if (input.status === "active") data.failures = 0;
     }
     const changesSchedule = timing || input.status !== undefined;
     const pauseWithoutRewrite = !timing && input.status === "paused";
@@ -499,7 +545,7 @@ export class ScheduledService {
     if (this.temporal) {
       await this.temporal.triggerTaskNow(row.id, userId);
     } else {
-      void this.run(row, false).catch(() =>
+      afterResponse(this.run(row, false), () =>
         this.logger.warn(`Task ${row.id} could not be recorded`),
       );
     }
@@ -546,10 +592,10 @@ export class ScheduledService {
     if (!claim) return "not-admitted";
     const { data, started, lease } = claim;
     let error: string | null = null;
+    const cost = this.pricing.getModelConfig(data.model)?.cost ?? 0;
     // The answer's opening words, so a reminder can show what it says.
     let answer = "";
     try {
-      const cost = this.pricing.getModelConfig(data.model)?.cost ?? 0;
       if (cost > 0 && !(await this.users.deductCredits(row.userId, cost)))
         throw new Error("Not enough credits");
       let conversationId = data.conversationId;
@@ -602,6 +648,7 @@ export class ScheduledService {
       this.logger.warn(`Task ${row.id} failed: ${error}`);
     }
 
+    let paused = false;
     const recorded = await this.withLockedTask(
       row.userId,
       row.id,
@@ -620,11 +667,25 @@ export class ScheduledService {
         latest.lastError = error;
         latest.runs = (latest.runs || 0) + 1;
         latest.conversationId = data.conversationId;
+        latest.failures = error ? (latest.failures || 0) + 1 : 0;
+        latest.history = [
+          {
+            at: started.toISOString(),
+            finishedAt: new Date().toISOString(),
+            status: error ? ("failed" as const) : ("ok" as const),
+            error: error?.slice(0, 500) ?? null,
+            cost: error ? 0 : cost,
+            conversationId: data.conversationId,
+          },
+          ...(latest.history ?? []),
+        ].slice(0, KEPT_RUNS);
         if (scheduled || latest.status === "active") {
           const next = nextRun(latest.schedule, latest.timezone, new Date());
           latest.nextRunAt = next?.toISOString() || null;
           if (!next && latest.status === "active") latest.status = "completed";
         }
+        paused = latest.status === "active" && latest.failures >= MAX_FAILURES;
+        if (paused) latest.status = "paused";
         fresh.data = latest;
         await records.save(fresh);
         return true;
@@ -632,6 +693,21 @@ export class ScheduledService {
     );
     if (!recorded) return "unconfirmed";
     const outcome = error === null ? "recorded" : "recorded-failure";
+    if (paused) {
+      await this.temporal
+        ?.pauseTaskSchedule(row.id)
+        .catch(() =>
+          this.logger.warn(`Temporal schedule of task ${row.id} still runs`),
+        );
+      this.tell(row, {
+        category: "scheduled",
+        title: `Scheduled task paused: ${data.title}`,
+        message: `“${data.title}” failed ${MAX_FAILURES} times in a row and was paused. Last error: ${error}`,
+        link: "/scheduled",
+        action: "Review task",
+      });
+      return outcome;
+    }
     if (data.notify === "none" || (data.notify === "errors" && !error))
       return outcome;
     const chat =
@@ -643,20 +719,25 @@ export class ScheduledService {
             })
             .catch(() => null)
         : null;
-    void this.notifications
-      ?.notify(row.userId, {
-        category: "scheduled",
-        title: error
-          ? `Scheduled task couldn’t run: ${data.title}`
-          : `Scheduled task finished: ${data.title}`,
-        message: error
-          ? `“${data.title}” stopped with an error: ${error}`
-          : `“${data.title}” has a new result ready for you.`,
-        link: chat?.publicId ? `/c/${chat.publicId}` : "/scheduled",
-        action: error ? "Review task" : "Open result",
-        preview: error ? undefined : answerPreview(answer),
-      })
-      .catch(() => this.logger.warn(`Task ${row.id} notification failed`));
+    this.tell(row, {
+      category: "scheduled",
+      title: error
+        ? `Scheduled task couldn’t run: ${data.title}`
+        : `Scheduled task finished: ${data.title}`,
+      message: error
+        ? `“${data.title}” stopped with an error: ${error}`
+        : `“${data.title}” has a new result ready for you.`,
+      link: chat?.publicId ? `/c/${chat.publicId}` : "/scheduled",
+      action: error ? "Review task" : "Open result",
+      preview: error ? undefined : answerPreview(answer),
+    });
     return outcome;
+  }
+
+  private tell(row: WorkspaceRecord, input: NotifyInput) {
+    if (this.notifications)
+      afterResponse(this.notifications.notify(row.userId, input), () =>
+        this.logger.warn(`Task ${row.id} notification failed`),
+      );
   }
 }

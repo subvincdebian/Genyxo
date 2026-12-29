@@ -95,7 +95,7 @@
   padding: 0.05rem 0.4rem;
   border-radius: 0.5rem;
   background: var(--press);
-  color: var(--muted);
+  color: var(--soft);
   font-size: 0.6875rem;
 }
 .gx-item-pair {
@@ -340,7 +340,7 @@
   color: var(--tint-orange);
 }
 .gx-access.is-edits {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 :root[data-theme="light"] .gx-access.is-full {
   color: #a8480c;
@@ -407,10 +407,87 @@
     transform: translateY(4px) scale(0.985);
   }
 }
-.gx-greeting {
-  transition: opacity 140ms ease;
+.gx-greeting,
+.gx-home-orb {
+  transition:
+    opacity 140ms ease,
+    transform 240ms var(--ease-out);
 }
-.gx-dock:has(.gx-quick) .gx-greeting {
+@starting-style {
+  .gx-home-orb {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.gx-home-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  height: 7rem;
+  margin: 0 auto 1.6rem;
+  isolation: isolate;
+}
+.gx-home-orb::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -45%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--accent) 17%, transparent) 48%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 62%,
+    color-mix(in srgb, var(--accent) 2.5%, transparent) 80%,
+    transparent
+  );
+}
+.gx-home-orb::after,
+.gx-home-orb > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  transition: opacity 400ms ease;
+}
+.gx-home-orb::after {
+  content: "";
+  inset: 5%;
+  width: 90%;
+  height: 90%;
+  background:
+    radial-gradient(circle at 32% 24%, #ffffff40, transparent 26%),
+    radial-gradient(circle at 24% 72%, #5ee0c4b0, transparent 46%),
+    radial-gradient(circle at 74% 34%, #3f7fe0a0, transparent 44%),
+    radial-gradient(circle at 66% 82%, #8a63ff80, transparent 42%), #06302f;
+  box-shadow: inset 0 0 0 1px #8ff5dc55;
+}
+.gx-home-orb > canvas,
+.gx-home-orb[data-live="true"]::after {
+  opacity: 0;
+}
+.gx-home-orb[data-live="true"] > canvas {
+  opacity: 1;
+}
+.gx-home-orb > img {
+  z-index: 1;
+  width: 34%;
+  filter: drop-shadow(0 1px 1px #ffffff59) drop-shadow(0 4px 14px #021412a6);
+}
+@media (max-height: 640px) {
+  .gx-home-orb {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 1rem;
+  }
+}
+@media (max-height: 520px) {
+  .gx-home-orb {
+    display: none;
+  }
+}
+.gx-dock:has(.gx-quick) :is(.gx-greeting, .gx-home-orb) {
   opacity: 0;
 }
 .gx-quick > [role="listbox"] {
@@ -834,7 +911,7 @@
 .gx-dots button {
   display: grid;
   place-items: center;
-  width: 1.25rem;
+  width: 1.5rem;
   height: 1.5rem;
 }
 .gx-dots button::before {
@@ -1212,4 +1289,176 @@
 :root[data-motion="reduced"] :is(.gx-talk-text, .gx-talk-tools, .gx-view),
 :root[data-motion="reduced"] .gx-send > * {
   transform: none !important;
+}
+.gx-hello {
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: 0 0.25rem;
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-out);
+}
+@starting-style {
+  .gx-hello {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.gx-hello > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+.gx-hello h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.gx-hello > header > small,
+.gx-hello > p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-hello > header > button {
+  margin-left: auto;
+}
+.gx-hello > p {
+  margin-top: 0.6rem;
+}
+.gx-hello-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.gx-hello-chips > button:not(.gx-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 1.125rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms ease;
+}
+.gx-hello-chips > button:active {
+  transform: scale(0.97);
+}
+.gx-hello-chips svg,
+.gx-hello-list svg {
+  color: var(--muted);
+}
+.gx-hello-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.gx-hello-form > input {
+  flex: 1;
+  min-width: 0;
+}
+.gx-hello-list {
+  display: grid;
+  margin-top: 0.15rem;
+}
+.gx-hello-list > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+  margin: 0 -0.65rem;
+  padding: 0.35rem 0.65rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+.gx-hello-list > button:active {
+  background: var(--press);
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-hello-chips > button:not(.gx-button):hover,
+  .gx-hello-list > button:hover {
+    background: var(--press);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-hello {
+    transform: none !important;
+  }
+}
+:root[data-motion="reduced"] .gx-hello {
+  transform: none !important;
+}
+.gx-resume {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.gx-resume > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+.gx-resume > button:first-child:active {
+  transform: scale(0.985);
+}
+.gx-resume svg {
+  flex: none;
+  color: var(--muted);
+}
+.gx-resume span:first-of-type {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.gx-resume strong {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-resume small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-resume small::first-letter {
+  text-transform: uppercase;
+}
+.gx-resume span:last-child {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-resume > button:first-child:hover {
+    background: var(--hover);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-resume > button:first-child:active {
+    transform: none;
+  }
 }

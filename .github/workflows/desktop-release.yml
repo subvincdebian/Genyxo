@@ -81,7 +81,7 @@ jobs:
   mac:
     name: Signed update and disk image for macOS
     if: github.ref == 'refs/heads/master'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       CARGO_INCREMENTAL: "0"

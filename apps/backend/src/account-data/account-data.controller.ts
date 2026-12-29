@@ -53,7 +53,12 @@ export class RateAnswerDto {
   @IsIn(["up", "down"])
   rating!: "up" | "down" | null;
 }
+export class OwnerProofDto {
+  @IsOptional() @IsString() @MaxLength(12) code?: string;
+}
 type AuthRequest = { user: { id: number; sessionId?: string } };
+
+const place = (req: AuthRequest) => `site:${req.user.sessionId ?? "none"}`;
 
 @ApiTags("Account data")
 @ApiBearerAuth("JWT-auth")
@@ -102,8 +107,19 @@ export class AccountDataController {
   }
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @Get("export")
-  export(@Request() req: AuthRequest, @Query() query: ExportDto) {
+  async export(@Request() req: AuthRequest, @Query() query: ExportDto) {
+    await this.deletion.owner.require(req.user.id, place(req));
+    if (!query.after) await this.deletion.tellAboutExport(req.user.id);
     return this.data.export(req.user.id, query);
+  }
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("proof")
+  @HttpCode(200)
+  proof(@Request() req: AuthRequest, @Body() body: OwnerProofDto) {
+    const { owner } = this.deletion;
+    return body.code
+      ? owner.confirm(req.user.id, place(req), body.code)
+      : owner.ask(req.user.id, place(req));
   }
   @Get("deletion")
   deletionStatus(@Request() req: AuthRequest) {
@@ -112,7 +128,11 @@ export class AccountDataController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post("deletion")
   @HttpCode(200)
-  requestDeletion(@Request() req: AuthRequest, @Body() body: DeleteAccountDto) {
+  async requestDeletion(
+    @Request() req: AuthRequest,
+    @Body() body: DeleteAccountDto,
+  ) {
+    await this.deletion.owner.require(req.user.id, place(req));
     return this.deletion.request(req.user.id, body.email);
   }
   @Post("deletion/cancel")

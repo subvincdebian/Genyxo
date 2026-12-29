@@ -44,9 +44,36 @@ export function mockReply(messages: readonly Message[]): string {
         })
       );
     return (
-      "Сначала прочитаю файл.\n\n" + action({ tool: "read", path: "src/sum.ts" })
+      "Сначала прочитаю файл.\n\n" +
+      action({ tool: "read", path: "src/sum.ts" })
     );
   }
   if (last.includes("длинный")) return Array(20).fill(markdown).join("\n\n");
   return markdown;
+}
+
+const heard = new Map<string, number>();
+
+export async function mockHearing(
+  body: string,
+  signal: AbortSignal | null | undefined,
+): Promise<Response> {
+  const data = /"data":"([^"]*)"/.exec(body)?.[1] ?? "";
+  const [spoken = "", rule = ""] = Buffer.from(data.slice(0, 400), "base64")
+    .toString("utf8")
+    .split("|");
+  const calls = (heard.get(spoken) ?? 0) + 1;
+  heard.set(spoken, calls);
+  console.log(`heard ${spoken}`);
+  const [kind, amount = "0"] = rule.split(":");
+  if (kind === "slow")
+    await new Promise((resolve) => setTimeout(resolve, Number(amount)));
+  signal?.throwIfAborted();
+  if (kind === "fail" && calls <= Number(amount))
+    return Response.json({ error: { message: "mock" } }, { status: 503 });
+  const text = JSON.stringify({
+    text: kind === "silent" ? "" : spoken || "Проверка записи.",
+    language: "ru",
+  });
+  return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/genyxo/ai-gateway/internal/tokens"
@@ -15,19 +16,19 @@ import (
 
 // GeminiProvider streams from Google Gemini streamGenerateContent?alt=sse.
 type GeminiProvider struct {
-	apiKey  string
-	baseURL string
-	client  *http.Client
+	apiKey   string
+	baseURL  string
+	upstream upstream
 }
 
-func NewGeminiProvider(apiKey, baseURL string) *GeminiProvider {
+func NewGeminiProvider(apiKey, baseURL string, limits ...Timeouts) *GeminiProvider {
 	if baseURL == "" {
 		baseURL = "https://generativelanguage.googleapis.com/v1beta"
 	}
 	return &GeminiProvider{
-		apiKey:  apiKey,
-		baseURL: strings.TrimRight(baseURL, "/"),
-		client:  newHighConcurrencyHTTPClient(),
+		apiKey:   apiKey,
+		baseURL:  strings.TrimRight(baseURL, "/"),
+		upstream: newUpstream(limits),
 	}
 }
 
@@ -35,18 +36,16 @@ func (p *GeminiProvider) Name() string { return "gemini" }
 
 func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(Chunk) error) (Usage, string, error) {
 	if p.apiKey == "" {
-		return Usage{}, "", fmt.Errorf("gemini: API key not configured")
+		return Usage{}, "", fmt.Errorf("gemini: %w", errNotConfigured)
 	}
 
 	modelID := strings.TrimPrefix(req.Model, "google/")
-	contents := make([]map[string]any, 0, len(req.Messages))
-	for _, m := range req.Messages {
+	system, turns := splitSystem(req)
+	contents := make([]map[string]any, 0, len(turns))
+	for _, m := range turns {
 		role := m.Role
 		if role == "assistant" {
 			role = "model"
-		}
-		if role == "system" {
-			continue
 		}
 		contents = append(contents, map[string]any{
 			"role":  role,
@@ -57,17 +56,17 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 	body := map[string]any{
 		"contents": contents,
 	}
-	if req.SystemPrompt != "" {
+	if system != "" {
 		body["systemInstruction"] = map[string]any{
-			"parts": []map[string]string{{"text": req.SystemPrompt}},
+			"parts": []map[string]string{{"text": system}},
 		}
 	}
 	genCfg := map[string]any{}
 	if req.MaxTokens > 0 {
 		genCfg["maxOutputTokens"] = req.MaxTokens
 	}
-	if req.Temperature > 0 {
-		genCfg["temperature"] = req.Temperature
+	if req.Temperature != nil {
+		genCfg["temperature"] = *req.Temperature
 	}
 	if req.JSONMode {
 		genCfg["responseMimeType"] = "application/json"
@@ -81,23 +80,19 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		return Usage{}, "", err
 	}
 
-	endpoint := fmt.Sprintf("%s/models/%s:streamGenerateContent?alt=sse&key=%s", p.baseURL, modelID, p.apiKey)
+	endpoint := fmt.Sprintf("%s/models/%s:streamGenerateContent?alt=sse", p.baseURL, url.PathEscape(modelID))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
 	if err != nil {
 		return Usage{}, "", err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("x-goog-api-key", p.apiKey)
 
-	resp, err := p.client.Do(httpReq)
+	stream, err := p.upstream.open(p.Name(), httpReq)
 	if err != nil {
 		return Usage{}, "", err
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return Usage{}, "", fmt.Errorf("gemini HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(errBody)))
-	}
+	defer stream.Close()
 
 	var (
 		usage        Usage
@@ -105,7 +100,7 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 		outputBuf    strings.Builder
 	)
 
-	scanner := bufio.NewScanner(resp.Body)
+	scanner := bufio.NewScanner(stream)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -131,10 +126,10 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 			} `json:"usageMetadata"`
 		}
 		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			return usage, finishReason, fmt.Errorf("invalid gemini stream event")
+			return usage, finishReason, fmt.Errorf("invalid gemini stream event: %w", errUpstreamStream)
 		}
 		if ev.Error != nil {
-			return usage, finishReason, fmt.Errorf("upstream stream failed")
+			return usage, finishReason, errUpstreamStream
 		}
 		if ev.UsageMetadata != nil {
 			usage.InputTokens = ev.UsageMetadata.PromptTokenCount
@@ -172,3 +167,5 @@ func (p *GeminiProvider) Stream(ctx context.Context, req Request, onChunk func(C
 	}
 	return usage, finishReason, nil
 }
+
+func (p *GeminiProvider) Configured() bool { return p.apiKey != "" }

@@ -999,7 +999,7 @@ export function CodeBar({
             label={
               project
                 ? t(`Folder: ${project.name}`, `Папка: ${project.name}`)
-                : t("Choose a folder", "Выбрать папку")
+                : `${t("No folder", "Без папки")}. ${t("Choose a folder", "Выбрать папку")}`
             }
             title={project?.path}
             trigger={

@@ -19,6 +19,7 @@ for (const width of [390, 1440]) {
 test("support sends guests to sign-in with a return path", async ({ page }) => {
   await mockApi(page);
   await page.goto("/support");
+  await page.locator('a[href="/sign-in?next=%2Fsupport"]').last().click();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsupport$/);
 });
 
@@ -38,14 +39,14 @@ test("support opens every FAQ topic and returns focus", async ({ page }) => {
   await expect(page.locator("#openFaqBtn")).toBeFocused();
 });
 
-test("mobile legal navigation opens, follows a section and closes", async ({ page }) => {
+test("mobile legal navigation opens, follows a link and closes", async ({ page }) => {
   await mockApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/policies/faq");
-  const menu = page.locator("#toggleMobileMenu");
+  const menu = page.locator("#burger");
   await menu.click();
-  await page.locator('#mobileSidebar a[href="#credits"]').click();
-  await expect(page).toHaveURL(/#credits$/);
+  await page.locator('#mobileMenu a[href="/pricing"]').click();
+  await expect(page).toHaveURL(/\/pricing$/);
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -53,7 +54,7 @@ test("chat explains unavailable dictation and links to checkout", async ({ page 
   await mockApi(page);
   await page.addInitScript(() => Object.defineProperty(navigator, "mediaDevices", { value: undefined }));
   await page.goto("/chat");
-  await expect(page.locator("#loginBtn")).toBeEnabled();
+  await expect(page.locator("#loginBtn")).toHaveAttribute("href", "/sign-in");
   await page.locator("#voiceBtn").click();
   const notice = page.locator(".ws-toast-region[aria-live] .ws-toast-error");
   await expect(notice).toBeVisible();

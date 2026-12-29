@@ -9,6 +9,7 @@ import {
   Res,
   Query,
   BadRequestException,
+  Optional,
   ParseIntPipe,
   DefaultValuePipe,
 } from "@nestjs/common";
@@ -26,6 +27,7 @@ import {
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { clearedSessionCookie } from "../auth/session-cookie";
+import { StaffAccess } from "../staff/staff-access.service";
 import { ProfileService } from "./profile.service";
 import { ChangePasswordDto } from "./dto/account-security.dto";
 import { TransactionType } from "../transactions/transaction.entity";
@@ -37,6 +39,7 @@ export class ProfileController {
   constructor(
     private usersService: UsersService,
     private profileService: ProfileService,
+    @Optional() private staff?: StaffAccess,
   ) {}
 
   @UseGuards(AuthGuard("jwt"))
@@ -58,6 +61,7 @@ export class ProfileController {
       credits: user.credits,
       avatar: user.avatar,
       referralBalance: user.referralBalance || 0,
+      ...((await this.staff?.isActive(userId)) ? { staff: true } : {}),
     };
   }
 

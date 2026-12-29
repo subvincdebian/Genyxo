@@ -190,9 +190,7 @@ runtimeClasses:
 
 sandbox:
   runtimeClassName: kata-fc
-  driver: firecracker
-  snapshotPoolSize: 4
-  volumeQuotaBytes: 52428800
+  volumeQuotaBytes: 209715200
 
 browser:
   runtimeClassName: gvisor

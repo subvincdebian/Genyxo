@@ -7,7 +7,7 @@
 .pj-cards > li:has(> .pj-card:active) { transform: scale(.985); }
 .pj-card { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 92px 14px 14px; border-radius: inherit; color: var(--gx-text); text-decoration: none; }
 .pj-glyph { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--gx-text-2); background: var(--gx-hover); }
-.pj-copy { display: grid; gap: 4px; min-width: 0; }
+.pj-copy { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: 4px; min-width: 0; }
 .pj-copy strong { display: flex; align-items: center; gap: 8px; font: 550 15px/1.3 var(--gx-font); }
 .pj-copy strong > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pj-copy strong > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); }

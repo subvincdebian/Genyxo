@@ -19,6 +19,7 @@ import {
 import { Failure, readFailure } from "./contracts";
 import { hasLanguage, loadLanguage, locales, translate } from "./languages";
 import { onOwn } from "./own-settings";
+import { ownKeyProblem } from "./own-keys";
 import { systemText } from "./platform";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme";
 
@@ -38,6 +39,8 @@ type Preferences = Stored &
 const PreferencesContext = createContext<Preferences | null>(null);
 
 function explainFailure(failure: Failure, t: Text): string {
+  const own = ownKeyProblem(failure.detail, t);
+  if (own) return own;
   switch (failure.code) {
     case "offline":
       return t(

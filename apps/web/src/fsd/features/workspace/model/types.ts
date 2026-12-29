@@ -48,6 +48,7 @@ export interface WorkspacePreferences {
   timezoneInitialized?: boolean;
   sidebar?: { order: string[]; hidden: string[] };
   defaultModel?: string | null;
+  customInstructions?: string;
 }
 export interface WorkspaceSnapshot {
   conversations: WorkspaceConversation[];
@@ -63,10 +64,11 @@ export const isWorkspaceSignInError = (message: string) => message === WORKSPACE
 export async function workspaceRequest<T = unknown>(path = "", init: RequestInit = {}): Promise<T> {
   if (typeof window === "undefined") throw new Error(WORKSPACE_SIGN_IN_MESSAGE);
   let token: string | null = null;
-  try { token = window.localStorage.getItem("authToken"); }
+  let storageRead = false;
+  try { token = window.localStorage.getItem("authToken"); storageRead = true; }
   catch { /* A same-origin read can still have an active HttpOnly session. */ }
   const method = (init.method || "GET").toUpperCase();
-  if (!token && method !== "GET" && method !== "HEAD") {
+  if (!token && (storageRead || (method !== "GET" && method !== "HEAD"))) {
     throw new Error(WORKSPACE_SIGN_IN_MESSAGE);
   }
 

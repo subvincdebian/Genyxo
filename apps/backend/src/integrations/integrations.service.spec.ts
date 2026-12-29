@@ -25,6 +25,15 @@ function setup(env: Record<string, string> = {}) {
 }
 
 /** Routes fetch calls to a handler; a returned Response is used as is. */
+jest.mock("node:dns/promises", () => ({
+  ...jest.requireActual<typeof import("node:dns/promises")>(
+    "node:dns/promises",
+  ),
+  lookup: jest.fn(() =>
+    Promise.resolve([{ address: "93.184.216.34", family: 4 }]),
+  ),
+}));
+
 function mockFetch(handler: (url: string, init: RequestInit) => unknown) {
   return jest
     .spyOn(global, "fetch")

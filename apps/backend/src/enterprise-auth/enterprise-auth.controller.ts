@@ -1,146 +1,147 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Param,
   Body,
+  Controller,
+  Delete,
+  Get,
   Headers,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
   Query,
+  Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
-import { SsoProviderType } from "@genyxo/db";
-import { EnterpriseSsoService } from "./sso.service";
-import { ScimService } from "./scim.service";
-import type { ScimUserPayload } from "./scim.service";
-import { UsersService } from "../users/users.service";
+import { Throttle } from "@nestjs/throttler";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { AuthService } from "../auth/auth.service";
+import { exchangeCookie } from "../auth/guards/oauth.guard";
+import { readCookie } from "../auth/session-cookie";
+import { frontendUrl } from "../common/frontend-url";
 import {
   OrgAccessGuard,
   OrgPermission,
   RequireOrgPermissions,
 } from "../organizations/rbac-abac.policy";
+import {
+  ConfigureOidcDto,
+  ScimPageDto,
+  ScimPatchDto,
+  ScimTokenDto,
+  ScimUserDto,
+} from "./enterprise-auth.dto";
+import { EnterpriseSignInGuard } from "./enterprise-sign-in.guard";
+import { ScimService } from "./scim.service";
+import { EnterpriseSsoService } from "./sso.service";
+
+const COOKIE = "gx_sso";
+const browserCookie = (value: string, seconds: number) =>
+  `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${process.env.NODE_ENV === "production" || process.env.VERCEL ? "; Secure" : ""}`;
+
+type OrgRequest = { user: { id: number } };
 
 @Controller()
+@UseGuards(EnterpriseSignInGuard)
 export class EnterpriseAuthController {
   constructor(
-    private readonly ssoService: EnterpriseSsoService,
-    private readonly scimService: ScimService,
-    private readonly usersService: UsersService,
+    private readonly sso: EnterpriseSsoService,
+    private readonly scim: ScimService,
+    private readonly auth: AuthService,
   ) {}
 
-  private async resolveOrCreateUserId(email: string): Promise<number> {
-    const existing = await this.usersService.findOneByEmail(email);
-    if (existing) return existing.id;
-    const created = await this.usersService.create({
-      email,
-      name: email.split("@")[0],
-    });
-    return created.id;
-  }
-
-  // --- SSO Admin Configuration ---
   @Post("organizations/:orgId/sso/connections")
   @UseGuards(AuthGuard("jwt"), OrgAccessGuard)
   @RequireOrgPermissions(OrgPermission.SSO_MANAGE)
-  async configureSso(
+  configureSso(
+    @Req() req: OrgRequest,
     @Param("orgId") orgId: string,
-    @Body()
-    body: {
-      provider: SsoProviderType;
-      domain: string;
-      idpEntityId?: string;
-      idpSsoUrl?: string;
-      idpCertificate?: string;
-      oidcIssuer?: string;
-      oidcClientId?: string;
-      oidcClientSecretEncrypted?: string;
-      oidcAuthorizationUrl?: string;
-      oidcTokenUrl?: string;
-      workosConnectionId?: string;
-    },
+    @Body() body: ConfigureOidcDto,
   ) {
-    return this.ssoService.configureConnection({ orgId, ...body });
+    return this.sso.configure({ ...body, orgId, actorId: req.user.id });
   }
 
-  // --- SAML 2.0 SP Endpoints ---
-  @Get("enterprise/sso/saml/:orgSlug/login")
-  async samlLogin(
-    @Param("orgSlug") orgSlug: string,
-    @Query("acsUrl") acsUrl?: string,
-  ) {
-    return this.ssoService.initiateSamlLogin(
-      orgSlug,
-      acsUrl ?? `https://api.genyxo.com/enterprise/sso/saml/${orgSlug}/acs`,
-    );
-  }
-
-  @Post("enterprise/sso/saml/:orgSlug/acs")
-  async samlAcs(
-    @Param("orgSlug") orgSlug: string,
-    @Body() body: { SAMLResponse: string },
-  ) {
-    return this.ssoService.handleSamlAcs(orgSlug, body.SAMLResponse, (email) =>
-      this.resolveOrCreateUserId(email),
-    );
-  }
-
-  // --- OIDC SP Endpoints ---
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Get("enterprise/sso/oidc/:orgSlug/login")
   async oidcLogin(
     @Param("orgSlug") orgSlug: string,
-    @Query("redirectUri") redirectUri?: string,
+    @Res() reply: FastifyReply,
   ) {
-    return this.ssoService.initiateOidcLogin(
-      orgSlug,
-      redirectUri ??
-        `https://api.genyxo.com/enterprise/sso/oidc/${orgSlug}/callback`,
-    );
+    const { redirectUrl, browser } = await this.sso.start(orgSlug);
+    reply.header("Cache-Control", "no-store");
+    reply.header("Set-Cookie", browserCookie(browser, 600));
+    return reply.redirect(redirectUrl, HttpStatus.FOUND);
   }
 
-  @Post("enterprise/sso/oidc/:orgSlug/callback")
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get("enterprise/sso/oidc/:orgSlug/callback")
   async oidcCallback(
-    @Param("orgSlug") orgSlug: string,
-    @Body()
-    body: {
-      state: string;
-      claims: { email: string; nonce?: string; iss?: string };
-    },
+    @Param("orgSlug") slug: string,
+    @Query() query: Record<string, unknown>,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
   ) {
-    return this.ssoService.handleOidcCallback({
-      orgSlug,
-      state: body.state,
-      claims: body.claims,
-      resolveUserIdByEmail: (email) => this.resolveOrCreateUserId(email),
+    const user = await this.sso.finish({
+      slug,
+      state: query.state,
+      code: query.code,
+      browser: readCookie(req.headers.cookie, COOKIE),
     });
+    const { code, browser } = await this.auth.issueOAuthExchangeCode(
+      await this.auth.login(user, req),
+    );
+    const target = frontendUrl("/sign-in");
+    target.searchParams.set("code", code);
+    reply.header("Cache-Control", "no-store");
+    reply.header("Set-Cookie", [browserCookie("", 0), exchangeCookie(browser)]);
+    return reply.redirect(target.href, HttpStatus.FOUND);
   }
 
-  // --- SCIM 2.0 Token Admin ---
   @Post("organizations/:orgId/scim/tokens")
   @UseGuards(AuthGuard("jwt"), OrgAccessGuard)
   @RequireOrgPermissions(OrgPermission.SCIM_MANAGE)
-  async createScimToken(
-    @Param("orgId") orgId: string,
-    @Body() body: { name: string },
-  ) {
-    return this.scimService.createToken(orgId, body.name);
+  createScimToken(@Param("orgId") orgId: string, @Body() body: ScimTokenDto) {
+    return this.scim.createToken(orgId, body.name);
   }
 
-  // --- SCIM 2.0 Provisioning Endpoints (Okta / Entra ID) ---
+  @Get("organizations/:orgId/scim/tokens")
+  @UseGuards(AuthGuard("jwt"), OrgAccessGuard)
+  @RequireOrgPermissions(OrgPermission.SCIM_MANAGE)
+  scimTokens(@Param("orgId") orgId: string) {
+    return this.scim.listTokens(orgId);
+  }
+
+  @Delete("organizations/:orgId/scim/tokens/:tokenId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AuthGuard("jwt"), OrgAccessGuard)
+  @RequireOrgPermissions(OrgPermission.SCIM_MANAGE)
+  async revokeScimToken(
+    @Param("orgId") orgId: string,
+    @Param("tokenId") tokenId: string,
+  ) {
+    if (!(await this.scim.revokeToken(orgId, tokenId)))
+      throw new NotFoundException("SCIM token not found");
+  }
+
   @Get("scim/v2/Users")
-  async scimListUsers(@Headers("authorization") auth?: string) {
-    const orgId = await this.scimService.authenticateBearer(auth);
-    return this.scimService.listUsers(orgId);
+  async scimListUsers(
+    @Headers("authorization") auth: string | undefined,
+    @Query() page: ScimPageDto,
+  ) {
+    return this.scim.listUsers(await this.scim.authenticateBearer(auth), page);
   }
 
   @Post("scim/v2/Users")
   async scimCreateUser(
     @Headers("authorization") auth: string | undefined,
-    @Body() body: ScimUserPayload,
+    @Body() body: ScimUserDto,
   ) {
-    const orgId = await this.scimService.authenticateBearer(auth);
-    return this.scimService.provisionUser(orgId, body, (email) =>
-      this.resolveOrCreateUserId(email),
+    return this.scim.provisionUser(
+      await this.scim.authenticateBearer(auth),
+      body,
     );
   }
 
@@ -148,27 +149,12 @@ export class EnterpriseAuthController {
   async scimPatchUser(
     @Headers("authorization") auth: string | undefined,
     @Param("id") id: string,
-    @Body()
-    body: {
-      active?: boolean;
-      Operations?: Array<{ op: string; path?: string; value?: any }>;
-    },
+    @Body() body: ScimPatchDto,
   ) {
-    const orgId = await this.scimService.authenticateBearer(auth);
-    let active = body.active;
-    if (active === undefined && Array.isArray(body.Operations)) {
-      const activeOp = body.Operations.find(
-        (o) =>
-          o.path === "active" ||
-          (typeof o.value === "object" && o.value && "active" in o.value),
-      );
-      if (activeOp) {
-        active =
-          typeof activeOp.value === "boolean"
-            ? activeOp.value
-            : Boolean(activeOp.value?.active);
-      }
-    }
-    return this.scimService.updateUserActiveStatus(orgId, id, active !== false);
+    return this.scim.patchUser(
+      await this.scim.authenticateBearer(auth),
+      id,
+      body,
+    );
   }
 }

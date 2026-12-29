@@ -21,7 +21,7 @@ test("workspace fits phones, tablets, short screens and wide desktops", async ({
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} overflow at ${width}×${height}`).toBe(true);
     }
     if (width < 768) await page.getByRole("button", { name: "Open navigation" }).click();
-    const menu = page.locator(".workspace-sidebar").getByRole("button", { name: "Menu", exact: true });
+    const menu = page.locator(".workspace-sidebar").getByRole("button", { name: /Menu$/ });
     await expect(menu).toBeInViewport();
     await menu.click();
     await expect(page.getByRole("menu").last()).toBeInViewport();

@@ -474,7 +474,7 @@
 }
 :root[data-private]
   :is(.gx-secret, .gx-secret *):not(
-    :is(.gx-set h3, .gx-set-note, .gx-set-note *)
+    :is(.gx-set > header h2, .gx-set-note, .gx-set-note *)
   ) {
   color: transparent !important;
   text-shadow: none;

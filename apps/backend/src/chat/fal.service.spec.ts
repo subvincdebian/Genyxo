@@ -1,3 +1,4 @@
+import { fal } from "@fal-ai/client";
 import { Test, TestingModule } from "@nestjs/testing";
 import { ConfigService } from "@nestjs/config";
 import { FalService } from "./fal.service";
@@ -54,5 +55,24 @@ describe("FalService", () => {
       CIRCUIT_BREAKER_NAMES.FAL_AI,
       expect.any(Function),
     );
+  });
+
+  it("gives every job its own proof and binds it to the request", async () => {
+    const kept = new Map<string, unknown>();
+    const cache = {
+      set: async (key: string, value: unknown) => void kept.set(key, value),
+      get: async (key: string) => kept.get(key) ?? null,
+    };
+    const jobs = new FalService(mockConfig as never, undefined, cache as never);
+    await jobs.triggerVideoGeneration("cat", "fast-svd");
+    const [, options] = (fal.queue.submit as jest.Mock).mock.calls.at(-1);
+    const url = new URL(options.webhookUrl);
+    const job = url.searchParams.get("job");
+    const proof = url.searchParams.get("proof");
+    expect(url.toString()).not.toContain("secret");
+    expect(await jobs.isAnswerTo(job, proof, "req-123")).toBe(true);
+    expect(await jobs.isAnswerTo(job, proof, "req-999")).toBe(false);
+    expect(await jobs.isAnswerTo("other", proof, "req-123")).toBe(false);
+    expect(await jobs.isAnswerTo(job, ["x"], "req-123")).toBe(false);
   });
 });

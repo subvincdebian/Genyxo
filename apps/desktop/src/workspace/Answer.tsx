@@ -339,7 +339,8 @@ export const Answer = memo(
       [earlier, message],
     );
     const prose = working ? visibleProse(message.text) : reply.prose;
-    const acting = working && /`{3}genyxo-action/.test(message.text);
+    const acting =
+      working && /`{3}genyxo-action(?!\n\{"id":)/.test(message.text);
     const acts = !working && reply.actions.length > 0;
     const open = last && message.status === "done";
     const states = acts

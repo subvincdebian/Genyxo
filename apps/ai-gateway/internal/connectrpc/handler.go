@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -47,12 +48,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if h.internalToken != "" {
-			got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			if subtle.ConstantTimeCompare([]byte(got), []byte(h.internalToken)) != 1 {
-				writeConnectError(w, http.StatusUnauthorized, "unauthenticated", "invalid internal token")
-				return
-			}
+		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if h.internalToken == "" || subtle.ConstantTimeCompare([]byte(got), []byte(h.internalToken)) != 1 {
+			writeConnectError(w, http.StatusUnauthorized, "unauthenticated", "invalid internal token")
+			return
 		}
 		next(w, r)
 	}
@@ -64,13 +63,18 @@ func (h *Handler) handleComplete(w http.ResponseWriter, r *http.Request) {
 		writeConnectError(w, http.StatusBadRequest, "invalid_argument", err.Error())
 		return
 	}
+	if req.UserID == "" {
+		writeConnectError(w, http.StatusBadRequest, "invalid_argument", "user_id is required")
+		return
+	}
 	res, err := h.engine.Complete(r.Context(), req)
 	if err != nil {
 		if errors.Is(err, gateway.ErrRateLimited) {
 			writeConnectError(w, http.StatusTooManyRequests, "resource_exhausted", err.Error())
 			return
 		}
-		writeConnectError(w, http.StatusBadGateway, "unavailable", err.Error())
+		slog.Error("completion failed", "error", err)
+		writeConnectError(w, http.StatusBadGateway, "unavailable", "the model provider did not answer")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -100,13 +104,19 @@ func (h *Handler) handleStreamChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.UserID == "" {
+		writeConnectError(w, http.StatusBadRequest, "invalid_argument", "user_id is required")
+		return
+	}
+
 	streamID, err := h.engine.StartStream(r.Context(), req.Request)
 	if err != nil {
 		if errors.Is(err, gateway.ErrRateLimited) {
 			writeConnectError(w, http.StatusTooManyRequests, "resource_exhausted", err.Error())
 			return
 		}
-		writeConnectError(w, http.StatusInternalServerError, "internal", err.Error())
+		slog.Error("stream failed to start", "error", err)
+		writeConnectError(w, http.StatusInternalServerError, "internal", "the stream could not be started")
 		return
 	}
 

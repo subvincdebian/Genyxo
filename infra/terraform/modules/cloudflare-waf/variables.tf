@@ -16,6 +16,12 @@ variable "admin_allowed_cidrs" {
 
 variable "auth_rate_limit_rpm" {
   type        = number
-  description = "Requests per minute allowed per IP on /v1/auth endpoints."
+  description = "Requests per minute allowed per IP on the sign-in paths."
   default     = 30
+}
+
+variable "chat_rate_limit_rpm" {
+  type        = number
+  description = "Requests per minute allowed per IP on the chat API."
+  default     = 300
 }

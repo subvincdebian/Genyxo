@@ -1,3 +1,5 @@
+import { LimitPerUser } from "../../common/limits/user-limit.interceptor";
+import { AI_HELP_LIMIT } from "../ai-limits";
 import {
   Body,
   Controller,
@@ -55,6 +57,7 @@ export class CanvasController {
   constructor(private readonly canvas: CanvasService) {}
 
   /** Streams an AI rewrite of a selection or the whole document. */
+  @LimitPerUser(AI_HELP_LIMIT)
   @Post("edit")
   async edit(
     @Body() dto: CanvasEditDto,

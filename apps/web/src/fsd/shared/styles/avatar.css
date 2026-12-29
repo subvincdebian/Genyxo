@@ -28,5 +28,3 @@ html.auth-active #loginBtn #navAvatar {
   transform: none;
   background: #1f2323;
 }
-
-.gx-account-avatar, .ws-footer-menu:hover .gx-account-avatar { box-shadow: none; transform: none; }

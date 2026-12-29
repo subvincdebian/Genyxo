@@ -1,17 +1,19 @@
-import { SafeImage } from "@/shared/ui/SafeImage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Marked, type Tokens } from "marked";
 import { SITE_URL } from "@/shared/config/site";
+import { isOwnPicture, pictureHost } from "@/shared/lib/answer-html";
 import { loadSharedChat, plainText, splitSources } from "./data";
-import "./share.css";
-import { RouteScopeScript } from "@/shared/ui/route-scope";
+import { Localized } from "@/shared/i18n";
+import { CHAT_MODELS } from "@/entities/chat-model";
+import { ShareFrame } from "./share-frame";
+import { ShareNotice, SharedOn } from "./share-text";
 
 type Props = { params: Promise<{ token: string }> };
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
-const safeUrl = (href: string, image = false) => /^https:\/\//i.test(href) || (!image && /^(http:|mailto:)/i.test(href)) || href.startsWith("/api/chat/media/") ? href : "";
+const safeUrl = (href: string) => /^(?:https?:|mailto:)/i.test(href) || isOwnPicture(href) ? href : "";
 
 /** Answers are Markdown; raw HTML is shown as text and only web links survive. */
 const markdown = new Marked({
@@ -28,16 +30,26 @@ const markdown = new Marked({
       return `<a href="${escapeHtml(href)}"${cite} target="_blank" rel="noopener noreferrer nofollow">${label}</a>`;
     },
     image(token: Tokens.Image) {
-      const src = safeUrl(token.href, true);
-      return src ? `<SafeImage src="${escapeHtml(src)}" alt="${escapeHtml(token.text)}" loading="lazy">` : "";
+      if (token.href.startsWith("/api/") && isOwnPicture(token.href)) return `<img src="${escapeHtml(token.href)}" alt="${escapeHtml(token.text)}" loading="lazy">`;
+      return /^https:\/\//i.test(token.href) ? `<a href="${escapeHtml(token.href)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(token.text || pictureHost(token.href))}</a>` : escapeHtml(token.text);
     },
   },
 });
 
+function modelName(id: string | undefined): string {
+  if (!id || id === "auto") return "";
+  return CHAT_MODELS.find((model) => model.id === id)?.label ?? id.split("/").at(-1) ?? id;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
-  const chat = await loadSharedChat(token);
-  if (!chat) return { title: "Shared chat not found · Genyxo", robots: { index: false } };
+  const result = await loadSharedChat(token);
+  if (result.state !== "ready")
+    return {
+      title: result.state === "missing" ? "Shared chat not found" : "Shared chat did not load",
+      robots: { index: false, follow: false },
+    };
+  const { chat } = result;
   const answer = chat.messages.find((message) => message.role === "assistant");
   const description = plainText(answer?.content || chat.messages[0]?.content || "").slice(0, 180) || "A conversation shared from Genyxo.";
   return {
@@ -52,19 +64,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SharedChatPage({ params }: Props) {
   const { token } = await params;
-  const chat = await loadSharedChat(token);
-  if (!chat) notFound();
-  const shared = new Date(chat.sharedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  return <div className="gx-share gx-route-share">
-    <RouteScopeScript name="share" />
-    <header className="gx-share-bar">
-      <Link href="/" className="gx-share-brand" aria-label="Genyxo home"><SafeImage src="/images/logo.svg" alt="" width={26} height={26} /><span>Genyxo</span></Link>
-      <Link href="/chat" className="gx-share-cta">Try Genyxo</Link>
-    </header>
+  const result = await loadSharedChat(token);
+  if (result.state === "missing") notFound();
+  if (result.state === "unavailable") return <ShareFrame><ShareNotice kind="problem" /></ShareFrame>;
+  const { chat } = result;
+  return <ShareFrame>
     <main className="gx-share-main">
       <div className="gx-share-intro">
         <h1>{chat.title}</h1>
-        <p>Shared on {shared}</p>
+        <SharedOn date={chat.sharedAt} />
       </div>
       <ol className="gx-share-thread">
         {chat.messages.map((message) => {
@@ -73,16 +81,18 @@ export default async function SharedChatPage({ params }: Props) {
             {message.content && <p>{message.content}</p>}
           </li>;
           const { text, sources } = splitSources(message.content);
+          const model = modelName(message.model);
           return <li key={message.id} className="gx-share-answer">
+            {model && <p className="gx-share-model">{model}</p>}
             <div className="gx-share-md" dangerouslySetInnerHTML={{ __html: markdown.parse(text) as string }} />
-            {sources.length > 0 && <details className="gx-share-sources"><summary>Sources · {sources.length}</summary><ul>{sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer nofollow"><strong>{source.title}</strong><small>{new URL(source.url).hostname.replace(/^www\./, "")}</small></a></li>)}</ul></details>}
+            {sources.length > 0 && <details className="gx-share-sources"><summary><Localized as="span" translationKey="share.sources">Sources</Localized> · {sources.length}</summary><ul>{sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer nofollow"><strong>{source.title}</strong><small>{new URL(source.url).hostname.replace(/^www\./, "")}</small></a></li>)}</ul></details>}
           </li>;
         })}
       </ol>
       <footer className="gx-share-foot">
-        <p>This is a copy of a conversation shared from Genyxo. Messages added after sharing are not included.</p>
-        <Link href="/chat" className="gx-share-cta is-large">Start your own chat</Link>
+        <Localized as="p" translationKey="share.copy">This is a copy of a conversation shared from Genyxo. Messages added after sharing are not included.</Localized>
+        <Link href="/chat" className="gx-share-cta is-large"><Localized as="span" translationKey="share.start">Start your own chat</Localized></Link>
       </footer>
     </main>
-  </div>;
+  </ShareFrame>;
 }

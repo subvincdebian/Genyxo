@@ -1,3 +1,5 @@
+import { dropNestedTags, removeBlocks } from "./plain-text";
+
 const NAMED: Record<string, string> = {
   amp: "&",
   lt: "<",
@@ -24,16 +26,6 @@ export function decodeEntities(text = ""): string {
   });
 }
 
-/** Applies a replacement until the text stops changing. */
-function untilStable(text: string, pattern: RegExp, replacement: string) {
-  let previous: string;
-  do {
-    previous = text;
-    text = text.replace(pattern, replacement);
-  } while (text !== previous);
-  return text;
-}
-
 /**
  * Plain text from HTML or XML, for model context. Script and style bodies
  * go, paragraph and line breaks become newlines, and tags are removed until
@@ -42,9 +34,9 @@ function untilStable(text: string, pattern: RegExp, replacement: string) {
  * once, last, so the result is text, never markup to render.
  */
 export function htmlToText(html = ""): string {
-  let text = untilStable(html, /<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "");
+  let text = removeBlocks(html, ["script", "style"], "");
   text = text.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p\s*>/gi, "\n\n");
-  text = untilStable(text, /<[^<>]*>/g, "");
+  text = dropNestedTags(text);
   text = text.replace(/<[a-z!/?][^<>]*$/i, "");
   return decodeEntities(text)
     .replace(/\n{3,}/g, "\n\n")

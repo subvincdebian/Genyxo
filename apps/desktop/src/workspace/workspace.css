@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  --accent-ink: color-mix(in srgb, var(--accent) 82%, var(--ink));
   --mark: none;
   --bg: #0c0d0d;
   --side: #070808;
@@ -81,9 +82,9 @@
   --string: #1b6b3a;
   --keyword: #6a3fb5;
   --number: #96510a;
-  --function: #1f5fb8;
-  --type: #0f6c70;
-  --property: #a5344f;
+  --function: #1a55a8;
+  --type: #0b6165;
+  --property: #9b2c47;
   --shadow: 0 0 0 1px var(--line), 0 12px 32px #0000001f;
   --tint-red: #c62f2f;
   --tint-orange: #b85410;
@@ -302,7 +303,7 @@ small {
 }
 .gx-button.is-danger {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 78%, var(--ink));
 }
 .gx-button.is-plain {
   color: var(--soft);
@@ -341,6 +342,9 @@ small {
   transform: none;
 }
 
+[popover] {
+  height: auto;
+}
 .gx-popover {
   position: fixed;
   inset: auto;
@@ -498,6 +502,21 @@ small {
 .gx-popover-empty {
   padding: 0.6rem;
   color: var(--muted);
+}
+.gx-models-title {
+  padding: 0.6rem 0.6rem 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.gx-key-field {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-key-link {
+  margin-top: 0.5rem;
 }
 .gx-cost {
   color: var(--muted);
@@ -677,6 +696,7 @@ select option {
   background: none;
   color: inherit;
   justify-items: center;
+  align-content: start;
   pointer-events: none;
 }
 .gx-notice {
@@ -711,8 +731,8 @@ select option {
 
 .gx-switch {
   flex: none;
-  width: 2.25rem;
-  height: 1.35rem;
+  width: 2.5rem;
+  height: 1.5rem;
   padding: 0.15rem;
   border-radius: 1rem;
   background: var(--line-strong);
@@ -720,8 +740,8 @@ select option {
 }
 .gx-switch span {
   display: block;
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.2rem;
+  height: 1.2rem;
   border-radius: 50%;
   background: #fff;
   transition: transform 180ms var(--ease-out);
@@ -730,7 +750,7 @@ select option {
   background: var(--accent);
 }
 .gx-switch[aria-checked="true"] span {
-  transform: translateX(0.9rem);
+  transform: translateX(1rem);
 }
 .gx-segments {
   display: inline-flex;
@@ -1081,7 +1101,7 @@ select option {
   border-radius: 0.7rem;
 }
 .gx-sidebar-toggle[aria-checked="false"] > :not(.gx-check) {
-  opacity: 0.5;
+  opacity: 0.68;
 }
 .gx-sidebar-handle {
   margin-right: 0.35rem;
@@ -1480,6 +1500,8 @@ select option {
   height: 1rem;
 }
 .gx-side-place .gx-side-chevron {
+  justify-content: center;
+  min-width: 1.5rem;
   padding: 0 0.35rem 0 0.15rem;
 }
 .gx-side-chevron .gx-icon {
@@ -1941,8 +1963,6 @@ select option {
   animation: none;
 }
 .gx-sidebar > footer {
-  --card: color-mix(in srgb, var(--float) 72%, var(--side));
-
   position: relative;
   padding: 0.35rem 0.5rem 0.5rem;
 }
@@ -1959,13 +1979,11 @@ select option {
 .gx-account {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   width: 100%;
-  min-height: 3.5rem;
-  padding: 0.5rem 0.7rem 0.5rem 0.65rem;
-  border-radius: 0.9rem;
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--line);
+  min-height: 3rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.7rem;
   text-align: left;
   transition:
     background-color 140ms ease,
@@ -1975,21 +1993,26 @@ select option {
   transform: scale(0.985);
 }
 .gx-account[aria-expanded="true"] {
-  background: var(--float);
+  background: var(--press);
 }
 .gx-avatar {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
-  background: var(--press);
-  box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 3.5px var(--accent);
+  background: color-mix(in srgb, var(--ink) 11%, var(--side));
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
+}
+.gx-avatar::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  content: "";
 }
 .gx-avatar img {
   width: 100%;
@@ -2006,7 +2029,7 @@ select option {
 .gx-account-name {
   overflow: hidden;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2017,24 +2040,13 @@ select option {
   margin: 0.15rem 0;
 }
 .gx-credits {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
+  text-overflow: ellipsis;
   white-space: nowrap;
-}
-.gx-credits .gx-icon {
-  flex: none;
-  width: 0.85rem;
-  height: 0.85rem;
-  color: var(--accent);
-}
-.gx-credits[data-empty] .gx-icon {
-  color: var(--tint-orange);
 }
 .gx-account-arrow {
   display: grid;
@@ -2081,8 +2093,10 @@ select option {
 }
 .gx-page-head > :first-child {
   flex: 1 1 16rem;
+  min-width: 0;
 }
 .gx-page-head h1 {
+  overflow-wrap: anywhere;
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -2393,6 +2407,7 @@ select option {
 }
 .gx-card-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
 }
@@ -2527,16 +2542,58 @@ select option {
 }
 .gx-tile-check {
   position: absolute;
-  top: 0.55rem;
-  left: 0.55rem;
+  top: 0.4rem;
+  left: 0.4rem;
+  width: max(24px, 1.5rem);
+  height: max(24px, 1.5rem);
+  border-radius: 0.45rem;
   background: var(--float);
   opacity: 0;
   transition: opacity 120ms ease;
+}
+.gx-tile-check::before {
+  position: absolute;
+  inset: -0.3rem;
+  content: "";
 }
 .gx-tile-check:focus-visible,
 [data-selecting] .gx-tile-check,
 [data-selected] .gx-tile-check {
   opacity: 1;
+}
+.gx-list.is-picking > li {
+  position: relative;
+}
+.gx-list.is-picking .gx-list-main {
+  transition: padding-left 160ms var(--ease-out);
+}
+.gx-list.is-picking .gx-tile-check {
+  top: calc(50% - 0.575rem);
+  left: 0.5rem;
+}
+.gx-list.is-picking[data-selecting] .gx-list-main,
+.gx-list.is-picking > li:focus-within .gx-list-main {
+  padding-left: 2.2rem;
+}
+.is-picking .gx-card[data-selected] .gx-card-main {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.gx-cards.is-picking .gx-tile-check {
+  top: -0.35rem;
+  left: -0.35rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .is-picking > li:hover .gx-tile-check {
+    opacity: 1;
+  }
+  .gx-list.is-picking > li:hover .gx-list-main {
+    padding-left: 2.2rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-list.is-picking .gx-list-main {
+    transition: none;
+  }
 }
 .gx-grid [data-selected] .gx-thumb {
   box-shadow: 0 0 0 2px var(--ink);
@@ -2987,7 +3044,7 @@ pre {
 }
 .gx-mode {
   gap: 0.4rem;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .gx-count {
   color: var(--muted);
@@ -3203,6 +3260,10 @@ pre {
 .gx-stats dt {
   color: var(--muted);
   font-size: 0.8125rem;
+}
+.gx-stats dd.gx-stats-note {
+  font: inherit;
+  letter-spacing: normal;
 }
 .gx-stats dd {
   font-size: 1.375rem;
@@ -3637,7 +3698,7 @@ pre {
 
 @media (hover: hover) and (pointer: fine) {
   .gx-account:hover {
-    background: var(--float);
+    background: var(--hover);
   }
   .gx-account:hover .gx-account-arrow {
     color: var(--ink);
@@ -3927,6 +3988,10 @@ pre {
   width: 0.9rem;
   color: var(--muted);
   opacity: 0;
+}
+.gx-item.gx-item:is([aria-selected="true"], :focus-visible, :hover)
+  :is(small, kbd, .gx-palette-meta) {
+  color: var(--soft);
 }
 .gx-palette [aria-selected="true"] > .gx-palette-enter {
   opacity: 1;

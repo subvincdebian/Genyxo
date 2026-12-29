@@ -12,13 +12,15 @@ describe("ChatController", () => {
   const getModelConfig = jest.fn();
   const updateVideoUrl = jest.fn().mockResolvedValue(undefined);
 
+  const isAnswerTo = jest.fn();
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ChatController],
       providers: [
         { provide: ChatService, useValue: { updateVideoUrl } },
         { provide: UsersService, useValue: {} },
-        { provide: FalService, useValue: {} },
+        { provide: FalService, useValue: { isAnswerTo } },
         { provide: PricingService, useValue: { getModelConfig } },
         { provide: ConfigService, useValue: { get: () => "fixture-secret" } },
       ],
@@ -42,36 +44,25 @@ describe("ChatController", () => {
     expect(controller).toBeDefined();
   });
 
-  it("accepts the secret returned in the configured FAL callback URL", async () => {
-    await controller.handleFalWebhook(
-      {
-        request_id: "fixture",
-        status: "COMPLETED",
-        payload: { video: { url: "https://example.test/video.mp4" } },
-      },
-      undefined,
-      "fixture-secret",
-    );
+  const answer = {
+    request_id: "fixture",
+    status: "COMPLETED",
+    payload: { video: { url: "https://example.test/video.mp4" } },
+  };
+
+  it("saves the video only when the answer belongs to its job", async () => {
+    isAnswerTo.mockResolvedValueOnce(true);
+    await controller.handleFalWebhook(answer, "job", "proof");
+    expect(isAnswerTo).toHaveBeenCalledWith("job", "proof", "fixture");
     expect(updateVideoUrl).toHaveBeenCalledWith(
       "fixture",
       "https://example.test/video.mp4",
     );
-  });
-
-  it.each([undefined, "incorrect", ["fixture-secret"], "éééééééééééééé"])(
-    "rejects an invalid callback secret without updating a message",
-    async (secret) => {
-      updateVideoUrl.mockClear();
-      await expect(
-        controller.handleFalWebhook({ status: "COMPLETED" }, undefined, secret),
-      ).rejects.toThrow("Invalid webhook secret");
-      expect(updateVideoUrl).not.toHaveBeenCalled();
-    },
-  );
-
-  it("does not let the query override an invalid explicit header", async () => {
-    await expect(
-      controller.handleFalWebhook({}, "incorrect", "fixture-secret"),
-    ).rejects.toThrow("Invalid webhook secret");
+    updateVideoUrl.mockClear();
+    isAnswerTo.mockResolvedValueOnce(false);
+    await expect(controller.handleFalWebhook(answer)).rejects.toThrow(
+      "Invalid webhook proof",
+    );
+    expect(updateVideoUrl).not.toHaveBeenCalled();
   });
 });

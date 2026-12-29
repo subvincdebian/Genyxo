@@ -79,7 +79,40 @@ async function find(page) {
       .getAttribute("aria-checked"),
     "true",
   );
+  const places = page.getByLabel("Где может работать");
+  await places.selectOption("chosen");
+  await page.getByText("Программы пока не выбраны").waitFor();
+  await button(page, "Добавить программу").click();
+  await page.getByRole("menuitem", { name: "Excel" }).click();
+  await button(page, "Убрать Excel").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.qa.handsOnly), [
+    "excel.exe",
+  ]);
+  await places.scrollIntoViewIfNeeded();
   await shot(page, "pets");
+  await places.selectOption("all");
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "genyxo.desktop.pet-tasks.v1",
+      JSON.stringify([
+        {
+          id: "a",
+          name: "Собрать недельный отчёт",
+          message: "Собери отчёт",
+          mode: "do",
+          plan: [],
+        },
+      ]),
+    );
+    window.dispatchEvent(new StorageEvent("storage"));
+  });
+  await button(page, "Расписание: Собрать недельный отчёт").click();
+  await page.getByRole("heading", { name: "Когда запускать" }).waitFor();
+  await shot(page, "pet-schedule");
+  await button(page, "Сохранить").click();
+  await page.getByText("Каждый день в 09:00").waitFor();
+  await shot(page, "pet-tasks");
+  assert.equal(await page.evaluate(() => window.qa.handsOnly), null);
   await page.getByRole("radio", { name: /Orbit/ }).click();
   await page.waitForFunction(() =>
     window.qa.pet?.some(([name, input]) => name === "pet_show" && input.shown),
@@ -236,8 +269,17 @@ async function data(page) {
   await back(page, "Данные");
   await enter(page, "Сохранить мои данные", "Выбрать");
   await shot(page, "export");
-  const file = page.waitForEvent("download");
   await button(page, "Сохранить в файл").click();
+  const code = page.getByRole("textbox", {
+    name: "Введите код из 6 цифр из письма",
+  });
+  await shot(page, "owner-code");
+  await code.fill("654321");
+  await button(page, "Подтвердить").click();
+  await page.getByRole("alert").waitFor();
+  await code.fill("123456");
+  const file = page.waitForEvent("download");
+  await button(page, "Подтвердить").click();
   assert.match((await file).suggestedFilename(), /^genyxo-.+\.json$/);
   await back(page, "Данные");
   await enter(page, "Где хранятся данные", "Прочитать");
@@ -258,7 +300,41 @@ async function data(page) {
   await page.waitForFunction(() => !window.qa.leaving);
 }
 
+async function ownKeys(page) {
+  await tab(page, "API-ключи").click();
+  await button(page, "OpenAI: Добавить ключ").click();
+  const field = page.getByLabel("API-ключ", { exact: true });
+  assert.equal(await field.getAttribute("type"), "password");
+  await field.fill("test-wrong-key");
+  await button(page, "Проверить и сохранить").click();
+  await page.getByText("Провайдер не принял ваш API-ключ").waitFor();
+  await shot(page, "own-key-rejected");
+  await field.fill("test-key-value-1234");
+  await button(page, "Проверить и сохранить").click();
+  await page.getByText("Ключ …1234 · моделей: 2").waitFor();
+  await field.waitFor({ state: "detached" });
+  assert.ok(!(await page.content()).includes("test-key-value-1234"));
+  await shot(page, "own-keys");
+  await button(page, "Другой сервис: Добавить ключ").click();
+  const address = page.getByLabel("Адрес API");
+  await address.fill("https://192.168.0.1/v1");
+  await field.fill("test-service-key");
+  await button(page, "Проверить и сохранить").click();
+  await page.getByText("Этот адрес не подходит").waitFor();
+  await shot(page, "own-service-refused");
+  await address.fill("https://api.deepseek.com/v1");
+  await button(page, "Проверить и сохранить").click();
+  await button(page, "api.deepseek.com: Заменить").waitFor();
+  await button(page, "Другой сервис: Добавить ключ").waitFor();
+  await field.waitFor({ state: "detached" });
+  await shot(page, "own-service");
+  await button(page, "OpenAI: Убрать").click();
+  await button(page, "Убрать").click();
+  await page.getByText("Ключ …1234").waitFor({ state: "detached" });
+}
+
 async function work(page) {
+  await ownKeys(page);
   await tab(page, "Возможности").click();
   await page.getByRole("switch", { name: "Картинки и видео" }).click();
   await page.waitForFunction(() => window.qa.preferences.tools.media === false);
@@ -349,7 +425,7 @@ async function wide() {
 async function card(scheme) {
   const page = await open(scheme);
   page.shots = `${scheme}-`;
-  const trigger = button(page, "Аккаунт и настройки");
+  const trigger = page.getByRole("button", { name: /Аккаунт и настройки$/ });
   await trigger.locator("strong", { hasText: "QA Tester" }).waitFor();
   assert.match(
     await trigger.locator(".gx-credits").innerText(),
@@ -405,6 +481,7 @@ async function narrow() {
     "Windows",
     "Уведомления",
     "Возможности",
+    "API-ключи",
     "Код",
     "Баланс времени",
     "Данные",

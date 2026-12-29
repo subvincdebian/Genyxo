@@ -28,7 +28,11 @@ export const groups: readonly Readonly<{
       },
       { id: "voice", label: ["Voice and sound", "Голос и звук"], icon: "mic" },
       { id: "keyboard", label: ["Shortcuts", "Клавиши"], icon: "bolt" },
-      { id: "desktop", label: isMac ? ["macOS", "macOS"] : ["Windows", "Windows"], icon: "window" },
+      {
+        id: "desktop",
+        label: isMac ? ["macOS", "macOS"] : ["Windows", "Windows"],
+        icon: "window",
+      },
     ],
   },
   {
@@ -44,6 +48,7 @@ export const groups: readonly Readonly<{
         label: ["Capabilities", "Возможности"],
         icon: "spark",
       },
+      { id: "keys", label: ["API keys", "API-ключи"], icon: "key" },
       { id: "code", label: ["Code", "Код"], icon: "code" },
       {
         id: "wellbeing",
@@ -84,6 +89,11 @@ export const subs: readonly Readonly<{
   { id: "storage", tab: "desktop", label: ["Disk space", "Место на диске"] },
   { id: "facts", tab: "personalization", label: ["Facts", "Факты"] },
   {
+    id: "disk-files",
+    tab: "capabilities",
+    label: ["Folders to search in", "Папки для поиска"],
+  },
+  {
     id: "sites",
     tab: "capabilities",
     label: ["Sites for the agent", "Сайты для агента"],
@@ -97,6 +107,7 @@ export const subs: readonly Readonly<{
   { id: "shared", tab: "data", label: ["Shared chats", "Общие чаты"] },
   { id: "files", tab: "data", label: ["Files", "Файлы"] },
   { id: "ratings", tab: "data", label: ["Ratings", "Оценки"] },
+  { id: "deleted", tab: "data", label: ["Recently deleted", "Недавно удалённые"] },
   {
     id: "export",
     tab: "data",
@@ -206,6 +217,18 @@ export const entries: readonly Entry[] = [
     ],
     ["pet-size", "Pet size", "Размер питомца"],
     ["pet-who", "Choose your pet", "Выберите питомца"],
+    [
+      "pet-hands",
+      "Computer control",
+      "Управление компьютером",
+      "mouse keyboard click мышь клавиатура нажимать",
+    ],
+    [
+      "pet-talk",
+      "Talk by holding keys",
+      "Говорить, удерживая клавиши",
+      "voice hotkey голос сочетание",
+    ],
     ["pet-model", "Model for the pet", "Модель питомца"],
     [
       "pet-screen",
@@ -251,6 +274,12 @@ export const entries: readonly Entry[] = [
     ],
     ["tray", "Icon near the clock", "Значок возле часов", "tray трей"],
     ["quick", "Quick question", "Быстрый вопрос", "global глобальная"],
+    [
+      "selected-text",
+      "Help with selected text",
+      "Помощь с выделенным текстом",
+      "translate rewrite перевод исправить",
+    ],
     [
       "dictate-anywhere",
       "Dictate in any program",
@@ -315,6 +344,33 @@ export const entries: readonly Entry[] = [
     ],
   ),
   ...at(
+    "keys",
+    [
+      "key-openrouter",
+      "OpenRouter key",
+      "Ключ OpenRouter",
+      "api byok token токен свой own",
+    ],
+    [
+      "key-openai",
+      "OpenAI key",
+      "Ключ OpenAI",
+      "api byok gpt chatgpt token токен свой own",
+    ],
+    [
+      "key-anthropic",
+      "Anthropic key",
+      "Ключ Anthropic",
+      "api byok claude token токен свой own",
+    ],
+    [
+      "key-google",
+      "Google Gemini key",
+      "Ключ Google Gemini",
+      "api byok token токен свой own",
+    ],
+  ),
+  ...at(
     "code",
     [
       "folders",
@@ -369,11 +425,18 @@ export const entries: readonly Entry[] = [
     ["shared", "Shared chats", "Общие чаты", "links ссылки"],
     ["files", "Files", "Файлы", "uploads загрузки"],
     ["ratings", "Ratings", "Оценки", "like лайк"],
+    ["deleted", "Recently deleted", "Недавно удалённые", "trash restore корзина вернуть"],
     [
       "export",
       "Save my data",
       "Сохранить мои данные",
       "export выгрузка экспорт",
+    ],
+    [
+      "handoff",
+      "Continue on another device",
+      "Продолжать на другом устройстве",
+      "drafts sync handoff черновики синхронизация",
     ],
     [
       "about-data",

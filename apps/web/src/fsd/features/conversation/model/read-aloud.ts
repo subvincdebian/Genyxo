@@ -4,7 +4,7 @@
 
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption, blockquote";
 /** Not read: code, formulas, cards and controls. */
-const SKIP = "pre, .ai-code-block, .katex, .gx-math-block, .gx-math-inline, .gx-rich-slot, button, svg, [aria-hidden='true'], script, style";
+const SKIP = "pre, figcaption, section[data-state], .katex, [data-tex], .gx-math-block, .gx-math-inline, .gx-rich-slot, button, svg, [aria-hidden='true'], script, style";
 
 type Point = { node: Text; offset: number };
 export type Sentence = { text: string; range: Range; block: Element; at: (index: number) => Point };

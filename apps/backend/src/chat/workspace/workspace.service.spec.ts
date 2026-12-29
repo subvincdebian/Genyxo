@@ -38,10 +38,19 @@ function repository(initial: any[] = []) {
       duplicate = factory;
     },
     create: (data: any) => ({ ...data }),
-    findOne: async ({ where }: any) =>
-      rows.find((row) => matches(row, where)) || null,
-    find: async ({ where = {} }: any = {}) =>
-      rows.filter((row) => matches(row, where)),
+    findOne: async ({ where, withDeleted }: any) =>
+      rows.find(
+        (row) => (withDeleted || !row.deletedAt) && matches(row, where),
+      ) || null,
+    find: async ({ where = {}, withDeleted }: any = {}) =>
+      rows.filter(
+        (row) => (withDeleted || !row.deletedAt) && matches(row, where),
+      ),
+    metadata: {
+      columns: ["id", "name", "files", "fileList"].map((propertyName) => ({
+        propertyName,
+      })),
+    },
     save: async (input: any) => {
       const saveOne = (row: any) => {
         if (!row.id) {
@@ -280,6 +289,32 @@ describe("Workspace ownership and shared context", () => {
     expect(provider.mock.calls[0][0].max_tokens).toBe(20);
     expect(provider.mock.calls[0][0].model).toBe("openai/gpt-4o-mini");
   });
+  it("names a chat with the own model that answered in it", async () => {
+    const shared = jest.fn();
+    const own = {
+      open: jest.fn(async () => ({
+        async *write() {
+          yield "Planning a ";
+          yield "garden";
+        },
+      })),
+    };
+    Object.assign(service, {
+      ownKeys: own,
+      openRouter: { chat: { completions: { create: shared } } },
+    });
+    await (
+      service as unknown as {
+        writeTitle: (...args: unknown[]) => Promise<void>;
+      }
+    ).writeTitle(conversations.rows[0], [
+      { content: "How?" },
+      { content: "So.", model: "own/custom-1/my-model" },
+    ]);
+    expect(conversations.rows[0].title).toBe("Planning a garden");
+    expect(own.open).toHaveBeenCalledWith(1, "own/custom-1/my-model");
+    expect(shared).not.toHaveBeenCalled();
+  });
   it("persists favorite state and rejects foreign folder IDs", async () => {
     await service.saveLibrary(1, { isFavorite: true }, 2);
     expect(library.rows[0].isFavorite).toBe(true);
@@ -307,7 +342,8 @@ describe("Workspace ownership and shared context", () => {
   it("keeps deleted generated media out of later library indexing", async () => {
     Object.assign(library.rows[0], { type: "image", sourceMessageId: 9 });
     await service.deleteLibrary(1, 2);
-    expect(library.rows).toHaveLength(0);
+    expect(await library.find()).toHaveLength(0);
+    expect(library.rows[0].deletedAt).toBeInstanceOf(Date);
     expect(await service.hiddenLibrarySources(1)).toEqual([9]);
     expect(await service.hiddenLibrarySources(2)).toEqual([]);
   });
@@ -327,7 +363,9 @@ describe("Workspace ownership and shared context", () => {
     await service.deleteLibrary(1, added[0].id);
     await service.indexGeneratedMedia(1);
     expect(
-      library.rows.filter((row) => String(row.url).startsWith("/api/")),
+      (await library.find()).filter((row) =>
+        String(row.url).startsWith("/api/"),
+      ),
     ).toHaveLength(0);
     expect(await service.hiddenLibrarySources(1)).toEqual([]);
   });
@@ -352,7 +390,9 @@ describe("Workspace ownership and shared context", () => {
       file("mine", "Local.pdf", 7, { provider: "desktop" }),
     );
     const files = () =>
-      library.rows.filter((row) => row.type === "document" && row.url);
+      library.rows.filter(
+        (row) => row.type === "document" && row.url && !row.deletedAt,
+      );
     await service.indexGeneratedMedia(1);
     expect(files()).toMatchObject([
       { name: "Report.pdf", url: "/api/chat/media/new" },
@@ -379,7 +419,8 @@ describe("Workspace ownership and shared context", () => {
     const second = await service.saveLibrary(1, input);
     expect(second.id).toBe(first.id);
     expect(second.url).not.toBe(first.url);
-    const stored = () => media.rows.filter((row) => row.provider === "desktop");
+    const stored = () =>
+      media.rows.filter((row) => row.provider === "desktop" && !row.deletedAt);
     expect(stored()).toHaveLength(1);
     expect(stored()[0].mimeType).toBe("application/pdf");
     await service.deleteLibrary(1, first.id);

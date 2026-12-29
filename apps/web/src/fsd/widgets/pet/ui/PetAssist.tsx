@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { readSelection, type PetReminder, type PetSelection, type SelectionAction } from "../model/pet-assist";
 import styles from "./PetAssist.module.css";
@@ -24,6 +25,7 @@ export function PetNudge({
   onSnooze: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <section
       className={styles.nudge}
@@ -31,7 +33,7 @@ export function PetNudge({
       data-left={left}
       role="status"
       aria-live="polite"
-      aria-label={`Reminder: ${reminder.title}`}
+      aria-label={`${t("pets.reminder", "Reminder")}: ${reminder.title}`}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <header>
@@ -39,18 +41,18 @@ export function PetNudge({
           <WorkspaceIcon name={reminder.failed ? "info" : "clock"} size={15} />
         </span>
         <strong title={reminder.title}>{reminder.title}</strong>
-        <button type="button" className={styles.nudgeClose} aria-label="Dismiss reminder" onClick={onDismiss}>
+        <button type="button" className={styles.nudgeClose} aria-label={t("pets.dismiss_reminder", "Dismiss reminder")} onClick={onDismiss}>
           <WorkspaceIcon name="close" size={14} />
         </button>
       </header>
       {reminder.text && <p>{reminder.text}</p>}
       <footer>
         <button type="button" className={styles.ghost} onClick={onSnooze}>
-          In 10 min
+          {t("pets.snooze", "In 10 min")}
         </button>
         {reminder.link && (
           <button type="button" className={styles.primary} onClick={onOpen}>
-            {reminder.failed ? "Review" : "Open"}
+            {reminder.failed ? t("pets.review", "Review") : t("pets.open", "Open")}
           </button>
         )}
       </footer>
@@ -70,6 +72,7 @@ const ACTIONS: Array<{ action: SelectionAction; label: string; icon: string }> =
  */
 export function PetSelectionBar({ petName, onAction }: { petName: string; onAction: (action: SelectionAction, text: string) => void }) {
   const [selection, setSelection] = useState<PetSelection | null>(null);
+  const { t } = useLanguage();
   const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -130,7 +133,7 @@ export function PetSelectionBar({ petName, onAction }: { petName: string; onActi
       className={styles.selectionBar}
       data-pet-layer=""
       role="toolbar"
-      aria-label={`Ask ${petName} about the selected text`}
+      aria-label={`${t("pets.ask_selected", "Ask about the selected text")}: ${petName}`}
       style={{ top: 0, left: 0, visibility: "hidden" } as CSSProperties}
       onPointerDown={(event) => event.preventDefault()}
     >
@@ -146,7 +149,7 @@ export function PetSelectionBar({ petName, onAction }: { petName: string; onActi
           }}
         >
           <WorkspaceIcon name={icon} size={15} />
-          {action === "ask" ? `Ask ${petName}` : label}
+          {action === "ask" ? `${t("pets.ask", "Ask")} ${petName}` : t(`pets.${action}`, label)}
         </button>
       ))}
     </div>,
@@ -156,16 +159,17 @@ export function PetSelectionBar({ petName, onAction }: { petName: string; onActi
 
 /** Ways to start when the pet's chat is empty. */
 export function PetSuggestions({ onExplainPage }: { onExplainPage: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className={styles.suggestions}>
       <button type="button" onClick={onExplainPage}>
         <WorkspaceIcon name="search" size={16} />
         <span>
-          <strong>Explain this page</strong>
-          <small>What it is and what you can do here</small>
+          <strong>{t("pets.explain_page", "Explain this page")}</strong>
+          <small>{t("pets.explain_page_hint", "What it is and what you can do here")}</small>
         </span>
       </button>
-      <p className={styles.tip}>Select text anywhere to summarize or explain it.</p>
+      <p className={styles.tip}>{t("pets.select_tip", "Select text anywhere to summarize or explain it.")}</p>
     </div>
   );
 }

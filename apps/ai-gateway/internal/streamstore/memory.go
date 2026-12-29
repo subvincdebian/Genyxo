@@ -29,6 +29,7 @@ type MemoryStore struct {
 	mu      sync.RWMutex
 	streams map[string]*streamRecord
 	active  atomic.Int64
+	claims  claimTable
 }
 
 // NewMemoryStore creates a new in-memory resumable stream store.
@@ -48,15 +49,16 @@ func NewMemoryStore(ttl time.Duration, maxLen int) *MemoryStore {
 
 func (s *MemoryStore) Create(_ context.Context, streamID string, cancel context.CancelFunc) error {
 	s.mu.Lock()
-	if _, exists := s.streams[streamID]; !exists {
-		s.streams[streamID] = &streamRecord{
-			notify:  make(chan struct{}),
-			cancel:  cancel,
-			created: time.Now(),
-		}
-		s.active.Add(1)
+	defer s.mu.Unlock()
+	if _, exists := s.streams[streamID]; exists {
+		return ErrStreamExists
 	}
-	s.mu.Unlock()
+	s.streams[streamID] = &streamRecord{
+		notify:  make(chan struct{}),
+		cancel:  cancel,
+		created: time.Now(),
+	}
+	s.active.Add(1)
 	return nil
 }
 
@@ -69,6 +71,10 @@ func (s *MemoryStore) Append(_ context.Context, streamID string, ev Event) (Even
 	}
 
 	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.done {
+		return Event{}, ErrStreamClosed
+	}
 	rec.seq++
 	ev.Seq = rec.seq
 	ev.StreamID = streamID
@@ -85,7 +91,6 @@ func (s *MemoryStore) Append(_ context.Context, streamID string, ev Event) (Even
 	// Broadcast to all waiting subscribers by closing and replacing notify chan.
 	close(rec.notify)
 	rec.notify = make(chan struct{})
-	rec.mu.Unlock()
 	return ev, nil
 }
 
@@ -183,6 +188,7 @@ func (s *MemoryStore) Subscribe(ctx context.Context, streamID string, lastEventI
 
 // CleanupExpired removes finished streams older than TTL.
 func (s *MemoryStore) CleanupExpired() int {
+	s.claims.cleanup()
 	now := time.Now()
 	removed := 0
 	s.mu.Lock()

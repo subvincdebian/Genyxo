@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCredits } from "@/shared/lib/format-credits";
 import Link from "next/link";
 import { readWorkspaceTheme, setWorkspaceTheme, type WorkspaceTheme } from "@/shared/lib/theme";
 import { usePathname, useRouter } from "next/navigation";
@@ -14,10 +15,10 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { useLanguage } from "@/shared/i18n";
-import { formatCredits } from "@/shared/lib/format-credits";
-import { useSessionProfile } from "@/entities/session";
+import { signOutSession, useSessionProfile, useUnreadCount } from "@/entities/session";
 import { Avatar } from "@/shared/ui/Avatar";
 import {
   CreateProjectDialog,
@@ -117,6 +118,7 @@ export function WorkspaceSidebar({
   } = workspace;
   const { lang, t } = useLanguage();
   const profile = useSessionProfile();
+  const unread = useUnreadCount(Boolean(profile));
   const copy = useMemo(() => sidebarCopy(lang), [lang]);
   const label = (key: keyof typeof copy) =>
     t(`workspace.sidebar.${key}`, copy[key]);
@@ -927,7 +929,7 @@ export function WorkspaceSidebar({
       </button>
     );
   }
-  function menuLink(text: string, href: string, icon: string) {
+  function menuLink(text: string, href: string, icon: string, extra?: ReactNode) {
     return (
       <Link
         role="menuitem"
@@ -940,6 +942,7 @@ export function WorkspaceSidebar({
       >
         <WorkspaceIcon name={icon} size={16} />
         <span>{text}</span>
+        {extra}
       </Link>
     );
   }
@@ -1443,7 +1446,11 @@ export function WorkspaceSidebar({
           <button
             type="button"
             className="ws-nav-item ws-btn ws-footer-menu"
-            aria-label={label("menu")}
+            aria-label={
+              profile
+                ? `${profile.name}, ${Number(profile.credits || 0).toLocaleString(lang)} ${t("workspace.credits", "credits")}${unread ? `, ${t("account.unread", "{n} unread").replace("{n}", String(unread))}` : ""}, ${label("menu")}`
+                : label("menu")
+            }
             aria-haspopup="menu"
             aria-expanded={menu?.kind === "footer"}
             onClick={(event) => openMenu(event, { kind: "footer" })}
@@ -1456,6 +1463,7 @@ export function WorkspaceSidebar({
                     src={profile.avatar || undefined}
                     size={32}
                   />
+                  {unread > 0 && <span className="gx-account-unread" />}
                 </span>
                 <span className="ws-expanded-label gx-account-copy">
                   <span className="gx-account-name">{profile.name}</span>
@@ -1466,7 +1474,7 @@ export function WorkspaceSidebar({
                   </span>
                 </span>
                 <span className="ws-expanded-label gx-account-more">
-                  <WorkspaceIcon name="more" size={18} />
+                  <WorkspaceIcon name="chevron" size={16} />
                 </span>
               </>
             ) : (
@@ -1604,7 +1612,25 @@ export function WorkspaceSidebar({
             )}
             {menu.kind === "footer" && (
               <>
-                {menuLink(label("history"), "/profile#transactions", "clock")}
+                {profile && (
+                  <>
+                    {menuLink(t("account.top_up", "Add credits"), "/#products", "gem")}
+                    {menuLink(t("account.payments", "Payment history"), "/profile#transactions", "clock")}
+                    <div className="ws-menu-divider" />
+                    {menuLink(t("account.profile_settings", "Profile & settings"), "/profile#profile", "user")}
+                    {menuLink(
+                      t("menu.notifications", "Notifications"),
+                      "/notifications",
+                      "bell",
+                      unread ? (
+                        <span className="ws-menu-count" aria-label={t("account.unread", "{n} unread").replace("{n}", String(unread))}>
+                          {unread > 99 ? "99+" : unread}
+                        </span>
+                      ) : null,
+                    )}
+                    {menuLink(t("menu.language", "Language"), "/profile#language", "globe")}
+                  </>
+                )}
                 <WorkspaceSubmenu label={label("theme")} icon="settings">
                   {(["your", "dark", "light"] as const).map((value) => (
                     <button
@@ -1638,6 +1664,20 @@ export function WorkspaceSidebar({
                 {menuLink(label("privacy"), "/policies/privacy-policy", "file")}
                 {menuLink(label("terms"), "/policies/terms-of-service", "file")}
                 {menuLink(label("faq"), "/policies/faq", "help")}
+                {profile && (
+                  <>
+                    <div className="ws-menu-divider" />
+                    {Boolean(profile.role) && profile.role !== "user" && menuLink(t("account.admin_dashboard", "Admin dashboard"), "/admin", "settings")}
+                    {menuAction(
+                      t("account.sign_out", "Sign out"),
+                      () => {
+                        closeMenu();
+                        void signOutSession();
+                      },
+                      "logout",
+                    )}
+                  </>
+                )}
               </>
             )}
             {menu.kind === "entity" && (

@@ -1,16 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
+import { BACKEND_URL, internalHeaders, report } from "./report";
 
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3000";
-const INTERNAL_TOKEN = process.env.INTERNAL_WORKER_TOKEN || "";
 const FAL_KEY = process.env.FAL_KEY || "";
-
-function internalHeaders(idempotencyKey?: string): Record<string, string> {
-  return {
-    "Content-Type": "application/json",
-    ...(INTERNAL_TOKEN ? { "x-worker-token": INTERNAL_TOKEN } : {}),
-    ...(idempotencyKey ? { "x-idempotency-key": idempotencyKey } : {}),
-  };
-}
 
 function assertFalQueueUrl(raw: string): string {
   const parsed = new URL(raw);
@@ -131,6 +122,13 @@ export async function pollMediaJobStatus(input: {
       redirect: "error",
       signal: AbortSignal.timeout(30_000),
     });
+    if (resultResp.status === 429 || resultResp.status >= 500)
+      throw new Error(`Video result is not available (${resultResp.status})`);
+    if (!resultResp.ok)
+      return {
+        status: "FAILED",
+        error: "The provider could not make this video",
+      };
     const resultData = (await resultResp.json().catch(() => ({}))) as {
       video?: { url?: string };
     };
@@ -199,10 +197,5 @@ export async function markMediaFailed(input: {
   mediaId: string;
   error: string;
 }): Promise<void> {
-  await fetch(`${BACKEND_URL}/internal/workers/media/fail`, {
-    method: "POST",
-    headers: internalHeaders(`media:fail:${input.mediaId}`),
-    body: JSON.stringify(input),
-    signal: AbortSignal.timeout(15_000),
-  }).catch(() => undefined);
+  await report("media/fail", `media:fail:${input.mediaId}`, input);
 }

@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockApi } from './fixtures';
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 test('homepage motion follows scroll and respects reduced motion', async ({page}) => {
   await mockApi(page);
   await page.goto('/');
@@ -21,7 +20,7 @@ test('homepage motion follows scroll and respects reduced motion', async ({page}
   await expect(page.locator('.navbar a[href="#products"]')).toHaveAttribute('aria-current','location');
   await page.locator('#about').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY));
   await expect(page.locator('.navbar a[href="#about"]')).toHaveAttribute('aria-current','location');
-  await expect(page.locator('.gx-footer-column a[href="/policies/privacy-policy.html"]')).toHaveText('Privacy policy');
+  await expect(page.locator('.gx-footer-column a[href="/policies/privacy-policy"]')).toHaveText('Privacy policy');
 });
 test('homepage defaults to English and fits a narrow screen',async({page})=>{
   await mockApi(page);
@@ -95,8 +94,9 @@ test('catalogue cards replay when returning and stay visible after disabling mot
   await page.goto('/');
   const firstCard=page.locator('#productsGrid .product-card').first();
   await expect(firstCard).toBeVisible();
+  await page.locator('.gx-scroll-ready').first().waitFor({state:'attached'});
   await page.locator('#productsGrid').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY-200));
-  await expect(firstCard).toHaveCSS('opacity','1');
+  await expect(firstCard).toHaveAttribute('style',/opacity: 1;/);
   await page.locator('#about').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY+150));
   await expect(firstCard).toHaveCSS('opacity','0');
   await page.locator('#productsGrid').evaluate(el=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY-200));

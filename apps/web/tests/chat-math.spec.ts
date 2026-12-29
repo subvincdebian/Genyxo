@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 
 const chat = { id: 43, title: "Math", projectId: null, pinnedAt: null, archivedAt: null, updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
 
@@ -44,15 +43,15 @@ test("formulas render with KaTeX, and nothing else in the answer breaks", async 
   const answer = await open(page, SOLUTION);
 
   // Inline, display, inside a list and inside a table.
-  await expect(answer.locator(".gx-math-inline .katex")).toHaveCount(4);
-  await expect(answer.locator(".gx-math-block .katex-display")).toHaveCount(2);
-  await expect(answer.locator("ol > li").first().locator(".gx-math-block")).toHaveCount(1);
+  await expect(answer.locator("[data-tex]:not([data-display]) .katex")).toHaveCount(4);
+  await expect(answer.locator("[data-display] .katex-display")).toHaveCount(2);
+  await expect(answer.locator("ol > li").first().locator("[data-display]")).toHaveCount(1);
   await expect(answer.locator("ol > li")).toHaveCount(2);
   await expect(answer.locator("table td .katex")).toHaveCount(1);
   await expect(answer.locator(".katex-html").first()).toBeVisible();
 
   // The aligned steps keep each line.
-  const steps = answer.locator(".gx-math-block").first();
+  const steps = answer.locator("[data-display]").first();
   await expect(steps.locator(".katex-html")).toContainText("(x−2)(x−3)");
 
   // Money, inline code and LaTeX that cannot be read are left as written.
@@ -67,7 +66,7 @@ test("formulas render with KaTeX, and nothing else in the answer breaks", async 
 test("a formula copies as its LaTeX", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const answer = await open(page, "Pythagoras:\n\n$$a^2 + b^2 = c^2$$\n");
-  const block = answer.locator(".gx-math-block");
+  const block = answer.locator("[data-display]");
   await block.hover();
   const copy = block.getByRole("button", { name: "Copy LaTeX" });
   await expect(copy).toBeVisible();
@@ -95,7 +94,8 @@ test("a wide formula scrolls inside its frame instead of widening the answer", a
   await page.setViewportSize({ width: 420, height: 800 });
   const terms = Array.from({ length: 40 }, (_, index) => `x_{${index + 1}}`).join(" + ");
   const answer = await open(page, `$$S = ${terms}$$`);
-  const scroll = answer.locator(".gx-math-scroll");
+  const scroll = answer.locator("[data-scroll]");
+  await expect(scroll.locator(".katex-display")).toBeVisible();
   const { client, width, answerWidth } = await scroll.evaluate((node) => ({
     client: node.clientWidth,
     width: node.scrollWidth,

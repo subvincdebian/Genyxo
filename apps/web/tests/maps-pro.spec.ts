@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 
 const here = { latitude: 50.4501, longitude: 30.5234 };
 const novus = { id: "N1", name: "Novus", lat: 50.4466, lng: 30.5231, kind: "supermarket", distance: 390, address: "Khreshchatyk 22" };
@@ -42,7 +41,7 @@ async function setup(page: Page, options: { saved?: object[]; onStream?: (body: 
     if (path === "/chat/history/41") { await route_.fulfill({ json: [{ id: 1, sender: "user", content: "Plan my weekend" }] }); return true; }
     if (path === "/chat/stream") {
       options.onStream?.(route_.request().postDataJSON());
-      await route_.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: "Here.", conversationId: 7 }, { token: `\n\n\`\`\`genyxo-map\n${JSON.stringify(card)}\n\`\`\`\n\n`, conversationId: 7 }, { done: true, conversationId: 7 }) });
+      await route_.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: "Here.", conversationId: 7 }, { token: `\n\n\`\`\`genyxo-map\n${JSON.stringify(card)}\n\`\`\`\n\n`, conversationId: 7 }, { status: "done", messageId: 9001, creditBalance: 100, conversationId: 7 }) });
       return true;
     }
     return false;

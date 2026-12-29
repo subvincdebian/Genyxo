@@ -135,25 +135,18 @@ describe("P0 Security Regressions (Core & Auth)", () => {
       else process.env.METRICS_SCRAPE_TOKEN = prevToken;
     });
 
-    it("blocks public IP addresses when no scrape token is configured", async () => {
-      delete process.env.METRICS_SCRAPE_TOKEN;
-      const ctrl = new MetricsController({
-        getMetrics: async () => "up 1",
-      } as any);
-      await expect(
-        ctrl.getMetrics({ raw: { socket: { remoteAddress: "203.0.113.10" } } }),
-      ).rejects.toThrow(ForbiddenException);
-    });
-
-    it("allows loopback IP addresses", async () => {
-      delete process.env.METRICS_SCRAPE_TOKEN;
-      const ctrl = new MetricsController({
-        getMetrics: async () => "up 1",
-      } as any);
-      await expect(
-        ctrl.getMetrics({ raw: { socket: { remoteAddress: "127.0.0.1" } } }),
-      ).resolves.toBe("up 1");
-    });
+    it.each(["203.0.113.10", "127.0.0.1"])(
+      "is closed to %s without a scrape token",
+      async (remoteAddress) => {
+        delete process.env.METRICS_SCRAPE_TOKEN;
+        const ctrl = new MetricsController({
+          getMetrics: async () => "up 1",
+        } as any);
+        await expect(
+          ctrl.getMetrics({ raw: { socket: { remoteAddress } } }),
+        ).rejects.toThrow("Not Found");
+      },
+    );
 
     it("enforces METRICS_SCRAPE_TOKEN when configured", async () => {
       process.env.METRICS_SCRAPE_TOKEN = "secret-scrape-token";

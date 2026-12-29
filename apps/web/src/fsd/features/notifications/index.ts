@@ -1,2 +1,2 @@
-export { NotificationsContent } from "./ui/notifications-content";
-// Controller public API
+export { useNotifications } from "./model/use-notifications";
+export type { NotificationItem } from "./model/notifications-api";

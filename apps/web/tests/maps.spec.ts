@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 
 const here = { latitude: 50.4501, longitude: 30.5234 };
 const places = [
@@ -22,7 +21,7 @@ async function maps(page: Page, onStream: (body: Record<string, unknown>) => voi
     if (path.startsWith("/chat/maps/route")) { await route.fulfill({ json: { mode: "walking", distance: 420, duration: 330, geometry: [[30.5234, 50.4501], [30.5256, 50.4497]], steps: [] } }); return true; }
     if (path === "/chat/stream") {
       onStream(route.request().postDataJSON());
-      await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: "Two supermarkets are close by.", conversationId: 41 }, { token: `\n\n\`\`\`genyxo-map\n${JSON.stringify(card)}\n\`\`\`\n\n`, conversationId: 41 }, { done: true, conversationId: 41 }) });
+      await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: "Two supermarkets are close by.", conversationId: 41 }, { token: `\n\n\`\`\`genyxo-map\n${JSON.stringify(card)}\n\`\`\`\n\n`, conversationId: 41 }, { status: "done", messageId: 9001, creditBalance: 100, conversationId: 41 }) });
       return true;
     }
     return false;
@@ -77,10 +76,10 @@ test("Maps asks for the location, opens a live map and sends questions with it",
   }));
 });
 
-test("the Overview menu opens Maps", async ({ page }) => {
+test("the More menu opens Maps", async ({ page }) => {
   await maps(page, () => undefined);
   await page.goto("/chat");
-  await page.getByRole("button", { name: /overview/i }).first().click();
+  await page.getByRole("complementary", { name: "Workspace navigation" }).getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: "Maps" }).click();
   await expect(page).toHaveURL(/\/maps$/);
   await expect(page.locator(".gx-maps-head h1")).toHaveText("Maps");
@@ -92,7 +91,7 @@ test("while the model works, an orb names the current step", async ({ page }) =>
   await authenticate(page);
   await mockApi(page, async (route, path) => {
     if (path === "/chat/workspace") { await route.fulfill({ json: { conversations: [], projects: [], preferences: { timezone: "UTC", timezoneInitialized: true }, capabilities: {} } }); return true; }
-    if (path === "/chat/stream") { await gate; await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: "Done.", conversationId: 7 }, { done: true, conversationId: 7 }) }); return true; }
+    if (path === "/chat/stream") { await gate; await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: "Done.", conversationId: 7 }, { status: "done", messageId: 9001, creditBalance: 100, conversationId: 7 }) }); return true; }
     return false;
   });
   await page.goto("/chat");

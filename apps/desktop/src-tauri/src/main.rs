@@ -15,9 +15,15 @@ mod code_terminal;
 #[cfg(product)]
 mod code_workspace;
 #[cfg(product)]
+mod computer_sound;
+#[cfg(product)]
 mod desktop_prefs;
 #[cfg(test)]
 mod execution_gate;
+#[cfg(product)]
+mod file_index;
+#[cfg(product)]
+mod file_text;
 #[cfg(product)]
 mod font_files;
 #[cfg(all(windows, feature = "native-account-lab"))]
@@ -54,6 +60,10 @@ mod os;
 #[cfg(target_os = "macos")]
 #[path = "macos/mod.rs"]
 mod os;
+#[cfg(product)]
+mod pet_hands;
+#[cfg(product)]
+mod pet_record;
 #[cfg(product)]
 mod pet_window;
 #[cfg(test)]
@@ -388,11 +398,21 @@ pub(crate) fn leave(app: &AppHandle) {
 fn main() {
     #[cfg(product)]
     {
+        if file_text::child() {
+            return;
+        }
         os::startup::wait_for_previous();
         if !os::startup::only_one() {
             return;
         }
     }
+    let context = tauri::generate_context!();
+    #[cfg(all(windows, product))]
+    let context = {
+        let mut context = context;
+        context.set_default_window_icon(Some(os::icon::window()));
+        context
+    };
     let builder = tauri::Builder::default();
     #[cfg(product)]
     let builder = builder
@@ -444,6 +464,8 @@ fn main() {
             app.manage(Account::from_environment());
             app.manage(native_workspace::Turns::default());
             app.manage(code_workspace::CodeState::default());
+            app.manage(file_index::FileIndex::default());
+            app.manage(computer_sound::Sound::default());
             app.manage(code_terminal::Terminals::default());
             app.manage(app_update::Updates::default());
             app.manage(pet_window::Pet::default());
@@ -530,6 +552,8 @@ fn main() {
             #[cfg(product)]
             code_workspace::desktop_code_trust,
             #[cfg(product)]
+            code_workspace::desktop_code_permit,
+            #[cfg(product)]
             code_workspace::desktop_code_status,
             #[cfg(product)]
             code_workspace::desktop_code_mode,
@@ -569,6 +593,24 @@ fn main() {
             code_workspace::desktop_code_cancel,
             #[cfg(product)]
             code_documents::desktop_code_documents,
+            #[cfg(product)]
+            computer_sound::desktop_sound_start,
+            #[cfg(product)]
+            computer_sound::desktop_sound_read,
+            #[cfg(product)]
+            computer_sound::desktop_sound_stop,
+            #[cfg(product)]
+            file_index::desktop_files_state,
+            #[cfg(product)]
+            file_index::desktop_files_add,
+            #[cfg(product)]
+            file_index::desktop_files_remove,
+            #[cfg(product)]
+            file_index::desktop_files_refresh,
+            #[cfg(product)]
+            file_index::desktop_files_find,
+            #[cfg(product)]
+            file_index::desktop_files_open,
             #[cfg(product)]
             code_documents::desktop_code_document,
             #[cfg(product)]
@@ -614,6 +656,36 @@ fn main() {
             #[cfg(product)]
             pet_window::desktop_pet_home,
             #[cfg(product)]
+            pet_hands::desktop_hands_allowed,
+            #[cfg(product)]
+            pet_hands::desktop_hands_allow,
+            #[cfg(product)]
+            pet_hands::desktop_hands_begin,
+            #[cfg(product)]
+            pet_hands::desktop_hands_hold,
+            #[cfg(product)]
+            pet_hands::desktop_hands_end,
+            #[cfg(product)]
+            pet_hands::desktop_hands_look,
+            #[cfg(product)]
+            pet_hands::desktop_hands_picture,
+            #[cfg(product)]
+            pet_hands::desktop_hands_act,
+            #[cfg(product)]
+            pet_hands::desktop_hands_clicked,
+            #[cfg(product)]
+            pet_hands::desktop_hands_calm,
+            #[cfg(product)]
+            pet_record::desktop_record_begin,
+            #[cfg(product)]
+            pet_record::desktop_record_notes,
+            #[cfg(product)]
+            pet_record::desktop_record_end,
+            #[cfg(product)]
+            pet_hands::desktop_hands_places,
+            #[cfg(product)]
+            pet_hands::desktop_hands_only,
+            #[cfg(product)]
             desktop_prefs::desktop_prefs,
             #[cfg(product)]
             desktop_prefs::desktop_prefs_save,
@@ -644,6 +716,10 @@ fn main() {
             #[cfg(product)]
             quick_window::desktop_quick_send,
             #[cfg(product)]
+            quick_window::desktop_quick_selection,
+            #[cfg(product)]
+            quick_window::desktop_quick_replace,
+            #[cfg(product)]
             quick_window::desktop_quick_take,
             #[cfg(product)]
             code_workspace::desktop_code_worktrees,
@@ -670,7 +746,7 @@ fn main() {
             #[cfg(all(windows, feature = "native-account-lab"))]
             lab_chat::lab_chat_stop,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to start the local desktop shell")
         .run(|app, evt| {
             #[cfg(all(target_os = "macos", product))]

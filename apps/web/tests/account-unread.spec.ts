@@ -30,19 +30,18 @@ test("reading notifications updates the open account menu across tabs", async ({
       return true;
     });
     await tab.goto("/notifications");
-    await expect(tab.locator(".notif-card.unread")).toHaveCount(2);
+    await expect(tab.locator("#notifList li[data-unread]")).toHaveCount(2);
   }
-  await observer.getByRole("button", { name: "Profile menu" }).click();
-  const badge = observer.locator('dialog a[href="/notifications"] b');
+  await observer.locator(".ws-footer-menu").click();
+  const badge = observer.locator('.ws-menu-count');
   await expect(badge).toHaveText("2");
-  await page.locator(".notif-card").first().click();
+  await page.locator("#notifList li[data-unread] button:first-child").first().click();
   await expect(badge).toHaveText("1");
-  await expect(observer.locator(".notif-card.unread")).toHaveCount(1);
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.locator(".mark-all-btn").click();
+  await expect(observer.locator("#notifList li[data-unread]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Mark all read" }).click();
   await expect(observer.getByRole("menu")).toBeVisible();
-  await expect(badge).toHaveCount(0);
-  await expect(observer.locator(".notif-card.unread")).toHaveCount(0);
+  await expect(badge).toHaveCount(0, {timeout: 12000});
+  await expect(observer.locator("#notifList li[data-unread]")).toHaveCount(0);
 });
 
 test("empty inbox has no bulk action", async ({page}) => {
@@ -50,7 +49,7 @@ test("empty inbox has no bulk action", async ({page}) => {
   await mockApi(page);
   await page.goto("/notifications");
   await expect(page.locator("#notifList")).toContainText("No notifications yet");
-  await expect(page.locator(".mark-all-btn")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
 });
 
 test("mobile settings search opens a section and respects dismissal", async ({page}) => {

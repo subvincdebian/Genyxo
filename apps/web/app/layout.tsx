@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import {
   SITE_DESCRIPTION,
   SITE_IMAGE,
-  SITE_LANGUAGES,
   SITE_NAME,
   SITE_TITLE,
   SITE_TWITTER_HANDLE,
   SITE_URL,
+  splitLocale,
 } from "@/shared/config/site";
 import { LanguageProvider } from "@/shared/i18n";
 import { AppQueryProvider } from "@/shared/lib/query-provider";
@@ -19,6 +19,7 @@ import { SessionCookieSync } from "@/shared/ui/SessionCookieSync";
 import { NotificationSync } from "@/shared/ui/NotificationSync";
 import { BreakReminder } from "@/shared/ui/BreakReminder";
 import { NavigationProgress } from "@/shared/ui/NavigationProgress";
+import { OfflineSync } from "@/shared/ui/OfflineSync";
 import { PetHost } from "./pet-host";
 import { CIRCLE_TRANSITION_CSS, CIRCLE_TRANSITION_SCRIPT } from "@/shared/lib/checkout-transition";
 import "@/shared/styles/tailwind.css";
@@ -27,55 +28,18 @@ import "@/shared/styles/fonts.css";
 import "@/shared/styles/avatar.css";
 import "@/shared/ui/appearance.css";
 
-const SUPPORTED_LOCALES = new Set<string>(SITE_LANGUAGES);
-
-async function resolveRequestLocale(): Promise<string> {
-  try {
-    const cookieStore = await cookies();
-    const cookieLang = (
-      cookieStore.get("genyxo_lang")?.value ||
-      cookieStore.get("lang")?.value ||
-      ""
-    )
-      .trim()
-      .toLowerCase()
-      .split("-")[0];
-    if (SUPPORTED_LOCALES.has(cookieLang)) return cookieLang;
-
-    const headerStore = await headers();
-    const acceptLanguage = headerStore.get("accept-language") || "";
-    for (const part of acceptLanguage.split(",")) {
-      const code = part.split(";")[0]?.trim().toLowerCase().split("-")[0] || "";
-      if (SUPPORTED_LOCALES.has(code)) return code;
-    }
-  } catch {
-    // Fallback to default locale during static prerendering.
-  }
-  return "en";
-}
-
-// Site-wide defaults; pages override title, description and canonical.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: SITE_TITLE, template: `%s — ${SITE_NAME}` },
+  title: { default: SITE_TITLE, template: `%s | ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   creator: SITE_NAME,
   publisher: SITE_NAME,
   category: "technology",
   formatDetection: { telephone: false, email: false, address: false },
-  alternates: {
-    languages: {
-      en: "/",
-      uk: "/",
-      de: "/",
-      es: "/",
-      fr: "/",
-      "x-default": "/",
-    },
-  },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
       { url: "/images/logo.svg", type: "image/svg+xml" },
       { url: "/images/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/images/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -102,18 +66,23 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0b1513",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0c0d0d" },
+    { media: "(prefers-color-scheme: light)", color: "#fbfcfb" },
+  ],
   interactiveWidget: "resizes-content",
 };
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await resolveRequestLocale();
+  const requestHeaders = await headers();
+  const { language } = splitLocale(requestHeaders.get("x-pathname") ?? "/");
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
+  const inPortal = requestHeaders.has("x-genyxo-portal");
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={language} suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
-        {/* Circular checkout transition: must run before the first paint. */}
         <style dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_CSS }} />
-        <script dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
       </head>
       <body data-gx-ui-root="">
         <AppQueryProvider>
@@ -125,8 +94,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <NotificationSync />
             <BreakReminder />
             <NavigationProgress />
+            <OfflineSync />
             {children}
-            <PetHost />
+            {!inPortal && <PetHost />}
           </LanguageProvider>
         </AppQueryProvider>
       </body>

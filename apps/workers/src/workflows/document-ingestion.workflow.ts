@@ -1,4 +1,4 @@
-import { proxyActivities } from "@temporalio/workflow";
+import { patched, proxyActivities } from "@temporalio/workflow";
 import type * as ingestionActivities from "../activities/ingestion.activities";
 import type {
   DocumentIngestionInput,
@@ -17,6 +17,16 @@ const activities = proxyActivities<typeof ingestionActivities>({
   },
 });
 
+const reports = proxyActivities<typeof ingestionActivities>({
+  startToCloseTimeout: "30 seconds",
+  retry: {
+    initialInterval: "3s",
+    backoffCoefficient: 2,
+    maximumInterval: "5 minutes",
+    maximumAttempts: 30,
+  },
+});
+
 /**
  * Offloads PDF/DOCX/OCR parsing, chunking, and embedding generation from the API process.
  */
@@ -24,6 +34,20 @@ export async function DocumentIngestionWorkflow(
   input: DocumentIngestionInput,
 ): Promise<DocumentIngestionOutput> {
   try {
+    if (patched("document-by-reference")) {
+      const ingested = await activities.ingestDocument({
+        sourceId: input.sourceId,
+        userId: input.userId,
+        projectId: input.projectId,
+        title: input.title,
+        mimeType: input.mimeType ?? null,
+        ...(input.fileBase64 ? { fileBase64: input.fileBase64 } : {}),
+        maxCharacters: input.maxCharacters ?? 2_000_000,
+        maxMemoryMb: input.maxMemoryMb ?? 512,
+      });
+      return { sourceId: input.sourceId, status: "ready", ...ingested };
+    }
+
     const extracted = await activities.extractDocumentPages({
       sourceId: input.sourceId,
       userId: input.userId,
@@ -66,7 +90,7 @@ export async function DocumentIngestionWorkflow(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Document ingestion failed";
-    await activities.markDocumentFailed({
+    await reports.markDocumentFailed({
       sourceId: input.sourceId,
       error: message,
     });

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import DOMPurify from "dompurify";
+import { diagramSvg } from "@/shared/lib/answer-html";
 import { useLanguage } from "@/shared/i18n";
 import { FullScreen } from "./DataTable";
 import styles from "./DataTable.module.css";
@@ -75,7 +75,7 @@ async function draw(source: string, theme: Theme) {
   try {
     await mermaid.parse(source);
     const { svg } = await mermaid.render(id, source);
-    return DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, ADD_TAGS: ["style"] });
+    return diagramSvg(svg);
   } finally {
     // A failed render leaves its scratch node behind.
     document.getElementById(id)?.remove();

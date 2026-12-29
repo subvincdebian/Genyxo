@@ -1,8 +1,9 @@
 // Ephemeral Browser Pool: one isolated Chromium process per session with hard TTL,
 // zero shared cookies/cache/GPU process between tenants, and mandatory egress proxy.
-import { createEgressProxy } from "./egress-proxy.mjs";
+import { createEgressProxy, proxyPassword, PROXY_USER } from "./egress-proxy.mjs";
 
 export const DEFAULT_MAX_SESSIONS = 6;
+export const DEFAULT_MAX_PER_TENANT = 2;
 export const DEFAULT_IDLE_MS = 5 * 60 * 1000;
 export const DEFAULT_HARD_TTL_MS = 10 * 60 * 1000;
 export const NAV_TIMEOUT = 25_000;
@@ -25,6 +26,7 @@ export class EphemeralBrowserPool {
     launcher,
     allowedFn,
     maxSessions = DEFAULT_MAX_SESSIONS,
+    maxPerTenant = DEFAULT_MAX_PER_TENANT,
     idleMs = DEFAULT_IDLE_MS,
     hardTtlMs = DEFAULT_HARD_TTL_MS,
     egressProxyUrl = process.env.EGRESS_PROXY_URL || "",
@@ -35,6 +37,8 @@ export class EphemeralBrowserPool {
     this.launcher = launcher;
     this.allowedFn = allowedFn;
     this.maxSessions = maxSessions;
+    this.maxPerTenant = maxPerTenant;
+    this.starting = 0;
     this.idleMs = idleMs;
     this.hardTtlMs = hardTtlMs;
     this.egressProxyUrl = egressProxyUrl.trim();
@@ -82,18 +86,30 @@ export class EphemeralBrowserPool {
       return entry;
     }
 
-    if (this.sessions.size >= this.maxSessions) {
-      const oldest = [...this.sessions.entries()].sort((a, b) => a[1].used - b[1].used)[0];
-      if (oldest) {
-        await this.close(oldest[0]);
-      }
+    await this.reapExpired();
+    const own = [...this.sessions.entries()]
+      .filter(([, item]) => item.tenantId === String(tenantId || ""))
+      .sort((a, b) => a[1].used - b[1].used);
+    if (own.length >= this.maxPerTenant) await this.close(own[0][0]);
+    if (this.sessions.size + this.starting >= this.maxSessions)
+      throw Object.assign(new Error("All browsers are busy, try again in a minute"), { status: 429 });
+    this.starting += 1;
+    try {
+      return await this.start(key, tenantId, now);
+    } finally {
+      this.starting -= 1;
     }
+  }
 
+  async start(key, tenantId, now) {
     const proxyUrl = await this.resolveProxyUrl();
     // Launch a dedicated, ephemeral Chromium process per session (no shared GPU/cache/cookies).
     const browser = await this.launcher.launch({
       args: [...ISOLATED_CHROMIUM_ARGS],
-      proxy: { server: proxyUrl },
+      proxy: {
+        server: proxyUrl,
+        ...(this.egressProxyUrl && proxyPassword() ? { username: PROXY_USER, password: proxyPassword() } : {}),
+      },
     });
 
     const context = await browser.newContext({
@@ -115,7 +131,7 @@ export class EphemeralBrowserPool {
     const page = await context.newPage();
     page.setDefaultTimeout(NAV_TIMEOUT);
 
-    entry = {
+    const entry = {
       key,
       tenantId: String(tenantId || ""),
       browser,

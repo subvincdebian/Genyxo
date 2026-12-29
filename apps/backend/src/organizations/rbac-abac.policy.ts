@@ -6,7 +6,9 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { OrgRole } from "@genyxo/db";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
+import { OrgMembership, OrgRole } from "@genyxo/db";
 
 export enum OrgPermission {
   ORG_READ = "org:read",
@@ -115,41 +117,57 @@ export const ORG_PERMISSIONS_KEY = "org_permissions";
 export const RequireOrgPermissions = (...permissions: OrgPermission[]) =>
   SetMetadata(ORG_PERMISSIONS_KEY, permissions);
 
+const RANK: Record<OrgRole, number> = {
+  [OrgRole.OWNER]: 3,
+  [OrgRole.ADMIN]: 2,
+  [OrgRole.BILLING_ADMIN]: 1,
+  [OrgRole.AUDITOR]: 1,
+  [OrgRole.MEMBER]: 0,
+};
+
+export const mayAssignRole = (
+  actor: OrgRole,
+  target: OrgRole,
+  current?: OrgRole,
+) =>
+  RANK[actor] >= RANK[target] &&
+  (current === undefined || RANK[actor] >= RANK[current]);
+
+export const permissionsOf = (role: OrgRole) => ROLE_PERMISSIONS[role];
+
 @Injectable()
 export class OrgAccessGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    @InjectRepository(OrgMembership)
+    private readonly memberships: Repository<OrgMembership>,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const required = this.reflector.getAllAndOverride<OrgPermission[]>(
       ORG_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (!required || required.length === 0) {
-      return true;
-    }
-
     const req = context.switchToHttp().getRequest();
-    const membership = req.orgMembership as
-      | { role: OrgRole; attributes?: Record<string, unknown> | null }
-      | undefined;
-
-    if (!membership) {
+    const orgId = req.params?.orgId;
+    const userId = Number(req.user?.id);
+    if (!required?.length)
+      throw new ForbiddenException("This action has no access rule");
+    if (typeof orgId !== "string" || !Number.isSafeInteger(userId))
       throw new ForbiddenException("Organization membership required");
-    }
-
-    const ok = evaluateOrgAccess(required, {
-      role: membership.role,
-      attributes: membership.attributes,
-      targetWorkspaceId: req.params?.workspaceId ?? req.body?.workspaceId,
-      apiKeyScopes: req.apiKey?.scopes,
+    const membership = await this.memberships.findOne({
+      where: { orgId, userId, active: true },
     });
-
-    if (!ok) {
-      throw new ForbiddenException(
-        "Insufficient organization RBAC/ABAC permissions",
-      );
-    }
-
+    if (
+      !membership ||
+      !evaluateOrgAccess(required, {
+        role: membership.role,
+        attributes: membership.attributes,
+        targetWorkspaceId: req.params?.workspaceId ?? req.body?.workspaceId,
+      })
+    )
+      throw new ForbiddenException("Not allowed in this organization");
+    req.orgMembership = membership;
     return true;
   }
 }

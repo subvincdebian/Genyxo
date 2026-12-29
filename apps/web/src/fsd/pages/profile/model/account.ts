@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type Account = {
   id: number;
@@ -136,7 +136,19 @@ export async function accountDownload(path: string): Promise<string> {
   return name;
 }
 
-export function useAccountResource<T>(path: string) {
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const hasLists =
+  (...keys: readonly string[]) =>
+  (value: unknown) =>
+    isObject(value) && keys.every((key) => Array.isArray(value[key]));
+
+export function useAccountResource<T>(
+  path: string,
+  isValid?: (value: unknown) => boolean,
+) {
+  const check = useRef(isValid);
   const [state, setState] = useState<{
     path: string;
     data: T | null;
@@ -148,8 +160,14 @@ export function useAccountResource<T>(path: string) {
     const request = new AbortController();
     accountRequest<T>(path, { signal: request.signal }).then(
       (data) => {
-        if (!request.signal.aborted)
-          setState({ path, data, error: null, loading: false });
+        if (request.signal.aborted) return;
+        const complete = !check.current || check.current(data);
+        setState({
+          path,
+          data: complete ? data : null,
+          error: complete ? null : new AccountError("Incomplete response", 502),
+          loading: false,
+        });
       },
       (error) => {
         if (!request.signal.aborted)

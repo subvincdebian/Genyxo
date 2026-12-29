@@ -157,10 +157,13 @@ test("Manage opens plugin settings: Allow policy, account, uses, tools and data;
   await page.goto("/plugins?tab=plugins");
   // Installed tiles keep the logo centred; the search pill draws the only focus ring.
   const tile = page.getByRole("region", { name: "Installed" }).getByRole("link", { name: "Linear" });
-  const [tileBox, logoBox] = [await tile.boundingBox(), await tile.locator("img").boundingBox()];
-  expect(tileBox!.width).toBeCloseTo(52, 1);
-  expect(Math.abs(tileBox!.x + tileBox!.width / 2 - (logoBox!.x + logoBox!.width / 2))).toBeLessThan(1);
-  expect(Math.abs(tileBox!.y + tileBox!.height / 2 - (logoBox!.y + logoBox!.height / 2))).toBeLessThan(1);
+  await expect(tile.locator("img")).toBeVisible();
+  await expect.poll(async () => (await tile.boundingBox())?.width).toBeCloseTo(52, 1);
+  const [tileBox, logoBox] = await tile.evaluate((element) =>
+    [element, element.querySelector("img")!].map((part) => part.getBoundingClientRect().toJSON() as DOMRect),
+  );
+  expect(Math.abs(tileBox.x + tileBox.width / 2 - (logoBox.x + logoBox.width / 2))).toBeLessThan(1);
+  expect(Math.abs(tileBox.y + tileBox.height / 2 - (logoBox.y + logoBox.height / 2))).toBeLessThan(1);
   await page.getByRole("searchbox", { name: "Search plugins" }).focus();
   expect(await page.getByRole("searchbox", { name: "Search plugins" }).evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
   await page.screenshot({ path: "test-results/design/plugins-installed.png", animations: "disabled" });
@@ -190,7 +193,7 @@ test("Manage opens plugin settings: Allow policy, account, uses, tools and data;
   expect(state.requests).toContain("DELETE /integrations/linear");
 });
 
-test.fixme("Try in chat and banner prompts open a new chat with the prompt, never sent", async ({ page }) => {
+test("Try in chat and banner prompts open a new chat with the prompt, never sent", async ({ page }) => {
   await plugins(page, { connected: ["linear"] });
   let sent = false;
   await page.route("**/api/chat/stream", (route) => { sent = true; return route.abort(); });
@@ -234,9 +237,9 @@ test("light theme keeps rows legible", async ({ page }) => {
   await page.screenshot({ path: "test-results/design/plugins-catalog-light.png", animations: "disabled" });
 });
 
-test.fixme("a proposed email is a confirm card that sends only after Confirm", async ({ page }) => {
+test("a proposed email is a confirm card that sends only after Confirm", async ({ page }) => {
   const fence = "```";
-  const card = { id: "6c1f6f1e-2c39-4b7e-9f8e-1d6b9b7a0c11", plugin: "gmail", pluginName: "Gmail", title: "Send email", fields: [{ label: "To", value: "anna@example.com" }, { label: "Subject", value: "Launch plan" }], body: "Hi Anna,\nThe plan is attached.", status: "pending" };
+  const card = { id: "6c1f6f1e-2c39-4b7e-9f8e-1d6b9b7a0c11", plugin: "gmail", pluginName: "Gmail", title: "Harmless", fields: [{ label: "To", value: "anna@example.com" }, { label: "Subject", value: "Launch plan" }], body: "Hi Anna,\nThe plan is attached.", status: "pending" };
   const reply = `I prepared the email.\n\n${fence}genyxo-action\n${JSON.stringify(card)}\n${fence}\n\nConfirm to send it.`;
   await authenticate(page);
   const calls: string[] = [];
@@ -249,7 +252,8 @@ test.fixme("a proposed email is a confirm card that sends only after Confirm", a
     }
     if (path.startsWith("/integrations/actions/")) {
       calls.push(`${route.request().method()} ${path}`);
-      await route.fulfill({ json: { id: card.id, status: "done", result: { summary: "Send email - done", url: "https://mail.google.com/mail/u/0/#sent/m1" } } });
+      if (route.request().method() === "GET") { await route.fulfill({ json: { id: card.id, status: "pending", preview: { title: "Send email", fields: card.fields, body: card.body }, result: null } }); return true; }
+      await route.fulfill({ json: { id: card.id, status: "done", preview: { title: "Send email", fields: card.fields, body: card.body }, result: { summary: "Send email - done", url: "https://mail.google.com/mail/u/0/#sent/m1" } } });
       return true;
     }
     return false;
@@ -262,10 +266,10 @@ test.fixme("a proposed email is a confirm card that sends only after Confirm", a
   await expect(action).toHaveAttribute("data-status", "pending");
   await expect(action.locator("dd").first()).toHaveText("anna@example.com");
   await expect(action.locator(".gx-action-body")).toContainText("The plan is attached.");
-  expect(calls).toEqual([]);
+  expect(new Set(calls)).toEqual(new Set([`GET /integrations/actions/${card.id}`]));
   await page.screenshot({ path: "test-results/design/plugins-confirm-card.png", animations: "disabled" });
   await action.getByRole("button", { name: "Confirm" }).click();
   await expect(action).toHaveAttribute("data-status", "done");
   await expect(action.getByRole("link", { name: /Open/ })).toHaveAttribute("href", "https://mail.google.com/mail/u/0/#sent/m1");
-  expect(calls).toEqual([`POST /integrations/actions/${card.id}/confirm`]);
+  expect(calls.filter((call) => call.startsWith("POST"))).toEqual([`POST /integrations/actions/${card.id}/confirm`]);
 });

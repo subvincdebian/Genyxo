@@ -1,3 +1,4 @@
+import { ADDRESS_HELD } from "../turn-trust";
 import type { WebResult, WebSearchService } from "./web-search.service";
 
 /**
@@ -105,6 +106,7 @@ export async function runWebTool(
   sources: Source[],
   language?: string,
   allowed: (url: string) => boolean = () => true,
+  trusted: (url: string) => boolean = () => true,
 ) {
   /** Registers a page once and returns its number. */
   const add = (source: Omit<Source, "n">) => {
@@ -142,6 +144,7 @@ export async function runWebTool(
     }
     if (name === "genyxo_read_page") {
       if (!allowed(String(args.url || ""))) return { error: SITE_BLOCKED };
+      if (!trusted(String(args.url || ""))) return { error: ADDRESS_HELD };
       const page = await service.read(String(args.url || ""));
       if (!allowed(page.url)) return { error: SITE_BLOCKED };
       const n = add({

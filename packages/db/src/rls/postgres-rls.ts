@@ -92,8 +92,9 @@ export async function setTenantRlsContext(
       [orgId],
     );
   } else {
-    // Fallback session variable for MySQL/TiDB environments
-    await queryRunner.query(`SET @app_current_org_id = ?`, [orgId]);
+    throw new Error(
+      `Row-level security needs PostgreSQL, not ${driverType}: filter by orgId in every query`,
+    );
   }
 }
 

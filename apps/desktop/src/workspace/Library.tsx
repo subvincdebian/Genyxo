@@ -30,6 +30,8 @@ import {
   type IconName,
 } from "./ui";
 import { download } from "./download-item";
+import { useDeleted } from "./restore";
+import { SelectBox, SelectionBar, useSelection } from "./selection";
 import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
 
@@ -136,7 +138,7 @@ export function Viewer({
 
 export function LibraryView({ initial }: { initial?: string }) {
   const { t, explain } = usePreferences();
-  const { notify, report, confirm } = useFeedback();
+  const { notify, report } = useFeedback();
   const { projects, refreshProjects, conversations } = useWorkspace();
   const show = (item: LibraryItem) => {
     if (item.artifactId)
@@ -156,10 +158,10 @@ export function LibraryView({ initial }: { initial?: string }) {
       projectId: chat?.projectId ?? null,
     });
   };
+  const deleted = useDeleted();
   const layout = useLibraryLayout();
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [tab, setTab] = useKept("library.tab", "all");
   const [query, setQuery] = useKept("library.query", "", initial);
   const [search, setSearch] = useState(query.trim());
@@ -196,29 +198,8 @@ export function LibraryView({ initial }: { initial?: string }) {
         .filter((row) => tab !== "favorites" || row.favorite),
     }));
 
-  const chosen = (data?.items ?? []).filter((item) => selected.has(item.id));
-  const select = (id: number) =>
-    setSelected((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const clear = () => setSelected(new Set());
-  const selecting = selected.size > 0;
-  useEffect(() => {
-    if (!selecting) return;
-    const leave = (event: KeyboardEvent) => {
-      if (
-        event.key !== "Escape" ||
-        document.querySelector("dialog[open], :popover-open")
-      )
-        return;
-      event.preventDefault();
-      setSelected(new Set());
-    };
-    window.addEventListener("keydown", leave);
-    return () => window.removeEventListener("keydown", leave);
-  }, [selecting]);
+  const selection = useSelection(data?.items ?? []);
+  const { chosen, clear } = selection;
   const documents = chosen.filter((item) => item.type === "document");
   const drop = (ids: ReadonlySet<number>) =>
     change((page) => ({
@@ -260,33 +241,33 @@ export function LibraryView({ initial }: { initial?: string }) {
     ).catch(failed(favorite));
     clear();
   };
-  const removeChosen = () =>
-    confirm({
-      title: t(
-        `Delete ${chosen.length} files?`,
-        `Удалить файлы: ${chosen.length}?`,
-      ),
-      text: t(
-        "They will be deleted permanently.",
-        "Они удалятся без возможности восстановления.",
-      ),
-      action: t("Delete", "Удалить"),
-      onConfirm: () =>
-        void (async () => {
-          const gone = new Set<number>();
-          try {
-            for (const item of chosen) {
-              await api.deleteLibrary(item.id);
-              if (item.artifactId) artifacts.forget(item.artifactId);
-              gone.add(item.id);
-            }
-          } catch (reason) {
-            report(reason);
-          }
-          drop(gone);
-          clear();
-        })(),
-    });
+  const remove = (items: readonly LibraryItem[]) =>
+    void Promise.allSettled(items.map(({ id }) => api.deleteLibrary(id))).then(
+      (results) => {
+        const gone = items.filter(
+          (_, index) => results[index].status === "fulfilled",
+        );
+        const left = items.filter((item) => !gone.includes(item));
+        for (const { artifactId } of gone)
+          if (artifactId) artifacts.forget(artifactId);
+        drop(new Set(gone.map(({ id }) => id)));
+        clear();
+        const failure = results.find((item) => item.status === "rejected");
+        if (failure) report(failure.reason, () => remove(left));
+        else
+          deleted(
+            "library",
+            gone.map(({ id }) => id),
+            gone.length === 1
+              ? t("File deleted", "Файл удалён")
+              : t(
+                  `Files deleted: ${gone.length}`,
+                  `Удалено файлов: ${gone.length}`,
+                ),
+            reload,
+          );
+      },
+    );
   const addToProject = (id: number, name: string) =>
     void api
       .saveProject({ id, libraryIds: documents.map((item) => item.id) })
@@ -408,18 +389,18 @@ export function LibraryView({ initial }: { initial?: string }) {
       {error === null && data && data.items.length > 0 && (
         <ul
           className={layout === "grid" ? "gx-grid" : "gx-grid is-list"}
-          data-selecting={chosen.length > 0 || undefined}
+          data-selecting={selection.selecting || undefined}
           aria-busy={loading}
         >
           {data.items.map((item) => (
             <li
               key={item.id}
-              data-selected={selected.has(item.id) || undefined}
+              data-selected={selection.has(item.id) || undefined}
             >
               <button
                 type="button"
                 className="gx-tile"
-                onClick={() => (chosen.length ? select(item.id) : show(item))}
+                onClick={() => (selection.selecting ? selection.toggle(item.id) : show(item))}
               >
                 <Preview item={item} />
                 <span className="gx-tile-name" title={item.name}>
@@ -430,16 +411,11 @@ export function LibraryView({ initial }: { initial?: string }) {
                   <Moment at={item.createdAt} />
                 )}
               </button>
-              <button
-                type="button"
-                role="checkbox"
-                className="gx-check gx-tile-check"
-                aria-checked={selected.has(item.id)}
-                aria-label={t(`Select ${item.name}`, `Выбрать ${item.name}`)}
-                onClick={() => select(item.id)}
-              >
-                <Icon name="check" />
-              </button>
+              <SelectBox
+                id={item.id}
+                name={item.name}
+                selection={selection}
+              />
               <Menu
                 className="gx-row-more"
                 label={t(`Actions: ${item.name}`, `Действия: ${item.name}`)}
@@ -482,30 +458,7 @@ export function LibraryView({ initial }: { initial?: string }) {
                     label: t("Delete", "Удалить"),
                     icon: "trash",
                     danger: true,
-                    onSelect: () =>
-                      confirm({
-                        title: t("Delete file?", "Удалить файл?"),
-                        text: t(
-                          `“${item.name}” will be deleted permanently.`,
-                          `«${item.name}» удалится без возможности восстановления.`,
-                        ),
-                        action: t("Delete", "Удалить"),
-                        onConfirm: function remove() {
-                          void api
-                            .deleteLibrary(item.id)
-                            .then(() => {
-                              if (item.artifactId)
-                                artifacts.forget(item.artifactId);
-                              change((page) => ({
-                                ...page,
-                                items: page.items.filter(
-                                  (row) => row.id !== item.id,
-                                ),
-                              }));
-                            })
-                            .catch(failed(remove));
-                        },
-                      }),
+                    onSelect: () => remove([item]),
                   },
                 ]}
               />
@@ -533,21 +486,7 @@ export function LibraryView({ initial }: { initial?: string }) {
           {t("Show more", "Показать ещё")}
         </Button>
       )}
-      {chosen.length > 0 && (
-        <div className="gx-selection" role="toolbar">
-          <span>
-            {t(`Selected: ${chosen.length}`, `Выбрано: ${chosen.length}`)}
-          </span>
-          {chosen.length < (data?.items.length ?? 0) && (
-            <Button
-              tone="plain"
-              onClick={() =>
-                setSelected(new Set(data?.items.map((item) => item.id)))
-              }
-            >
-              {t("Select all", "Выбрать все")}
-            </Button>
-          )}
+        <SelectionBar selection={selection}>
           <IconButton
             icon="heart"
             label={
@@ -580,15 +519,9 @@ export function LibraryView({ initial }: { initial?: string }) {
           <IconButton
             icon="trash"
             label={t("Delete", "Удалить")}
-            onClick={removeChosen}
+            onClick={() => remove(chosen)}
           />
-          <IconButton
-            icon="close"
-            label={t("Clear selection", "Снять выделение")}
-            onClick={clear}
-          />
-        </div>
-      )}
+        </SelectionBar>
       {opened && <Viewer item={opened} onClose={() => setOpened(null)} />}
       {renaming && (
         <NameDialog

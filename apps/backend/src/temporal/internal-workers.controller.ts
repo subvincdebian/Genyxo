@@ -1,11 +1,15 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   HttpException,
   HttpStatus,
   Logger,
+  Param,
+  ParseIntPipe,
   Post,
+  StreamableFile,
   UseGuards,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -14,7 +18,6 @@ import { WorkspaceRecord } from "../chat/workspace/workspace-record.entity";
 import { ScheduledService } from "../chat/scheduled/scheduled.service";
 import { MediaService } from "../chat/media/media.service";
 import { KnowledgeService } from "../chat/knowledge/knowledge.service";
-import { UsersService } from "../users/users.service";
 import { WorkerTokenGuard } from "./worker-token.guard";
 import { executeScheduledWorkerDelivery } from "./scheduled-worker-execution";
 import { AgentOrchestrationService } from "./agent-orchestration.service";
@@ -34,7 +37,6 @@ export class InternalWorkersController {
     private readonly scheduled: ScheduledService,
     private readonly media: MediaService,
     private readonly knowledge: KnowledgeService,
-    private readonly users: UsersService,
     private readonly orchestration: AgentOrchestrationService,
   ) {}
 
@@ -52,23 +54,10 @@ export class InternalWorkersController {
   }
 
   @Post("media/reserve")
-  async reserveMediaCredits(
-    @Body()
-    body: {
-      mediaId: string;
-      userId: number;
-      cost: number;
-      kind: string;
-    },
-  ) {
-    if (body.cost <= 0) return { reserved: true };
-    const ok = await this.users.deductCredits(body.userId, body.cost);
-    if (!ok) {
-      throw new HttpException(
-        `Not enough credits for ${body.kind}`,
-        HttpStatus.PAYMENT_REQUIRED,
-      );
-    }
+  async reserveMediaCredits(@Body() body: { mediaId: string }) {
+    // The price is taken when the job is created; only its record is trusted.
+    if (!(await this.media.awaits(String(body?.mediaId ?? ""))))
+      throw new HttpException("No such media job", HttpStatus.NOT_FOUND);
     return { reserved: true };
   }
 
@@ -96,6 +85,11 @@ export class InternalWorkersController {
     return { ok: true };
   }
 
+  @Get("knowledge/:id/file")
+  async knowledgeFile(@Param("id", ParseIntPipe) id: number) {
+    return new StreamableFile(await this.knowledge.storedFile(id));
+  }
+
   @Post("knowledge/persist")
   async persistKnowledge(
     @Body()
@@ -114,6 +108,9 @@ export class InternalWorkersController {
         heading: string | null;
         text: string;
       }[];
+      from?: number;
+      total?: number;
+      embeddingsFailed?: boolean;
     },
   ) {
     await this.knowledge.persistIngestedChunks(body);
@@ -124,7 +121,7 @@ export class InternalWorkersController {
   async failKnowledge(@Body() body: { sourceId: number; error: string }) {
     await this.knowledge.markSourceFailed(
       body.sourceId,
-      body.error || "Document ingestion failed",
+      String(body.error || "Document ingestion failed"),
     );
     return { ok: true };
   }

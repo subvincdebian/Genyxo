@@ -1,5 +1,11 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import {
+  getInteractions,
+  getServerInteractions,
+  subscribeInteractions,
+  updateInteractions,
+} from "@/shared/lib/interaction-settings";
 import { sizeText } from "@/shared/lib/record-view";
 import { copyText } from "@/shared/lib/clipboard";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
@@ -38,6 +44,7 @@ import {
   useMoments,
 } from "./list-parts";
 import { RecordList } from "./RecordList";
+import { useOwnerCode } from "./use-owner-code";
 import page from "./ProfilePage.module.css";
 import styles from "./RecordList.module.css";
 
@@ -595,6 +602,7 @@ export function DataExport() {
   const [format, setFormat] = useState<"json" | "md">("json");
   const [count, setCount] = useState<number | null>(null);
   const work = useRef<AbortController | null>(null);
+  const owner = useOwnerCode();
   const names: Readonly<Record<ExportPart, string>> = {
     chats: text("export_chats", "Chats and messages"),
     profile: text("export_profile", "Profile and settings"),
@@ -602,6 +610,7 @@ export function DataExport() {
     memory: text("export_memory", "Memory"),
     skills: text("export_skills", "Skills"),
     tasks: text("export_tasks", "Scheduled tasks"),
+    drafts: text("export_drafts", "Unsent drafts"),
     files: text("export_files", "File list and texts"),
     payments: text("export_payments", "Balance history"),
   };
@@ -718,7 +727,8 @@ export function DataExport() {
           <Action
             primary
             disabled={!parts.size || (period === "own" && own.from > own.to)}
-            onClick={() => void run()}
+            busy={owner.busy}
+            onClick={() => owner.ask(() => void run())}
           >
             <WorkspaceIcon name="download" size={16} />
             {text("export_save", "Save to a file")}
@@ -736,6 +746,7 @@ export function DataExport() {
           </>
         )}
       </div>
+      {owner.dialog}
     </>
   );
 }
@@ -752,6 +763,7 @@ export function DeleteAccount({
   const state = useAccountResource<Deletion>("profile/data/deletion");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const owner = useOwnerCode();
   async function act(path: string, body?: object) {
     setBusy(true);
     try {
@@ -841,7 +853,11 @@ export function DeleteAccount({
                 <WorkspaceIcon name="download" size={16} />
                 {text("deletion_export", "Save my data first")}
               </Action>
-              <Action danger busy={busy} onClick={() => setAsking(true)}>
+              <Action
+                danger
+                busy={busy || owner.busy}
+                onClick={() => setAsking(true)}
+              >
                 {text("delete_account", "Delete the account")}
               </Action>
             </div>
@@ -859,10 +875,13 @@ export function DeleteAccount({
                         "This is not the email of this account.",
                       )
                 }
-                onSave={(email) => void act("profile/data/deletion", { email })}
+                onSave={(email) =>
+                  owner.ask(() => void act("profile/data/deletion", { email }))
+                }
                 onClose={() => setAsking(false)}
               />
             )}
+            {owner.dialog}
           </div>
         ))}
     </State>
@@ -878,14 +897,14 @@ export function AboutData() {
           title={text("about_account", "In your account")}
           description={text(
             "about_account_help",
-            "Chats, files, projects, memory and settings. They are the same here and in the app.",
+            "Chats, unsent drafts, files, projects, memory and settings. They are the same here and in the app. Drafts are deleted after 14 days.",
           )}
         />
         <Row
           title={text("about_browser", "Only in this browser")}
           description={text(
             "about_browser_help",
-            "Drafts, colors, fonts, saved themes, time balance and the look of lists.",
+            "Colors, fonts, saved themes, time balance and the look of lists.",
           )}
         />
         <Row
@@ -915,6 +934,12 @@ export function AboutData() {
 
 export function AccountData({ open }: { open: (view: string) => void }) {
   const { text } = useAccountText();
+  const { report } = useFeedback();
+  const { settings } = useSyncExternalStore(
+    subscribeInteractions,
+    getInteractions,
+    getServerInteractions,
+  );
   return (
     <div className={styles.stack}>
       <div className={page.group}>
@@ -939,6 +964,24 @@ export function AccountData({ open }: { open: (view: string) => void }) {
           )}
           onClick={() => open("ratings")}
         />
+      </div>
+      <div className={page.group}>
+        <Row
+          title={text("handoff", "Continue on another device")}
+          description={text(
+            "handoff_help",
+            "The open chat and unsent drafts with files appear where you signed in.",
+          )}
+        >
+          <Toggle
+            label={text("handoff", "Continue on another device")}
+            checked={settings.handoff}
+            onChange={(on) => {
+              if (!on) void send("chat/handoff", "DELETE").catch(report);
+              void updateInteractions({ handoff: on });
+            }}
+          />
+        </Row>
       </div>
       <div className={page.group}>
         <LinkRow

@@ -19,7 +19,7 @@ type Snapshot struct {
 	SchemaVersion int              `json:"schemaVersion"`
 	GeneratedAt   string           `json:"generatedAt"`
 	Region        string           `json:"region"`
-	OverallStatus string           `json:"overallStatus"` // operational | degraded | outage
+	OverallStatus string           `json:"overallStatus"` // unknown | operational | degraded | outage
 	SLA           SLASummary       `json:"sla"`
 	Components    []ComponentState `json:"components"`
 	Models        []ModelLatency   `json:"models"`
@@ -27,23 +27,23 @@ type Snapshot struct {
 }
 
 type SLASummary struct {
-	TargetPercent    float64 `json:"targetPercent"`
-	Uptime24hPercent float64 `json:"uptime24hPercent"`
-	Uptime30dPercent float64 `json:"uptime30dPercent"`
-	Uptime90dPercent float64 `json:"uptime90dPercent"`
-	TotalChecks90d   int     `json:"totalChecks90d"`
+	TargetPercent    float64  `json:"targetPercent"`
+	Uptime24hPercent *float64 `json:"uptime24hPercent"`
+	Uptime30dPercent *float64 `json:"uptime30dPercent"`
+	Uptime90dPercent *float64 `json:"uptime90dPercent"`
+	TotalChecks90d   int      `json:"totalChecks90d"`
 }
 
 type ComponentState struct {
-	ID            string       `json:"id"`
-	Name          string       `json:"name"`
-	Group         string       `json:"group"`
-	Status        string       `json:"status"` // operational | degraded | outage
-	Uptime90d     float64      `json:"uptime90d"`
-	LastLatencyMs float64      `json:"lastLatencyMs"`
-	LastTTFTMs    float64      `json:"lastTtftMs,omitempty"`
-	LastError     string       `json:"lastError,omitempty"`
-	History       []DayBucket  `json:"history"` // oldest -> newest, up to 90 days
+	ID            string      `json:"id"`
+	Name          string      `json:"name"`
+	Group         string      `json:"group"`
+	Status        string      `json:"status"` // operational | degraded | outage
+	Uptime90d     *float64    `json:"uptime90d"`
+	LastLatencyMs float64     `json:"lastLatencyMs"`
+	LastTTFTMs    float64     `json:"lastTtftMs,omitempty"`
+	LastError     string      `json:"lastError,omitempty"`
+	History       []DayBucket `json:"history"` // oldest -> newest, up to 90 days
 }
 
 type DayBucket struct {
@@ -62,7 +62,6 @@ type ModelLatency struct {
 	LastTTFTMs     float64   `json:"lastTtftMs"`
 	P50Ms          float64   `json:"p50Ms"`
 	P95Ms          float64   `json:"p95Ms"`
-	Uptime90d      float64   `json:"uptime90d"`
 	Samples        []float64 `json:"samples,omitempty"` // rolling window (max 96 samples)
 	LastError      string    `json:"lastError,omitempty"`
 	UpdatedAt      string    `json:"updatedAt"`
@@ -85,8 +84,8 @@ type componentMeta struct {
 }
 
 var knownComponents = map[string]componentMeta{
-	"messages_sync":  {Name: "AI Gateway — Sync API (/v1/messages)", Group: "Core AI Inference"},
-	"messages_sse":   {Name: "AI Gateway — SSE Streaming", Group: "Core AI Inference"},
+	"messages_sync":  {Name: "AI Gateway, Sync API (/v1/messages)", Group: "Core AI Inference"},
+	"messages_sse":   {Name: "AI Gateway, SSE Streaming", Group: "Core AI Inference"},
 	"oauth_login":    {Name: "Authentication & OAuth/OIDC", Group: "Platform Services"},
 	"billing_health": {Name: "Billing & Entitlements API", Group: "Platform Services"},
 }
@@ -98,6 +97,7 @@ func Load(path string) (*Snapshot, error) {
 		if os.IsNotExist(err) {
 			return &Snapshot{
 				SchemaVersion: 1,
+				OverallStatus: "unknown",
 				SLA:           SLASummary{TargetPercent: 99.95},
 				Components:    []ComponentState{},
 				Models:        []ModelLatency{},
@@ -205,8 +205,7 @@ func (s *Snapshot) Record(now time.Time, region string, coreResults []probes.Res
 		m, ok := modelMap[modelName]
 		if !ok {
 			s.Models = append(s.Models, ModelLatency{
-				Model:     modelName,
-				Uptime90d: 100,
+				Model: modelName,
 			})
 			m = &s.Models[len(s.Models)-1]
 			modelMap[modelName] = m
@@ -236,14 +235,14 @@ func (s *Snapshot) Record(now time.Time, region string, coreResults []probes.Res
 	})
 
 	// Overall status & aggregate SLA
-	s.OverallStatus = "operational"
+	s.OverallStatus = "unknown"
 	for _, c := range s.Components {
 		if c.Status == "outage" {
 			s.OverallStatus = "outage"
 			break
 		}
-		if c.Status == "degraded" {
-			s.OverallStatus = "degraded"
+		if c.Status == "degraded" || (c.Status == "operational" && s.OverallStatus == "unknown") {
+			s.OverallStatus = c.Status
 		}
 	}
 
@@ -318,10 +317,7 @@ func (s *Snapshot) updateIncidents(now time.Time, compID, compName string, res p
 	}
 }
 
-func computeUptime(history []DayBucket, days int) float64 {
-	if len(history) == 0 {
-		return 100.0
-	}
+func computeUptime(history []DayBucket, days int) *float64 {
 	start := 0
 	if len(history) > days {
 		start = len(history) - days
@@ -332,41 +328,44 @@ func computeUptime(history []DayBucket, days int) float64 {
 		succ += b.Success
 	}
 	if total == 0 {
-		return 100.0
+		return nil
 	}
-	return round3((float64(succ) / float64(total)) * 100)
+	uptime := round3((float64(succ) / float64(total)) * 100)
+	return &uptime
 }
 
 func computeAggregateSLA(components []ComponentState, target float64) SLASummary {
 	if target == 0 {
 		target = 99.95
 	}
-	var sum24, sum30, sum90 float64
 	totalChecks := 0
 	for _, c := range components {
-		sum24 += computeUptime(c.History, 1)
-		sum30 += computeUptime(c.History, 30)
-		sum90 += computeUptime(c.History, 90)
 		for _, b := range c.History {
 			totalChecks += b.Total
 		}
 	}
-	n := float64(len(components))
-	if n == 0 {
-		return SLASummary{
-			TargetPercent:    target,
-			Uptime24hPercent: 100,
-			Uptime30dPercent: 100,
-			Uptime90dPercent: 100,
-		}
-	}
 	return SLASummary{
 		TargetPercent:    target,
-		Uptime24hPercent: round3(sum24 / n),
-		Uptime30dPercent: round3(sum30 / n),
-		Uptime90dPercent: round3(sum90 / n),
+		Uptime24hPercent: averageUptime(components, 1),
+		Uptime30dPercent: averageUptime(components, 30),
+		Uptime90dPercent: averageUptime(components, 90),
 		TotalChecks90d:   totalChecks,
 	}
+}
+
+func averageUptime(components []ComponentState, days int) *float64 {
+	sum, measured := 0.0, 0
+	for _, c := range components {
+		if uptime := computeUptime(c.History, days); uptime != nil {
+			sum += *uptime
+			measured++
+		}
+	}
+	if measured == 0 {
+		return nil
+	}
+	average := round3(sum / float64(measured))
+	return &average
 }
 
 func percentile(samples []float64, p float64) float64 {

@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { ReactNode } from "react";
 import english from "../../../../../public/locales/en.json";
@@ -65,6 +66,32 @@ declare global {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
+const subscribeNever = () => () => {};
+
+let pinnedLanguage: Language | null = null;
+
+function savedPreference(): LanguagePreference | null {
+  try {
+    const saved = localStorage.getItem("appLang");
+    return saved === "auto" || isLanguage(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function translate(
+  translations: TranslationDictionary,
+  key: string,
+  fallback: string,
+): string {
+  let value: unknown = translations;
+  for (const segment of key.split(".")) {
+    if (!isDictionary(value) || !Object.hasOwn(value, segment)) return fallback;
+    value = value[segment];
+  }
+  return typeof value === "string" ? value : fallback;
+}
+
 function isLanguage(language: string | null): language is Language {
   return language !== null && Object.hasOwn(LANGUAGE_NAMES, language);
 }
@@ -89,13 +116,7 @@ export function detectLanguage(): Language {
 }
 
 function initialPreference(): LanguagePreference {
-  try {
-    const saved = localStorage.getItem("appLang");
-    if (saved === "auto" || isLanguage(saved)) return saved;
-  } catch {
-    // Language selection also works when browser storage is unavailable.
-  }
-  return "en";
+  return savedPreference() ?? pinnedLanguage ?? "en";
 }
 
 async function loadDictionary(
@@ -120,11 +141,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const mounted = useRef(false);
   const activeRequest = useRef<AbortController | null>(null);
 
-  const changeLanguage = useCallback(
-    async (
-      requested: string,
-      options?: { strict?: boolean },
-    ): Promise<boolean> => {
+  const loadLanguage = useCallback(
+    async (requested: string, save: boolean, options?: { strict?: boolean }): Promise<boolean> => {
       const auto = requested === "auto";
       const language = auto ? detectLanguage() : requested;
       if (!isLanguage(language) || !mounted.current) return false;
@@ -156,11 +174,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         setState(next);
         setPreference(auto ? "auto" : effectiveLanguage);
         try {
-          localStorage.setItem("appLang", auto ? "auto" : effectiveLanguage);
+          if (save)
+            localStorage.setItem("appLang", auto ? "auto" : effectiveLanguage);
         } catch {
           /* Storage is optional. */
         }
-        document.documentElement.lang = effectiveLanguage;
+        document.documentElement.lang = pinnedLanguage ?? effectiveLanguage;
         document.dispatchEvent(
           new CustomEvent("genyxo:language", {
             detail: { lang: effectiveLanguage },
@@ -175,6 +194,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       }
     },
     [],
+  );
+  const changeLanguage = useCallback(
+    (requested: string, options?: { strict?: boolean }) => loadLanguage(requested, true, options),
+    [loadLanguage],
   );
 
   useLayoutEffect(() => {
@@ -206,16 +229,16 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) void changeLanguage(initialPreference());
+      if (active) void loadLanguage(initialPreference(), false);
     });
     // Keep every open tab on the same language.
     const storage = (event: StorageEvent) => {
       if (event.key === "appLang" && event.newValue)
-        void changeLanguage(event.newValue);
+        void loadLanguage(event.newValue, false);
     };
     // "Auto-detect" follows browser language changes while the page is open.
     const browser = () => {
-      if (initialPreference() === "auto") void changeLanguage("auto");
+      if (initialPreference() === "auto") void loadLanguage("auto", false);
     };
     window.addEventListener("storage", storage);
     window.addEventListener("languagechange", browser);
@@ -224,18 +247,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", storage);
       window.removeEventListener("languagechange", browser);
     };
-  }, [changeLanguage]);
+  }, [loadLanguage]);
 
   const t = useCallback(
-    (key: string, fallback = key): string => {
-      let value: unknown = state.translations;
-      for (const segment of key.split(".")) {
-        if (!isDictionary(value) || !Object.hasOwn(value, segment))
-          return fallback;
-        value = value[segment];
-      }
-      return typeof value === "string" ? value : fallback;
-    },
+    (key: string, fallback = key): string =>
+      translate(state.translations, key, fallback),
     [state.translations],
   );
 
@@ -248,6 +264,55 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       {children}
     </LanguageContext.Provider>
   );
+}
+
+export function LocaleScope({
+  lang,
+  translations,
+  children,
+}: {
+  lang: Language;
+  translations?: TranslationDictionary;
+  children: ReactNode;
+}) {
+  const root = useLanguage();
+  const { changeLanguage, preference } = root;
+  const dictionary = useMemo<TranslationDictionary>(
+    () => ({ ...english, ...translations }),
+    [translations],
+  );
+  useLayoutEffect(() => {
+    pinnedLanguage = lang;
+    document.documentElement.lang = lang;
+    return () => {
+      pinnedLanguage = null;
+      document.documentElement.lang = window.AppI18n?.currentLang ?? "en";
+    };
+  }, [lang]);
+  const t = useCallback(
+    (key: string, fallback = key): string =>
+      translate(dictionary, key, fallback),
+    [dictionary],
+  );
+  const value = useMemo(
+    () => ({ lang, translations: dictionary, preference, t, changeLanguage }),
+    [lang, dictionary, preference, t, changeLanguage],
+  );
+  return (
+    <LanguageContext.Provider value={value}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useLanguageOffer(): Language | null {
+  const saved = useSyncExternalStore(subscribeNever, savedPreference, () => null);
+  const detected = useSyncExternalStore(
+    subscribeNever,
+    detectLanguage,
+    () => null,
+  );
+  return saved && saved !== "auto" ? saved : detected;
 }
 
 export function useLanguage(): LanguageContextValue {

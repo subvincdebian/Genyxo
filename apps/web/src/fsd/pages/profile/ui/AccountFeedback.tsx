@@ -153,12 +153,13 @@ export function TextDialog({
   placeholder?: string;
   action?: string;
   check?: (value: string) => string | null;
-  onSave: (value: string) => void;
+  onSave: (value: string) => void | Promise<string | null>;
   onClose: () => void;
 }) {
   const { text } = useAccountText();
   const [draft, setDraft] = useState(value);
   const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
   const shared = {
     value: draft,
     maxLength,
@@ -187,8 +188,14 @@ export function TextDialog({
             setProblem(wrong);
             return;
           }
-          onSave(ready);
-          onClose();
+          const answer = onSave(ready);
+          if (!answer) return onClose();
+          setBusy(true);
+          void answer.then((refusal) => {
+            setBusy(false);
+            if (refusal === null) onClose();
+            else setProblem(refusal);
+          });
         }}
       >
         <label className={`${styles.field} ${extra.field}`}>
@@ -202,7 +209,7 @@ export function TextDialog({
         )}
         <div className={styles.formFooter}>
           <Action onClick={onClose}>{text("cancel", "Cancel")}</Action>
-          <Action primary type="submit">
+          <Action primary type="submit" disabled={busy}>
             {action ?? text("save", "Save")}
           </Action>
         </div>

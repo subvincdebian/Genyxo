@@ -11,8 +11,10 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
+import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ARTIFACT_KINDS, type ArtifactKind } from "../artifacts/artifact-kinds";
 import { SendMessageDto } from "./send-message.dto";
@@ -179,6 +181,13 @@ export class RunSnippetDto {
 }
 
 /** Rewrite one part of an answer in place. */
+export class RateAnswerDto {
+  @ApiProperty({ enum: ["like", "dislike"], nullable: true })
+  @ValidateIf((_, value) => value !== null)
+  @IsIn(["like", "dislike"])
+  rating!: "like" | "dislike" | null;
+}
+
 export class ReviseAnswerDto {
   /** The text the user selected, as shown on screen. */
   @IsString()

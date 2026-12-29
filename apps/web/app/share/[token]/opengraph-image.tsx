@@ -1,33 +1,24 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { ogFont } from "@/shared/server/og-font";
 import { loadSharedChat, plainText } from "./data";
 
 export const alt = "A chat shared from Genyxo";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-/** Inter with the glyphs this card needs (Cyrillic included); the default font has Latin only. */
-async function font(text: string, weight: number) {
-  try {
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Inter:wght@${weight}&text=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(4000) })).text();
-    const url = /src: url\((.+?)\) format\('(?:opentype|truetype)'\)/.exec(css)?.[1];
-    return url ? await (await fetch(url, { signal: AbortSignal.timeout(4000) })).arrayBuffer() : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The link preview in messengers and social networks: the chat's title and the start of its answer. */
 export default async function Image({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const chat = await loadSharedChat(token);
+  const result = await loadSharedChat(token);
+  const chat = result.state === "ready" ? result.chat : null;
   const title = (chat?.title || "Shared chat").slice(0, 90);
   const question = plainText(chat?.messages.find((message) => message.role === "user")?.content || "").slice(0, 110);
   const answer = plainText(chat?.messages.find((message) => message.role === "assistant")?.content || "").slice(0, 190);
   const logo = await readFile(join(process.cwd(), "public/images/logo.svg")).then((file) => `data:image/svg+xml;base64,${file.toString("base64")}`).catch(() => null);
   const glyphs = `${title}${question}${answer}Genyxo·Shared chat…`;
-  const [regular, bold] = await Promise.all([font(glyphs, 500), font(glyphs, 700)]);
+  const [regular, bold] = await Promise.all([ogFont(glyphs, 500), ogFont(glyphs, 700)]);
   return new ImageResponse(
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "64px 72px", color: "#f5f5f7", background: "radial-gradient(circle at 85% 0%, rgba(94,224,196,0.28), transparent 46%), radial-gradient(circle at 0% 100%, rgba(76,120,255,0.22), transparent 50%), #0d0e10", fontFamily: "Inter" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>

@@ -4,6 +4,7 @@ import { useWorkspace } from "./app-context";
 import {
   readFailure,
   skillBody,
+  skillQuery,
   type CatalogSkill,
   type InstalledSkill,
   type SkillChoice,
@@ -85,7 +86,7 @@ export function SkillDirectory({
       setError(null);
       try {
         const found = await api.skillCatalog(
-          query ? { query } : { view, page: next },
+          query ? { query: skillQuery(query) } : { view, page: next },
         );
         if (version.current !== current) return;
         setItems((shown) => {

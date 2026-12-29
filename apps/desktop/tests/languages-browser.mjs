@@ -29,7 +29,7 @@ const own = [
   "gpt",
 ];
 const names =
-  /^(Ctrl|Shift|Enter|Space|Delete|Genyxo|Linear|Nord|reduce|Pack 100|100 credits)$|, |sum|^GPT|^Failed request$|^(Dracula|Catppuccin|Gruvbox|Everforest)$/;
+  /^(Ctrl|Shift|Enter|Space|Delete|Genyxo|Linear|Nord|reduce|Pack 100|100 credits)$|, |sum|^GPT|^Failed request$|^(OpenRouter|OpenAI|Anthropic|Google Gemini)$|^(Dracula|Catppuccin|Gruvbox|Everforest)$/;
 const people = read("voice-catalog.ts", /name: "([^"]+)"/g).concat(
   read("pets.ts", /name: "([^"]+)"/g),
 );

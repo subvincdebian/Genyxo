@@ -1,13 +1,20 @@
-import { createHash, createVerify, randomBytes } from "crypto";
 import {
-  Injectable,
-  UnauthorizedException,
+  createHash,
+  createPublicKey,
+  randomBytes,
+  type JsonWebKey,
+} from "node:crypto";
+import {
   BadRequestException,
+  ForbiddenException,
+  Injectable,
   NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
 import { JwtService } from "@nestjs/jwt";
+import { Repository } from "typeorm";
 import {
   Organization,
   OrgMembership,
@@ -17,22 +24,58 @@ import {
 } from "@genyxo/db";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/entities/audit-log.entity";
+import { open, seal } from "../billing/field-crypto";
+import { publicSend } from "../chat/web/public-fetch";
+import { frontendUrl } from "../common/frontend-url";
+import { RedisCacheService } from "../common/redis-cache.service";
+import { emailDomain } from "../organizations/organization-domains";
+import { Role } from "../users/role.enum";
+import { UsersService } from "../users/users.service";
 
-export interface SsoLoginResult {
-  accessToken: string;
-  orgId: string;
-  email: string;
-  role: OrgRole;
-  provider: SsoProviderType;
+type Algorithm = "RS256" | "RS384" | "RS512" | "PS256" | "ES256" | "ES384";
+const ALGORITHMS: Record<Algorithm, "RSA" | "EC"> = {
+  RS256: "RSA",
+  RS384: "RSA",
+  RS512: "RSA",
+  PS256: "RSA",
+  ES256: "EC",
+  ES384: "EC",
+};
+const STATE_SECONDS = 600;
+
+interface Discovery {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  jwks_uri: string;
+  token_endpoint_auth_methods_supported?: string[];
 }
+interface SavedState {
+  orgId: string;
+  nonce: string;
+  codeVerifier: string;
+  browser: string;
+}
+interface IdToken {
+  sub?: string;
+  aud?: string | string[];
+  azp?: string;
+  nonce?: string;
+  email?: string;
+  email_verified?: boolean | string;
+  name?: string;
+}
+
+const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+const secret = () => randomBytes(32).toString("base64url");
+export const ssoCallback = (slug: string) =>
+  frontendUrl(`/api/enterprise/sso/oidc/${encodeURIComponent(slug)}/callback`)
+    .href;
 
 @Injectable()
 export class EnterpriseSsoService {
-  // Short-lived OIDC state store (production: backed by Redis)
-  private readonly oidcStates = new Map<
-    string,
-    { orgId: string; nonce: string; codeVerifier: string; expiresAt: number }
-  >();
+  private readonly send = publicSend;
 
   constructor(
     @InjectRepository(Organization)
@@ -43,381 +86,320 @@ export class EnterpriseSsoService {
     private readonly membershipRepo: Repository<OrgMembership>,
     private readonly jwtService: JwtService,
     private readonly auditService: AuditService,
+    private readonly cache: RedisCacheService,
+    private readonly users: UsersService,
   ) {}
 
-  async configureConnection(params: {
-    orgId: string;
-    provider: SsoProviderType;
-    domain: string;
-    idpEntityId?: string;
-    idpSsoUrl?: string;
-    idpCertificate?: string;
-    oidcIssuer?: string;
-    oidcClientId?: string;
-    oidcClientSecretEncrypted?: string;
-    oidcAuthorizationUrl?: string;
-    oidcTokenUrl?: string;
-    workosConnectionId?: string;
-  }): Promise<SsoConnection> {
-    const org = await this.orgRepo.findOne({ where: { id: params.orgId } });
-    if (!org) throw new NotFoundException("Organization not found");
-    if (!org.domainVerified || org.domain !== params.domain.toLowerCase()) {
-      throw new BadRequestException(
-        "Organization domain must be verified before enabling SSO",
-      );
+  private async json<T>(
+    url: string,
+    init: { method: string; headers: Record<string, string>; body: string } = {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      body: "",
+    },
+  ): Promise<T> {
+    const answer = await this.send(url, init).catch(() => null);
+    if (!answer?.ok)
+      throw new UnauthorizedException("The company sign-in did not answer");
+    try {
+      return JSON.parse(answer.body) as T;
+    } catch {
+      throw new UnauthorizedException("The company sign-in did not answer");
     }
+  }
 
-    const conn = this.ssoRepo.create({
-      orgId: params.orgId,
-      provider: params.provider,
-      enabled: true,
-      domain: params.domain.toLowerCase(),
-      idpEntityId: params.idpEntityId ?? null,
-      idpSsoUrl: params.idpSsoUrl ?? null,
-      idpCertificate: params.idpCertificate ?? null,
-      oidcIssuer: params.oidcIssuer ?? null,
-      oidcClientId: params.oidcClientId ?? null,
-      oidcClientSecretEncrypted: params.oidcClientSecretEncrypted ?? null,
-      oidcAuthorizationUrl: params.oidcAuthorizationUrl ?? null,
-      oidcTokenUrl: params.oidcTokenUrl ?? null,
-      workosConnectionId: params.workosConnectionId ?? null,
+  private async discover(issuer: string): Promise<Discovery> {
+    const found = await this.json<Discovery>(
+      `${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`,
+    );
+    const addresses = [
+      found?.authorization_endpoint,
+      found?.token_endpoint,
+      found?.jwks_uri,
+    ];
+    if (
+      found?.issuer !== issuer ||
+      !addresses.every(
+        (item) => typeof item === "string" && item.startsWith("https://"),
+      )
+    )
+      throw new BadRequestException("The issuer address is not correct");
+    return found;
+  }
+
+  async configure(params: {
+    orgId: string;
+    actorId: number;
+    issuer: string;
+    clientId: string;
+    clientSecret: string;
+  }) {
+    const { orgId, actorId, issuer, clientId } = params;
+    const org = await this.orgRepo.findOne({ where: { id: orgId } });
+    if (!org) throw new NotFoundException("Organization not found");
+    if (!org.domainVerified || !org.domain)
+      throw new BadRequestException("Verify the organization domain first");
+    const found = await this.discover(issuer);
+    const known = await this.ssoRepo.findOne({
+      where: { orgId, provider: SsoProviderType.OIDC },
     });
-    const saved = await this.ssoRepo.save(conn);
-
+    const saved = await this.ssoRepo.save(
+      Object.assign(
+        known ?? this.ssoRepo.create({ orgId, provider: SsoProviderType.OIDC }),
+        {
+          enabled: true,
+          domain: org.domain,
+          oidcIssuer: found.issuer,
+          oidcClientId: clientId,
+          oidcClientSecretEncrypted: seal(params.clientSecret, `sso:${orgId}`),
+          oidcAuthorizationUrl: found.authorization_endpoint,
+          oidcTokenUrl: found.token_endpoint,
+        },
+      ),
+    );
     await this.auditService.record({
-      orgId: params.orgId,
+      orgId,
+      actorId,
       action: AuditAction.SSO_CONFIGURED,
       resource: "sso_connection",
       resourceId: saved.id,
       newValues: { provider: saved.provider, domain: saved.domain },
     });
-
-    return saved;
-  }
-
-  async initiateSamlLogin(
-    orgSlug: string,
-    acsUrl: string,
-  ): Promise<{ redirectUrl: string; requestId: string }> {
-    const { org, conn } = await this.resolveActiveConnection(
-      orgSlug,
-      SsoProviderType.SAML,
-    );
-    if (!conn.idpSsoUrl) {
-      throw new BadRequestException("SAML IdP SSO URL is not configured");
-    }
-
-    const requestId = `id_${randomBytes(16).toString("hex")}`;
-    const issueInstant = new Date().toISOString();
-    const authnRequestXml = `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="${requestId}" Version="2.0" IssueInstant="${issueInstant}" AssertionConsumerServiceURL="${acsUrl}"><saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">https://genyxo.com/sso/${org.slug}</saml:Issuer></samlp:AuthnRequest>`;
-    const encoded = Buffer.from(authnRequestXml, "utf8").toString("base64");
-    const url = new URL(conn.idpSsoUrl);
-    url.searchParams.set("SAMLRequest", encoded);
-    url.searchParams.set("RelayState", org.slug);
-
-    return { redirectUrl: url.toString(), requestId };
-  }
-
-  async handleSamlAcs(
-    orgSlug: string,
-    samlResponseBase64: string,
-    resolveUserIdByEmail: (email: string) => Promise<number>,
-  ): Promise<SsoLoginResult> {
-    const { org, conn } = await this.resolveActiveConnection(
-      orgSlug,
-      SsoProviderType.SAML,
-    );
-
-    const xml = Buffer.from(samlResponseBase64, "base64").toString("utf8");
-
-    // Cryptographic XML Signature verification when IdP X.509 certificate is configured
-    if (conn.idpCertificate) {
-      this.verifySamlXmlSignature(xml, conn.idpCertificate);
-    }
-
-    // Validate Issuer
-    const issuerMatch = xml.match(
-      /<(?:\w+:)?Issuer[^>]*>([^<]+)<\/(?:\w+:)?Issuer>/,
-    );
-    const issuer = issuerMatch?.[1]?.trim();
-    if (conn.idpEntityId && issuer !== conn.idpEntityId) {
-      throw new UnauthorizedException("SAML Issuer mismatch");
-    }
-
-    // Validate NotOnOrAfter if present
-    const notOnOrAfterMatch = xml.match(/NotOnOrAfter="([^"]+)"/);
-    if (notOnOrAfterMatch) {
-      const expiry = Date.parse(notOnOrAfterMatch[1]);
-      if (Number.isFinite(expiry) && expiry <= Date.now()) {
-        throw new UnauthorizedException("SAML Assertion has expired");
-      }
-    }
-
-    // Extract NameID (email)
-    const nameIdMatch = xml.match(
-      /<(?:\w+:)?NameID[^>]*>([^<]+)<\/(?:\w+:)?NameID>/,
-    );
-    const email = nameIdMatch?.[1]?.trim().toLowerCase();
-    if (!email || !email.includes("@")) {
-      throw new UnauthorizedException(
-        "SAML Assertion missing valid NameID email",
-      );
-    }
-
-    this.assertEmailMatchesVerifiedDomain(email, conn.domain);
-
-    const userId = await resolveUserIdByEmail(email);
-    const membership = await this.ensureActiveMembership(org.id, userId);
-
-    const accessToken = await this.jwtService.signAsync({
-      sub: userId,
-      email,
-      orgId: org.id,
-      orgRole: membership.role,
-      amr: ["sso", "saml"],
-    });
-
-    await this.auditService.record({
-      orgId: org.id,
-      actorId: userId,
-      userId,
-      action: AuditAction.SSO_LOGIN,
-      resource: "sso_connection",
-      resourceId: conn.id,
-      metadata: { provider: SsoProviderType.SAML, email },
-    });
-
     return {
-      accessToken,
-      orgId: org.id,
-      email,
-      role: membership.role,
-      provider: SsoProviderType.SAML,
+      id: saved.id,
+      provider: saved.provider,
+      domain: saved.domain,
+      issuer: saved.oidcIssuer,
+      clientId: saved.oidcClientId,
+      callbackUrl: ssoCallback(org.slug),
     };
   }
 
-  async initiateOidcLogin(
-    orgSlug: string,
-    redirectUri: string,
-  ): Promise<{ redirectUrl: string; state: string; nonce: string }> {
-    const { org, conn } = await this.resolveActiveConnection(
-      orgSlug,
-      SsoProviderType.OIDC,
-    );
-    if (!conn.oidcAuthorizationUrl || !conn.oidcClientId) {
-      throw new BadRequestException("OIDC connection is incomplete");
-    }
+  private async connection(slug: string) {
+    const org = await this.orgRepo.findOne({ where: { slug } });
+    const conn =
+      org?.domainVerified && org.domain
+        ? await this.ssoRepo.findOne({
+            where: {
+              orgId: org.id,
+              provider: SsoProviderType.OIDC,
+              enabled: true,
+              domain: org.domain,
+            },
+          })
+        : null;
+    if (
+      !org ||
+      !conn?.oidcIssuer ||
+      !conn.oidcClientId ||
+      !conn.oidcClientSecretEncrypted
+    )
+      throw new NotFoundException("This company has no sign-in of its own");
+    return {
+      org,
+      conn,
+      issuer: conn.oidcIssuer,
+      clientId: conn.oidcClientId,
+      clientSecret: open<string>(
+        conn.oidcClientSecretEncrypted,
+        `sso:${org.id}`,
+      ),
+    };
+  }
 
-    const state = randomBytes(16).toString("hex");
-    const nonce = randomBytes(16).toString("hex");
-    const codeVerifier = randomBytes(32).toString("base64url");
-    const codeChallenge = createHash("sha256")
-      .update(codeVerifier)
-      .digest("base64url");
-
-    this.oidcStates.set(state, {
+  async start(slug: string) {
+    const { org, issuer, clientId } = await this.connection(slug);
+    const found = await this.discover(issuer);
+    const state = secret();
+    const browser = secret();
+    const nonce = secret();
+    const codeVerifier = secret();
+    const key = `oidc-state:${digest(state)}`;
+    const saved: SavedState = {
       orgId: org.id,
       nonce,
       codeVerifier,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-    });
-
-    const url = new URL(conn.oidcAuthorizationUrl);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("client_id", conn.oidcClientId);
-    url.searchParams.set("redirect_uri", redirectUri);
-    url.searchParams.set("scope", "openid email profile");
-    url.searchParams.set("state", state);
-    url.searchParams.set("nonce", nonce);
-    url.searchParams.set("code_challenge", codeChallenge);
-    url.searchParams.set("code_challenge_method", "S256");
-
-    return { redirectUrl: url.toString(), state, nonce };
+      browser: digest(browser),
+    };
+    await this.cache.set(key, saved, STATE_SECONDS);
+    const url = new URL(found.authorization_endpoint);
+    for (const [name, value] of Object.entries({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: ssoCallback(slug),
+      scope: "openid email profile",
+      state,
+      nonce,
+      code_challenge: createHash("sha256")
+        .update(codeVerifier)
+        .digest("base64url"),
+      code_challenge_method: "S256",
+    }))
+      url.searchParams.set(name, value);
+    return { redirectUrl: url.href, browser };
   }
 
-  async handleOidcCallback(params: {
-    orgSlug: string;
-    state: string;
-    claims: {
-      email: string;
-      nonce?: string;
-      iss?: string;
-      email_verified?: boolean;
-    };
-    resolveUserIdByEmail: (email: string) => Promise<number>;
-  }): Promise<SsoLoginResult> {
-    const { org, conn } = await this.resolveActiveConnection(
-      params.orgSlug,
-      SsoProviderType.OIDC,
+  async finish(params: {
+    slug: string;
+    state: unknown;
+    code: unknown;
+    browser: string | null;
+  }) {
+    const { slug, state, code, browser } = params;
+    if (typeof state !== "string" || typeof code !== "string" || !browser)
+      throw new UnauthorizedException("The sign-in is out of date, try again");
+    const saved = await this.cache.take<SavedState>(
+      `oidc-state:${digest(state)}`,
     );
+    const { org, conn, issuer, clientId, clientSecret } =
+      await this.connection(slug);
+    if (saved?.orgId !== org.id || saved.browser !== digest(browser))
+      throw new UnauthorizedException("The sign-in is out of date, try again");
 
-    const savedState = this.oidcStates.get(params.state);
-    this.oidcStates.delete(params.state);
+    const found = await this.discover(issuer);
+    const form = new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: ssoCallback(slug),
+      code_verifier: saved.codeVerifier,
+      client_id: clientId,
+    });
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "Content-Type": "application/x-www-form-urlencoded",
+    };
     if (
-      !savedState ||
-      savedState.orgId !== org.id ||
-      savedState.expiresAt <= Date.now()
-    ) {
-      throw new UnauthorizedException("Invalid or expired OIDC state");
-    }
-
-    if (params.claims.nonce && params.claims.nonce !== savedState.nonce) {
-      throw new UnauthorizedException("OIDC nonce mismatch");
-    }
-    if (
-      conn.oidcIssuer &&
-      params.claims.iss &&
-      params.claims.iss !== conn.oidcIssuer
-    ) {
-      throw new UnauthorizedException("OIDC issuer mismatch");
-    }
-
-    const email = params.claims.email?.trim().toLowerCase();
-    if (!email) {
-      throw new UnauthorizedException("OIDC ID token missing email claim");
-    }
-    this.assertEmailMatchesVerifiedDomain(email, conn.domain);
-
-    const userId = await params.resolveUserIdByEmail(email);
-    const membership = await this.ensureActiveMembership(org.id, userId);
-
-    const accessToken = await this.jwtService.signAsync({
-      sub: userId,
-      email,
-      orgId: org.id,
-      orgRole: membership.role,
-      amr: ["sso", "oidc"],
+      found.token_endpoint_auth_methods_supported?.includes(
+        "client_secret_post",
+      )
+    )
+      form.set("client_secret", clientSecret);
+    else
+      headers.Authorization = `Basic ${Buffer.from(
+        `${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`,
+      ).toString("base64")}`;
+    const tokens = await this.json<{ id_token?: string }>(
+      found.token_endpoint,
+      { method: "POST", headers, body: form.toString() },
+    );
+    const claims = await this.verify(tokens.id_token, found, {
+      clientId,
+      nonce: saved.nonce,
     });
 
+    const email = claims.email?.trim().toLowerCase() ?? "";
+    if (
+      !email.includes("@") ||
+      emailDomain(email) !== org.domain ||
+      claims.email_verified === false ||
+      claims.email_verified === "false"
+    )
+      throw new ForbiddenException(
+        "This address does not belong to the company domain",
+      );
+    const user = await this.person(email, claims.name);
+    const membership = await this.member(org.id, user.id);
     await this.auditService.record({
       orgId: org.id,
-      actorId: userId,
-      userId,
+      actorId: user.id,
+      userId: user.id,
       action: AuditAction.SSO_LOGIN,
       resource: "sso_connection",
       resourceId: conn.id,
-      metadata: { provider: SsoProviderType.OIDC, email },
+      metadata: { provider: SsoProviderType.OIDC, role: membership.role },
     });
-
-    return {
-      accessToken,
-      orgId: org.id,
-      email,
-      role: membership.role,
-      provider: SsoProviderType.OIDC,
-    };
+    return user;
   }
 
-  /**
-   * Verifies an RS256 OIDC ID Token JWT against a PEM public key / JWK-derived cert.
-   */
-  verifyOidcJwtSignature<T extends Record<string, unknown>>(
-    idToken: string,
-    publicKeyPem: string,
-  ): T {
-    const parts = idToken.split(".");
-    if (parts.length !== 3) {
-      throw new UnauthorizedException("Malformed OIDC ID token");
-    }
-    const [headerB64, payloadB64, sigB64] = parts;
-    const verifier = createVerify("RSA-SHA256");
-    verifier.update(`${headerB64}.${payloadB64}`, "utf8");
-    verifier.end();
-    const signature = Buffer.from(sigB64, "base64url");
-    if (!verifier.verify(publicKeyPem, signature)) {
-      throw new UnauthorizedException("Invalid OIDC ID token signature");
-    }
-    const payload = JSON.parse(
-      Buffer.from(payloadB64, "base64url").toString("utf8"),
-    ) as T & { exp?: number };
-    if (payload.exp && payload.exp * 1000 <= Date.now()) {
-      throw new UnauthorizedException("OIDC ID token has expired");
-    }
-    return payload;
-  }
-
-  /**
-   * Verifies SAML 2.0 XML `<SignedInfo>` against `<SignatureValue>` using the
-   * organization's configured IdP X.509 certificate (RSA-SHA256).
-   */
-  private verifySamlXmlSignature(xml: string, idpCertificatePem: string): void {
-    const signedInfoMatch = xml.match(
-      /<(?:\w+:)?SignedInfo[\s\S]*?<\/(?:\w+:)?SignedInfo>/,
+  private async verify(
+    token: unknown,
+    found: Discovery,
+    expected: { clientId: string; nonce: string },
+  ): Promise<IdToken> {
+    const refuse = () =>
+      new UnauthorizedException("The company sign-in could not be confirmed");
+    if (typeof token !== "string") throw refuse();
+    const header = this.jwtService.decode<{
+      header?: { alg?: string; kid?: string };
+    } | null>(token, { complete: true })?.header;
+    const alg = header?.alg as Algorithm;
+    if (!Object.hasOwn(ALGORITHMS, String(alg))) throw refuse();
+    const { keys } = await this.json<{
+      keys?: (JsonWebKey & { kid?: string; use?: string })[];
+    }>(found.jwks_uri);
+    const fitting = (Array.isArray(keys) ? keys : []).filter(
+      (key) =>
+        key.kty === ALGORITHMS[alg] &&
+        (key.use === undefined || key.use === "sig") &&
+        (header?.kid === undefined || key.kid === header.kid),
     );
-    const sigValueMatch = xml.match(
-      /<(?:\w+:)?SignatureValue[^>]*>([\s\S]*?)<\/(?:\w+:)?SignatureValue>/,
-    );
-    if (!signedInfoMatch || !sigValueMatch) {
-      throw new UnauthorizedException(
-        "SAML Response missing required XML Signature",
-      );
-    }
-    const signedInfo = signedInfoMatch[0];
-    const sigBase64 = sigValueMatch[1].replace(/\s+/g, "");
-    const verifier = createVerify("RSA-SHA256");
-    verifier.update(signedInfo, "utf8");
-    verifier.end();
-    const valid = verifier.verify(
-      idpCertificatePem,
-      Buffer.from(sigBase64, "base64"),
-    );
-    if (!valid) {
-      throw new UnauthorizedException("SAML XML signature verification failed");
-    }
-  }
-
-  private async resolveActiveConnection(
-    orgSlug: string,
-    provider: SsoProviderType,
-  ): Promise<{ org: Organization; conn: SsoConnection }> {
-    const org = await this.orgRepo.findOne({ where: { slug: orgSlug } });
-    if (!org) throw new NotFoundException("Organization not found");
-
-    const conn = await this.ssoRepo.findOne({
-      where: { orgId: org.id, provider, enabled: true },
-    });
-    if (!conn) {
-      throw new NotFoundException(
-        `No active ${provider.toUpperCase()} SSO connection for organization`,
-      );
-    }
-    return { org, conn };
-  }
-
-  private assertEmailMatchesVerifiedDomain(
-    email: string,
-    domain: string,
-  ): void {
-    const emailDomain = email.split("@")[1]?.toLowerCase();
-    if (emailDomain !== domain.toLowerCase()) {
-      throw new UnauthorizedException(
-        `Email domain "${emailDomain}" does not match organization SSO domain "${domain}"`,
-      );
+    if (fitting.length !== 1) throw refuse();
+    try {
+      const claims = await this.jwtService.verifyAsync<IdToken>(token, {
+        secret: createPublicKey({ key: fitting[0], format: "jwk" })
+          .export({ type: "spki", format: "pem" })
+          .toString(),
+        algorithms: [alg],
+        issuer: found.issuer,
+        audience: expected.clientId,
+        nonce: expected.nonce,
+        maxAge: "15m",
+        clockTolerance: 60,
+      });
+      if (
+        !claims.sub ||
+        (Array.isArray(claims.aud) &&
+          claims.aud.length > 1 &&
+          claims.azp !== expected.clientId)
+      )
+        throw refuse();
+      return claims;
+    } catch {
+      throw refuse();
     }
   }
 
-  private async ensureActiveMembership(
-    orgId: string,
-    userId: number,
-  ): Promise<OrgMembership> {
-    let membership = await this.membershipRepo.findOne({
+  private async person(email: string, name?: string) {
+    const known = await this.users.findOneByEmail(email);
+    if (!known)
+      return this.users.create({
+        email,
+        name: String(name || email.split("@")[0]).slice(0, 100),
+        isEmailVerified: true,
+      });
+    if (known.role === Role.ADMIN)
+      throw new ForbiddenException("An administrator signs in directly");
+    if (
+      !known.isEmailVerified &&
+      !(await this.users.claimUnverified(known.id, {
+        password: null as unknown as undefined,
+        isEmailVerified: true,
+        verificationToken: null,
+        verificationExpires: null,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      }))
+    )
+      throw new ServiceUnavailableException("Try to sign in again");
+    return known;
+  }
+
+  private async member(orgId: string, userId: number) {
+    const known = await this.membershipRepo.findOne({
       where: { orgId, userId },
     });
-    if (membership) {
-      if (!membership.active) {
-        throw new UnauthorizedException(
-          "Organization membership has been deactivated",
-        );
-      }
-      return membership;
-    }
-
-    membership = this.membershipRepo.create({
-      orgId,
-      userId,
-      role: OrgRole.MEMBER,
-      active: true,
-    });
-    return this.membershipRepo.save(membership);
+    if (known && !known.active)
+      throw new ForbiddenException("Your access to the company is turned off");
+    return (
+      known ??
+      this.membershipRepo.save(
+        this.membershipRepo.create({
+          orgId,
+          userId,
+          role: OrgRole.MEMBER,
+          active: true,
+        }),
+      )
+    );
   }
 }

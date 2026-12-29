@@ -95,3 +95,157 @@
 :root[data-motion="reduced"] :is(.gx-spot-box, .gx-spot-pill) {
   transform: none !important;
 }
+.gx-spot.is-above {
+  align-content: end;
+}
+.gx-mark {
+  display: flex;
+  flex-direction: column;
+  width: 22rem;
+  max-height: calc(100vh - 2.5rem);
+  overflow: hidden;
+  padding: 0.4rem;
+  border-radius: 1rem;
+  outline: 0;
+  background: var(--float);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 12px 28px #00000052;
+  color: var(--ink);
+  transform-origin: 1.25rem 0;
+  transition:
+    opacity 140ms ease,
+    transform 180ms var(--ease-out);
+}
+.is-above > .gx-mark {
+  transform-origin: 1.25rem 100%;
+}
+@starting-style {
+  .gx-mark {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  .gx-mark-text,
+  .gx-mark-wait {
+    opacity: 0;
+  }
+}
+.gx-mark > header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding-left: 0.6rem;
+}
+.gx-mark > header:has(strong) {
+  padding-left: 0;
+}
+.gx-mark > header > :is(p, strong) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-mark > header > p {
+  color: var(--muted);
+}
+.gx-mark > header > strong {
+  font-weight: 600;
+}
+.gx-mark form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.25rem 0.2rem 0.4rem;
+  padding: 0.25rem 0.3rem 0.25rem 0.7rem;
+  border-radius: 0.75rem;
+  background: var(--press);
+}
+.gx-mark input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.gx-mark input::placeholder {
+  color: var(--muted);
+}
+.gx-mark-list {
+  display: grid;
+}
+.gx-mark-list > button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.15rem;
+  padding: 0 0.65rem;
+  border: 0;
+  border-radius: 0.6rem;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gx-mark-list > button > svg {
+  color: var(--muted);
+}
+.gx-mark-list > button:focus-visible {
+  background: var(--press);
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-mark-list > button:hover {
+    background: var(--press);
+  }
+}
+.gx-mark-list > button:active {
+  transform: scale(0.985);
+}
+.gx-mark-note {
+  margin: 0.25rem 0.6rem 0.6rem;
+  color: var(--soft);
+}
+.gx-mark-wait {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0.6rem 0.8rem;
+  color: var(--muted);
+  transition: opacity 140ms ease;
+}
+.gx-mark-text {
+  min-height: 0;
+  overflow: auto;
+  margin: 0.2rem 0.2rem 0;
+  padding: 0.2rem 0.4rem 0.4rem;
+  outline: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+  transition: opacity 160ms ease;
+}
+.gx-mark > footer {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.2rem 0.2rem 0.6rem;
+}
+.gx-mark > footer > small {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-mark {
+    transform: none !important;
+  }
+}
+:root[data-motion="reduced"] .gx-mark {
+  transform: none !important;
+}

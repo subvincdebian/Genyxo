@@ -18,7 +18,10 @@ type GeminiPart = {
   inlineData?: { mimeType: string; data: string };
 };
 type GeminiResponse = {
-  candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+  candidates?: Array<{
+    content?: { parts?: GeminiPart[] };
+    finishReason?: string;
+  }>;
   error?: { message?: string };
 };
 
@@ -67,7 +70,43 @@ const WHISPER_LANGUAGES: Record<string, string> = {
 
 const HEAR_TRY = 12_000;
 const HEAR_SPARES = ["gemini-3.1-flash-lite", "gemini-3.6-flash"];
+const HEAR_TOKENS = 8_192;
+const MAX_HEARD = 12_000;
 const SPEAK_TIME = 26_000;
+
+type Heard = Readonly<{ text: string; language: string }>;
+
+class UnfinishedTranscript extends BadGatewayException {
+  constructor(readonly heard: string) {
+    super("The voice service could not process this request.");
+  }
+}
+
+function beginning(raw: string) {
+  const text = /"text"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(raw)?.[1] ?? "";
+  try {
+    return String(
+      JSON.parse(
+        `"${text.replace(/\p{Cc}/gu, " ").replace(/\\u[\da-f]{0,3}$/i, "")}"`,
+      ),
+    ).trim();
+  } catch {
+    return "";
+  }
+}
+
+function readTranscript(raw: string, finishReason = "STOP"): Heard {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new UnfinishedTranscript(beginning(raw));
+  }
+  const { text, language } = (value ?? {}) as Record<string, unknown>;
+  if (typeof text !== "string") throw new UnfinishedTranscript("");
+  if (finishReason !== "STOP") throw new UnfinishedTranscript(text.trim());
+  return { text, language: typeof language === "string" ? language : "" };
+}
 
 @Injectable()
 export class VoiceService {
@@ -178,7 +217,8 @@ export class VoiceService {
       "gemini-3.5-flash-lite";
     // Gemini first (it tells close languages apart best); Groq's Whisper
     // takes over when Gemini's small free speech quota runs out or it fails.
-    const ask = async (name: string) => {
+    let unfinished = "";
+    const ask = async (name: string): Promise<Heard> => {
       const data = await this.gemini(
         name,
         {
@@ -196,7 +236,7 @@ export class VoiceService {
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            maxOutputTokens: 1024,
+            maxOutputTokens: HEAR_TOKENS,
             temperature: 0,
             // Transcription needs no reasoning; skipping it saves about half a second.
             ...(name.startsWith("gemini-3")
@@ -206,56 +246,61 @@ export class VoiceService {
         },
         HEAR_TRY,
       );
-      return (
-        data.candidates?.[0]?.content?.parts
-          ?.map((part) => part.text || "")
-          .join("") || "{}"
-      );
+      const answer = data.candidates?.[0];
+      try {
+        return readTranscript(
+          answer?.content?.parts?.map((part) => part.text || "").join("") ?? "",
+          answer?.finishReason,
+        );
+      } catch (error) {
+        if (
+          error instanceof UnfinishedTranscript &&
+          error.heard.length > unfinished.length
+        )
+          unfinished = error.heard;
+        throw error;
+      }
     };
-    let raw: string;
+    let parsed: Heard;
     try {
-      raw = await ask(model);
+      parsed = await ask(model);
     } catch (error) {
       const whisper = await this.whisper(audio, mimeType, session).catch(
         () => null,
       );
-      if (whisper) {
+      if (whisper && (whisper.text || !unfinished)) {
         this.logger.warn(
           `Transcription moved to Groq Whisper: ${(error as Error)?.message?.slice(0, 120)}`,
         );
-        raw = JSON.stringify(whisper);
+        parsed = whisper;
       } else {
         const spares = HEAR_SPARES.filter((name) => name !== model);
-        raw = await spares.reduce<Promise<string>>(
-          (attempt, name) => attempt.catch(() => ask(name)),
-          Promise.reject(
-            error instanceof Error ? error : new Error("unavailable"),
-          ),
-        );
+        parsed = await spares
+          .reduce<Promise<Heard>>(
+            (attempt, name) => attempt.catch(() => ask(name)),
+            Promise.reject(
+              error instanceof Error ? error : new Error("unavailable"),
+            ),
+          )
+          .catch((last: unknown) => {
+            if (!unfinished && !(last instanceof UnfinishedTranscript))
+              throw last;
+            this.logger.warn("No model finished the transcript");
+            return { text: unfinished, language: "" };
+          });
       }
     }
 
-    try {
-      const parsed = JSON.parse(raw) as { text?: unknown; language?: unknown };
-      const text =
-        typeof parsed.text === "string"
-          ? parsed.text.trim().slice(0, 4000)
-          : "";
-      const reported =
-        typeof parsed.language === "string" &&
-        /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(parsed.language)
-          ? baseLanguage(parsed.language)
-          : "";
-      // The transcript's own letters outrank the model's label when they
-      // clearly disagree (Cyrillic text is never Slovak or Portuguese).
-      const written = detectTextLanguage(text);
-      const latinOnly = /^[\p{Script=Latin}\P{L}]*$/u.test(text);
-      const language =
-        written && (!latinOnly || !reported) ? written : reported;
-      return { text, language: text ? language || session : "" };
-    } catch {
-      return { text: "", language: "" };
-    }
+    const text = parsed.text.trim().slice(0, MAX_HEARD);
+    const reported = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(parsed.language)
+      ? baseLanguage(parsed.language)
+      : "";
+    // The transcript's own letters outrank the model's label when they
+    // clearly disagree (Cyrillic text is never Slovak or Portuguese).
+    const written = detectTextLanguage(text);
+    const latinOnly = /^[\p{Script=Latin}\P{L}]*$/u.test(text);
+    const language = written && (!latinOnly || !reported) ? written : reported;
+    return { text, language: text ? language || session : "" };
   }
 
   /**
@@ -308,8 +353,8 @@ export class VoiceService {
         const status = error instanceof HttpException ? error.getStatus() : 0;
         if (status === Number(HttpStatus.SERVICE_UNAVAILABLE)) throw error;
         const spent = status === Number(HttpStatus.TOO_MANY_REQUESTS);
-        if (!spent) failure = error;
-        this.exhausted.set(model, Date.now() + (spent ? 60 : 5) * 60_000);
+        if (spent) this.exhausted.set(model, Date.now() + 10 * 60_000);
+        else failure = error;
       }
     }
     if (failure)

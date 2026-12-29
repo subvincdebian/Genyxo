@@ -6,7 +6,8 @@ import { WorkspaceDialog, WorkspaceIcon, WorkspaceMenu, WorkspaceTooltip } from 
 import type { InstalledSkill, SkillView } from "../model/skills";
 import { CatalogHeader, ConfirmDelete, Field, Form, FormFooter, jsonBody, ResourceState, Search, tabKeys, useAction, useLabels, usePageQuery, usePins, useQueryState, useResource, useScrollReturn, type CatalogTab } from "./page-tools";
 import { byName, FilterMenu, filterGroup, includesText, NoMatches } from "./filter-menu";
-import { GithubSkillDialog, InstalledSkills, RecommendedSkills, SkillDialog, SkillsDirectory } from "./skills-directory";
+import { BarAction, DELETE, SelectBox, SelectionBar, useSelection } from "./selection";
+import { GithubSkillDialog, InstalledSkills, RecommendedSkills, SkillDialog, SkillsDirectory, type SkillSort } from "./skills-directory";
 import { RowsSkeleton } from "./skeletons";
 import "./skills-page.css";
 
@@ -21,6 +22,7 @@ export function SkillsCatalog({ onTab }: { onTab: (tab: CatalogTab) => void }) {
   const [searchKey, setSearchKey] = useState(0);
   const [state, setState] = useQueryState<"all" | "on" | "off">("status", "all", ["all", "on", "off"]);
   const [sort, setSort] = useQueryState<"date" | "name">("sort", "date", ["date", "name"]);
+  const [order, setOrder] = useQueryState<SkillSort>("order", "popular", ["popular", "installs", "name"]);
   useScrollReturn(`skills:${scope || "popular"}`, true);
   const presets = useResource<{ items: Preset[] }>("presets");
   const installed = useResource<{ items: InstalledSkill[] }>("skills");
@@ -39,9 +41,11 @@ export function SkillsCatalog({ onTab }: { onTab: (tab: CatalogTab) => void }) {
   const pins = usePins("skill");
   const ordered = <T extends { id: string | number; name: string }>(list: T[]) => pins.first(sort === "name" ? list.sort(byName((item) => item.name)) : list, (item) => item.id);
   const narrowed = Boolean(needle) || state !== "all";
-  const skills = (installed.data?.items || []).map((skill) => ({ ...skill, enabled: toggled[skill.id] ?? skill.enabled }));
+  const selection = useSelection<{ id: string | number; name: string; enabled?: boolean }>([...(installed.data?.items || []), ...(presets.data?.items || [])]);
+  const visible = new Set(selection.items.map((item) => item.id));
+  const skills = (installed.data?.items || []).filter((skill) => visible.has(skill.id)).map((skill) => ({ ...skill, enabled: toggled[skill.id] ?? skill.enabled }));
   const mine = ordered(skills.filter((skill) => (state === "all" || skill.enabled === (state === "on")) && matches(skill)));
-  const listed = state === "all" ? presets.data?.items || [] : [];
+  const listed = state === "all" ? (presets.data?.items || []).filter((preset) => visible.has(preset.id)) : [];
   const own = ordered(listed.filter((preset) => !preset.isPublic && matches(preset)));
   const ready = ordered(listed.filter((preset) => preset.isPublic && matches(preset)));
   const toggle = async (id: string, enabled: boolean) => {
@@ -60,7 +64,11 @@ export function SkillsCatalog({ onTab }: { onTab: (tab: CatalogTab) => void }) {
       document.dispatchEvent(new CustomEvent("genyxo:workspace-preset", { detail: { presetId: preset.id, name: preset.name } }));
     })) setApply(null);
   };
+  const chosenSkills = skills.filter((skill) => selection.has(skill.id));
+  const switchOn = !chosenSkills.every((skill) => skill.enabled);
+  const removeChosen = () => selection.remove(selection.chosen, (item) => workspaceRequest(typeof item.id === "string" ? `skills?id=${encodeURIComponent(item.id)}` : `presets/${item.id}`, DELETE), () => { installed.reload(); presets.reload(); });
   const presetRow = (preset: Preset) => <li className="pl-row" key={preset.id}>
+    {!preset.isPublic && <SelectBox id={preset.id} name={preset.name} selection={selection} />}
     <button className="pl-row-main" aria-label={`${l("use", "Use")} ${preset.name}`} onClick={() => setApply(preset)}><span className="pl-tile"><WorkspaceIcon name="sparkles" size={20} /></span><span className="pl-row-copy"><strong><span role="heading" aria-level={3}>{preset.name}</span>{pins.has(preset.id) && <WorkspaceIcon name="pin" size={13} />}</strong><span>{preset.description}</span></span></button>
     <WorkspaceTooltip label={`${l("itemActions", "Actions for")} ${preset.name}`} side="bottom"><button className="pl-row-action" aria-label={`${l("itemActions", "Actions for")} ${preset.name}`} onClick={(event) => setPresetMenu({ preset, x: event.clientX, y: event.clientY })}><WorkspaceIcon name="more" /></button></WorkspaceTooltip>
   </li>;
@@ -82,16 +90,23 @@ export function SkillsCatalog({ onTab }: { onTab: (tab: CatalogTab) => void }) {
         filterGroup(l("status", "Status"), state, [["all", l("all", "All")], ["on", l("skillOn", "Switched on")], ["off", l("skillOff", "Switched off")]], setState),
         filterGroup(l("sort", "Sort"), sort, [["date", l("newest", "Newest first")], ["name", l("byName", "Name")]], setSort),
       ]} />}
+      {view && <FilterMenu groups={[
+        filterGroup(l("sort", "Sort"), order, [["popular", l("catalogOrder", "Catalog order")], ["installs", l("mostInstalled", "Most installed")], ["name", l("byName", "Name")]], setOrder),
+      ]} />}
     </div>
     <div className="wp-tabs pl-scope" role="tablist" onKeyDown={tabKeys} aria-label={l("catalogScope", "Catalog scope")}>{tabs.map((tab) => <button key={tab.id} role="tab" aria-selected={(view || "personal") === tab.id} tabIndex={(view || "personal") === tab.id ? 0 : -1} onClick={() => setQuery({ scope: tab.id })}>{tab.label}</button>)}</div>
     {action.error && <p className="wp-error" role="alert">{action.error}</p>}
-    {view ? <SkillsDirectory key={needle.length > 1 ? `search:${needle}` : view} view={view} query={needle.length > 1 ? needle : ""} added={new Set(skills.map((skill) => skill.id))} onOpen={setOpen} /> : <>
+    {view ? <SkillsDirectory sort={order} key={needle.length > 1 ? `search:${needle}` : view} view={view} query={needle.length > 1 ? needle : ""} added={new Set(skills.map((skill) => skill.id))} onOpen={setOpen} /> : <>
       <ResourceState skeleton={<RowsSkeleton count={6} switches />} icon="sparkles" loading={presets.loading || installed.loading} error={presets.error || installed.error} retry={() => { presets.reload(); installed.reload(); }} empty={!narrowed && !mine.length && !own.length && !ready.length} emptyText={l("skillsEmptyHint", "Add a skill or copy a public template into your collection.")} />
       {!presets.loading && !installed.loading && !presets.error && !installed.error && <>
         {narrowed && !mine.length && !own.length && !ready.length && <NoMatches onReset={() => { setSearch(""); setSearchKey((key) => key + 1); setState("all"); }} />}
-        {mine.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillFromCatalog", "From the catalog")}</h2><InstalledSkills skills={mine} pins={pins} onOpen={setOpen} onToggle={(skill, enabled) => void toggle(skill.id, enabled)} /></section>}
+        {mine.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillFromCatalog", "From the catalog")}</h2><InstalledSkills skills={mine} selection={selection} pins={pins} onOpen={setOpen} onToggle={(skill, enabled) => void toggle(skill.id, enabled)} /></section>}
         {own.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillOwn", "Created by you")}</h2><ul className="pl-list">{own.map(presetRow)}</ul></section>}
         {ready.length > 0 && <section className="pl-section"><h2 className="pl-section-title">{l("skillByGenyxo", "By Genyxo")}</h2><ul className="pl-list">{ready.map(presetRow)}</ul></section>}
+        <SelectionBar selection={selection} onAll={() => selection.all([...mine, ...own])}>
+          {chosenSkills.length > 0 && <BarAction icon={switchOn ? "check" : "pause"} label={switchOn ? l("switchOn", "Switch on") : l("switchOff", "Switch off")} onClick={() => { selection.clear(); chosenSkills.forEach((skill) => void toggle(skill.id, switchOn)); }} />}
+          <BarAction danger icon="trash" label={l("delete", "Delete")} onClick={removeChosen} />
+        </SelectionBar>
         {!narrowed && <RecommendedSkills added={new Set(skills.map((skill) => skill.id))} onOpen={setOpen} />}
       </>}
     </>}

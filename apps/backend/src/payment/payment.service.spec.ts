@@ -1,3 +1,4 @@
+import { RedisCacheService } from "../common/redis-cache.service";
 import { Test } from "@nestjs/testing";
 import { getRepositoryToken } from "@nestjs/typeorm";
 import { ConfigService } from "@nestjs/config";
@@ -40,18 +41,15 @@ describe("PaymentService invoice and IPN contracts", () => {
     manager: {
       transaction: jest.fn(),
       findOne: jest.fn(),
-      connection: { createQueryRunner: jest.fn() },
     },
   };
   let lockFree = true;
-  const lockRunner = {
-    connect: jest.fn(),
-    release: jest.fn(),
-    query: jest.fn(async (sql: string) =>
-      sql.startsWith("SELECT GET_LOCK") ? [{ ok: lockFree ? 1 : 0 }] : [],
-    ),
-  };
+  const release = jest.fn(async () => undefined);
+  const lock = jest.fn(async () => (lockFree ? release : null));
   const manager = {
+    decrement: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
     findOne: jest.fn(),
     update: jest.fn(),
     increment: jest.fn(),
@@ -93,6 +91,7 @@ describe("PaymentService invoice and IPN contracts", () => {
     provider: "NOWPAYMENTS",
     type: "PURCHASE",
     externalId: "5001",
+    userId: 7,
   };
   function signature(body: Record<string, unknown>) {
     // Independent flat provider fixture, not the service's signing helper.
@@ -114,7 +113,6 @@ describe("PaymentService invoice and IPN contracts", () => {
     lockFree = true;
     repo.find.mockResolvedValue([]);
     repo.count.mockResolvedValue(0);
-    repo.manager.connection.createQueryRunner.mockReturnValue(lockRunner);
     repo.create.mockImplementation((value) => value);
     repo.save.mockImplementation((value) => ({ ...value, id: 21 }));
     repo.findOne.mockImplementation(async () => ({ ...stored, status }));
@@ -168,6 +166,10 @@ describe("PaymentService invoice and IPN contracts", () => {
         { provide: BillingService, useValue: billing },
         { provide: AlertsService, useValue: alerts },
         { provide: InvoicesService, useValue: invoices },
+        {
+          provide: RedisCacheService,
+          useValue: { lock },
+        },
       ],
     }).compile();
     service = module.get(PaymentService);
@@ -246,9 +248,8 @@ describe("PaymentService invoice and IPN contracts", () => {
     expect(repo.update).toHaveBeenCalledWith(21, {
       status: TransactionStatus.DECLINED,
     });
-    expect(lockRunner.query).toHaveBeenCalledWith("SELECT RELEASE_LOCK(?)", [
-      "genyxo:buy:7",
-    ]);
+    expect(lock).toHaveBeenCalledWith("buy:7", 30_000, 10_000);
+    expect(release).toHaveBeenCalledTimes(1);
   });
   it("hands back the buyer's open invoice for the same pack instead of a new one", async () => {
     const post = jest.spyOn(axios, "post");
@@ -284,7 +285,7 @@ describe("PaymentService invoice and IPN contracts", () => {
       "Another payment is being prepared",
     );
     expect(post).not.toHaveBeenCalled();
-    expect(lockRunner.release).toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
   });
   it("caps how many unpaid invoices one buyer can hold", async () => {
     repo.count.mockResolvedValue(5);
@@ -511,6 +512,31 @@ describe("PaymentService invoice and IPN contracts", () => {
     expect(status).toBe(TransactionStatus.DECLINED);
     expect(manager.increment).not.toHaveBeenCalled();
   });
+  it("takes the credits of a refunded purchase back once", async () => {
+    status = TransactionStatus.APPROVED;
+    let taken: { description: string } | null = null;
+    const order = manager.findOne.getMockImplementation();
+    manager.findOne.mockImplementation(async (entity, options) =>
+      options?.where?.description ? taken : order?.(entity, options),
+    );
+    manager.decrement.mockResolvedValue({ affected: 1 });
+    manager.create.mockImplementation((_entity, value) => value);
+    manager.save.mockImplementation(async (value) => (taken = value));
+    await send({ ...payload, payment_status: "refunded" });
+    await send({ ...payload, payment_status: "refunded" });
+    expect(manager.decrement).toHaveBeenCalledTimes(1);
+    expect(manager.decrement).toHaveBeenCalledWith(
+      expect.anything(),
+      { id: 7 },
+      "credits",
+      2000,
+    );
+    expect(taken).toMatchObject({
+      creditsAmount: -2000,
+      description: "Refund of order 21",
+    });
+    expect(users.invalidateUserCache).toHaveBeenCalledWith(7);
+  });
   it("reports a day-old unpaid invoice as declined", async () => {
     repo.findOne.mockResolvedValueOnce({
       id: 23,
@@ -608,8 +634,7 @@ describe("PaymentService invoice and IPN contracts", () => {
         sourceIp: "203.0.113.9",
       }),
     );
-    // Nothing unverified is stored beyond a few short identifiers.
-    expect(JSON.stringify(forged.payload)).not.toContain("attacker_blob");
+    expect(JSON.stringify(forged)).not.toContain("attacker_blob");
     expect(credited).toEqual(
       expect.objectContaining({
         outcome: PaymentEventOutcome.APPLIED,

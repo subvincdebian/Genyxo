@@ -4,8 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { workspaceRequest, useWorkspace } from "@/features/workspace";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceTooltip } from "@/shared/ui/workspace";
-import { DIRECTORY_OFF, skillBody, type InstalledSkill, type SkillChoices, type SkillDetail, type SkillListing, type SkillPage, type SkillView } from "../model/skills";
+import { DIRECTORY_OFF, skillBody, skillQuery, type InstalledSkill, type SkillChoices, type SkillDetail, type SkillListing, type SkillPage, type SkillView } from "../model/skills";
 import { RowsSkeleton, SkillSkeleton } from "./skeletons";
+import { byName } from "./filter-menu";
+import { SelectBox, type Selection } from "./selection";
 import { Field, Form, jsonBody, ResourceState, useLabels, usePins, useResource } from "./page-tools";
 
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -25,7 +27,7 @@ function useSkillPages(view: SkillView, query: string) {
   const [request, setRequest] = useState({ page: 0, attempt: 0 });
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams(query ? { query } : { view, page: String(request.page) });
+    const params = new URLSearchParams(query ? { query: skillQuery(query) } : { view, page: String(request.page) });
     workspaceRequest<SkillPage>(`skills/catalog?${params}`, { signal: controller.signal }).then(
       (data) => {
         if (controller.signal.aborted) return;
@@ -43,9 +45,17 @@ function useSkillPages(view: SkillView, query: string) {
   return { ...state, retry: () => load(request.page), more: () => load(request.page + 1) };
 }
 
-export function SkillsDirectory({ view, query, added, onOpen, limit = Infinity }: { limit?: number; view: SkillView; query: string; added: ReadonlySet<string>; onOpen: (skill: SkillListing) => void }) {
+export type SkillSort = "popular" | "installs" | "name";
+const ORDERS: Readonly<Partial<Record<SkillSort, (first: SkillListing, second: SkillListing) => number>>> = {
+  installs: (first, second) => (second.installs ?? 0) - (first.installs ?? 0),
+  name: byName((skill) => skill.name),
+};
+
+export function SkillsDirectory({ view, query, added, onOpen, limit = Infinity, sort = "popular" }: { limit?: number; sort?: SkillSort; view: SkillView; query: string; added: ReadonlySet<string>; onOpen: (skill: SkillListing) => void }) {
   const l = useLabels();
-  const { items, hasMore, loading, error, retry, more } = useSkillPages(view, query);
+  const { items: found, hasMore, loading, error, retry, more } = useSkillPages(view, query);
+  const order = ORDERS[sort];
+  const items = order ? found.toSorted(order) : found;
   if (error === DIRECTORY_OFF) return <div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name="sparkles" size={28} /></span><h2>{l("skillsOffTitle", "The skill catalog is not connected yet")}</h2><p>{l("skillsOffText", "You can still add a skill from GitHub or create your own.")}</p></div>;
   if (!items.length) return <ResourceState skeleton={<RowsSkeleton count={Math.min(limit, 8)} />} icon={query ? "search" : "sparkles"} loading={loading} error={error} retry={retry} empty emptyTitle={query ? l("noResults", "No results found") : l("noSkillsYet","No skills yet")} emptyText={query ? l("skillsSearchHint", "Try another word, or add a skill from GitHub.") : l("addFirstSkill","Add a skill from GitHub to get started.")} />;
   return <>
@@ -75,10 +85,11 @@ export function RecommendedSkills({ added, onOpen }: { added: ReadonlySet<string
   return <section className="pl-section" aria-labelledby="sk-recommended"><h2 id="sk-recommended" className="pl-section-title">{l("recommended", "Recommended")}</h2><ul className="pl-list sk-list">{shown.map((skill) => <SkillListingRow key={skill.id} skill={skill} mine={false} onOpen={onOpen} />)}</ul></section>;
 }
 
-export function InstalledSkills({ skills, pins, onOpen, onToggle }: { skills: InstalledSkill[]; pins: ReturnType<typeof usePins>; onOpen: (skill: InstalledSkill) => void; onToggle: (skill: InstalledSkill, enabled: boolean) => void }) {
+export function InstalledSkills({ skills, selection, pins, onOpen, onToggle }: { skills: InstalledSkill[]; selection: Selection; pins: ReturnType<typeof usePins>; onOpen: (skill: InstalledSkill) => void; onToggle: (skill: InstalledSkill, enabled: boolean) => void }) {
   const l = useLabels();
   return <ul className="pl-list sk-list">{skills.map((skill) => <li className="pl-row" key={skill.id}>
     <button className="pl-row-main" onClick={() => onOpen(skill)}><SkillMark source={skill.source} /><span className="pl-row-copy"><strong><span>{skill.name}</span></strong><span>{skill.description || skill.source}</span></span></button>
+    <SelectBox id={skill.id} name={skill.name} selection={selection} />
     <WorkspaceTooltip label={pins.has(skill.id) ? l("unpin", "Unpin") : l("pin", "Pin")} side="bottom"><button className="pl-row-action sk-pin" aria-label={`${pins.has(skill.id) ? l("unpin", "Unpin") : l("pin", "Pin")}: ${skill.name}`} aria-pressed={pins.has(skill.id)} onClick={() => pins.toggle(skill.id)}><WorkspaceIcon name="pin" size={16} /></button></WorkspaceTooltip>
     <SkillSwitch name={skill.name} enabled={skill.enabled} label={l("skillUseInChats", "Use in chats")} onChange={(enabled) => onToggle(skill, enabled)} />
   </li>)}</ul>;

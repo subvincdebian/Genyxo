@@ -124,6 +124,7 @@ async function writing(page) {
   await shot(page, "menu-at");
   await page.keyboard.press("Enter");
   assert.equal(await area.inputValue(), "Почини @src/menu/Menu.tsx ");
+  await page.waitForTimeout(100);
   await area.fill("");
   await area.pressSequentially("/пла");
   await page.getByRole("option", { name: /Режим плана/ }).waitFor();
@@ -142,7 +143,7 @@ async function writing(page) {
   assert.equal(await page.locator(".gx-quick").count(), 0);
   await button(page, "Добавить").click();
   await page.getByRole("option", { name: /Рисунок/ }).click();
-  const canvas = page.locator("canvas");
+  const canvas = page.locator(".gx-sketch");
   const box = await canvas.boundingBox();
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.down();

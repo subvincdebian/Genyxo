@@ -1,6 +1,7 @@
 {
   "extends": "@genyxo/config/tsconfig.base.json",
   "compilerOptions": {
+    "rewriteRelativeImportExtensions": true,
     "module": "CommonJS",
     "moduleResolution": "Node",
     "declaration": true,

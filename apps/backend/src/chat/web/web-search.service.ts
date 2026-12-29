@@ -1,7 +1,10 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { LookupAddress } from "node:dns";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { decodeEntities } from "../../common/html-text";
+import { removeBlocks, replaceTags } from "../../common/plain-text";
 import { isPrivateAddress, publicGet } from "./public-fetch";
 
 export { isPrivateAddress };
@@ -22,65 +25,9 @@ const BROWSER_UA =
 const CACHE_TTL = 15 * 60 * 1000;
 const PAGE_LIMIT = 2_000_000;
 
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  "#39": "'",
-  "#x27": "'",
-  "#x2F": "/",
-};
 const decode = (text: string) =>
-  text
-    .replace(/&(#\d+|#x[\da-f]+|[a-z]+\d*);/gi, (match, name: string) => {
-      if (ENTITIES[name] !== undefined) return ENTITIES[name];
-      if (name.startsWith("#x"))
-        return String.fromCodePoint(parseInt(name.slice(2), 16));
-      if (name.startsWith("#"))
-        return String.fromCodePoint(Number(name.slice(1)));
-      return match;
-    })
-    .replace(/\s+/g, " ")
-    .trim();
-const stripTags = (html: string) => decode(html.replace(/<[^>]+>/g, " "));
-
-/** Linear-time removal of block tags like <script>...</script> without backtracking regexes. */
-function removeBlocks(html: string, tags: string[]): string {
-  let out = html;
-  for (const tag of tags) {
-    const openPrefix = `<${tag}`;
-    const closeToken = `</${tag}`;
-    const lower = out.toLowerCase();
-    let result = "";
-    let cursor = 0;
-    while (cursor < out.length) {
-      const start = lower.indexOf(openPrefix, cursor);
-      if (start === -1) {
-        result += out.slice(cursor);
-        break;
-      }
-      const nextCh = lower[start + openPrefix.length];
-      if (nextCh && !/[\s/>]/.test(nextCh)) {
-        result += out.slice(cursor, start + openPrefix.length);
-        cursor = start + openPrefix.length;
-        continue;
-      }
-      result += out.slice(cursor, start) + " ";
-      const end = lower.indexOf(closeToken, start + openPrefix.length);
-      if (end === -1) {
-        cursor = out.length;
-        break;
-      }
-      const closeGt = lower.indexOf(">", end + closeToken.length);
-      cursor = closeGt === -1 ? out.length : closeGt + 1;
-    }
-    out = result;
-  }
-  return out;
-}
+  decodeEntities(text).replace(/\s+/g, " ").trim();
+const stripTags = (html: string) => decode(replaceTags(html, " "));
 
 /** Linear-time removal of HTML comments <!-- ... -->. */
 function removeComments(html: string): string {
@@ -130,11 +77,7 @@ export function htmlToText(html: string) {
   if (main && main.length > 800) body = main;
   else body = removeBlocks(body, ["nav", "header", "footer", "aside"]);
   const text = decode(
-    body
-      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section)[^>]*>/gi, "\n")
-      .replace(/<li[^>]*>/gi, "\n• ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/[ \t]+\n/g, "\n"),
+    replaceTags(body, (tag) => (/^<li[\s>]/i.test(tag) ? " • " : " ")),
   );
   return { title, text };
 }
@@ -146,6 +89,21 @@ export function htmlToText(html: string) {
  * no key at all. Pages are fetched directly (never private addresses), with
  * the Jina reader as a fallback for pages that need a browser.
  */
+const SECRET_NAME =
+  /token|signature|^sig$|secret|passw|api.?key|^key$|^code$|auth|session|credential|^x-amz-/i;
+const SECRET_VALUE = /^(?=.*\d)(?=.*[a-z])[\w.~-]{32,}$/i;
+
+export function carriesSecret(url: URL) {
+  return (
+    [...url.searchParams].some(
+      ([name, value]) => SECRET_NAME.test(name) || SECRET_VALUE.test(value),
+    ) ||
+    url.pathname
+      .split("/")
+      .some((part) => SECRET_VALUE.test(part) && !part.includes("-"))
+  );
+}
+
 @Injectable()
 export class WebSearchService {
   private readonly logger = new Logger(WebSearchService.name);
@@ -326,7 +284,9 @@ export class WebSearchService {
     if (isIP(host) && isPrivateAddress(host))
       throw new Error("This address is not allowed");
     if (!isIP(host)) {
-      const resolved = await dnsLookup(host, { all: true }).catch(() => []);
+      const resolved = await dnsLookup(host, { all: true }).catch(
+        (): LookupAddress[] => [],
+      );
       if (resolved.some((entry) => isPrivateAddress(entry.address)))
         throw new Error("This address is not allowed");
     }
@@ -336,6 +296,7 @@ export class WebSearchService {
         return await this.readDirect(normalizedUrl, max);
       } catch (error: any) {
         if (/not allowed|Only http/.test(error.message)) throw error;
+        if (carriesSecret(parsed)) throw error;
         // Pages that need a browser or block plain fetches: the Jina reader renders them.
         const response = await fetch(`https://r.jina.ai/${normalizedUrl}`, {
           headers: { Accept: "text/plain", "User-Agent": BROWSER_UA },

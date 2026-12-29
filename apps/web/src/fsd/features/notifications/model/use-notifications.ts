@@ -1,196 +1,192 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
+  deleteNotification,
+  deleteNotifications,
   getNotifications,
   markNotificationRead,
   markNotificationsRead,
   parseNotification,
+  type NotificationItem,
 } from "./notifications-api";
-import type { NotificationItem } from "./notifications-api";
+
+type Status = "loading" | "ready" | "error" | "signed-out";
+
+const readToken = () => {
+  try {
+    return localStorage.getItem("authToken");
+  } catch {
+    return null;
+  }
+};
+const announceRead = () =>
+  document.dispatchEvent(new Event("genyxo:notifications-read"));
 
 export function useNotifications() {
-  const router = useRouter();
-  const [items, setItems] = useState<NotificationItem[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">(
-    "loading",
-  );
-  const [actionError, setActionError] = useState(false);
-  const [reading, setReading] = useState<readonly number[]>([]);
-  const [readingAll, setReadingAll] = useState(false);
-  const token = useRef<string | null>(null);
-  const lifetime = useRef<AbortController | null>(null);
-  const listRequest = useRef<AbortController | null>(null);
-  const incoming = useRef(new Map<number, NotificationItem>());
+  const [items, setItems] = useState<readonly NotificationItem[]>([]);
+  const [status, setStatus] = useState<Status>("loading");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController | null>(null);
   const readIds = useRef(new Set<number>());
-  const pendingIds = useRef(new Set<number>());
-  const pendingAll = useRef(false);
+  const removedIds = useRef(new Set<number>());
+  const received = useRef(new Map<number, NotificationItem>());
 
-  const reload = useCallback(async () => {
-    const auth = token.current;
-    const mounted = lifetime.current;
-    if (!auth || !mounted || mounted.signal.aborted) return;
-    listRequest.current?.abort();
-    const request = new AbortController();
-    listRequest.current = request;
-    setStatus((current) => (current === "ready" ? current : "loading"));
-    try {
-      const list = await getNotifications(
-        auth,
-        AbortSignal.any([request.signal, mounted.signal]),
-      );
-      if (
-        request.signal.aborted ||
-        mounted.signal.aborted ||
-        listRequest.current !== request
-      )
-        return;
-      for (const item of list) if (item.isRead) readIds.current.add(item.id);
-      const fetchedById = new Map(list.map((item) => [item.id, item]));
-      const received = [...incoming.current.values()].reverse().map((item) => {
-        const persisted = fetchedById.get(item.id);
-        return persisted ? { ...item, isRead: persisted.isRead } : item;
-      });
-      const receivedIds = new Set(received.map((item) => item.id));
-      setItems(
-        [...received, ...list.filter((item) => !receivedIds.has(item.id))].map(
-          (item) =>
-            readIds.current.has(item.id) ? { ...item, isRead: true } : item,
+  const settle = useCallback(
+    (list: readonly NotificationItem[]) =>
+      list
+        .filter((item) => !removedIds.current.has(item.id))
+        .map((item) =>
+          readIds.current.has(item.id) ? { ...item, isRead: true } : item,
         ),
-      );
-      setStatus("ready");
-    } catch {
-      if (
-        !request.signal.aborted &&
-        !mounted.signal.aborted &&
-        listRequest.current === request
-      )
-        setStatus("error");
-    }
-  }, []);
+    [],
+  );
+
+  const load = useCallback(
+    async (from: string) => {
+      const token = readToken();
+      if (!token) {
+        setStatus("signed-out");
+        return;
+      }
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      if (from) setLoadingMore(true);
+      else setStatus((now) => (now === "ready" ? now : "loading"));
+      try {
+        const page = await getNotifications(token, controller.signal, from);
+        if (controller.signal.aborted) return;
+        setItems((now) => {
+          const known = new Map(page.items.map((item) => [item.id, item]));
+          const before = from
+            ? now
+            : [...received.current.values()].reverse().filter((item) => !known.has(item.id));
+          const seen = new Set(before.map((item) => item.id));
+          return settle([...before, ...page.items.filter((item) => !seen.has(item.id))]);
+        });
+        setCursor(page.nextCursor);
+        setStatus("ready");
+        setFailed(false);
+      } catch {
+        if (controller.signal.aborted) return;
+        if (from) setFailed(true);
+        else setStatus("error");
+      } finally {
+        if (!controller.signal.aborted) setLoadingMore(false);
+      }
+    },
+    [settle],
+  );
 
   useEffect(() => {
-    const mounted = new AbortController();
-    lifetime.current = mounted;
-    try {
-      token.current = localStorage.getItem("authToken");
-    } catch {
-      token.current = null;
-    }
-    if (!token.current) router.replace("/");
-    else
-      queueMicrotask(() => {
-        if (!mounted.signal.aborted) void reload();
-      });
-
-    function receive(event: Event) {
-      if (!(event instanceof CustomEvent) || mounted.signal.aborted) return;
+    queueMicrotask(() => void load(""));
+    const receive = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
       const detail: unknown = event.detail;
       try {
         const item = parseNotification(detail, true);
-        incoming.current.set(item.id, item);
-        setItems((current) => [
-          readIds.current.has(item.id) ? { ...item, isRead: true } : item,
-          ...current.filter((entry) => entry.id !== item.id),
-        ]);
+        received.current.set(item.id, item);
+        setItems((now) => settle([item, ...now.filter((entry) => entry.id !== item.id)]));
         setStatus("ready");
       } catch {
-        /* Ignore malformed realtime messages. */
+        return;
       }
-    }
-    const resync = () => void reload();
+    };
+    const resync = () => void load("");
     document.addEventListener("genyxo:notification", receive);
     document.addEventListener("genyxo:notifications-resync", resync);
     return () => {
-      mounted.abort();
-      listRequest.current?.abort();
+      request.current?.abort();
       document.removeEventListener("genyxo:notification", receive);
       document.removeEventListener("genyxo:notifications-resync", resync);
-      if (lifetime.current === mounted) lifetime.current = null;
     };
-  }, [reload, router]);
+  }, [load, settle]);
 
-  async function markRead(item: NotificationItem) {
-    const auth = token.current;
-    const mounted = lifetime.current;
-    if (
-      item.isRead ||
-      pendingIds.current.has(item.id) ||
-      pendingAll.current ||
-      !auth ||
-      !mounted
-    )
-      return;
-    pendingIds.current.add(item.id);
-    setReading([...pendingIds.current]);
-    setActionError(false);
-    try {
-      await markNotificationRead(auth, item.id, mounted.signal);
-      if (mounted.signal.aborted) return;
+  const send = useCallback(
+    async (work: (token: string) => Promise<void>) => {
+      const token = readToken();
+      if (!token) {
+        setStatus("signed-out");
+        return false;
+      }
+      setFailed(false);
+      try {
+        await work(token);
+        announceRead();
+        return true;
+      } catch {
+        setFailed(true);
+        return false;
+      }
+    },
+    [],
+  );
+
+  const markRead = useCallback(
+    async (item: NotificationItem) => {
+      if (item.isRead || readIds.current.has(item.id)) return;
       readIds.current.add(item.id);
-      setItems((current) =>
-        current.map((entry) =>
-          entry.id === item.id ? { ...entry, isRead: true } : entry,
-        ),
-      );
-      document.dispatchEvent(new Event("genyxo:notifications-read"));
-    } catch {
-      if (!mounted.signal.aborted) setActionError(true);
-    } finally {
-      pendingIds.current.delete(item.id);
-      if (!mounted.signal.aborted) setReading([...pendingIds.current]);
-    }
-  }
+      const done = await send((token) => markNotificationRead(token, item.id));
+      if (!done) readIds.current.delete(item.id);
+      else setItems(settle);
+    },
+    [send, settle],
+  );
 
-  async function markAllRead(confirmText: string, successText: string) {
-    const auth = token.current;
-    const mounted = lifetime.current;
-    if (
-      pendingAll.current ||
-      pendingIds.current.size ||
-      !auth ||
-      !mounted ||
-      !window.confirm(confirmText)
-    )
-      return;
-    pendingAll.current = true;
-    setReadingAll(true);
-    setActionError(false);
-    const affectedIds = items.map((item) => item.id);
-    try {
-      await markNotificationsRead(auth, mounted.signal);
-      if (mounted.signal.aborted) return;
-      for (const id of affectedIds) readIds.current.add(id);
-      setItems((current) =>
-        current.map((item) =>
-          readIds.current.has(item.id) ? { ...item, isRead: true } : item,
-        ),
-      );
-      document.dispatchEvent(
-        new CustomEvent("genyxo:notifications-read", { detail: { all: true } }),
-      );
-      document.dispatchEvent(
-        new CustomEvent("genyxo:toast", {
-          detail: { message: successText, type: "success" },
-        }),
-      );
-      await reload();
-    } catch {
-      if (!mounted.signal.aborted) setActionError(true);
-    } finally {
-      pendingAll.current = false;
-      if (!mounted.signal.aborted) setReadingAll(false);
-    }
-  }
+  const show = useCallback((ids: readonly number[], isRead: boolean) => {
+    const chosen = new Set(ids);
+    setItems((now) => now.map((item) => (chosen.has(item.id) ? { ...item, isRead } : item)));
+  }, []);
+
+  const commitReadAll = useCallback(
+    async (ids: readonly number[]) => {
+      if (await send(markNotificationsRead)) ids.forEach((id) => readIds.current.add(id));
+      else show(ids, false);
+    },
+    [send, show],
+  );
+
+  const hide = useCallback((ids: readonly number[]) => {
+    ids.forEach((id) => removedIds.current.add(id));
+    setItems((now) => now.filter((item) => !removedIds.current.has(item.id)));
+  }, []);
+
+  const restore = useCallback((removed: readonly NotificationItem[]) => {
+    removed.forEach((item) => removedIds.current.delete(item.id));
+    setItems((now) =>
+      [...now, ...removed.filter((item) => !now.some((entry) => entry.id === item.id))].toSorted(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id,
+      ),
+    );
+  }, []);
+
+  const commitDelete = useCallback(
+    async (removed: readonly NotificationItem[], all: boolean) => {
+      const done = await send(async (token) => {
+        if (all) await deleteNotifications(token);
+        else await Promise.all(removed.map((item) => deleteNotification(token, item.id)));
+      });
+      if (!done) restore(removed);
+    },
+    [restore, send],
+  );
 
   return {
     items,
     status,
-    actionError,
-    reading,
-    readingAll,
+    failed,
+    hasMore: cursor !== null,
+    loadingMore,
+    retry: useCallback(() => void load(""), [load]),
+    loadMore: useCallback(() => void load(cursor ?? ""), [cursor, load]),
     markRead,
-    markAllRead,
+    showRead: show,
+    commitReadAll,
+    hide,
+    restore,
+    commitDelete,
   };
 }

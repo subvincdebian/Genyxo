@@ -1,3 +1,4 @@
+import { partnerFetch } from "../chat/web/public-fetch";
 import {
   BadRequestException,
   Injectable,
@@ -485,7 +486,7 @@ export class IntegrationsService {
     body: string,
     label: string,
   ): Promise<TokenResponse> {
-    const response = await fetch(url, {
+    const response = await partnerFetch(url, {
       method: "POST",
       headers: { Accept: "application/json", ...headers },
       body,
@@ -931,7 +932,7 @@ export class IntegrationsService {
       : null;
     const form = (token: string) => new URLSearchParams({ token }).toString();
     const post = (url: string, init: RequestInit) =>
-      fetch(url, {
+      partnerFetch(url, {
         method: "POST",
         signal: AbortSignal.timeout(10_000),
         ...init,

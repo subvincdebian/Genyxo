@@ -11,7 +11,7 @@ const MIN_SECTIONS = 3;
 const MIN_HEIGHT_SHARE = 1.15;
 
 function readSections(content: HTMLElement): Section[] {
-  return Array.from(content.querySelectorAll<HTMLElement>(":scope > .bot-message-text > :is(h1, h2, h3)"))
+  return Array.from(content.querySelectorAll<HTMLElement>("[data-answer] > :is(h1, h2, h3)"))
     .map((element) => ({ element, text: (element.textContent || "").trim(), level: element.tagName === "H3" ? (3 as const) : (2 as const) }))
     .filter((section) => section.text);
 }

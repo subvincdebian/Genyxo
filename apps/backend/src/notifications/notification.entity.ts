@@ -43,9 +43,16 @@ export class Notification {
   })
   type!: NotificationType;
 
+  @Column({ type: "varchar", length: 512, nullable: true })
+  link!: string | null;
+
+  @Column({ type: "varchar", length: 32, nullable: true })
+  category!: string | null;
+
   @Column({ default: false })
   isRead!: boolean;
 
+  @Index("IDX_notifications_created")
   @CreateDateColumn()
   createdAt!: Date;
 }

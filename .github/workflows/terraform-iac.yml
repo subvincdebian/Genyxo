@@ -46,7 +46,7 @@ jobs:
           done
 
       - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
         with:
           tflint_version: v0.54.0
 
@@ -57,7 +57,7 @@ jobs:
           tflint --recursive
 
       - name: Run Checkov IaC Security Gate (0 HIGH/CRITICAL)
-        uses: bridgecrewio/checkov-action@v12
+        uses: bridgecrewio/checkov-action@fdf85bc60e61da6ec67adebb33609976e3ad7c31 # v12
         with:
           directory: infra/terraform
           framework: terraform

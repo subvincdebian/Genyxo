@@ -1,5 +1,7 @@
 import { SITE_URL } from "@/shared/config/site";
 import { nativeIngressProof } from "./native-ingress-proof";
+import { readAdminHost } from "./portal-route";
+import { visitorProof } from "./visitor-proof";
 
 const hopByHopHeaders = [
   "connection",
@@ -22,6 +24,7 @@ const untrustedProxyHeaders = [
   "x-rewrite-url",
   "x-genyxo-native-ingress",
   "x-genyxo-country",
+  "x-genyxo-visitor",
 ];
 
 const blockedPrefixes = [
@@ -69,6 +72,17 @@ async function readProfileNameBody(
   }
 }
 
+function limitedBody(body: ReadableStream<Uint8Array> | null) {
+  let total = 0;
+  return body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > MAX_CONTENT_LENGTH) controller.error(new Error("Payload too large"));
+      else controller.enqueue(chunk);
+    },
+  }));
+}
+
 const allowedHosts = (() => {
   const hosts = new Set<string>();
   try {
@@ -78,6 +92,8 @@ const allowedHosts = (() => {
   } catch {
     // ignore invalid SITE_URL
   }
+  const adminHost = readAdminHost();
+  if (adminHost) hosts.add(adminHost);
   if (process.env.VERCEL_URL) {
     hosts.add(process.env.VERCEL_URL.toLowerCase());
   }
@@ -95,7 +111,15 @@ function isAllowedHost(host: string | null): host is string {
 }
 
 function isBlockedPath(path: string): boolean {
-  const normalized = path.toLowerCase();
+  let normalized = path;
+  try {
+    normalized = decodeURIComponent(path);
+    if (/%[\da-f]{2}/i.test(normalized) && decodeURIComponent(normalized) !== normalized) return true;
+  } catch {
+    return true;
+  }
+  normalized = `/${normalized.toLowerCase().split(/[/\\]+/).filter((part) => part && part !== ".").join("/")}`;
+  if (normalized.split("/").includes("..")) return true;
   return blockedPrefixes.some(
     (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
   );
@@ -151,6 +175,8 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
       headers.delete(name);
     }
 
+    const visitor = visitorProof(request.headers);
+    if (visitor) headers.set("x-genyxo-visitor", visitor);
     const country = request.headers.get("x-vercel-ip-country");
     if (country) headers.set("x-genyxo-country", country);
 
@@ -176,7 +202,7 @@ export async function proxyBackendRequest(request: Request): Promise<Response> {
         ? await readProfileNameBody(request, signal)
         : ["GET", "HEAD"].includes(request.method)
           ? undefined
-          : request.body;
+          : limitedBody(request.body);
       if (profileNameWrite && body === null)
         return Response.json({ message: "Payload too large" }, {
           status: 413,

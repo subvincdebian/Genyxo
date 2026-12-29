@@ -1,4 +1,5 @@
 import type { TurnEvent, TurnFile, TurnRequest } from "./api.ts";
+import { routeFor } from "./model-choice.ts";
 import {
   applyEvent,
   beginTurn,
@@ -39,6 +40,7 @@ export type Draft = Readonly<{
   mode: "search" | "research" | null;
   skill?: Readonly<{ id: number; name: string }> | null;
   quote?: string | null;
+  disk?: boolean;
 }>;
 export const emptyDraft: Draft = { text: "", files: [], mode: null };
 
@@ -51,10 +53,15 @@ export class ChatStore {
   onBalance: (credits: number) => void = () => {};
   onReply: (chat: Chat) => void = () => {};
   onEnd: (chat: Chat) => void = () => {};
+  onDraft: (key: string, draft: Draft) => void = () => {};
   onFile: (key: string, file: unknown) => void = () => {};
   private readonly api: ChatApi;
   private readonly makeId: () => string;
   private readonly chats = new Map<string, Chat>();
+  private readonly evicted = new Map<
+    string,
+    Pick<Chat, "title" | "projectId"> & { conversationId: number }
+  >();
   private readonly drafts = new Map<string, Draft>();
   private readonly listeners = new Set<() => void>();
   private readonly routes = new Map<string, { key: string; isNew: boolean }>();
@@ -89,6 +96,7 @@ export class ChatStore {
     )
       this.drafts.set(key, draft);
     else this.drafts.delete(key);
+    this.onDraft(key, draft);
   }
 
   unsaved(kept?: string): boolean {
@@ -117,6 +125,18 @@ export class ChatStore {
         return chat.key;
     const key = scope + this.makeId();
     this.set(emptyChat(key, { projectId }));
+    return key;
+  }
+
+  revive(key: string): string | null {
+    if (this.chats.has(key)) return key;
+    const old = this.evicted.get(key);
+    if (!old) return null;
+    const opened = this.find(old.conversationId);
+    if (opened) return opened;
+    this.evicted.delete(key);
+    this.set(emptyChat(key, old));
+    void this.load(key);
     return key;
   }
 
@@ -209,6 +229,8 @@ export class ChatStore {
   }
 
   remove(conversationId: number) {
+    for (const [key, old] of this.evicted)
+      if (old.conversationId === conversationId) this.evicted.delete(key);
     for (const chat of this.chats.values())
       if (chat.conversationId === conversationId) {
         if (chat.active) void this.stop(chat.key);
@@ -220,6 +242,7 @@ export class ChatStore {
 
   clear() {
     this.chats.clear();
+    this.evicted.clear();
     this.drafts.clear();
     this.routes.clear();
     this.pending.clear();
@@ -251,6 +274,7 @@ export class ChatStore {
         ? { presetId: input.skillId }
         : {}),
       ...(input.mode ? { mode: input.mode } : {}),
+      ...routeFor(input.model),
       ...input.file,
       ...(input.files?.length ? { files: input.files } : {}),
     });
@@ -370,6 +394,11 @@ export class ChatStore {
           !this.drafts.has(old.key)
         ) {
           this.chats.delete(old.key);
+          this.evicted.set(old.key, {
+            conversationId: old.conversationId,
+            title: old.title,
+            projectId: old.projectId,
+          });
           break;
         }
     this.emit();

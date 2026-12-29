@@ -230,7 +230,7 @@ export function PaymentStatus({ pack: requestedPack, orderId }: { pack?: CreditP
         {phase === "approved" && balance !== null && (
           <div className={styles.balance}>
             <span className={styles.balanceLabel}>{t("checkout.balance_label", "Your balance")}</span>
-            <span className={styles.balanceValue} aria-label={numbers.format(balance)}>
+            <span className={styles.balanceValue} role="img" aria-label={numbers.format(balance)}>
               {numbers.format(shown)}
             </span>
           </div>

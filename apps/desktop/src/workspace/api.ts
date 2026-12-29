@@ -1,5 +1,8 @@
+import { readNotes, readRecorded } from "./pet/recording";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { readSelection } from "./quick/selection";
 import { listen } from "@tauri-apps/api/event";
+import type { Route } from "./model-choice";
 import {
   readProfile,
   readUsage,
@@ -17,6 +20,7 @@ import {
   readMemory,
   readMessage,
   readModels,
+  readOwnKeys,
   readPlugins,
   readPins,
   readProject,
@@ -26,6 +30,9 @@ import {
   readSkill,
   readSkillLookup,
   readTask,
+  readTaskRun,
+  readTrashed,
+  type TrashKind,
   readMarks,
   readShare,
   type PluginPolicy,
@@ -33,6 +40,7 @@ import {
   type PinKind,
   type Preferences,
 } from "./contracts";
+import { readPluginAction } from "./plugin-action";
 import {
   readNotice,
   readOverview,
@@ -63,7 +71,11 @@ import { helperChats } from "./helper-chats.ts";
 import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
 import { readUpdate, type AppUpdate } from "./update-state";
-import { isRow, rows, text, type Row } from "./values";
+import { readDiskHits, readDiskState } from "./disk-files";
+import { readSummary } from "./meeting-notes";
+import { readSeen, type HandAction } from "./pet/control.ts";
+import { count, isRow, rows, strings, text, type Row } from "./values";
+import type { OwnProviderId } from "./own-keys";
 
 async function command(
   name: string,
@@ -128,11 +140,25 @@ export type TurnRequest = Readonly<{
   projectId?: number;
   presetId?: number;
   mode?: "search" | "research";
+  routePreference?: Route;
   artifactId?: string;
   artifactKind?: ArtifactKind;
   files?: readonly TurnFile[];
 }>;
 export type TurnEvent = Readonly<{ clientRequestId: string; event: Row }>;
+
+function readPicture(value: unknown): ImageData {
+  if (!(value instanceof ArrayBuffer) || value.byteLength < 12)
+    throw new Failure("server");
+  const size = new DataView(value);
+  const width = size.getUint32(0, true);
+  const height = size.getUint32(4, true);
+  if (value.byteLength !== 8 + width * height * 4) throw new Failure("server");
+  return new ImageData(new Uint8ClampedArray(value, 8), width, height);
+}
+
+const hands = (name: string, input: Row = {}): Promise<unknown> =>
+  invoke(`desktop_hands_${name}`, input);
 
 export const api = {
   account: async (action: "status" | "begin" | "cancel" | "logout") => {
@@ -151,6 +177,15 @@ export const api = {
     return result?.state === "ready" ? result.data : null;
   },
   models: async () => readModels(await call("models-list")),
+  ownKeys: async () => readOwnKeys(await call("keys-list")),
+  saveOwnKey: async (
+    provider: OwnProviderId,
+    input: Readonly<{ apiKey: string; address?: string; models?: string[] }>,
+  ) => readOwnKeys(await call("keys-save", { provider, ...input })),
+  refreshOwnKey: async (provider: OwnProviderId) =>
+    readOwnKeys(await call("keys-refresh", { provider })),
+  deleteOwnKey: async (provider: OwnProviderId) =>
+    readOwnKeys(await call("keys-delete", { provider })),
   conversations: async (input: Row) => {
     const found = await page("conversations-list", input, readConversation);
     const helpers = helperChats();
@@ -239,7 +274,10 @@ export const api = {
     return url;
   },
   deleteArtifact: (id: string) => call("artifacts-delete", { id }),
+  trash: () => page("trash-list", {}, readTrashed),
+  restore: (kind: TrashKind, id: number) => call("trash-restore", { kind, id }),
   tasks: () => page("scheduled-list", {}, readTask),
+  taskRuns: (id: number) => page("scheduled-runs", { id }, readTaskRun),
   saveTask: (input: Row) => one("scheduled-save", input, readTask),
   runTask: (id: number) => call("scheduled-run", { id }),
   deleteTask: (id: number) => call("scheduled-delete", { id }),
@@ -334,12 +372,20 @@ export const api = {
       next: typeof value.next === "number" ? value.next : null,
     };
   },
+  proveOwner: async (code?: string) => {
+    const value = await call("account-proof", code ? { code } : {});
+    if (!isRow(value) || typeof value.confirmed !== "boolean")
+      throw new Failure("server");
+    return value.confirmed;
+  },
   deletion: (action: "status" | "request" | "cancel", email?: string) =>
     one(
       "account-deletion",
       { action, ...(email ? { email } : {}) },
       readDeletion,
     ),
+  pluginAction: (id: string, action: "status" | "confirm" | "cancel") =>
+    one("plugin-action", { id, action }, readPluginAction),
   desktop: async () => readDesktop(await command("desktop_prefs")),
   saveDesktop: async (prefs: DesktopPrefs, autostart: boolean) =>
     readDesktop(await command("desktop_prefs_save", { prefs, autostart })),
@@ -383,6 +429,23 @@ export const api = {
   quickEdit: () => command("desktop_quick_edit"),
   quickType: async (words: string) =>
     text(await command("desktop_quick_type", { text: words })),
+  quickSelection: async () =>
+    readSelection(await command("desktop_quick_selection")),
+  quickReplace: async (words: string) =>
+    text(await command("desktop_quick_replace", { text: words })),
+  handoff: {
+    get: () => call("handoff-get"),
+    open: (body: object) => call("handoff-open", { ...body }),
+    save: (body: object) => call("handoff-save", { ...body }),
+    files: (place: string) => call("handoff-files", { place }),
+    clear: () => call("handoff-clear"),
+  },
+  textHelp: async (input: Row) => {
+    const value = await call("text-help", input);
+    const answer = isRow(value) ? text(value.text).trim() : "";
+    if (!answer) throw new Failure("server");
+    return answer;
+  },
   quickSend: (words: string) => command("desktop_quick_send", { text: words }),
   onQuick: async (handle: (mode: string) => void) => {
     if (!isTauri()) return () => {};
@@ -422,17 +485,8 @@ export const api = {
     })),
   screenSources: async () =>
     rows(await command("desktop_screen_sources"), readSource),
-  screenPicture: async (id: string, preview: boolean) => {
-    const value = await command("desktop_screen_picture", { id, preview });
-    if (!(value instanceof ArrayBuffer) || value.byteLength < 12)
-      throw new Failure("server");
-    const size = new DataView(value);
-    const width = size.getUint32(0, true);
-    const height = size.getUint32(4, true);
-    if (value.byteLength !== 8 + width * height * 4)
-      throw new Failure("server");
-    return new ImageData(new Uint8ClampedArray(value, 8), width, height);
-  },
+  screenPicture: async (id: string, preview: boolean) =>
+    readPicture(await command("desktop_screen_picture", { id, preview })),
   showPet: (shown: boolean) => command("desktop_pet_show", { shown }),
   petZones: (
     list: readonly (readonly [number, number, number, number])[],
@@ -440,6 +494,87 @@ export const api = {
   ) => command("desktop_pet_zones", { list, holding }),
   petTyping: (typing: boolean) => command("desktop_pet_typing", { typing }),
   petHome: () => command("desktop_pet_home"),
+  handsAllowed: async () => (await command("desktop_hands_allowed")) === true,
+  allowHands: async (on: boolean, russian: boolean) =>
+    (await hands("allow", { on, russian })) === true,
+  hands: {
+    begin: (guide: boolean) => hands("begin", { guide }),
+    hold: (on: boolean) => hands("hold", { on }),
+    end: () => hands("end"),
+    look: async () => readSeen(await hands("look")),
+    picture: async () => readPicture(await hands("picture")),
+    act: async (action: HandAction, approved: boolean) => {
+      const result = await hands("act", { action, approved });
+      return isRow(result)
+        ? { state: text(result.state), note: text(result.note) }
+        : { state: "failed", note: "" };
+    },
+    clicked: async (area: readonly [number, number, number, number]) =>
+      (await hands("clicked", { area })) === true,
+  },
+  record: {
+    begin: () => invoke("desktop_record_begin"),
+    notes: async () => readRecorded(await invoke("desktop_record_notes")),
+    end: async () => readNotes(await invoke("desktop_record_end")),
+  },
+  sound: {
+    start: () => invoke("desktop_sound_start"),
+    read: async () => {
+      const raw = await invoke("desktop_sound_read");
+      return raw instanceof ArrayBuffer ? new Int16Array(raw) : null;
+    },
+    stop: () => invoke("desktop_sound_stop"),
+  },
+  meetingPart: async (input: Row) => {
+    const value = await call("meeting-part", input);
+    return isRow(value)
+      ? {
+          text: text(value.text).trim(),
+          language: text(value.language),
+          spent: count(value.spent),
+        }
+      : { text: "", language: "", spent: 0 };
+  },
+  meetingSummary: async (words: string, language: string) =>
+    readSummary(await call("meeting-summary", { text: words, language })),
+  disk: {
+    state: async () => readDiskState(await invoke("desktop_files_state")),
+    add: async () => {
+      const state = await invoke("desktop_files_add");
+      return state === null ? null : readDiskState(state);
+    },
+    remove: async (folder: string) =>
+      readDiskState(await invoke("desktop_files_remove", { folder })),
+    refresh: (now: boolean) => invoke("desktop_files_refresh", { now }),
+    find: async (query: string, limit: number) =>
+      readDiskHits(await invoke("desktop_files_find", { query, limit })),
+    open: (id: number) => invoke("desktop_files_open", { id }),
+  },
+  handsPlaces: async () => {
+    const row = await hands("places");
+    return isRow(row)
+      ? {
+          only: Array.isArray(row.only) ? strings(row.only) : null,
+          running: strings(row.running),
+        }
+      : { only: null, running: [] };
+  },
+  handsCalm: async () => {
+    const calm = await hands("calm");
+    return typeof calm === "number" ? calm : null;
+  },
+  keepHandsTo: (only: readonly string[] | null) => hands("only", { only }),
+  onPetTalk: async (handle: (mode: "start" | "finish" | "short") => void) => {
+    if (!isTauri()) return () => {};
+    return listen<unknown>("desktop:pet-talk", ({ payload }) => {
+      if (payload === "start" || payload === "finish" || payload === "short")
+        handle(payload);
+    });
+  },
+  onHandsTaken: async (handle: () => void) => {
+    if (!isTauri()) return () => {};
+    return listen("desktop:hands-taken", handle);
+  },
   onPetAway: async (handle: () => void) => {
     if (!isTauri()) return () => {};
     return listen("desktop:pet-away", handle);

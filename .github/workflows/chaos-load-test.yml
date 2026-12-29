@@ -40,14 +40,51 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install k6
+      - name: Check That Staging Is Configured
+        id: staging
+        shell: bash
+        env:
+          BACKEND_URL: ${{ github.event.inputs.target_url || 'https://staging.genyxo.com' }}
+          AI_GATEWAY_URL: ${{ github.event.inputs.ai_gateway_url || 'https://ai-staging.genyxo.com' }}
+          BACKEND_JWT: ${{ secrets.STAGING_LOADTEST_TOKEN }}
+          GATEWAY_API_KEY: ${{ secrets.STAGING_GATEWAY_API_KEY }}
         run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update && sudo apt-get install -y k6
+          set -euo pipefail
+          missing=()
+          [[ -n "$BACKEND_JWT" ]] || missing+=("secret STAGING_LOADTEST_TOKEN")
+          [[ -n "$GATEWAY_API_KEY" ]] || missing+=("secret STAGING_GATEWAY_API_KEY")
+          for address in "$BACKEND_URL" "$AI_GATEWAY_URL"; do
+            host="${address#*://}"
+            host="${host%%[:/]*}"
+            getent ahosts "$host" > /dev/null || missing+=("DNS record for $host")
+          done
+          if (( ${#missing[@]} == 0 )); then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::warning title=Staging is not configured::The load test did not run"
+          {
+            echo "### Staging is not configured, the load test did not run"
+            printf -- '- missing: %s\n' "${missing[@]}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install k6
+        if: steps.staging.outputs.ready == 'true'
+        shell: bash
+        env:
+          K6_VERSION: v2.4.0
+          K6_SHA256: 5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/k6.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz"
+          echo "${K6_SHA256}  ${archive}" | sha256sum -c -
+          sudo tar -xzf "$archive" -C /usr/local/bin --strip-components=1 "k6-${K6_VERSION}-linux-amd64/k6"
+          k6 version
 
       - name: Run Staging Load Suite + Memory/CPU Profile Capture
+        if: steps.staging.outputs.ready == 'true'
         shell: bash
         env:
           BACKEND_URL: ${{ github.event.inputs.target_url || 'https://staging.genyxo.com' }}
@@ -59,8 +96,8 @@ jobs:
         run: bash scripts/run-staging-load.sh
 
       - name: Upload Load & Resource Profile Artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: always() && steps.staging.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-k6-profile-${{ github.run_id }}
           path: tests/load/results/
@@ -84,6 +121,10 @@ jobs:
           KUBECONFIG_DATA: ${{ secrets.STAGING_KUBECONFIG }}
         run: |
           set -euo pipefail
+          if [[ -z "$KUBECONFIG_DATA" ]]; then
+            echo "::warning title=Staging is not configured::STAGING_KUBECONFIG is missing, the scenarios did not run"
+            exit 0
+          fi
           umask 077
           KUBECONFIG="$(mktemp)"
           export KUBECONFIG

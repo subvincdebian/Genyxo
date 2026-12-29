@@ -177,6 +177,7 @@ const shapes: Record<string, unknown> = {
 };
 
 async function openSettings(page: Page, hash: string) {
+  let proven = false;
   let preferences: Record<string, unknown> = {
     memory: true,
     timezone: "UTC",
@@ -202,6 +203,16 @@ async function openSettings(page: Page, hash: string) {
       if (method === "PATCH")
         preferences = { ...preferences, ...request.postDataJSON() };
       await route.fulfill({ json: preferences });
+      return true;
+    }
+    if (path === "/profile/data/proof") {
+      const { code } = request.postDataJSON();
+      if (code && code !== "123456") {
+        await route.fulfill({ status: 400, json: { message: "Wrong code" } });
+        return true;
+      }
+      if (code) proven = true;
+      await route.fulfill({ json: { confirmed: proven } });
       return true;
     }
     if (path === "/profile/data/deletion" && method === "POST") {
@@ -334,6 +345,16 @@ test("export saves the chosen parts and deletion asks for the email", async ({
   await shot(page, "export");
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save to a file" }).click();
+  const code = page.getByRole("dialog", { name: "Confirm it is you" });
+  await code.getByRole("textbox").fill("12");
+  await code.getByRole("button", { name: "Confirm" }).click();
+  await expect(code.getByRole("alert")).toBeVisible();
+  await shot(page, "owner-code");
+  await code.getByRole("textbox").fill("654321");
+  await code.getByRole("button", { name: "Confirm" }).click();
+  await expect(code.getByText("wrong or has expired")).toBeVisible();
+  await code.getByRole("textbox").fill("123456");
+  await code.getByRole("button", { name: "Confirm" }).click();
   expect((await file).suggestedFilename()).toMatch(/^genyxo-.*\.json$/);
   await page.goto("/profile#data/delete");
   await page.getByRole("button", { name: "Delete the account" }).click();
@@ -341,7 +362,7 @@ test("export saves the chosen parts and deletion asks for the email", async ({
   await dialog.getByRole("textbox").fill("other@example.test");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
-  expect(sent).toHaveLength(0);
+  expect(sent.filter(({ path }) => path !== "/profile/data/proof")).toHaveLength(0);
   await dialog.getByRole("textbox").fill(user.email);
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(

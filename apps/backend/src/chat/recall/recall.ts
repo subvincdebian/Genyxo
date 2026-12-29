@@ -1,3 +1,4 @@
+import { plainLinks, replaceFences } from "../../common/plain-text";
 /**
  * Pure helpers for searching the user's past chats: time ranges said in
  * words ("last month", "на прошлой неделе"), search terms with simple stems,
@@ -96,10 +97,8 @@ export function scoreMessage(
 
 /** A short excerpt around the first matching term. */
 export function snippetAround(content: string, terms: string[], size = 260) {
-  const text = content
-    .replace(/```[\s\S]*?```/g, " ")
-    // Links and emphasis read as plain words in a snippet.
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+  // Links and emphasis read as plain words in a snippet.
+  const text = plainLinks(replaceFences(content, " "))
     .replace(/[*_`#>]+/g, "")
     .replace(/\s+/g, " ")
     .trim();

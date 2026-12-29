@@ -98,6 +98,8 @@ export function SheetToolbar({
     icon: "sum" as const,
     onSelect: () => run({ kind: "total", name }),
   });
+  const format =
+    formats.find(([id]) => id === style?.format)?.[1] ?? formats[0][1];
   return (
     <div
       className="gx-sheet-tools"
@@ -157,12 +159,11 @@ export function SheetToolbar({
       <i />
       <Menu
         className="gx-doc-style"
-        label={t("Number format", "Формат числа")}
+        label={`${t("Number format", "Формат числа")}: ${format}`}
         trigger={
           <>
             <span>
-              {formats.find(([id]) => id === style?.format)?.[1] ??
-                formats[0][1]}
+              {format}
             </span>
             <Icon name="down" />
           </>

@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: synthetics
-          image: ghcr.io/genyxo/synthetics:0.1.0
+          image: ghcr.io/subvincdebian/genyxo/synthetics:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: metrics

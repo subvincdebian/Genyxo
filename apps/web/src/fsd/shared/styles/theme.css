@@ -22,6 +22,7 @@
   --gx-accent-soft: rgba(94, 224, 196, .12);
   --gx-accent-glow: rgba(94, 224, 196, .32);
   --gx-mint: #c8efd2;
+  --gx-danger: #f0897c;
   --gx-gradient: linear-gradient(135deg, #8ff5dc 0%, #5ee0c4 38%, #39a994 72%, #c8efd2 100%);
   --gx-glass: rgba(22, 25, 25, .94);
   --gx-shadow-lg: 0 24px 80px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3);
@@ -61,6 +62,7 @@
   --gx-accent-strong: #16806c;
   --gx-accent-soft: rgba(31, 156, 132, .1);
   --gx-accent-glow: rgba(31, 156, 132, .22);
+  --gx-danger: #b3362a;
   --gx-gradient: linear-gradient(135deg, #34c3a6 0%, #1f9c84 55%, #6fcf9f 100%);
   --gx-glass: rgba(255, 255, 255, .94);
   --gx-shadow-lg: 0 24px 70px rgba(16, 32, 26, .14), 0 2px 8px rgba(16, 32, 26, .06);

@@ -148,18 +148,20 @@ test("sidebar footer shows the account behind Menu, whose services open above it
   await page.goto("/chat");
   const footer = page.locator(".ws-sidebar-footer");
   await expect(
-    footer.getByRole("button", { name: "Menu", exact: true }),
+    footer.getByRole("button", { name: /Menu$/ }),
   ).toBeVisible();
   // Signed in, the Menu trigger is the account card: avatar, name and credits.
   await expect(footer.locator(".gx-account-name")).not.toBeEmpty();
   await expect(footer.locator(".gx-account-credits")).toContainText("credits");
-  await footer.getByRole("button", { name: "Menu", exact: true }).click();
+  await footer.getByRole("button", { name: /Menu$/ }).click();
   await expect(
     page.getByRole("menuitem", { name: "Archive", exact: true }),
   ).toBeVisible();
   const menu = await page.getByRole("menu").boundingBox();
-  const button = await footer.getByRole("button", { name: "Menu", exact: true }).boundingBox();
+  const button = await footer.getByRole("button", { name: /Menu$/ }).boundingBox();
   expect(menu!.y + menu!.height).toBeLessThanOrEqual(button!.y);
+  const edge = await footer.boundingBox();
+  expect(edge!.x + edge!.width - button!.x - button!.width).toBeCloseTo(button!.x - edge!.x, 0);
 });
 
 test("F2 renames one chat inline and Escape cancels without a request", async ({

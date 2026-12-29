@@ -120,8 +120,8 @@ export function Archive() {
               `Удалить чаты: ${items.length}?`,
             ),
       text: t(
-        "Messages will be deleted permanently.",
-        "Сообщения удалятся без возможности восстановления.",
+        "You can restore them for 30 days.",
+        "Их можно вернуть в течение 30 дней.",
       ),
       action: t("Delete", "Удалить"),
       onConfirm: () =>

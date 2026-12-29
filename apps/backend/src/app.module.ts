@@ -10,6 +10,7 @@ import { ThrottlerStorageRedisService } from "./common/throttler-redis.storage";
 import { RedisService } from "@liaoliaots/nestjs-redis";
 
 import { AuthModule } from "./auth/auth.module";
+import { LimitsModule } from "./common/limits/limits.module";
 import { NativeProductModelsModule } from "./chat/native-reconciliation/native-product-models.module";
 import { NativePersonalHistoryAppModule } from "./chat/native-reconciliation/native-personal-history-app.module";
 import { RealNativeAccountModule } from "./auth/native-desktop/real-native-account.module";
@@ -24,6 +25,7 @@ import { PaymentModule } from "./payment/payment.module";
 import { BillingModule } from "./billing/billing.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { AdminModule } from "./admin/admin.module";
+import { StaffModule } from "./staff/staff.module";
 import { SupportModule } from "./support/support.module";
 import { EmailModule } from "./email/email.module";
 import { AlertsModule } from "./alerts/alerts.module";
@@ -154,7 +156,12 @@ function nativeAccountModules() {
             database: configService.get<string>("PGDATABASE") || "genyxo",
             ssl:
               configService.get<string>("PGSSLMODE") === "require"
-                ? { rejectUnauthorized: false }
+                ? {
+                    rejectUnauthorized: true,
+                    ...(configService.get<string>("PGSSL_CA")
+                      ? { ca: configService.get<string>("PGSSL_CA") }
+                      : {}),
+                  }
                 : undefined,
             entities: [__dirname + "/**/*.entity{.ts,.js}"],
             migrations: postgresMigrations,
@@ -273,7 +280,12 @@ function nativeAccountModules() {
 
           // for local
           synchronize:
-            !isProduction && configService.get("GENYXO_DB_SYNC") !== "false",
+            !isProduction &&
+            configService.get("GENYXO_DB_SYNC") !== "false" &&
+            (configService.get<string>("DB_SYNCHRONIZE") === "true" ||
+              ["development", "test"].includes(
+                configService.get<string>("NODE_ENV") || "",
+              )),
           logging: !isProduction && configService.get("DB_LOGGING") === "true",
 
           extra: {
@@ -295,6 +307,7 @@ function nativeAccountModules() {
       },
     }),
     RedisCacheModule,
+    LimitsModule,
     AuthModule,
     ...nativeAccountModules(),
     UsersModule,
@@ -305,6 +318,7 @@ function nativeAccountModules() {
     BillingModule,
     InvoicesModule,
     NotificationsModule,
+    StaffModule,
     AdminModule,
     SupportModule,
     AnalyticsModule,

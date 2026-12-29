@@ -155,6 +155,76 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.5.1",
+      items: [
+        t(
+          "The model menu in the message box has groups, icons, search, favourites and prices.",
+          "Меню моделей в поле ввода: группы, иконки, поиск, избранное и цены.",
+        ),
+        t(
+          "Deleted chats, projects and files can be brought back for 30 days: Settings, Data.",
+          "Удалённые чаты, проекты и файлы можно вернуть в течение 30 дней: «Настройки», «Данные».",
+        ),
+        t(
+          "Select several projects, files or tasks and act on them at once.",
+          "Выделите несколько проектов, файлов или задач и действуйте сразу со всеми.",
+        ),
+        t(
+          "Every scheduled task keeps a history of its runs.",
+          "У каждой задачи по расписанию есть история запусков.",
+        ),
+      ],
+    },
+    {
+      version: "0.5.0",
+      items: [
+        t(
+          "Talk to the pet one on one: right-click it and choose Talk.",
+          "Говорите с питомцем один на один: нажмите на него правой кнопкой и выберите «Поговорить».",
+        ),
+        t(
+          "The pet can do things on the computer for you. Turn it on in the pet settings.",
+          "Питомец может делать дела на компьютере за вас. Включите это в настройках питомца.",
+        ),
+        t(
+          "It can also show you how: it points at the right button and you click.",
+          "Он может и показать, как: укажет нужную кнопку, а нажмёте вы.",
+        ),
+        t(
+          "Long tasks start with a plan, and good ones can be saved.",
+          "Длинные задачи начинаются с плана, а удачные можно сохранить.",
+        ),
+        t(
+          "Saved pet tasks can start on a schedule.",
+          "Сохранённые задачи питомца могут запускаться по расписанию.",
+        ),
+        t(
+          "Select text in any program and press your keys to rewrite, translate or explain it. Turn it on in Settings.",
+          "Выделите текст в любой программе и нажмите свои клавиши, чтобы переписать, перевести или объяснить его. Включите это в настройках.",
+        ),
+        t(
+          "Record a meeting: Genyxo writes the conversation down and makes a summary with a to-do list. Look in “More”.",
+          "Запись встречи: Genyxo запишет разговор текстом и сделает итог со списком дел. Ищите в «Ещё».",
+        ),
+        t(
+          "Charts, boards and mock-ups are files too: ask for one or draw it yourself, then save it as PNG or PDF.",
+          "Графики, доски и макеты теперь тоже файлы: попросите или нарисуйте сами и сохраните в PNG или PDF.",
+        ),
+        t(
+          "“My files” in the + menu answers from documents in your folders. The index stays on the computer.",
+          "«Мои файлы» в меню + отвечает по документам из ваших папок. Указатель остаётся на компьютере.",
+        ),
+        t(
+          "Teach the pet by showing: do the task once, check the steps and let it repeat them.",
+          "Научите питомца показом: сделайте задачу один раз, проверьте шаги, и он их повторит.",
+        ),
+        t(
+          "Start a message on one device and finish it on another: drafts and the open chat move with you.",
+          "Начните сообщение на одном устройстве и закончите на другом: черновики и открытый чат переходят за вами.",
+        ),
+      ],
+    },
+    {
       version: "0.4.0",
       items: [
         t(
@@ -275,8 +345,14 @@ function Troubleshoot() {
         setFacts([
           [t("Version", "Версия"), version || "—"],
           isMac
-            ? ["WebKit", /WebKit\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"]
-            : ["WebView2", /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—"],
+            ? [
+                "WebKit",
+                /WebKit\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—",
+              ]
+            : [
+                "WebView2",
+                /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "—",
+              ],
           [t("Account", "Аккаунт"), account],
           [t("Models", "Модели"), models],
           [t("Chats", "Чаты"), chats],

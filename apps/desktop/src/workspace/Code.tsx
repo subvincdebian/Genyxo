@@ -29,13 +29,23 @@ export function CodeView({ initial }: { initial?: string }) {
   const task =
     [initial, lastTask, fallback].find((key) => key && chats.get(key)) ??
     fallback;
+  const asked = useChat(initial ?? "");
+  useEffect(() => {
+    const live = initial && !asked ? chats.revive(initial) : null;
+    if (live && live !== initial)
+      navigate({ page: "code", task: live }, { replace: true });
+  }, [asked, chats, initial, navigate]);
   const conversationId = useChat(task)?.conversationId ?? null;
   const owner = conversationId === null ? null : codeTaskOf(conversationId);
   const chosen = owner === NO_FOLDER ? null : (owner ?? picked);
   const missing = !chats.get(task);
   useEffect(() => {
     lastTask = task;
-    if (missing) navigate({ page: "code", task: chats.create(null, "code-") });
+    if (missing)
+      navigate(
+        { page: "code", task: chats.create(null, "code-") },
+        { replace: true },
+      );
   }, [chats, missing, navigate, task]);
   useEffect(() => {
     if (!owner || owner === NO_FOLDER) return;

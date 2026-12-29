@@ -12,7 +12,8 @@ use windows::{
             Gdi::{
                 BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap,
                 CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, EnumDisplayMonitors,
-                GetDC, GetDIBits, HALFTONE, HBITMAP, HDC, HGDIOBJ, HMONITOR, ReleaseDC, SRCCOPY,
+                GetDC, GetDIBits, GetMonitorInfoW, HALFTONE, HBITMAP, HDC, HGDIOBJ, HMONITOR,
+                MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, ReleaseDC, SRCCOPY,
                 SelectObject, SetStretchBltMode, StretchBlt,
             },
         },
@@ -140,6 +141,40 @@ fn screens_now() -> Vec<Area> {
     };
     list.sort_by_key(|area| (area.x != 0 || area.y != 0, area.x, area.y));
     list
+}
+
+pub(crate) fn shown_windows() -> Vec<(isize, String)> {
+    windows_now(&[])
+        .into_iter()
+        .map(|item| (item.hwnd, item.title))
+        .collect()
+}
+
+pub(crate) fn frame_of(hwnd: HWND) -> Option<[f64; 4]> {
+    let frame: RECT = attribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS);
+    (frame.right > frame.left && frame.bottom > frame.top).then(|| {
+        [
+            f64::from(frame.left),
+            f64::from(frame.top),
+            f64::from(frame.right - frame.left),
+            f64::from(frame.bottom - frame.top),
+        ]
+    })
+}
+
+pub(crate) fn screen_of(hwnd: HWND) -> Option<(usize, RECT)> {
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info) }
+        .ok()
+        .ok()?;
+    let area = info.rcMonitor;
+    let index = screens_now()
+        .iter()
+        .position(|screen| (screen.x, screen.y) == (area.left, area.top))?;
+    Some((index, area))
 }
 
 fn pet_handle(app: &AppHandle) -> Option<isize> {

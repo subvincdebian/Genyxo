@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SITE_IMAGE, SITE_NAME, SITE_TWITTER_HANDLE, SITE_URL } from "@/shared/config/site";
 
-const CHAT_TITLE = "AI Chat — Your AI workspace";
+const CHAT_TITLE = "AI chat in one workspace";
 const CHAT_DESCRIPTION =
   "Choose a model and work in one AI chat with one credit balance.";
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   keywords: "AI chat, AI models, Genyxo workspace",
   openGraph: {
     type: "website",
-    title: `${SITE_NAME} Chat — Your AI workspace`,
+    title: `AI chat in one workspace | ${SITE_NAME}`,
     description: CHAT_DESCRIPTION,
     url: `${SITE_URL}/chat`,
     siteName: SITE_NAME,
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: SITE_TWITTER_HANDLE,
     creator: SITE_TWITTER_HANDLE,
-    title: `${SITE_NAME} Chat — Your AI workspace`,
+    title: `AI chat in one workspace | ${SITE_NAME}`,
     description: CHAT_DESCRIPTION,
     images: [SITE_IMAGE.url],
   },
@@ -36,7 +36,7 @@ const chatStructuredData = {
       "@type": "WebPage",
       "@id": `${SITE_URL}/chat#webpage`,
       url: `${SITE_URL}/chat`,
-      name: `${SITE_NAME} AI Chat — Intelligent assistant`,
+      name: `${SITE_NAME} AI chat`,
       description: CHAT_DESCRIPTION,
     },
     {

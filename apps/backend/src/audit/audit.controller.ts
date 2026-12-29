@@ -1,31 +1,49 @@
 import {
   Controller,
   Get,
+  Header,
   Param,
   Query,
-  UseGuards,
   NotFoundException,
 } from "@nestjs/common";
-import { AuthGuard } from "@nestjs/passport";
-import { RolesGuard } from "../auth/guards/roles.guard";
-import { Roles } from "../auth/decorators/roles.decorator";
-import { Role } from "../users/role.enum";
+import {
+  Staff,
+  StaffOnly,
+  StaffPermission,
+  StaffSensitive,
+} from "../staff/staff-permission.decorator";
+import type { StaffActor } from "../staff/staff.guard";
 import { AuditService } from "./audit.service";
 import { AuditLogQueryDto } from "./dto/audit-log-query.dto";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 
 @ApiTags("Audit")
 @ApiBearerAuth("JWT-auth")
-@Controller("are-you-sure-you-want-to-admin/audit-logs")
-@UseGuards(AuthGuard("jwt"), RolesGuard)
-@Roles(Role.ADMIN)
+@Controller([
+  "staff-api/audit-logs",
+  "are-you-sure-you-want-to-admin/audit-logs",
+])
+@StaffOnly()
+@StaffPermission("audit.read")
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
   @ApiOperation({ summary: "Query immutable audit logs" })
   @Get()
   async getAuditLogs(@Query() query: AuditLogQueryDto) {
-    return this.auditService.findAll(query);
+    const page = await this.auditService.findAll(query);
+    return { ...page, people: await this.auditService.people(page.items) };
+  }
+
+  @Get("export")
+  @StaffSensitive("audit.export")
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  @Header("Content-Disposition", 'attachment; filename="audit.csv"')
+  exportAuditLogs(
+    @Staff() actor: StaffActor,
+    @Query() query: AuditLogQueryDto,
+  ) {
+    return this.auditService.exportFile(actor, query);
   }
 
   @Get(":id")

@@ -138,7 +138,7 @@
 :root[data-voice-mode] .workspace-shell .typing-indicator,
 :root[data-voice-mode] .workspace-shell .gx-scroll-bottom,
 :root[data-voice-mode] .workspace-shell .footer-text,
-:root[data-voice-mode] .workspace-shell #voiceBtn { display: none; }
+:root[data-voice-mode] .workspace-shell #voiceBtn { display: none !important; }
 :root[data-voice-mode] .workspace-chat-app > .main-container::before { opacity: 1; background: radial-gradient(46% 50% at 50% 42%, rgba(94, 224, 196, .1), transparent 70%); }
 :root[data-voice-mode] .workspace-shell #chatContainer > .chat-input-container { margin-top: auto; margin-bottom: max(18px, env(safe-area-inset-bottom)); }
 .gx-voice-stage { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 26px; width: 100%; min-height: 0; padding: 24px 16px 8px; animation: gx-voice-in 620ms var(--gx-ease) both; }
@@ -348,6 +348,8 @@
 
 /* ---------- Memory ---------- */
 .gx-file-card { display: flex; align-items: center; gap: 12px; width: min(420px, 100%); margin: 6px 0; padding: 10px 12px; border: 1px solid var(--gx-border-strong); border-radius: 14px; }
+.gx-file-card[data-picture] { flex-wrap: wrap; width: min(560px, 100%); }
+.gx-file-card > img { flex: 0 0 100%; width: 100%; max-height: 420px; border-radius: 9px; background: #fff; object-fit: contain; }
 .gx-file-card > svg { flex: none; color: var(--gx-muted); }
 .gx-file-card > span { display: grid; flex: 1; min-width: 0; }
 .gx-file-card strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -410,8 +412,8 @@
 #chatBox .task-run-message { display: grid; justify-items: start; gap: 6px; margin: 18px 0 -6px; }
 .gx-task-run { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; color: var(--gx-muted); background: none; font: 500 15px/1.3 var(--gx-font); cursor: pointer; transition: color 140ms; }
 .gx-task-run:hover { color: var(--gx-text); }
-.gx-task-run i { font-size: 11px; transition: transform 240ms var(--gx-spring); }
-.gx-task-run[aria-expanded="true"] i { transform: rotate(90deg); }
+.gx-task-run > svg:last-child { transition: transform 180ms var(--gx-ease); }
+.gx-task-run[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
 #chatBox .gx-task-run-prompt { max-width: 640px; margin: 0; padding: 10px 14px; border-radius: 14px; color: var(--gx-text-2); background: var(--gx-hover); font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 
 .gx-task-panel { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(420px, 100vw); border-left: 1px solid var(--gx-border); background: var(--gx-bg); box-shadow: -24px 0 60px rgba(0, 0, 0, .28); animation: gx-task-in 420ms var(--gx-ease) both; transition: width 360ms var(--gx-ease); }

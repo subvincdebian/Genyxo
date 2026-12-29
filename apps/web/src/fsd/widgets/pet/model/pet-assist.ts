@@ -3,7 +3,6 @@
  * The pet as an assistant over any page: it can read the page the user is on,
  * act on text they select, and bring scheduled reminders to their attention.
  */
-import { SOCKET_URL } from "@/shared/config";
 
 /* ---------- The page ---------- */
 
@@ -140,29 +139,12 @@ function reminderFrom(notification: LiveNotification): Omit<PetReminder, "dueAt"
   };
 }
 
-/**
- * The pet listens for reminders itself, so they reach it on every page, not
- * only on pages that keep the notifications connection open.
- */
 export function listenForReminders() {
-  let token = "";
-  try {
-    token = localStorage.getItem("authToken") || "";
-  } catch {
-    /* Signed out or storage blocked: no reminders. */
-  }
-  if (!token) return () => {};
-  let closed = false;
-  let release = () => {};
-  void import("socket.io-client").then(({ io }) => {
-    if (closed) return;
-    const socket = io(`${SOCKET_URL}/notifications`, { transports: ["websocket"], addTrailingSlash: false, withCredentials: true, auth: { token } });
-    socket.on("new_notification", (notification: LiveNotification) => {
-      const reminder = reminderFrom(notification);
-      if (reminder) addReminder(reminder);
-    });
-    release = () => socket.disconnect();
-  });
+  const receive = (event: Event) => {
+    const reminder = reminderFrom((event as CustomEvent<LiveNotification>).detail ?? {});
+    if (reminder) addReminder(reminder);
+  };
+  document.addEventListener("genyxo:notification", receive);
   // Another tab dismissed or snoozed a reminder.
   const sync = (event: StorageEvent) => {
     if (event.key !== STORE) return;
@@ -171,8 +153,7 @@ export function listenForReminders() {
   };
   window.addEventListener("storage", sync);
   return () => {
-    closed = true;
-    release();
+    document.removeEventListener("genyxo:notification", receive);
     window.removeEventListener("storage", sync);
   };
 }

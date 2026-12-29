@@ -18,8 +18,12 @@ const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
-const OPERATIONS: [&str; 80] = [
+const OPERATIONS: [&str; 98] = [
     "models-list",
+    "keys-list",
+    "keys-save",
+    "keys-refresh",
+    "keys-delete",
     "conversations-list",
     "conversations-messages",
     "conversations-update",
@@ -52,6 +56,9 @@ const OPERATIONS: [&str; 80] = [
     "scheduled-save",
     "scheduled-run",
     "scheduled-delete",
+    "scheduled-runs",
+    "trash-list",
+    "trash-restore",
     "plugins-list",
     "plugins-enable",
     "plugins-disconnect",
@@ -74,6 +81,14 @@ const OPERATIONS: [&str; 80] = [
     "memory-list",
     "memory-save",
     "memory-delete",
+    "text-help",
+    "meeting-part",
+    "meeting-summary",
+    "handoff-get",
+    "handoff-open",
+    "handoff-save",
+    "handoff-files",
+    "handoff-clear",
     "voice-transcribe",
     "voice-speak",
     "chat-stop",
@@ -98,16 +113,20 @@ const OPERATIONS: [&str; 80] = [
     "account-usage",
     "account-export",
     "account-deletion",
+    "account-proof",
+    "plugin-action",
+    "media-link",
     "session-rename",
 ];
-const PET_OPERATIONS: [&str; 5] = [
+const PET_OPERATIONS: [&str; 6] = [
     "models-list",
     "scheduled-list",
     "notifications-list",
     "interactions-get",
     "voice-transcribe",
+    "voice-speak",
 ];
-const QUICK_OPERATIONS: [&str; 2] = ["interactions-get", "voice-transcribe"];
+const QUICK_OPERATIONS: [&str; 3] = ["interactions-get", "voice-transcribe", "text-help"];
 const MAX_REQUEST: usize = 2_000_000;
 const MAX_REPLY: usize = 8 * 1024 * 1024;
 const MAX_MEDIA: usize = 12 * 1024 * 1024;
@@ -116,7 +135,9 @@ const MAX_WIRE: usize = 32 * 1024 * 1024;
 const MAX_MESSAGE: usize = 2_000;
 const MAX_FILES: usize = 20;
 const MAX_RUNS: usize = 4;
-const ARTIFACT_KINDS: [&str; 7] = ["doc", "slides", "sheet", "data", "board", "design", "model"];
+const ARTIFACT_KINDS: [&str; 8] = [
+    "doc", "slides", "sheet", "chart", "data", "board", "design", "model",
+];
 const JS_INT: u64 = 9_007_199_254_740_991;
 const CALL: Duration = Duration::from_secs(30);
 const SLOW_CALL: Duration = Duration::from_secs(90);
@@ -232,7 +253,10 @@ async fn call(account: &Account, operation: &str, input: &Value) -> Reply<Value>
         .timeout(
             if matches!(
                 operation,
-                "voice-transcribe"
+                "text-help"
+                    | "meeting-part"
+                    | "meeting-summary"
+                    | "voice-transcribe"
                     | "voice-speak"
                     | "scheduled-run"
                     | "conversations-compact"
@@ -309,6 +333,8 @@ pub(crate) struct Turn {
     artifact_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     artifact_kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    route_preference: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     files: Vec<TurnFile>,
 }
@@ -343,6 +369,10 @@ impl Turn {
                 .artifact_kind
                 .as_deref()
                 .is_none_or(|kind| ARTIFACT_KINDS.contains(&kind))
+            && self
+                .route_preference
+                .as_deref()
+                .is_none_or(|route| matches!(route, "economy" | "balanced" | "quality"))
             && self.files.len() <= MAX_FILES
             && self.files.iter().all(|file| {
                 !file.name.is_empty()
@@ -612,9 +642,23 @@ pub(crate) async fn desktop_workspace_image(
         return Err(Failure::code("forbidden"));
     }
     let path = media_path(&url).ok_or_else(|| Failure::code("invalid"))?;
+    let link = call(
+        &account,
+        "media-link",
+        &json!({ "id": &path[MEDIA.len()..] }),
+    )
+    .await?;
+    let link = link
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|link| {
+            link.strip_prefix(path)
+                .is_some_and(|rest| rest.starts_with('?'))
+        })
+        .ok_or_else(|| Failure::code("invalid"))?;
     let (client, _, _) = account.reader().map_err(|_| Failure::code("signed-out"))?;
     let response = client
-        .get(format!("{ORIGIN}{path}"))
+        .get(format!("{ORIGIN}{link}"))
         .timeout(CALL)
         .send()
         .await
@@ -633,7 +677,7 @@ pub(crate) async fn desktop_workspace_image(
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(data)))
 }
 
-fn external_link(raw: &str) -> Option<Url> {
+pub(crate) fn external_link(raw: &str) -> Option<Url> {
     if raw.len() > 2_048 || raw.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return None;
     }
@@ -725,6 +769,7 @@ mod tests {
         );
         for file in [
             json!({"artifactKind":"doc"}),
+            json!({"routePreference":"economy"}),
             json!({"artifactId":"00000000-0000-4000-8000-000000000001"}),
         ] {
             assert!(turn(file).unwrap().valid());
@@ -740,6 +785,7 @@ mod tests {
             json!({"mode":"shell"}),
             json!({"artifactId":"../x"}),
             json!({"artifactKind":"virus"}),
+            json!({"routePreference":"free"}),
         ] {
             assert!(!turn(bad).unwrap().valid());
         }

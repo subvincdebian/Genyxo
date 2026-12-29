@@ -100,10 +100,14 @@ export async function fetchAddress(point: LatLng, language?: string): Promise<st
   return data.label || "";
 }
 
-export const formatDistance = (metres: number) => (metres < 950 ? `${Math.max(10, Math.round(metres / 10) * 10)} m` : `${(metres / 1000).toFixed(metres < 9500 ? 1 : 0)} km`);
-export const formatDuration = (seconds: number) => {
+const unit = (value: number, name: "meter" | "kilometer" | "minute" | "hour", lang: string, digits = 0) =>
+  new Intl.NumberFormat(lang, { style: "unit", unit: name, unitDisplay: "short", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+export const formatDistance = (metres: number, lang = "en") => (metres < 950 ? unit(Math.max(10, Math.round(metres / 10) * 10), "meter", lang) : unit(metres / 1000, "kilometer", lang, metres < 9500 ? 1 : 0));
+export const formatDuration = (seconds: number, lang = "en") => {
   const minutes = Math.max(1, Math.round(seconds / 60));
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60 ? `${minutes % 60} min` : ""}`.trim();
+  if (minutes < 60) return unit(minutes, "minute", lang);
+  const hours = unit(Math.floor(minutes / 60), "hour", lang);
+  return minutes % 60 ? `${hours} ${unit(minutes % 60, "minute", lang)}` : hours;
 };
 export const walkMinutes = (metres: number) => Math.max(1, Math.round(metres / 80));
 

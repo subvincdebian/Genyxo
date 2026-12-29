@@ -9,6 +9,8 @@ export const codeErrors = [
   "large",
   "changed",
   "untrusted",
+  "refused",
+  "filters",
   "elevated",
   "invalid",
   "limit",
@@ -203,6 +205,9 @@ const hosts = (value: unknown): CodeHosts => {
   };
 };
 
+const russian = () =>
+  typeof document !== "undefined" && document.documentElement.lang === "ru";
+
 export const codeApi = {
   projects: async () => rows(await command("projects"), project),
   open: async () => {
@@ -213,6 +218,8 @@ export const codeApi = {
   reveal: (id: string) => command("reveal", { project: id }),
   trust: async (id: string, russian: boolean) =>
     (await command("trust", { project: id, russian })) === true,
+  permit: (id: string) =>
+    command("permit", { project: id, russian: russian() }),
   mode: async (id: string, mode: AgentMode, russian: boolean) =>
     (await command("mode", { project: id, mode, russian })) === true,
   branches: async (id: string) =>
@@ -303,7 +310,12 @@ export const codeApi = {
   remove: (id: string, path: string, expected: string) =>
     command("remove", { project: id, path, expected }),
   run: async (id: string, run: string, line: string): Promise<CodeRun> => {
-    const value = await command("run", { project: id, run, command: line });
+    const value = await command("run", {
+      project: id,
+      run,
+      command: line,
+      russian: russian(),
+    });
     const row = isRow(value) ? value : {};
     return {
       exitCode: typeof row.exitCode === "number" ? row.exitCode : null,
@@ -318,6 +330,7 @@ export const codeApi = {
       project: id,
       command: line,
       title,
+      russian: russian(),
     });
     const found = isRow(value) ? task(value) : null;
     if (!found) throw new CodeFailure("failed");

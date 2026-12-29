@@ -163,7 +163,8 @@ function CheckoutForm({
   const [reveal, setReveal] = useState<Point | null>(null);
   const [closing, setClosing] = useState<Point | null>(null);
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLAnchorElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
   const configRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -273,6 +274,16 @@ function CheckoutForm({
       return;
     }
     setClosing(point);
+  }, [closing]);
+
+  // Reduced motion can be enabled while the fallback circle is running.
+  // A cancelled animation will not fire animationend.
+  useEffect(() => {
+    if (!closing) return;
+    closeTimer.current = window.setTimeout(() => {
+      window.location.href = CLOSE_HREF;
+    }, 500);
+    return () => window.clearTimeout(closeTimer.current);
   }, [closing]);
 
   useEffect(() => {
@@ -480,8 +491,10 @@ function CheckoutForm({
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget) return;
         // A full load lets the home page start its own scripts and scroll.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        if (closing) window.location.href = CLOSE_HREF;
+        if (closing) {
+          window.clearTimeout(closeTimer.current);
+          window.location.href = CLOSE_HREF;
+        }
         if (reveal) setReveal(null);
       }}
     >
@@ -491,15 +504,19 @@ function CheckoutForm({
             <img src="/images/logo.svg" width={22} height={22} alt="" />
             <span>Genyxo</span>
           </a>
-          <button
+          <a
             ref={closeRef}
-            type="button"
+            href={CLOSE_HREF}
             className={styles.close}
-            onClick={close}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              close();
+            }}
           >
             <ArrowIcon />
             {t("checkout.close", "Back")}
-          </button>
+          </a>
         </div>
       </header>
 

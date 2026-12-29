@@ -320,7 +320,7 @@ export interface DocumentIngestionInput {
   kind: "file" | "url" | "gdrive" | "notion";
   title: string;
   mimeType?: string | null;
-  /** Base64 payload for uploaded files; empty for url/gdrive/notion. */
+  /** Base64 payload sent by older backends; the file is read by sourceId when it is absent. */
   fileBase64?: string;
   url?: string | null;
   externalId?: string | null;
@@ -335,5 +335,15 @@ export interface DocumentIngestionOutput {
   chunks: number;
   characters: number;
   embeddingsGenerated: number;
+  embeddingsFailed?: boolean;
   error?: string;
 }
+
+export type IngestedDocument = Pick<
+  DocumentIngestionOutput,
+  | "pages"
+  | "chunks"
+  | "characters"
+  | "embeddingsGenerated"
+  | "embeddingsFailed"
+>;

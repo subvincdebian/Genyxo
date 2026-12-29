@@ -8,6 +8,7 @@ import {
   ManyToOne,
   OneToMany,
   CreateDateColumn,
+  DeleteDateColumn,
   UpdateDateColumn,
   JoinColumn,
   Index,
@@ -38,6 +39,10 @@ export class Conversation {
 
   @Column({ type: Date, nullable: true })
   archivedAt!: Date | null;
+
+  @Index("IDX_conversation_deleted")
+  @DeleteDateColumn({ type: Date, nullable: true })
+  deletedAt!: Date | null;
 
   @Column({ type: Date, default: () => "CURRENT_TIMESTAMP" })
   lastActivityAt!: Date;

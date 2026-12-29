@@ -1,0 +1,60 @@
+.version {
+  margin: 16px 0 0;
+  color: var(--gx-text-2);
+  font-size: 15px;
+}
+
+.systems {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.system {
+  padding: 28px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 20px;
+  background: var(--gx-surface);
+}
+
+.system h2 {
+  margin: 0;
+  font: 600 26px/1.25 var(--gx-display);
+  letter-spacing: -0.02em;
+}
+
+.system p {
+  margin: 4px 0 20px;
+  color: var(--gx-text-2);
+}
+
+.system > a {
+  width: 100%;
+}
+
+.system ol,
+.features {
+  margin: 24px 0 0;
+  padding-left: 22px;
+}
+
+.system li,
+.features li {
+  margin: 10px 0;
+  padding-left: 4px;
+}
+
+.features {
+  max-width: 64ch;
+  margin: 12px 0 20px;
+}
+
+@media (max-width: 760px) {
+  .systems {
+    grid-template-columns: 1fr;
+  }
+
+  .system {
+    padding: 22px 18px;
+  }
+}

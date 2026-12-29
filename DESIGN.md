@@ -136,7 +136,17 @@ Paid chat models (Claude Opus/Sonnet/Haiku/Fable 5.x, GPT-6.x Sol/Astra/Terra/Lu
 
 ## Search and structured data
 
-Site-wide constants (URL, title, description, share image, public pages, private paths) live in `shared/config/site.ts`. `app/robots.ts`, `app/sitemap.ts` and `app/manifest.ts` are generated from them: the sitemap lists only clean public URLs, and robots keeps the API, account, admin, chat-thread and share pages out of the index. The root layout sets `metadataBase`, so canonical and Open Graph URLs are absolute and never point at the old `.html` addresses. The home page carries Organization, WebSite and WebApplication JSON-LD (`pages/home/model/structured-data.ts`); the FAQ carries FAQPage data built from `widgets/faq/model/faq-structured-data.ts`, which must stay word-for-word with the visible answers. `tests/seo.spec.ts` checks robots, the sitemap, canonicals and that every FAQ answer in the data is visible. Languages are switched on the same URL, so search engines see English only; localized routes with hreflang would be needed for ranking in other languages.
+Site-wide constants (URL, title, description, share image, public pages, languages) live in `shared/config/site.ts`. `app/robots.ts`, `app/sitemap.ts` and `app/manifest.ts` are generated from them: the sitemap lists only clean public URLs in every language they exist in, and robots keeps only the API and sign-in callbacks away from crawlers. Private and shared pages carry `noindex` and stay crawlable so that the tag is read. The root layout sets `metadataBase`, so canonical and Open Graph URLs are absolute and never point at the old `.html` addresses.
+
+English lives at `/`, the other languages at `/uk`, `/de`, `/es` and `/fr`. These pages are rendered on the server in their own language, name themselves as canonical and link the other languages with `hreflang`. Nobody is redirected by browser language: a small line offers the page in the visitor's language and can be hidden. Legal documents exist only in English.
+
+`shared/lib/page-metadata.ts` builds titles, descriptions, share images and JSON-LD for the public pages. The home page carries Organization, WebSite and WebApplication data (`pages/home/model/structured-data.ts`); the FAQ builds its FAQPage data from the same dictionary texts that are visible. `tests/seo.spec.ts` checks robots, the sitemap, languages, canonicals, the feed, the 404 answer and that every FAQ answer in the data is on the page.
+
+## Public pages
+
+The home page, pricing, models, download, news, FAQ and legal pages share one header and footer from `widgets/site`. The header keeps its links on a wide screen and opens the same menu on a phone; a guest gets a plain link to `/sign-in?next=…`. Prices and model names come from the credit packs and the model catalog, never from page text. The hero text is visible in the server's HTML; motion starts on top of it and never hides it first.
+
+When there is no connection, a small service worker answers page loads with `/offline.html` in the chosen language. It stores nothing else.
 
 ## Funnel analytics
 

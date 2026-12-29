@@ -793,41 +793,49 @@ export function SlidesEditor({
           <div
             ref={strip}
             className="gx-deck-strip"
-            role="listbox"
-            aria-label={t("Slides", "Слайды")}
             data-moving={moving ? true : undefined}
             onKeyDown={stripKeys}
             {...slidePointer}
           >
-            {slides.map((own, index) => (
-              <div
-                key={index}
-                role="option"
-                tabIndex={index === at ? 0 : -1}
-                aria-selected={index === at}
-                aria-label={`${index + 1}. ${own.title || layouts[own.layout]}`}
-                data-slide={index}
-                data-from={moving?.from === index || undefined}
-                data-drop={
-                  moving && moving.to === index && moving.from !== index
-                    ? moving.from < index
-                      ? "after"
-                      : "before"
-                    : undefined
-                }
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (!editable) return;
-                  show(index);
-                  setTarget(index);
-                  menu.current?.openAt(event.clientX, event.clientY);
-                }}
-              >
-                <small>{index + 1}</small>
-                <SlideView slide={own} number={index + 1} style={deck.style} />
-              </div>
-            ))}
+            <div
+              className="gx-deck-list"
+              role="listbox"
+              aria-label={t("Slides", "Слайды")}
+            >
+              {slides.map((own, index) => (
+                <div
+                  key={index}
+                  role="option"
+                  tabIndex={index === at ? 0 : -1}
+                  aria-selected={index === at}
+                  aria-label={`${index + 1}. ${own.title || layouts[own.layout]}`}
+                  data-slide={index}
+                  data-from={moving?.from === index || undefined}
+                  data-drop={
+                    moving && moving.to === index && moving.from !== index
+                      ? moving.from < index
+                        ? "after"
+                        : "before"
+                      : undefined
+                  }
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!editable) return;
+                    show(index);
+                    setTarget(index);
+                    menu.current?.openAt(event.clientX, event.clientY);
+                  }}
+                >
+                  <small>{index + 1}</small>
+                  <SlideView
+                    slide={own}
+                    number={index + 1}
+                    style={deck.style}
+                  />
+                </div>
+              ))}
+            </div>
             {editable && (
               <button
                 type="button"

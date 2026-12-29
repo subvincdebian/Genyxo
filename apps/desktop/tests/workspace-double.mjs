@@ -191,6 +191,10 @@ export function bridge(plugins) {
     quickKey: "Ctrl+Alt+Space",
     dictate: false,
     dictateKey: "Ctrl+Alt+KeyD",
+    talk: false,
+    talkKey: "Ctrl+Alt+KeyG",
+    select: false,
+    selectKey: "Ctrl+Alt+KeyW",
     downloads: null,
     askWhere: false,
     cacheLimit: 0,
@@ -329,6 +333,12 @@ export function bridge(plugins) {
             : [],
       next: null,
     }),
+    "account-proof": ({ code }) => {
+      if (code && code.replace(/\s/g, "") !== "123456")
+        throw { code: "invalid" };
+      if (code) qa.owner = true;
+      return { confirmed: Boolean(qa.owner) };
+    },
     "account-deletion": ({ action, email }) => {
       if (action === "request") {
         if (email !== qa.email) throw { code: "invalid" };
@@ -339,6 +349,28 @@ export function bridge(plugins) {
         pending: qa.leaving,
         dueAt: qa.leaving ? "2027-01-08T10:00:00Z" : null,
         days: 14,
+      };
+    },
+    "plugin-action": ({ id, action }) => {
+      qa.asked ??= {};
+      if (action !== "status")
+        qa.asked[id] = action === "confirm" ? "done" : "cancelled";
+      const status = qa.asked[id] ?? "pending";
+      return {
+        id,
+        status,
+        preview: {
+          title: "Send email",
+          fields: [
+            { label: "To", value: "anna@example.com" },
+            { label: "Subject", value: "Launch plan" },
+          ],
+          body: "Hi Anna,\nThe plan is attached.",
+        },
+        result:
+          status === "done"
+            ? { summary: "Send email — done", url: "https://mail.google.com/" }
+            : null,
       };
     },
     "preferences-get": () => qa.preferences,
@@ -445,6 +477,37 @@ export function bridge(plugins) {
         timezone: "Europe/Kyiv",
       })),
     }),
+    "scheduled-runs": () => ({
+      items: [
+        ["2026-12-27T08:00:00Z", "ok", null, 5],
+        ["2026-12-26T08:00:00Z", "failed", "Сервис не ответил", null],
+      ].map(([at, status, error, conversationId]) => ({
+        at,
+        finishedAt: at.replace("00:00Z", "00:42Z"),
+        status,
+        error,
+        cost: error ? 0 : 1.4,
+        conversationId,
+      })),
+    }),
+    "trash-list": () => ({
+      items: [
+        ["chat", 71, "Удалённый чат"],
+        ["project", 72, "Старый проект"],
+      ].map(([kind, id, name]) => ({
+        kind,
+        id,
+        name,
+        deletedAt: "2026-12-20T10:00:00Z",
+        expiresAt: "2027-01-19T10:00:00Z",
+      })),
+    }),
+    "trash-restore": (input) => {
+      qa.restored = [...(qa.restored ?? []), input];
+      const project = qa.removed?.find((item) => item.id === input.id);
+      if (input.kind === "project" && project)
+        qa.projects = [...qa.projects, project];
+    },
     "scheduled-save": (input) => ({ ...input, id: 40, status: "active" }),
     "projects-list": () => ({
       items: qa.projects,
@@ -470,8 +533,10 @@ export function bridge(plugins) {
         project.archivedAt = archived ? "2026-12-05" : null;
       return project;
     },
-    "projects-delete": ({ id }) =>
-      void (qa.projects = qa.projects.filter((item) => item.id !== id)),
+    "projects-delete": ({ id }) => {
+      qa.removed = qa.projects.filter((item) => item.id === id);
+      qa.projects = qa.projects.filter((item) => item.id !== id);
+    },
     "pins-list": () => qa.pins,
     "pins-save": ({ kind, id, pinned }) => {
       qa.pins[kind] = qa.pins[kind].filter((item) => item !== id);
@@ -582,7 +647,7 @@ export function bridge(plugins) {
         createdAt: new Date().toISOString(),
       });
       qa.kept.find((item) => item.artifactId === file.id).name =
-        `${file.title}.${{ doc: "pdf", sheet: "xlsx", slides: "pptx" }[file.kind]}`;
+        `${file.title}.${{ doc: "pdf", sheet: "xlsx", slides: "pptx", chart: "pdf", board: "pdf", design: "pdf" }[file.kind]}`;
       return { ...file };
     },
     "artifacts-versions": ({ id }) => {
@@ -623,6 +688,45 @@ export function bridge(plugins) {
           ],
       hasMore: false,
     }),
+    "handoff-get": () => {
+      if (!qa.handoff) throw { code: "missing" };
+      return qa.handoff;
+    },
+    "handoff-open": () => ({ success: true }),
+    "handoff-save": () => ({ at: new Date().toISOString() }),
+    "handoff-files": ({ place }) => ({
+      items: qa.handoff.drafts.find((row) => row.place === place).files,
+    }),
+    "handoff-clear": () => ({ success: true }),
+    "text-help": async (input) => {
+      qa.helped = [...(qa.helped ?? []), input];
+      await new Promise((done) => setTimeout(done, qa.helpDelay ?? 60));
+      if (qa.helpFails) throw { code: "credits" };
+      return {
+        text: "Доброе утро! Отчёт готов, отправлю его сегодня после обеда.\n\nЕсли нужны правки, напишите до пятницы.",
+        spent: 1,
+      };
+    },
+    "meeting-part": async (input) => {
+      if (qa.partFails) throw { code: qa.partFails };
+      qa.parts = [...(qa.parts ?? []), input];
+      return {
+        text: "Анна пришлёт смету до пятницы. Запуск переносим на июнь.",
+        language: "ru",
+        spent: 1,
+      };
+    },
+    "meeting-summary": async (input) => {
+      qa.meetingText = input;
+      await new Promise((done) => setTimeout(done, qa.summaryDelay ?? 60));
+      return {
+        title: "Смета и запуск",
+        summary: "Обсудили смету и срок запуска.",
+        points: ["Смета ещё не готова."],
+        decisions: ["Запуск переносится на июнь."],
+        tasks: [{ what: "Прислать смету", who: "Анна", when: "до пятницы" }],
+      };
+    },
     "voice-transcribe": async () => {
       const first = qa.pause;
       qa.pause = 0;
@@ -660,7 +764,49 @@ export function bridge(plugins) {
       paired: qa.paired,
       commands: qa.phone.splice(0),
     }),
-    "models-list": () => ({ auto: "auto", items: [] }),
+    "models-list": () => ({ auto: "auto", items: qa.models ?? [] }),
+    "keys-list": () => {
+      if (qa.old) throw { code: "outdated" };
+      return qa.keys;
+    },
+    "keys-save": ({ provider, apiKey, address }) => {
+      if (address?.includes("192.168"))
+        throw {
+          code: "invalid",
+          message:
+            "This address cannot be used. Enter the public HTTPS address of the service's API.",
+        };
+      if (apiKey.includes("wrong"))
+        throw {
+          code: "invalid",
+          message:
+            "The provider did not accept your API key, or the key has no access to this model.",
+        };
+      qa.keys = {
+        items: [
+          ...qa.keys.items.filter((item) => item.provider !== provider),
+          {
+            provider,
+            hint: apiKey.slice(-4),
+            addedAt: "2026-12-27",
+            address,
+            name: address && new URL(address).hostname,
+          },
+        ],
+        models: [
+          ...qa.keys.models.filter((item) => item.provider !== provider),
+          { id: `own/${provider}/large-1`, label: "Large 1", provider },
+          { id: `own/${provider}/small-1`, label: "Small 1", provider },
+        ],
+      };
+      return qa.keys;
+    },
+    "keys-refresh": () => qa.keys,
+    "keys-delete": ({ provider }) => {
+      const rest = (list) => list.filter((item) => item.provider !== provider);
+      qa.keys = { items: rest(qa.keys.items), models: rest(qa.keys.models) };
+      return qa.keys;
+    },
   };
   const folder = (id, extra = {}) => ({
     id,
@@ -685,6 +831,7 @@ export function bridge(plugins) {
     chat(6, "Старый черновик", 90, { archivedAt: "2026-09-01" }),
   ];
   qa.kept = [];
+  qa.keys = { items: [], models: [] };
   qa.states = { 9: { plugins: ["notion", "github", "linear"] } };
   qa.paired = false;
   qa.phone = [];
@@ -890,6 +1037,7 @@ export function bridge(plugins) {
       };
       return { url: qa.pull.url, created: true };
     },
+    desktop_code_permit: () => null,
     desktop_code_run: () => ({
       exitCode: 0,
       output: "ok",
@@ -977,6 +1125,114 @@ export function bridge(plugins) {
         qa.fonts = [...(qa.fonts ?? []), input.id];
         throw { code: "offline" };
       }
+      if (name.startsWith("desktop_files_")) {
+        const kind = name.slice(14);
+        qa.disk = [...(qa.disk ?? []), [kind, input]];
+        const state = () => ({
+          folders: qa.diskFolders ?? [],
+          busy: false,
+          done: 0,
+          total: 0,
+        });
+        if (kind === "add")
+          qa.diskFolders = [
+            {
+              id: "docs",
+              name: "Документы",
+              path: "C:\\Users\\me\\Документы",
+              files: 214,
+              unread: 3,
+              missing: false,
+            },
+          ];
+        if (kind === "remove") qa.diskFolders = [];
+        if (kind === "find")
+          return qa.diskFolders?.length && /аренд|договор/i.test(input.query)
+            ? [
+                {
+                  id: 7,
+                  name: "Договор аренды.docx",
+                  place: "C:\\Users\\me\\Документы\\Дом",
+                  passages: [
+                    { page: 0, text: "Арендная плата 500 евро в месяц." },
+                  ],
+                },
+              ]
+            : [];
+        return kind === "open" || kind === "refresh" ? null : state();
+      }
+      if (name.startsWith("desktop_sound_")) {
+        const kind = name.slice(14);
+        if (kind !== "read") {
+          qa.sound = [...(qa.sound ?? []), kind];
+          return null;
+        }
+        await new Promise((done) => setTimeout(done, 200));
+        return Int16Array.from(
+          { length: 3_200 },
+          (_, index) => Math.sin(index / 9) * 9_000,
+        ).buffer;
+      }
+      if (name.startsWith("desktop_record_")) {
+        const kind = name.slice(15);
+        qa.record = [...(qa.record ?? []), kind];
+        if (kind === "notes")
+          return {
+            notes: qa.notes ?? [],
+            blind: qa.blind === true,
+            full: false,
+          };
+        return kind === "end" ? (qa.notes ?? []) : null;
+      }
+      if (name.startsWith("desktop_hands_")) {
+        const kind = name.slice(14);
+        qa.hands = [...(qa.hands ?? []), [kind, input]];
+        if (kind === "allowed") return qa.handsOff !== true;
+        if (kind === "allow") return input.on;
+        if (kind === "calm") return qa.calm ?? 60;
+        if (kind === "places")
+          return {
+            only: qa.handsOnly ?? null,
+            running: ["chrome.exe", "excel.exe", "Telegram.exe"],
+          };
+        if (kind === "only") {
+          qa.handsOnly = input.only;
+          return null;
+        }
+        if (kind === "clicked") {
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          const clicked = qa.userClicks === true;
+          qa.userClicks = false;
+          return clicked;
+        }
+        if (kind === "picture") {
+          const picture = new Uint8Array(8 + 160 * 90 * 4).fill(200);
+          new DataView(picture.buffer).setUint32(0, 160, true);
+          new DataView(picture.buffer).setUint32(4, 90, true);
+          return picture.buffer;
+        }
+        if (kind === "look")
+          return {
+            app: "chrome.exe",
+            title: "Билеты",
+            width: innerWidth,
+            height: innerHeight,
+            offset: [0, 0],
+            left: 29,
+            windows: ["Отчёт.docx"],
+            items: Array.from({ length: 9 }, (_, index) => ({
+              kind: index ? "button" : "field",
+              name: index === 8 ? "Send" : index ? `Кнопка ${index}` : "Поиск",
+              value: "",
+              area: [160, 120 + index * 60, 180, 36],
+            })),
+          };
+        if (kind === "act")
+          return input.action.name === "Send" && !input.approved
+            ? { state: "ask", note: "Send" }
+            : { state: "done", note: "" };
+        return null;
+      }
       if (name.startsWith("desktop_pet_") || name === "desktop_notify") {
         qa.pet = [...(qa.pet ?? []), [name.slice(8), input]];
         return null;
@@ -1031,6 +1287,12 @@ export function bridge(plugins) {
       if (name === "desktop_quick_type") {
         qa.quick.push(["type", input.text]);
         return qa.typed ?? "typed";
+      }
+      if (name === "desktop_quick_selection")
+        return qa.selection ?? { text: "", problem: "none", above: false };
+      if (name === "desktop_quick_replace") {
+        qa.quick.push(["replace", input.text]);
+        return qa.replaced ?? "typed";
       }
       if (name.startsWith("desktop_quick_") && name !== "desktop_quick_take")
         return void qa.quick.push([name.slice(14), input?.text]);

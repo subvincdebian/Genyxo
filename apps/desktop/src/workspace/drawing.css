@@ -1,0 +1,407 @@
+.gx-scene {
+  display: block;
+  font-family: Inter, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+.gx-scene-blank {
+  fill: var(--press);
+}
+.gx-scene-picture div {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.gx-scene-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+.gx-plot .gx-doc-style {
+  max-width: 12rem;
+}
+.gx-plot .gx-deck-start button > .gx-icon {
+  color: var(--tint-purple);
+}
+.gx-drawing-start .gx-deck-start button > .gx-icon {
+  color: var(--tint-pink);
+}
+.gx-plot-stage {
+  position: relative;
+  flex: 1 1 18rem;
+  min-height: 12rem;
+  margin: 0.65rem 0.65rem 0;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: var(--raised);
+}
+.gx-plot-stage > svg {
+  position: absolute;
+}
+.gx-plot-tip {
+  position: absolute;
+  display: grid;
+  gap: 0.2rem;
+  max-width: 16rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.65rem;
+  background: var(--float);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  transform: translateX(14px);
+}
+.gx-plot-tip[data-side="left"] {
+  transform: translateX(calc(-100% - 14px));
+}
+.gx-plot-tip strong {
+  font-weight: 600;
+}
+.gx-plot-tip span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--soft);
+}
+.gx-plot i {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 0.18rem;
+}
+.gx-plot-tip b {
+  margin-left: auto;
+  padding-left: 0.8rem;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gx-plot-data {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 48%;
+  padding: 0.65rem;
+}
+.gx-plot-fields {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.gx-plot-fields label {
+  display: grid;
+  grid-column: span 3;
+  gap: 0.2rem;
+}
+.gx-plot-fields [data-field="unit"] {
+  grid-column: span 1;
+}
+.gx-plot-fields [data-field="note"] {
+  grid-column: span 5;
+}
+.gx-plot-fields span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-plot-fields input {
+  width: 100%;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 0.55rem;
+  outline: 0;
+  background: var(--hover);
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+.gx-plot-fields input:focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.gx-plot-table {
+  min-height: 5rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.gx-plot-table table {
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.gx-plot-table :is(th, td) {
+  position: relative;
+  min-width: 7rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+.gx-plot-table :is(th, td):last-child {
+  min-width: 2rem;
+  border: 0;
+}
+.gx-plot-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  font-weight: 500;
+}
+.gx-plot-table th:first-child {
+  min-width: 9rem;
+}
+.gx-plot-table th > span {
+  display: flex;
+  align-items: center;
+  padding-left: 0.6rem;
+}
+.gx-plot-table input {
+  width: 100%;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.gx-plot-table td input {
+  text-align: right;
+}
+.gx-plot-table th > span input {
+  padding-left: 0.4rem;
+}
+.gx-plot-table :is(th, td):focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.gx-plot-table .gx-icon-button {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.gx-plot-table .gx-button {
+  margin-top: 0.3rem;
+  font-size: 0.8125rem;
+}
+.gx-plot-table :is(tbody tr, th) .gx-icon-button[aria-label] {
+  color: var(--muted);
+}
+
+.gx-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  outline: 0;
+  touch-action: none;
+  user-select: none;
+}
+.gx-canvas[data-tool]:not([data-tool="select"]) {
+  cursor: crosshair;
+}
+.gx-canvas[data-kind="design"] {
+  background: var(--raised);
+}
+.gx-canvas[data-pan] {
+  cursor: grab;
+}
+.gx-canvas[data-pan="on"] {
+  cursor: grabbing;
+}
+.gx-canvas > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gx-canvas-dots {
+  fill: var(--line-strong);
+}
+.gx-canvas-page {
+  cursor: default;
+  fill: var(--muted);
+  font-size: 12px;
+}
+.gx-canvas-page[aria-pressed="true"] {
+  fill: var(--accent);
+  font-weight: 600;
+}
+.gx-canvas-hit {
+  fill: transparent;
+  stroke: transparent;
+}
+.gx-canvas [data-item] {
+  cursor: default;
+}
+.gx-canvas:not([data-tool="select"]) [data-item] {
+  cursor: inherit;
+}
+.gx-canvas-frame {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.gx-canvas-area {
+  fill: var(--glow);
+  stroke: var(--accent);
+  pointer-events: none;
+}
+.gx-canvas-guide {
+  stroke: var(--tint-pink);
+  pointer-events: none;
+}
+.gx-canvas-handle {
+  fill: var(--float);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.gx-canvas-handle[data-corner="n"],
+.gx-canvas-handle[data-corner="s"] {
+  cursor: ns-resize;
+}
+.gx-canvas-handle[data-corner="e"],
+.gx-canvas-handle[data-corner="w"] {
+  cursor: ew-resize;
+}
+.gx-canvas-handle[data-corner="nw"],
+.gx-canvas-handle[data-corner="se"] {
+  cursor: nwse-resize;
+}
+.gx-canvas-handle[data-corner="ne"],
+.gx-canvas-handle[data-corner="sw"] {
+  cursor: nesw-resize;
+}
+.gx-canvas-text {
+  position: absolute;
+  padding: 0;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-family: Inter, "Segoe UI", Helvetica, Arial, sans-serif;
+  transform-origin: 0 0;
+  user-select: text;
+}
+.gx-canvas-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.35rem;
+  padding: 2rem 2rem 5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.gx-canvas-hint strong {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.gx-canvas-zoom {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 1rem;
+  display: flex;
+  align-items: center;
+  padding: 0.3rem;
+  border-radius: 0.95rem;
+  background: var(--float);
+  box-shadow: var(--shadow);
+}
+.gx-canvas-zoom .gx-icon-button {
+  width: 1.85rem;
+  height: 1.85rem;
+}
+.gx-canvas-zoom > button:nth-child(2) {
+  min-width: 2.9rem;
+  height: 1.85rem;
+  border-radius: 0.6rem;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.gx-drawing {
+  container-type: inline-size;
+}
+@container (max-width: 40rem) {
+  .gx-canvas-zoom {
+    bottom: 4rem;
+  }
+}
+.gx-canvas-colours {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.35rem;
+}
+.gx-canvas-colours > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1.75rem);
+  gap: 0.35rem;
+}
+.gx-canvas-colours button {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: transform 140ms var(--ease-out);
+}
+.gx-canvas-colours button:active {
+  transform: scale(0.94);
+}
+.gx-canvas-colours button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gx-canvas-colours button[data-none]::after {
+  content: "";
+  position: absolute;
+  inset: 0.8rem 0.3rem auto;
+  height: 1.5px;
+  background: var(--danger);
+  transform: rotate(-45deg);
+}
+.gx-canvas-colours label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+.gx-canvas-colours input {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-plot-table .gx-icon-button {
+    opacity: 0;
+  }
+  .gx-plot-table thead th:last-child .gx-icon-button,
+  .gx-plot-table :is(tr, th > span):hover .gx-icon-button,
+  .gx-plot-table .gx-icon-button:focus-visible {
+    opacity: 1;
+  }
+  .gx-plot-table thead tr:hover th:not(:hover, :last-child) .gx-icon-button {
+    opacity: 0;
+  }
+  .gx-canvas-zoom > button:nth-child(2):hover {
+    background: var(--hover);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-canvas-colours button:active {
+    transform: none;
+  }
+}

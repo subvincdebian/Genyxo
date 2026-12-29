@@ -8,7 +8,8 @@ import {
   type OnModuleInit,
 } from "@nestjs/common";
 import { InjectDataSource } from "@nestjs/typeorm";
-import type { DataSource, EntityManager } from "typeorm";
+import { IsNull, type DataSource, type EntityManager } from "typeorm";
+import { AuditLog } from "../audit/entities/audit-log.entity";
 import { BillingProfile } from "../billing/billing-profile.entity";
 import { Conversation } from "../chat/conversation.entity";
 import {
@@ -19,6 +20,7 @@ import {
   ChatArtifact,
   ChatArtifactVersion,
 } from "../chat/artifacts/artifact.entity";
+import { ChatHandoff } from "../chat/handoff/handoff.entity";
 import { ChatLibraryItem } from "../chat/library-item.entity";
 import { GeneratedMedia } from "../chat/media/generated-media.entity";
 import { Message } from "../chat/message.entity";
@@ -34,7 +36,11 @@ import { IntegrationsService } from "../integrations/integrations.service";
 import { InvoicesService } from "../invoices/invoices.service";
 import { NotificationsGateway } from "../notifications/notifications.gateway";
 import { NotificationsService } from "../notifications/notifications.service";
+import { ActivityDaily } from "../metrics/daily.entity";
+import { StaffMember } from "../staff/staff-member.entity";
 import { SupportTicket } from "../support/support.entity";
+import { SupportFile, SupportMessage } from "../support/support-message.entity";
+import { OwnerProof } from "./owner-proof.service";
 import { AuthSession } from "../users/auth-session.entity";
 import { Role } from "../users/role.enum";
 import { User } from "../users/user.entity";
@@ -52,6 +58,7 @@ const owned = [
   KnowledgeSource,
   ChatArtifactVersion,
   ChatArtifact,
+  ChatHandoff,
   ChatLibraryItem,
   GeneratedMedia,
   Message,
@@ -60,7 +67,11 @@ const owned = [
   IntegrationAction,
   IntegrationConnection,
   Notification,
+  SupportFile,
+  SupportMessage,
   SupportTicket,
+  ActivityDaily,
+  StaffMember,
   BillingProfile,
   AuthSession,
   WorkspaceRecord,
@@ -79,10 +90,11 @@ export class AccountDeletionService implements OnModuleInit, OnModuleDestroy {
     private readonly gateway: NotificationsGateway,
     private readonly integrations: IntegrationsService,
     private readonly invoices: InvoicesService,
+    readonly owner: OwnerProof,
   ) {}
 
   onModuleInit() {
-    if (process.env.NODE_ENV === "test") return;
+    if (process.env.NODE_ENV === "test" || process.env.VERCEL) return;
     const tick = () => {
       void this.runDue().catch(() => undefined);
       void this.invoices
@@ -161,6 +173,25 @@ export class AccountDeletionService implements OnModuleInit, OnModuleDestroy {
     return this.status(userId);
   }
 
+  async tellAboutExport(userId: number, now = new Date()) {
+    const today = now.toISOString().slice(0, 10);
+    const records = this.source.getRepository(WorkspaceRecord);
+    const where = {
+      userId,
+      kind: "account-export" as const,
+      recordKey: "last",
+    };
+    const last = await records.findOne({ where });
+    if (last?.data.day === today) return;
+    const data: WorkspaceRecord["data"] = { day: today };
+    await records.upsert({ ...where, data }, ["userId", "kind", "recordKey"]);
+    await this.tell(
+      userId,
+      "A copy of your data was downloaded",
+      "Your chats and account data were saved from Genyxo. If this was not you, sign out on all devices and change your password.",
+    );
+  }
+
   private async tell(userId: number, title: string, message: string) {
     await this.notifications
       .notify(userId, {
@@ -214,6 +245,7 @@ export class AccountDeletionService implements OnModuleInit, OnModuleDestroy {
       const row = await this.row(userId, manager);
       if (!user || !row || Date.parse(String(row.data.dueAt)) > now.getTime())
         return false;
+      if (user.role === Role.ADMIN) return false;
       const postgres = manager.connection.options.type === "postgres";
       await manager.query(
         postgres
@@ -227,6 +259,17 @@ export class AccountDeletionService implements OnModuleInit, OnModuleDestroy {
       );
       await this.invoices.forgetContacts(userId, manager);
       for (const entity of owned) await manager.delete(entity, { userId });
+      for (const who of ["userId", "actorId"] as const)
+        await manager.update(
+          AuditLog,
+          { [who]: userId },
+          { ipAddress: null, userAgent: null },
+        );
+      await manager.update(
+        AuditLog,
+        { userId, orgId: IsNull() },
+        { oldValues: null, newValues: null, metadata: null },
+      );
       await manager.increment(User, { id: userId }, "sessionVersion", 1);
       await manager
         .createQueryBuilder()

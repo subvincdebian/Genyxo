@@ -231,7 +231,7 @@ export function Notifications() {
         <table className="gx-channels" data-setting="notices">
           <thead>
             <tr>
-              <th />
+              <td />
               {[banner, sounds, flash, email].map((name) => (
                 <th key={name} scope="col">
                   {name}

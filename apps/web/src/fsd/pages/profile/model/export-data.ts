@@ -7,6 +7,7 @@ export const EXPORT_PARTS = [
   "memory",
   "skills",
   "tasks",
+  "drafts",
   "files",
   "payments",
 ] as const;

@@ -8,8 +8,9 @@ import {
 import { Transform } from "class-transformer";
 import sanitizeHtml from "sanitize-html";
 import { TicketPriority } from "../support.entity";
+import { TicketFilesDto } from "./ticket-message.dto";
 
-export class CreateTicketDto {
+export class CreateTicketDto extends TicketFilesDto {
   @IsString()
   @IsNotEmpty()
   @Length(5, 100)

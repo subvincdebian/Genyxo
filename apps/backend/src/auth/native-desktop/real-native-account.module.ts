@@ -167,7 +167,7 @@ interface Runtime {
   attempts: CodeStore;
   waiting: AttemptSignals;
   outcome: AttemptSignals;
-  rate: () => Promise<boolean>;
+  rate: (address?: string) => Promise<boolean>;
   identity: RealNativeAccountSessions;
   grants: NativeLogin<NativeCredential>;
   csrfKey: Buffer;
@@ -383,7 +383,7 @@ class RealNativeAccountController {
     };
     if (!validNativeAuthorization(input))
       throw new BadRequestException("invalid_request");
-    if (!(await scoped(this.options.rate)))
+    if (!(await scoped(() => this.options.rate(req.ip))))
       throw new HttpException(
         "native_start_rate_limit",
         HttpStatus.TOO_MANY_REQUESTS,
@@ -695,14 +695,16 @@ export class RealNativeAccountModule {
     const now = options.now ?? Date.now;
     const state = new RealNativeRedisState(options.redis);
     const codes = state.store("grant");
+    const accounts = new PrimaryAccountBrowserSessions(options.primaryAccount);
     const identity = new RealNativeAccountSessions(
       options.jwt,
-      new PrimaryAccountBrowserSessions(options.primaryAccount),
+      accounts,
       state.store("session"),
       options.origin,
       now,
       options.offerDisplayNameWrite === true && options.offerProfile === true,
       options.offerWorkspace === true,
+      accounts,
     );
     const configured = {
       origin: options.origin,
@@ -716,7 +718,7 @@ export class RealNativeAccountModule {
       attempts: state.store("attempt"),
       waiting: state.signals("waiting"),
       outcome: state.signals("outcome"),
-      rate: () => state.allowStart(),
+      rate: (address?: string) => state.allowStart(address),
       grants: new NativeLogin(codes, identity),
       csrfKey: Buffer.from(options.consentCsrfKey),
       codes,
@@ -767,14 +769,16 @@ export class RealNativeAccountModule {
             const redis = redisService.getOrThrow();
             const state = new RealNativeRedisState(redis);
             const codes = state.store("grant");
+            const accounts = new PrimaryAccountBrowserSessions(primary);
             const identity = new RealNativeAccountSessions(
               jwt,
-              new PrimaryAccountBrowserSessions(primary),
+              accounts,
               state.store("session"),
               CANONICAL_NATIVE_ACCOUNT_ORIGIN,
               Date.now,
               nativeDisplayNameEnabled(env),
               nativeWorkspaceEnabled(env),
+              accounts,
             );
             return {
               origin: CANONICAL_NATIVE_ACCOUNT_ORIGIN,
@@ -787,7 +791,7 @@ export class RealNativeAccountModule {
               attempts: state.store("attempt"),
               waiting: state.signals("waiting"),
               outcome: state.signals("outcome"),
-              rate: () => state.allowStart(),
+              rate: (address?: string) => state.allowStart(address),
               grants: new NativeLogin(codes, identity),
               codes,
               csrfKey: security.csrfKey,

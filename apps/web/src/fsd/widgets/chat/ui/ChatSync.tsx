@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { chatPath } from "@/shared/lib/chat-url";
 import { useWorkspace } from "@/features/workspace";
 import { loadChat } from "@/features/conversation/model/chat-history";
 import { conversationKey, useConversationStore } from "@/features/conversation/model/conversation-store";
@@ -61,6 +62,10 @@ export function ChatSync({ onDraft }: { onDraft: (draft: ChatDraft) => void }) {
     store.setHistory(activeConversationId, { status: "ready", hasMore: false });
     document.dispatchEvent(new CustomEvent("genyxo:chat-state", { detail: { conversationId: activeConversationId, projectId: project.current } }));
     document.dispatchEvent(new CustomEvent("genyxo:workspace-refresh"));
+    void chatPath(Number(activeConversationId)).then((path) => {
+      if (path && location.pathname === "/chat" && useConversationStore.getState().activeConversationId === activeConversationId)
+        window.history.replaceState(null, "", path);
+    });
   }, [activeConversationId, isStreaming, selectedChatId]);
   return null;
 }

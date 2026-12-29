@@ -24,6 +24,7 @@ export async function signOutSession() {
     "userAvatar",
     "userCredits",
     "userRole",
+    "userStaff",
     "userId",
   ])
     localStorage.removeItem(key);

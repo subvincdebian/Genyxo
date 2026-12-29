@@ -81,6 +81,7 @@ import {
   readSkill,
   readSkillLookup,
   skillBody,
+  skillQuery,
 } from "../src/workspace/contracts.ts";
 import {
   decodeSpeech,
@@ -257,12 +258,13 @@ test("each permission mode asks for exactly what it promises", () => {
     { tool: "write", path: "a", content: "" },
     { tool: "edit", path: "a", search: "a", replace: "b" },
     { tool: "read", path: "a", from: 1 },
+    { tool: "remember", note: "a" },
   ];
   const asks = (mode) => changing.map((action) => needsApproval(action, mode));
-  assert.deepEqual(asks("ask"), [true, true, true, false]);
-  assert.deepEqual(asks("edits"), [true, false, false, false]);
-  assert.deepEqual(asks("full"), [false, false, false, false]);
-  assert.deepEqual(asks(undefined), [true, true, true, false]);
+  assert.deepEqual(asks("ask"), [true, true, true, false, true]);
+  assert.deepEqual(asks("edits"), [true, false, false, false, true]);
+  assert.deepEqual(asks("full"), [false, false, false, false, false]);
+  assert.deepEqual(asks(undefined), [true, true, true, false, true]);
 });
 
 test("a proposed command reaches the system only after approval", async () => {
@@ -728,6 +730,9 @@ test("catalogue skills never read as checked without a known verdict", () => {
     choices: [{ id: "x", name: "x" }],
   });
   assert.equal(skillBody("---\nname: a\n---\n\nText\n"), "Text");
+  assert.equal(skillQuery("  design "), "design");
+  assert.equal(skillQuery("ж".repeat(400)), "ж".repeat(100));
+  assert.equal(skillQuery("a".repeat(99) + "🔥"), "a".repeat(99));
 });
 
 test("filters mark the choice, search any field and keep undated tasks last", () => {
@@ -1240,4 +1245,20 @@ test("credits are named in the form the number needs", () => {
   assert.equal(creditWord(5, "uk"), "кредитів");
   assert.equal(creditWord(1, "en"), "credit");
   assert.equal(creditWord(0, "en"), "credits");
+});
+
+test("a chat pushed out of memory comes back under its own key", () => {
+  const { store } = chatStore({
+    messages: async () => ({ items: [], hasMore: false, state: {} }),
+  });
+  const chat = (id) => ({ id, title: `Chat ${id}`, projectId: null });
+  const keys = Array.from({ length: 34 }, (_, index) =>
+    store.open(chat(index + 1)),
+  );
+  assert.equal(store.get(keys[0]), undefined);
+  assert.equal(store.revive(keys[0]), keys[0]);
+  assert.equal(store.get(keys[0]).conversationId, 1);
+  assert.equal(store.revive("unknown"), null);
+  store.remove(2);
+  assert.equal(store.revive(keys[1]), null);
 });

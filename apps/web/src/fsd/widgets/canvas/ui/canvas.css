@@ -90,45 +90,7 @@
 :root[data-canvas-open] .workspace-chat-app #chatContainer .chat-input-container { max-width: min(760px, calc(100% - 32px)); }
 
 /* Message-level entry points into the canvas. */
-.gx-canvas-card { display: flex; align-items: center; gap: 12px; width: min(100%, 440px); margin: 10px 0 4px; padding: 10px 14px 10px 10px; border: 1px solid var(--gx-border-strong, rgba(255, 255, 255, .13)); border-radius: 14px; color: var(--gx-text, #f3f5f4); background: var(--gx-surface, #131515); text-align: left; cursor: pointer; font: inherit; transition: border-color 200ms, transform 260ms var(--gx-spring, ease), box-shadow 260ms; }
-.gx-canvas-card:hover { border-color: rgba(94, 224, 196, .35); transform: translateY(-1px); box-shadow: 0 12px 30px -16px var(--gx-accent-glow, rgba(94, 224, 196, .3)); }
-.gx-canvas-card:active { transform: scale(.98); }
-.gx-canvas-card .gx-canvas-card-icon { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 11px; color: var(--gx-accent, #5ee0c4); background: var(--gx-accent-soft, rgba(94, 224, 196, .12)); font-size: 15px; }
-.gx-canvas-card strong { display: block; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
-.gx-canvas-card small { display: block; margin-top: 2px; color: var(--gx-muted, #858d8a); font-size: 12px; }
-.gx-canvas-card .gx-canvas-card-cta { margin-left: auto; color: var(--gx-muted); font-size: 12px; white-space: nowrap; }
 
-/* Files the assistant made: a calm card with type tile, size and actions; code folds open on demand. */
-.gx-file-stack { display: grid; margin: 12px 0; overflow: hidden; border: 1px solid var(--gx-border-strong, rgba(255, 255, 255, .13)); border-radius: 16px; background: var(--gx-surface, #131515); }
-.gx-file-stack > .gx-file-card { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.gx-file-stack > .gx-file-card + .gx-file-card { border-top: 1px solid var(--gx-border, rgba(255, 255, 255, .08)); }
-.gx-file-card { margin: 12px 0; overflow: hidden; border: 1px solid var(--gx-border-strong, rgba(255, 255, 255, .13)); border-radius: 16px; background: var(--gx-surface, #131515); transition: border-color 200ms, box-shadow 260ms; }
-.gx-file-card:hover { border-color: color-mix(in srgb, var(--file-tint) 38%, var(--gx-border-strong, rgba(255, 255, 255, .13))); }
-.gx-file-card-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; }
-.gx-file-icon { position: relative; display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--file-tint) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--file-tint) 30%, transparent); }
-.gx-file-icon span { color: var(--file-tint); font: 700 10px/1 var(--gx-font-display, inherit); letter-spacing: .04em; }
-.gx-file-meta { min-width: 0; flex: 1; }
-.gx-file-meta strong { display: block; overflow: hidden; color: var(--gx-text, #f3f5f4); font-size: 14px; font-weight: 600; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
-.gx-file-meta small { display: block; margin-top: 2px; color: var(--gx-muted, #858d8a); font-size: 12px; }
-.gx-file-actions { display: flex; flex: none; align-items: center; gap: 4px; }
-.gx-file-open, .gx-file-toggle { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--gx-border-strong, rgba(255, 255, 255, .13)); border-radius: 10px; color: var(--gx-text, #f3f5f4); background: transparent; font: 500 13px/1 inherit; cursor: pointer; transition: background-color 180ms, border-color 180ms, transform 200ms var(--gx-spring, ease); }
-.gx-file-open:hover, .gx-file-toggle:hover { border-color: var(--gx-accent, #5ee0c4); background: var(--gx-accent-soft, rgba(94, 224, 196, .12)); }
-.gx-file-open:active, .gx-file-toggle:active { transform: scale(.96); }
-.gx-file-toggle { border-color: transparent; color: var(--gx-muted, #858d8a); }
-.gx-file-toggle i { font-size: 10px; transition: transform 300ms var(--gx-spring, ease); }
-.gx-file-card.is-open .gx-file-toggle i { transform: rotate(180deg); }
-.gx-file-actions .code-action-btn { width: 32px; height: 32px; border-radius: 10px; }
-.gx-file-code { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 380ms cubic-bezier(.2, .8, .2, 1); }
-.gx-file-code > div { min-height: 0; overflow: hidden; }
-.gx-file-card.is-open .gx-file-code { grid-template-rows: 1fr; }
-/* The inner wrapper reuses the code-block styles (monospace, highlighting) without its outer frame. */
-#chatBox .gx-file-code > .ai-code-block { margin: 0; border: 0; border-top: 1px solid var(--gx-border, rgba(255, 255, 255, .08)); border-radius: 0; background: color-mix(in srgb, var(--gx-bg, #0b0d0d) 70%, transparent); }
-#chatBox .gx-file-code > .ai-code-block pre { max-height: 420px; margin: 0; overflow: auto; border-radius: 0; }
-@media (max-width: 560px) {
-  .gx-file-toggle span { display: none; }
-  .gx-file-open { padding: 0 10px; }
-}
-@media (prefers-reduced-motion: reduce) { .gx-file-card, .gx-file-code { transition: none; } }
 
 @media (max-width: 1023px) {
   .gx-canvas { position: absolute; z-index: 60; top: 0; right: 0; bottom: 0; }
@@ -186,9 +148,6 @@
 .gx-canvas-doc ::selection { background: color-mix(in srgb, var(--gx-text, #fff) 18%, transparent); }
 .gx-canvas-doc a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 .gx-canvas-doc blockquote { border-left-color: color-mix(in srgb, var(--gx-text, #fff) 22%, transparent); }
-.gx-canvas-card .gx-canvas-card-icon { color: var(--gx-text, #f3f5f4); background: color-mix(in srgb, var(--gx-text, #fff) 7%, transparent); }
-.gx-canvas-card:hover { border-color: color-mix(in srgb, var(--gx-text, #fff) 24%, transparent); box-shadow: 0 12px 30px -18px rgba(0, 0, 0, .5); }
-.gx-file-card:hover { border-color: color-mix(in srgb, var(--gx-text, #fff) 24%, transparent); }
 .gx-file-icon { background: color-mix(in srgb, var(--gx-text, #fff) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gx-text, #fff) 10%, transparent); }
 .gx-file-icon span { color: var(--gx-text, #f3f5f4); opacity: .8; }
 .gx-file-open:hover, .gx-file-toggle:hover { border-color: color-mix(in srgb, var(--gx-text, #fff) 26%, transparent); background: color-mix(in srgb, var(--gx-text, #fff) 6%, transparent); }

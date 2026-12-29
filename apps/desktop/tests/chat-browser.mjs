@@ -23,6 +23,107 @@ const emit = (page, value) =>
 const answer = (page, text) => page.locator(".is-answer", { hasText: text });
 const row = (page, title) => page.locator(".gx-row", { hasText: title });
 
+async function handoff(scheme) {
+  const page = await open(scheme, undefined, {
+    live: true,
+    prepare: () => {
+      const from = {
+        deviceId: "0b5f0c1e-0000-4000-8000-000000000001",
+        device: "browser",
+        at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      };
+      window.qa.handoff = {
+        chat: {
+          id: window.qa.chats[0].id,
+          title: window.qa.chats[0].title,
+          projectId: null,
+          ...from,
+        },
+        drafts: [
+          {
+            place: "new",
+            text: "Собери маршрут на выходные",
+            files: [
+              {
+                name: "билеты.txt",
+                mimeType: "text/plain",
+                size: 2,
+                data: "aGk=",
+              },
+            ],
+            ...from,
+          },
+        ],
+      };
+    },
+  });
+  page.shots = `handoff-${scheme}-`;
+  const area = page.locator(".gx-composer textarea");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".gx-composer textarea")?.value ===
+      "Собери маршрут на выходные",
+  );
+  await page.getByText("билеты.txt").waitFor();
+  await page.getByText("Черновик: сайт").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "card");
+  await area.fill("Собери маршрут на субботу");
+  await page.waitForFunction(() =>
+    window.qa.calls.some(([id]) => id === "handoff-save"),
+  );
+  const saved = (await calls(page, "handoff-save")).at(-1);
+  assert.equal(saved.place, "new");
+  assert.equal(saved.text, "Собери маршрут на субботу");
+  assert.equal("files" in saved, false);
+  await page.locator(".gx-resume > button").first().click();
+  await page.locator(".gx-resume").waitFor({ state: "detached" });
+  await page.waitForFunction(() =>
+    window.qa.calls.some(([id]) => id === "handoff-open"),
+  );
+}
+
+async function welcome(scheme) {
+  const page = await open(scheme, undefined, {
+    live: true,
+    prepare: () => {
+      window.qa.chats = [];
+      window.qa.preferences.customInstructions = "";
+    },
+  });
+  page.shots = `welcome-${scheme}-`;
+  await page
+    .getByRole("heading", { name: "Что вам нужно чаще всего?" })
+    .waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "first");
+  await button(page, "Учёба").click();
+  await button(page, "Коротко").click();
+  const about = page.getByRole("textbox", { name: "О вас" });
+  await about.fill("Преподаю математику");
+  await page.waitForTimeout(300);
+  await shot(page, "about");
+  await about.press("Enter");
+  const example = button(
+    page,
+    "Составь план подготовки к экзамену на две недели",
+  );
+  await example.waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "examples");
+  assert.deepEqual((await calls(page, "preferences-save")).at(-1), {
+    customInstructions:
+      "Чаще всего мне нужны: учёба.\nОтвечай коротко и по делу.\nОбо мне: Преподаю математику",
+  });
+  await example.click();
+  assert.equal(
+    await page.locator(".gx-composer textarea").inputValue(),
+    "Составь план подготовки к экзамену на две недели",
+  );
+  await button(page, "Скрыть примеры").click();
+  await page.locator(".gx-hello").waitFor({ state: "detached" });
+}
+
 async function buttons(page) {
   await row(page, "Идеи для сайта").getByRole("button").first().click();
   const first = answer(page, "Определите цель");
@@ -224,6 +325,105 @@ async function plus(page) {
   await page.keyboard.press("Escape");
 }
 
+async function meeting(scheme) {
+  const page = await open(scheme, undefined, { live: true });
+  const audible = await page.evaluate(async () => {
+    const context = new AudioContext();
+    void context.resume();
+    await new Promise((done) => setTimeout(done, 600));
+    const { state } = context;
+    void context.close();
+    return state === "running" && typeof MediaRecorder === "function";
+  });
+  if (!audible) return console.log("no sound recording here: meeting skipped");
+  page.shots = `meeting-${scheme}-`;
+  await button(page, "Ещё").first().click();
+  await page.getByText("Записать встречу", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("1 кредит за минуту речи").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "start");
+  if (safari)
+    await dialog.getByRole("switch", { name: "Ваш микрофон" }).click();
+  await button(dialog, "Начать запись").click();
+  const card = page.getByRole("region", { name: "Запись встречи" });
+  await button(card, "Пауза").waitFor();
+  await page.waitForTimeout(1_500);
+  await shot(page, "live");
+  await page.evaluate(() => (window.qa.partFails = "offline"));
+  await button(card, "Пауза").click();
+  await card.getByText("Нет связи.").waitFor();
+  await page.evaluate(() => (window.qa.partFails = null));
+  await card.getByRole("button", { expanded: false }).click();
+  await card.getByText("Анна пришлёт смету").waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "text");
+  const [part] = await page.evaluate(() => window.qa.parts);
+  assert.equal(part.part, 0);
+  assert.ok(part.audio.length > 1_000);
+  await button(card, "Продолжить").click();
+  await page.waitForTimeout(1_000);
+  await page.evaluate(() => (window.qa.summaryDelay = 900));
+  await button(card, "Завершить").click();
+  await card.getByText("Составляю итог").waitFor();
+  await page.getByText("Запуск переносится на июнь.").waitFor();
+  await card.waitFor({ state: "detached" });
+  await page.waitForTimeout(400);
+  await shot(page, "document");
+  const kept = await page.evaluate(() => ({
+    file: window.qa.artifacts.find(({ title }) => title === "Смета и запуск"),
+    sound: window.qa.sound,
+    parts: window.qa.parts.map((item) => item.part),
+    left: localStorage.getItem("genyxo.desktop.meeting.v1"),
+  }));
+  assert.match(kept.file.content, /- \[ \] Прислать смету \(Анна/);
+  assert.deepEqual(kept.sound, ["start", "stop"]);
+  assert.deepEqual(kept.parts, [0, 1]);
+  assert.equal(kept.left, null);
+}
+async function disk(scheme) {
+  const page = await open(scheme, undefined, { live: true });
+  page.shots = `disk-${scheme}-`;
+  const area = page.locator(".gx-composer textarea");
+  await button(page, "Добавить").first().click();
+  await page
+    .getByRole("option", { name: /^Мои файлы/ })
+    .scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await shot(page, "menu");
+  await page.getByRole("option", { name: /^Мои файлы/ }).click();
+  await page.locator(".gx-mode", { hasText: "Мои файлы" }).waitFor();
+  await area.fill("Сколько стоит аренда по договору?");
+  await area.press("Enter");
+  await page.getByText("Договор аренды.docx · фрагменты.txt").waitFor();
+  assert.equal(await area.inputValue(), "");
+  const [turn] = await page.evaluate(() => window.qa.turns);
+  assert.equal(turn.files.length, 1);
+  const sent = Buffer.from(turn.files[0].data, "base64").toString();
+  assert.match(sent, /Арендная плата 500 евро/);
+  await page.waitForTimeout(300);
+  await shot(page, "sent");
+  await page.keyboard.press("Control+k");
+  await page.locator("#gx-palette-input").fill("договор");
+  await page.locator(".gx-palette").getByText("Договор аренды.docx").waitFor();
+  await page.waitForTimeout(250);
+  await shot(page, "palette");
+  await page.locator(".gx-palette").getByText("Договор аренды.docx").click();
+  const opened = await page.evaluate(() =>
+    window.qa.disk.find(([kind]) => kind === "open"),
+  );
+  assert.equal(opened[1].id, 7);
+  await page.keyboard.press("Control+,");
+  await page.getByRole("tab", { name: "Возможности" }).click();
+  await page
+    .getByText("Файлы: 214, только по названию: 3")
+    .scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await shot(page, "settings");
+  await button(page, "Не искать в Документы").click();
+  await page.getByText("Файлы: 214").waitFor({ state: "detached" });
+}
+
 try {
   await Promise.all(
     ["dark", "light"].map(async (scheme) => {
@@ -234,6 +434,10 @@ try {
       );
       page.shots = `${scheme}-`;
       try {
+        await handoff(scheme);
+        await disk(scheme);
+        await meeting(scheme);
+        await welcome(scheme);
         await buttons(page);
         await header(page);
         await folder(page);

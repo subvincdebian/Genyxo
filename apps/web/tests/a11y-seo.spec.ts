@@ -1,15 +1,30 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const PUBLIC_ROUTES = ["/", "/policies/faq", "/policies/privacy-policy", "/policies/terms-of-service"];
+const PUBLIC_ROUTES = [
+  "/",
+  "/uk",
+  "/pricing",
+  "/models",
+  "/models/gemini-3-5-flash",
+  "/download",
+  "/changelog",
+  "/policies/policies",
+  "/policies/faq",
+  "/policies/privacy-policy",
+  "/policies/terms-of-service",
+  "/policies/refund-policy",
+  "/sign-in",
+  "/no-such-page",
+];
+const NOT_INDEXED = ["/sign-in", "/no-such-page"];
 
 test.describe("SEO & WCAG 2.1 AA Accessibility", () => {
   for (const route of PUBLIC_ROUTES) {
     test(`SEO metadata and heading hierarchy on ${route}`, async ({ page }) => {
       await page.goto(route, { waitUntil: "domcontentloaded" });
 
-      const lang = await page.locator("html").getAttribute("lang");
-      expect(lang).toBeTruthy();
+      await expect(page.locator("html")).toHaveAttribute("lang", /^[a-z]{2}$/);
 
       const title = await page.title();
       expect(title.trim().length).toBeGreaterThan(3);
@@ -19,10 +34,12 @@ test.describe("SEO & WCAG 2.1 AA Accessibility", () => {
         .getAttribute("content");
       expect(description?.trim().length ?? 0).toBeGreaterThan(10);
 
-      const canonical = await page
-        .locator('link[rel="canonical"]')
-        .getAttribute("href");
-      expect(canonical).toBeTruthy();
+      if (!NOT_INDEXED.includes(route)) {
+        const canonical = await page
+          .locator('link[rel="canonical"]')
+          .getAttribute("href");
+        expect(canonical).toBeTruthy();
+      }
 
       const h1Count = await page.getByRole("heading", { level: 1 }).count();
       expect(h1Count).toBeGreaterThanOrEqual(1);

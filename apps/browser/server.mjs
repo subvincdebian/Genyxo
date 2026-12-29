@@ -1,5 +1,5 @@
 // Genyxo agent browser: a headless Chromium the chat agent drives one step at
-// a time (open, read, click, type, select). Each chat gets its own session.
+// a time (open, read, scroll, press, click, type, select). Each chat gets its own session.
 // All outbound traffic is routed through an IP-pinning egress proxy that
 // resolves DNS once and blocks private, loopback, link-local, CGNAT, and
 // reserved addresses (closing DNS rebinding and 3xx redirect SSRF).
@@ -8,17 +8,20 @@ import http from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chromium } from "playwright";
 import { EphemeralBrowserPool, NAV_TIMEOUT } from "./ephemeral-pool.mjs";
+import { pressKey, scrollPage } from "./moves.mjs";
+import { createSessionQueue } from "./session-queue.mjs";
 import {
   createConfirmToken,
   evaluateRisk,
   fingerprintElement,
+  isSecretField,
   originOf,
   resolveAndValidateHost,
   verifyConfirmToken,
 } from "./security.mjs";
 
 const TOKEN = process.env.BROWSER_TOKEN || "";
-const CONFIRM_SECRET = process.env.BROWSER_CONFIRM_SECRET || TOKEN || randomBytes(32).toString("hex");
+const CONFIRM_SECRET = process.env.BROWSER_CONFIRM_SECRET || randomBytes(32).toString("hex");
 const PORT = Number(process.env.PORT || 8090);
 const MAX_SESSIONS = Number(process.env.BROWSER_SESSIONS || 6);
 const IDLE_MS = Number(process.env.BROWSER_IDLE_MS || 5 * 60 * 1000);
@@ -49,6 +52,8 @@ const pool = new EphemeralBrowserPool({
   hardTtlMs: HARD_TTL_MS,
 });
 
+const queue = createSessionQueue();
+
 async function session(key, tenantId = "") {
   return pool.acquire(key, { tenantId });
 }
@@ -62,12 +67,12 @@ setInterval(() => {
 }, 30_000).unref();
 
 /** Readable text and numbered interactive elements of the current page. */
-async function snapshot(page) {
-  const data = await page.evaluate(() => {
+async function snapshot(page, fromView = false) {
+  const data = await page.evaluate((below) => {
     const visible = (el) => {
       const rect = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      return rect.width > 2 && rect.height > 2 && style.visibility !== "hidden" && style.display !== "none";
+      return (!below || rect.bottom > 0) && rect.width > 2 && rect.height > 2 && style.visibility !== "hidden" && style.display !== "none";
     };
     document.querySelectorAll("[data-genyxo-ref]").forEach((el) => el.removeAttribute("data-genyxo-ref"));
     const items = [];
@@ -96,8 +101,21 @@ async function snapshot(page) {
       });
     }
     const main = document.querySelector("main, article, [role=main]") || document.body;
+    if (below) {
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      const lines = [];
+      let length = 0;
+      while (length < 7000 && walker.nextNode()) {
+        const line = walker.currentNode.textContent.replace(/\s+/g, " ").trim();
+        const parent = walker.currentNode.parentElement;
+        if (!line || !parent || /^(?:SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName) || !visible(parent)) continue;
+        lines.push(line);
+        length += line.length + 1;
+      }
+      return { title: document.title, text: lines.join("\n").slice(0, 7000), items };
+    }
     return { title: document.title, text: (main.innerText || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 7000), items };
-  });
+  }, fromView);
   return { url: page.url(), ...data };
 }
 
@@ -110,7 +128,7 @@ async function element(page, ref) {
 /**
  * Extract raw element metadata from the page and evaluate risk strictly in Node.js.
  */
-async function inspectElement(locator, ref) {
+async function inspectElement(locator, ref, entered = false) {
   const meta = await locator.evaluate((el) => ({
     tagName: el.tagName || "",
     type: el.getAttribute("type") || "",
@@ -120,8 +138,10 @@ async function inspectElement(locator, ref) {
     name: el.getAttribute("name") || "",
     id: el.getAttribute("id") || "",
     inForm: Boolean(el.closest("form")),
+    href: el.tagName === "A" ? el.href : "",
+    title: el.getAttribute("title") || "",
   }));
-  const fullMeta = { ref: String(ref ?? ""), ...meta };
+  const fullMeta = { ref: String(ref ?? ""), ...meta, ariaLabel: meta.ariaLabel || meta.title, entered };
   return {
     meta: fullMeta,
     risk: evaluateRisk(fullMeta),
@@ -129,13 +149,35 @@ async function inspectElement(locator, ref) {
   };
 }
 
+async function inspectField(locator) {
+  return locator.evaluate((el) => ({
+    type: el.getAttribute("type") || "",
+    autocomplete: el.getAttribute("autocomplete") || "",
+    name: el.getAttribute("name") || "",
+    id: el.id || "",
+    ariaLabel: el.getAttribute("aria-label") || "",
+    placeholder: el.getAttribute("placeholder") || "",
+    label: (el.labels && el.labels[0] && el.labels[0].innerText) || "",
+  }));
+}
+
+const siteOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
 async function settle(page) {
   await page.waitForLoadState("domcontentloaded", { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(600);
 }
 
 const actions = {
-  async open({ page }, body) {
+  async open(entry, body) {
+    const { page } = entry;
+    entry.entered = false;
     const url = String(body.url || "");
     if (!(await allowed(url))) throw Object.assign(new Error("This address is not allowed"), { status: 400 });
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT });
@@ -150,13 +192,34 @@ const actions = {
     await settle(page);
     return snapshot(page);
   },
-  async click({ key, page }, body, context) {
+  async scroll({ page }, body) {
+    await scrollPage(page, String(body.direction || "down"));
+    await page.waitForTimeout(400);
+    return snapshot(page, true);
+  },
+  async press(entry, body) {
+    const { page } = entry;
+    const locator = body.ref ? await element(page, body.ref) : null;
+    await pressKey(entry, String(body.key || ""), locator);
+    await settle(page);
+    return snapshot(page, true);
+  },
+  async field({ page }, body) {
+    const meta = await inspectField(await element(page, body.ref));
+    return {
+      url: page.url(),
+      secret: isSecretField(meta),
+      label: String(meta.label || meta.ariaLabel || meta.placeholder || meta.name).trim().slice(0, 100),
+    };
+  },
+  async click(entry, body, context) {
+    const { key, page } = entry;
     const locator = await element(page, body.ref);
-    const { risk, fingerprint } = await inspectElement(locator, body.ref);
+    const { meta, risk, fingerprint } = await inspectElement(locator, body.ref, Boolean(entry.entered));
     if (risk) {
       const url = page.url();
       const origin = originOf(url);
-      const userId = String(body.userId || context.userId || "").trim();
+      const userId = String(context.userId || "").trim();
       const binding = { sessionKey: key, userId, url, origin, fingerprint };
 
       if (body.confirmToken) {
@@ -166,24 +229,36 @@ const actions = {
         }
       } else {
         const confirmToken = createConfirmToken(binding, CONFIRM_SECRET);
-        return { needsConfirmation: true, reason: risk, url, origin, fingerprint, confirmToken };
+        const label = String(meta.text || meta.ariaLabel || meta.value).replace(/\s+/g, " ").trim().slice(0, 100);
+        return { needsConfirmation: true, reason: risk, label, url, origin, fingerprint, confirmToken };
       }
     }
     await locator.click({ timeout: 10_000 });
+    entry.entered = false;
     await settle(page);
     return snapshot(page);
   },
-  async type({ page }, body) {
+  async type(entry, body) {
+    const { page } = entry;
     const locator = await element(page, body.ref);
+    if (isSecretField(await inspectField(locator)))
+      throw Object.assign(new Error("Secrets are never typed by the agent"), { status: 403 });
+    if (body.site && body.site !== siteOf(page.url()))
+      throw Object.assign(new Error("The page has changed since this was confirmed"), { status: 409 });
+    entry.entered = true;
     await locator.fill(String(body.text ?? "").slice(0, 5000), { timeout: 10_000 });
     return { ok: true, url: page.url() };
   },
-  async select({ page }, body) {
+  async select(entry, body) {
+    const { page } = entry;
+    entry.entered = true;
     const locator = await element(page, body.ref);
     await locator.selectOption({ label: String(body.option || "") }).catch(() => locator.selectOption(String(body.option || "")));
     return { ok: true, url: page.url() };
   },
-  async check({ page }, body) {
+  async check(entry, body) {
+    const { page } = entry;
+    entry.entered = true;
     const locator = await element(page, body.ref);
     await locator.setChecked(body.checked !== false, { timeout: 10_000 });
     return { ok: true, url: page.url() };
@@ -229,7 +304,8 @@ http
       body = raw ? JSON.parse(raw) : {};
       const userId = String(request.headers["x-user-id"] || "").trim();
       const tenantId = String(request.headers["x-tenant-id"] || userId).trim();
-      return reply(response, 200, await handler(await session(key, tenantId), body, { userId, tenantId }));
+      const result = await queue.run(key, async () => handler(await session(key, tenantId), body, { userId, tenantId }));
+      return reply(response, 200, result);
     } catch (error) {
       const message = String(error?.message || "Browser error").split("\n")[0].slice(0, 300);
       return reply(response, error?.status || 500, { error: /Timeout/i.test(message) ? "The page did not respond in time" : message });

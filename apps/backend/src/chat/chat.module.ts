@@ -13,6 +13,7 @@ import { ChatProject } from "./project.entity";
 import { ChatLibraryItem } from "./library-item.entity";
 import { WorkspaceRecord } from "./workspace/workspace-record.entity";
 import { WorkspaceService } from "./workspace/workspace.service";
+import { TrashService } from "./workspace/trash.service";
 import { WorkspaceController } from "./workspace/workspace.controller";
 
 import { VoiceController } from "./voice/voice.controller";
@@ -38,6 +39,8 @@ import { RecallService } from "./recall/recall.service";
 import { SandboxService } from "./sandbox/sandbox.service";
 import { BrowserService } from "./agent/browser.service";
 import { CanvasService } from "./canvas/canvas.service";
+import { TextHelpService } from "./canvas/text-help.service";
+import { MeetingsService } from "./meetings/meetings.service";
 import { CanvasController } from "./canvas/canvas.controller";
 import { KnowledgeService } from "./knowledge/knowledge.service";
 import { SkillsController } from "./skills/skills.controller";
@@ -48,8 +51,13 @@ import { InternalWorkersController } from "../temporal/internal-workers.controll
 import { WorkerTokenGuard } from "../temporal/worker-token.guard";
 import { AiGatewayClient } from "./gateway/ai-gateway.client";
 import { ChatArtifact, ChatArtifactVersion } from "./artifacts/artifact.entity";
+import { HandoffController } from "./handoff/handoff.controller";
+import { ChatHandoff } from "./handoff/handoff.entity";
+import { HandoffService } from "./handoff/handoff.service";
 import { ArtifactsController } from "./artifacts/artifacts.controller";
 import { ArtifactsService } from "./artifacts/artifacts.service";
+import { OwnKeysController } from "./own-keys/own-keys.controller";
+import { OwnKeysService } from "./own-keys/own-keys.service";
 @Module({
   imports: [
     ConfigModule,
@@ -62,6 +70,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
       ChatLibraryItem,
       ChatArtifact,
       ChatArtifactVersion,
+      ChatHandoff,
       WorkspaceRecord,
       GeneratedMedia,
       KnowledgeSource,
@@ -79,25 +88,31 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     FalService,
     PricingService,
     WorkspaceService,
+    TrashService,
     VoiceService,
     LanguageProfileService,
     LiveVoiceService,
     ScheduledService,
     ShareService,
     RemoteService,
+    HandoffService,
     ConversationStateService,
     FactCheckService,
     RecallService,
     SandboxService,
     BrowserService,
     CanvasService,
+    MeetingsService,
+    TextHelpService,
     KnowledgeService,
     SkillsService,
     AiGatewayClient,
+    OwnKeysService,
     WorkerTokenGuard,
   ],
   controllers: [
     SkillsController,
+    OwnKeysController,
     WorkspaceController,
     MediaController,
     ArtifactsController,
@@ -106,6 +121,7 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     VoiceController,
     ShareController,
     RemoteController,
+    HandoffController,
     KnowledgeController,
     CanvasController,
     InternalWorkersController,
@@ -117,9 +133,11 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     FalService,
     PricingService,
     WorkspaceService,
+    TrashService,
     ScheduledService,
     ShareService,
     RemoteService,
+    HandoffService,
     ConversationStateService,
     FactCheckService,
     RecallService,
@@ -128,6 +146,9 @@ import { ArtifactsService } from "./artifacts/artifacts.service";
     LiveVoiceService,
     MapsService,
     SkillsService,
+    MeetingsService,
+    TextHelpService,
+    OwnKeysService,
   ],
 })
 export class ChatModule {}

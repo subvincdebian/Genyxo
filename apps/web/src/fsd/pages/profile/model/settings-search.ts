@@ -83,6 +83,7 @@ const SETTINGS_INDEX: SettingEntry[] = [
   e("personalization", "facts", "Facts", "memory remember forget facts"),
   e("personalization", "instruction_sets", "Instruction sets", "presets profiles work study switch"),
   e("abilities", "default_model", "Model for new chats", "model default gemini claude gpt"),
+  e("keys", "keys", "Your API keys", "api key byok token openrouter openai anthropic claude gemini own model provider"),
   e("abilities", "tool_web", "Internet search", "web search internet"),
   e("abilities", "tool_browser", "Open pages and click", "browser agent sites"),
   e("abilities", "tool_code", "Files, tables and charts", "code charts documents"),

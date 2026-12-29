@@ -30,7 +30,7 @@ export function PopoverView({
           data-item
           role="menuitem"
           className="gx-item gx-view-back"
-          aria-label={back}
+          aria-label={title ? `${title}. ${back}` : back}
           onClick={onBack}
           onKeyDown={(event) => event.key === "ArrowLeft" && onBack()}
         >

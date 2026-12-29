@@ -1,3 +1,4 @@
+import type { OwnerProof } from "./owner-proof.service";
 import type { DataSource } from "typeorm";
 import type { IntegrationsService } from "../integrations/integrations.service";
 import type { InvoicesService } from "../invoices/invoices.service";
@@ -53,6 +54,7 @@ function setup(role: Role = Role.USER) {
     { revokeSessions } as unknown as NotificationsGateway,
     { disconnect: jest.fn() } as unknown as IntegrationsService,
     invoices as unknown as InvoicesService,
+    {} as unknown as OwnerProof,
   );
   return { service, records, transaction, notify, revokeSessions, invoices };
 }

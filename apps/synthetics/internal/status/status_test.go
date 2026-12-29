@@ -80,3 +80,28 @@ func TestRolling90DayTrim(t *testing.T) {
 		t.Fatalf("expected %d days, got %d", MaxHistoryDays, len(snap.Components[0].History))
 	}
 }
+
+func TestNoChecksMeansUnknown(t *testing.T) {
+	snap := &Snapshot{
+		SchemaVersion: 1,
+		Components:    []ComponentState{{ID: "messages_sync", Status: "unknown", History: []DayBucket{}}},
+	}
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	snap.Record(now, "eu-central-1", nil, nil)
+	if snap.OverallStatus != "unknown" {
+		t.Fatalf("expected unknown without checks, got %s", snap.OverallStatus)
+	}
+	if snap.SLA.Uptime90dPercent != nil || snap.SLA.TotalChecks90d != 0 {
+		t.Fatalf("expected no uptime without checks, got %+v", snap.SLA)
+	}
+
+	snap.Record(now, "eu-central-1", []probes.Result{
+		{Check: "messages_sync", Region: "eu-central-1", Success: true, DurationMs: 420},
+	}, nil)
+	if snap.OverallStatus != "operational" {
+		t.Fatalf("expected operational after a good check, got %s", snap.OverallStatus)
+	}
+	if snap.SLA.Uptime90dPercent == nil || *snap.SLA.Uptime90dPercent != 100 {
+		t.Fatalf("expected 100 after one good check, got %+v", snap.SLA)
+	}
+}

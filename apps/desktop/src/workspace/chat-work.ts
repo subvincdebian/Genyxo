@@ -117,5 +117,15 @@ const credits: Forms = {
 };
 export const stepCount = (count: number, lang: string) =>
   `${count} ${wordFor(steps, count, lang)}`;
+const requests: Forms = {
+  en: { one: "request", other: "requests" },
+  ru: { one: "запрос", few: "запроса", many: "запросов" },
+  uk: { one: "запит", few: "запити", many: "запитів" },
+  es: { one: "petición", other: "peticiones" },
+  de: { one: "Anfrage", other: "Anfragen" },
+  fr: { one: "requête", other: "requêtes" },
+};
+export const requestWord = (count: number, lang: string) =>
+  wordFor(requests, count, lang);
 export const creditWord = (count: number, lang: string) =>
   wordFor(credits, count, lang);

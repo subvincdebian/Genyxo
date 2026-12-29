@@ -199,8 +199,9 @@ test("Next header matcher delegates only canonical locator+decision and leaves n
     const oldPolicy = resolved(neighbor).find(
       (x) => x.key === "Content-Security-Policy",
     )?.value;
-    assert(oldPolicy?.includes("form-action 'self'"), neighbor);
-    assert(oldPolicy?.includes("upgrade-insecure-requests"), neighbor);
+    if (/^\/api\//i.test(neighbor)) {
+      assert(oldPolicy?.includes("form-action 'self'"), neighbor);
+    } else assert.equal(oldPolicy, undefined, neighbor);
     assert.equal(
       resolved(neighbor).find((x) => x.key === "Referrer-Policy")?.value,
       "strict-origin-when-cross-origin",

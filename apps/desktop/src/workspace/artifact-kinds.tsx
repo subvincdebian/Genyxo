@@ -56,5 +56,44 @@ export function useArtifactKinds(): Readonly<Record<ArtifactKind, KindLook>> {
         "Что должна считать эта таблица?",
       ),
     },
+    chart: {
+      icon: "chart",
+      tint: "purple",
+      name: t("Chart", "График"),
+      create: t("New chart", "Новый график"),
+      hint: t(
+        "Columns, lines, parts of a whole. PNG and PDF",
+        "Столбцы, линии, части целого. PNG и PDF",
+      ),
+      ask: t(
+        "What should this chart show?",
+        "Что должен показать этот график?",
+      ),
+    },
+    board: {
+      icon: "board",
+      tint: "yellow",
+      name: t("Board", "Доска"),
+      create: t("New board", "Новая доска"),
+      hint: t(
+        "Sticky notes, schemes and arrows without edges",
+        "Стикеры, схемы и стрелки без краёв",
+      ),
+      ask: t("What should this board lay out?", "Что разложить на этой доске?"),
+    },
+    design: {
+      icon: "design",
+      tint: "pink",
+      name: t("Mock-up", "Макет"),
+      create: t("New mock-up", "Новый макет"),
+      hint: t(
+        "App screens, posters and posts. PNG and PDF",
+        "Экраны, постеры и посты. PNG и PDF",
+      ),
+      ask: t(
+        "What should this mock-up look like?",
+        "Каким должен быть этот макет?",
+      ),
+    },
   };
 }

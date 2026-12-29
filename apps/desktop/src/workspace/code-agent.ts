@@ -1,3 +1,4 @@
+import { isPluginBlock } from "./plugin-action.ts";
 import { isRow, text } from "./values.ts";
 import { isMac } from "./platform.ts";
 
@@ -47,13 +48,13 @@ export const needsApproval = (action: Action, mode: AgentMode) =>
   mode === "full"
     ? false
     : mode === "edits"
-      ? action.tool === "run"
-      : changes(action);
+      ? action.tool === "run" || action.tool === "remember"
+      : changes(action) || action.tool === "remember";
 
 const approvals: Readonly<Record<AgentMode, string>> = {
-  ask: "The user confirms every edit, write and run. If the user rejects an action, do not repeat it.",
+  ask: "The user confirms every edit, write, run and remember. If the user rejects an action, do not repeat it.",
   edits:
-    "Edits and writes apply at once. The user confirms every run. If the user rejects a command, do not repeat it.",
+    "Edits and writes apply at once. The user confirms every run and remember. If the user rejects a command, do not repeat it.",
   full: "Actions run at once, without confirmation. Never delete data, publish, push, send messages or change anything outside the project unless the user asked for exactly that.",
 };
 
@@ -168,16 +169,21 @@ const fence =
 
 const suggestions = /\n*`{3,}genyxo-next[^\n]*(?:\n[\s\S]*?(?:\n`{3,}|$)|$)/g;
 
+const hands =
+  /\n* {0,3}(`{3,})genyxo-hand[^\n]*\n[\s\S]*?(?:\n {0,3}\1[ \t]*(?=\n|$)|$)/g;
+
 export function parseReply(
   reply: string,
 ): Readonly<{ prose: string; actions: readonly Action[] }> {
   const actions: Action[] = [];
   const prose = reply
     .replace(/\r\n?/g, "\n")
-    .replace(fence, (_block, _marks: string, body: string) => {
+    .replace(fence, (block, _marks: string, body: string) => {
+      if (isPluginBlock(body)) return block;
       actions.push(readAction(body));
       return "";
     })
+    .replace(hands, "\n\n")
     .replace(suggestions, "\n\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -186,7 +192,7 @@ export function parseReply(
 
 export const visibleProse = (reply: string) =>
   parseReply(reply)
-    .prose.replace(/ {0,3}`{3,}genyxo-action[\s\S]*$/, "")
+    .prose.replace(/ {0,3}`{3,}genyxo-action(?!\n\{"id":)[\s\S]*$/, "")
     .trim();
 
 const cards =

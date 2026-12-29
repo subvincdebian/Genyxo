@@ -23,7 +23,7 @@ spec:
         runAsUser: 65532
       containers:
         - name: ai-gateway
-          image: "{{ default "ghcr.io/genyxo/ai-gateway" .Values.aiGateway.image.repository }}:{{ default "latest" .Values.aiGateway.image.tag }}"
+          image: "{{ default "ghcr.io/subvincdebian/genyxo/ai-gateway" .Values.aiGateway.image.repository }}:{{ required "aiGateway.image.tag is required" .Values.aiGateway.image.tag }}"
           ports:
             - name: http
               containerPort: 8081

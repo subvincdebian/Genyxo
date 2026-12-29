@@ -24,6 +24,7 @@ import { codeStore } from "./code-instance";
 import { setShownTask } from "./code-project";
 import { stepKey, type Step } from "./code-store";
 import { Chip, Composer, type ComposerHandle } from "./Composer";
+import { HomeOrb } from "./HomeOrb";
 import type { QuickAction } from "./ComposerMenu";
 import { keepParts, useParts } from "./local-marks";
 import { ownSettings } from "./own-settings";
@@ -33,6 +34,9 @@ import { useSignal } from "./signals";
 import { Button, Icon, IconButton, Loading, useFeedback } from "./ui";
 import { useExplain } from "./use-code-explain";
 import { useRemote } from "./use-remote";
+import { Welcome } from "./Welcome";
+import { Continue, useDeviceName } from "./Continue";
+import { useBroughtDraft } from "./handoff-sync";
 
 const noSteps: Readonly<Record<string, Step>> = {};
 const lang = () => document.documentElement.lang === "ru";
@@ -104,6 +108,24 @@ export function Talk({
   const pinned = useRef(true);
   const lastTop = useRef(0);
   const code = place === "code";
+  const deviceName = useDeviceName();
+  const brought = useRef({ deviceName, notify, t });
+  useEffect(() => {
+    brought.current = { deviceName, notify, t };
+  });
+  useBroughtDraft(
+    chatKey,
+    useCallback((draft, from) => {
+      composer.current?.bring(draft);
+      const now = brought.current;
+      if (from)
+        now.notify(
+          now
+            .t("Draft from {device}", "Черновик: {device}")
+            .replace("{device}", now.deviceName(from)),
+        );
+    }, []),
+  );
   const side = place === "side";
   const folder = project?.trusted ? project.id : null;
   const loadStatus = useCallback(
@@ -583,6 +605,7 @@ export function Talk({
         </div>
       )}
       <div className="gx-dock">
+        {empty && !side && <HomeOrb />}
         {empty && (
           <h1 className="gx-greeting">
             {side
@@ -696,6 +719,7 @@ export function Talk({
                 }
               : undefined
           }
+          onFolder={project || side ? undefined : onOpen}
           waiting={() => {
             const now = codeStore.pending(chatKey);
             const known = codeStore.get(chatKey);
@@ -796,6 +820,14 @@ export function Talk({
             return true;
           }}
         />
+        {empty && place === "chat" && !project && !space && <Continue />}
+        {empty &&
+          place === "chat" &&
+          !project &&
+          !space &&
+          conversations?.length === 0 && (
+            <Welcome onExample={(text) => composer.current?.fill(text)} />
+          )}
       </div>
       {dragging && (
         <div className="gx-drop">

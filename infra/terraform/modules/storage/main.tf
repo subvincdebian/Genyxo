@@ -10,8 +10,14 @@ terraform {
 }
 
 resource "aws_s3_bucket" "artifacts" {
+  #checkov:skip=CKV_AWS_144:A copy in a second region needs a bucket and a key there, which this project does not have yet
   bucket = "${var.name_prefix}-${var.bucket_suffix}"
   tags   = var.tags
+}
+
+resource "aws_s3_bucket_notification" "artifacts" {
+  bucket      = aws_s3_bucket.artifacts.id
+  eventbridge = true
 }
 
 resource "aws_s3_bucket_versioning" "artifacts" {

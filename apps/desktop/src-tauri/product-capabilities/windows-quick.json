@@ -1,6 +1,6 @@
 {
   "identifier": "windows-quick",
-  "description": "The small helper window: a question handed to the main window and dictation typed into the program that was in front. No chats, folders, files or account changes.",
+  "description": "The small helper window: a question handed to the main window dictation and corrected text put into the program that was in front. No chats, folders, files or account changes.",
   "windows": ["quick"],
   "local": true,
   "platforms": ["windows", "macOS"],
@@ -13,6 +13,8 @@
     "allow-desktop-quick-hide",
     "allow-desktop-quick-edit",
     "allow-desktop-quick-type",
-    "allow-desktop-quick-send"
+    "allow-desktop-quick-send",
+    "allow-desktop-quick-selection",
+    "allow-desktop-quick-replace"
   ]
 }

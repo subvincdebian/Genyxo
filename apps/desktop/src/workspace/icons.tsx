@@ -50,6 +50,7 @@ const shared = {
   menu: "menu",
   lock: "lock",
   globe: "globe",
+  desktop: "desktop",
   sound: "volume",
 } as const;
 
@@ -66,6 +67,12 @@ const dot = (x: number, y: number, name = "", r = 0.9) => (
 const frame = <rect x="3" y="4.5" width="14" height="11" rx="2" />;
 
 const own = {
+  key: (
+    <>
+      <circle cx="7" cy="13" r="3.5" />
+      <path className="gi-draw" pathLength={1} d="M9.500 10.500 16.500 3.500M13.500 6.500l2.500 2.500" />
+    </>
+  ),
   heading: (
     <path
       className="gi-draw"
@@ -79,6 +86,81 @@ const own = {
       <path className="gi-draw" pathLength={1} d="M3 8.500h14M10 8.500V16" />
     </>
   ),
+  record: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <circle
+        className="gi-beat"
+        cx="10"
+        cy="10"
+        r="3"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
+  drive: (
+    <>
+      <path d="M3 11.5 5 4.8c.2-.8.8-1.3 1.6-1.3h6.8c.8 0 1.4.5 1.6 1.3l2 6.7" />
+      <rect x="3" y="11.5" width="14" height="5" rx="1.6" />
+      <path className="gi-beat" d="M13.5 14h.8" />
+    </>
+  ),
+  square: (
+    <rect
+      className="gi-pop"
+      x="3.500"
+      y="4.500"
+      width="13"
+      height="11"
+      rx="2"
+    />
+  ),
+  oval: <ellipse className="gi-pop" cx="10" cy="10" rx="7" ry="5.500" />,
+  diamond: <path className="gi-pop" d="M10 3 17 10 10 17 3 10Z" />,
+  letters: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4.500 6V4.500h11V6M10 4.500v11M8 15.500h4"
+    />
+  ),
+  arrow: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4 16 15.500 4.500M9 4.500h6.500V11"
+    />
+  ),
+  stacked: (
+    <path d="M3.500 3.500V15A1.500 1.500 0 0 0 5 16.500h11.500M7.500 13v-2.500M7.500 8.500V7M13 13V9.500M13 7.500v-3" />
+  ),
+  bars: <path d="M3.500 3.500v13M6 5.500h9.500M6 10h6M6 14.500h3" />,
+  trend: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M3.500 14 8 9l3 2.500 5.500-6.500"
+    />
+  ),
+  area: <path d="M3.500 13 8 8.500l3 2 5.500-5.500v11h-13Z" />,
+  donut: (
+    <>
+      <circle cx="10" cy="10" r="6.800" />
+      <circle className="gi-pop" cx="10" cy="10" r="2.800" />
+      <path d="M10 3.200v4M12.500 11.500l3.300 2" />
+    </>
+  ),
+  scatter: (
+    <>
+      <path d="M3.500 3.500V15A1.500 1.500 0 0 0 5 16.500h11.500" />
+      {dot(8, 12)}
+      {dot(11, 8)}
+      {dot(14.5, 10.5)}
+      {dot(14, 5)}
+    </>
+  ),
+  pause: <path d="M7.25 5v10M12.75 5v10" />,
   slide: <rect x="3" y="5" width="14" height="10" rx="2" />,
   sum: (
     <path className="gi-draw" pathLength={1} d="M14.500 6V4h-9l5 6-5 6h9v-2" />
@@ -231,6 +313,13 @@ const own = {
       <path className="gi-spin" d="m13 8 4 4m0-4-4 4" />
     </>
   ),
+  cursor: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4.500 4 16 8.600l-4.900 1.900L9.100 15.500Z"
+    />
+  ),
   voice: (
     <>
       <path className="gx-wave" d="M5 8.500v3" />
@@ -317,7 +406,10 @@ const own = {
   leave: (
     <>
       <path d="M8.500 3.500h-3a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
-      <path className="gi-nudge" d="M8 10h8.500M13 6.500l3.500 3.500-3.500 3.500" />
+      <path
+        className="gi-nudge"
+        d="M8 10h8.500M13 6.500l3.500 3.500-3.500 3.500"
+      />
     </>
   ),
   down: <path className="gx-dip" d="m6 8 4 4 4-4" />,

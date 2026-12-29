@@ -16,10 +16,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = req.url || "/";
   if (url === PING) {
     res.end("genyxo-e2e");
-  } else if (url.startsWith("/are-you-sure-you-want-to-admin/users")) {
+  } else if (url.startsWith("/staff-api/session")) {
     const admin = (req.headers.cookie || "").split(";").some((part) => part.trim() === `${ADMIN_SESSION.name}=${ADMIN_SESSION.value}`);
-    res.writeHead(admin ? 200 : 403, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(admin ? { users: [], total: 0 } : { message: "Forbidden" }));
+    res.writeHead(admin ? 200 : 404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(admin ? { step: "open" } : { message: "Not found" }));
   } else if (url === "/__migration_request") {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));

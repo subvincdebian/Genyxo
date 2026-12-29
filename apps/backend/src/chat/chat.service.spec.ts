@@ -408,16 +408,13 @@ describe("ChatService", () => {
       },
     ]);
     const libraryRepository = {
-      find: jest
-        .fn()
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: 8, sourceMessageId: 30 }]),
+      find: jest.fn().mockResolvedValueOnce([]),
       create: jest.fn((value) => value),
       save: jest.fn(async (value) => value),
     };
     (service as any).libraryRepository = libraryRepository;
 
-    const items = await service.listLibrary(7);
+    await service.indexLegacyMedia(7);
 
     expect(libraryRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -427,7 +424,6 @@ describe("ChatService", () => {
         sourceMessageId: 30,
       }),
     );
-    expect(items).toEqual([{ id: 8, sourceMessageId: 30 }]);
   });
 
   it("returns recent chat history in reading order", async () => {

@@ -1,1 +1,1 @@
-export { TermsOfServicePage } from "./ui/TermsOfServicePage";
+export { TermsOfServicePage, termsOfServiceMetadata } from "./ui/TermsOfServicePage";

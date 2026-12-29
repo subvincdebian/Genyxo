@@ -1,3 +1,5 @@
+import { ForbiddenException } from "@nestjs/common";
+import { LimitsModule } from "../../common/limits/limits.module";
 import { randomBytes } from "node:crypto";
 import type { ExecutionContext } from "@nestjs/common";
 import type Redis from "ioredis";
@@ -14,9 +16,12 @@ import {
 } from "../../auth/native-desktop/real-native-account-sessions";
 import { RealNativeRedisState } from "../../auth/native-desktop/real-native-redis";
 import { nativeConsentPage } from "../../auth/native-desktop/native-workspace-consent";
+import { IntegrationsModule } from "../../integrations/integrations.module";
 import type { IntegrationsService } from "../../integrations/integrations.service";
+import type { IntegrationToolsService } from "../../integrations/integration-tools.service";
 import { BadRequestException } from "@nestjs/common";
 import type { ArtifactsService } from "../artifacts/artifacts.service";
+import type { OwnKeysService } from "../own-keys/own-keys.service";
 import type { ChatController } from "../chat.controller";
 import { PricingService } from "../pricing.service";
 import type { ChatService } from "../chat.service";
@@ -33,6 +38,7 @@ import { BillingModule } from "../../billing/billing.module";
 import type { BillingService } from "../../billing/billing.service";
 import { InvoicesModule } from "../../invoices/invoices.module";
 import type { InvoicesService } from "../../invoices/invoices.service";
+import { NotificationsModule } from "../../notifications/notifications.module";
 import type { NotificationsService } from "../../notifications/notifications.service";
 import { NativeAccountProfileModule } from "../../profile/native-account-profile.module";
 import { ProfileModule } from "../../profile/profile.module";
@@ -43,6 +49,9 @@ import type { ProfileService } from "../../profile/profile.service";
 import { UsersModule } from "../../users/users.module";
 import type { UsersService } from "../../users/users.service";
 import { NativeWorkspaceOperations } from "./native-workspace-operations";
+import type { HandoffService } from "../handoff/handoff.service";
+import type { TextHelpService } from "../canvas/text-help.service";
+import type { MeetingsService } from "../meetings/meetings.service";
 import { NATIVE_WORKSPACE_OPERATIONS } from "./native-workspace-routes";
 import { ChatModule } from "../chat.module";
 import {
@@ -263,6 +272,9 @@ describe("native workspace operations", () => {
     updateProject: jest.fn(),
     pins: jest.fn(),
     updatePin: jest.fn(),
+    listTrash: jest.fn(),
+    restoreTrash: jest.fn(),
+    scheduledRuns: jest.fn(),
     stop: jest.fn(),
     plugins: jest.fn(),
     createConnection: jest.fn(),
@@ -315,7 +327,14 @@ describe("native workspace operations", () => {
     usage: jest.fn(),
     export: jest.fn(),
   };
-  const deletion = { status: jest.fn(), request: jest.fn(), cancel: jest.fn() };
+  const owner = { require: jest.fn(), ask: jest.fn(), confirm: jest.fn() };
+  const deletion = {
+    status: jest.fn(),
+    request: jest.fn(),
+    cancel: jest.fn(),
+    tellAboutExport: jest.fn(),
+    owner,
+  };
   const artifacts = {
     get: jest.fn(),
     save: jest.fn(),
@@ -325,6 +344,16 @@ describe("native workspace operations", () => {
     addImage: jest.fn(),
     remove: jest.fn(),
   };
+  const texts = { help: jest.fn() };
+  const meetings = { part: jest.fn(), summary: jest.fn() };
+  const handoff = { get: jest.fn(), open: jest.fn(), save: jest.fn() };
+  const ownKeys = {
+    list: jest.fn(),
+    save: jest.fn(),
+    refresh: jest.fn(),
+    remove: jest.fn(),
+  };
+  const plugins = { get: jest.fn(), confirm: jest.fn(), cancel: jest.fn() };
   const operations = new NativeWorkspaceOperations(
     chat as unknown as ChatController,
     workspace as unknown as WorkspaceController,
@@ -344,11 +373,120 @@ describe("native workspace operations", () => {
     data as unknown as AccountDataService,
     deletion as unknown as AccountDeletionService,
     artifacts as unknown as ArtifactsService,
+    texts as unknown as TextHelpService,
+    meetings as unknown as MeetingsService,
+    handoff as unknown as HandoffService,
+    ownKeys as unknown as OwnKeysService,
+    plugins as unknown as IntegrationToolsService,
   );
   beforeEach(() => {
     jest.resetAllMocks();
     states.ofMany.mockResolvedValue(new Map());
     states.of.mockResolvedValue(emptyConversationState);
+  });
+
+  it("gives a file link that names its owner", async () => {
+    const id = "6c1f6f1e-2c39-4b7e-9f8e-1d6b9b7a0c11";
+    process.env.JWT_SECRET ??= "s".repeat(40);
+    const answer = (await operations.run(41, "media-link", { id })) as {
+      path: string;
+    };
+    expect(answer.path).toContain(`/api/chat/media/${id}?until=`);
+    await expect(
+      operations.run(41, "media-link", { id: "../users" }),
+    ).rejects.toThrow();
+  });
+
+  it("answers a plugin's confirmation card for its owner only", async () => {
+    const id = "6c1f6f1e-2c39-4b7e-9f8e-1d6b9b7a0c11";
+    await operations.run(41, "plugin-action", { id, action: "status" });
+    expect(plugins.get).toHaveBeenCalledWith(41, id);
+    await operations.run(41, "plugin-action", { id, action: "confirm" });
+    expect(plugins.confirm).toHaveBeenCalledWith(41, id);
+    for (const body of [
+      { id, action: "run" },
+      { id: "1", action: "confirm" },
+      { id, action: "confirm", userId: 2 },
+    ])
+      await expect(operations.run(41, "plugin-action", body)).rejects.toThrow();
+    expect(plugins.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes selected text on for the signed-in person only", async () => {
+    texts.help.mockResolvedValue({ text: "hello", spent: 1 });
+    const body = { text: "helo", action: "fix", language: "en" };
+    await operations.run(41, "text-help", body);
+    expect(texts.help).toHaveBeenCalledWith(41, expect.objectContaining(body));
+    await expect(
+      operations.run(41, "text-help", { ...body, action: "shell" }),
+    ).rejects.toThrow();
+    expect(texts.help).toHaveBeenCalledTimes(1);
+  });
+
+  it("charges meeting sound to the signed-in person and checks its shape", async () => {
+    const body = {
+      meeting: "0b5f0c1e-0000-4000-8000-000000000001",
+      part: 0,
+      audio: "a".repeat(32),
+      mimeType: "audio/webm;codecs=opus",
+    };
+    await operations.run(41, "meeting-part", body);
+    expect(meetings.part).toHaveBeenCalledWith(
+      41,
+      expect.objectContaining(body),
+    );
+    await expect(
+      operations.run(41, "meeting-part", { ...body, meeting: "x" }),
+    ).rejects.toThrow();
+    await expect(
+      operations.run(41, "meeting-summary", { text: "Hi", language: "xx" }),
+    ).rejects.toThrow();
+    expect(meetings.summary).not.toHaveBeenCalled();
+  });
+
+  it("keeps drafts to the signed-in person and refuses odd places", async () => {
+    const device = {
+      deviceId: "6f1c2a34-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
+      device: "windows",
+    };
+    const body = { ...device, place: "12", text: "Hello" };
+    await operations.run(41, "handoff-save", body);
+    expect(handoff.save).toHaveBeenCalledWith(
+      41,
+      expect.objectContaining(body),
+    );
+    for (const wrong of [
+      { ...body, place: "../1" },
+      { ...body, device: "toaster" },
+      { ...body, files: [{ name: "a", mimeType: "", size: 1, data: "<>" }] },
+    ])
+      await expect(operations.run(41, "handoff-save", wrong)).rejects.toThrow();
+    await expect(
+      operations.run(41, "handoff-open", { ...device, conversationId: 0 }),
+    ).rejects.toThrow();
+    expect(handoff.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("manages own API keys only for the signed-in person", async () => {
+    ownKeys.save.mockResolvedValue({ items: [], models: [] });
+    await operations.run(7, "keys-save", {
+      provider: "openai",
+      apiKey: "sk-test",
+    });
+    expect(ownKeys.save).toHaveBeenCalledWith(7, "openai", "sk-test", {
+      apiKey: "sk-test",
+    });
+    await operations.run(7, "keys-delete", { provider: "google" });
+    expect(ownKeys.remove).toHaveBeenCalledWith(7, "google");
+    await expect(
+      operations.run(7, "keys-save", {
+        provider: "https://example.com",
+        apiKey: "sk-test",
+      }),
+    ).rejects.toThrow("invalid_request");
+    await expect(operations.run(7, "keys-list", { userId: 8 })).rejects.toThrow(
+      "unexpected_field",
+    );
   });
 
   it("scopes files to the signed-in person and returns bytes as text", async () => {
@@ -403,6 +541,21 @@ describe("native workspace operations", () => {
     });
     expect(deletion.request).toHaveBeenCalledWith(41, "a@example.test");
     expect(deletion.cancel).not.toHaveBeenCalled();
+    owner.require.mockRejectedValue(new ForbiddenException("code"));
+    for (const [operation, input] of [
+      ["account-export", { part: "chats", after: 5 }],
+      ["account-deletion", { action: "request", email: "a@example.test" }],
+    ] as const)
+      await expect(operations.run(41, operation, input)).rejects.toMatchObject({
+        status: 403,
+      });
+    expect(data.export).toHaveBeenCalledTimes(1);
+    expect(deletion.request).toHaveBeenCalledTimes(1);
+    owner.require.mockReset();
+    await operations.run(41, "account-proof", {});
+    expect(owner.ask).toHaveBeenCalledWith(41, "app");
+    await operations.run(41, "account-proof", { code: "123456" });
+    expect(owner.confirm).toHaveBeenCalledWith(41, "app", "123456");
   });
 
   it("shows the account without the password hash, tokens or the picture itself", async () => {
@@ -647,6 +800,30 @@ describe("native workspace operations", () => {
     expect(JSON.stringify(result)).not.toContain("userId");
   });
 
+  it("reads the trash and task runs of the caller and restores by a strict request", async () => {
+    const caller = { user: { id: 41 }, headers: {} };
+    workspace.listTrash.mockResolvedValue({ days: 30, items: [] });
+    workspace.scheduledRuns.mockResolvedValue({ items: [] });
+    workspace.restoreTrash.mockResolvedValue({ success: true });
+    await operations.run(41, "trash-list", {});
+    await operations.run(41, "trash-restore", { kind: "chat", id: 5 });
+    await operations.run(41, "scheduled-runs", { id: 9 });
+    expect(workspace.listTrash).toHaveBeenCalledWith(caller);
+    expect(workspace.restoreTrash).toHaveBeenCalledWith(caller, "chat", 5);
+    expect(workspace.scheduledRuns).toHaveBeenCalledWith(caller, 9);
+    for (const [operation, input] of [
+      ["trash-list", { userId: 2 }],
+      ["trash-restore", { kind: "user", id: 5 }],
+      ["trash-restore", { kind: "chat", id: "5" }],
+      ["trash-restore", { kind: "chat", id: 5, userId: 2 }],
+      ["scheduled-runs", { id: 0 }],
+    ] as const)
+      await expect(operations.run(41, operation, input)).rejects.toThrow(
+        BadRequestException,
+      );
+    expect(workspace.restoreTrash).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps pins and library uploads inside the signed-in account", async () => {
     const caller = { user: { id: 41 }, headers: {} };
     workspace.createLibrary.mockResolvedValue({ id: 9, userId: 41, name: "a" });
@@ -877,9 +1054,12 @@ describe("native workspace module", () => {
       ...(module.providers ?? []),
       ...[
         ChatModule,
+        IntegrationsModule,
+        NotificationsModule,
         UsersModule,
         ProfileModule,
         AccountDataModule,
+        LimitsModule,
         BillingModule,
         InvoicesModule,
       ].flatMap((item) => Reflect.getMetadata("exports", item)),
@@ -888,11 +1068,6 @@ describe("native workspace module", () => {
       "design:paramtypes",
       NativeWorkspaceOperations,
     )
-      .filter((item: { name: string }) =>
-        /^(Skills|Voice|Chat|Workspace|Users|Profile|Billing|Invoices)/.test(
-          item.name,
-        ),
-      )
       .filter((item: unknown) => !available.has(item))
       .map((item: { name: string }) => item.name);
     expect(module.providers?.length).toBeGreaterThan(0);

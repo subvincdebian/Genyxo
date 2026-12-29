@@ -1,3 +1,4 @@
+import { replaceFences } from "../common/plain-text";
 import {
   BadRequestException,
   Injectable,
@@ -12,6 +13,7 @@ import { ChatLibraryItem } from "../chat/library-item.entity";
 import { MEDIA_URL_PREFIX } from "../chat/library-files";
 import { GeneratedMedia } from "../chat/media/generated-media.entity";
 import { Message } from "../chat/message.entity";
+import { HandoffService } from "../chat/handoff/handoff.service";
 import { ChatProject } from "../chat/project.entity";
 import { ShareService } from "../chat/share/share.service";
 import type { ConversationState } from "../chat/workspace/conversation-state.service";
@@ -30,6 +32,7 @@ export const EXPORT_PARTS = [
   "memory",
   "skills",
   "tasks",
+  "drafts",
   "files",
   "payments",
 ] as const;
@@ -66,6 +69,7 @@ export class AccountDataService {
     private readonly workspace: WorkspaceService,
     private readonly users: UsersService,
     private readonly artifacts: ArtifactsService,
+    private readonly handoff: HandoffService,
   ) {}
 
   shared(userId: number) {
@@ -253,8 +257,7 @@ export class AccountDataService {
                 title,
                 model: message.model,
                 createdAt: message.createdAt,
-                text: message.text
-                  .replace(/```[\s\S]*?(?:```|$)/g, " ")
+                text: replaceFences(message.text, " ", true)
                   .replace(/\s+/g, " ")
                   .trim()
                   .slice(0, 160),
@@ -368,6 +371,8 @@ export class AccountDataService {
             }),
           ),
         );
+      case "drafts":
+        return this.list(await this.handoff.exported(userId));
       case "tasks":
         return this.list(
           (await this.records.find({ where: { userId, kind: "task" } })).map(
@@ -468,10 +473,8 @@ export class AccountDataService {
       .addSelect("m.model", "model")
       .addSelect("m.content", "content")
       .addSelect("m.createdAt", "createdAt")
-      .addSelect(
-        mysql ? "JSON_EXTRACT(m.files, '$[*].name')" : "NULL",
-        "files",
-      );
+      .addSelect(mysql ? "JSON_EXTRACT(m.files, '$[*].name')" : "NULL", "files")
+      .innerJoin("m.conversation", "c");
     const rows = await this.paged(query, "m", range).getRawMany<{
       id: number;
       content: string;

@@ -1,1 +1,1 @@
-export { RefundPolicyPage } from "./ui/RefundPolicyPage";
+export { RefundPolicyPage, refundPolicyMetadata } from "./ui/RefundPolicyPage";

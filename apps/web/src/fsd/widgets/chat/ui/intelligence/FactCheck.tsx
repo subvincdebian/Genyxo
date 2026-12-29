@@ -1,4 +1,5 @@
 "use client";
+import { CHAT_MODELS, chatModelIcon } from "@/entities/chat-model";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clearMarks, markQuote } from "./highlight";
@@ -10,7 +11,6 @@ import {
   VERDICT_LABEL,
   credits,
   hostOf,
-  modelIcon,
   useReducedMotion,
   type CheckScope,
   type CheckedClaim,
@@ -19,7 +19,6 @@ import {
 } from "./shared";
 
 export type FactCheckDetail = {
-  element: HTMLElement;
   bubble: HTMLElement;
   messageId: number;
   answerModel: string;
@@ -31,14 +30,16 @@ export type FactCheckDetail = {
 
 /** Models offered for a re-check, cheapest first. */
 const VERIFIERS = [
-  { model: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash", cost: 0 },
-  { model: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", cost: 0 },
-  { model: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra", cost: 0 },
-  { model: "anthropic/claude-haiku-4.5", label: "Claude Haiku 4.5", cost: 50 },
-  { model: "openai/gpt-5-mini", label: "GPT-5 Mini", cost: 70 },
-  { model: "anthropic/claude-sonnet-4.6", label: "Claude Sonnet 4.6", cost: 75 },
-  { model: "openai/gpt-5.1", label: "ChatGPT-5.1", cost: 150 },
-];
+  "google/gemini-3.5-flash",
+  "google/gemini-2.5-flash",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "anthropic/claude-haiku-5.5",
+  "openai/gpt-6-luna",
+  "anthropic/claude-sonnet-5.5",
+  "openai/gpt-6.2-sol",
+].flatMap((id) =>
+  CHAT_MODELS.filter((model) => model.id === id).map(({ label, credits: cost = 0 }) => ({ model: id, label, cost })),
+);
 
 type Pending = { id: string; quote: string; claim: string; step?: string };
 type Row = Pending & Partial<CheckedClaim>;
@@ -505,7 +506,7 @@ export function FactCheckCard({ detail }: { detail: FactCheckDetail }) {
                   void run(option.model, scope.scope);
                 }}
               >
-                <SafeImage src={modelIcon(option.model)} alt="" width={15} height={15} />
+                <SafeImage src={chatModelIcon(option.model)} alt="" width={15} height={15} />
                 <span>{option.label}</span>
                 <em data-free={option.cost === 0 || undefined}>{credits(option.cost)}</em>
               </button>

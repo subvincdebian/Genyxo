@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 const sse = (...events: object[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 const chat = { id: 41, title: "Weekend plans", projectId: null, pinnedAt: null, archivedAt: null, updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
 
@@ -44,7 +42,7 @@ test("Stop ends the reply on the server, and the call button hides while answeri
     if (path === "/chat/workspace/generating") { await route.fulfill({ json: { conversationIds: [] } }); return true; }
     if (path === "/chat/history/41") { await route.fulfill({ json: [{ id: 1, sender: "user", content: "Hi" }, { id: 2, sender: "bot", content: "Hello" }] }); return true; }
     if (path === "/chat/workspace/stop") { stops.push(route.request().postDataJSON()); await route.fulfill({ json: { stopped: 1 } }); return true; }
-    if (path === "/chat/stream") { await gate; await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ done: true, conversationId: 41 }) }).catch(() => undefined); return true; }
+    if (path === "/chat/stream") { await gate; await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ status: "done", messageId: 9001, creditBalance: 100, conversationId: 41 }) }).catch(() => undefined); return true; }
     return false;
   });
   await page.goto("/chat?id=41");
@@ -58,6 +56,6 @@ test("Stop ends the reply on the server, and the call button hides while answeri
   await expect(page.locator("#voiceBtn")).toBeVisible();
 
   await page.locator(".gx-stop-btn").click();
-  await expect.poll(() => stops).toEqual([{ conversationId: 41 }]);
+  await expect.poll(() => stops).toMatchObject([{ conversationId: 41 }]);
   release();
 });

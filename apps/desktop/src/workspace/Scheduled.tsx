@@ -13,6 +13,7 @@ import {
   Empty,
   FilterMenu,
   Icon,
+  IconButton,
   Loading,
   Menu,
   NoMatches,
@@ -22,14 +23,13 @@ import {
   useFeedback,
   type IconName,
 } from "./ui";
+import { SelectBox, SelectionBar, useSelection } from "./selection";
+import { TaskRuns } from "./TaskRuns";
 import { usePins } from "./use-pins";
 import { useKept } from "./use-kept";
 import { useRemote } from "./use-remote";
+import { today, useRepeatNames, useScheduleSummary } from "./schedule-words";
 
-const today = (now = new Date()) => {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
 type Draft = Pick<
   Task,
   "title" | "prompt" | "repeat" | "time" | "date" | "timezone"
@@ -113,29 +113,6 @@ function useTemplates(): readonly Readonly<{
 }
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function useSummary() {
-  const { t, locale } = usePreferences();
-  return (task: Task) => {
-    const date = task.date ? new Date(`${task.date}T00:00:00`) : null;
-    const at = t(`at ${task.time}`, `в ${task.time}`);
-    switch (task.repeat) {
-      case "daily":
-        return t(`Every day ${at}`, `Каждый день ${at}`);
-      case "weekdays":
-        return t(`On weekdays ${at}`, `По будням ${at}`);
-      case "weekly":
-        return `${date?.toLocaleDateString(locale, { weekday: "long" }) ?? ""} · ${t("weekly", "каждую неделю")} ${at}`;
-      case "monthly":
-        return t(
-          `Monthly on day ${date?.getDate() ?? 1} ${at}`,
-          `Каждый месяц ${date?.getDate() ?? 1}-го числа ${at}`,
-        );
-      default:
-        return `${date?.toLocaleDateString(locale, { day: "numeric", month: "long" }) ?? ""} ${at}`;
-    }
-  };
-}
-
 function TaskForm({
   task,
   draft = task,
@@ -165,13 +142,7 @@ function TaskForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const names: Record<Repeat, string> = {
-    once: t("Once", "Один раз"),
-    daily: t("Every day", "Каждый день"),
-    weekdays: t("Weekdays", "По будням"),
-    weekly: t("Every week", "Каждую неделю"),
-    monthly: t("Every month", "Каждый месяц"),
-  };
+  const names = useRepeatNames();
   const dated = repeat !== "daily" && repeat !== "weekdays";
   return (
     <Dialog
@@ -400,7 +371,7 @@ export function ScheduledView({ initial }: { initial?: string }) {
   const samples = useRef<HTMLElement>(null);
   const [seeking, setSeeking] = useState(false);
   const pins = usePins("task");
-  const summary = useSummary();
+  const summary = useScheduleSummary();
   const [query, setQuery] = useKept("tasks.query", "", initial);
   const [status, setStatus] = useKept<Task["status"] | "all">("tasks.status", "all");
   const [kind, setKind] = useKept<"all" | "recurring" | "once">("tasks.kind", "all");
@@ -429,6 +400,8 @@ export function ScheduledView({ initial }: { initial?: string }) {
     )
     .sort(sort === "name" ? byName((task) => task.title) : byNextRun);
   const shown = pins.first(found, (task) => task.id);
+  const selection = useSelection(shown);
+  const [history, setHistory] = useState<Task | null>(null);
   const failed = (retry?: () => void) => (reason: unknown) => {
     report(reason, retry);
     void reload();
@@ -453,6 +426,34 @@ export function ScheduledView({ initial }: { initial?: string }) {
         status,
       })
       .catch(failed(() => toggle(task, active)));
+  };
+  const switchAll = (active: boolean) => {
+    for (const task of selection.chosen)
+      if (task.status === (active ? "paused" : "active")) toggle(task, active);
+    selection.clear();
+  };
+  const removeAll = () => {
+    const { chosen } = selection;
+    confirm({
+      title: t(
+        `Delete tasks: ${chosen.length}?`,
+        `Удалить задачи: ${chosen.length}?`,
+      ),
+      text: t(
+        "They will stop and be deleted permanently.",
+        "Они остановятся и удалятся без возможности восстановления.",
+      ),
+      action: t("Delete", "Удалить"),
+      onConfirm: () =>
+        void Promise.allSettled(
+          chosen.map(({ id }) => api.deleteTask(id)),
+        ).then((results) => {
+          const failure = results.find((item) => item.status === "rejected");
+          if (failure) report(failure.reason);
+          selection.clear();
+          void reload();
+        }),
+    });
   };
   return (
     <Page
@@ -555,13 +556,26 @@ export function ScheduledView({ initial }: { initial?: string }) {
         />
       )}
       {shown.length > 0 && (
-        <ul className="gx-list">
+        <ul
+          className="gx-list is-picking"
+          data-selecting={selection.selecting || undefined}
+        >
           {shown.map((task) => (
-            <li key={task.id}>
+            <li
+              key={task.id}
+              data-selected={selection.has(task.id) || undefined}
+            >
+              <SelectBox
+                id={task.id}
+                name={task.title}
+                selection={selection}
+              />
               <button
                 type="button"
                 className="gx-list-main"
-                onClick={() => edit(task)}
+                onClick={() =>
+                  selection.selecting ? selection.toggle(task.id) : edit(task)
+                }
               >
                 <span>
                   <strong>
@@ -621,6 +635,11 @@ export function ScheduledView({ initial }: { initial?: string }) {
                       ]
                     : []),
                   {
+                    label: t("Run history", "История запусков"),
+                    icon: "clock",
+                    onSelect: () => setHistory(task),
+                  },
+                  {
                     label: pins.has(task.id)
                       ? t("Unpin", "Открепить")
                       : t("Pin", "Закрепить"),
@@ -663,6 +682,34 @@ export function ScheduledView({ initial }: { initial?: string }) {
             </li>
           ))}
         </ul>
+      )}
+      <SelectionBar selection={selection}>
+        {selection.chosen.some((task) => task.status === "paused") && (
+          <IconButton
+            icon="play"
+            label={t("Resume", "Возобновить")}
+            onClick={() => switchAll(true)}
+          />
+        )}
+        {selection.chosen.some((task) => task.status === "active") && (
+          <IconButton
+            icon="pause"
+            label={t("Pause", "Поставить на паузу")}
+            onClick={() => switchAll(false)}
+          />
+        )}
+        <IconButton
+          icon="trash"
+          label={t("Delete", "Удалить")}
+          onClick={removeAll}
+        />
+      </SelectionBar>
+      {history && (
+        <TaskRuns
+          key={history.id}
+          task={history}
+          onClose={() => setHistory(null)}
+        />
       )}
       {error === null && data && query === "" && status === "all" && kind === "all" && (
         <section ref={samples} className="gx-card-group">

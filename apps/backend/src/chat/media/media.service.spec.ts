@@ -24,6 +24,9 @@ function setup(
     addCredits: jest.fn(async (_userId: number, amount: number) => {
       currentBalance += amount;
     }),
+    refundCredits: jest.fn(async (_userId: number, amount: number) => {
+      currentBalance += amount;
+    }),
     logTransaction: jest.fn(),
   };
   const voice = {
@@ -53,6 +56,18 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+jest.mock("../web/public-fetch", () => ({
+  ...jest.requireActual<object>("../web/public-fetch"),
+  publicBytes: async (url: string) => {
+    const response = await fetch(url);
+    return {
+      status: response.status,
+      contentType: response.headers.get("content-type") || "",
+      bytes: Buffer.from(await response.arrayBuffer()),
+    };
+  },
+}));
 
 describe("MediaService", () => {
   afterEach(() => jest.restoreAllMocks());
@@ -177,8 +192,12 @@ describe("MediaService", () => {
       (service as any).fail("vid-1", "timeout"),
       (service as any).fail("vid-1", "timeout"),
     ]);
-    expect(users.addCredits).toHaveBeenCalledTimes(1);
-    expect(users.addCredits).toHaveBeenCalledWith(1, MEDIA_COSTS.video);
+    expect(users.refundCredits).toHaveBeenCalledTimes(1);
+    expect(users.refundCredits).toHaveBeenCalledWith(
+      1,
+      MEDIA_COSTS.video,
+      expect.any(String),
+    );
   });
 
   it("does not define onModuleInit to globally cancel pending jobs", () => {

@@ -26,7 +26,7 @@ function chatPreview() {
     copy.querySelectorAll(".gx-rich-slot, .gx-map-card-slot, pre, .code-block-wrapper").forEach((node) => node.remove());
     return (copy.textContent || "").replace(/\s+/g, " ").trim();
   };
-  return { question: text(".user-message .message-text").slice(0, 120), answer: text(".bot-message .message-text").slice(0, 220) };
+  return { question: text(".user-message .message-text").slice(0, 120), answer: text(".bot-message [data-answer]").slice(0, 220) };
 }
 
 /**

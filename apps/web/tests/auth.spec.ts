@@ -175,13 +175,13 @@ test("password visibility toggle uses an accessible icon button", async ({ page 
   await expect(page.getByRole("button", { name: "Forgot password?" })).toBeVisible();
 });
 
-test("OAuth callback consumes the fragment and restores the intended page", async ({ page }) => {
+test("a token in the address cannot change the account", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("authReturnTo", "/chat"));
   await mockApi(page);
   await page.goto(`/sign-in#auth-token=${token}`);
-  await expect(page).toHaveURL(/\/chat$/);
-  expect(await page.evaluate(() => localStorage.getItem("authToken"))).toBe(token);
-  expect(new URL(page.url()).hash).toBe("");
+  await expect(page.locator("#gx-auth-password")).toBeEditable();
+  await expect(page).toHaveURL(/\/sign-in/);
+  expect(await page.evaluate(() => localStorage.getItem("authToken"))).toBeNull();
 });
 
 test("Google callback rejects a missing OAuth state", async ({ request }) => {

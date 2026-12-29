@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { TurnFile } from "./api";
+import { api, type TurnFile } from "./api";
 import { useWorkspace } from "./app-context";
 import {
   fits,
@@ -19,6 +19,7 @@ import {
   type AttachmentError,
 } from "./attachments";
 import { emptyDraft, type Draft } from "./chat-store";
+import { DISK_FILES, diskAttachment, diskQuery } from "./disk-files";
 import {
   ComposerMenu,
   type MenuHandle,
@@ -26,6 +27,7 @@ import {
 } from "./ComposerMenu";
 import { ContextMeter } from "./ContextMeter";
 import { usePreferences } from "./preferences-context";
+import { ModelPicker } from "./ModelPicker";
 import { chooseDocuments } from "./project-documents";
 import { useInteractions } from "./interactions";
 import { isKey, keyOf, withKey } from "./shortcuts";
@@ -35,7 +37,6 @@ import { useSignal } from "./signals";
 import {
   Icon,
   IconButton,
-  Popover,
   Spinner,
   useFeedback,
   type IconName,
@@ -53,114 +54,10 @@ export type ComposerHandle = Readonly<{
   focus: () => void;
   fill: (text: string) => void;
   restore: (draft: Pick<Draft, "text" | "files" | "skill">) => void;
+  bring: (draft: Pick<Draft, "text" | "files">) => void;
   addFiles: (files: Iterable<File>) => void;
   quote: (text: string) => void;
 }>;
-
-export function ModelPicker() {
-  const { t } = usePreferences();
-  const { models, model, setModel } = useWorkspace();
-  const [query, setQuery] = useState("");
-  const auto = models?.auto ?? "auto";
-  const label =
-    model === auto
-      ? t("Auto", "Авто")
-      : (models?.items.find((item) => item.id === model)?.label ?? model);
-  const found =
-    models?.items.filter((item) =>
-      item.label.toLowerCase().includes(query.trim().toLowerCase()),
-    ) ?? [];
-  return (
-    <Popover
-      className="gx-picker"
-      popupClassName="gx-models"
-      label={t(`Model: ${label}`, `Модель: ${label}`)}
-      disabled={!models}
-      trigger={
-        <>
-          <span>{label}</span>
-          <Icon name="down" />
-        </>
-      }
-    >
-      {(close) => {
-        const choose = (id: string) => {
-          setModel(id);
-          setQuery("");
-          close();
-        };
-        return (
-          <>
-            {(models?.items.length ?? 0) > 8 && (
-              <input
-                className="gx-popover-search"
-                data-autofocus
-                value={query}
-                placeholder={t("Find a model", "Найти модель")}
-                aria-label={t("Find a model", "Найти модель")}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && found[0]) choose(found[0].id);
-                }}
-              />
-            )}
-            <div className="gx-popover-list">
-              {!query && (
-                <button
-                  type="button"
-                  data-item
-                  role="menuitemradio"
-                  aria-checked={model === auto}
-                  className="gx-item"
-                  onClick={() => choose(auto)}
-                >
-                  <span className="gx-item-label">
-                    {t("Auto", "Авто")}
-                    <small>
-                      {t(
-                        "Genyxo picks a model for each request",
-                        "Genyxo подбирает модель под запрос",
-                      )}
-                    </small>
-                  </span>
-                  {model === auto && <Icon name="check" />}
-                </button>
-              )}
-              {found.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-item
-                  role="menuitemradio"
-                  aria-checked={model === item.id}
-                  className="gx-item"
-                  onClick={() => choose(item.id)}
-                >
-                  <span className="gx-item-label">{item.label}</span>
-                  {model === item.id ? (
-                    <Icon name="check" />
-                  ) : (
-                    <span
-                      className="gx-cost"
-                      title={t("Credits per request", "Кредитов за запрос")}
-                    >
-                      {item.creditCost || t("free", "бесплатно")}
-                    </span>
-                  )}
-                </button>
-              ))}
-              {!found.length && query && (
-                <p className="gx-popover-empty">
-                  {t("Nothing found", "Ничего не найдено")}
-                </p>
-              )}
-            </div>
-          </>
-        );
-      }}
-    </Popover>
-  );
-}
 
 const FOLDER_FILES = 20;
 
@@ -204,6 +101,7 @@ export function Composer({
   modes = true,
   actions = [],
   loadFiles,
+  onFolder,
   waiting,
   limit = MESSAGE_LIMIT,
   leading,
@@ -221,6 +119,7 @@ export function Composer({
   modes?: boolean;
   actions?: readonly QuickAction[];
   loadFiles?: () => Promise<readonly string[]>;
+  onFolder?: () => void;
   waiting?: () => boolean;
   limit?: number;
   leading?: ReactNode;
@@ -231,7 +130,7 @@ export function Composer({
   const { t, explain } = usePreferences();
   const { settings } = useInteractions();
   const { chats, newChat, navigate, code } = useWorkspace();
-  const { notify } = useFeedback();
+  const { notify, report } = useFeedback();
   const [draft, setDraft] = useState(initial);
   const [reading, setReading] = useState(0);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -428,6 +327,7 @@ export function Composer({
       edit((current) => ({ ...current, text, files, skill }));
       area.current?.focus();
     },
+    bring: (draft) => edit((current) => ({ ...current, ...draft })),
     addFiles: (files) => void addFiles(files),
     quote: (quote) => {
       edit((current) => ({ ...current, quote }));
@@ -476,9 +376,65 @@ export function Composer({
         (message) => message.role === "user" && !isHidden(message),
       )
       .at(-1)?.text ?? "";
+  async function switchDisk() {
+    if (latest.current.disk) {
+      edit((current) => ({ ...current, disk: false }));
+      return;
+    }
+    try {
+      const { folders } = await api.disk.state();
+      if (!folders.length && !(await api.disk.add())) return;
+      edit((current) => ({ ...current, disk: true }));
+      void api.disk.refresh(false).catch(() => undefined);
+      area.current?.focus();
+    } catch (error) {
+      if (error === "denied")
+        notify(
+          t(
+            "Choose a folder on this computer, not on the network.",
+            "Выберите папку на этом компьютере, а не в сети.",
+          ),
+          { tone: "error" },
+        );
+      else report(error);
+    }
+  }
+
+  async function sendWithDisk(text: string) {
+    setReading((value) => value + 1);
+    try {
+      void api.disk.refresh(false).catch(() => undefined);
+      const hits = await api.disk.find(diskQuery(text, asked()), DISK_FILES);
+      const files = [...latest.current.files];
+      for (const hit of hits) {
+        const next = diskAttachment(hit, t("fragments", "фрагменты"));
+        if (!fits([...files, next])) files.push(next);
+      }
+      if (!hits.length)
+        notify(
+          t(
+            "Nothing suitable was found in your files.",
+            "В ваших файлах ничего подходящего не нашлось.",
+          ),
+        );
+      deliver(files);
+    } catch (error) {
+      report(error);
+    } finally {
+      setReading((value) => value - 1);
+    }
+  }
+
   function send(): boolean {
     if (!ready || running) return false;
-    const { quote, files } = latest.current;
+    const { disk, text, files } = latest.current;
+    if (!disk || !text.trim()) return deliver(files);
+    void sendWithDisk(text);
+    return true;
+  }
+
+  function deliver(files: readonly TurnFile[]): boolean {
+    const { quote } = latest.current;
     const sent = onSend({
       ...latest.current,
       quote: null,
@@ -492,7 +448,7 @@ export function Composer({
         latest.current.text.trim() ||
         t("Look at the attached files.", "Посмотри вложенные файлы."),
     });
-    if (sent) edit((current) => ({ ...emptyDraft, mode: current.mode }));
+    if (sent) edit(({ mode, disk }) => ({ ...emptyDraft, mode, disk }));
     return sent;
   }
 
@@ -542,6 +498,17 @@ export function Composer({
             checked: draft.mode === "research",
             onSelect: mode("research"),
           },
+          {
+            id: "disk",
+            icon: "drive",
+            label: t("My files", "Мои файлы"),
+            hint: t(
+              "Find the answer in folders on this computer",
+              "Найти ответ в папках на компьютере",
+            ),
+            checked: draft.disk === true,
+            onSelect: () => void switchDisk(),
+          },
         ] satisfies QuickAction[])
       : []),
   ];
@@ -568,6 +535,7 @@ export function Composer({
     <div className="gx-composer">
       {quick && (
         <ComposerMenu
+          key={loadFiles ? "files" : "none"}
           ref={menu}
           trigger={quick}
           actions={options.map((item) => ({
@@ -578,6 +546,7 @@ export function Composer({
             },
           }))}
           loadFiles={loadFiles}
+          onFolder={onFolder}
           freshChat={!chats.get(chatKey)?.conversationId}
           onQuery={(query) => setQuick({ ...quick, query })}
           onInsert={(value) => replace(quick, value)}
@@ -769,6 +738,14 @@ export function Composer({
             {draft.mode === "search"
               ? t("Search", "Поиск")
               : t("Research", "Исследование")}
+          </Chip>
+        )}
+        {draft.disk && (
+          <Chip
+            icon="drive"
+            onRemove={() => edit((current) => ({ ...current, disk: false }))}
+          >
+            {t("My files", "Мои файлы")}
           </Chip>
         )}
         {draft.skill && (

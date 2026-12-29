@@ -1,4 +1,15 @@
-import { Injectable, Logger, BadRequestException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import type { Repository } from "typeorm";
+import { Organization } from "@genyxo/db";
+import { RedisCacheService } from "../common/redis-cache.service";
 import { ConfigService } from "@nestjs/config";
 import Stripe from "stripe";
 
@@ -64,6 +75,21 @@ export class InMemoryWebhookIdempotencyStore implements WebhookIdempotencyStore 
   }
 }
 
+class SharedWebhookStore implements WebhookIdempotencyStore {
+  constructor(private readonly cache: RedisCacheService) {}
+
+  async tryClaim(eventId: string) {
+    const seen = await this.cache.count(`stripe-event:${eventId}`, 30 * 86_400);
+    if (seen === null)
+      throw new ServiceUnavailableException("Try this event again later");
+    return seen === 1;
+  }
+
+  async releaseClaim(eventId: string) {
+    await this.cache.del(`stripe-event:${eventId}`);
+  }
+}
+
 export interface WebhookProcessResult {
   eventId: string;
   type: string;
@@ -79,7 +105,14 @@ export class StripeBillingService {
   private idempotencyStore: WebhookIdempotencyStore =
     new InMemoryWebhookIdempotencyStore();
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional() cache?: RedisCacheService,
+    @Optional()
+    @InjectRepository(Organization)
+    private readonly organizations?: Repository<Organization>,
+  ) {
+    if (cache) this.idempotencyStore = new SharedWebhookStore(cache);
     const apiKey = this.configService.get<string>("STRIPE_SECRET_KEY", "");
     this.webhookSecret = this.configService.get<string>(
       "STRIPE_WEBHOOK_SECRET",
@@ -90,6 +123,34 @@ export class StripeBillingService {
 
   setIdempotencyStore(store: WebhookIdempotencyStore): void {
     this.idempotencyStore = store;
+  }
+
+  private async stripeIds(orgId: string) {
+    const org = await this.organizations?.findOne({ where: { id: orgId } });
+    const saved = (org?.settings?.stripe ?? {}) as Record<string, unknown>;
+    const id = (name: string) =>
+      typeof saved[name] === "string" ? saved[name] : null;
+    return {
+      customer: id("customerId"),
+      subscription: id("subscriptionId"),
+      seatItem: id("seatItemId"),
+    };
+  }
+
+  async orgInvoices(orgId: string) {
+    const { customer } = await this.stripeIds(orgId);
+    return customer ? this.listOrgInvoices(customer) : [];
+  }
+
+  async setOrgSeats(orgId: string, seats: number) {
+    const { subscription, seatItem } = await this.stripeIds(orgId);
+    if (!subscription || !seatItem)
+      throw new NotFoundException("The organization has no subscription");
+    return this.updateOrgSeats({
+      subscriptionId: subscription,
+      seatItemId: seatItem,
+      seats,
+    });
   }
 
   /**
@@ -185,21 +246,19 @@ export class StripeBillingService {
     signature: string | undefined,
     ledger?: LedgerTopUpPort,
   ): Promise<WebhookProcessResult> {
+    if (!this.stripe || !this.webhookSecret)
+      throw new ServiceUnavailableException("Stripe is not configured");
+    if (!signature)
+      throw new BadRequestException("Missing stripe-signature header");
     let event: Stripe.Event;
-
-    if (this.stripe && this.webhookSecret) {
-      if (!signature) {
-        throw new BadRequestException("Missing stripe-signature header");
-      }
+    try {
       event = this.stripe.webhooks.constructEvent(
         rawBody,
         signature,
         this.webhookSecret,
       );
-    } else {
-      event = JSON.parse(
-        typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"),
-      ) as Stripe.Event;
+    } catch {
+      throw new BadRequestException("Invalid stripe-signature header");
     }
 
     return this.processEvent(event, ledger);

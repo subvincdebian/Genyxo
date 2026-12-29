@@ -1,5 +1,5 @@
 use crate::{
-    code_workspace::{CodeState, Reply, allowed, blocking, terminate},
+    code_workspace::{CodeState, Reply, allowed, blocking, permission, terminate},
     desktop_prefs::STAYS_OPEN,
     menu_terminal::process_is_elevated,
     menu_window::trusted_owner,
@@ -326,6 +326,7 @@ pub(crate) async fn desktop_code_terminal_open(
         return Err("elevated");
     }
     let root = code.trusted_local(&project)?.root;
+    permission(&window, &code, &project, None, russian).await?;
     let terminals = terminals.inner().clone();
     let label = window.label().to_owned();
     blocking(move || {

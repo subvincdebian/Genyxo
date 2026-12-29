@@ -1,3 +1,7 @@
+import { limitedText, partnerFetch } from "../../chat/web/public-fetch";
+
+const MAX_METADATA = 512 * 1024;
+
 /**
  * OAuth discovery for remote MCP servers (RFC 9728 protected-resource
  * metadata → RFC 8414 authorization-server metadata) and dynamic client
@@ -35,12 +39,12 @@ export function clientMetadata(clientId: string, redirectUri: string) {
 
 async function getJson(url: string): Promise<Record<string, any> | null> {
   try {
-    const response = await fetch(url, {
+    const response = await partnerFetch(url, {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) return null;
-    const data = await response.json();
+    const data = JSON.parse(await limitedText(response, MAX_METADATA));
     return data && typeof data === "object" ? data : null;
   } catch {
     return null;
@@ -71,7 +75,7 @@ export async function discoverAuthServer(
 ): Promise<McpAuthServer & { challengeScope?: string }> {
   let challenge: string | null = null;
   try {
-    const response = await fetch(serverUrl, {
+    const response = await partnerFetch(serverUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -145,7 +149,7 @@ export async function registerClient(
     throw new ClientRefusedError(
       "This MCP server does not allow automatic client registration",
     );
-  const response = await fetch(server.registrationEndpoint, {
+  const response = await partnerFetch(server.registrationEndpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
@@ -162,7 +166,9 @@ export async function registerClient(
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+  const data = (await limitedText(response, MAX_METADATA)
+    .then((text) => JSON.parse(text))
+    .catch(() => ({}))) as Record<string, any>;
   if (
     response.status >= 400 &&
     response.status < 500 &&

@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/data/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountDataController_proof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile/data/deletion": {
         parameters: {
             query?: never;
@@ -180,6 +196,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-api/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query immutable audit logs */
+        get: operations["AuditController_getAuditLogs[0]"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/are-you-sure-you-want-to-admin/audit-logs": {
         parameters: {
             query?: never;
@@ -188,7 +221,55 @@ export interface paths {
             cookie?: never;
         };
         /** Query immutable audit logs */
-        get: operations["AuditController_getAuditLogs"];
+        get: operations["AuditController_getAuditLogs[1]"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-api/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuditController_exportAuditLogs[0]"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/are-you-sure-you-want-to-admin/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuditController_exportAuditLogs[1]"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-api/audit-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuditController_getAuditLogById[0]"];
         put?: never;
         post?: never;
         delete?: never;
@@ -204,7 +285,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["AuditController_getAuditLogById"];
+        get: operations["AuditController_getAuditLogById[1]"];
         put?: never;
         post?: never;
         delete?: never;
@@ -352,7 +433,7 @@ export interface paths {
         };
         get: operations["AuthController_verify"];
         put?: never;
-        post?: never;
+        post: operations["AuthController_verifyEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -695,6 +776,23 @@ export interface paths {
         put?: never;
         /** Rewrite the selected part of an answer in place */
         post: operations["ChatController_revise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/messages/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rate an answer or clear its rating */
+        post: operations["ChatController_rate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1545,6 +1643,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat/workspace/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkspaceController_listTrash"];
+        put?: never;
+        post?: never;
+        delete: operations["WorkspaceController_emptyTrash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/workspace/trash/{kind}/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkspaceController_restoreTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/workspace/trash/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["WorkspaceController_purgeTrash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat/workspace/memory": {
         parameters: {
             query?: never;
@@ -1783,6 +1929,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WorkspaceController_updateScheduled"];
+        trace?: never;
+    };
+    "/chat/workspace/scheduled/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkspaceController_scheduledRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/chat/workspace/scheduled/{id}/run": {
@@ -2072,7 +2234,7 @@ export interface paths {
         get: operations["NotificationsController_getAll"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["NotificationsController_removeAll"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2108,6 +2270,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["NotificationsController_markRead"];
+        trace?: never;
+    };
+    "/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["NotificationsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/notifications/read-all": {
@@ -2469,14 +2647,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/support/admin/all": {
+    "/support/tickets": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SupportController_getAllTickets"];
+        /** Search the user's support requests */
+        get: operations["SupportController_tickets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2485,7 +2664,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/support/admin/resolve": {
+    "/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one support conversation */
+        get: operations["SupportController_conversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{id}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -2494,7 +2690,56 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["SupportController_resolveTicket"];
+        /** Reply in a support conversation */
+        post: operations["SupportController_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupportController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupportController_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupportController_file"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2506,12 +2751,17 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         RenameDeviceDto: Record<string, never>;
-        RateAnswerDto: Record<string, never>;
+        RateAnswerDto: {
+            /** @enum {string|null} */
+            rating: "like" | "dislike" | null;
+        };
+        OwnerProofDto: Record<string, never>;
         DeleteAccountDto: Record<string, never>;
         CreateUserDto: Record<string, never>;
         LoginDto: Record<string, never>;
         EmailRequestDto: Record<string, never>;
         ResetPasswordDto: Record<string, never>;
+        VerifyEmailDto: Record<string, never>;
         OAuthExchangeDto: Record<string, never>;
         BillingProfileDto: Record<string, never>;
         SetupConfirmDto: Record<string, never>;
@@ -2527,6 +2777,7 @@ export interface components {
         SaveLibraryItemDto: Record<string, never>;
         StreamMessageDto: Record<string, never>;
         SendMessageDto: Record<string, never>;
+        FalAnswerDto: Record<string, never>;
         KnowledgeFileDto: Record<string, never>;
         KnowledgeLinkDto: Record<string, never>;
         KnowledgeDriveDto: Record<string, never>;
@@ -2558,7 +2809,7 @@ export interface components {
         };
         InteractionSettingsDto: Record<string, never>;
         CreateTicketDto: Record<string, never>;
-        ResolveTicketDto: Record<string, never>;
+        TicketMessageDto: Record<string, never>;
     };
     responses: never;
     parameters: never;
@@ -2712,6 +2963,27 @@ export interface operations {
             };
         };
     };
+    AccountDataController_proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerProofDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AccountDataController_deletionStatus: {
         parameters: {
             query?: never;
@@ -2803,7 +3075,7 @@ export interface operations {
             };
         };
     };
-    AuditController_getAuditLogs: {
+    "AuditController_getAuditLogs[0]": {
         parameters: {
             query?: never;
             header?: never;
@@ -2820,7 +3092,77 @@ export interface operations {
             };
         };
     };
-    AuditController_getAuditLogById: {
+    "AuditController_getAuditLogs[1]": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "AuditController_exportAuditLogs[0]": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "AuditController_exportAuditLogs[1]": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "AuditController_getAuditLogById[0]": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "AuditController_getAuditLogById[1]": {
         parameters: {
             query?: never;
             header?: never;
@@ -3030,6 +3372,27 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3458,6 +3821,29 @@ export interface operations {
             };
         };
     };
+    ChatController_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateAnswerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ChatController_undoRevision: {
         parameters: {
             query?: never;
@@ -3855,14 +4241,19 @@ export interface operations {
     };
     ChatController_handleFalWebhook: {
         parameters: {
-            query?: never;
-            header: {
-                "x-webhook-secret": string;
+            query: {
+                job: string;
+                proof: string;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FalAnswerDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -4674,6 +5065,82 @@ export interface operations {
             };
         };
     };
+    WorkspaceController_listTrash: {
+        parameters: {
+            query: {
+                kind: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkspaceController_emptyTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkspaceController_restoreTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkspaceController_purgeTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkspaceController_memory: {
         parameters: {
             query: {
@@ -5199,6 +5666,25 @@ export interface operations {
             };
         };
     };
+    WorkspaceController_scheduledRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkspaceController_runScheduled: {
         parameters: {
             query?: never;
@@ -5584,6 +6070,23 @@ export interface operations {
             };
         };
     };
+    NotificationsController_removeAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     NotificationsController_getUnreadCount: {
         parameters: {
             query?: never;
@@ -5602,6 +6105,25 @@ export interface operations {
         };
     };
     NotificationsController_markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_remove: {
         parameters: {
             query?: never;
             header?: never;
@@ -6039,7 +6561,7 @@ export interface operations {
             };
         };
     };
-    SupportController_getAllTickets: {
+    SupportController_tickets: {
         parameters: {
             query?: never;
             header?: never;
@@ -6056,20 +6578,98 @@ export interface operations {
             };
         };
     };
-    SupportController_resolveTicket: {
+    SupportController_conversation: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportController_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ResolveTicketDto"];
+                "application/json": components["schemas"]["TicketMessageDto"];
             };
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportController_reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

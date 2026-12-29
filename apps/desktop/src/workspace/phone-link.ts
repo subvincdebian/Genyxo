@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import { chats } from "./app-context";
 import { needsApproval } from "./code-agent";
+import { codeApi } from "./code-api";
 import { targetOf } from "./code-folders";
 import { codeStore } from "./code-instance";
 import { stepKey } from "./code-store";
@@ -142,6 +143,8 @@ async function invite(id: string, title: string) {
 }
 
 export async function startPhone(key: string, title: string) {
+  const project = codeStore.get(key)?.project;
+  if (project?.trusted) await codeApi.permit(project.id).catch(() => {});
   const known = links.get(key);
   const id = known?.link.id ?? crypto.randomUUID();
   const opened = await invite(id, title);

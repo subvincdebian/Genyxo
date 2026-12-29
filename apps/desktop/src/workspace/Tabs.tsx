@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import { useId, type KeyboardEvent } from "react";
 import { usePreferences } from "./preferences-context";
 import { Icon, IconButton, type IconName } from "./ui";
 
@@ -23,6 +23,7 @@ export function Tabs({
   onClose: (id: string) => void;
 }) {
   const { t } = usePreferences();
+  const id = useId();
   function move(event: KeyboardEvent<HTMLDivElement>) {
     if (!["ArrowLeft", "ArrowRight", "Delete"].includes(event.key)) return;
     const buttons = [
@@ -39,13 +40,14 @@ export function Tabs({
     onSelect(items[next].id);
   }
   return (
-    <div
-      className="gx-tabs"
-      role="tablist"
-      aria-label={label}
-      onKeyDown={move}
-    >
-      {items.map((item) => (
+    <div className="gx-tabs" onKeyDown={move}>
+      <div
+        className="gx-hidden"
+        role="tablist"
+        aria-label={label}
+        aria-owns={items.map((_, index) => `${id}-${index}`).join(" ")}
+      />
+      {items.map((item, index) => (
         <div
           key={item.id}
           className="gx-tab"
@@ -65,8 +67,10 @@ export function Tabs({
           }}
         >
           <button
+            id={`${id}-${index}`}
             type="button"
             role="tab"
+            aria-keyshortcuts="Delete"
             aria-selected={item.id === active}
             tabIndex={item.id === active ? 0 : -1}
             title={item.title}

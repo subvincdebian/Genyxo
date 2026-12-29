@@ -24,8 +24,14 @@ export type WorkspaceKind =
   | "pin"
   | "device-name"
   | "account-deletion"
+  | "account-export"
   | "skill"
-  | "skill-files";
+  | "skill-files"
+  | "own-key"
+  | "own-models"
+  | "task-trash"
+  | "memory-trash"
+  | "project-trash";
 
 @Entity("chat_workspace_records")
 @Index("IDX_workspace_owner_kind", ["userId", "kind"])

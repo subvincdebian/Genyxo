@@ -12,10 +12,14 @@ import { AuthGuard } from "@nestjs/passport";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Observable } from "rxjs";
 import { AgentOrchestrationService } from "./agent-orchestration.service";
-import type {
-  ExecutionGraphSnapshot,
-  StartAgentRunDto,
-} from "./agent-orchestration.types";
+import {
+  AgentDecisionBody,
+  ScratchpadBody,
+  StartAgentRunBody,
+} from "./agent-orchestration.dto";
+import type { ExecutionGraphSnapshot } from "./agent-orchestration.types";
+import { AI_LIMIT } from "../chat/ai-limits";
+import { LimitPerUser } from "../common/limits/user-limit.interceptor";
 
 type AuthRequest = { user: { id: number } };
 
@@ -26,8 +30,9 @@ type AuthRequest = { user: { id: number } };
 export class AgentOrchestrationController {
   constructor(private readonly orchestration: AgentOrchestrationService) {}
 
+  @LimitPerUser(AI_LIMIT)
   @Post()
-  startRun(@Request() req: AuthRequest, @Body() dto: StartAgentRunDto) {
+  startRun(@Request() req: AuthRequest, @Body() dto: StartAgentRunBody) {
     return this.orchestration.startRun(req.user.id, dto);
   }
 
@@ -53,16 +58,17 @@ export class AgentOrchestrationController {
   submitDecision(
     @Request() req: AuthRequest,
     @Param("runId") runId: string,
-    @Body() body: { toolCallId: string; approved: boolean; reason?: string },
+    @Body() body: AgentDecisionBody,
   ) {
     return this.orchestration.submitDecision(req.user.id, runId, body);
   }
 
+  @LimitPerUser({ name: "agent-notes", minute: 30 })
   @Post(":runId/scratchpad")
   patchScratchpad(
     @Request() req: AuthRequest,
     @Param("runId") runId: string,
-    @Body() body: { key: string; value: string; summary?: string },
+    @Body() body: ScratchpadBody,
   ) {
     return this.orchestration.patchScratchpad(req.user.id, runId, body);
   }

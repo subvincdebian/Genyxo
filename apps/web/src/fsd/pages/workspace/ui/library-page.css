@@ -129,7 +129,7 @@
 .lb-thumb-caption { display: flex; align-items: center; gap: 8px; color: var(--gx-text); font: 500 14px/1.3 var(--gx-font); }
 .lb-thumb-caption svg { flex: none; color: var(--gx-accent); }
 .lb-thumb-doc { display: flex; flex-direction: column; gap: 8px; min-height: 150px; max-height: 280px; padding: 18px 18px 22px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent); mask-image: linear-gradient(180deg, #000 72%, transparent); }
-.lb-thumb-doc strong { font: 600 15px/1.3 var(--gx-font); }
+.lb-thumb-doc strong { overflow-wrap: anywhere; font: 600 15px/1.3 var(--gx-font); }
 .lb-thumb-doc span { color: var(--gx-text-2); font: 400 13px/1.55 var(--gx-font); white-space: pre-wrap; overflow-wrap: anywhere; }
 .lb-thumb-missing { display: grid; place-items: center; gap: 10px; min-height: 160px; padding: 18px; color: var(--gx-muted); text-align: center; font-size: 13px; }
 
@@ -322,11 +322,19 @@ html.lb-viewer-open { overflow: hidden; }
   .lb-dock button span { display: none; }
   .lb-dock button { padding: 0 11px; }
   .lb-doc { padding: 24px 20px; }
-  .lb-list .lb-open { padding-right: 84px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lb-tile, .lb-folder, .lb-media, .lb-viewer[open] { animation: none; }
   .lb-wave i, .lb-tile:hover .lb-wave i { animation: none; }
   .lb-thumb img, .lb-thumb video, .lb-tile-actions { transition: none; }
   .lb-tile:hover .lb-thumb img, .lb-tile:hover .lb-thumb video { transform: none; }
+}
+@media (max-width: 640px) {
+  .lb-grid .lb-tile { display: flex; flex-direction: column; }
+  .lb-grid .lb-tile-actions { position: static; justify-content: flex-end; gap: 0; opacity: 1; transform: none; }
+  .lb-grid .lb-tile-actions .lb-icon.lb-small { width: 44px; height: 44px; color: var(--gx-text-2); background: transparent; backdrop-filter: none; }
+  .lb-grid .lb-check { top: 12px; bottom: auto; }
+  .lb-list .lb-tile { display: flex; align-items: center; }
+  .lb-list .lb-open { flex: 1; min-width: 0; padding-right: 0; }
+  .lb-list .lb-tile-actions, .lb-list .lb-tile:hover .lb-tile-actions, .lb-list .lb-tile:focus-within .lb-tile-actions { position: static; flex: none; gap: 0; transform: none; }
 }

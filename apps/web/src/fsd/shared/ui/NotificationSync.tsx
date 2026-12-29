@@ -8,6 +8,7 @@ import {
   previewText,
   unlockNotificationSound,
 } from "@/shared/lib/desktop-notify";
+import { connectLiveUpdates } from "@/shared/lib/live-updates";
 import { getInteractions } from "@/shared/lib/interaction-settings";
 import {
   NOTIFICATION_CATEGORIES,
@@ -87,7 +88,9 @@ export function NotificationSync() {
     document.addEventListener("genyxo:answer-done", answer);
     document.addEventListener("genyxo:media-ready", answer);
     document.addEventListener("genyxo:notification", server);
+    const disconnect = connectLiveUpdates();
     return () => {
+      disconnect();
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       document.removeEventListener("genyxo:answer-done", answer);

@@ -37,6 +37,7 @@ export function DocToolbar({
     ["blockquote", t("Quote", "Цитата")],
     ["pre", t("Code", "Код")],
   ];
+  const block = blocks.find(([id]) => id === state.block)?.[1] ?? blocks[0][1];
   const aligns = [
     ["left", "alignLeft", t("Left", "Слева")],
     ["center", "alignCenter", t("Center", "По центру")],
@@ -73,12 +74,10 @@ export function DocToolbar({
     >
       <Menu
         className="gx-doc-style"
-        label={t("Text style", "Стиль текста")}
+        label={`${t("Text style", "Стиль текста")}: ${block}`}
         trigger={
           <>
-            <span>
-              {blocks.find(([id]) => id === state.block)?.[1] ?? blocks[0][1]}
-            </span>
+            <span>{block}</span>
             <Icon name="down" />
           </>
         }

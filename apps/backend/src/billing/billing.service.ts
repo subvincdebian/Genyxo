@@ -1,3 +1,4 @@
+import type { CursorDto } from "../notifications/notifications.dto";
 import {
   BadRequestException,
   ForbiddenException,
@@ -8,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { In, Repository } from "typeorm";
+import { In, LessThan, Repository } from "typeorm";
 import Stripe from "stripe";
 import { BillingProfile } from "./billing-profile.entity";
 import { BillingProfileDto } from "./billing.dto";
@@ -174,12 +175,19 @@ export class BillingService {
 
   /* ---------------------------- Credit purchases --------------------------- */
 
-  async purchases(userId: number) {
+  async purchases(userId: number, page: CursorDto = {}) {
+    const limit = page.limit ?? 50;
     const rows = await this.transactions.find({
-      where: { userId, type: TransactionType.PURCHASE },
-      order: { createdAt: "DESC", id: "DESC" },
-      take: 50,
+      where: {
+        userId,
+        type: TransactionType.PURCHASE,
+        ...(page.before ? { id: LessThan(page.before) } : {}),
+      },
+      order: { id: "DESC" },
+      take: limit + 1,
     });
+    const nextBefore = rows.length > limit ? rows[limit - 1].id : null;
+    rows.splice(limit);
     const issued = rows.length
       ? await this.invoices.find({
           where: { transactionId: In(rows.map((row) => row.id)) },
@@ -216,7 +224,11 @@ export class BillingService {
         invoiceNumber: invoiceOf.get(row.id) ?? null,
         createdAt: row.createdAt,
       }));
-    return { items, hasPaid: items.some((item) => item.status === "paid") };
+    return {
+      items,
+      hasPaid: items.some((item) => item.status === "paid"),
+      nextBefore,
+    };
   }
 
   /* ----------------------------- Payment methods --------------------------- */

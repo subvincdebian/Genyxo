@@ -1,4 +1,4 @@
-import { proxyActivities, sleep } from "@temporalio/workflow";
+import { patched, proxyActivities, sleep } from "@temporalio/workflow";
 import type * as mediaActivities from "../activities/media.activities";
 import type {
   MediaGenerationInput,
@@ -15,6 +15,21 @@ const activities = proxyActivities<typeof mediaActivities>({
     maximumAttempts: 5,
     nonRetryableErrorTypes: ["InsufficientCreditsError", "MediaProviderFatalError"],
   },
+});
+
+const reports = proxyActivities<typeof mediaActivities>({
+  startToCloseTimeout: "30 seconds",
+  retry: {
+    initialInterval: "3s",
+    backoffCoefficient: 2,
+    maximumInterval: "5 minutes",
+    maximumAttempts: 30,
+  },
+});
+
+const submission = proxyActivities<typeof mediaActivities>({
+  startToCloseTimeout: "1 minute",
+  retry: { maximumAttempts: 1 },
 });
 
 /**
@@ -49,7 +64,7 @@ export async function MediaGenerationWorkflow(
     let responseUrl = input.responseUrl;
 
     if (!statusUrl || !responseUrl) {
-      const submitted = await activities.submitMediaJob({
+      const submitted = await submission.submitMediaJob({
         idempotencyKey: `media:submit:${input.mediaId}`,
         mediaId: input.mediaId,
         model: input.model,
@@ -72,6 +87,8 @@ export async function MediaGenerationWorkflow(
       });
 
       if (poll.status === "COMPLETED") {
+        if (!poll.resultUrl && patched("media-address-required"))
+          throw new Error("The provider returned no video");
         await activities.finalizeMediaResult({
           idempotencyKey: `media:finalize:${input.mediaId}`,
           mediaId: input.mediaId,
@@ -96,7 +113,7 @@ export async function MediaGenerationWorkflow(
     let refunded = false;
 
     if (creditsReserved && input.cost > 0) {
-      const refund = await activities.refundMediaCredits({
+      const refund = await reports.refundMediaCredits({
         idempotencyKey: `media:refund:${input.mediaId}`,
         mediaId: input.mediaId,
         userId: input.userId,
@@ -106,7 +123,7 @@ export async function MediaGenerationWorkflow(
       });
       refunded = refund.refunded;
     } else {
-      await activities.markMediaFailed({
+      await reports.markMediaFailed({
         mediaId: input.mediaId,
         error: message,
       });

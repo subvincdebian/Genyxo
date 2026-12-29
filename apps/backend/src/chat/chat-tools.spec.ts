@@ -1,5 +1,6 @@
 import { ChatService } from "./chat.service";
 import { ModelType } from "./pricing.service";
+import type { OwnModel } from "./own-keys/own-model";
 import { IntegrationToolsService } from "../integrations/integration-tools.service";
 import { findPlugin } from "../integrations/catalog";
 import { memoryRepository } from "../integrations/memory-repository.test-spec";
@@ -52,6 +53,7 @@ function setup() {
     logTransaction: jest.fn(),
     getBalance: jest.fn(async () => 90),
     addCredits: jest.fn(),
+    refundCredits: jest.fn(),
   };
   const pricing = { getModelConfig: () => ({ type: ModelType.TEXT }) };
   const config = { get: () => "key" };
@@ -107,8 +109,97 @@ function setup() {
     end: jest.fn(),
     on: jest.fn(),
   };
-  return { service, res, events, saved, actions, providerCalls };
+  return { service, res, events, saved, actions, providerCalls, users };
 }
+
+describe("ChatService with a person's own API key", () => {
+  const ownModel = (open: jest.Mock) =>
+    ({
+      info: { vision: true, tools: true, maxOutput: 100, contextTokens: 1000 },
+      remoteId: "gpt-6-sol",
+      gemini: null,
+      open,
+    }) as unknown as OwnModel;
+  const run = (service: ChatService, res: unknown, own: OwnModel) =>
+    service.processStreamingMessage(
+      1,
+      "hello",
+      "own/openai/gpt-6-sol",
+      undefined,
+      0,
+      [],
+      res as never,
+      undefined,
+      undefined,
+      undefined,
+      { own },
+    );
+
+  it("answers through that key and spends no credits", async () => {
+    const { service, res, saved, users } = setup();
+    const open = jest.fn(async () =>
+      stream([{ choices: [{ delta: { content: "Hi there" } }] }]),
+    );
+    await run(service, res, ownModel(open));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(saved.at(-1)).toMatchObject({ content: "Hi there", sender: "bot" });
+    expect(users.logTransaction).toHaveBeenCalledWith(
+      1,
+      -0,
+      expect.anything(),
+      "AI: own/openai/gpt-6-sol",
+    );
+  });
+
+  it("summarizes a long chat with that model only", async () => {
+    const { service } = setup();
+    const shared = jest.fn();
+    Object.assign(service, { completeText: shared });
+    const older = [{ id: 1, sender: "user", content: "Plan a trip" }];
+    const summarize = (own: unknown) =>
+      (
+        service as unknown as {
+          summarizeTurns: (...args: unknown[]) => Promise<string>;
+        }
+      ).summarizeTurns(1, "", older, own);
+    const text = "The person is planning a long trip to Lviv in May.";
+    const own = {
+      info: { contextTokens: 1000 },
+      write: () => stream([text]),
+    };
+    await expect(summarize(own)).resolves.toBe(text);
+    const failing = {
+      ...own,
+      write: () => {
+        throw new Error("down");
+      },
+    };
+    await expect(summarize(failing)).resolves.toBe("");
+    await expect(summarize(null)).resolves.toBe("");
+    expect(shared).not.toHaveBeenCalled();
+  });
+
+  it("shows a safe error and never moves to a Genyxo model", async () => {
+    const { service, res, events, saved } = setup();
+    Object.assign(service, { rollbackFailedTurn: async () => ({}) });
+    const shared = jest.fn();
+    Object.assign(service, {
+      chatClient: shared,
+      googleAI: { getGenerativeModel: shared },
+    });
+    const open = jest.fn().mockRejectedValue(
+      Object.assign(new Error("Incorrect API key provided: sk-secret"), {
+        status: 401,
+      }),
+    );
+    await run(service, res, ownModel(open));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(shared).not.toHaveBeenCalled();
+    expect(saved.some(({ sender }) => sender === "bot")).toBe(false);
+    expect(JSON.stringify(events)).not.toContain("sk-secret");
+    expect(events.at(-1).error).toContain("did not accept your API key");
+  });
+});
 
 describe("ChatService plugin tools", () => {
   it("offers switched-on skills and lets the model open one", async () => {

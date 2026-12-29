@@ -88,6 +88,91 @@
 .gx-file-card:active {
   transform: scale(0.985);
 }
+.gx-ask-card {
+  display: grid;
+  gap: 0.75rem;
+  width: min(34rem, 100%);
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.9rem;
+  background: var(--raised);
+  white-space: normal;
+}
+.gx-ask-card.is-loading {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.gx-ask-card > header,
+.gx-ask-card > footer {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.gx-ask-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: var(--hover);
+}
+.gx-ask-mark img {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.gx-ask-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.gx-ask-name strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.gx-ask-name small,
+.gx-ask-badge {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.gx-ask-card dl {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.gx-ask-card dl > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.65rem;
+}
+.gx-ask-card dt {
+  color: var(--muted);
+}
+.gx-ask-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.gx-ask-card pre {
+  max-height: 14rem;
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  overflow: auto;
+  border-radius: 0.65rem;
+  background: var(--hover);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gx-ask-card > footer p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
 .gx-file-badge {
   display: grid;
   flex: none;

@@ -4,10 +4,34 @@ import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
 
 // Words on controls that commit something: these need the user's confirmation.
-export const RISKY =
-  /\b(submit|send|pay|purchase|buy|order|checkout|check out|place order|confirm|book|reserve|subscribe|sign up|register|delete|remove|transfer|donate|post|publish|apply|accept)\b|оплат|купит|заказ|отправ|подтверд|забронир|подписат|удалит|перевест|опубликов/i;
+const RISKY_WORDS = [
+  "submit|send|pay|payment|purchase|buy|order|checkout|check out|confirm|book|reserve|subscribe|unsubscribe|sign up|register|delete|remove|transfer|donate|post|publish|apply|accept|agree|save|upload|share|invite|cancel",
+  "kaufen|bestellen|bezahlen|zahlen|senden|absenden|bestätigen|buchen|reservieren|abonnieren|kündigen|registrieren|löschen|entfernen|überweisen|spenden|veröffentlichen|akzeptieren|zustimmen|speichern|teilen|anmelden",
+  "acheter|commander|payer|envoyer|soumettre|confirmer|réserver|s'abonner|abonner|résilier|s'inscrire|supprimer|effacer|retirer|virement|transférer|publier|accepter|enregistrer|partager|valider",
+  "comprar|pedir|pagar|enviar|confirmar|reservar|suscribirse|suscribir|registrarse|eliminar|borrar|quitar|transferir|donar|publicar|aceptar|guardar|compartir",
+  "acquista|compra|ordina|paga|invia|conferma|prenota|iscriviti|elimina|rimuovi|trasferisci|pubblica|accetta|salva",
+  "kup|zamów|zapłać|wyślij|potwierdź|zarezerwuj|usuń|przelej|opublikuj|akceptuj|zapisz",
+].join("|");
+const RISKY_ROOTS =
+  "оплат|плат[иі]|куп[иі]|придба|заказ|замов|отправ|надісл|відправ|подтверд|підтверд|брон|подпис|підпис|удал|видал|стер|перевест|перевод|переказ|опубл|прин(?:ять|имаю)|прийн|соглас|погодж|сохран|збереж|зарегистр|зареєстр|отмен|скасу|подел|поділ";
 
-export const CONFIRM_TTL_MS = 5 * 60 * 1000;
+export const RISKY = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${RISKY_WORDS})(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])(?:${RISKY_ROOTS})`,
+  "iu",
+);
+
+export const SECRET_FIELD =
+  /passw|passcode|пароль|kennwort|contraseñ|mot de passe|card.?num|cc-|cvv|cvc|csc|iban|ssn|passport|паспорт|one-time-code|otp|2fa|pin.?code/i;
+
+export function isSecretField(meta) {
+  if (!meta || typeof meta !== "object") return true;
+  if (String(meta.type || "").toLowerCase() === "password") return true;
+  return SECRET_FIELD.test(
+    [meta.autocomplete, meta.name, meta.id, meta.ariaLabel, meta.label, meta.placeholder].map((item) => String(item || "")).join(" "),
+  );
+}
+
+export const CONFIRM_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Fail-closed check for whether an IP address is private, internal, reserved,
@@ -95,6 +119,9 @@ export function evaluateRisk(meta) {
   if (type === "submit" || (tagName === "BUTTON" && inForm && type !== "button" && type !== "reset")) {
     return "submits a form";
   }
+  const plainLink = tagName === "A" && /^https?:/i.test(String(meta.href || ""));
+  if (!text && !plainLink) return "has no name on it";
+  if (meta.entered && !plainLink) return "comes after text was entered";
   return null;
 }
 

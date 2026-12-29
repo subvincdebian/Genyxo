@@ -61,6 +61,16 @@ const activities = proxyActivities<typeof agentActivities>({
   },
 });
 
+const reports = proxyActivities<typeof agentActivities>({
+  startToCloseTimeout: "30 seconds",
+  retry: {
+    initialInterval: "3s",
+    backoffCoefficient: 2,
+    maximumInterval: "5 minutes",
+    maximumAttempts: 30,
+  },
+});
+
 /** Deterministic FNV-1a 32-bit hash for Temporal workflow sandbox safety. */
 function deterministicHash(text: string): string {
   let hash = 0x811c9dc5;
@@ -635,7 +645,7 @@ export async function AgentRunWorkflow(
       rootNode.status = "budget_exceeded";
       rootNode.completedAt = new Date().toISOString();
       await syncGraph();
-      await activities.recordAgentRunOutcome({
+      await reports.recordAgentRunOutcome({
         runId: input.runId,
         status: state.status,
         stepsExecuted: state.stepsExecuted,
@@ -758,7 +768,7 @@ export async function AgentRunWorkflow(
       rootNode.status = "completed";
       rootNode.completedAt = new Date().toISOString();
       await syncGraph();
-      await activities.recordAgentRunOutcome({
+      await reports.recordAgentRunOutcome({
         runId: input.runId,
         status: "completed",
         stepsExecuted: state.stepsExecuted,
@@ -801,7 +811,7 @@ export async function AgentRunWorkflow(
           rootNode.status = "approval_timeout";
           rootNode.completedAt = new Date().toISOString();
           await syncGraph();
-          await activities.recordAgentRunOutcome({
+          await reports.recordAgentRunOutcome({
             runId: input.runId,
             status: "approval_timeout",
             stepsExecuted: state.stepsExecuted,
@@ -829,7 +839,7 @@ export async function AgentRunWorkflow(
           rootNode.status = "rejected";
           rootNode.completedAt = new Date().toISOString();
           await syncGraph();
-          await activities.recordAgentRunOutcome({
+          await reports.recordAgentRunOutcome({
             runId: input.runId,
             status: "rejected",
             stepsExecuted: state.stepsExecuted,
@@ -875,7 +885,7 @@ export async function AgentRunWorkflow(
   rootNode.status = "budget_exceeded";
   rootNode.completedAt = new Date().toISOString();
   await syncGraph();
-  await activities.recordAgentRunOutcome({
+  await reports.recordAgentRunOutcome({
     runId: input.runId,
     status: "budget_exceeded",
     stepsExecuted: state.stepsExecuted,

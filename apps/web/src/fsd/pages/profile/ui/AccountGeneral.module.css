@@ -195,7 +195,11 @@
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--gx-surface-2);
-  color: var(--gx-code-keyword, var(--gx-accent));
+  color: color-mix(
+    in srgb,
+    var(--gx-code-keyword, var(--gx-accent)) 80%,
+    var(--gx-text)
+  );
   font: 12.5px/1.5 var(--gx-code-font, ui-monospace, monospace);
 }
 @keyframes fontSwap {

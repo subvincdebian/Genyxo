@@ -1,3 +1,5 @@
+import { withMediaLinks } from "../media/media-link";
+import { replaceCards } from "../../common/plain-text";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomBytes } from "crypto";
@@ -14,23 +16,21 @@ type ShareData = {
 };
 
 /** Fences a shared page shows as text, or not at all (memory, task cards). */
-const FENCE = /```genyxo-([a-z-]+)\n([\s\S]*?)\n```/g;
 function publicContent(content: string) {
-  return describeMapFences(content)
-    .replace(FENCE, (match, kind: string, json: string) => {
-      try {
-        const card = JSON.parse(json);
-        if (kind === "media")
-          return card.kind === "image" && card.status !== "failed"
-            ? `![${String(card.title || "Image").replace(/[[\]]/g, "")}](/api/chat/media/${encodeURIComponent(card.id)})`
-            : `_${card.kind === "video" ? "Video" : "Media"}: ${card.title || ""}_`;
-        // Sources stay as data for the page to render; everything private goes.
-        if (kind === "sources") return match;
-        return "";
-      } catch {
-        return "";
-      }
-    })
+  return replaceCards(describeMapFences(content), (match, kind, json) => {
+    try {
+      const card = JSON.parse(json);
+      if (kind === "media")
+        return card.kind === "image" && card.status !== "failed"
+          ? `![${String(card.title || "Image").replace(/[[\]]/g, "")}](/api/chat/media/${encodeURIComponent(card.id)})`
+          : `_${card.kind === "video" ? "Video" : "Media"}: ${card.title || ""}_`;
+      // Sources stay as data for the page to render; everything private goes.
+      if (kind === "sources") return match;
+      return "";
+    } catch {
+      return "";
+    }
+  })
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -208,7 +208,10 @@ export class ShareService {
       .map((message, index) => ({
         id: index + 1,
         role: message.sender === "bot" ? "assistant" : "user",
-        content: publicContent(message.content || ""),
+        content: withMediaLinks(
+          publicContent(message.content || ""),
+          row.userId,
+        ),
         attachments: [] as string[],
       }))
       .filter((message) => message.content);

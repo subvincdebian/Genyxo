@@ -23,8 +23,7 @@ const password = `Aa1!${secret()}`;
 const environment = {
   ...process.env,
   DEV_BACKEND_IMAGE:
-    process.env.DEV_BACKEND_IMAGE ??
-    "genyxo-desktop-lab-802813c3c-backend:fixed",
+    process.env.DEV_BACKEND_IMAGE ?? "genyxo-desktop-dev-backend:local",
   DEV_MYSQL_PASSWORD: secret(),
   DEV_MYSQL_ROOT_PASSWORD: secret(),
   DEV_REDIS_PASSWORD: secret(),
@@ -181,6 +180,8 @@ process.on("SIGTERM", stop);
 
 compose("down", "--volumes");
 if (compose("up", "-d", "--wait", "mysql", "redis") !== 0) process.exit(1);
+if (compose("run", "--rm", "backend", "node", "dist/database/runner.js") !== 0)
+  process.exit(1);
 if (compose("up", "-d", "backend", "edge") !== 0) process.exit(1);
 for (let attempt = 0; ; attempt += 1) {
   const ready = await fetch(BACKEND + "/health/readiness").catch(() => null);
@@ -189,5 +190,11 @@ for (let attempt = 0; ; attempt += 1) {
   await new Promise((resolve) => setTimeout(resolve, 2000));
 }
 await signIn();
+const servers = Number(process.env.DEV_BACKENDS ?? 1);
+if (
+  servers > 1 &&
+  compose("up", "-d", "--no-recreate", "--scale", `backend=${servers}`, "backend") !== 0
+)
+  process.exit(1);
 createServer(guard(bridge)).listen(BRIDGE_PORT, "127.0.0.1");
 console.log(`ready ${BRIDGE}`);

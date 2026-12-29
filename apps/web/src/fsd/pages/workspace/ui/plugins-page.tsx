@@ -12,6 +12,7 @@ import { usePluginActions } from "./plugin-actions";
 import type { InstalledSkill } from "../model/skills";
 import { SkillsCatalog } from "./skills-catalog";
 import { SkillDialog, SkillMark, SkillsDirectory } from "./skills-directory";
+import { BarAction, SelectBox, SelectionBar, useSelection, type Selection } from "./selection";
 import { CatalogSkeleton, InstalledSkeleton, RowsSkeleton } from "./skeletons";
 import "./plugins-page.css";
 import "./plugin-pages.css";
@@ -61,7 +62,8 @@ function PluginsCatalog({ all, onTab }: { all: boolean; onTab: (tab: CatalogTab)
   const skills = useResource<{ items: InstalledSkill[] }>("skills");
   const [skill, setSkill] = useState<{ id: string; name: string } | null>(null);
   useScrollReturn(`plugins:${all ? "all" : categoryId || (installedView ? "installed" : "home")}`, !catalog.loading);
-  const plugins = catalog.data?.plugins || [];
+  const selection = useSelection(catalog.data?.plugins || []);
+  const plugins = selection.items;
   const categories = catalog.data?.categories || [];
   const pins = usePins("plugin");
   const installed = pins.first(plugins.filter(isInstalled), (plugin) => plugin.id);
@@ -91,7 +93,7 @@ function PluginsCatalog({ all, onTab }: { all: boolean; onTab: (tab: CatalogTab)
   }, [errorParam]);
 
   const skillRow = (item: InstalledSkill) => <li className="pl-row" key={item.id}><button className="pl-row-main" onClick={() => setSkill(item)}><SkillMark source={item.source} /><span className="pl-row-copy"><strong><span>{item.name}</span>{!item.enabled && <em className="pl-badge">{l("skillOff", "Switched off")}</em>}</strong><span>{l("skill", "Skill")} · {item.source}</span></span></button></li>;
-  const row = (plugin: CatalogPlugin) => <PluginRow note={all && isInstalled(plugin) ? `${l("connector", "Connector")} · ${plugin.connection?.account || plugin.developer}` : undefined} key={plugin.id} plugin={plugin} pinned={isInstalled(plugin) && pins.has(plugin.id)} busy={actions.busy === plugin.id} onConnect={() => void actions.connect(plugin)} onMenu={(trigger) => setMenu({ plugin, trigger })} />;
+  const row = (plugin: CatalogPlugin) => <PluginRow selection={installedView ? selection : undefined} note={all && isInstalled(plugin) ? `${l("connector", "Connector")} · ${plugin.connection?.account || plugin.developer}` : undefined} key={plugin.id} plugin={plugin} pinned={isInstalled(plugin) && pins.has(plugin.id)} busy={actions.busy === plugin.id} onConnect={() => void actions.connect(plugin)} onMenu={(trigger) => setMenu({ plugin, trigger })} />;
 
   const crumb = category ? category.name : installedView ? l("installed", "Installed") : null;
   let body: ReactNode;
@@ -141,6 +143,9 @@ function PluginsCatalog({ all, onTab }: { all: boolean; onTab: (tab: CatalogTab)
     {catalog.data?.encryptionAvailable === false && <p className="pl-notice" role="note">{l("encryptionMissing", "Plugins that need an account are switched off on the Genyxo server for now. The rest already work.")}</p>}
     {body}
 
+    <SelectionBar selection={selection} onAll={() => selection.all(narrow(installed))}>
+      <BarAction danger icon="trash" label={l("disconnect", "Disconnect")} onClick={() => selection.remove(selection.chosen, actions.disconnect, catalog.reload)} />
+    </SelectionBar>
     {menu && <WorkspaceMenu trigger={menu.trigger} onClose={() => setMenu(null)} className="pl-menu" placement="auto">
       {menu.plugin.status === "expired" ? <button role="menuitem" onClick={() => { const plugin = menu.plugin; setMenu(null); void actions.connect(plugin); }}><WorkspaceIcon name="link" size={17} />{l("reconnect", "Reconnect")}</button> : <button role="menuitem" onClick={() => { const plugin = menu.plugin; setMenu(null); actions.tryNow(plugin); }}><WorkspaceIcon name="new" size={17} />{l("tryNow", "Try now")}</button>}
       <Link role="menuitem" href={pluginPath(menu.plugin.id, true)} onClick={() => setMenu(null)}><WorkspaceIcon name="settings" size={17} />{l("manage", "Manage")}</Link>
@@ -163,7 +168,7 @@ function EmptyInstalled() {
   return <div className="wp-state pl-empty"><span className="gx-state-icon"><WorkspaceIcon name="plugins" size={26} /></span><h2>{l("noInstalledTitle", "No plugins connected yet")}</h2><p>{l("noInstalledHint", "Connect a plugin and every chat model can use it.")}</p></div>;
 }
 
-function PluginRow({ plugin, note, pinned, busy, onConnect, onMenu }: { plugin: CatalogPlugin; note?: string; pinned: boolean; busy: boolean; onConnect: () => void; onMenu: (trigger: HTMLElement) => void }) {
+function PluginRow({ plugin, selection, note, pinned, busy, onConnect, onMenu }: { plugin: CatalogPlugin; selection?: Selection; note?: string; pinned: boolean; busy: boolean; onConnect: () => void; onMenu: (trigger: HTMLElement) => void }) {
   const l = useLabels();
   const kind = isInstalled(plugin) ? "menu" : plugin.configured ? "connect" : "soon";
   const label = kind === "menu" ? `${l("itemActions", "Actions for")} ${plugin.name}` : kind === "connect" ? `${l("connect", "Connect")} ${plugin.name}` : `${l("about", "About")} ${plugin.name}`;
@@ -174,6 +179,7 @@ function PluginRow({ plugin, note, pinned, busy, onConnect, onMenu }: { plugin: 
       <span className="pl-tile"><PluginLogo id={plugin.id} size={22} /></span>
       <span className="pl-row-copy"><strong>{plugin.name}{pinned && <WorkspaceIcon name="pin" size={13} />}{badge && <em className={`pl-badge${plugin.status === "expired" ? " pl-badge-warn" : ""}`}>{badge}</em>}</strong><span>{note || plugin.description}</span></span>
     </Link>
+    {selection && <SelectBox id={plugin.id} name={plugin.name} selection={selection} />}
     <WorkspaceTooltip label={label} side="bottom">{kind === "soon" ? <Link className="pl-row-action" data-kind="soon" aria-label={label} href={pluginPath(plugin.id)}><WorkspaceIcon name="lock" size={17} /></Link> : action}</WorkspaceTooltip>
   </li>;
 }

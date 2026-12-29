@@ -1,3 +1,4 @@
+import { LimitPerUser } from "../../common/limits/user-limit.interceptor";
 import {
   Body,
   Controller,
@@ -35,6 +36,7 @@ import {
 @ApiBearerAuth()
 @UseGuards(AuthGuard("jwt"))
 @Throttle({ default: { limit: 60, ttl: 60000 } })
+@LimitPerUser({ name: "voice", minute: 120, day: 5_000 })
 @Controller("chat/voice")
 export class VoiceController {
   constructor(

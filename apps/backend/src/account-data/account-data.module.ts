@@ -15,6 +15,9 @@ import { AuthSession } from "../users/auth-session.entity";
 import { UsersModule } from "../users/users.module";
 import { AccountDataController } from "./account-data.controller";
 import { AccountDataService } from "./account-data.service";
+import { AuditModule } from "../audit/audit.module";
+import { MaintenanceController } from "./maintenance.controller";
+import { OwnerProof } from "./owner-proof.service";
 import { AccountDeletionService } from "./account-deletion.service";
 
 @Module({
@@ -24,6 +27,7 @@ import { AccountDeletionService } from "./account-deletion.service";
     IntegrationsModule,
     NotificationsModule,
     InvoicesModule,
+    AuditModule,
     TypeOrmModule.forFeature([
       WorkspaceRecord,
       Conversation,
@@ -35,8 +39,8 @@ import { AccountDeletionService } from "./account-deletion.service";
       AuthSession,
     ]),
   ],
-  controllers: [AccountDataController],
-  providers: [AccountDataService, AccountDeletionService],
+  controllers: [AccountDataController, MaintenanceController],
+  providers: [AccountDataService, AccountDeletionService, OwnerProof],
   exports: [AccountDataService, AccountDeletionService],
 })
 export class AccountDataModule {}

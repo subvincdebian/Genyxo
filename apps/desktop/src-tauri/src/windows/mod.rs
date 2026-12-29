@@ -5,6 +5,10 @@ pub(crate) mod dialogs;
 pub(crate) mod files;
 pub(crate) mod folders;
 #[cfg(product)]
+pub(crate) mod hands;
+#[cfg(product)]
+pub(crate) mod icon;
+#[cfg(product)]
 pub(crate) mod keys;
 #[cfg(product)]
 pub(crate) mod pointer;
@@ -14,6 +18,10 @@ pub(crate) mod process;
 pub(crate) mod requests;
 #[cfg(product)]
 pub(crate) mod screen;
+#[cfg(product)]
+pub(crate) mod selection;
+#[cfg(product)]
+pub(crate) mod sound;
 #[cfg(product)]
 pub(crate) mod startup;
 #[cfg(product)]

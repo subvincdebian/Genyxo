@@ -20,7 +20,7 @@ use tauri::{AppHandle, Manager};
 const MAX_SOURCES: usize = 40;
 const PATIENCE: Duration = Duration::from_secs(10);
 
-fn with_content<T: Send + 'static>(
+pub(super) fn with_content<T: Send + 'static>(
     act: impl Fn(&SCShareableContent, mpsc::Sender<T>) + 'static,
 ) -> Option<T> {
     let (send, receive) = mpsc::channel();

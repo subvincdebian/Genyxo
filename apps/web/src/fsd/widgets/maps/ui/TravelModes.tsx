@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/shared/i18n";
 import type { TravelMode } from "../model/maps";
 
 const MODES: { mode: TravelMode; label: string; path: string }[] = [
@@ -10,8 +11,9 @@ const MODES: { mode: TravelMode; label: string; path: string }[] = [
 
 /** Apple's segmented travel mode switch. */
 export function TravelModes({ value, onChange }: { value: TravelMode; onChange: (mode: TravelMode) => void }) {
-  return <div className="gx-map-modes" role="radiogroup" aria-label="Travel mode">
-    {MODES.map((item) => <button key={item.mode} type="button" role="radio" aria-checked={value === item.mode} aria-label={item.label} title={item.label} onClick={() => value !== item.mode && onChange(item.mode)}>
+  const { t } = useLanguage();
+  return <div className="gx-map-modes" role="radiogroup" aria-label={t("maps.travel_mode", "Travel mode")}>
+    {MODES.map((item) => <button key={item.mode} type="button" role="radio" aria-checked={value === item.mode} aria-label={t(`maps.mode_${item.mode}`, item.label)} title={t(`maps.mode_${item.mode}`, item.label)} onClick={() => value !== item.mode && onChange(item.mode)}>
       <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={item.path} /></svg>
     </button>)}
   </div>;

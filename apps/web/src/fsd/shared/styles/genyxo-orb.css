@@ -36,3 +36,8 @@
 .gx-orb.is-gl .gx-orb-body { opacity: 0; transition: opacity 400ms ease; }
 .gx-orb.is-gl .gx-orb-aura { background: radial-gradient(circle, rgba(94, 224, 196, .3), rgba(76, 140, 255, .12) 42%, transparent 68%); }
 .gx-orb.is-gl .gx-orb-logo { z-index: 2; filter: drop-shadow(0 1px 1px rgba(255, 255, 255, .35)) drop-shadow(0 4px 14px rgba(2, 20, 18, .65)); mix-blend-mode: normal; opacity: .96; }
+.gx-orb-film { display: none; transform: scale(calc(1 + var(--gx-orb-level) * .05)); transition: opacity 600ms ease, transform 120ms linear, filter 400ms ease; }
+.gx-orb.is-film .gx-orb-film { display: block; }
+.gx-orb.is-film .gx-orb-canvas:not(.gx-orb-film) { display: none; }
+.gx-orb.is-film[data-state="muted"] .gx-orb-film { filter: saturate(.25); }
+.gx-orb.is-film :is(.gx-orb-field, .gx-orb-body, .gx-orb-aura, .gx-orb-logo) { animation: none; }

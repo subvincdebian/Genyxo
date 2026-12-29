@@ -1,3 +1,4 @@
+import { replaceFences } from "../../common/plain-text";
 /**
  * Lightweight language detection and naming used to keep replies in the
  * user's language. It only needs to be right on clear text: short or
@@ -313,8 +314,7 @@ export function countryLanguages(country?: string | null) {
 
 export function detectTextLanguage(input: string): string {
   // Code, links and markup say nothing about the language the person writes in.
-  const text = input
-    .replace(/```[\s\S]*?```/g, " ")
+  const text = replaceFences(input.slice(0, 40_000), " ")
     .replace(/`[^`]*`/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .toLowerCase();

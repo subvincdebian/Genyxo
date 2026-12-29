@@ -1390,38 +1390,42 @@ export function SheetEditor({
               box.to.column < MAX_COLUMNS - 1
             }
           />
-          <textarea
-            ref={field}
-            className="gx-sheet-input"
-            data-editing={draft ? true : undefined}
-            rows={1}
-            value={draft?.text ?? ""}
-            readOnly={!editable}
-            spellCheck={false}
-            autoComplete="off"
-            aria-label={`${name}${raw ? `: ${shownText(active.row, active.column)}` : ""}`}
-            style={{
-              left: lefts[active.column],
-              top: topOf(active.row),
-              width: inputWidth,
-              height: draft
-                ? ROW * Math.min(8, draft.text.split("\n").length)
-                : ROW,
-            }}
-            onChange={(event) =>
-              change(event.target.value, event.target.selectionStart)
-            }
-            onKeyDown={keys}
-            onCopy={(event) => copy(event, false)}
-            onCut={(event) => {
-              if (!draft) copy(event, true);
-            }}
-            onPaste={(event) => {
-              if (draft) return;
-              event.preventDefault();
-              paste(event.clipboardData.getData("text/plain"));
-            }}
-          />
+          <div role="row" aria-rowindex={active.row + 1}>
+            <div role="gridcell" aria-colindex={active.column + 1}>
+              <textarea
+                ref={field}
+                className="gx-sheet-input"
+                data-editing={draft ? true : undefined}
+                rows={1}
+                value={draft?.text ?? ""}
+                readOnly={!editable}
+                spellCheck={false}
+                autoComplete="off"
+                aria-label={`${name}${raw ? `: ${shownText(active.row, active.column)}` : ""}`}
+                style={{
+                  left: lefts[active.column],
+                  top: topOf(active.row),
+                  width: inputWidth,
+                  height: draft
+                    ? ROW * Math.min(8, draft.text.split("\n").length)
+                    : ROW,
+                }}
+                onChange={(event) =>
+                  change(event.target.value, event.target.selectionStart)
+                }
+                onKeyDown={keys}
+                onCopy={(event) => copy(event, false)}
+                onCut={(event) => {
+                  if (!draft) copy(event, true);
+                }}
+                onPaste={(event) => {
+                  if (draft) return;
+                  event.preventDefault();
+                  paste(event.clipboardData.getData("text/plain"));
+                }}
+              />
+            </div>
+          </div>
           {offers.length > 0 && (
             <div
               className="gx-sheet-offers"
@@ -1498,14 +1502,15 @@ export function SheetEditor({
               </button>
             ),
           )}
-          {editable && (
-            <IconButton
-              icon="plus"
-              label={t("Add sheet", "Добавить лист")}
-              onClick={addSheet}
-            />
-          )}
         </div>
+        {editable && (
+          <IconButton
+            icon="plus"
+            label={t("Add sheet", "Добавить лист")}
+            onClick={addSheet}
+          />
+        )}
+        <i />
         {chosen && chosen.size > 0 && (
           <button
             type="button"

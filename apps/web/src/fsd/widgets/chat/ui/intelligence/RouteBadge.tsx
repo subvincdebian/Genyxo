@@ -1,7 +1,8 @@
 "use client";
+import { chatModelIcon } from "@/entities/chat-model";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useState } from "react";
-import { Floating, credits, modelIcon, type Route } from "./shared";
+import { Floating, credits, type Route } from "./shared";
 
 /** Why Auto chose this model, and other models to ask instead. */
 export function RouteDetails({
@@ -16,7 +17,7 @@ export function RouteDetails({
   return (
     <div className="gx-ai-why">
       <header className="gx-ai-why-head">
-        <SafeImage src={modelIcon(route.model)} alt="" width={20} height={20} />
+        <SafeImage src={chatModelIcon(route.model)} alt="" width={20} height={20} />
         <strong>{route.label}</strong>
         <span className="gx-ai-cost" data-free={route.cost === 0 || undefined}>
           {credits(route.cost)}
@@ -37,13 +38,13 @@ export function RouteDetails({
                 data-busy={busy === option.model || undefined}
                 onClick={() => onAnswerWith(option.model)}
               >
-                <SafeImage src={modelIcon(option.model)} alt="" width={15} height={15} />
+                <SafeImage src={chatModelIcon(option.model)} alt="" width={15} height={15} />
                 <span>{option.label}</span>
                 <em>{busy === option.model ? "Answering…" : credits(option.cost)}</em>
               </button>
             ) : (
               <span key={option.model} className="gx-ai-alt" data-static="">
-                <SafeImage src={modelIcon(option.model)} alt="" width={15} height={15} />
+                <SafeImage src={chatModelIcon(option.model)} alt="" width={15} height={15} />
                 <span>{option.label}</span>
                 <em>{credits(option.cost)}</em>
               </span>

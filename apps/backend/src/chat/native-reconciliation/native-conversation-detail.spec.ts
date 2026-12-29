@@ -111,7 +111,7 @@ describe("native read-only personal conversation detail", () => {
   let app: NestFastifyApplication;
   beforeAll(async () => {
     db.exec(
-      "CREATE TABLE conversation(id INTEGER PRIMARY KEY, publicId TEXT, userId INTEGER, projectId INTEGER, archivedAt TEXT);" +
+      "CREATE TABLE conversation(id INTEGER PRIMARY KEY, publicId TEXT, userId INTEGER, projectId INTEGER, archivedAt TEXT, deletedAt TEXT);" +
         "CREATE TABLE messages(id INTEGER PRIMARY KEY, conversationId INTEGER, userId INTEGER, type TEXT, sender TEXT, alternativeToMessageId INTEGER, content TEXT, meta TEXT);",
     );
     const context = await Test.createTestingModule({
@@ -164,7 +164,7 @@ describe("native read-only personal conversation detail", () => {
     scope.readEffectiveScope.mockResolvedValue(evidence);
     identity.fromNativeBearer.mockResolvedValue(principal);
     db.exec("DELETE FROM messages; DELETE FROM conversation");
-    db.prepare("INSERT INTO conversation VALUES(1,?,41,NULL,NULL)").run(
+    db.prepare("INSERT INTO conversation VALUES(1,?,41,NULL,NULL,NULL)").run(
       publicId,
     );
   });

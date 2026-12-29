@@ -8,7 +8,7 @@ import { track } from "@/shared/lib/funnel";
 const CTAS: [selector: string, label: string][] = [
   [".gx-hero-copy a[href='/chat']", "hero_chat"],
   [".gx-hero-copy a[href='#products']", "hero_credits"],
-  [".navbar a[href*='chat']", "nav_chat"],
+  [".navbar a[href='/chat']", "nav_chat"],
   [".gx-window-open", "demo_window"],
   [".gxd-cta", "demo_try"],
   [".gxd-hint a", "demo_hint"],

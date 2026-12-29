@@ -74,6 +74,7 @@ export function ComposerMenu({
   trigger,
   actions,
   loadFiles,
+  onFolder,
   freshChat,
   onQuery,
   onInsert,
@@ -85,6 +86,7 @@ export function ComposerMenu({
   trigger: Trigger;
   actions: readonly QuickAction[];
   loadFiles?: () => Promise<readonly string[]>;
+  onFolder?: () => void;
   freshChat: boolean;
   onQuery: (query: string) => void;
   onInsert: (text: string) => void;
@@ -257,6 +259,17 @@ export function ComposerMenu({
           run: () => onInsert(`@${path}`),
         })),
       );
+    if (kind === "@" && query === "" && onFolder)
+      add(t("Project files", "Файлы проекта"), [
+        {
+          id: "folder",
+          glyph: <Icon name="folder" />,
+          label: t("Choose a folder…", "Выбрать папку…"),
+          hint: t("Its files will appear here", "Здесь появятся её файлы"),
+          deeper: true,
+          run: onFolder,
+        },
+      ]);
     if (kind !== "/")
       add(
         t("Plugins", "Плагины"),
@@ -340,6 +353,7 @@ export function ComposerMenu({
     kind,
     navigate,
     onAttach,
+    onFolder,
     onInsert,
     onQuery,
     onSkill,

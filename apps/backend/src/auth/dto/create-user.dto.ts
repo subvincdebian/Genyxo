@@ -1,12 +1,12 @@
 import {
   IsEmail,
   IsNotEmpty,
-  MinLength,
   IsString,
   IsOptional,
   MaxLength,
 } from "class-validator";
 import { Transform } from "class-transformer";
+import { NewPassword } from "./password";
 
 export class CreateUserDto {
   @IsNotEmpty({ message: "Email cannot be empty." })
@@ -18,9 +18,7 @@ export class CreateUserDto {
   email!: string;
 
   @IsNotEmpty({ message: "Password cannot be empty." })
-  @IsString({ message: "Password must be text." })
-  @MinLength(8, { message: "Password must be at least 8 characters long." })
-  @MaxLength(128, { message: "Password must be 128 characters or fewer." })
+  @NewPassword()
   password!: string;
 
   @IsString()

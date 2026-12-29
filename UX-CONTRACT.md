@@ -20,6 +20,7 @@ The site and the desktop app share these rules. Search, filters with counts, sor
 
 - Every list has search, filters with counts and one reset, sorting both ways, a choice of columns, a three-dot menu that also opens by right click, and selection with Ctrl, Shift and Ctrl+A. The view is remembered in this browser or on this computer. On a phone a row becomes a card and numbers keep their labels.
 - An action that can be reversed runs at once and offers Undo. Deleting chats or files, clearing time and signing out ask first and name the number of items.
+- An unknown section address opens the closest known one. Each section names the browser tab. A section that fails shows its own retry and leaves the others working.
 - Nested pages live in the hash (`#data/shared`, `#security/sessions`) and have a Back button. Settings search opens them and marks the row.
 - Data: shared chats, files, ratings, export and account deletion. Export reads the account page by page into one JSON or Markdown file; an incomplete export is an error, never a short file. Files are listed with their texts, binary contents are not included.
 - Account deletion needs the account email and waits 14 days. It can be cancelled from the site or the app. Purchase invoices stay with the name and billing details but without the email, for as long as tax law requires, and the confirmation says so. Administrators cannot delete their account this way.
@@ -164,13 +165,27 @@ A picture of the screen needs three human steps: choose a screen or window, look
 
 A skeleton repeats the size and position of what will appear: rows, tiles, cards, chat turns, forms. It starts after a short delay, carries one shimmer and stands still with reduced motion.
 
+## Lists on workspace pages
+
+Projects, Library, Scheduled, Plugins and Skills share `pages/workspace/ui/selection.tsx`: a checkbox on each item, a bar with the actions, Escape to leave. Deleting hides the items and offers Undo for seven seconds; the request goes out after that, or at once when the page closes. Items the server refused come back and the number is named.
+
+## Notifications
+
+`/notifications` groups by day and has search, unread and type filters, and Load older. Opening one marks it read and goes to what it is about when the server sent an inner link or the type has its own page. Mark all read and deleting offer Undo. An empty list, an empty filter, a guest and a failed load each have their own text.
+
+## Agents
+
+`/agents` starts empty and says so. It shows only what the server reported: the state of each agent, its steps, results and shared notes. If the service is off, the page says that nothing was done and keeps the task text.
+
+Verification: `apps/web/tests/workspace-lists.spec.ts`.
+
 ## Scheduled tasks
 
 The dialog asks for a name (optional), the request, model, repeat, date, time and time zone. **Advanced** holds the project, a new chat for every run and notifications (every run, only errors, off).
 
 ## Projects
 
-`/projects` and the desktop **Projects** section show two-column cards (icon, name, date) with pinned projects on top. The card menu has Pin (`P`), Mark as unread (`U`), Copy link (`C`), notifications, Settings (`S`), Archive (`A`) and Delete (`Backspace`). Delete always asks first. The letters work only while the menu is open. A failed change returns to its earlier state and says why. A project link opens the project only for its owner.
+`/projects` and the desktop **Projects** section show two-column cards (icon, name, date) with pinned projects on top. The card menu has Pin (`P`), Mark as unread (`U`), Copy link (`C`), notifications, Settings (`S`), Archive (`A`) and Delete (`Backspace`). Delete in the card menu always asks first. Several selected projects are deleted or archived together from the selection bar; deleting them offers Undo for seven seconds and only then calls the server. The letters work only while the menu is open. A failed change returns to its earlier state and says why. A project link opens the project only for its owner.
 
 **New project** asks for a name with an icon, what the project is about, and context. Context accepts a GitHub repository, chats, files, a folder and library documents, by menu or by dropping files. A project keeps up to 20 text files. A folder skips secrets, binaries, dependencies and oversized files and says how many were added. The repository is only a link: the model reads it through the user's own GitHub plugin. The desktop app can also link a local folder, which stays on that computer.
 
@@ -238,7 +253,7 @@ The canonical portable snapshot is versioned JSON with format `genyxo-theme`, bo
 
 Select menus follow their visible trigger during scrolling. When a trigger leaves the viewport or is fully clipped by a scrolling ancestor, its menu closes without restoring focus or scrolling the page back to the trigger.
 
-Chat quick theme selection persists separately as `genyxo.workspace.theme`; account mode remains in `theme` and palettes in `genyxo.appearance`. Your theme removes the workspace override. Reloads, route changes, OS changes and storage events keep the selected mode and palette synchronized. Other application pages use account appearance; Home clears override tokens. Credit amounts use foreground contrast, while action labels use on-accent contrast. `#language` resolves to Appearance, expands Additional settings, waits for its reveal, then scrolls and focuses the interface-language control, including repeated same-page menu clicks and reduced motion.
+Chat quick theme selection persists separately as `genyxo.workspace.theme`; account mode remains in `theme` and palettes in `genyxo.appearance`. Your theme removes the workspace override. Reloads, route changes, OS changes and storage events keep the selected mode and palette synchronized. Other application pages use account appearance; Home clears override tokens. Credit amounts use foreground contrast, while action labels use on-accent contrast. `#language` opens General and focuses the interface language control. The profile menu also supports inline language changes with retry.
 
 ## Workspace controls and mobile navigation
 

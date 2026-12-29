@@ -4,7 +4,6 @@ import {
   useEffect,
   useState,
   type MouseEvent,
-  type SyntheticEvent,
 } from "react";
 import { useLanguage } from "@/shared/i18n";
 import {
@@ -326,10 +325,7 @@ function reveal(
   requestAnimationFrame(step);
 }
 
-export function HomeProducts({}: {
-  dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
-  ready: boolean;
-}) {
+export function HomeProducts() {
   const [id, setId] = useState(DEFAULT_PACK_ID);
   const [expanded, setExpanded] = useState(false);
   const [usage, setUsage] = useState<boolean | null>(null);

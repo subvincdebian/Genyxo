@@ -12,6 +12,6 @@
   },
   "dependencies": {
     "ipaddr.js": "^2.2.0",
-    "playwright": "1.55.1"
+    "playwright": "1.65.1"
   }
 }

@@ -11,7 +11,6 @@ import {
   UseInterceptors,
   Param,
   ParseIntPipe,
-  UnauthorizedException,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
@@ -26,7 +25,7 @@ import {
   ApiOperation,
   ApiExcludeEndpoint,
 } from "@nestjs/swagger";
-import { timingSafeEqual } from "crypto";
+import { assertCron } from "../common/cron-secret";
 import { PaymentReconciliationService } from "./payment-reconciliation.service";
 
 @ApiTags("Payment")
@@ -81,14 +80,9 @@ export class PaymentController {
   @Post("webhook")
   @HttpCode(HttpStatus.OK)
   async webhook(@Headers() headers, @Body() payload: any, @Request() req) {
-    const forwarded = headers["x-forwarded-for"];
-    const ip =
-      (typeof forwarded === "string"
-        ? forwarded.split(",")[0]?.trim()
-        : null) ||
-      req.ip ||
-      null;
-    return this.paymentService.handleWebhook(headers, payload, { ip });
+    return this.paymentService.handleWebhook(headers, payload, {
+      ip: req.ip ?? null,
+    });
   }
 
   /**
@@ -100,16 +94,7 @@ export class PaymentController {
   @SkipThrottle()
   @Get("reconcile")
   async reconcile(@Headers("authorization") authorization?: string) {
-    const secret = process.env.CRON_SECRET;
-    const given = Buffer.from(String(authorization || ""));
-    const expected = Buffer.from(`Bearer ${secret || ""}`);
-    if (
-      !secret ||
-      secret.length < 16 ||
-      given.length !== expected.length ||
-      !timingSafeEqual(given, expected)
-    )
-      throw new UnauthorizedException();
+    assertCron(authorization);
     return this.reconciliation.run("cron");
   }
 }

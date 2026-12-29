@@ -3,7 +3,10 @@ import { UsersService } from "./users.service";
 
 import { getRepositoryToken } from "@nestjs/typeorm";
 import { User } from "./user.entity";
-import { Transaction } from "../transactions/transaction.entity";
+import {
+  Transaction,
+  TransactionType,
+} from "../transactions/transaction.entity";
 import { RedisCacheService } from "../common/redis-cache.service";
 import { Role } from "./role.enum";
 
@@ -14,7 +17,7 @@ describe("UsersService", () => {
   const repository = {
     findOne: jest.fn(),
     save: jest.fn(),
-    manager: { query },
+    manager: { query, transaction: jest.fn() },
   };
   const sharedCache = new Map<string, unknown>();
   const redisCache = {
@@ -85,6 +88,79 @@ describe("UsersService", () => {
       await expect(
         service.updateInteractionSettings(7, patch),
       ).rejects.toThrow();
+  });
+
+  describe("a charge with a reference", () => {
+    const setup = (paid: object | null, affected = 1) => {
+      const update = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected }),
+      };
+      const manager = {
+        findOne: jest.fn(),
+        existsBy: jest.fn().mockResolvedValue(Boolean(paid)),
+        findOneBy: jest.fn().mockResolvedValue(paid),
+        insert: jest.fn(),
+        delete: jest.fn(),
+        increment: jest.fn(),
+        createQueryBuilder: () => update,
+      };
+      repository.manager.transaction.mockImplementation(
+        (_level: string, work: (own: typeof manager) => unknown) =>
+          work(manager),
+      );
+      return { manager, update };
+    };
+
+    it("locks the person, takes the credits and leaves one entry", async () => {
+      const { manager } = setup(null);
+      await expect(service.chargeOnce(7, 2, "ref", "Notes")).resolves.toBe(
+        true,
+      );
+      expect(manager.findOne.mock.calls[0][1]).toMatchObject({
+        lock: { mode: "pessimistic_write" },
+      });
+      expect(manager.insert).toHaveBeenCalledWith(
+        Transaction,
+        expect.objectContaining({
+          userId: 7,
+          externalId: "ref",
+          creditsAmount: -2,
+          type: TransactionType.SPEND,
+        }),
+      );
+      expect(redisCache.invalidate).toHaveBeenCalledWith(7);
+    });
+
+    it("takes nothing for a paid reference or an empty balance", async () => {
+      const paid = setup({ id: 1 });
+      await expect(service.chargeOnce(7, 2, "ref", "Notes")).resolves.toBe(
+        true,
+      );
+      expect(paid.update.execute).not.toHaveBeenCalled();
+      const poor = setup(null, 0);
+      await expect(service.chargeOnce(7, 2, "ref", "Notes")).resolves.toBe(
+        false,
+      );
+      expect(poor.manager.insert).not.toHaveBeenCalled();
+    });
+
+    it("returns a charge only while its entry exists", async () => {
+      const paid = setup({ id: 4, creditsAmount: -2 });
+      await service.refundCharge(7, "ref");
+      expect(paid.manager.delete).toHaveBeenCalledWith(Transaction, 4);
+      expect(paid.manager.increment).toHaveBeenCalledWith(
+        User,
+        { id: 7 },
+        "credits",
+        2,
+      );
+      const gone = setup(null);
+      await service.refundCharge(7, "ref");
+      expect(gone.manager.increment).not.toHaveBeenCalled();
+    });
   });
 
   it("observes role revocation invalidated by another replica immediately", async () => {

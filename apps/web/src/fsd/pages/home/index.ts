@@ -1,2 +1,2 @@
 export { HomePage } from "./ui/HomePage";
-export { homeStructuredData } from "./model/structured-data";
+export { HomeRoute, homeMetadata } from "./ui/HomeRoute";

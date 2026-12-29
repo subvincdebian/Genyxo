@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { authenticate, chatKey, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
-
 const fence = "```";
 const html = [
   "<!doctype html>",
@@ -23,7 +21,7 @@ const html = [
 const answer = `Here is the card.\n\n${fence}html\n${html}\n${fence}\n\nIt is responsive.`;
 
 function sse(text: string, extra: Record<string, unknown> = {}) {
-  const events = [{ conversationId: 41, messageId: 501, ...extra }, ...(text.match(/[\s\S]{1,24}/g) || []).map((token) => ({ token })), { status: "done", creditBalance: 140 }];
+  const events = [{ conversationId: 41, messageId: 501, ...extra }, ...(text.match(/[\s\S]{1,24}/g) || []).map((token) => ({ token })), { status: "done", messageId: 501, creditBalance: 140 }];
   return events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 }
 
@@ -86,7 +84,7 @@ Done.`;
   await page.locator("#userInput").fill("Make a calculator file");
   await page.keyboard.press("Enter");
 
-  const cards = page.locator(".gx-file-stack .gx-file-card");
+  const cards = page.locator(".gx-code-file");
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0).locator("strong")).toHaveText("calc.py");
   await expect(cards.nth(0).locator("small")).toContainText("Python · 2 lines");
@@ -95,7 +93,7 @@ Done.`;
   expect(Array.isArray(payload.locales)).toBe(true);
 
   await cards.nth(0).getByRole("button", { name: "Show code" }).click();
-  await expect(cards.nth(0)).toHaveClass(/is-open/);
+  await expect(cards.nth(0)).toHaveAttribute("data-open", "true");
   await expect(cards.nth(0).locator("pre")).toContainText("return a + b");
   const download = page.waitForEvent("download");
   await cards.nth(0).getByRole("button", { name: "Download calc.py" }).click();
@@ -174,7 +172,7 @@ test("add menu filters, opens sub-pages and attaches a sketch", async ({ page })
   await page.locator("#plusBtn").click();
   await palette.locator(".gx-cp-row", { hasText: "From Library" }).click();
   await palette.locator(".gx-cp-row", { hasText: "Brief.md" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { attachedFiles: File[] }).attachedFiles.map((file) => file.name))).toEqual(["Brief.md"]);
+  await expect(page.locator("#dropZone").getByText("Brief.md")).toBeVisible();
 
   await page.locator("#plusBtn").click();
   await palette.locator(".gx-cp-row", { hasText: "Draw" }).click();
@@ -192,7 +190,7 @@ test("add menu filters, opens sub-pages and attaches a sketch", async ({ page })
   await page.mouse.move(surface!.x + 220, surface!.y + 120, { steps: 8 });
   await page.mouse.up();
   await page.getByRole("button", { name: "Attach sketch" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { attachedFiles: File[] }).attachedFiles.length)).toBe(2);
+  await expect(page.locator("#dropZone").getByRole("button", { name: /^Remove/ })).toHaveCount(2);
 });
 
 test("@ mentions sit inline in the text, delete as a whole and ride along on send", async ({ page }) => {
@@ -415,7 +413,7 @@ ${fence}`) });
   expect(streamed).toMatchObject({ voice: true, language: "uk" });
   await expect.poll(() => spoken.map((item) => item.text).join(" ")).toContain("Я додав файл у чат.");
   expect(spoken.map((item) => item.text).join(" ")).not.toContain("print");
-  await expect(page.locator(".gx-file-card")).toContainText("hello.py");
+  await expect(page.locator(".gx-code-file")).toContainText("hello.py");
   await expect(page.locator(".gx-voice-phase")).toHaveText("Listening", { timeout: 15000 });
 
   expect(spoken[0]).toMatchObject({ voice: "Kore" });
@@ -492,7 +490,7 @@ test("live voice call streams mic audio to Gemini Live, shows the reply and file
   await expect(page.locator(".gx-voice-stage")).toBeVisible();
   await expect(page.locator("#chatBox .user-message")).toContainText("Привіт, зроби файл hello.py", { timeout: 15000 });
   await expect(page.locator("#chatBox .bot-message")).toContainText("Готово, файл у чаті.");
-  await expect(page.locator("#chatBox .gx-file-card")).toContainText("hello.py");
+  await expect(page.locator("#chatBox .gx-code-file")).toContainText("hello.py");
   expect(setup).toEqual({ model: "models/gemini-3.8-live" });
   expect(audioType).toBe("audio/pcm;rate=16000");
   expect(toolAnswered).toBe(true);
@@ -520,4 +518,22 @@ test("empty chat shows the orb, a large model mark and no starter chips", async 
   const icon = await page.locator(".current-model-name .model-option-icon").boundingBox();
   expect(icon?.width).toBeGreaterThanOrEqual(26);
   await expect(page.locator(".ws-sidebar-brand")).toHaveAttribute("href", "/");
+});
+
+test("a picture can be marked up before it is sent", async ({ page }) => {
+  await workspace(page);
+  await page.locator("#photoInput").setInputFiles("public/images/icon-192.png");
+  await page.getByRole("button", { name: "Mark up the picture: icon-192.png" }).click();
+  const canvas = page.locator(".gx-sketch-canvas");
+  await expect(canvas).toHaveJSProperty("width", 192);
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeDisabled();
+  await canvas.hover();
+  await page.mouse.down();
+  await page.mouse.move(700, 400, { steps: 4 });
+  await page.mouse.up();
+  await expect(undo).toBeEnabled();
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark up the picture: icon-192.png" })).toHaveCount(1);
 });

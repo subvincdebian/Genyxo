@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { constants, copyFileSync, existsSync, rmSync } from "node:fs";
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Compose now requires every env_file to exist even with --no-env-resolution.
@@ -38,9 +44,24 @@ const configurations = [
   ["docker-compose.yml"],
   ["docker-compose.dev.yml"],
   ["docker-compose.dev.yml", "docker-compose.local.yml"],
-  ["docker-compose.dev.yml", "docker-compose.local.yml", "docker-compose.fast.yml"],
+  [
+    "docker-compose.dev.yml",
+    "docker-compose.local.yml",
+    "docker-compose.fast.yml",
+  ],
   ["docker-compose.yml", "docker-compose.prod.yml"],
 ];
+
+const root = new URL("../", import.meta.url);
+const required = [...new Set(configurations.flat())].flatMap((file) =>
+  [...readFileSync(new URL(file, root), "utf8").matchAll(/\$\{(\w+):\?/g)].map(
+    ([, name]) => name,
+  ),
+);
+const env = {
+  ...process.env,
+  ...Object.fromEntries(required.map((name) => [name, "compose-check"])),
+};
 
 try {
   for (const files of configurations) {
@@ -55,7 +76,7 @@ try {
         "--no-env-resolution",
         "--quiet",
       ],
-      { cwd: fileURLToPath(new URL("../", import.meta.url)), encoding: "utf8" },
+      { cwd: fileURLToPath(root), encoding: "utf8", env },
     );
     if (result.error || result.status !== 0) {
       console.error(`Compose validation failed: ${files.join(" + ")}`);

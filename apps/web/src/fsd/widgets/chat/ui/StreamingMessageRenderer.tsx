@@ -3,16 +3,18 @@
 import { memo, useEffect, useId, useMemo, useState, useSyncExternalStore, type ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { answerFormat, cellHtml, nodeText, settleAnswer, type CalloutTone, type HastNode } from "@/features/conversation/model/answer-format";
+import { answerFormat, cellHtml, escapeHtml, nodeText, settleAnswer, type CalloutTone, type HastNode } from "@/features/conversation/model/answer-format";
 import { extractMath, loadMath, renderTex, type MathSegment } from "@/features/conversation/model/math";
 import { withoutNext } from "@/features/conversation/model/next";
 import { useLanguage } from "@/shared/i18n";
+import { isOwnPicture, pictureHost } from "@/shared/lib/answer-html";
 import { readCsv, type TableData } from "../lib/table-data";
 import { AnswerCode, AnswerIcon } from "./AnswerCode";
 import styles from "./AnswerContent.module.css";
+import { AnswerFile } from "./AnswerFile";
 import { DataTable } from "./DataTable";
 import { MermaidDiagram } from "./MermaidDiagram";
-import { AnswerCard } from "./RichCards";
+import { AnswerCard, siteName } from "./RichCards";
 
 let mathReady = false;
 const mathListeners = new Set<() => void>();
@@ -44,11 +46,11 @@ function Formula({ segment }: { segment: MathSegment }) {
   }, [copied]);
   const html = segment.pending ? null : renderTex(segment.tex, segment.display);
   const drawn = html === null ? <code>{segment.pending ? "" : segment.tex}</code> : <span dangerouslySetInnerHTML={{ __html: html }} />;
-  if (!segment.display) return <span className={styles.math}>{drawn}</span>;
+  if (!segment.display) return <span className={styles.math} data-tex={segment.tex}>{drawn}</span>;
   const label = copied ? t("chat.code.copied", "Copied") : t("chat.math.copy", "Copy LaTeX");
   return (
-    <span className={styles.formula} aria-busy={segment.pending || undefined}>
-      <span className={styles.formulaScroll} tabIndex={0}>{drawn}</span>
+    <span className={styles.formula} data-tex={segment.tex} data-display="" aria-busy={segment.pending || undefined}>
+      <span className={styles.formulaScroll} data-scroll="" tabIndex={0}>{drawn}</span>
       {!segment.pending && (
         <button
           type="button"
@@ -102,7 +104,7 @@ function readTable(node: HastNode, segments: readonly MathSegment[]): TableData 
   const cell = (item: HastNode) => ({
     text: nodeText(item).trim(),
     html: (item.children ?? [])
-      .map((child) => cellHtml(child, (index) => renderTex(segments[index]?.tex ?? "", false) ?? ""))
+      .map((child) => cellHtml(child, (index) => `<span data-tex="${escapeHtml(segments[index]?.tex ?? "")}">${renderTex(segments[index]?.tex ?? "", false) ?? ""}</span>`))
       .join(""),
   });
   const [head, ...rows] = elements(node, "tr");
@@ -117,13 +119,25 @@ function readTable(node: HastNode, segments: readonly MathSegment[]): TableData 
   };
 }
 
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
+export const copyAsWritten = (event: React.ClipboardEvent<HTMLElement>) => {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+  const picked = selection.getRangeAt(0).cloneContents();
+  const formulas = picked.querySelectorAll<HTMLElement>("[data-tex]");
+  if (!formulas.length) return;
+  formulas.forEach((node) => node.replaceWith(node.hasAttribute("data-display") ? `\n$$\n${node.dataset.tex}\n$$\n` : `$${node.dataset.tex}$`));
+  event.clipboardData.setData("text/plain", picked.textContent ?? "");
+  event.preventDefault();
 };
+
+function OutsidePicture({ src, alt }: { src: string; alt: string }) {
+  const { t } = useLanguage();
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" title={t("chat.picture.outside", "Opens a picture on another site")}>
+      {alt || pictureHost(src)}
+    </a>
+  );
+}
 
 type Components = ComponentProps<typeof ReactMarkdown>["components"];
 
@@ -157,7 +171,13 @@ function componentsFor(segments: readonly MathSegment[], streaming: boolean, len
       const named = /^(?:([\w+#-]+):)?([\w./\\-]*[\w-]\.(\w+))$/.exec(info);
       const meta = (code as { data?: { meta?: string } } | undefined)?.data?.meta ?? "";
       const title = /(?:title|file(?:name)?)="?([^"\s]+)/.exec(meta)?.[1];
-      return <AnswerCode language={named ? (named[1] ?? named[3]) : info} name={named?.[2] ?? title} code={source} writing={writing} />;
+      const file = /\bfile(?:name)?="?([^"\s]+)/.exec(meta)?.[1];
+      if (file) return <AnswerFile name={file} language={info || (/\.(\w+)$/.exec(file)?.[1] ?? "text")} code={source} writing={writing} />;
+      return <AnswerCode language={named ? (named[1] ?? named[3]) : info} name={named?.[2] ?? title} marks={/\{([\d,\s-]+)\}/.exec(meta)?.[1]} code={source} writing={writing} />;
+    },
+    img({ src, alt }) {
+      if (isOwnPicture(src)) return <img src={src} alt={alt ?? ""} loading="lazy" />;
+      return typeof src === "string" && /^https?:/i.test(src) ? <OutsidePicture src={src} alt={alt ?? ""} /> : null;
     },
     a({ href, children, node, ...props }) {
       const safe = href && /^(https?:|mailto:|\/|#)/i.test(href) ? href : undefined;
@@ -166,7 +186,7 @@ function componentsFor(segments: readonly MathSegment[], streaming: boolean, len
       const cite = outside && /^\[?\d{1,3}\]?$/.test(label);
       return (
         <a {...props} href={safe} target={outside ? "_blank" : undefined} rel={outside ? "noopener noreferrer" : undefined} className={cite ? "gx-cite" : undefined} data-index={cite ? label.replace(/\D/g, "") : undefined}>
-          {cite ? hostOf(safe!) : children}
+          {cite ? siteName(safe!) : children}
         </a>
       );
     },

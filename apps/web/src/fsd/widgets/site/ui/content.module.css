@@ -1,0 +1,156 @@
+.intro {
+  max-width: 760px;
+  margin-bottom: 48px;
+}
+
+.intro h1 {
+  margin: 0 0 16px;
+  font: 600 clamp(32px, 5vw, 52px) / 1.08 var(--gx-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.intro > p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--gx-text-2);
+  font-size: 18px;
+}
+
+.section {
+  margin-top: 64px;
+}
+
+.section h2 {
+  margin: 0 0 8px;
+  font: 600 26px/1.25 var(--gx-display);
+  letter-spacing: -0.02em;
+}
+
+.section h2 + p {
+  max-width: 64ch;
+  margin: 0 0 24px;
+  color: var(--gx-text-2);
+}
+
+.link {
+  color: var(--gx-text);
+  text-decoration: underline;
+  text-decoration-color: var(--gx-accent);
+  text-underline-offset: 4px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-sizing: border-box;
+  font: 600 15px/1.2 var(--gx-font);
+  text-align: center;
+  text-decoration: none;
+  transition: transform 120ms ease-out, opacity 160ms ease, background-color 160ms ease;
+}
+
+.primary {
+  background: var(--gx-text);
+  color: var(--gx-bg);
+}
+
+.secondary {
+  border-color: var(--gx-border-strong);
+  color: var(--gx-text);
+}
+
+.primary:active,
+.secondary:active {
+  transform: scale(0.97);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.table th,
+.table td {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--gx-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table thead th {
+  color: var(--gx-text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table th:not(:first-child),
+.table td:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover {
+    opacity: 0.88;
+  }
+
+  .secondary:hover {
+    background: var(--gx-hover);
+  }
+
+  .table a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 640px) {
+  .intro {
+    margin-bottom: 36px;
+  }
+
+  .section {
+    margin-top: 48px;
+  }
+
+  .table th,
+  .table td {
+    padding: 14px 12px;
+  }
+}

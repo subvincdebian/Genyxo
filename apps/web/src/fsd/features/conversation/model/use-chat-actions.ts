@@ -16,10 +16,6 @@ export function useChatActions(): {
     (s) => s.setActiveConversationId,
   );
   const clearAttachments = useConversationStore((s) => s.clearAttachments);
-  const setWebSearchEnabled = useConversationStore((s) => s.setWebSearchEnabled);
-  const setDeepResearchEnabled = useConversationStore(
-    (s) => s.setDeepResearchEnabled,
-  );
 
   const dispatch = useCallback<ActionDispatcher>(
     (name, event) => {
@@ -28,14 +24,6 @@ export function useChatActions(): {
         case "startNewChat":
           setActiveConversationId(null);
           clearAttachments();
-          break;
-        case "toggleWebSearch":
-          setWebSearchEnabled(!useConversationStore.getState().webSearchEnabled);
-          break;
-        case "toggleDeepResearch":
-          setDeepResearchEnabled(
-            !useConversationStore.getState().deepResearchEnabled,
-          );
           break;
         case "clearChat": {
           const key = conversationKey(
@@ -53,8 +41,6 @@ export function useChatActions(): {
       platformDispatch,
       setActiveConversationId,
       clearAttachments,
-      setWebSearchEnabled,
-      setDeepResearchEnabled,
     ],
   );
 

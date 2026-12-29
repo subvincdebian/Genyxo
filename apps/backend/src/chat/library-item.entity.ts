@@ -2,6 +2,7 @@ import { largeColumn } from "../database/column-types";
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   PrimaryGeneratedColumn,
@@ -29,18 +30,25 @@ export class ChatLibraryItem {
   @Column({ type: largeColumn("mediumtext"), nullable: true })
   content!: string | null;
 
+  @Index("IDX_chat_library_source")
   @Column({ type: "int", nullable: true })
   sourceMessageId!: number | null;
 
   @Column({ default: false })
   isFavorite!: boolean;
 
+  @Index("IDX_chat_library_folder")
   @Column({ type: "int", nullable: true })
   folderId!: number | null;
 
   /** The chat that generated this media, for "Open source chat". */
+  @Index("IDX_chat_library_conversation")
   @Column({ type: "int", nullable: true })
   conversationId!: number | null;
+
+  @Index("IDX_chat_library_items_deleted")
+  @DeleteDateColumn({ type: Date, nullable: true })
+  deletedAt!: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

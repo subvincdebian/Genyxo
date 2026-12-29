@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, type UIEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { ChatMessageItem } from "@/features/conversation/model/conversation-store";
-import { WorkspaceIcon } from "@/shared/ui/workspace";
+import type { ChatModelOption } from "@/entities/chat-model";
+import { useLanguage } from "@/shared/i18n";
+import { originalId } from "../model/use-answer-actions";
 import styles from "./chat-state.module.css";
-import { StreamingMessageRenderer } from "./StreamingMessageRenderer";
+import { AnswerId } from "../model/answer-context";
+import { AnswerMessage, QuestionMessage, type MessageActions } from "./ChatMessages";
+import { describeModel } from "./ModelPicker";
 
 export interface VirtualizedMessageListProps {
   messages: ChatMessageItem[];
+  models: readonly ChatModelOption[];
+  actions: MessageActions;
+  answering?: boolean;
   className?: string;
   olderLabel?: string;
   onOlder?: () => Promise<void>;
@@ -16,10 +23,22 @@ export interface VirtualizedMessageListProps {
 
 export function VirtualizedMessageList({
   messages,
+  models,
+  actions,
+  answering = false,
   className,
   olderLabel,
   onOlder,
 }: VirtualizedMessageListProps) {
+  const { t } = useLanguage();
+  const describe = useMemo(() => {
+    const known = new Map<string, ChatModelOption>();
+    return (id: string) => {
+      const found = known.get(id) ?? describeModel(models, id);
+      known.set(id, found);
+      return found;
+    };
+  }, [models]);
   const parentRef = useRef<HTMLDivElement | null>(null);
 
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -31,11 +50,23 @@ export function VirtualizedMessageList({
   });
 
   const opened = useRef(false);
-  const older = olderLabel && onOlder ? <div className={styles.older}><button type="button" className={styles.button} onClick={() => {
+  const loadingOlder = useRef(false);
+  const showOlder = () => {
+    if (!onOlder || loadingOlder.current) return;
+    loadingOlder.current = true;
     const element = parentRef.current;
     const from = element ? element.scrollHeight - element.scrollTop : 0;
-    void onOlder().then(() => requestAnimationFrame(() => { if (element) element.scrollTop = element.scrollHeight - from; }));
-  }}>{olderLabel}</button></div> : null;
+    void onOlder().finally(() =>
+      requestAnimationFrame(() => {
+        if (element) element.scrollTop = element.scrollHeight - from;
+        loadingOlder.current = false;
+      }),
+    );
+  };
+  const nearTop = (event: UIEvent<HTMLDivElement>) => {
+    if (olderLabel && opened.current && event.currentTarget.scrollTop < 240) showOlder();
+  };
+  const older = olderLabel ? <div className={styles.older}><button type="button" className={styles.button} onClick={showOlder}>{olderLabel}</button></div> : null;
 
   useEffect(() => {
     if (messages.length === 0) return;
@@ -68,67 +99,37 @@ export function VirtualizedMessageList({
     };
   }, [messages]);
 
-  const renderMessageCard = (message: ChatMessageItem) => {
-    const isUser = message.role === "user";
+  const latest = messages.findLast((message) => message.role === "assistant")?.id;
+  const variants = new Map<string, number>();
+  for (const message of messages) {
+    if (message.role === "assistant" && message.alternativeTo) variants.set(message.alternativeTo, (variants.get(message.alternativeTo) ?? 0) + 1);
+  }
+  const renderMessageCard = (message: ChatMessageItem, still = false) => {
+    if (message.role === "user") return <QuestionMessage message={message} still={still} actions={actions} />;
     return (
-      <article
-        className={isUser ? "user-message" : "bot-message"}
-        style={
-          isUser
-            ? {
-                marginLeft: "auto",
-                width: "fit-content",
-                maxWidth: "82%",
-                padding: "10px 16px",
-                borderRadius: "20px 20px 6px 20px",
-                border: "1px solid var(--gx-border, rgba(255,255,255,0.1))",
-                background: "var(--gx-elevated, rgba(255,255,255,0.06))",
-                color: "var(--gx-text, #f3f7f5)",
-              }
-            : {
-                width: "100%",
-                padding: "4px 2px",
-                color: "var(--gx-text, #f3f7f5)",
-              }
-        }
-      >
-        {message.files?.length ? <div className={styles.files}>{message.files.map((name, index) => <span className={styles.file} key={index}><WorkspaceIcon name="file" size={16} /><span>{name}</span></span>)}</div> : null}
-        {isUser ? (
-          <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: "15px", lineHeight: 1.55 }}>
-            {message.content}
-          </p>
-        ) : (
-          <StreamingMessageRenderer
-            content={message.content}
-            thinking={message.thinking}
-            isStreaming={message.isStreaming}
-          />
-        )}
-        {message.error ? (
-          <p
-            role="alert"
-            style={{
-              margin: "8px 0 0",
-              padding: "8px 12px",
-              borderRadius: "10px",
-              border: "1px solid rgba(255, 107, 107, 0.35)",
-              background: "rgba(255, 107, 107, 0.1)",
-              color: "#ff8f8f",
-              fontSize: "13px",
-              lineHeight: 1.45,
-            }}
-          >
-            {message.error}
-          </p>
-        ) : null}
-      </article>
+      <AnswerId.Provider value={message.id}>
+        <AnswerMessage
+          message={message}
+          latest={message.id === latest}
+          still={still}
+          canCompare={variants.has(originalId(message))}
+          model={message.model ? describe(message.model) : null}
+          actions={actions}
+        />
+      </AnswerId.Provider>
     );
   };
+  const pending = answering ? (
+    <div className="message bot-message gx-pending-reply" data-activity={t("chat.still_answering_label", "Still answering")}>
+      <div className="message-content"><div className="chat-loader" aria-label={t("chat.still_answering", "AI is still answering")} /></div>
+    </div>
+  ) : null;
 
   if (messages.length <= 50) {
     return (
       <div
         ref={parentRef}
+        onScroll={nearTop}
         role="log"
         aria-live="polite"
         aria-label="Conversation messages"
@@ -144,6 +145,7 @@ export function VirtualizedMessageList({
               {renderMessageCard(message)}
             </div>
           ))}
+          {pending}
         </div>
       </div>
     );
@@ -152,6 +154,7 @@ export function VirtualizedMessageList({
   return (
     <div
       ref={parentRef}
+      onScroll={nearTop}
       role="log"
       aria-live="polite"
       aria-label="Conversation messages"
@@ -176,11 +179,12 @@ export function VirtualizedMessageList({
               className="gx:absolute gx:left-0 gx:top-0 gx:w-full gx:pb-5"
               style={{ transform: `translateY(${virtualItem.start}px)` }}
             >
-              {renderMessageCard(message)}
+              {renderMessageCard(message, true)}
             </div>
           );
         })}
       </div>
+      {pending}
     </div>
   );
 }

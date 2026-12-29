@@ -6,6 +6,7 @@ import { useArtifactKinds } from "./artifact-kinds";
 import { artifactKinds, kindOf } from "./artifact-types";
 import type { AppCommands } from "./AppMenu";
 import { includesText } from "./catalog-filters";
+import type { DiskHit } from "./disk-files";
 import { codeTaskOf } from "./chat-actions";
 import { codeApi } from "./code-api";
 import { openedProject } from "./code-project";
@@ -24,8 +25,10 @@ import {
   Loading,
   Problem,
   ProjectGlyph,
+  useFeedback,
 } from "./ui";
 import { keyText } from "./platform";
+import { isMainWindow } from "./windows";
 
 const tabs = [
   "all",
@@ -56,6 +59,7 @@ type Found = Readonly<{
   chats: readonly Conversation[];
   library: readonly LibraryItem[];
   files: readonly string[];
+  disk: readonly DiskHit[];
   error: string | null;
 }>;
 const nothing: Found = {
@@ -63,6 +67,7 @@ const nothing: Found = {
   chats: [],
   library: [],
   files: [],
+  disk: [],
   error: null,
 };
 
@@ -78,6 +83,7 @@ export function Palette({
   run: AppCommands["run"];
 }) {
   const { t, explain } = usePreferences();
+  const { report } = useFeedback();
   const ago = useTimeAgo();
   const {
     chats: store,
@@ -102,7 +108,7 @@ export function Palette({
   const wanted = {
     chats: (shows("chats") || shows("code")) && needle !== "",
     library: shows("library"),
-    files: shows("files") && needle !== "" && folder !== null,
+    files: shows("files") && needle !== "",
   };
   const remote = wanted.chats || wanted.library || wanted.files;
   const request = `${tab}:${needle}`;
@@ -130,10 +136,18 @@ export function Palette({
                 .then((rows) => [...new Set(rows.map((row) => row.path))])
                 .catch(() => [])
             : [],
+          wanted.files ? api.disk.find(needle, 12).catch(() => []) : [],
         ]).then(
-          ([chats, library, files]) =>
+          ([chats, library, files, disk]) =>
             current &&
-            setFound({ query: request, chats, library, files, error: null }),
+            setFound({
+              query: request,
+              chats,
+              library,
+              files,
+              disk,
+              error: null,
+            }),
           (error: unknown) =>
             current &&
             setFound({ ...nothing, query: request, error: explain(error) }),
@@ -220,6 +234,17 @@ export function Palette({
         "",
         () => navigate({ page: "code", task: store.create(null, "code-") }),
       ],
+      ...(isMainWindow
+        ? ([
+            [
+              "meeting",
+              "record",
+              t("Record a meeting", "Записать встречу"),
+              "",
+              () => signal("meeting"),
+            ],
+          ] as const)
+        : []),
       [
         "folder",
         "folder",
@@ -305,9 +330,7 @@ export function Palette({
       note: needle ? (item.snippet ?? undefined) : undefined,
       meta:
         (item.projectId && projectNames.get(item.projectId)) ||
-        (item.lastActivityAt
-          ? ago(item.lastActivityAt)
-          : undefined),
+        (item.lastActivityAt ? ago(item.lastActivityAt) : undefined),
       run: () =>
         code
           ? navigate({ page: "code", task: store.open(item) })
@@ -376,14 +399,25 @@ export function Palette({
           item.status === "connected" ? t("Connected", "Подключён") : undefined,
         run: () => navigate({ page: "plugins", plugin: item.id }),
       })),
-    files: (fresh ? found.files : []).slice(0, 40).map((path) => ({
-      id: `file-${path}`,
-      group: "files",
-      icon: "file",
-      label: path.slice(path.lastIndexOf("/") + 1),
-      note: path,
-      run: () => onFile(path),
-    })),
+    files: [
+      ...(fresh ? found.disk : []).map((item): Entry => ({
+        id: `disk-${item.id}`,
+        group: "files",
+        icon: "drive",
+        label: item.name,
+        note: item.passages[0]?.text.slice(0, 160),
+        meta: item.place.split(/[\\/]/).at(-1),
+        run: () => void api.disk.open(item.id).catch(report),
+      })),
+      ...(fresh ? found.files : []).slice(0, 40).map((path): Entry => ({
+        id: `file-${path}`,
+        group: "files",
+        icon: "file",
+        label: path.slice(path.lastIndexOf("/") + 1),
+        note: path,
+        run: () => onFile(path),
+      })),
+    ],
     settings: [
       ...findSections(needle, t).map((item): Entry => ({
         id: `settings-${item.id}`,
@@ -443,13 +477,14 @@ export function Palette({
         )
       : t(`Search in “${names[tab]}”`, `Поиск: ${names[tab].toLowerCase()}`);
   const empty =
-    tab === "files" && !folder
-      ? t("Open a folder in Code first.", "Сначала откройте папку в Code.")
-      : tab === "files" && !needle
-        ? t("Type a file name.", "Введите имя файла.")
-        : needle
-          ? t("Nothing found", "Ничего не найдено")
-          : t("Nothing here yet", "Здесь пока пусто");
+    tab === "files" && !needle
+      ? t(
+          "Type a name or words from the file.",
+          "Введите название или слова из файла.",
+        )
+      : needle
+        ? t("Nothing found", "Ничего не найдено")
+        : t("Nothing here yet", "Здесь пока пусто");
 
   return (
     <Dialog

@@ -30,10 +30,7 @@
   },
   "type": "module",
   "main": "./dist/extension.cjs",
-  "activationEvents": [
-    "onCommand:genyxo.askSelection",
-    "onCommand:genyxo.setApiKey"
-  ],
+  "activationEvents": [],
   "contributes": {
     "commands": [
       {
@@ -43,8 +40,64 @@
       {
         "command": "genyxo.askSelection",
         "title": "Genyxo: Ask About Selection"
+      },
+      {
+        "command": "genyxo.stop",
+        "title": "Genyxo: Stop Answer",
+        "icon": "$(debug-stop)",
+        "enablement": "genyxo.running"
       }
-    ]
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "genyxo.askSelection",
+          "when": "editorHasSelection",
+          "group": "navigation@90"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "genyxo.stop",
+          "when": "view == genyxo.sidebar && genyxo.running",
+          "group": "navigation"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "genyxo",
+          "title": "Genyxo AI",
+          "icon": "media/genyxo.svg"
+        }
+      ]
+    },
+    "views": {
+      "genyxo": [
+        {
+          "id": "genyxo.sidebar",
+          "name": "Chat",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Genyxo AI",
+      "properties": {
+        "genyxo.baseUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Address of your Genyxo API, for example `https://gateway.example.com`. Your API key is sent to this address."
+        },
+        "genyxo.model": {
+          "type": "string",
+          "default": "gpt-4o-mini",
+          "description": "Model used for answers."
+        }
+      }
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && pnpm run bundle",
@@ -53,7 +106,7 @@
     "publish:vsce": "pnpm run bundle && vsce publish --no-dependencies",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "pnpm run build && node --test dist/security.test.js",
+    "test": "pnpm run build && node --test dist/security.test.js dist/extension.test.js",
     "check": "pnpm run typecheck && pnpm run test"
   },
   "dependencies": {

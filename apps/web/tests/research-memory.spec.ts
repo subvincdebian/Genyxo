@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { authenticate, mockApi } from "./fixtures";
 
-test.fixme(true, "Pending E2E migration from legacy imperative DOM controllers to React 19 stores (post-ee5eb80)");
 
 const sse = (...events: object[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 const sources = [
@@ -26,7 +25,7 @@ async function setup(page: Page, options: { onStream?: (body: Record<string, unk
     if (path === "/chat/stream") {
       options.onStream?.(route.request().postDataJSON());
       if (options.gate) await options.gate;
-      await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: options.reply ?? report, conversationId: 5 }, { done: true, conversationId: 5 }) });
+      await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse({ token: options.reply ?? report, conversationId: 5 }, { status: "done", messageId: 9001, creditBalance: 100, conversationId: 5 }) });
       return true;
     }
     return false;

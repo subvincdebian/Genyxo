@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import {
   artifacts,
@@ -21,7 +21,6 @@ import { PluginsView } from "./Plugins";
 import { PreferencesProvider, usePreferences } from "./preferences-context";
 import { ProjectsView, ProjectView } from "./Projects";
 import { ScheduledView } from "./Scheduled";
-import { SettingsDialog } from "./settings/SettingsPage";
 import { Sidebar } from "./Sidebar";
 import { forgetDocuments } from "./chat-documents";
 import { linkPet } from "./pet-link";
@@ -34,7 +33,10 @@ import { SignIn } from "./SignIn";
 import { FeedbackProvider, IconButton, useFeedback } from "./ui";
 import { useTaskEnding } from "./task-board";
 import { watchNotices } from "./notices";
+import { keepHandoff } from "./handoff-sync";
 import { loadInteractions } from "./interactions";
+import { MeetingBar, MeetingDialog } from "./Meeting";
+import { useSignal } from "./signals";
 import { tellTask, useDesk } from "./use-desk";
 import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
@@ -47,6 +49,8 @@ import "./fonts.css";
 import "./workspace.css";
 import "./prose.css";
 import "./composer.css";
+import "./meeting.css";
+import "./drawing.css";
 import "./chat.css";
 import "./window.css";
 import "./artifact.css";
@@ -55,6 +59,11 @@ import "./slides.css";
 import { isMac } from "./platform";
 import logo from "../../../web/public/images/logo.svg";
 
+const SettingsDialog = lazy(() =>
+  import("./settings/SettingsPage").then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
 function Shell() {
@@ -66,9 +75,13 @@ function Shell() {
     if (account) void loadInteractions(account);
   }, [account]);
   useEffect(() => (isMainWindow ? watchNotices() : undefined), []);
+  useEffect(() => (account ? keepHandoff() : undefined), [account]);
   useEffect(linkPet, []);
   useEffect(keepPetShown, []);
   const [open, setOpen] = useState(() => !narrow());
+  const [meeting, setMeeting] = useState(false);
+  const claimMeeting = useSignal("meeting", () => setMeeting(true));
+  useEffect(claimMeeting, [claimMeeting]);
   const remind = useCallback(
     () => notify(t("Time for a break.", "Время сделать перерыв.")),
     [notify, t],
@@ -218,10 +231,16 @@ function Shell() {
           onClick={toggleSide}
         />
         {isMainWindow && <UpdatePill onRestart={restart} />}
+        {isMainWindow && <MeetingBar />}
         {find && <FindBar request={find} onClose={closeFind} />}
       </div>
       {settings && (
-        <SettingsDialog key={settingsSpot?.id ?? "settings"} tab={settings} />
+        <Suspense fallback={null}>
+          <SettingsDialog
+            key={settingsSpot?.id ?? "settings"}
+            tab={settings}
+          />
+        </Suspense>
       )}
       {search && (
         <Palette
@@ -232,6 +251,7 @@ function Shell() {
         />
       )}
       {dialog && <MenuDialog id={dialog} onClose={closeDialog} />}
+      {meeting && <MeetingDialog onClose={() => setMeeting(false)} />}
     </div>
   );
 }

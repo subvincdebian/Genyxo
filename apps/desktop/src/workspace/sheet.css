@@ -415,9 +415,12 @@
   border-top: 1px solid var(--line);
   font-size: 0.8125rem;
 }
+.gx-sheet-foot > i {
+  flex: 1;
+}
 .gx-sheet-foot > [role="tablist"] {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   align-items: center;
   gap: 0.15rem;
   min-width: 0;
@@ -477,7 +480,7 @@
   padding: 0 0.5rem;
   border-radius: 0.5rem;
   background: var(--glow);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.75rem;
 }
 .gx-sheet-clear .gx-icon {

@@ -13,7 +13,9 @@ const proofSource = readFileSync(new URL("../src/fsd/shared/server/native-ingres
 
 const proxySource = readFileSync(new URL("../src/fsd/shared/server/backend-proxy.ts", import.meta.url), "utf8")
   .replace('import { SITE_URL } from "@/shared/config/site";', 'const SITE_URL = "https://genyxo.com";')
-  .replace('"./native-ingress-proof"', JSON.stringify(moduleURL(proofSource)));
+  .replace('"./native-ingress-proof"', JSON.stringify(moduleURL(proofSource)))
+  .replace('"./portal-route"', JSON.stringify(moduleURL(readFileSync(new URL("../src/fsd/shared/server/portal-route.ts", import.meta.url), "utf8"))))
+  .replace('"./visitor-proof"', JSON.stringify(moduleURL(readFileSync(new URL("../src/fsd/shared/server/visitor-proof.ts", import.meta.url), "utf8"))));
 const workspaceSource = readFileSync(new URL("../src/fsd/features/workspace/model/types.ts", import.meta.url), "utf8");
 
 test("workspace 401 recovery keeps the existing protected Account proxy and distinct outage state", async () => {
@@ -59,16 +61,16 @@ test("workspace 401 recovery keeps the existing protected Account proxy and dist
   try {
     // Local marker survives while server session does not: show sign-in, not raw 401.
     await assert.rejects(workspaceRequest(), error => isWorkspaceSignInError(error.message));
-    // Same-origin GET can succeed with an actual session even with no UI marker.
     cookiePresent = true;
-    marker = null;
     assert.deepEqual(await workspaceRequest(), { projects:[], conversations:[] });
-    // No marker must not turn an automatic preferences write into a server mutation.
+    marker = null;
     const start = requests;
+    await assert.rejects(workspaceRequest(), error => isWorkspaceSignInError(error.message));
     await assert.rejects(workspaceRequest("preferences", { method:"PATCH", body:"{}" }),
       error => isWorkspaceSignInError(error.message));
     assert.equal(requests, start);
     // Infrastructure outage is still retryable and must not be mislabeled as signed out.
+    marker = "gx-cookie.synthetic";
     offline = true;
     await assert.rejects(workspaceRequest(), error => error.message === "Backend unavailable" &&
       !isWorkspaceSignInError(error.message));

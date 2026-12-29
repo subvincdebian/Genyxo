@@ -1,3 +1,4 @@
+import { customIds, ownProviders, type OwnProviderId } from "./own-keys.ts";
 import {
   chatTitle,
   count,
@@ -66,6 +67,59 @@ export type Model = Readonly<{
   contextTokens: number | null;
 }>;
 export type Models = Readonly<{ auto: string; items: readonly Model[] }>;
+export type OwnModel = Readonly<{
+  id: string;
+  label: string;
+  provider: OwnProviderId;
+  service: string;
+}>;
+export type OwnKeys = Readonly<{
+  items: readonly Readonly<{
+    provider: OwnProviderId;
+    hint: string;
+    name: string;
+    address: string;
+  }>[];
+  models: readonly OwnModel[];
+}>;
+const ownProvider = (value: unknown): OwnProviderId | null =>
+  [...ownProviders.map(({ id }) => id), ...customIds].find(
+    (id) => id === value,
+  ) ?? null;
+export function readOwnKeys(value: unknown): OwnKeys {
+  const source = isRow(value) ? value : {};
+  const items = rows(source.items, (row) => {
+    const provider = ownProvider(row.provider);
+    return provider
+      ? {
+          provider,
+          hint: text(row.hint),
+          name:
+            ownProviders.find(({ id }) => id === provider)?.name ??
+            text(row.name, provider),
+          address: text(row.address),
+        }
+      : null;
+  });
+  return {
+    items,
+    models: rows(source.models, (row) => {
+      const id = text(row.id);
+      const provider = ownProvider(row.provider);
+      return id && provider
+        ? {
+            id,
+            label: text(row.label, id),
+            provider,
+            service:
+              items.find((item) => item.provider === provider)?.name ??
+              provider,
+          }
+        : null;
+    }),
+  };
+}
+
 export function readModels(value: unknown): Models {
   const source = isRow(value) ? value : {};
   return {
@@ -297,6 +351,49 @@ export type Task = Readonly<{
   newChat: boolean;
   notify: TaskNotify;
 }>;
+export type TaskRun = Readonly<{
+  at: string;
+  finishedAt: string;
+  failed: boolean;
+  error: string | null;
+  cost: number;
+  conversationId: number | null;
+}>;
+export function readTaskRun(row: Row): TaskRun | null {
+  const at = text(row.at);
+  if (!at) return null;
+  return {
+    at,
+    finishedAt: text(row.finishedAt, at),
+    failed: row.status === "failed",
+    error: maybe(row.error),
+    cost: typeof row.cost === "number" ? row.cost : 0,
+    conversationId: identity(row.conversationId),
+  };
+}
+
+export const trashKinds = ["chat", "project", "library"] as const;
+export type TrashKind = (typeof trashKinds)[number];
+export type Trashed = Readonly<{
+  kind: TrashKind;
+  id: number;
+  name: string;
+  deletedAt: string;
+  expiresAt: string;
+}>;
+export function readTrashed(row: Row): Trashed | null {
+  const id = identity(row.id);
+  const kind = trashKinds.find((item) => item === row.kind);
+  if (id === null || !kind) return null;
+  return {
+    kind,
+    id,
+    name: text(row.name),
+    deletedAt: text(row.deletedAt),
+    expiresAt: text(row.expiresAt),
+  };
+}
+
 export function readTask(row: Row): Task | null {
   const id = identity(row.id);
   const schedule = isRow(row.schedule) ? row.schedule : {};
@@ -402,6 +499,14 @@ export function readSkill(row: Row): Skill | null {
         shared: row.isPublic === true,
       };
 }
+const SKILL_QUERY = 100;
+export const skillQuery = (text: string) =>
+  text
+    .trim()
+    .slice(0, SKILL_QUERY)
+    .replace(/\p{Cs}$/u, "")
+    .trim();
+
 export type SkillView = "popular" | "trending" | "official";
 export type SkillSafety = "safe" | "caution" | "danger" | "unchecked";
 export type CatalogSkill = Readonly<{

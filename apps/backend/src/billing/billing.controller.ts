@@ -6,12 +6,14 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Request,
   UseGuards,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { CursorDto } from "../notifications/notifications.dto";
 import { BillingService } from "./billing.service";
 import { BillingProfileDto, SetupConfirmDto } from "./billing.dto";
 
@@ -34,8 +36,8 @@ export class BillingController {
   }
 
   @Get("purchases")
-  purchases(@Request() req) {
-    return this.billing.purchases(req.user.id);
+  purchases(@Request() req, @Query() page: CursorDto) {
+    return this.billing.purchases(req.user.id, page);
   }
 
   @Get("payment-methods")

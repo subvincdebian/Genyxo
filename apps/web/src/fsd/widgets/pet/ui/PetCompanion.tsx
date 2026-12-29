@@ -1,6 +1,6 @@
 "use client";
 import { SafeImage } from "@/shared/ui/SafeImage";
-import DOMPurify from "dompurify";
+import { answerHtml } from "@/shared/lib/answer-html";
 import { marked } from "marked";
 import {
   useCallback,
@@ -123,6 +123,7 @@ const WAVE = (
 
 /** One answer, typed out smoothly with a breathing caret, as in the main chat. */
 function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean }) {
+  const { t } = useLanguage();
   const shown = useTypewriter(message.text, Boolean(message.streaming), reduced);
   const typing = Boolean(message.streaming) || shown.length < message.text.length;
   const [copied, setCopied] = useState(false);
@@ -130,7 +131,7 @@ function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean 
     return (
       <div className={styles.thinking} role="status">
         <span className={styles.orb} aria-hidden="true" />
-        <span className={styles.shimmer}>{message.activity || "Thinking"}</span>
+        <span className={styles.shimmer}>{t(`pets.${message.activity || "thinking"}`, "Thinking")}</span>
       </div>
     );
   return (
@@ -139,7 +140,7 @@ function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean 
         <div
           className={styles.markdown}
           dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(marked.parse(typing ? closeOpenFence(shown) : message.text, { async: false })),
+            __html: answerHtml(marked.parse(typing ? closeOpenFence(shown) : message.text, { async: false })),
           }}
         />
       )}
@@ -156,8 +157,8 @@ function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean 
           )}
           <button
             type="button"
-            aria-label={copied ? "Copied" : "Copy answer"}
-            title={copied ? "Copied" : "Copy"}
+            aria-label={copied ? t("pets.copied", "Copied") : t("pets.copy", "Copy answer")}
+            title={copied ? t("pets.copied", "Copied") : t("pets.copy", "Copy answer")}
             onClick={() => {
               void navigator.clipboard?.writeText(message.text).then(() => {
                 setCopied(true);
@@ -174,14 +175,14 @@ function PetReply({ message, reduced }: { message: PetMessage; reduced: boolean 
 }
 const activityFor = (model: string, mode: PetMode | null) =>
   model === IMAGE_MODEL
-    ? "Creating your image"
+    ? "creating_image"
     : model === VIDEO_MODEL
-      ? "Starting your video"
+      ? "starting_video"
       : mode === "search"
-        ? "Searching the web"
+        ? "searching_web"
         : mode === "research"
-          ? "Researching"
-          : "Thinking";
+          ? "researching"
+          : "thinking";
 
 export function PetCompanion({ loadVoice }: { loadVoice: LoadVoice }) {
   // Finish a transition the pet started on the previous page.
@@ -454,7 +455,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
         quote: about || undefined,
         files: attachments.map((item) => item.name),
       },
-      { id: replyId, role: "pet", text: "", streaming: true, model, activity: about || attachments.length ? "Reading" : activityFor(model, mode) },
+      { id: replyId, role: "pet", text: "", streaming: true, model, activity: about || attachments.length ? "reading" : activityFor(model, mode) },
     ]);
     nextId.current += 2;
     setNotice("");
@@ -822,7 +823,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
             {(files.length > 0 || mode || skill || project || quote) && (
               <div className={styles.chips}>
                 {quote && (
-                  <button type="button" className={styles.chip} title="Remove the selected text" onClick={() => setQuote("")}>
+                  <button type="button" className={styles.chip} title={t("pets.remove_quote", "Remove the selected text")} onClick={() => setQuote("")}>
                     <span className={styles.chipIcon}>
                       <WorkspaceIcon name="edit" size={14} />
                     </span>
@@ -831,14 +832,14 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                   </button>
                 )}
                 {mode && (
-                  <button type="button" className={styles.chip} data-kind="mode" title={`Turn off ${MODE_TITLES[mode]}`} onClick={() => setMode(null)}>
+                  <button type="button" className={styles.chip} data-kind="mode" title={`${text("turn_off", "Turn off")}: ${text(`mode_${mode}`, MODE_TITLES[mode])}`} onClick={() => setMode(null)}>
                     <span className={styles.chipIcon}>{modeIcon(mode, 14)}</span>
                     <span className={styles.chipClose}>{icon(ICONS.close)}</span>
-                    {MODE_TITLES[mode]}
+                    {text(`mode_${mode}`, MODE_TITLES[mode])}
                   </button>
                 )}
                 {project && (
-                  <button type="button" className={styles.chip} title="Stop using this project" onClick={() => chooseProject(null)}>
+                  <button type="button" className={styles.chip} title={t("pets.remove_project", "Stop using this project")} onClick={() => chooseProject(null)}>
                     <span className={styles.chipIcon}>
                       <WorkspaceIcon name="folder" size={14} />
                     </span>
@@ -847,7 +848,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                   </button>
                 )}
                 {skill && (
-                  <button type="button" className={styles.chip} title="Remove this skill" onClick={() => setSkill(null)}>
+                  <button type="button" className={styles.chip} title={t("pets.remove_skill", "Remove this skill")} onClick={() => setSkill(null)}>
                     <span className={styles.chipIcon}>
                       <WorkspaceIcon name="sparkles" size={14} />
                     </span>
@@ -880,17 +881,17 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
               maxLength={8000}
               placeholder={
                 dictation === "listening"
-                  ? "Listening…"
+                  ? t("pets.listening", "Listening…")
                   : dictation === "transcribing"
-                    ? "Transcribing…"
+                    ? t("pets.transcribing", "Transcribing…")
                     : model === IMAGE_MODEL
-                      ? "Describe the image you want…"
+                      ? t("pets.describe_image", "Describe the image you want…")
                       : model === VIDEO_MODEL
-                        ? "Describe the video you want…"
+                        ? t("pets.describe_video", "Describe the video you want…")
                         : mode === "search"
-                          ? "Search the web…"
+                          ? t("pets.search_web", "Search the web…")
                           : mode === "research"
-                            ? "What should I research?"
+                            ? t("pets.research_what", "What should I research?")
                             : `${text("ask", "Ask")} ${pet.name}…`
               }
               aria-label={`${text("ask", "Ask")} ${pet.name}`}
@@ -921,8 +922,8 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                 ref={setPlusButton}
                 type="button"
                 className={styles.tool}
-                aria-label="Add files and more"
-                title="Add files and more"
+                aria-label={t("pets.add_files", "Add files and more")}
+                title={t("pets.add_files", "Add files and more")}
                 aria-haspopup="dialog"
                 aria-expanded={popover === "plus"}
                 data-open={popover === "plus"}
@@ -935,7 +936,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                 ref={setModelButton}
                 type="button"
                 className={styles.modelButton}
-                aria-label={`Model: ${findPetModel(model).label}. Change model`}
+                aria-label={`${t("pets.choose_model", "Choose a model")}: ${findPetModel(model).label}`}
                 aria-haspopup="dialog"
                 aria-expanded={popover === "model"}
                 data-open={popover === "model"}
@@ -949,8 +950,8 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
                 type="button"
                 className={styles.tool}
                 data-state={dictation}
-                aria-label={dictation === "listening" ? "Stop dictation" : dictation === "transcribing" ? "Transcribing" : "Dictate a message"}
-                title={dictation === "listening" ? "Stop dictation" : "Dictate"}
+                aria-label={dictation === "listening" ? t("pets.stop_dictation", "Stop dictation") : dictation === "transcribing" ? t("pets.transcribing_short", "Transcribing") : t("pets.dictate", "Dictate a message")}
+                title={dictation === "listening" ? t("pets.stop_dictation", "Stop dictation") : t("pets.dictate", "Dictate a message")}
                 disabled={dictation === "transcribing"}
                 onClick={toggleDictation}
               >
@@ -988,7 +989,7 @@ function Pet({ loadVoice }: { loadVoice: LoadVoice }) {
               align={lastPopover === "plus" ? "start" : "end"}
               width={lastPopover === "plus" ? 330 : 300}
               cap={lastPopover === "plus" ? 340 : 360}
-              label={lastPopover === "plus" ? "Add to your message" : "Choose a model"}
+              label={lastPopover === "plus" ? t("pets.add_to_message", "Add to your message") : t("pets.choose_model", "Choose a model")}
               accent={pet.accent}
               onClose={() => setPopover(null)}
             >

@@ -8,6 +8,8 @@ import (
 	"github.com/genyxo/ai-gateway/internal/providers"
 )
 
+func degrees(v float64) *float64 { return &v }
+
 func TestSemanticCache_ExactAndSemanticHit(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.SimilarityThreshold = 0.75
@@ -15,17 +17,18 @@ func TestSemanticCache_ExactAndSemanticHit(t *testing.T) {
 
 	req1 := providers.Request{
 		OrgID:        "org-1",
+		UserID:       "user-1",
 		Model:        "gpt-4o",
 		SystemPrompt: "You are a helpful assistant.",
 		Messages:     []providers.Message{{Role: "user", Content: "How do I reset my corporate VPN password?"}},
-		Temperature:  0.1,
+		Temperature:  degrees(0.1),
 	}
 
 	if res := c.Lookup(context.Background(), req1); res.Hit {
 		t.Fatalf("expected miss on empty cache")
 	}
 
-	c.Store(context.Background(), req1, "Visit portal.corp/vpn-reset.", "openai", "stop", providers.Usage{
+	c.Store(context.Background(), req1, "Visit portal.corp/vpn-reset.", "openai", "gpt-4o", "stop", providers.Usage{
 		InputTokens: 40, OutputTokens: 15, TotalTokens: 55,
 	})
 
@@ -55,6 +58,16 @@ func TestSemanticCache_ExactAndSemanticHit(t *testing.T) {
 		t.Fatalf("expected tenant isolation miss for org-2")
 	}
 
+	reqOtherUser := req1
+	reqOtherUser.UserID = "user-2"
+	reqNobody := req1
+	reqNobody.UserID = ""
+	for _, other := range []providers.Request{reqOtherUser, reqNobody} {
+		if c.Lookup(context.Background(), other).Hit {
+			t.Fatalf("an answer reached another person: %q", other.UserID)
+		}
+	}
+
 	stats := c.Stats()
 	if stats.HitsExact != 1 || stats.HitsSemantic != 1 || stats.TokensSaved != 110 {
 		t.Fatalf("unexpected stats: %+v", stats)
@@ -69,18 +82,19 @@ func TestSemanticCache_HighTempAndTTL(t *testing.T) {
 
 	hotReq := providers.Request{
 		OrgID:       "org-1",
+		UserID:      "user-1",
 		Model:       "gpt-4o",
 		Messages:    []providers.Message{{Role: "user", Content: "Write a creative poem"}},
-		Temperature: 0.9,
+		Temperature: degrees(0.9),
 	}
-	c.Store(context.Background(), hotReq, "Roses are red", "openai", "stop", providers.Usage{TotalTokens: 10})
+	c.Store(context.Background(), hotReq, "Roses are red", "openai", "gpt-4o", "stop", providers.Usage{TotalTokens: 10})
 	if res := c.Lookup(context.Background(), hotReq); res.Hit {
 		t.Fatalf("high-temperature request should bypass cache")
 	}
 
 	coldReq := hotReq
-	coldReq.Temperature = 0.0
-	c.Store(context.Background(), coldReq, "Deterministic answer", "openai", "stop", providers.Usage{TotalTokens: 10})
+	coldReq.Temperature = degrees(0)
+	c.Store(context.Background(), coldReq, "Deterministic answer", "openai", "gpt-4o", "stop", providers.Usage{TotalTokens: 10})
 	time.Sleep(30 * time.Millisecond)
 	if res := c.Lookup(context.Background(), coldReq); res.Hit {
 		t.Fatalf("expired entry should miss")

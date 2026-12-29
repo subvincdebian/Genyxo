@@ -622,6 +622,77 @@ describe("scheduled service", () => {
     });
   });
 
+  it("pauses after five failures in a row, says so once and lists the runs", async () => {
+    const rows: any[] = [];
+    const records = {
+      rows,
+      count: async () => 0,
+      create: (row: any) => row,
+      save: async (row: any) => {
+        if (!row.id) {
+          row.id = 1;
+          rows.push(row);
+        }
+        return row;
+      },
+      findOne: async ({ where }: any) =>
+        rows.find(
+          (row) => row.id === where.id && row.userId === where.userId,
+        ) ?? null,
+      manager: {
+        transaction: (_level: string, run: any) =>
+          run({ getRepository: () => records }),
+      },
+    };
+    const notify = jest.fn(async () => undefined);
+    const pauseTaskSchedule = jest.fn(async () => undefined);
+    const service = new ScheduledService(
+      records as any,
+      {
+        findOne: async () => ({ id: 3 }),
+        find: async () => [{ id: 3, publicId: "key" }],
+      } as any,
+      { deductCredits: async () => false } as any,
+      { getModelConfig: () => ({ cost: 2 }) } as any,
+      { get: () => ({}) } as any,
+      { notify } as any,
+      { upsertTaskSchedule: async () => undefined, pauseTaskSchedule } as any,
+    );
+    const task = await service.create(
+      1,
+      {
+        title: "News",
+        prompt: "News",
+        repeat: "daily",
+        time: "09:00",
+        notify: "none",
+      },
+      { conversationId: 3, timezone: "UTC" },
+    );
+    for (let run = 0; run < 6; run += 1) await service.run(rows[0], true);
+    expect(await service.get(1, task.id)).toMatchObject({
+      status: "paused",
+      runs: 5,
+      failures: 5,
+    });
+    expect(pauseTaskSchedule).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ title: "Scheduled task paused: News" }),
+    );
+    const { items } = await service.history(1, task.id);
+    expect(items).toHaveLength(5);
+    expect(items[0]).toMatchObject({
+      status: "failed",
+      error: "Not enough credits",
+      cost: 0,
+      conversationId: 3,
+      link: "/c/key",
+    });
+    await expect(service.history(2, task.id)).rejects.toThrow("not found");
+  });
+
   it("keeps the error when a run fails and validates edits", async () => {
     const { records, conversations } = fakeRepos();
     const chat = {

@@ -218,6 +218,9 @@ try {
     await filters
       .getByRole("menuitem", { name: /Скопировать ссылку/ })
       .waitFor();
+    await filters.waitForFunction(() =>
+      document.activeElement?.closest('[role="menu"]'),
+    );
   };
   await actions("Сайт");
   await shot(filters, "project-menu");
@@ -237,10 +240,9 @@ try {
   assert.deepEqual(await cards(), ["Альфа"]);
   await actions("Альфа");
   await filters.keyboard.press("Backspace");
-  await filters
-    .locator("dialog")
-    .getByRole("button", { name: "Отмена" })
-    .click();
+  await filters.getByText("Проект удалён").waitFor();
+  await button(filters, "Отменить").click();
+  await filters.locator(".gx-card", { hasText: "Альфа" }).waitFor();
   assert.deepEqual(await cards(), ["Альфа"]);
   await pick("Активные");
 
