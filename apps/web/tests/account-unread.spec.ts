@@ -33,13 +33,15 @@ test("reading notifications updates the open account menu across tabs", async ({
     await expect(tab.locator("#notifList li[data-unread]")).toHaveCount(2);
   }
   await observer.locator(".ws-footer-menu").click();
-  const badge = observer.locator('.ws-menu-count');
+  // The exit animation can briefly leave an inert, aria-hidden copy in the DOM.
+  const openMenu = observer.getByRole("menu");
+  const badge = openMenu.locator(".ws-menu-count");
   await expect(badge).toHaveText("2");
   await page.locator("#notifList li[data-unread] button:first-child").first().click();
   await expect(badge).toHaveText("1");
   await expect(observer.locator("#notifList li[data-unread]")).toHaveCount(1);
   await page.getByRole("button", { name: "Mark all read" }).click();
-  await expect(observer.getByRole("menu")).toBeVisible();
+  await expect(openMenu).toBeVisible();
   await expect(badge).toHaveCount(0, {timeout: 12000});
   await expect(observer.locator("#notifList li[data-unread]")).toHaveCount(0);
 });
