@@ -3,6 +3,8 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.5.2 --activate
 COPY . .
+# Turbo 2.5 only reads the build graph. Omit host cache limits in this layer.
+RUN node -e "const c=require('./turbo.json'); delete c.cacheMaxAge; delete c.cacheMaxSize; require('fs').writeFileSync('turbo.json', JSON.stringify(c))"
 RUN pnpm dlx turbo@2.5.4 prune genyxo-agent-browser --docker
 
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS dependencies
