@@ -189,10 +189,19 @@ services:
       - |
         corepack pnpm install --frozen-lockfile --filter subscription-api-backend...
         corepack pnpm --filter @genyxo/db --filter @genyxo/contracts build
+        corepack pnpm --filter subscription-api-backend run db:migrate
         exec corepack pnpm --filter subscription-api-backend run start:dev
     env_file: !override
       - '$backendEnv'
     environment:
+      # Never let a developer's .env redirect automatic migrations to a remote DB.
+      DB_TYPE: "mysql"
+      MYSQLHOST: "mysql"
+      MYSQLPORT: "3306"
+      MYSQLDATABASE: "genyxo"
+      DATABASE_URL: ""
+      MYSQL_TIDB_HOST: ""
+      MYSQL_REPLICA_HOST: ""
       GENYXO_DB_SYNC: "false"
       REDIS_URL: ""
       REDIS_PUBLIC_URL: ""
@@ -204,7 +213,7 @@ services:
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/liveness').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
       interval: 10s
-      start_period: 180s
+      start_period: 360s
       retries: 6
     volumes: !reset []
     develop:
@@ -261,7 +270,7 @@ Get-CimInstance Win32_Process -Filter "Name = 'docker-compose.exe'" |
 # A checkout from before the workspace migration can use the existing backend.
 if ($FrontendOnly) { $services = @('frontend') }
 $buildFlag = if ($UseExistingImages) { '--no-build' } else { '--build' }
-docker @composeArgs up -d --no-deps $buildFlag --wait --wait-timeout 360 @services
+docker @composeArgs up -d --no-deps $buildFlag --wait --wait-timeout 480 @services
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Live source: $root"

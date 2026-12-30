@@ -151,6 +151,8 @@ Phone control: off by default and separate for each chat. The QR code works once
 
 ## Sidebar
 
+If workspace loading fails, show the localized fallback with a retry button. Keep server diagnostics out of the sidebar. A signed-out session retains its sign-in actions.
+
 When projects are enabled, the web sidebar keeps **Create project** available even before the first project exists. Touch users can see the action without hovering.
 
 **More** lists the sections the user removed and **Edit sidebar…**. The editor has a checkbox and a drag handle for every section; arrow keys on the handle move a row. **Done** saves `preferences.sidebar` (`order`, `hidden`) to the account, so the site and desktop match. A section unknown to a client keeps its saved place. A failed save returns the earlier layout.

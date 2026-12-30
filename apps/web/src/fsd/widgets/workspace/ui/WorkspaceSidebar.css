@@ -678,9 +678,40 @@
 .ws-skeleton-section { margin-bottom: 20px; }
 .ws-skeleton-row { display: flex; align-items: center; gap: 10px; height: 36px; }
 .ws-sidebar-load-error {
-  padding: 10px;
-  color: var(--ws-sidebar-muted);
-  line-height: 1.5;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 16px 10px;
+  padding: 16px 12px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  text-align: center;
+}
+.ws-sidebar-load-error p {
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.ws-sidebar-load-error button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ws-sidebar-selection);
+}
+@media (hover: hover) {
+  .ws-sidebar-load-error button:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+}
+@media (pointer: coarse) {
+  .ws-sidebar-load-error button { min-height: 44px; }
 }
 .ws-project-create-form {
   display: flex;

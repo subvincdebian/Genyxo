@@ -109,6 +109,21 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("workspace failure hides server details and retry restores chats", async ({ page }) => {
+  const failure = "Unknown column 'User.blockedAt' in 'field list'";
+  await page.route("**/api/chat/workspace", route =>
+    route.fulfill({ status: 500, json: { message: failure, detail: failure } }),
+  );
+  await page.goto("/chat");
+  const panel = page.locator(".ws-sidebar-load-error");
+  await expect(panel).toContainText("Unable to load workspace");
+  await expect(page.locator("body")).not.toContainText(failure);
+  await page.unroute("**/api/chat/workspace");
+  await panel.getByRole("button", { name: "Retry" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('[data-workspace-chat="31"]')).toBeVisible();
+});
+
 test("pin, move and preferences update the real API and restore section ownership", async ({page}) => {
   await page.goto("/chat");
   const row = page.locator('[data-workspace-chat="31"]');

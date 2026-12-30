@@ -1121,12 +1121,14 @@ export function WorkspaceSidebar({
           </div>
         ) : error ? (
           <div className="ws-sidebar-load-error" role="alert">
-            <p>{error}</p>
+            <p>{label("loadError")}</p>
             <button
               type="button"
-              className="ws-btn"
               onClick={() => void refresh()}
             >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 10a8 8 0 1 0-.6 5M20 5v5h-5" />
+              </svg>
               {label("retry")}
             </button>
           </div>

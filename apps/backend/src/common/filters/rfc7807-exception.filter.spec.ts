@@ -110,8 +110,25 @@ describe("Rfc7807ExceptionFilter", () => {
         title: "Internal Server Error",
         status: 500,
         statusCode: 500,
+        detail: "An internal server error occurred.",
+        message: "An internal server error occurred.",
       }),
     );
+  });
+
+  it("keeps wrapped database errors out of both public error formats", () => {
+    const reason = "Unknown column 'User.blockedAt' in 'field list'";
+    filter.catch(new HttpException({ message: [reason] }, 503), mockHost);
+
+    const [body] = mockResponse.send.mock.calls[0];
+    expect(body).toMatchObject({
+      status: 503,
+      statusCode: 503,
+      detail: "An internal server error occurred.",
+      message: "An internal server error occurred.",
+      correlationId: mockRequest.id,
+    });
+    expect(JSON.stringify(body)).not.toContain(reason);
   });
 
   it("should not send response if already sent", () => {
