@@ -130,26 +130,35 @@ async function buttons(page) {
   await first.waitFor();
   await button(first, "Закрепить главу").click();
   await button(first, "Открепить главу").waitFor();
-  await button(page, "Главы").click();
-  await page.getByRole("menuitem", { name: "Первые шаги" }).waitFor();
+  const rail = page.getByRole("navigation", { name: "Главы" });
+  await rail.hover();
+  await rail.getByRole("button", { name: "Начало чата" }).waitFor();
+  await page.waitForTimeout(250);
   await shot(page, "chapters");
-  await page.getByRole("menuitem", { name: "Первые шаги" }).click();
-  await button(first, "Хороший ответ").click();
+  await rail.getByRole("button", { name: "Первые шаги" }).click();
+  const rate = async (name) => {
+    await button(first, "Оценить ответ").click();
+    await page.getByRole("menuitemradio", { name }).click();
+  };
+  assert.equal(await button(first, "Хороший ответ").count(), 0);
+  await button(first, "Оценить ответ").click();
+  await page.waitForTimeout(250);
+  await shot(page, "rate");
+  await page.keyboard.press("Escape");
+  await rate("Хороший ответ");
   assert.deepEqual((await calls(page, "conversations-mark")).at(-1), {
     id: 9,
     messageId: 2,
     rating: "up",
   });
   await page.evaluate(() => (window.qa.refuseMark = true));
-  await button(first, "Плохой ответ").click();
+  await rate("Плохой ответ");
   await page.waitForFunction(
     () =>
       window.qa.calls.filter(([id]) => id === "conversations-mark").length ===
       3,
   );
-  await first
-    .getByRole("button", { name: "Хороший ответ", pressed: true })
-    .waitFor();
+  await first.locator('.gx-rate-icon[data-rating="up"]').waitFor();
   await page.evaluate(() => (window.qa.refuseMark = false));
   await button(first, "Новая ветка отсюда").hover();
   await shot(page, "answer-buttons");
@@ -172,15 +181,20 @@ async function buttons(page) {
   await emit(page, { token: "Пять человек находят почти все ошибки." });
   await emit(page, { status: "done", messageId: 31 });
   await button(page, "Активность (Ctrl+Shift+A)").click();
-  await side.getByText("бриф.pdf").waitFor();
-  await side.getByText("example.com").waitFor();
+  const pane = page.getByRole("complementary", { name: "Активность" });
+  await pane.getByText("бриф.pdf").waitFor();
+  await pane.getByText("example.com").waitFor();
+  await page.locator('.gx-main[data-pane="card"]').waitFor();
+  assert.ok(await side.isVisible());
   const log = page.locator(".gx-main .gx-work").first();
   await log.getByRole("button", { name: /1 шаг/ }).click();
   await log.getByText("Поиск в интернете").waitFor();
   assert.equal(await log.getByText("Чтение истории чата").count(), 0);
-  assert.equal(await side.getByText("Поиск в интернете").count(), 0);
+  assert.equal(await pane.getByText("Поиск в интернете").count(), 0);
   await shot(page, "summary");
   await button(page, "Активность (Ctrl+Shift+A)").click();
+  await pane.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /Скрыть боковую панель/ }).click();
 
   await button(first, "Новая ветка отсюда").click();
   await page.getByText("Ветка чата").waitFor();
@@ -214,11 +228,25 @@ async function header(page) {
   await shot(page, "device-off");
   await page.keyboard.press("Escape");
   await button(page, "Поделиться чатом").click();
-  await button(page, "Создать публичную ссылку").click();
+  const personal = page.getByRole("radio", { name: /Личный/ });
+  const open = page.getByRole("radio", { name: /Публичный/ });
+  await page.getByLabel("Ссылка для вашего аккаунта").waitFor();
+  assert.equal(await personal.getAttribute("aria-checked"), "true");
+  await page.waitForTimeout(250);
+  await shot(page, "share-private");
+  await open.click();
   await page.getByLabel("Публичная ссылка").waitFor();
+  assert.equal(await open.getAttribute("aria-checked"), "true");
+  await page.waitForTimeout(250);
   await shot(page, "share");
-  await button(page, "Отключить ссылку").click();
-  await button(page, "Создать публичную ссылку").waitFor();
+  await personal.click();
+  await page.getByLabel("Ссылка для вашего аккаунта").waitFor();
+  assert.deepEqual(
+    (await calls(page, "conversations-share"))
+      .slice(-2)
+      .map((item) => item.action),
+    ["create", "delete"],
+  );
   await page.keyboard.press("Escape");
   await button(page, "Действия с чатом").click();
   await shot(page, "chat-menu");
@@ -274,6 +302,51 @@ async function folder(page) {
     await button(page, "Права агента: Спрашивать всегда").count(),
     0,
   );
+}
+
+const nativeMenu = (page, selector) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((element) =>
+      element.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      ),
+    );
+
+async function rightClick(page) {
+  assert.equal(await nativeMenu(page, "main"), false);
+  assert.equal(await nativeMenu(page, ".gx-row"), false);
+  await page.keyboard.press("Escape");
+  assert.equal(await nativeMenu(page, "textarea"), true);
+  const history = await page.locator(".gx-history").boundingBox();
+  const open = () =>
+    page.mouse.click(history.x + 60, history.y + history.height - 4, {
+      button: "right",
+    });
+  await open();
+  await page.getByRole("menuitem", { name: "Новый раздел…" }).waitFor();
+  await shot(page, "sidebar-menu");
+  await page.getByRole("menuitem", { name: "Свернуть всё" }).click();
+  await page.waitForFunction(
+    () => !document.querySelector(".gx-group:not([data-folded])"),
+  );
+  await open();
+  assert.ok(
+    await page.getByRole("menuitem", { name: "Свернуть всё" }).isDisabled(),
+  );
+  await page.getByRole("menuitem", { name: "Развернуть всё" }).click();
+  await page.waitForFunction(
+    () => !document.querySelector(".gx-group[data-folded]"),
+  );
+  await open();
+  await page.getByRole("menuitem", { name: /Группировка/ }).click();
+  await page.getByRole("menuitemradio", { name: "По дате" }).click();
+  await page.locator(".gx-group h3").first().waitFor();
+  await open();
+  await page.getByRole("menuitem", { name: /Группировка/ }).click();
+  await page.getByRole("menuitemradio", { name: "Без групп" }).click();
+  await page.locator(".gx-group h3").first().waitFor({ state: "detached" });
 }
 
 async function groups(page) {
@@ -441,6 +514,7 @@ try {
         await buttons(page);
         await header(page);
         await folder(page);
+        await rightClick(page);
         await groups(page);
         await plus(page);
       } catch (error) {

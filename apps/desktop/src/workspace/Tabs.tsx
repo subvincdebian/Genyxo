@@ -1,12 +1,14 @@
 import { useId, type KeyboardEvent } from "react";
 import { usePreferences } from "./preferences-context";
-import { Icon, IconButton, type IconName } from "./ui";
+import { Icon, IconButton, Spinner, type IconName } from "./ui";
 
 export type TabItem = Readonly<{
   id: string;
   label: string;
   title?: string;
   icon?: IconName;
+  image?: string | null;
+  busy?: boolean;
 }>;
 
 export function Tabs({
@@ -76,7 +78,13 @@ export function Tabs({
             title={item.title}
             onClick={() => onSelect(item.id)}
           >
-            {item.icon && <Icon name={item.icon} />}
+            {item.busy ? (
+              <Spinner />
+            ) : item.image ? (
+              <img src={item.image} alt="" draggable={false} />
+            ) : (
+              item.icon && <Icon name={item.icon} />
+            )}
             <span>{item.label}</span>
           </button>
           <IconButton

@@ -11,16 +11,19 @@ import {
 import { Answer, UserMessage } from "./Answer";
 import { artifacts, useChat, useWorkspace } from "./app-context";
 import { useArtifactKinds } from "./artifact-kinds";
+import { BrowserStrip } from "./BrowserWork";
 import { useChatActions } from "./chat-actions";
+import { ChapterRail } from "./ChapterRail";
 import { ChatHeader } from "./ChatHeader";
-import type { Draft } from "./chat-store";
+import { emptyDraft, type Draft } from "./chat-store";
 import { isHidden } from "./chat-summary";
 import { groupTurns } from "./chat-work";
 import { needsApproval, type Action, type AgentMode } from "./code-agent";
 import { codeApi, type CodeProject, type CodeStatus } from "./code-api";
 import { AccessPicker, CodeBar } from "./CodeBar";
 import { named, targetOf } from "./code-folders";
-import { codeStore } from "./code-instance";
+import { codeStore, isBusy, sendQueue, watchBusy } from "./code-instance";
+import { QueuedMessages } from "./QueuedMessages";
 import { setShownTask } from "./code-project";
 import { stepKey, type Step } from "./code-store";
 import { Chip, Composer, type ComposerHandle } from "./Composer";
@@ -28,6 +31,8 @@ import { HomeOrb } from "./HomeOrb";
 import type { QuickAction } from "./ComposerMenu";
 import { keepParts, useParts } from "./local-marks";
 import { ownSettings } from "./own-settings";
+import { isMac } from "./platform";
+import { planOf, planWork } from "./plan-steps";
 import { usePreferences } from "./preferences-context";
 import { isKey } from "./shortcuts";
 import { useSignal } from "./signals";
@@ -38,6 +43,7 @@ import { Welcome } from "./Welcome";
 import { Continue, useDeviceName } from "./Continue";
 import { useBroughtDraft } from "./handoff-sync";
 
+const queueKey = isMac ? "⌘+Enter" : "Ctrl+Enter";
 const noSteps: Readonly<Record<string, Step>> = {};
 const lang = () => document.documentElement.lang === "ru";
 const calm = () =>
@@ -56,7 +62,6 @@ export function Talk({
   projects,
   chatKey,
   settled = true,
-  onNew,
   onChange,
   onSelect,
   onOpen,
@@ -68,7 +73,6 @@ export function Talk({
   projects: readonly CodeProject[];
   chatKey: string;
   settled?: boolean;
-  onNew?: () => void;
   onChange: (project: CodeProject) => void;
   onSelect: (id: string | null) => void;
   onOpen: () => void;
@@ -98,6 +102,10 @@ export function Talk({
   const file = useSyncExternalStore(artifacts.subscribe, () =>
     artifacts.linked(chatKey),
   );
+  const queued = useSyncExternalStore(sendQueue.subscribe, () =>
+    sendQueue.get(chatKey),
+  );
+  const occupied = useSyncExternalStore(watchBusy, () => isBusy(chatKey));
   const [aiming, setAiming] = useState(false);
   const [away, setAway] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -174,7 +182,7 @@ export function Talk({
     if (element && pinned.current && appearance.scroll === "on")
       element.scrollTop = element.scrollHeight;
     changedAt.current = performance.now();
-  }, [appearance.scroll, chat?.messages, session]);
+  }, [appearance.scroll, chat?.messages, queued, session]);
 
   const shown = Boolean(chat?.messages.length);
   useEffect(() => {
@@ -226,6 +234,15 @@ export function Talk({
 
   async function send(draft: Omit<Draft, "mode"> & Partial<Draft>) {
     const { text, files, skill, mode: tool } = draft;
+    if (isBusy(chatKey)) {
+      pinned.current = true;
+      sendQueue.add(
+        chatKey,
+        { ...emptyDraft, text, files, skill, mode: tool ?? null },
+        model,
+      );
+      return;
+    }
     const back = () => {
       const now = chats.draft(chatKey);
       if (!now.text && !now.files.length) composer.current?.restore(draft);
@@ -267,6 +284,17 @@ export function Talk({
     (text: string) => void latest.current({ text, files: [] }),
     [],
   );
+  const startPlan = useCallback(
+    (text: string) => {
+      codeStore.direct(chatKey, { plan: false });
+      suggest(text);
+    },
+    [chatKey, suggest],
+  );
+  const change = useCallback(
+    (text: string) => composer.current?.merge({ ...emptyDraft, text }),
+    [],
+  );
   const retry = useCallback(() => {
     pinned.current = true;
     chats.retry(chatKey);
@@ -287,6 +315,7 @@ export function Talk({
 
   const messages = chat?.messages;
   const turns = useMemo(() => groupTurns(messages ?? []), [messages]);
+  const plans = useMemo(() => planWork(turns), [turns]);
 
   if (!chat) return null;
   const mode = project?.mode ?? "ask";
@@ -316,7 +345,8 @@ export function Talk({
     open === null &&
     !chat.active &&
     last?.role === "assistant" &&
-    last.status === "done";
+    last.status === "done" &&
+    !planOf(last.text).length;
   const listed = conversations?.find((item) => item.id === chat.conversationId);
   const spaceId = listed ? listed.projectId : chat.projectId;
   const space = spaces?.find((item) => item.id === spaceId) ?? null;
@@ -463,9 +493,15 @@ export function Talk({
           }
           onOpen={onOpen}
           onLeave={code || busy ? undefined : () => onSelect(null)}
+          code={code}
+        />
+      )}
+      {!empty && !side && (
+        <ChapterRail
+          chat={chat}
+          scroller={scroller}
           onGo={(id) => void goTo(id)}
           onOlder={() => void loadOlder()}
-          onNew={onNew}
         />
       )}
       {!empty && (
@@ -534,7 +570,7 @@ export function Talk({
                 </Button>
               </div>
             )}
-            {turns.map((turn) => {
+            {turns.map((turn, index) => {
               const { message } = turn;
               return turn.kind === "answer" ? (
                 <Answer
@@ -556,11 +592,27 @@ export function Talk({
                   onRetry={retry}
                   onAgain={again}
                   onSuggestion={suggest}
+                  onStartPlan={startPlan}
+                  onChangePlan={change}
+                  work={plans.work.get(message.key)}
+                  moved={plans.moved.has(message.key)}
                 />
               ) : (
-                <UserMessage key={message.key} message={message} />
+                <UserMessage
+                  key={message.key}
+                  chatKey={chatKey}
+                  message={message}
+                  before={turns[index - 1]?.message.id ?? null}
+                  onAgain={suggest}
+                  onEdit={change}
+                />
               );
             })}
+            <QueuedMessages
+              chatKey={chatKey}
+              items={queued}
+              onEdit={(draft) => composer.current?.merge(draft)}
+            />
             {stalled && (
               <div className="gx-continue">
                 <p>
@@ -587,14 +639,9 @@ export function Talk({
                 <Button
                   tone="primary"
                   onClick={() => {
-                    codeStore.direct(chatKey, { plan: false });
-                    void send({
-                      text: t(
-                        "Start working on the plan.",
-                        "Начинай по плану.",
-                      ),
-                      files: [],
-                    });
+                    startPlan(
+                      t("Start working on the plan.", "Начинай по плану."),
+                    );
                   }}
                 >
                   {t("Start on the plan", "Начать по плану")}
@@ -629,6 +676,7 @@ export function Talk({
             <Icon name="arrowDown" />
           </button>
         )}
+        <BrowserStrip chatKey={chatKey} />
         {goal && (
           <div className="gx-goal" data-state={reached ?? "active"}>
             <Icon name={reached === "done" ? "check" : "target"} />
@@ -780,10 +828,10 @@ export function Talk({
                 : side
                   ? t("Ask a quick question", "Задайте быстрый вопрос")
                   : !empty
-                    ? running
+                    ? occupied
                       ? t(
-                          "Genyxo is answering. Write what comes next",
-                          "Genyxo отвечает. Напишите, что дальше",
+                          `${queueKey} to add to the queue`,
+                          `${queueKey}: добавить в очередь`,
                         )
                       : code || project
                         ? t(
@@ -809,6 +857,7 @@ export function Talk({
                         : t("Ask anything", "Спросите что угодно")
           }
           running={running}
+          busy={occupied}
           stopping={chat.stopping}
           blocked={
             !settled || chat.load === "loading" || chat.load === "failed"

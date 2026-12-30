@@ -3,6 +3,7 @@ import { api } from "../api";
 import { useWorkspace } from "../app-context";
 import type { Conversation } from "../contracts";
 import { usePreferences } from "../preferences-context";
+import { sides } from "../side-instance";
 import { Button, useFeedback } from "../ui";
 import { useRemote } from "../use-remote";
 import { Loaded, useDates } from "./parts";
@@ -129,6 +130,7 @@ export function Archive() {
           items,
           async ({ id }) => {
             await api.deleteConversation(id);
+            sides.forget(id);
             if (chats.find(id)) chats.remove(id);
           },
           () => notify(t("Deleted", "Удалено")),

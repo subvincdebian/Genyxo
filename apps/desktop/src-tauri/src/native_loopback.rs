@@ -432,7 +432,7 @@ mod tests {
         assert!(!reply.contains(CODE) && !reply.contains(STATE));
         let (head, body) = reply.split_once("\r\n\r\n").unwrap();
         assert!(head.contains(&format!("Content-Length: {}", body.len())));
-        assert!(body.contains("<html lang=\"en\">") && body.contains("Genyxo Desktop"));
+        assert!(body.contains("<html lang=\"en\">") && body.contains("Genyxo"));
         let accepted = worker.join().unwrap().unwrap();
         assert!(accepted.0 == CODE);
         assert!(!handle.cancel());

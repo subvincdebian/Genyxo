@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { api } from "./api";
 import { useWorkspace } from "./app-context";
+import { emptyDraft } from "./chat-store";
 import { codeStore } from "./code-instance";
 import { isTask } from "./code-store";
 import type { Conversation } from "./contracts";
@@ -38,20 +39,21 @@ export function useChatActions() {
   );
 
   const fork = useCallback(
-    async (source: Target, messageId?: number): Promise<void> => {
+    async (source: Target, messageId?: number, text = ""): Promise<void> => {
       const name = source.title || t("New chat", "Новый чат");
       const title = `${name.slice(0, 100)} ${messageId ? t("(fork)", "(ветка)") : t("(copy)", "(копия)")}`;
       try {
         const copy = await api.forkConversation(source.id, title, messageId);
         const record = recordOf(source.id);
         if (record) codeStore.adopt(copy.id, record);
+        if (text) chats.saveDraft(chats.open(copy), { ...emptyDraft, text });
         open(copy);
         void refreshConversations();
       } catch (error) {
-        report(error, () => void fork(source, messageId));
+        report(error, () => void fork(source, messageId, text));
       }
     },
-    [open, refreshConversations, report, t],
+    [chats, open, refreshConversations, report, t],
   );
 
   const copyLink = useCallback(

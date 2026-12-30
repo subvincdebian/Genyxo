@@ -3,7 +3,7 @@ import { api } from "./api";
 import { dropHandoff } from "./handoff";
 import { noUpdate, type AppUpdate } from "./update-state";
 
-const CHECK_EVERY = 4 * 60 * 60 * 1000;
+const CHECK_EVERY = 30 * 60 * 1000;
 const FIRST_CHECK = 5_000;
 
 let current = noUpdate;
@@ -33,7 +33,10 @@ function start() {
       ({ state }) => {
         if (state === "disabled") return;
         if (state === "current") setTimeout(quietly, FIRST_CHECK);
-        setInterval(quietly, CHECK_EVERY);
+        setInterval(
+          () => current.state === "current" && quietly(),
+          CHECK_EVERY,
+        );
       },
       () => {},
     );

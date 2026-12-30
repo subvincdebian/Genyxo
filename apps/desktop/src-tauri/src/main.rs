@@ -3,6 +3,12 @@
 #[cfg(product)]
 mod app_update;
 #[cfg(product)]
+mod browser_link;
+#[cfg(product)]
+mod browser_rules;
+#[cfg(product)]
+mod browser_view;
+#[cfg(product)]
 mod code_documents;
 #[cfg(product)]
 mod code_remote;
@@ -18,6 +24,8 @@ mod code_workspace;
 mod computer_sound;
 #[cfg(product)]
 mod desktop_prefs;
+#[cfg(product)]
+mod desktop_tray;
 #[cfg(test)]
 mod execution_gate;
 #[cfg(product)]
@@ -232,14 +240,14 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let next = MenuItemBuilder::with_id("forward", "Forward")
         .accelerator(next_key)
         .build(app)?;
-    let quit = MenuItemBuilder::with_id("app-quit", "Quit Genyxo Desktop");
+    let quit = MenuItemBuilder::with_id("app-quit", "Quit Genyxo");
     let quit = if cfg!(target_os = "macos") {
         quit.accelerator("Cmd+Q")
     } else {
         quit
     }
     .build(app)?;
-    let app_menu = SubmenuBuilder::new(app, "Genyxo Desktop")
+    let app_menu = SubmenuBuilder::new(app, "Genyxo")
         .item(&settings)
         .separator()
         .item(&quit)
@@ -362,6 +370,8 @@ pub(crate) fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     win.on_window_event(move |evt| match evt {
         WindowEvent::Resized(_) | WindowEvent::Moved(_) => remember_geometry(&handle),
         WindowEvent::CloseRequested { .. } => flush_geometry(&handle),
+        #[cfg(product)]
+        WindowEvent::Destroyed => browser_view::close_all(&handle),
         _ => {}
     });
     #[cfg(product)]
@@ -393,12 +403,17 @@ pub(crate) fn leave(app: &AppHandle) {
     if let Some(terminals) = app.try_state::<code_terminal::Terminals>() {
         terminals.close_all();
     }
+    #[cfg(product)]
+    {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || browser_view::close_all(&handle));
+    }
 }
 
 fn main() {
     #[cfg(product)]
     {
-        if file_text::child() {
+        if file_text::child() || browser_link::host() {
             return;
         }
         os::startup::wait_for_previous();
@@ -407,6 +422,8 @@ fn main() {
         }
     }
     let context = tauri::generate_context!();
+    #[cfg(product)]
+    os::taskbar::name(&context.config().identifier);
     #[cfg(all(windows, product))]
     let context = {
         let mut context = context;
@@ -468,8 +485,11 @@ fn main() {
             app.manage(computer_sound::Sound::default());
             app.manage(code_terminal::Terminals::default());
             app.manage(app_update::Updates::default());
+            app.manage(browser_view::Browser::default());
+            app.manage(browser_link::Links::default());
             app.manage(pet_window::Pet::default());
             app.manage(quick_window::Quick::default());
+            app.manage(desktop_tray::Tray::default());
             desktop_prefs::prepare(app.handle());
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -491,7 +511,10 @@ fn main() {
         }
         open_main(app.handle())?;
         #[cfg(product)]
-        desktop_prefs::begin(app.handle());
+        {
+            desktop_prefs::begin(app.handle());
+            browser_link::begin(app.handle());
+        }
         Ok(())
     });
     builder
@@ -541,6 +564,50 @@ fn main() {
             native_workspace::desktop_open_link,
             #[cfg(product)]
             native_workspace::desktop_notify,
+            #[cfg(product)]
+            browser_view::desktop_browser_open,
+            #[cfg(product)]
+            browser_view::desktop_browser_close,
+            #[cfg(product)]
+            browser_view::desktop_browser_place,
+            #[cfg(product)]
+            browser_view::desktop_browser_go,
+            #[cfg(product)]
+            browser_view::desktop_browser_picture,
+            #[cfg(product)]
+            browser_view::desktop_browser_find,
+            #[cfg(product)]
+            browser_view::desktop_browser_look,
+            #[cfg(product)]
+            browser_view::desktop_browser_show,
+            #[cfg(product)]
+            browser_view::desktop_browser_hear,
+            #[cfg(product)]
+            browser_view::desktop_browser_act,
+            #[cfg(product)]
+            browser_view::desktop_browser_site,
+            #[cfg(product)]
+            browser_view::desktop_browser_forget,
+            #[cfg(product)]
+            browser_view::desktop_browser_downloads,
+            #[cfg(product)]
+            browser_view::desktop_browser_folder,
+            #[cfg(product)]
+            browser_view::desktop_browser_permit,
+            #[cfg(product)]
+            browser_view::desktop_browser_trust,
+            #[cfg(product)]
+            browser_view::desktop_browser_file,
+            #[cfg(product)]
+            browser_view::desktop_browser_window,
+            #[cfg(product)]
+            browser_view::desktop_browser_mark,
+            #[cfg(product)]
+            browser_link::desktop_browser_chrome,
+            #[cfg(product)]
+            browser_link::desktop_browser_reach,
+            #[cfg(product)]
+            browser_link::desktop_browser_hold,
             #[cfg(product)]
             code_workspace::desktop_code_projects,
             #[cfg(product)]
@@ -695,6 +762,10 @@ fn main() {
             desktop_prefs::desktop_busy,
             #[cfg(product)]
             desktop_prefs::desktop_flash,
+            #[cfg(product)]
+            desktop_tray::desktop_face,
+            #[cfg(product)]
+            desktop_tray::desktop_leave,
             #[cfg(product)]
             desktop_prefs::desktop_save_file,
             #[cfg(product)]

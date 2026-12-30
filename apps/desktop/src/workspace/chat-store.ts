@@ -82,6 +82,10 @@ export class ChatStore {
   };
 
   readonly get = (key: string): Chat | undefined => this.chats.get(key);
+  readonly known = (
+    key: string,
+  ): Pick<Chat, "conversationId" | "title"> | undefined =>
+    this.chats.get(key) ?? this.evicted.get(key);
   readonly runningConversations = (): ReadonlySet<number> => this.running;
   readonly busy = () => [...this.chats.values()].some((chat) => chat.active);
   readonly draft = (key: string): Draft => this.drafts.get(key) ?? emptyDraft;

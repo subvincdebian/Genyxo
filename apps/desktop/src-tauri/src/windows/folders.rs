@@ -157,7 +157,7 @@ fn choose(owner: isize, folder: bool) -> Result<Option<PathBuf>, &'static str> {
             )
             .map_err(|_| "Folder chooser unavailable")?;
         dialog
-            .SetTitle(w!("Genyxo Desktop"))
+            .SetTitle(w!("Genyxo"))
             .map_err(|_| "Folder chooser unavailable")?;
         match dialog.Show(Some(owner)) {
             Ok(()) => (),

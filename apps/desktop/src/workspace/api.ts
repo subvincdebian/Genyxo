@@ -67,6 +67,7 @@ import {
   readStorage,
   type DesktopPrefs,
 } from "./desktop-state.ts";
+import type { TrayFace } from "./tray-face.ts";
 import { helperChats } from "./helper-chats.ts";
 import type { PhoneView } from "./phone-view.ts";
 import { readContext } from "./context-usage";
@@ -392,6 +393,9 @@ export const api = {
   desktopFolder: async (usual: boolean) =>
     readDesktop(await command("desktop_prefs_folder", { usual })),
   busy: (busy: boolean) => command("desktop_busy", { busy }),
+  face: (face: TrayFace) => command("desktop_face", { face }),
+  leave: (step: "heard" | "show" | "quit" | "restart") =>
+    command("desktop_leave", { step }),
   flash: () => command("desktop_flash"),
   saveBytes: async (name: string, data: string) => {
     const saved = await command("desktop_save_file", { name, data });

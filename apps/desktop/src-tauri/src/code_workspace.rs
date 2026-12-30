@@ -1262,6 +1262,7 @@ pub(crate) fn desktop_code_reveal(
     window: WebviewWindow,
     code: State<'_, CodeState>,
     project: String,
+    path: Option<String>,
 ) -> Reply<()> {
     allowed(&window)?;
     let current = code.project(&project)?;
@@ -1271,6 +1272,13 @@ pub(crate) fn desktop_code_reveal(
     let root = current.root;
     if !root.is_dir() {
         return Err("missing");
+    }
+    if let Some(path) = path {
+        let file = resolve_file(&root, &path)?;
+        if !file.exists() {
+            return Err("missing");
+        }
+        return crate::official_web::show_file(&file).map_err(|_| "failed");
     }
     crate::official_web::open_folder(&root).map_err(|_| "failed")
 }

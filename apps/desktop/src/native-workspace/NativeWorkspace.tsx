@@ -338,7 +338,7 @@ function DevicePreferences({
           ))}
         </select>
       </label>
-      {version && <p className="muted">Genyxo Desktop {version.version}</p>}
+      {version && <p className="muted">Genyxo {version.version}</p>}
     </section>
   );
 }
@@ -1205,8 +1205,8 @@ function WorkspaceContent({
         const reason =
           kind === "foreground"
             ? t(
-                "Activate the main Genyxo Desktop window and try again.",
-                "Сделайте главное окно Genyxo Desktop активным и попробуйте снова.",
+                "Activate the main Genyxo window and try again.",
+                "Сделайте главное окно Genyxo активным и попробуйте снова.",
               )
             : kind === "conflict"
               ? t(

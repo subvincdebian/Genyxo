@@ -520,6 +520,27 @@ dl.px-card > div + div {
   margin-bottom: 1.75rem;
   padding: 0.85rem 1.1rem;
 }
+.px-account {
+  padding-block: 0;
+}
+.px-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--press);
+  font-weight: 600;
+}
+.px-account small[data-expired] {
+  color: var(--danger);
+}
+.px-link {
+  color: var(--accent);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
 .px-token {
   margin-bottom: 1.75rem;
   padding: 1.1rem;

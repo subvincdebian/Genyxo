@@ -52,6 +52,8 @@ pub(crate) fn autostart() -> bool {
         .is_some_and(|(saved, program)| saved.contains(&program))
 }
 
+pub(crate) fn settle(_hidden: bool) {}
+
 pub(crate) fn set_autostart(on: bool, hidden: bool) -> Reply<()> {
     let file = agent().ok_or(FAILED)?;
     if !on {
@@ -93,6 +95,16 @@ pub(crate) fn only_one() -> bool {
 }
 
 pub(crate) fn wait_for_previous() {}
+
+pub(crate) const ASKS: [(&str, (), &str); 3] = [
+    ("--new-chat", (), "new"),
+    ("--new-task", (), "task"),
+    ("--quick", (), "quick"),
+];
+
+pub(crate) fn wanted() -> Option<&'static str> {
+    None
+}
 
 pub(crate) fn listen_for_second_start(_: &AppHandle) {}
 

@@ -43,7 +43,11 @@ test("the second window gets exactly the main window's fixed commands and nothin
     [...second.permissions].sort(),
     [
       ...main.permissions.filter(
-        (name) => name !== "allow-desktop-quick-take",
+        (name) =>
+          name !== "allow-desktop-quick-take" &&
+          name !== "allow-desktop-face" &&
+          name !== "allow-desktop-leave" &&
+          !name.startsWith("allow-desktop-browser-"),
       ),
       "allow-desktop-version",
       "core:event:allow-listen",

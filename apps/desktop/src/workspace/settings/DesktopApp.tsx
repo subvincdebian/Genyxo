@@ -43,13 +43,7 @@ export function useSaveDesktop() {
   const { t } = usePreferences();
   const { notify, report } = useFeedback();
   const save = (patch: Partial<DesktopPrefs>, autostart?: boolean): void => {
-    const words = [
-      t("Open Genyxo", "Открыть Genyxo"),
-      t("New chat", "Новый чат"),
-      t("Settings", "Настройки"),
-      t("Quit", "Выйти"),
-    ];
-    saveDesktop({ ...patch, words }, autostart).catch((error: unknown) =>
+    saveDesktop(patch, autostart).catch((error: unknown) =>
       error === "invalid"
         ? notify(
             t("This setting was not saved.", "Эта настройка не сохранилась."),
@@ -394,11 +388,10 @@ export function DesktopApp() {
     "Спрашивать, куда сохранить каждый файл",
   );
   const sharing = t("Hide personal details", "Скрывать личные данные");
-  const plain = (value: DesktopPrefs) => ({ ...value, words: [] });
   const changed =
     autostart ||
     own.hidden !== ownDefaults.hidden ||
-    JSON.stringify(plain(prefs)) !== JSON.stringify(desktopDefaults);
+    JSON.stringify(prefs) !== JSON.stringify(desktopDefaults);
   return (
     <>
       <Section title={t("Start", "Запуск")}>
@@ -434,8 +427,8 @@ export function DesktopApp() {
           id="tray"
           label={tray}
           note={t(
-            "New chat, settings and exit are in its menu",
-            "В его меню новый чат, настройки и выход",
+            "Its menu has your balance, a new chat and a quick question",
+            "В его меню баланс, новый чат и быстрый вопрос",
           )}
         >
           <Switch

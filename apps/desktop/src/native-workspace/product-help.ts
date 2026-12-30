@@ -31,7 +31,7 @@ export function prepareDraft(
     if (v.version.length > 80) return plain;
     return (
       plain +
-      "\n\nGenyxo Desktop " +
+      "\n\nGenyxo " +
       v.version +
       " (" +
       v.platform +

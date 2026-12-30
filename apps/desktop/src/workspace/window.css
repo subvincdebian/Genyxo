@@ -65,6 +65,7 @@
 [data-frame] .gx-main::before,
 [data-frame] .gx-sign-in::before {
   content: "";
+  visibility: visible;
   position: absolute;
   top: 0;
   right: 0;
@@ -75,11 +76,8 @@
 [data-frame] .gx-shell[data-sidebar="closed"] .gx-main::before {
   left: var(--bar-left);
 }
-[data-frame] :is(.gx-sidebar > header, .gx-side-head > .gx-grow) {
+[data-frame] .gx-sidebar > header {
   app-region: drag;
-}
-[data-frame] .gx-side-head > .gx-grow {
-  align-self: stretch;
 }
 [data-frame] .gx-talk-head {
   app-region: drag;

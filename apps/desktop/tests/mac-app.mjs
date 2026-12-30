@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { serve } from "./mac-server.mjs";
 
 const [app, manifest, archive, shots] = process.argv.slice(2);
-const NAME = "Genyxo Desktop";
+const NAME = "Genyxo";
 const BUNDLE = "com.genyxo.desktop";
 const NEXT = "9.9.9";
 assert.equal(process.platform, "darwin");

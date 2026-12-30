@@ -34,11 +34,23 @@ try {
   await page.getByText("Подключён как qa@example.test").waitFor();
   await shot(page, "plugin");
   assert.ok(await fits(page));
+  assert.equal(await page.locator(".px-allow").count(), 0);
+  await button(page, "Настройки").last().click();
+  await page.locator(".px-account", { hasText: "qa@example.test" }).waitFor();
+  assert.ok((await page.locator("dl.px-card > div").count()) >= 6);
+  await shot(page, "plugin-settings");
+  assert.ok(await fits(page));
+  await button(page, "Действия с аккаунтом").click();
+  await page
+    .getByRole("menuitem", { name: "Переподключить или сменить аккаунт" })
+    .waitFor();
+  await page.keyboard.press("Escape");
   await page.locator(".px-allow button").first().click();
   await page.getByRole("menuitemradio", { name: /безопасные/ }).click();
   await page
     .locator(".px-allow", { hasText: "Разрешить безопасные" })
     .waitFor();
+  await button(page, "О плагине").click();
   const prompt = await page.locator(".px-prompt").nth(1).innerText();
   await page.locator(".px-prompt").nth(1).click();
   const draft = await page.locator("textarea").inputValue();
@@ -68,7 +80,7 @@ try {
   await key.fill("synthetic");
   await page.locator(".px-token footer .gx-button").click();
   await page.getByText("Подключён как QA team").waitFor();
-  assert.equal(await key.inputValue(), "");
+  assert.equal(await key.count(), 0);
   await button(page, "Ещё действия").click();
   await page.getByRole("menuitem", { name: "Отключить" }).click();
   await page

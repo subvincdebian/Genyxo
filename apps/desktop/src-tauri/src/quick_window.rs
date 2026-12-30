@@ -221,6 +221,16 @@ pub(crate) fn ask(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
+pub(crate) fn open(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if app.get_webview_window(QUICK).is_none() {
+            create(&app);
+        }
+        ask(&app);
+    });
+}
+
 fn released() -> bool {
     let began = Instant::now();
     while modifiers_down() {

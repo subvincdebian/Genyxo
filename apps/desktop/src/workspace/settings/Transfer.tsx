@@ -39,7 +39,7 @@ export function Transfer() {
       lang: moved.lang,
       theme: moved.theme,
     });
-    const { downloads: _own, words: _words, ...prefs } = moved.desktop.prefs;
+    const { downloads: _own, ...prefs } = moved.desktop.prefs;
     await saveDesktop(prefs, moved.desktop.autostart);
   }
   async function open(file: File) {

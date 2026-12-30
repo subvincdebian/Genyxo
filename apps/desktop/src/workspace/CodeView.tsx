@@ -33,7 +33,7 @@ import { CopyButton, Icon, IconButton } from "./ui";
 
 const LONG = 32;
 
-function useLines(source: string, language: string) {
+export function useLines(source: string, language: string) {
   const grammar = grammarOf(language);
   const painted = useSyncExternalStore(watchGrammars, () =>
     hasGrammar(grammar),

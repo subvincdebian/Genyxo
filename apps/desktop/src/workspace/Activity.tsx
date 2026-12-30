@@ -47,6 +47,7 @@ import { isRunning, useTasks } from "./task-board";
 import {
   Button,
   Icon,
+  IconButton,
   Loading,
   Menu,
   Popover,
@@ -447,14 +448,13 @@ function Running() {
   );
 }
 
-export function Activity({ chatKey: viewKey }: { chatKey: string | null }) {
+function Activity({ chatKey }: { chatKey: string }) {
   const { t } = usePreferences();
   const layout = useActivityLayout();
   const folded = useActivityFolded();
   const shownWork = useWork();
-  const chatKey = viewKey ?? shownWork?.chatKey ?? null;
   const work = shownWork?.chatKey === chatKey ? shownWork : null;
-  const chat = useChat(chatKey ?? "");
+  const chat = useChat(chatKey);
   const [editing, setEditing] = useState(false);
   const [dragged, setDragged] = useState<ActivityPart | null>(null);
   const [over, setOver] = useState<ActivityPart | null>(null);
@@ -642,5 +642,26 @@ export function Activity({ chatKey: viewKey }: { chatKey: string | null }) {
         />
       )}
     </div>
+  );
+}
+
+export function ActivityPane({
+  chatKey,
+  onClose,
+}: {
+  chatKey: string;
+  onClose: () => void;
+}) {
+  const { t } = usePreferences();
+  return (
+    <aside className="gx-pane" aria-label={t("Activity", "Активность")}>
+      <IconButton
+        icon="close"
+        className="gx-pane-close"
+        label={t("Close", "Закрыть")}
+        onClick={onClose}
+      />
+      <Activity key={chatKey} chatKey={chatKey} />
+    </aside>
   );
 }

@@ -10,7 +10,10 @@ import { AppMenu } from "./AppMenu";
 import { clearAvatar } from "./avatar";
 import { ChatView } from "./ChatView";
 import { CodeView } from "./Code";
-import { codeStore } from "./code-instance";
+import { browserAgent } from "./browser-instance";
+import { sides } from "./side-instance";
+import { BrowserHost } from "./BrowserWork";
+import { codeStore, sendQueue } from "./code-instance";
 import { CrashGuard } from "./Crash";
 import { loadingAccount, type Account } from "./contracts";
 import { FindBar } from "./FindBar";
@@ -27,7 +30,9 @@ import { linkPet } from "./pet-link";
 import { keepPetShown } from "./pet-settings";
 import { stopPhones } from "./phone-link";
 import { sidePanelKey, withKey } from "./shortcuts";
+import { ActivityPane } from "./Activity";
 import { SidePanel } from "./SidePanel";
+import { BrowserMini } from "./BrowserMini";
 import { SideResizer } from "./SideResizer";
 import { SignIn } from "./SignIn";
 import { FeedbackProvider, IconButton, useFeedback } from "./ui";
@@ -38,6 +43,7 @@ import { loadInteractions } from "./interactions";
 import { MeetingBar, MeetingDialog } from "./Meeting";
 import { useSignal } from "./signals";
 import { tellTask, useDesk } from "./use-desk";
+import { useTray } from "./use-tray";
 import { useBreakReminder } from "./use-break-reminder";
 import { UpdatePill } from "./UpdatePill";
 import { TooltipLayer } from "./Tooltip";
@@ -52,6 +58,7 @@ import "./composer.css";
 import "./meeting.css";
 import "./drawing.css";
 import "./chat.css";
+import "./changes.css";
 import "./window.css";
 import "./artifact.css";
 import "./sheet.css";
@@ -111,6 +118,8 @@ function Shell() {
     goCode,
     viewKey,
     side,
+    room,
+    resting,
     selectSide,
     closeSideTab,
     endSideTab,
@@ -118,6 +127,7 @@ function Shell() {
     toggleWide,
     placeSide,
     toggleSide,
+    togglePane,
     dialog,
     closeDialog,
     search,
@@ -127,10 +137,13 @@ function Shell() {
     find,
     closeFind,
     restart,
+    newTask,
+    quit,
   } = useCommands({
     sidebar: open,
     toggleSidebar: () => setOpen((value) => !value),
   });
+  useTray({ newTask, quit });
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 760px)");
@@ -175,6 +188,7 @@ function Shell() {
             : undefined
         }
         data-at={side.open && !side.wide ? side.at : undefined}
+        data-bare={(side.open && !side.tabs.length) || undefined}
       >
         <div className="gx-reveal" inert={open}>
           {menu}
@@ -184,7 +198,12 @@ function Shell() {
             onClick={() => setOpen(true)}
           />
         </div>
-        <main className="gx-main">
+        <main
+          className="gx-main"
+          data-pane={
+            viewKey && side.pane ? (side.open ? "card" : "column") : undefined
+          }
+        >
           {view.page === "chat" && <ChatView chatKey={view.key} />}
           {view.page === "projects" && <ProjectsView />}
           {view.page === "project" && (
@@ -198,19 +217,25 @@ function Shell() {
           )}
           {view.page === "plugins" && <PluginsView view={view} />}
           {view.page === "code" && <CodeView initial={view.task} />}
+          {viewKey && side.pane && (
+            <ActivityPane chatKey={viewKey} onClose={togglePane} />
+          )}
         </main>
-        {side.open && !side.wide && !side.split && (
+        {side.open && side.tabs.length > 0 && !side.wide && !side.split && (
           <SideResizer key={side.at} at={side.at} />
         )}
         <SidePanel
           side={side}
           chatKey={viewKey}
+          room={room}
+          resting={resting}
           onSelect={selectSide}
           onClose={closeSideTab}
           onEnd={endSideTab}
           onAdd={addSide}
           onWide={toggleWide}
           onPlace={placeSide}
+          onFile={openFile}
           {...commands}
         />
         <IconButton
@@ -232,14 +257,13 @@ function Shell() {
         />
         {isMainWindow && <UpdatePill onRestart={restart} />}
         {isMainWindow && <MeetingBar />}
+        {isMainWindow && <BrowserHost />}
+        {isMainWindow && <BrowserMini />}
         {find && <FindBar request={find} onClose={closeFind} />}
       </div>
       {settings && (
         <Suspense fallback={null}>
-          <SettingsDialog
-            key={settingsSpot?.id ?? "settings"}
-            tab={settings}
-          />
+          <SettingsDialog key={settingsSpot?.id ?? "settings"} tab={settings} />
         </Suspense>
       )}
       {search && (
@@ -330,9 +354,12 @@ function Gate() {
     void stopPhones();
     void api.showPet(false).catch(() => {});
     clearAvatar();
+    sides.clear();
     chats.clear();
+    sendQueue.clear();
     artifacts.clear();
     codeStore.clear();
+    browserAgent.clear();
     forgetDocuments();
   }, [state]);
   if (state === "loading") return <Opening />;

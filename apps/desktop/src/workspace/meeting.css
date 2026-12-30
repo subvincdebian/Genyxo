@@ -22,7 +22,7 @@
   right: calc(
     clamp(
         var(--side-least),
-        var(--side-width, var(--side-rest)),
+        var(--side-take),
         calc(100% - 22rem)
       ) +
       1rem

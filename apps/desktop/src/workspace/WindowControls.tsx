@@ -11,7 +11,8 @@ import { usePreferences } from "./preferences-context";
 const actions = ["minimize", "toggle-maximize", "close-window"] as const;
 type Action = (typeof actions)[number];
 
-const run = (action: Action | "drag") => void desktopMenuWindow(action).catch(() => {});
+const run = (action: Action | "drag") =>
+  void desktopMenuWindow(action).catch(() => {});
 
 function Controls() {
   const { t } = usePreferences();
@@ -116,7 +117,7 @@ function Controls() {
 
 const quiet =
   "button, a, input, textarea, select, label, dialog, summary, [contenteditable], [popover], [role=button], [role=tab], [role=menu], [role=separator]";
-const bars = ".gx-main, .gx-sidebar > header, .gx-side-head, .gx-sign-in, .gx-talk-head";
+const bars = ".gx-main, .gx-sidebar > header, .gx-sign-in, .gx-talk-head";
 
 function Frame() {
   useLayoutEffect(() => {

@@ -103,7 +103,7 @@ pub(crate) fn process_is_elevated() -> Result<bool, &'static str> {
 
 fn request_terminal(owner: isize) -> Result<bool, &'static str> {
     if process_is_elevated()? {
-        return Err("Open Genyxo Desktop without administrator privileges to use Command Prompt");
+        return Err("Open Genyxo without administrator privileges to use Command Prompt");
     }
     let mut recipe = terminal_recipe()?;
     let hwnd = HWND(owner as *mut _);
@@ -122,7 +122,7 @@ fn request_terminal(owner: isize) -> Result<bool, &'static str> {
             w!(
                 "Open a separate Windows Command Prompt?\n\nOnly you can type commands in this window. Genyxo does not send commands or read their output."
             ),
-            w!("Genyxo Desktop · Windows Command Prompt"),
+            w!("Genyxo · Windows Command Prompt"),
             MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND,
         )
     };

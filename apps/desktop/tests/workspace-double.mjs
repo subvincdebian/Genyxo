@@ -168,6 +168,8 @@ export function bridge(plugins) {
     customInstructions: "Отвечай коротко",
     responseLanguage: "auto",
     memory: true,
+    autoCredits: false,
+    autoCreditsReady: true,
     instructionSets: [
       { id: "work", name: "Работа", text: "Отвечай коротко" },
       { id: "study", name: "Учёба", text: "Объясняй по шагам" },
@@ -198,7 +200,6 @@ export function bridge(plugins) {
     downloads: null,
     askWhere: false,
     cacheLimit: 0,
-    words: [],
   };
   qa.autostart = false;
   qa.quick = [];
@@ -908,6 +909,56 @@ export function bridge(plugins) {
       payload: { clientRequestId: turn.clientRequestId, event: value },
     });
   };
+  const marks = { on: false, turn: 0, tool: "pick", count: 0, wish: null };
+  let heard = () => {};
+  qa.mark = (change) => {
+    Object.assign(marks, { wish: null }, change);
+    marks.turn += 1;
+    heard({ ...marks, undo: marks.count > 0, redo: false });
+  };
+  qa.marks = ({ input }) => {
+    if (input.do === "on") qa.mark({ on: true });
+    if (input.do === "off") qa.mark({ on: false, count: 0 });
+    if (input.do === "tool") qa.mark({ tool: input.tool });
+    if (input.do === "clear") qa.mark({ count: 0 });
+    if (input.do === "wait")
+      return new Promise((done) => {
+        heard = done;
+        if (input.since !== marks.turn)
+          done({ ...marks, undo: marks.count > 0, redo: false });
+      });
+    if (input.do === "pack")
+      return {
+        url: "https://shop.example/",
+        title: "Магазин",
+        view: { width: 800, height: 700 },
+        probe: "",
+        parts: { 1: ["BuyButton", "Card"] },
+        marks: [
+          {
+            number: 1,
+            kind: "spot",
+            note: "Сделай кнопку крупнее",
+            text: "",
+            box: { x: 20, y: 40, width: 120, height: 36 },
+            element: {
+              kind: "button",
+              name: "Купить",
+              selector: "#buy",
+              html: "<button id=buy>Купить</button>",
+              styles: { "font-size": "16px" },
+            },
+            changes: [{ name: "font-size", from: "16px", to: "20px" }],
+          },
+        ],
+      };
+    return null;
+  };
+  qa.engine = (payload) => qa.tell("desktop:browser", payload);
+  qa.chrome = (browsers) => {
+    qa.link.browsers = browsers;
+    qa.tell("desktop:browser-chrome", browsers);
+  };
   qa.tell = (event, payload) =>
     callbacks.get(qa.heard[event])({ event, id: 1, payload });
   qa.petAway = () =>
@@ -989,7 +1040,42 @@ export function bridge(plugins) {
       qa.folders.unshift(remote);
       return remote;
     },
+    desktop_code_diff: ({ path }) =>
+      path === "src/app.ts"
+        ? [
+            "diff --git a/src/app.ts b/src/app.ts",
+            "--- a/src/app.ts",
+            "+++ b/src/app.ts",
+            "@@ -5,4 +5,5 @@",
+            " export function title(agent: string) {",
+            '-  if (/^Genyxo/.test(agent)) return "Genyxo Desktop";',
+            '+  if (/^Genyxo/.test(agent)) return "Genyxo";',
+            "+  const known = agents.has(agent);",
+            "   return agent;",
+            " }",
+            "",
+          ].join("\n")
+        : "",
     desktop_code_read: ({ path }) => {
+      if (path === "src/app.ts")
+        return {
+          content: `${[
+            'import { agents } from "./agents";',
+            "",
+            "// Names of the programs",
+            "",
+            "export function title(agent: string) {",
+            '  if (/^Genyxo/.test(agent)) return "Genyxo";',
+            "  const known = agents.has(agent);",
+            "  return agent;",
+            "}",
+            "",
+            "export const last = 11;",
+          ].join("\n")}\n`,
+          digest: "1",
+        };
+      if (path === "src/menu/Menu.tsx")
+        return { content: "export const Menu = () => null;\n", digest: "1" };
       if (path !== "AGENTS.md") throw "missing";
       return qa.guide;
     },
@@ -1021,7 +1107,7 @@ export function bridge(plugins) {
       removed: 14,
       files: [
         { path: "src/app.ts", status: "M", added: 120, removed: 14 },
-        { path: "src/menu/Menu.tsx", status: "A", added: 8, removed: 0 },
+        { path: "src/menu/Menu.tsx", status: "??", added: 8, removed: 0 },
       ],
       commits: [],
     }),
@@ -1078,6 +1164,12 @@ export function bridge(plugins) {
       }
       if (name.startsWith("desktop_update_")) return { state: "current" };
       if (name === "desktop_code_terminal_busy") return false;
+      if (name.startsWith("desktop_code_terminal_")) {
+        const kind = name.slice(22);
+        const { output: _output, ...rest } = input;
+        qa.shells = [...(qa.shells ?? []), [kind, rest]];
+        return kind === "open" ? `shell-${qa.shells.length}` : null;
+      }
       if (name === "desktop_code_projects") return structuredClone(qa.folders);
       if (name === "desktop_code_open")
         return structuredClone(
@@ -1091,8 +1183,95 @@ export function bridge(plugins) {
         qa.heard[input.event] = input.handler;
         return next++;
       }
+      if (name.startsWith("desktop_browser_")) {
+        const kind = name.slice(16);
+        qa.web = [...(qa.web ?? []), [kind, structuredClone(input)]];
+        const page = (tab, more) =>
+          qa.engine({
+            tab,
+            kind: "page",
+            url: "https://shop.example/",
+            title: "Магазин",
+            loading: false,
+            failed: false,
+            back: true,
+            forward: false,
+            zoom: 1,
+            ...more,
+          });
+        if (kind === "open" || (kind === "go" && input.go.step === "load")) {
+          const url = input.url ?? input.go?.url;
+          if (url) setTimeout(() => page(input.tab, { url }), 30);
+          return null;
+        }
+        if (kind === "go" && input.go.step === "zoom")
+          return page(input.tab, { zoom: input.go.factor });
+        if (kind === "look")
+          return {
+            empty: false,
+            url: "https://shop.example/",
+            title: "Магазин",
+            text: '[1] link "Каталог"',
+            page: 1,
+            pages: 1,
+            dialog: false,
+            drawn: false,
+            top: 0,
+            height: 900,
+            view: 700,
+          };
+        if (kind === "chrome") {
+          qa.link ??= {
+            on: false,
+            browsers: [],
+            folder: "C:\\Genyxo\\browser-link\\extension",
+          };
+          if (input.step === "on" || input.step === "off")
+            qa.link.on = input.step === "on";
+          return structuredClone(qa.link);
+        }
+        if (kind === "hear") return new Promise(() => {});
+        if (kind === "find") return true;
+        if (kind === "site")
+          return {
+            cookies: 3,
+            permits: [
+              { origin: "https://shop.example", kind: "camera", allow: true },
+            ],
+          };
+        if (kind === "window") return page(input.tab, { away: input.away });
+        if (kind === "go" && input.go.step === "mute")
+          return page(input.tab, { muted: input.go.on });
+        if (kind === "mark") return qa.marks(input);
+        if (kind === "downloads")
+          return [{ id: 1, name: "report.csv", state: "done" }];
+        if (kind === "act") {
+          const risky = input.act.tool === "click" && !input.terms.approved;
+          if (input.act.tool === "open")
+            page(input.tab, { url: input.act.url });
+          return risky
+            ? { state: "ask", note: "Оформить заказ" }
+            : { state: "done", note: "" };
+        }
+        if (kind === "picture") {
+          const canvas = document.createElement("canvas");
+          canvas.width = 900;
+          canvas.height = 700;
+          const paint = canvas.getContext("2d");
+          paint.fillStyle = "#fff";
+          paint.fillRect(0, 0, 900, 700);
+          paint.fillStyle = "#1b1f1e";
+          paint.font = "600 34px sans-serif";
+          paint.fillText("Магазин", 48, 84);
+          const raw = atob(canvas.toDataURL("image/jpeg", 0.8).split(",")[1]);
+          return Uint8Array.from(raw, (sign) => sign.charCodeAt(0)).buffer;
+        }
+        return null;
+      }
       if (name === "desktop_code_reveal")
-        return void qa.revealed.push(input.project);
+        return void qa.revealed.push(
+          input.path ? `${input.project}/${input.path}` : input.project,
+        );
       if (name === "desktop_screen_sources")
         return [
           {
@@ -1271,6 +1450,9 @@ export function bridge(plugins) {
         return desk();
       }
       if (name === "desktop_prefs_folder") return desk();
+      if (name === "desktop_face") return void (qa.face = input.face);
+      if (name === "desktop_leave")
+        return void (qa.leave = [...(qa.leave ?? []), input.step]);
       if (name === "desktop_storage")
         return {
           parts: [

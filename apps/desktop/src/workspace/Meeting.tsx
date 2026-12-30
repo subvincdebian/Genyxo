@@ -13,7 +13,7 @@ import {
 } from "./meeting-notes";
 import { useMicrophoneProblem } from "./microphone-problem";
 import { usePreferences } from "./preferences-context";
-import { signal } from "./signals";
+import { fileTab, sides } from "./side-instance";
 import { Button, Dialog, Icon, IconButton, Switch, useFeedback } from "./ui";
 import { startFailure } from "./use-dictation";
 
@@ -193,7 +193,7 @@ export function MeetingBar() {
     const kept = artifacts.get(file);
     if (kept?.saving !== "saved") throw new Failure(kept?.problem ?? "offline");
     navigate({ page: "chat", key });
-    signal("artifact", file);
+    sides.reveal(key, fileTab(file));
   }
 
   async function finish() {

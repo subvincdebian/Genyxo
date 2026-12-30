@@ -10,6 +10,7 @@ import { Account } from "./Account";
 import { Appearance } from "./Appearance";
 import { Archive } from "./Archive";
 import { Billing, Referrals } from "./Billing";
+import { BrowserSettings } from "./BrowserSettings";
 import { Capabilities } from "./Capabilities";
 import {
   entries,
@@ -44,6 +45,7 @@ const pages: Readonly<Record<SettingsTab, FC>> = {
   voice: Voice,
   keyboard: Keyboard,
   desktop: DesktopApp,
+  browser: BrowserSettings,
   code: CodeSettings,
   capabilities: Capabilities,
   keys: Keys,

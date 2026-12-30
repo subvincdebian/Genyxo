@@ -215,7 +215,8 @@ export const codeApi = {
     return isRow(value) ? project(value) : null;
   },
   forget: (id: string) => command("forget", { project: id }),
-  reveal: (id: string) => command("reveal", { project: id }),
+  reveal: (id: string, path?: string) =>
+    command("reveal", { project: id, path }),
   trust: async (id: string, russian: boolean) =>
     (await command("trust", { project: id, russian })) === true,
   permit: (id: string) =>

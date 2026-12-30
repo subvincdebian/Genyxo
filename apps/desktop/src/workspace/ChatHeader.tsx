@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorkspace } from "./app-context";
 import { ChatMenu, type MenuChat } from "./ChatMenu";
 import type { Chat } from "./chat-state";
@@ -7,6 +7,7 @@ import { usePreferences } from "./preferences-context";
 import { PhoneBadge } from "./PhoneLink";
 import { ShareChat } from "./ShareChat";
 import { activityKey } from "./shortcuts";
+import { sides } from "./side-instance";
 import { signal } from "./signals";
 import {
   Icon,
@@ -187,54 +188,6 @@ function Device({
   );
 }
 
-function Chapters({
-  chat,
-  onGo,
-  onOlder,
-}: {
-  chat: Chat;
-  onGo: (messageId: number | null) => void;
-  onOlder: () => void;
-}) {
-  const { t } = usePreferences();
-  const { chapters } = chat.marks;
-  if (!chapters.length) return null;
-  return (
-    <Popover
-      className="gx-icon-button"
-      popupClassName="gx-chapters"
-      label={t("Chapters", "Главы")}
-      trigger={<Icon name="bookmark" />}
-    >
-      {(close) => (
-        <MenuItems
-          close={close}
-          items={[
-            {
-              label: t("Start of the chat", "Начало чата"),
-              onSelect: () => onGo(null),
-            },
-            ...(chat.hasMore
-              ? [
-                  {
-                    label: t("Show earlier messages", "Показать более ранние"),
-                    onSelect: onOlder,
-                  },
-                ]
-              : []),
-            "-",
-            ...chapters.map((chapter) => ({
-              label: chapter.title,
-              icon: "bookmark" as const,
-              onSelect: () => onGo(chapter.messageId),
-            })),
-          ]}
-        />
-      )}
-    </Popover>
-  );
-}
-
 export function ChatHeader({
   chat,
   side,
@@ -242,9 +195,7 @@ export function ChatHeader({
   problem,
   onOpen,
   onLeave,
-  onGo,
-  onOlder,
-  onNew,
+  code,
 }: {
   chat: Chat;
   side: boolean;
@@ -252,19 +203,21 @@ export function ChatHeader({
   problem: string | null;
   onOpen: () => void;
   onLeave?: () => void;
-  onGo: (messageId: number | null) => void;
-  onOlder: () => void;
-  onNew?: () => void;
+  code: boolean;
 }) {
   const { t } = usePreferences();
   const { conversations, changeConversation } = useWorkspace();
+  const pane = useSyncExternalStore(
+    sides.subscribe,
+    () => sides.at(chat.key).pane,
+  );
   const [editing, setEditing] = useState(false);
   const id = chat.conversationId;
   const listed = conversations?.find((item) => item.id === id);
   const title =
     listed?.title ||
     chat.title ||
-    (onNew ? t("New task", "Новая задача") : t("New chat", "Новый чат"));
+    (code ? t("New task", "Новая задача") : t("New chat", "Новый чат"));
   const target: MenuChat | null = id
     ? {
         id,
@@ -310,14 +263,6 @@ export function ChatHeader({
       )}
       <span className="gx-grow" />
       {!side && <PhoneBadge chatKey={chat.key} title={title} />}
-      {!side && <Chapters chat={chat} onGo={onGo} onOlder={onOlder} />}
-      {onNew && (
-        <IconButton
-          icon="compose"
-          label={t("New task", "Новая задача")}
-          onClick={onNew}
-        />
-      )}
       {target && !side && (
         <Popover
           role="dialog"
@@ -343,6 +288,7 @@ export function ChatHeader({
         <IconButton
           icon="activity"
           label={t(`Activity (${activityKey})`, `Активность (${activityKey})`)}
+          aria-pressed={pane}
           onClick={() => signal("activity")}
         />
       )}

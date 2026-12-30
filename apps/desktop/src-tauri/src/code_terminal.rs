@@ -234,7 +234,6 @@ impl Terminals {
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) fn quit(app: &AppHandle) {
     let Some(terminals) = app.try_state::<Terminals>() else {
         app.exit(0);
@@ -254,18 +253,13 @@ pub(crate) fn quit(app: &AppHandle) {
             };
             crate::desktop_prefs::show_main(&app);
             app.get_webview_window("main")
-                .is_none_or(|window| crate::os::dialogs::ask(&window, text, true))
+                .is_none_or(|main| warn(&main.as_ref().window(), text))
         });
         terminals.asking.store(false, Ordering::Release);
         if agreed {
             app.exit(0);
         }
     });
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn quit(app: &AppHandle) {
-    app.exit(0);
 }
 
 pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {

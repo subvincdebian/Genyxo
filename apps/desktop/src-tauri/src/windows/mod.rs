@@ -1,3 +1,5 @@
+#[cfg(product)]
+pub(crate) mod browser;
 #[cfg(menus)]
 pub(crate) mod console;
 #[cfg(product)]
@@ -10,6 +12,8 @@ pub(crate) mod hands;
 pub(crate) mod icon;
 #[cfg(product)]
 pub(crate) mod keys;
+#[cfg(product)]
+pub(crate) mod link;
 #[cfg(product)]
 pub(crate) mod pointer;
 #[cfg(product)]
@@ -24,6 +28,8 @@ pub(crate) mod selection;
 pub(crate) mod sound;
 #[cfg(product)]
 pub(crate) mod startup;
+#[cfg(product)]
+pub(crate) mod taskbar;
 #[cfg(product)]
 pub(crate) mod terminal;
 #[cfg(signed_in)]

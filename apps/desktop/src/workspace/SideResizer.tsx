@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { usePreferences } from "./preferences-context";
 import type { SidePlace } from "./side-tabs";
 
@@ -21,7 +21,7 @@ export function SideResizer({ at }: { at: SidePlace }) {
     const saved = Number(localStorage.getItem(key));
     return saved >= least ? saved : null;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const style = stageOf(handle.current)?.style;
     if (size === null) style?.removeProperty(`--side-${axis}`);
     else style?.setProperty(`--side-${axis}`, `${size}px`);
@@ -40,8 +40,12 @@ export function SideResizer({ at }: { at: SidePlace }) {
     [axis, key, least, rest],
   );
   const shown = () => {
-    const panel = stageOf(handle.current)?.querySelector(".gx-side");
-    return (upright ? panel?.clientWidth : panel?.clientHeight) ?? least;
+    const panel = stageOf(handle.current)?.querySelector<HTMLElement>(
+      ".gx-side",
+    );
+    if (!panel) return least;
+    if (at === "top") return panel.offsetTop + panel.offsetHeight;
+    return upright ? panel.clientWidth : panel.clientHeight;
   };
   const [grow, shrink] = {
     right: ["ArrowLeft", "ArrowRight"],

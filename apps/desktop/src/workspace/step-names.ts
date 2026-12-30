@@ -24,5 +24,14 @@ const names: Readonly<Record<string, string>> = {
   "Response saved": "Сохраняю ответ",
 };
 
-export const stepName = (step: string, t: Translate) =>
-  Object.hasOwn(names, step) ? t(step, names[step]) : step;
+export function stepName(step: string, t: Translate) {
+  const handover = /^(.+) did not answer, asking (.+)$/.exec(step);
+  if (handover) {
+    const [, from, to] = handover;
+    return t(
+      `${from} did not answer, asking ${to}`,
+      `${from} не отвечает, спрашиваю ${to}`,
+    );
+  }
+  return Object.hasOwn(names, step) ? t(step, names[step]) : step;
+}

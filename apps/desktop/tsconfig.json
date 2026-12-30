@@ -14,5 +14,5 @@
     "types": ["vite/client"],
     "paths": { "@/*": ["../web/src/fsd/*"] }
   },
-  "include": ["src"]
+  "include": ["src", "extension/src"]
 }

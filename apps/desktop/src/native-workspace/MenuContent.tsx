@@ -91,7 +91,7 @@ export function MenuInfo({
   if (page === "about")
     return (
       <section className="native-menu-help">
-        <h3>Genyxo Desktop</h3>
+        <h3>Genyxo</h3>
         <p>
           {t(
             "Native desktop workspace for chat, local files and patch review.",

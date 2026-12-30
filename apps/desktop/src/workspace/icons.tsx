@@ -70,7 +70,11 @@ const own = {
   key: (
     <>
       <circle cx="7" cy="13" r="3.5" />
-      <path className="gi-draw" pathLength={1} d="M9.500 10.500 16.500 3.500M13.500 6.500l2.500 2.500" />
+      <path
+        className="gi-draw"
+        pathLength={1}
+        d="M9.500 10.500 16.500 3.500M13.500 6.500l2.500 2.500"
+      />
     </>
   ),
   heading: (
@@ -104,6 +108,71 @@ const own = {
       <path d="M3 11.5 5 4.8c.2-.8.8-1.3 1.6-1.3h6.8c.8 0 1.4.5 1.6 1.3l2 6.7" />
       <rect x="3" y="11.5" width="14" height="5" rx="1.6" />
       <path className="gi-beat" d="M13.5 14h.8" />
+    </>
+  ),
+  eye: (
+    <>
+      <path
+        className="gi-draw"
+        pathLength={1}
+        d="M2.500 10S5.200 5 10 5s7.500 5 7.500 5-2.700 5-7.500 5-7.500-5-7.500-5Z"
+      />
+      <circle className="gi-pop" cx="10" cy="10" r="2.200" />
+    </>
+  ),
+  eyeOff: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M4.600 6.800C3.200 8.200 2.500 10 2.500 10S5.200 15 10 15c1.300 0 2.400-.4 3.400-.9M8.300 5.200C8.800 5.100 9.400 5 10 5c4.800 0 7.500 5 7.500 5s-.6 1.200-1.800 2.500M3.500 3.500l13 13"
+    />
+  ),
+  rotate: (
+    <path
+      className="gi-draw"
+      pathLength={1}
+      d="M3.500 8.500h8v8h-8ZM8 4.500h4.500a4 4 0 0 1 4 4V11M14.300 9.200l2.200 2.200 2.200-2.200"
+    />
+  ),
+  slash: <path className="gi-draw" pathLength={1} d="M4.500 15.500l11-11" />,
+  step: (
+    <>
+      <circle className="gi-pop" cx="10" cy="10" r="7" />
+      <path
+        className="gi-draw"
+        pathLength={1}
+        d="M8.500 8.200 10.300 7v6.300"
+      />
+    </>
+  ),
+  split: (
+    <>
+      <rect
+        className="gi-pop"
+        x="3"
+        y="4.500"
+        width="14"
+        height="11"
+        rx="2.500"
+      />
+      <path
+        className="gi-draw"
+        pathLength={1}
+        d="M10 2.500v15M13 8.200h1.500M13 11.200h1.500"
+      />
+    </>
+  ),
+  mini: (
+    <>
+      <rect
+        className="gi-pop"
+        x="3"
+        y="4.500"
+        width="14"
+        height="11"
+        rx="2.500"
+      />
+      <path className="gi-draw" pathLength={1} d="M10.500 10h4v3h-4Z" />
     </>
   ),
   square: (
@@ -449,6 +518,24 @@ const own = {
       className="gx-thumb-down"
       d="M13 11V3.500h2.500a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1ZM13 11l-3 6.200c-1.200 0-2-.9-2-2V12.500H4.700a1.500 1.500 0 0 1-1.500-1.700l.8-5.800a1.700 1.700 0 0 1 1.700-1.500H13"
     />
+  ),
+  rate: (
+    <>
+      <g className="gx-still" transform="translate(-0.600 -0.200) scale(0.66)">
+        <path
+          className="gx-thumb-up"
+          vectorEffect="non-scaling-stroke"
+          d="M7 9v7.500H4.500a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1ZM7 9l3-6.200c1.200 0 2 .9 2 2V7.500h3.300a1.500 1.500 0 0 1 1.500 1.700l-.8 5.800a1.700 1.700 0 0 1-1.700 1.500H7"
+        />
+      </g>
+      <g className="gx-still" transform="translate(7 6.400) scale(0.66)">
+        <path
+          className="gx-thumb-down"
+          vectorEffect="non-scaling-stroke"
+          d="M13 11V3.500h2.500a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1ZM13 11l-3 6.200c-1.200 0-2-.9-2-2V12.500H4.700a1.500 1.500 0 0 1-1.500-1.700l.8-5.800a1.700 1.700 0 0 1 1.700-1.500H13"
+        />
+      </g>
+    </>
   ),
   bookmark: (
     <path

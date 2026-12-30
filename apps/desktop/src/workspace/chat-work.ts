@@ -1,5 +1,6 @@
 import type { Message } from "./chat-state.ts";
 import { isHidden, workSteps } from "./chat-summary.ts";
+import { readBrowserSteps } from "./browser-agent.ts";
 import { parseReply } from "./code-agent.ts";
 
 export type Turn =
@@ -60,7 +61,8 @@ export const countSteps = (messages: readonly Message[]): number =>
       workSteps(message).length +
       (message.status === "waiting" || message.status === "streaming"
         ? 0
-        : parseReply(message.text).actions.length),
+        : parseReply(message.text).actions.length ||
+          readBrowserSteps(message.text).length),
     0,
   );
 
