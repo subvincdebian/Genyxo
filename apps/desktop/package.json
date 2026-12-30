@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
-    "lint": "oxlint --deny-warnings src tests",
+    "lint": "oxlint --deny-warnings src extension/src tests",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "build": "tsc --noEmit && vite build",
-    "pack": "tauri build",
+    "build": "tsc --noEmit && vite build && vite build --config vite.page.config.ts && npm run extension",
+    "extension": "vite build --config extension/vite.config.ts && vite build --config extension/vite.config.ts --mode page && vite build --config extension/vite.config.ts --mode parts",
+    "pack": "node pack.mjs",
     "dev:native": "tauri dev"
   },
   "dependencies": {
