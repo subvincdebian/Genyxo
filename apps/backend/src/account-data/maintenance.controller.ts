@@ -29,8 +29,9 @@ export class MaintenanceController {
   @Get("run")
   async run(@Headers("authorization") authorization?: string) {
     assertCron(authorization);
-    const work = {
-      accounts: () => this.deletion.runDue(),
+    const whole = (await this.log?.due()) ?? true;
+    const daily = { accounts: () => this.deletion.runDue() };
+    const weekly = {
       invoices: () => this.invoices.eraseExpired(),
       audit: () => this.audit.forgetOld(),
       notifications: () => this.notifications.forgetOld(),
@@ -38,6 +39,7 @@ export class MaintenanceController {
       titles: () => this.workspace.drainTitleQueue(),
       ...this.log?.steps(),
     };
+    const work = whole ? { ...daily, ...weekly } : daily;
     const report: Record<string, unknown> = {};
     for (const [name, step] of Object.entries(work))
       report[name] = await step().catch((error: unknown) => {
@@ -47,7 +49,7 @@ export class MaintenanceController {
         return "failed";
       });
     this.logger.log(`Maintenance finished: ${JSON.stringify(report)}`);
-    await this.log?.save(report);
+    await (whole ? this.log?.save(report) : this.log?.note(report));
     return report;
   }
 }

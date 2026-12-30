@@ -6,6 +6,7 @@ import type { Queue } from "bullmq";
 import type { DataSource } from "typeorm";
 import { AlertsService } from "../alerts/alerts.service";
 import { MaintenanceLog } from "../metrics/maintenance-log.service";
+import { PriceWatch } from "../metrics/price-watch.service";
 import { ProductMetrics } from "../metrics/product-metrics.service";
 import { QUEUE_NAMES } from "../queues/queue.constants";
 
@@ -58,6 +59,7 @@ export class SystemService {
     private readonly metrics: ProductMetrics,
     private readonly redis: RedisService,
     private readonly log: MaintenanceLog,
+    private readonly prices: PriceWatch,
     @Optional()
     @InjectQueue(QUEUE_NAMES.EMAIL)
     private readonly emails?: Queue,
@@ -124,10 +126,11 @@ export class SystemService {
   }
 
   async attention() {
-    const [work, queue, maintenance] = await Promise.all([
+    const [work, queue, maintenance, priceChanges] = await Promise.all([
       this.metrics.attention(),
       this.queue(),
       this.maintenance(),
+      this.prices.urgent().catch(() => 0),
     ]);
     const { serviceUsd, todayUsd } = work.spend;
     return {
@@ -135,6 +138,7 @@ export class SystemService {
       oldTickets: work.oldTickets,
       failedJobs: queue?.failed ?? 0,
       failedSteps: maintenance?.steps.filter((step) => !step.ok).length ?? 0,
+      priceChanges,
       spendShare: serviceUsd ? todayUsd / serviceUsd : null,
     };
   }

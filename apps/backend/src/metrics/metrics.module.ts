@@ -6,6 +6,7 @@ import { ActivityService } from "./activity.service";
 import { AiUsageService } from "./ai-usage.service";
 import {
   ActivityDaily,
+  AiFailureDaily,
   AiUsageDaily,
   MetricDaily,
   ServiceSetting,
@@ -16,6 +17,7 @@ import { MaintenanceLog } from "./maintenance-log.service";
 import { MetricsService } from "./metrics.service";
 import { MetricsController } from "./metrics.controller";
 import { MetricsInterceptor } from "./metrics.interceptor";
+import { PriceWatch } from "./price-watch.service";
 import { ProductMetrics } from "./product-metrics.service";
 
 @Global()
@@ -23,6 +25,7 @@ import { ProductMetrics } from "./product-metrics.service";
   imports: [
     TypeOrmModule.forFeature([
       ActivityDaily,
+      AiFailureDaily,
       AiUsageDaily,
       MetricDaily,
       ServiceSetting,
@@ -39,6 +42,7 @@ import { ProductMetrics } from "./product-metrics.service";
     DailyMetrics,
     ProductMetrics,
     MaintenanceLog,
+    PriceWatch,
   ],
   exports: [
     MetricsService,
@@ -48,6 +52,7 @@ import { ProductMetrics } from "./product-metrics.service";
     DailyMetrics,
     ProductMetrics,
     MaintenanceLog,
+    PriceWatch,
   ],
 })
 export class MetricsModule {}

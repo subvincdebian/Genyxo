@@ -1,9 +1,11 @@
 import {
+  BadGatewayException,
   BadRequestException,
   Controller,
   Get,
   Header,
   Param,
+  Post,
   Query,
 } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
@@ -21,6 +23,7 @@ import {
   StaffSensitive,
 } from "../staff/staff-permission.decorator";
 import { MAX_DAYS, readPeriod } from "./days";
+import { PriceWatch } from "./price-watch.service";
 import { ProductMetrics } from "./product-metrics.service";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,6 +61,7 @@ export class InsightsController {
   constructor(
     private readonly metrics: ProductMetrics,
     private readonly audit: AuditService,
+    private readonly watch: PriceWatch,
   ) {}
 
   @Get("overview")
@@ -88,6 +92,22 @@ export class InsightsController {
   @StaffPermission("prices.read")
   prices(@Query() query: PeriodDto) {
     return this.metrics.prices(readPeriod(query));
+  }
+
+  @Get("prices/watch")
+  @StaffPermission("prices.read")
+  async priceWatch() {
+    return { report: await this.watch.last() };
+  }
+
+  @Post("prices/watch")
+  @StaffPermission("prices.read")
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async checkPrices() {
+    await this.watch.check().catch(() => {
+      throw new BadGatewayException("OpenRouter did not answer. Try again.");
+    });
+    return { report: await this.watch.last() };
   }
 
   @Get("board")

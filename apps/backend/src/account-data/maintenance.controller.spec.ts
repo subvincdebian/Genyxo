@@ -1,3 +1,4 @@
+import { MaintenanceLog } from "../metrics/maintenance-log.service";
 import { MaintenanceController } from "./maintenance.controller";
 
 describe("MaintenanceController", () => {
@@ -40,6 +41,7 @@ describe("MaintenanceController", () => {
     process.env.CRON_SECRET = "a-long-cron-secret";
     const log = {
       steps: () => ({ metrics: async () => 30 }),
+      due: async () => true,
       save: jest.fn(async () => undefined),
     };
     const controller = new MaintenanceController(
@@ -62,6 +64,47 @@ describe("MaintenanceController", () => {
       metrics: 30,
     });
     expect(log.save).toHaveBeenCalledWith(report);
+  });
+
+  it("deletes due accounts daily and does the rest once a week", async () => {
+    process.env.CRON_SECRET = "a-long-cron-secret";
+    let saved: any = null;
+    const count = { accounts: 0, trash: 0, prices: 0 };
+    const add = (name: keyof typeof count) => async () => ++count[name];
+    const log = new MaintenanceLog(
+      {
+        findOne: async () => saved,
+        save: async (row: unknown) => (saved = row),
+      } as never,
+      { forgetOld: async () => 0 } as never,
+      { maintain: async () => 0 } as never,
+      { monthly: add("prices") } as never,
+    );
+    const controller = new MaintenanceController(
+      { runDue: add("accounts") } as never,
+      { eraseExpired: async () => 0 } as never,
+      { forgetOld: async () => 0 } as never,
+      { forgetOld: async () => 0 } as never,
+      { purgeExpired: add("trash") } as never,
+      { drainTitleQueue: async () => undefined } as never,
+      log,
+    );
+    const start = Date.UTC(2027, 0, 1, 4, 30);
+    jest.useFakeTimers({ now: start });
+    try {
+      for (let day = 0; day < 15; day++) {
+        jest.setSystemTime(start + day * 86_400_000 + (day % 2) * 1_800_000);
+        await controller.run("Bearer a-long-cron-secret");
+      }
+      expect(count).toEqual({ accounts: 15, trash: 3, prices: 3 });
+      saved.value.trash = "failed";
+      jest.setSystemTime(start + 15 * 86_400_000);
+      await controller.run("Bearer a-long-cron-secret");
+      expect(count.trash).toBe(4);
+      expect(saved.value.trash).toBe(4);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("does every step even when one fails", async () => {
