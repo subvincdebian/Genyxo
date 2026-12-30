@@ -70,7 +70,8 @@ const choose = (label, role = "") =>
   jxa(`const process = Application("System Events").processes.byName(${JSON.stringify(NAME)});
     const wanted = ${JSON.stringify(label)};
     const role = ${JSON.stringify(role)};
-    const queue = process.windows();
+    const all = Array.from({ length: process.windows.length }, (_, index) => process.windows.at(index));
+    const queue = [...all];
     let found = null;
     let missed = 0;
     for (let left = 6000; queue.length && left && !found; left -= 1) {
@@ -90,7 +91,7 @@ const choose = (label, role = "") =>
           for (const child of item.uiElements()) walk(child, depth + 1);
         } catch (error) { seen.push("! " + error); }
       };
-      process.windows().forEach((item) => walk(item, 0));
+      all.forEach((item) => walk(item, 0));
       throw new Error("No " + wanted + ", missed " + missed + "\\n" + seen.join("\\n"));
     }
     found.actions.byName("AXPress").perform();
