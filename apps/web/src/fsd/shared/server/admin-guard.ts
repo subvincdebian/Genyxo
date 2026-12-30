@@ -13,9 +13,12 @@ function hasSessionCookie(cookieHeader: string | null): boolean {
     });
 }
 
-function resolveBackendOrigin(): URL | null {
+function resolveBackendOrigin(siteOrigin?: string): URL | null {
   try {
-    const target = new URL(process.env.BACKEND_URL || "http://127.0.0.1:3000");
+    const target = new URL(
+      process.env.BACKEND_URL ||
+        (siteOrigin ? `${siteOrigin}/api` : "http://127.0.0.1:3000"),
+    );
     if (
       !["http:", "https:"].includes(target.protocol) ||
       target.username ||
@@ -36,9 +39,10 @@ function resolveBackendOrigin(): URL | null {
 export async function verifyAdminSession(
   cookieHeader: string | null,
   fetchImpl: typeof fetch = fetch,
+  siteOrigin?: string,
 ): Promise<boolean> {
   if (!hasSessionCookie(cookieHeader)) return false;
-  const origin = resolveBackendOrigin();
+  const origin = resolveBackendOrigin(siteOrigin);
   if (!origin) return false;
 
   const target = new URL(origin.href);

@@ -41,7 +41,12 @@ export async function proxy(request: NextRequest) {
     route.kind === "sign-in" ||
     route.kind === "move";
   const staff =
-    guarded && (await verifyAdminSession(request.headers.get("cookie")));
+    guarded &&
+    (await verifyAdminSession(
+      request.headers.get("cookie"),
+      fetch,
+      request.nextUrl.origin,
+    ));
   const move = (path: string) =>
     kept(NextResponse.redirect(new URL(path, request.url)), true);
   if (onAdminHost && guarded) {
