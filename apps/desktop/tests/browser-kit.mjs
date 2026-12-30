@@ -89,7 +89,7 @@ export async function open(
     }),
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(6_000);
+  page.setDefaultTimeout(safari ? 20_000 : 6_000);
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("console", (message) => {
     if (
