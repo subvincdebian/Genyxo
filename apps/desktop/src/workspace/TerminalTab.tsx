@@ -1,3 +1,4 @@
+import { openLink } from "./links";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -8,11 +9,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { api } from "./api";
 import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeProject } from "./code-api";
 import { onOpenedProject, openedProject, setOpenedProject } from "./code-project";
 import { usePreferences } from "./preferences-context";
+import { sides } from "./side-instance";
 import { signal } from "./signals";
 import { isMac } from "./platform";
 import { belongsToApp, takeChunk } from "./terminal-input";
@@ -89,7 +90,7 @@ function Screen({
       theme: themeNow(),
       windowsPty: { backend: "conpty" },
       linkHandler: {
-        activate: (_event, url) => void api.openLink(url).catch(() => {}),
+        activate: (_event, url) => openLink(url),
       },
     });
     const fit = new FitAddon();
@@ -229,11 +230,13 @@ function Screen({
 
 export function TerminalTab({
   tab,
+  folder,
   shown,
   onFolder,
   onEnd,
 }: {
   tab: string;
+  folder?: string;
   shown: boolean;
   onFolder: () => void;
   onEnd: () => void;
@@ -244,8 +247,11 @@ export function TerminalTab({
   const current = useSyncExternalStore(onOpenedProject, openedProject);
   const [started, setStarted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ready = current?.trusted ? current.id : null;
-  if (started === null && ready !== null) setStarted(ready);
+  const ready = folder ?? (current?.trusted ? current.id : null);
+  if (started === null && ready !== null && shown) setStarted(ready);
+  useEffect(() => {
+    if (started !== null) sides.patch(tab, { folder: started });
+  }, [started, tab]);
 
   const trust = useCallback(
     async (project: CodeProject) => {

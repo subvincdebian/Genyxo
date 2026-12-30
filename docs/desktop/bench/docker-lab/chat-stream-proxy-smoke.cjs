@@ -99,7 +99,7 @@ const benchPaid = "synthetic-bench-paid", benchFree = "synthetic-bench-free";
 const siteOrigin = "http://127.0.0.1:31005"; // Request URL only; no listener at this origin.
 const event = value => Buffer.from("data: " + JSON.stringify(value) + "\n\n");
 const conversation = event({ status: "conversation", conversationId: 41 });
-const tokenText = "Счёт 🧪";
+const tokenText = "Total 🧪";
 const token = event({ token: tokenText, conversationId: 41 });
 const done = event({ status: "done", messageId: 101, creditBalance: 7 });
 const split = token.indexOf(Buffer.from("🧪")) + 1;

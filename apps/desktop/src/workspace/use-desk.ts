@@ -29,8 +29,7 @@ function useBusy() {
 
 const MESSAGE = 2_000;
 function useAsked() {
-  const { chats, model, navigate, prepareChat, newChat, openSettings } =
-    useWorkspace();
+  const { chats, model, navigate, prepareChat, openSettings } = useWorkspace();
   const { report } = useFeedback();
   const take = useEffectEvent(async () => {
     try {
@@ -48,24 +47,23 @@ function useAsked() {
       report(error);
     }
   });
-  const tray = useEffectEvent((id: string) => {
-    openSettings(id === "settings" ? "general" : null);
-    if (id === "new") newChat();
-  });
   useEffect(() => {
     if (!isMainWindow) return;
-    const stops: (() => void)[] = [];
     let gone = false;
-    const keep = (stop: () => void) => {
-      if (gone) stop();
-      else stops.push(stop);
-    };
-    void api.onTray((id) => tray(id)).then(keep, () => {});
-    void api.onAsked(() => void take()).then(keep, () => {});
+    let stop = () => {};
+    void api
+      .onAsked(() => void take())
+      .then(
+        (end) => {
+          if (gone) end();
+          else stop = end;
+        },
+        () => {},
+      );
     void take();
     return () => {
       gone = true;
-      for (const stop of stops) stop();
+      stop();
     };
   }, []);
 }

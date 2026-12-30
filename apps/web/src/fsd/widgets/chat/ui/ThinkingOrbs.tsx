@@ -1,8 +1,9 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useLanguage } from "@/shared/i18n";
 import { drawOrb, labelFor, moodFor } from "../model/thinking-orb";
 
-type Orb = { loader: HTMLElement; canvas: HTMLCanvasElement; label: HTMLElement; bubble: HTMLElement | null; steps: string[]; list: HTMLOListElement | null };
+type Orb = { loader: HTMLElement; canvas: HTMLCanvasElement; label: HTMLElement; bubble: HTMLElement | null; steps: string[]; since: number; list: HTMLOListElement | null };
 
 /**
  * Replaces the chat's three-dot loader with an orb pill: a dotted sphere whose
@@ -10,10 +11,14 @@ type Orb = { loader: HTMLElement; canvas: HTMLCanvasElement; label: HTMLElement;
  * route, making media) and a shimmering grey label naming that step.
  */
 export function ThinkingOrbs() {
+  const { t } = useLanguage();
+  const translate = useRef(t);
+  useEffect(() => { translate.current = t; }, [t]);
   useEffect(() => {
     const orbs = new Set<Orb>();
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
+    const clock = window.setInterval(() => { if (orbs.size && still.matches) tick(performance.now()); }, 1000);
 
     const upgrade = (loader: HTMLElement) => {
       if (loader.dataset.orb) return;
@@ -27,7 +32,7 @@ export function ThinkingOrbs() {
       const label = document.createElement("span");
       label.className = "gx-think-label";
       loader.replaceChildren(canvas, label);
-      const orb: Orb = { loader, canvas, label, bubble: loader.closest<HTMLElement>("[data-activity], .message"), steps: [], list: null };
+      const orb: Orb = { loader, canvas, label, bubble: loader.closest<HTMLElement>("[data-activity], .message"), steps: [], since: performance.now(), list: null };
       orbs.add(orb);
       tick(performance.now());
     };
@@ -58,7 +63,7 @@ export function ThinkingOrbs() {
             }));
           }
         }
-        const text = `${labelFor(step)}…`;
+        const text = `${labelFor(step, (now - orb.since) / 1000, translate.current)}…`;
         if (orb.label.textContent !== text) orb.label.textContent = text;
         const mood = moodFor(step);
         orb.loader.dataset.mood = mood;
@@ -81,7 +86,7 @@ export function ThinkingOrbs() {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-activity"] });
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); orbs.clear(); };
+    return () => { window.clearInterval(clock); observer.disconnect(); cancelAnimationFrame(frame); orbs.clear(); };
   }, []);
   return null;
 }

@@ -11,17 +11,17 @@ import { User } from "../users/user.entity";
 
 export enum TransactionStatus {
   PENDING = "PENDING",
-  WAITING = "WAITING", // Коли юзер перейшов, але ще не оплатив
-  CONFIRMING = "CONFIRMING", // Транзакція в мережі, чекаємо підтверджень
-  APPROVED = "APPROVED", // Успіх!
-  DECLINED = "DECLINED", // Помилка або тайм-аут
-  PARTIALLY_PAID = "PARTIALLY_PAID", // Якщо скинули менше ніж треба
+  WAITING = "WAITING", // User opened the payment page but has not paid yet
+  CONFIRMING = "CONFIRMING", // Transaction is on the network, waiting for confirmations
+  APPROVED = "APPROVED", // Success
+  DECLINED = "DECLINED", // Error or timeout
+  PARTIALLY_PAID = "PARTIALLY_PAID", // Received less than required
 }
 
 export enum TransactionType {
-  PURCHASE = "PURCHASE", // Пополнение баланса
-  SPEND = "SPEND", // Трата на ИИ
-  REFUND = "REFUND", // Возврат при ошибке
+  PURCHASE = "PURCHASE", // Balance top-up
+  SPEND = "SPEND", // AI usage charge
+  REFUND = "REFUND", // Refund after an error
 }
 
 export class ColumnNumericTransformer {

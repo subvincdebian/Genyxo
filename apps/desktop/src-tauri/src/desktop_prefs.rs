@@ -3,6 +3,7 @@
 use crate::os::icon;
 use crate::{
     code_workspace::blocking,
+    desktop_tray,
     menu_folder::{local_path, pick, pick_save},
     menu_window,
     os::{
@@ -22,18 +23,12 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-#[cfg(any(target_os = "macos", test))]
-use tauri::image::Image;
-use tauri::{
-    AppHandle, Emitter, Manager, State, UserAttentionType, WebviewWindow, Window, WindowEvent,
-    menu::{Menu, MenuItem, PredefinedMenuItem},
-    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-};
+use tauri::{AppHandle, Manager, State, UserAttentionType, WebviewWindow, Window, WindowEvent};
 
 const FILE: &str = "desktop-settings.json";
+const VERSION: u8 = 1;
 const CLEAR: &str = "clear-cache";
 pub(crate) const HIDDEN: &str = "--hidden";
-const TRAY: &str = "genyxo";
 pub(crate) const FAILED: &str = "failed";
 const MAX_FILE: usize = 48 * 1024 * 1024;
 const MAX_WALK: usize = 400_000;
@@ -52,6 +47,8 @@ pub(crate) enum Awake {
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Prefs {
     pub(crate) tray: bool,
+    #[serde(default)]
+    pub(crate) version: u8,
     pub(crate) close_to_tray: bool,
     pub(crate) start_hidden: bool,
     pub(crate) awake: Awake,
@@ -71,7 +68,8 @@ pub(crate) struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
-            tray: false,
+            tray: true,
+            version: VERSION,
             close_to_tray: false,
             start_hidden: false,
             awake: Awake::Off,
@@ -107,10 +105,16 @@ impl Prefs {
                     .any(|(other_on, other)| *other_on && other == key)
             })
             && [0, 256, 512, 1024, 2048].contains(&self.cache_limit)
-            && self.words.len() <= 4
-            && self.words.iter().all(|word| {
-                !word.is_empty() && word.len() <= 120 && !word.chars().any(char::is_control)
-            })
+            && self.words.len() <= desktop_tray::MAX_WORDS
+            && self.words.iter().all(|word| desktop_tray::plain(word))
+    }
+
+    fn upgraded(self) -> Self {
+        Self {
+            tray: self.tray || self.version == 0,
+            version: VERSION,
+            ..self
+        }
     }
 }
 
@@ -176,85 +180,22 @@ pub(crate) fn show_main(app: &AppHandle) {
         let _ = main.maximize();
     }
     let _ = menu_window::focus(&main);
+    desktop_tray::mark(app);
 }
 
-fn tray(app: &AppHandle, prefs: &Prefs) -> tauri::Result<()> {
-    if !prefs.tray {
-        app.remove_tray_by_id(TRAY);
+pub(crate) fn learn(app: &AppHandle, words: &[String]) -> Reply<()> {
+    let desk = app.try_state::<Desk>().ok_or(FAILED)?;
+    let mut prefs = desk.prefs.lock().map_err(|_| FAILED)?;
+    if prefs.words == words {
         return Ok(());
     }
-    let word = |index: usize, usual: &str| {
-        prefs
-            .words
-            .get(index)
-            .cloned()
-            .unwrap_or_else(|| usual.to_owned())
-    };
-    let open = MenuItem::with_id(app, "open", word(0, "Open Genyxo"), true, None::<&str>)?;
-    let new = MenuItem::with_id(app, "new", word(1, "New chat"), true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", word(2, "Settings"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", word(3, "Quit"), true, None::<&str>)?;
-    let line = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &new, &settings, &line, &quit])?;
-    if let Some(tray) = app.tray_by_id(TRAY) {
-        return tray.set_menu(Some(menu));
-    }
-    let mut builder = TrayIconBuilder::with_id(TRAY)
-        .tooltip("Genyxo")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "quit" => crate::code_terminal::quit(app),
-            id @ ("open" | "new" | "settings") => {
-                show_main(app);
-                if id != "open" {
-                    let _ = app.emit_to("main", "desktop:tray", id);
-                }
-            }
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_main(tray.app_handle());
-            }
-        });
-    #[cfg(windows)]
-    {
-        builder = builder.icon(icon::tray());
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon_templated(framed(icon));
-    }
-    builder.build(app).map(|_| ())
-}
-
-#[cfg(any(target_os = "macos", test))]
-fn framed(icon: &Image<'_>) -> Image<'static> {
-    let (width, height) = (icon.width() as usize, icon.height() as usize);
-    let edge = width.max(height) / 6;
-    let row = (width + 2 * edge) * 4;
-    let mut rgba = vec![0; row * (height + 2 * edge)];
-    for (line, pixels) in icon.rgba().chunks_exact(width * 4).enumerate() {
-        let start = (line + edge) * row + edge * 4;
-        rgba[start..start + pixels.len()].copy_from_slice(pixels);
-    }
-    Image::new_owned(rgba, (width + 2 * edge) as u32, (height + 2 * edge) as u32)
+    prefs.words = words.to_vec();
+    keep(app, &prefs)
 }
 
 fn apply(app: &AppHandle, prefs: &Prefs) -> Reply<()> {
-    let handle = app.clone();
-    let wanted = prefs.clone();
-    app.run_on_main_thread(move || {
-        let _ = tray(&handle, &wanted);
-    })
-    .map_err(|_| FAILED)?;
-    quick_window::apply(app, prefs, awake(app, prefs))
+    quick_window::apply(app, prefs, awake(app, prefs))?;
+    desktop_tray::refresh(app)
 }
 
 fn awake(app: &AppHandle, prefs: &Prefs) -> bool {
@@ -274,6 +215,7 @@ pub(crate) fn prepare(app: &AppHandle) {
         .and_then(|folder| fs::read(folder.join(FILE)).ok())
         .and_then(|raw| serde_json::from_slice::<Prefs>(&raw).ok())
         .filter(Prefs::valid)
+        .map(Prefs::upgraded)
         .unwrap_or_default();
     if let Some(folder) = &folder {
         let asked = fs::remove_file(folder.join(CLEAR)).is_ok();
@@ -298,8 +240,13 @@ pub(crate) fn hidden_start(app: &AppHandle) -> bool {
 pub(crate) fn begin(app: &AppHandle) {
     startup::listen_for_second_start(app);
     #[cfg(windows)]
-    icon::follow_theme(app, TRAY);
-    let _ = apply(app, &current(app));
+    icon::follow_theme(app, desktop_tray::TRAY);
+    let prefs = current(app);
+    startup::settle(prefs.start_hidden && prefs.tray);
+    let _ = apply(app, &prefs);
+    if let Some(id) = startup::wanted() {
+        desktop_tray::asked(app, id);
+    }
 }
 
 pub(crate) fn started(app: &AppHandle) -> bool {
@@ -362,6 +309,8 @@ pub(crate) async fn desktop_prefs_save(
     let before = current(&app);
     let next = Prefs {
         downloads: before.downloads.clone(),
+        words: before.words.clone(),
+        version: VERSION,
         ..prefs
     };
     if !next.valid() {
@@ -676,24 +625,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_menu_bar_icon_gets_clear_edges() {
-        let icon = framed(&Image::new_owned(vec![255; 6 * 6 * 4], 6, 6));
-        assert_eq!((icon.width(), icon.height()), (8, 8));
-        let solid = icon
-            .rgba()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|dot| dot[3] == 255);
-        assert_eq!(solid.count(), 36);
-        assert_eq!(&icon.rgba()[..9 * 4], [0; 36]);
-        assert_eq!(icon.rgba()[9 * 4 + 3], 255);
-    }
-
-    #[test]
     fn saved_settings_are_checked_and_old_files_still_open() {
         let old: Prefs = serde_json::from_str(r#"{"tray":true}"#).unwrap();
         assert!(old.tray && old.valid());
+        let tray = |raw: &str| serde_json::from_str::<Prefs>(raw).unwrap().upgraded().tray;
+        assert!(tray(r#"{"tray":false}"#));
+        assert!(!tray(r#"{"tray":false,"version":1}"#));
         assert_eq!(old.quick_key, keys::ASK_KEYS);
         let same = Prefs {
             quick: true,

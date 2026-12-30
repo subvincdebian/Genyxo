@@ -154,6 +154,7 @@ export function TooltipLayer() {
       { width: element.offsetWidth, height: element.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
       beside,
+      shown.owner.closest(".gx-browser") !== null,
     );
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;

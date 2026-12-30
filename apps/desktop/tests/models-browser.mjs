@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { finish, open, problems, shot } from "./browser-kit.mjs";
 
 const models = [
-  ["google/gemini-4-argon", "Gemini 4 Argon", 40],
-  ["google/gemini-3.5-flash", "Gemini 3.5 Flash", 0],
-  ["anthropic/claude-opus-5.5", "Claude Opus 5.5", 75],
+  ["google/gemini-4-neon", "Gemini 4 Neon", 60],
+  ["google/gemini-3.8-flash", "Gemini 3.8 Flash", 0],
+  ["anthropic/claude-opus-5.6", "Claude Opus 5.6", 75],
   ["anthropic/claude-haiku-5.5", "Claude Haiku 5.5", 5],
-  ["openai/gpt-6.1-sol", "GPT-6.1 Sol", 40],
+  ["openai/gpt-6.2-sol", "GPT-6.2 Sol", 40],
   ["groq/openai/gpt-oss-120b", "GPT-OSS 120B", 0],
   ["cf/meta/llama-4-scout-17b-16e-instruct", "Llama 4 Scout", 0],
   ["cf/qwen/qwen2.5-coder-32b-instruct", "Qwen 2.5 Coder", 0],
@@ -30,15 +30,15 @@ async function picker(scheme) {
   await shot(page, `models-${scheme}`);
 
   await head("Claude").click();
-  await menu.getByRole("menuitemradio", { name: /Claude Opus 5.5/ }).waitFor();
+  await menu.getByRole("menuitemradio", { name: /Claude Opus 5.6/ }).waitFor();
   await menu.getByRole("menuitemradio", { name: /Claude Haiku/ }).hover();
   await menu.getByRole("button", { name: "Add Claude Haiku 5.5 to favourites" }).click();
   assert.match((await menu.locator(".gx-family[data-open] .gx-model-row").first().textContent()) ?? "", /Haiku/);
   await shot(page, `models-open-${scheme}`);
   await head("OpenAI").click();
   assert.equal(await menu.locator(".gx-family[data-open]").count(), 1);
-  await menu.getByRole("menuitemradio", { name: /GPT-6.1 Sol/ }).click();
-  assert.match((await trigger.textContent()) ?? "", /GPT-6.1 Sol/);
+  await menu.getByRole("menuitemradio", { name: /GPT-6.2 Sol/ }).click();
+  assert.match((await trigger.textContent()) ?? "", /GPT-6.2 Sol/);
 
   await trigger.click();
   assert.equal(await head("OpenAI").getAttribute("aria-expanded"), "true");
@@ -50,6 +50,14 @@ async function picker(scheme) {
   await trigger.click();
   await menu.getByRole("menuitemradio", { name: "Cheaper" }).click();
   assert.match((await trigger.textContent()) ?? "", /Auto/);
+  await trigger.click();
+  const credits = menu.getByRole("switch", { name: "Use credits" });
+  assert.match((await menu.locator(".gx-auto-credits").textContent()) ?? "", /up to 5 credits/);
+  await credits.click();
+  assert.equal(await credits.getAttribute("aria-checked"), "true");
+  await page.waitForFunction(() => window.qa.preferences.autoCredits === true);
+  await shot(page, `models-credits-${scheme}`);
+  await page.keyboard.press("Escape");
   await page.locator(".gx-composer textarea, textarea").first().fill("Hello");
   await page.keyboard.press("Enter");
   const sent = await page.waitForFunction(() => window.qa.turns?.at(-1));

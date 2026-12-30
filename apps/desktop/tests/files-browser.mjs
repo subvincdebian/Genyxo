@@ -276,7 +276,9 @@ async function created(page) {
   await page.locator(".gx-tile", { hasText: "План" }).waitFor();
   await page.waitForTimeout(300);
   await shot(page, "files-library");
+  assert.equal(await page.locator(".gx-side").isVisible(), false);
   await page.locator(".gx-tile", { hasText: "Лабораторна" }).click();
+  await page.locator(".gx-tile", { hasText: "План" }).click();
   await page.getByRole("tab", { name: "План", exact: true }).click();
   await button(
     page.locator(".gx-artifact:visible"),

@@ -34,13 +34,7 @@ import { isKey, keyOf, withKey } from "./shortcuts";
 import { Sketch } from "./Sketch";
 import { readTrigger, type Trigger } from "./trigger";
 import { useSignal } from "./signals";
-import {
-  Icon,
-  IconButton,
-  Spinner,
-  useFeedback,
-  type IconName,
-} from "./ui";
+import { Icon, IconButton, Spinner, useFeedback, type IconName } from "./ui";
 import { DictationBar } from "./DictationBar";
 import { useMicrophoneProblem } from "./microphone-problem";
 import { useDictation } from "./use-dictation";
@@ -55,6 +49,7 @@ export type ComposerHandle = Readonly<{
   fill: (text: string) => void;
   restore: (draft: Pick<Draft, "text" | "files" | "skill">) => void;
   bring: (draft: Pick<Draft, "text" | "files">) => void;
+  merge: (draft: Draft) => void;
   addFiles: (files: Iterable<File>) => void;
   quote: (text: string) => void;
 }>;
@@ -96,6 +91,7 @@ export function Composer({
   draft: initial = emptyDraft,
   placeholder,
   running,
+  busy = running,
   stopping = false,
   blocked = false,
   modes = true,
@@ -114,6 +110,7 @@ export function Composer({
   draft?: Draft;
   placeholder: string;
   running: boolean;
+  busy?: boolean;
   stopping?: boolean;
   blocked?: boolean;
   modes?: boolean;
@@ -328,6 +325,16 @@ export function Composer({
       area.current?.focus();
     },
     bring: (draft) => edit((current) => ({ ...current, ...draft })),
+    merge: ({ text, files, mode, skill }) => {
+      edit((current) => ({
+        ...current,
+        text: [current.text.trimEnd(), text].filter(Boolean).join("\n\n"),
+        files: [...current.files, ...files],
+        mode: current.mode ?? mode,
+        skill: current.skill ?? skill,
+      }));
+      area.current?.focus();
+    },
     addFiles: (files) => void addFiles(files),
     quote: (quote) => {
       edit((current) => ({ ...current, quote }));
@@ -336,6 +343,10 @@ export function Composer({
   }));
 
   const claimFiles = useSignal("attach", () => picker.current?.click());
+  const claimMarks = useSignal("files", (value) => {
+    for (const file of JSON.parse(value) as readonly TurnFile[]) attach(file);
+    area.current?.focus();
+  });
   const claimVoice = useSignal("dictate", () => {
     if (call || !dictation.available || !settings.dictationEnabled) return;
     if (dictation.state === "recording") dictation.finish();
@@ -426,7 +437,7 @@ export function Composer({
   }
 
   function send(): boolean {
-    if (!ready || running) return false;
+    if (!ready) return false;
     const { disk, text, files } = latest.current;
     if (!disk || !text.trim()) return deliver(files);
     void sendWithDisk(text);
@@ -520,14 +531,17 @@ export function Composer({
   };
   const filled =
     draft.text.trim() !== "" || draft.files.length > 0 || reading > 0;
-  const action = running
-    ? "stop"
-    : filled || call || !dictation.available
-      ? "send"
-      : "voice";
+  const action =
+    running && !ready
+      ? "stop"
+      : filled || call || !dictation.available
+        ? "send"
+        : "voice";
   const actionName = {
     stop: t("Stop", "Остановить"),
-    send: t("Send", "Отправить"),
+    send: busy
+      ? t("Add to the queue", "Добавить в очередь")
+      : t("Send", "Отправить"),
     voice: t("Voice chat", "Голосовой чат"),
   }[action];
 
@@ -640,6 +654,7 @@ export function Composer({
         aria-label={placeholder}
         onFocus={() => {
           claimFiles();
+          claimMarks();
           claimText();
           claimVoice();
           claimFocus();
@@ -663,7 +678,8 @@ export function Composer({
             edit((current) => ({ ...current, text: asked() }));
           } else if (isKey("backgroundSend", event.nativeEvent)) {
             event.preventDefault();
-            if (send() && !code) newChat();
+            if (busy) send();
+            else if (send() && !code) newChat();
             else if (code)
               navigate({ page: "code", task: chats.create(null, "code-") });
           } else if (isKey("send", event.nativeEvent)) {

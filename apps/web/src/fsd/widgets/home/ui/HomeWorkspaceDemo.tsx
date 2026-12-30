@@ -197,7 +197,7 @@ export function HomeWorkspaceDemo() {
 
   const [stored, setThreads] = useState<Thread[]>(() => copy.chats.map((chat, index) => ({ id: chat.id, title: chat.title, turns: [{ key: chat.id, turn: chat.turn, start: null }], touched: -index })));
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [modelId, setModelId] = useState("anthropic/claude-sonnet-5.5");
+  const [modelId, setModelId] = useState("anthropic/claude-opus-5.6");
   const [draft, setDraft] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -448,8 +448,8 @@ export function HomeWorkspaceDemo() {
         scene.current.setCollapsed(false);
         await cue.click(".gxd-model-pill", () => { storyMenu.current = true; setMenuOpen(true); });
         await cue.wait(250);
-        await cue.move('[data-id="google/gemini-3.5-flash"]', 700);
-        await cue.move('[data-id="google/gemini-2.5-flash"]', 700);
+        await cue.move('[data-id="google/gemini-3.8-flash"]', 700);
+        await cue.move('[data-id="google/gemini-3.6-flash"]', 700);
         await cue.click('[data-id="google/gemini-3.1-flash-lite"]', () => { storyMenu.current = false; setModelId("google/gemini-3.1-flash-lite"); setMenuOpen(false); }, 700);
         await cue.wait(400);
       });

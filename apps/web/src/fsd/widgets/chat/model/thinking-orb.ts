@@ -27,11 +27,15 @@ export function moodFor(step: string | undefined): OrbMood {
   return "working";
 }
 
-/** What the label says next to the orb. */
-export function labelFor(step: string | undefined) {
+/** What the label says next to the orb; a long wait is named, never left as a bare "Thinking". */
+export function labelFor(step: string | undefined, seconds: number, t: (key: string, fallback: string) => string) {
   const text = (step || "").trim();
-  if (!text || /^generating response$/i.test(text)) return "Thinking";
-  return text.replace(/[.…]+$/, "");
+  const handover = /^(.+) did not answer, asking (.+)$/.exec(text);
+  if (handover)
+    return t("chat.waiting.handover", "{from} did not answer, asking {to}").replace("{from}", () => handover[1]).replace("{to}", () => handover[2]);
+  if (text && !/^generating response$/i.test(text)) return text.replace(/[.…]+$/, "");
+  if (seconds < 3) return t("chat.waiting.reading", "Reading your message");
+  return seconds < 15 ? t("chat.waiting.working", "Working out the answer") : t("chat.waiting.longer", "Taking longer than usual, still working");
 }
 
 export function drawOrb(context: CanvasRenderingContext2D, size: number, time: number, mood: OrbMood, light: boolean) {

@@ -578,7 +578,7 @@ export function AnswerRatings() {
             <p>
               {text(
                 "ratings_empty",
-                "No ratings yet. Answers you rate in Genyxo Desktop appear here.",
+                "No ratings yet. Answers you rate in Genyxo appear here.",
               )}
             </p>
           }

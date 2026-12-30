@@ -164,9 +164,9 @@ describe("native Account read-only model catalogue", () => {
             reasoningLevels: [],
           },
           {
-            id: "openai/gpt-6.2-astra",
-            label: "GPT-6.2 Astra",
-            creditCost: pricing.getModelConfig("openai/gpt-6.2-astra")!.cost,
+            id: "openai/gpt-6.3-astra",
+            label: "GPT-6.3 Astra",
+            creditCost: pricing.getModelConfig("openai/gpt-6.3-astra")!.cost,
             reasoningLevels: [],
           },
         ]),
@@ -608,7 +608,7 @@ describe("server-only native Account text admission", () => {
       });
     }
     expect(
-      await gate.prepare(owner, { ...body, model: "openai/gpt-6.2-astra" }),
+      await gate.prepare(owner, { ...body, model: "openai/gpt-6.3-astra" }),
     ).toEqual({ state: "denied", reason: "price" });
     expect(prove).not.toHaveBeenCalled();
     for (const proof of [
@@ -637,7 +637,7 @@ describe("server-only native Account text admission", () => {
   it("rechecks the canonical price after the asynchronous proof and never prepares an unknown charge", async () => {
     const live = new PricingService();
     const free = live.getModelConfig(model)!;
-    const paid = live.getModelConfig("openai/gpt-6.2-astra")!;
+    const paid = live.getModelConfig("openai/gpt-6.3-astra")!;
     const quote = jest
       .spyOn(live, "getModelConfig")
       .mockReturnValueOnce(free)

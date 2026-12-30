@@ -10,7 +10,7 @@ pub(crate) fn process_is_elevated() -> Result<bool, &'static str> {
 
 pub(crate) async fn open_terminal(window: &WebviewWindow, _: isize) -> Result<bool, &'static str> {
     if process_is_elevated()? {
-        return Err("Open Genyxo Desktop without administrator privileges to use Command Prompt");
+        return Err("Open Genyxo without administrator privileges to use Command Prompt");
     }
     let window = window.clone();
     tauri::async_runtime::spawn_blocking(move || {

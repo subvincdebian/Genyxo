@@ -1,128 +1,128 @@
-# Развёртывание Genyxo
+# Deploying Genyxo
 
-Приложения находятся в `apps/backend`, `apps/web`, `apps/sandbox` (Python code execution sandbox, порт `8080`) и `apps/browser` (Playwright headless browser service, порт `8090`). Общая инфраструктура
-остаётся в корне: `nginx/`, `k8s/`, `helm/`, `gitops/`, `scripts/`.
-Настройка приложений и границы модулей описаны в `docs/architecture.md`.
+The applications are in `apps/backend`, `apps/web`, `apps/sandbox` (Python code execution sandbox, port `8080`) and `apps/browser` (Playwright headless browser service, port `8090`). Shared infrastructure
+stays in the root: `nginx/`, `k8s/`, `helm/`, `gitops/`, `scripts/`.
+Application configuration and module boundaries are described in `docs/architecture.md`.
 
-## Матрица совместимости сред
+## Environment compatibility matrix
 
-Таблица отражает целевую конфигурацию. Перед выпуском подтвердите фактические лимиты, WebSocket transport, активных consumers и доступность внешних сервисов в выбранной среде. Параметр maxDuration сам по себе не подтверждает поддержку WebSocket. Для Temporal предусмотрите отдельный [процесс](apps/workers/src/worker.ts).
+The table reflects the target configuration. Before a release, confirm the actual limits, WebSocket transport, active consumers and availability of external services in the chosen environment. The maxDuration parameter by itself does not confirm WebSocket support. For Temporal, provide a separate [process](apps/workers/src/worker.ts).
 
-| Функция                                                                         | Vercel (Serverless)                     | Docker Compose (Single-host)  | Kubernetes / Helm               |
-| ------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------- | ------------------------------- |
-| Next.js Web + NestJS API                                                        | Да (Fluid Compute, `maxDuration: 300s`) | Да                            | Да                              |
-| Socket.IO (Redis adapter)                                                       | Требует проверки в целевой среде        | Да (sticky `socket_upstream`) | Да (`genyxo-socket-ingress`)    |
-| BullMQ workers / `ScheduledService` (`setInterval`) / `WorkspaceService` timers | Нет (отключены на serverless)           | Да                            | Да (+ KEDA)                     |
-| `apps/sandbox` (`SANDBOX_URL`, `SANDBOX_TOKEN`)                                 | Нет (требует внешний сервис)            | Да (опционально)              | Да (опциональный Helm workload) |
-| `apps/browser` (`BROWSER_URL`, `BROWSER_TOKEN`)                                 | Нет (требует внешний сервис)            | Да (опционально)              | Да (опциональный Helm workload) |
+| Feature                                                                         | Vercel (Serverless)                             | Docker Compose (Single-host)   | Kubernetes / Helm             |
+| ------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------ | ----------------------------- |
+| Next.js Web + NestJS API                                                        | Yes (Fluid Compute, `maxDuration: 300s`)        | Yes                            | Yes                           |
+| Socket.IO (Redis adapter)                                                       | Requires verification in the target environment | Yes (sticky `socket_upstream`) | Yes (`genyxo-socket-ingress`) |
+| BullMQ workers / `ScheduledService` (`setInterval`) / `WorkspaceService` timers | No (disabled on serverless)                     | Yes                            | Yes (+ KEDA)                  |
+| `apps/sandbox` (`SANDBOX_URL`, `SANDBOX_TOKEN`)                                 | No (requires an external service)               | Yes (optional)                 | Yes (optional Helm workload)  |
+| `apps/browser` (`BROWSER_URL`, `BROWSER_TOKEN`)                                 | No (requires an external service)               | Yes (optional)                 | Yes (optional Helm workload)  |
 
-## Vercel: Next.js и NestJS в одном проекте
+## Vercel: Next.js and NestJS in one project
 
-Корневой `vercel.json` определяет Services `web` и `backend`. В Vercel Root
-Directory оставляют пустым, Application Preset — Services; Node.js 24 и Fluid
-Compute включены. Домен принадлежит одному проекту. Next.js проксирует `/api/*`
-и `/auth/*` через автоматически созданный binding `BACKEND_URL`; не задавайте
-его вручную. `/socket.io/*`, `/health/*` и webhook endpoints идут прямо в NestJS.
-`NEXT_PUBLIC_SOCKET_URL` оставляют пустым для WebSocket на текущем домене.
+The root `vercel.json` defines the Services `web` and `backend`. In Vercel, Root
+Directory is left empty, Application Preset is Services; Node.js 24 and Fluid
+Compute are enabled. The domain belongs to one project. Next.js proxies `/api/*`
+and `/auth/*` through the automatically created `BACKEND_URL` binding; do not set
+it manually. `/socket.io/*`, `/health/*` and webhook endpoints go straight to NestJS.
+`NEXT_PUBLIC_SOCKET_URL` is left empty for WebSocket on the current domain.
 
-Для backend явно заданы `entrypoint: "src/main.ts"` и `outputDirectory: "."`.
-Это обход [ошибки сборщика Services](https://github.com/vercel/vercel/issues/17651):
-при использовании `dist` он размещает точку входа отдельно от зависимостей.
-Сборка из исходников сохраняет корректное разрешение модулей.
+For the backend, `entrypoint: "src/main.ts"` and `outputDirectory: "."` are set explicitly.
+This works around a [Services builder bug](https://github.com/vercel/vercel/issues/17651):
+when `dist` is used, it places the entry point apart from the dependencies.
+Building from sources keeps module resolution correct.
 
-TiDB, Upstash и ключи интеграций настраивают в Environment Variables проекта.
-`REDIS_URL` должен начинаться с `rediss://` для TLS. `FRONTEND_URL`, `SITE_URL`,
-OAuth callbacks и NOWPayments IPN URL должны указывать на публичный домен.
-Production-сборка backend на Vercel сама применяет миграции после `nest build`
-(`npm run db:migrate:vercel`; preview-сборки их пропускают, ошибка миграции
-останавливает выпуск). Вручную их запускают из `apps/backend`: `pnpm run db:migrate:prod`
-после backend build; production не использует schema synchronization.
+TiDB, Upstash and integration keys are configured in the project's Environment Variables.
+`REDIS_URL` must start with `rediss://` for TLS. `FRONTEND_URL`, `SITE_URL`,
+OAuth callbacks and the NOWPayments IPN URL must point to the public domain.
+The production build of the backend on Vercel applies migrations itself after `nest build`
+(`npm run db:migrate:vercel`; preview builds skip them, a migration error
+stops the release). To run them manually, do so from `apps/backend`: `pnpm run db:migrate:prod`
+after the backend build; production does not use schema synchronization.
 
-NestJS использует один HTTP server с Redis Socket.IO adapter. Клиент подключается
-с `transports: ["websocket"]`, `addTrailingSlash: false` и перечитывает уведомления
-после reconnect. Путь `/socket.io` избегает redirect перед HTTP Upgrade; Vercel
-закрывает соединение на лимите длительности функции (здесь 300 секунд).
-Постоянные BullMQ consumers на Vercel отключены; отправка SMTP ожидается до
-ответа HTTP, без фоновых повторных попыток. Платные AI API и платежи имеют
-собственные условия и не входят в бесплатный хостинг. Hobby допускает только
-некоммерческое использование; этот deployment не меняет условия провайдера.
+NestJS uses one HTTP server with the Redis Socket.IO adapter. The client connects
+with `transports: ["websocket"]`, `addTrailingSlash: false` and re-reads notifications
+after reconnect. The `/socket.io` path avoids a redirect before the HTTP Upgrade; Vercel
+closes the connection at the function duration limit (here 300 seconds).
+Persistent BullMQ consumers are disabled on Vercel; SMTP sending is awaited before
+the HTTP response, with no background retries. Paid AI APIs and payments have
+their own terms and are not included in free hosting. Hobby allows only
+non-commercial use; this deployment does not change the provider's terms.
 
-Документация: [Services](https://vercel.com/docs/services),
+Documentation: [Services](https://vercel.com/docs/services),
 [NestJS](https://vercel.com/docs/frameworks/backend/nestjs),
 [WebSockets](https://vercel.com/docs/functions/websockets).
 
-## Локальная разработка
+## Local development
 
-Следуйте [инструкции запуска](docs/local-development.md) для Node.js 24, pnpm 10.5.2 и Docker Compose. Для sandbox и browser задайте отдельные `SANDBOX_TOKEN` и `BROWSER_TOKEN`. Учитывайте переназначение портов в локальном overlay.
+Follow the [run instructions](docs/local-development.md) for Node.js 24, pnpm 10.5.2 and Docker Compose. For sandbox and browser, set separate `SANDBOX_TOKEN` and `BROWSER_TOKEN`. Take into account the port remapping in the local overlay.
 
-Перед миграцией проверьте [тип БД и поддержку блокировки](docs/architecture.md). Для PostgreSQL следуйте [инструкции для новой базы](apps/backend/README.md). Проверьте RLS с ролью приложения до включения трафика.
+Before a migration, check the [DB type and lock support](docs/architecture.md). For PostgreSQL, follow the [instructions for a new database](apps/backend/README.md). Check RLS with the application role before enabling traffic.
 
-## Production на одном Docker-хосте
+## Production on a single Docker host
 
-Подготовьте `apps/backend/.env` с настоящими паролями и ключами, корректными
-`SITE_URL`, `FRONTEND_URL`, `ALLOWED_ORIGINS` и callback URL провайдеров.
-Нельзя использовать пароли из примера. Production launcher не создаёт `.env`.
+Prepare `apps/backend/.env` with real passwords and keys, correct
+`SITE_URL`, `FRONTEND_URL`, `ALLOWED_ORIGINS` and provider callback URLs.
+Passwords from the example must not be used. The production launcher does not create `.env`.
 
-Разместите действительный TLS full chain в `nginx/ssl/cert.pem`, private key
-в `nginx/ssl/key.pem`. Файлы игнорируются Git и исключены из Docker context;
-в production они монтируются read-only. Настройте DNS и обновление сертификатов
-на хосте. Самоподписанные сертификаты разрешены только базовым локальным стеком.
+Place a valid TLS full chain in `nginx/ssl/cert.pem`, the private key
+in `nginx/ssl/key.pem`. The files are ignored by Git and excluded from the Docker context;
+in production they are mounted read-only. Configure DNS and certificate renewal
+on the host. Self-signed certificates are allowed only for the basic local stack.
 
 ```sh
 bash scripts/prod.sh up
 # Windows: ./scripts/prod.ps1 -Action up
 ```
 
-Launcher использует `docker-compose.yml` и `docker-compose.prod.yml`:
-проверяет конфигурацию, собирает образы, запускает MySQL/Redis, выполняет
-`db-migrate`, затем запускает приложения с `up -d --wait`.
-Ошибка миграции прекращает rollout. Уже работающие приложения во время
-миграции остаются активны: изменения схемы должны быть совместимы с предыдущей
-версией (expand/contract). Откат образов не откатывает изменения базы данных.
-Перед рискованной миграцией нужен проверенный backup и план восстановления.
+The launcher uses `docker-compose.yml` and `docker-compose.prod.yml`:
+it checks the configuration, builds images, starts MySQL/Redis, runs
+`db-migrate`, then starts the applications with `up -d --wait`.
+A migration error stops the rollout. Already running applications remain active
+during the migration: schema changes must be compatible with the previous
+version (expand/contract). Rolling back images does not roll back database changes.
+Before a risky migration, a verified backup and a recovery plan are needed.
 
-Backend имеет три реплики, web две, Nginx одну: его host ports фиксированы.
-Это конфигурация одного хоста; несколько хостов обслуживаются Kubernetes/Helm.
-Данный Compose не является поддерживаемым Docker Swarm stack.
-Для перезапуска используйте `restart`, для остановки `down`, просмотра `status`
-или `logs`. `down` без `--volumes` сохраняет данные.
+The backend has three replicas, web two, Nginx one: its host ports are fixed.
+This is a single-host configuration; multiple hosts are served by Kubernetes/Helm.
+This Compose file is not a supported Docker Swarm stack.
+To restart, use `restart`, to stop `down`, to view `status`
+or `logs`. `down` without `--volumes` preserves data.
 
-HTTP перенаправляется на HTTPS; `/health` и ACME challenge доступны по HTTP.
-Nginx направляет страницы, `/api/*`, `/auth/*` в Next.js, Socket.IO и прямые
-backend endpoints в NestJS. MySQL/Redis не публикуются наружу production-стеком.
-Redis использует `noeviction`, поскольку в нём также находятся BullMQ jobs;
-следите за памятью, очередями и ошибками записи.
+HTTP is redirected to HTTPS; `/health` and the ACME challenge are available over HTTP.
+Nginx routes pages, `/api/*`, `/auth/*` to Next.js, Socket.IO and direct
+backend endpoints to NestJS. The production stack does not expose MySQL/Redis externally.
+Redis uses `noeviction`, because it also holds BullMQ jobs;
+monitor memory, queues and write errors.
 
-## Kubernetes: предварительные условия
+## Kubernetes: prerequisites
 
-Нужны доступный кластер, registry access к образам, StorageClass/PVC для БД,
-MySQL и Redis, ingress-nginx, TLS/cert-manager и настроенный ClusterIssuer.
-HPA требует metrics-server; production Helm values с KEDA требуют KEDA CRDs
-и controller. Chart устанавливает приложения и migration Job, а не базы данных.
+You need an available cluster, registry access to the images, a StorageClass/PVC for the DB,
+MySQL and Redis, ingress-nginx, TLS/cert-manager and a configured ClusterIssuer.
+HPA requires metrics-server; production Helm values with KEDA require the KEDA CRDs
+and controller. The chart installs the applications and the migration Job, not the databases.
 
-Для raw manifests подготовьте реальный `k8s/02-secret.yaml` на основе
-`k8s/02-secret.example.yaml` и проверьте `k8s/01-configmap.yaml`.
-Файл настоящих секретов игнорируется Git. Не применяйте example как production.
-MySQL/Redis из `k8s/database/*-statefulset.yaml` при использовании внутренних
-БД должны быть готовы до deployment приложений. Сетевые политики предполагают
-MySQL/Redis в том же namespace с предусмотренными labels; внешние БД требуют
-соответствующего изменения egress.
+For raw manifests, prepare a real `k8s/02-secret.yaml` based on
+`k8s/02-secret.example.yaml` and check `k8s/01-configmap.yaml`.
+The file with real secrets is ignored by Git. Do not apply the example as production.
+When internal databases are used, MySQL/Redis from `k8s/database/*-statefulset.yaml`
+must be ready before the applications are deployed. The network policies assume
+MySQL/Redis in the same namespace with the expected labels; external databases require
+a corresponding egress change.
 
 ```sh
 bash scripts/k8s-deploy.sh
 ```
 
-Скрипт проверяет manifests, требует настоящий Secret, применяет базовую
-конфигурацию и политики, пересоздаёт migration Job и ждёт его завершения.
-Только после успеха применяются workloads и проверяется rollout.
-Укажите одинаковый неизменяемый image tag в backend Deployment и migration Job,
-а также нужный tag frontend, перед применением manifests.
+The script checks the manifests, requires a real Secret, applies the base
+configuration and policies, recreates the migration Job and waits for it to finish.
+Only after success are the workloads applied and the rollout checked.
+Set the same immutable image tag in the backend Deployment and the migration Job,
+as well as the required frontend tag, before applying the manifests.
 
-## Helm и секреты
+## Helm and secrets
 
-Рекомендуемый путь: заранее подготовленный Secret `genyxo-secrets` в namespace
-релиза с ключами из `k8s/02-secret.example.yaml`. Значения должны соответствовать
-фактически настроенным MySQL/Redis и используемым интеграциям.
+Recommended path: a Secret `genyxo-secrets` prepared in advance in the release
+namespace with the keys from `k8s/02-secret.example.yaml`. The values must match
+the actually configured MySQL/Redis and the integrations in use.
 
 ```sh
 helm lint helm/genyxo --set secrets.existingSecret=genyxo-secrets
@@ -130,7 +130,7 @@ helm template genyxo helm/genyxo \
   -f helm/genyxo/values-production.yaml \
   --set secrets.existingSecret=genyxo-secrets
 
-# IMAGE_TAG: опубликованный commit SHA или другой неизменяемый release tag.
+# IMAGE_TAG: a published commit SHA or another immutable release tag.
 helm upgrade --install genyxo helm/genyxo \
   --namespace genyxo --create-namespace \
   -f helm/genyxo/values-production.yaml \
@@ -140,85 +140,85 @@ helm upgrade --install genyxo helm/genyxo \
   --atomic --wait --timeout 10m
 ```
 
-Managed Secret также поддерживается через закрытый values-файл в `.secrets/`;
-не передавайте секретные значения в shell arguments и не коммитьте их.
-Пустые обязательные credentials и известные placeholders останавливают rendering.
-Без `existingSecret` Helm хранит управляемые значения в release metadata: доступ
-к нему должен быть ограничен. Наличие внешнего Secret и сервисов проверяется
-при реальном запуске Job, а не при offline `helm template`.
+A managed Secret is also supported through a private values file in `.secrets/`;
+do not pass secret values in shell arguments and do not commit them.
+Empty mandatory credentials and known placeholders stop rendering.
+Without `existingSecret`, Helm stores the managed values in the release metadata: access
+to it must be restricted. The presence of an external Secret and of services is checked
+when the Job actually runs, not during offline `helm template`.
 
-Pre-install/pre-upgrade и Argo PreSync запускают миграцию раньше workloads.
-Для Job создаётся отдельный migration ConfigMap, а для managed credentials
-отдельный migration Secret: неуспешная миграция не подменяет конфигурацию
-работающих приложений. Эти пассивные hook resources сохраняются до следующего
-запуска и не удаляются автоматически вместе с Helm release; после полного
-удаления приложения их очищают отдельно. `--atomic` не откатывает данные БД.
+Pre-install/pre-upgrade and Argo PreSync run the migration before the workloads.
+A separate migration ConfigMap is created for the Job, and for managed credentials
+a separate migration Secret: a failed migration does not replace the configuration
+of running applications. These passive hook resources are kept until the next
+run and are not removed automatically together with the Helm release; after the
+application is fully removed, clean them up separately. `--atomic` does not roll back DB data.
 
-## Реплики и realtime
+## Replicas and realtime
 
-Socket.IO использует Redis Pub/Sub для уведомлений между backend-репликами.
-Для polling нужна привязка к реплике: Docker Nginx использует `ip_hash`,
-Kubernetes — отдельный `/socket.io` Ingress с cookie `GENYXO_SID`, Path `/socket.io`.
-Web включает credentials для cross-origin socket connections; разрешённые
-origins должны точно соответствовать адресам frontend.
+Socket.IO uses Redis Pub/Sub for notifications between backend replicas.
+Polling needs affinity to a replica: Docker Nginx uses `ip_hash`,
+Kubernetes uses a separate `/socket.io` Ingress with cookie `GENYXO_SID`, Path `/socket.io`.
+Web enables credentials for cross-origin socket connections; allowed
+origins must exactly match the frontend addresses.
 
-Pub/Sub доставка best effort; постоянные уведомления читаются из БД.
-Auth-cache общий в Redis: изменение роли другой репликой становится видно
-после инвалидирования. Это не устраняет существующую гонку заполнения кеша
-одновременно с инвалидированием. Остановка backend закрывает локальные BullMQ
-workers и не ставит общую очередь на паузу. Persistent backend/worker обязателен
-для очередей и Socket.IO: Vercel HTTP handler сам их не заменяет.
+Pub/Sub delivery is best effort; persistent notifications are read from the DB.
+The auth cache is shared in Redis: a role change made by another replica becomes visible
+after invalidation. This does not eliminate the existing race between cache filling
+and simultaneous invalidation. Stopping the backend closes the local BullMQ
+workers and does not pause the shared queue. A persistent backend/worker is mandatory
+for queues and Socket.IO: the Vercel HTTP handler does not replace them by itself.
 
-Migration runner держит advisory lock на выделенном master-соединении MySQL,
-освобождает его после миграций и завершает CLI с ошибкой после cleanup.
-Database errors не выводятся целиком в deployment logs.
+The migration runner holds an advisory lock on a dedicated MySQL master connection,
+releases it after the migrations and exits the CLI with an error after cleanup.
+Database errors are not printed in full in deployment logs.
 
-## CI и GitOps
+## CI and GitOps
 
-`.github/workflows/ci-cd.yml` проверяет пути/lockfiles, Compose, deployment
-regressions, TypeScript/lint, backend tests, сборки, API contract drift и browser
-tests. Затем публикует образы в lowercase GHCR repository, сканирует backend,
-web и Nginx. HIGH/CRITICAL останавливают deployment; находки требуют устранения
-или отдельного обоснованного решения, их нельзя молча игнорировать.
+`.github/workflows/ci-cd.yml` checks paths/lockfiles, Compose, deployment
+regressions, TypeScript/lint, backend tests, builds, API contract drift and browser
+tests. It then publishes images to the lowercase GHCR repository and scans backend,
+web and Nginx. HIGH/CRITICAL stop the deployment; findings require a fix
+or a separate justified decision, they must not be silently ignored.
 
-`.github/workflows/deploy-production.yml` запускается после успешной сборки и
-сканирования коммита основной ветки и пропускает устаревшие коммиты. Production
-job использует GitHub environment `production`, секрет `KUBECONFIG`
-(base64 kubeconfig), уже подготовленный `genyxo-secrets`, production values
-и одинаковый commit SHA для backend и migration Job. Пока секрет
-`KUBECONFIG` не задан, deployment пропускается с предупреждением, а job
-остаётся успешной: зелёный статус без кластера не означает rollout. Неверный
-секрет или ошибка Helm останавливают job. Настройте environment protection и registry pull access
-в самом GitHub/кластере; файлы репозитория не создают эти настройки.
+`.github/workflows/deploy-production.yml` runs after a successful build and
+scan of a main branch commit and skips outdated commits. The production
+job uses the GitHub environment `production`, the secret `KUBECONFIG`
+(base64 kubeconfig), an already prepared `genyxo-secrets`, production values
+and the same commit SHA for the backend and the migration Job. While the secret
+`KUBECONFIG` is not set, the deployment is skipped with a warning, and the job
+remains successful: a green status without a cluster does not mean a rollout. An invalid
+secret or a Helm error stops the job. Configure environment protection and registry pull access
+in GitHub/the cluster itself; the repository files do not create these settings.
 
-CI владеет production rollout по умолчанию. Production Argo Application
-оставлен с ручным sync. Для перехода на автоматический GitOps сначала отключите
-CI deploy и задайте неизменяемые image tags в GitOps-конфигурации; после этого
-включите automated sync. Два controller не должны одновременно менять release.
-Staging Application использует отдельный namespace и отдельные credentials.
+CI owns the production rollout by default. The production Argo Application
+is left with manual sync. To move to automatic GitOps, first disable
+the CI deploy and set immutable image tags in the GitOps configuration; after that
+enable automated sync. Two controllers must not change the release at the same time.
+The staging Application uses a separate namespace and separate credentials.
 
-## Резервные копии и dev-сертификаты
+## Backups and dev certificates
 
-`bash scripts/db-backup.sh` сохраняет выбранную `MYSQL_DATABASE` (либо
-`MYSQLDATABASE`, по умолчанию `genyxo`) из `MYSQL_CONTAINER` (по умолчанию
-`genyxo-mysql`). `BACKUP_DIR` задаёт каталог; `RETENTION_DAYS` — целое число
-дней хранения, по умолчанию 14. Пароль берётся внутри контейнера из
-`MYSQL_ROOT_PASSWORD` и не передаётся в аргументах Docker/mysqldump.
-После успешного дампа и gzip временный приватный файл переименовывается
-в готовый архив; при ошибке неполный файл удаляется, старые копии сохраняются.
-Ротация выполняется после успешного сохранения. Проверяйте восстановление
-в отдельной БД и храните копии вне этого хоста; локальный архив не защищает
-от потери хоста. Дамп не включает MySQL accounts и grants других баз.
+`bash scripts/db-backup.sh` saves the selected `MYSQL_DATABASE` (or
+`MYSQLDATABASE`, default `genyxo`) from `MYSQL_CONTAINER` (default
+`genyxo-mysql`). `BACKUP_DIR` sets the directory; `RETENTION_DAYS` is a whole number
+of days to keep, default 14. The password is taken inside the container from
+`MYSQL_ROOT_PASSWORD` and is not passed in Docker/mysqldump arguments.
+After a successful dump and gzip, the temporary private file is renamed
+into the finished archive; on error the incomplete file is deleted, old copies are kept.
+Rotation is performed after a successful save. Verify restoration
+in a separate DB and keep copies off this host; a local archive does not protect
+against loss of the host. The dump does not include MySQL accounts or grants of other databases.
 
-Локальные сертификаты создаются `bash nginx/generate-dev-certs.sh` либо
-`./nginx/generate-dev-certs.ps1` с OpenSSL в PATH. Скрипты проверяют результат
-OpenSSL, очищают временные файлы при ошибке и сохраняют существующую пару.
-Неполная существующая пара требует ручной проверки. Сертификат содержит SAN
-для localhost/127.0.0.1 и предназначен для разработки.
+Local certificates are created with `bash nginx/generate-dev-certs.sh` or
+`./nginx/generate-dev-certs.ps1` with OpenSSL in PATH. The scripts check the OpenSSL
+result, clean up temporary files on error and keep an existing pair.
+An incomplete existing pair requires a manual check. The certificate contains a SAN
+for localhost/127.0.0.1 and is intended for development.
 
-Версия контейнера привязана к commit SHA. Для SDK, CLI и расширения действует отдельный [процесс выпуска](.changeset/README.md).
+The container version is tied to the commit SHA. A separate [release process](.changeset/README.md) applies to the SDK, CLI and extension.
 
-## Проверка перед выпуском
+## Pre-release check
 
 ```sh
 pnpm run check
@@ -227,11 +227,33 @@ pnpm run test:tooling
 pnpm test
 pnpm run build
 pnpm run contracts:sync
-# Browser tests после сборки и установки Chromium:
+# Browser tests after the build and Chromium installation:
 pnpm run test:web
 ```
 
-Backend e2e требует настоящих тестовых MySQL/Redis. Инфраструктурные тесты
-используют mocked Docker/kubectl; Helm tests проверяют настоящий rendering.
-Эти проверки не заменяют staging rollout, CNI/Ingress проверки, Redis failover,
-восстановление backup и нагрузочное тестирование перед production.
+Backend e2e requires real test MySQL/Redis. The infrastructure tests
+use mocked Docker/kubectl; Helm tests check real rendering.
+These checks do not replace a staging rollout, CNI/Ingress checks, Redis failover,
+backup restoration and load testing before production.
+
+## Production page checks
+
+After a successful Vercel Production deployment or a completed Helm upgrade,
+`.github/workflows/check-production.yml` checks the public site at
+`https://genyxo.com`. Run **Production page checks** manually in Actions to
+repeat it. The workflow uses the default branch and never accepts a URL,
+cookies or credentials from the deployment event.
+
+The guest check exercises both health endpoints, 21 desktop routes in Chromium
+and nine mobile routes in WebKit. It scrolls the catalog to load off-screen
+logos. It fails on HTTP errors, failed network requests, missing checkout
+methods, repeated document loads, blank or broken pages, horizontal overflow,
+console errors and preload or policy warnings. It reports the route and failure
+category without recording response bodies. A failure requires investigation
+in Actions and does not roll back the release.
+
+To check the local Docker stack with Playwright browsers installed, run
+`node apps/web/scripts/check-release.mjs --local` from the repository root.
+Run `pnpm --filter genyxo-frontend exec playwright install chromium webkit`
+if the browser binaries are missing. Guest checks do not submit forms,
+complete payments, validate signed-in account data or verify a release SHA.

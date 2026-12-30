@@ -67,7 +67,7 @@ type Part = Readonly<{ text: string; spent: number }>;
 type Answer = Readonly<{ status: number; data: Part | null }>;
 const headers = await signIn();
 const meeting = randomUUID();
-const spoken = (part: number) => `${meeting} часть ${part}`;
+const spoken = (part: number) => `${meeting} part ${part}`;
 const sound = (part: number, rule: string, size: number) =>
   Buffer.concat([
     Buffer.from(`${spoken(part)}|${rule}|`),

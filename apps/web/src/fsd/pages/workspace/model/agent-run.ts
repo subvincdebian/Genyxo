@@ -59,9 +59,9 @@ export interface AgentTask {
 }
 
 export const AGENT_MODELS = [
-  { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-  { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro" },
-  { id: "anthropic/claude-sonnet-4", name: "Claude Sonnet 4" },
+  { id: "google/gemini-3.6-flash", name: "Gemini 3.6 Flash" },
+  { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+  { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },
 ] as const;
 
 const ACTIVE: readonly AgentStatus[] = ["queued", "running", "awaiting_approval"];

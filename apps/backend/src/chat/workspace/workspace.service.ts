@@ -1048,6 +1048,7 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       timezone: "UTC",
       libraryView: "grid",
       memory: true,
+      autoCredits: false,
       customInstructions: "",
       sidebar: { order: [], hidden: [] },
       sections: [],
@@ -1107,6 +1108,8 @@ export class WorkspaceService implements OnModuleInit, OnModuleDestroy {
       data.showProjects = this.boolean(input.showProjects, "showProjects");
     if (input.memory !== undefined)
       data.memory = this.boolean(input.memory, "memory");
+    if (input.autoCredits !== undefined)
+      data.autoCredits = this.boolean(input.autoCredits, "autoCredits");
     if (input.customInstructions !== undefined) {
       if (
         typeof input.customInstructions !== "string" ||

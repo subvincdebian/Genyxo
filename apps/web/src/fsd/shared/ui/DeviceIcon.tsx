@@ -1,6 +1,6 @@
 export function deviceDetails(agent: string) {
   if (agent.startsWith("Genyxo Desktop"))
-    return { os: "", browser: "Genyxo Desktop", kind: "laptop", name: "Genyxo Desktop" };
+    return { os: "", browser: "Genyxo", kind: "laptop", name: "Genyxo" };
   const os = /iPad/i.test(agent)
     ? "iPadOS"
     : /iPhone/i.test(agent)

@@ -33,7 +33,7 @@ fn consent(owner: isize, name: &str) -> Result<bool, &'static str> {
         MessageBoxW(
             owner,
             PCWSTR(message.as_ptr()),
-            w!("Genyxo Desktop · Move local preview"),
+            w!("Genyxo · Move local preview"),
             MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND,
         )
     };

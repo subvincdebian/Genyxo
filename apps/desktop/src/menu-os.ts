@@ -40,7 +40,7 @@ export function desktopMenuError(error: unknown):
       message === "Unable to move local preview") return "preview";
   if (message === "Move preview: confirmation unavailable") return "confirmation";
   if (message === "Move preview: Code window did not acknowledge") return "timeout";
-  if (message === "Open Genyxo Desktop without administrator privileges to use Command Prompt") return "elevated";
+  if (message === "Open Genyxo without administrator privileges to use Command Prompt") return "elevated";
   return "failed";
 }
 

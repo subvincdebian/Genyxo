@@ -53,10 +53,15 @@ describe("AI usage", () => {
         candidatesTokenCount: 4,
         thoughtsTokenCount: 6,
       }),
-    ).toEqual({ input: 10, output: 10, usd: null });
+    ).toEqual({ input: 10, output: 10, cached: 0, usd: null });
     expect(
-      readUsage({ prompt_tokens: 7, completion_tokens: 3, cost: 0.02 }),
-    ).toEqual({ input: 7, output: 3, usd: 0.02 });
+      readUsage({
+        prompt_tokens: 7,
+        completion_tokens: 3,
+        cost: 0.02,
+        prompt_tokens_details: { cached_tokens: 5 },
+      }),
+    ).toEqual({ input: 7, output: 3, cached: 5, usd: 0.02 });
     expect(readUsage(undefined)).toBeNull();
   });
 
@@ -74,6 +79,7 @@ describe("AI usage", () => {
       firstTokenMs: 320,
       input: 15_009,
       output: 2,
+      cached: 0,
       usd: 0.5 + 0.5 * 10 * CREDIT_PRICE,
     });
   });

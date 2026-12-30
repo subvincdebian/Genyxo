@@ -422,7 +422,7 @@ export class ProductMetrics {
 
   private async models(from: string, to: string) {
     const rows = await this.sql.rows<Raw>(
-      `SELECT "model" AS "model", "kind" AS "kind", SUM("answers") AS "answers", SUM("errors") AS "errors", SUM("inputTokens") AS "input", SUM("outputTokens") AS "output", SUM("firstTokenMs") AS "ms", SUM("firstTokenCount") AS "timed", SUM("costMicros") AS "cost" FROM ai_usage_daily WHERE "day" BETWEEN ? AND ? GROUP BY 1, 2`,
+      `SELECT "model" AS "model", "kind" AS "kind", SUM("answers") AS "answers", SUM("errors") AS "errors", SUM("inputTokens") AS "input", SUM("outputTokens") AS "output", SUM("cachedTokens") AS "cached", SUM("firstTokenMs") AS "ms", SUM("firstTokenCount") AS "timed", SUM("costMicros") AS "cost" FROM ai_usage_daily WHERE "day" BETWEEN ? AND ? GROUP BY 1, 2`,
       [from, to],
     );
     return rows.map((row) => ({
@@ -432,6 +432,7 @@ export class ProductMetrics {
       errors: number(row.errors),
       inputTokens: number(row.input),
       outputTokens: number(row.output),
+      cachedTokens: number(row.cached),
       firstTokenMs: share(number(row.ms), number(row.timed)),
       cost: number(row.cost) / MICROS,
     }));
@@ -502,6 +503,7 @@ export class ProductMetrics {
         media,
         limits,
         spentToday,
+        failures,
       ] = await Promise.all([
         this.both(period),
         this.models(period.from, period.to),
@@ -518,6 +520,10 @@ export class ProductMetrics {
         ),
         this.usage.limits(),
         this.usage.spentToday(),
+        this.sql.rows<Raw>(
+          `SELECT "model" AS "model", "reason" AS "reason", SUM("total") AS "total" FROM ai_failures_daily WHERE "day" BETWEEN ? AND ? GROUP BY 1, 2 ORDER BY 3 DESC`,
+          [period.from, period.to],
+        ),
       ]);
       const days = daysBetween(period.from, period.to);
       const totals = (source: MetricRow[], usage: Raw[]): Totals => {
@@ -554,6 +560,11 @@ export class ProductMetrics {
           kind: String(row.kind),
           total: number(row.total),
           failed: number(row.failed),
+        })),
+        failures: failures.map((row) => ({
+          model: String(row.model),
+          reason: String(row.reason),
+          total: number(row.total),
         })),
         spend: { ...limits, todayUsd: spentToday },
       };

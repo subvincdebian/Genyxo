@@ -984,7 +984,7 @@ body {
   }
 }
 
-/* Плавное появление новых абзацев */
+/* Fade in new paragraphs */
 .message-content p {
   animation: fadeIn 0.3s ease-out forwards;
   margin-bottom: 0.5rem;
@@ -1001,7 +1001,7 @@ body {
   }
 }
 
-/* Стиль для лоадера видео */
+/* Video loader style */
 .video-loading {
   @apply gx:flex;
   @apply gx:items-center;
@@ -1019,8 +1019,8 @@ body {
   }
 }
 
-/* Меню настроек Сайдбара */
-/* --- Футер сайдбара --- */
+/* Sidebar settings menu */
+/* --- Sidebar footer --- */
 .sidebar-footer {
   padding: 10px;
   margin-top: auto;
@@ -1032,7 +1032,7 @@ body {
   @apply gx:relative;
 }
 
-/* Кнопка меню в сайдбаре */
+/* Menu button in the sidebar */
 .sidebar-btn {
   width: 100%;
   @apply gx:flex;
@@ -1061,7 +1061,7 @@ body {
   font-size: 16px;
 }
 
-/* --- ВЫПЛЫВАЮЩЕЕ МЕНЮ --- */
+/* --- POPUP MENU --- */
 .gemini-menu {
   @apply gx:absolute;
   bottom: 110%;
@@ -1081,14 +1081,14 @@ body {
   transform-origin: bottom left;
 }
 
-/* Состояние открытого меню */
+/* Open menu state */
 .gemini-menu.active {
   opacity: 1;
   @apply gx:visible;
   transform: translateY(0) scale(1);
 }
 
-/* Пункты меню */
+/* Menu items */
 .gemini-menu-item {
   @apply gx:flex;
   @apply gx:items-center;
@@ -1124,9 +1124,9 @@ body {
   margin: 6px 0;
 }
 
-/* --- АДАПТАЦИЯ ПОД МИНИ-САЙДБАР --- */
+/* --- MINI SIDEBAR ADAPTATION --- */
 
-/* Скрываем текст, оставляем иконки */
+/* Hide the text, keep the icons */
 .sidebar-closed .link-text {
   @apply gx:hidden;
 }
@@ -1135,7 +1135,7 @@ body {
   @apply gx:hidden;
 }
 
-/* Центрируем иконку кнопки в мини-режиме */
+/* Center the button icon in mini mode */
 .sidebar-closed .sidebar-btn {
   @apply gx:justify-center;
   padding: 12px 0;
@@ -1242,7 +1242,7 @@ body {
   border-color: #10e6cc;
 }
 
-/* --- UI ЕЛЕМЕНТИ РЕДАКТОРА ЗОБРАЖЕНЬ --- */
+/* --- IMAGE EDITOR UI ELEMENTS --- */
 .editor-modal {
   @apply gx:fixed;
   top: 0;
@@ -1251,7 +1251,7 @@ body {
   height: 100dvh;
   background-color: rgba(10, 10, 12, 0.96);
   backdrop-filter: blur(10px);
-  z-index: var(--z-max); /* Поверх усіх вікон */
+  z-index: var(--z-max); /* Above all windows */
   @apply gx:flex;
   @apply gx:flex-col;
   color: #f5f5f7;
@@ -1430,7 +1430,7 @@ body {
   color: #71717a;
 }
 
-/* Динамічне поле введення тексту прямо на картинці */
+/* Dynamic text input directly on the image */
 .canvas-text-input {
   @apply gx:absolute;
   background: transparent;

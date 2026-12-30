@@ -1,14 +1,14 @@
-# Границы зависимостей
+# Dependency boundaries
 
-[Решения](../adr/README.md) · [Контракты API](../architecture.md) · [Сервисы](services.md)
+[Decisions](../adr/README.md) · [API contracts](../architecture.md) · [Services](services.md)
 
-| Изменение           | Граница                                                        | Проверка                                                                                                        |
-| ------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Общий пакет         | Публичные экспорты пакета и зависимости в manifest потребителя | Проследить все прямые потребители, собрать их с новой версией                                                   |
-| Web                 | [Правила слоёв FSD](../../apps/web/docs/styles.md)             | Проверить `pnpm run web:lint` и отдельно переходы, CSS и состояние                                              |
-| HTTP или SSE        | DTO, статусы, формат ошибок, завершение потока                 | Сопоставить [оба пути генерации](../architecture.md), проверить прежний клиент и реальный маршрут через ingress |
-| Temporal            | Имя workflow, очередь, данные activity и обработчик Nest       | Проверить уже запущенные исполнения и поведение старого worker с новым API                                      |
-| Таблица             | Драйвер, транзакция, миграция и права роли                     | Сверить [инструкции БД](../../apps/backend/README.md) и проверить чтение старым приложением                     |
-| Внешний исполнитель | Служебная аутентификация, сетевые ограничения и входные данные | Проверить отказ без токена, изоляцию сессий и недоступность сервиса                                             |
+| Change            | Boundary                                                           | Check                                                                                                             |
+| ----------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Shared package    | Public package exports and dependencies in the consumer's manifest | Trace all direct consumers, build them with the new version                                                       |
+| Web               | [FSD layer rules](../../apps/web/docs/styles.md)                   | Check `pnpm run web:lint` and separately transitions, CSS and state                                               |
+| HTTP or SSE       | DTO, statuses, error format, stream completion                     | Compare [both generation paths](../architecture.md), check the previous client and the real route through ingress |
+| Temporal          | Workflow name, queue, activity data and the Nest handler           | Check already running executions and the behaviour of an old worker with the new API                              |
+| Table             | Driver, transaction, migration and role rights                     | Verify the [DB instructions](../../apps/backend/README.md) and check reading by the old application               |
+| External executor | Service authentication, network restrictions and input data        | Check refusal without a token, session isolation and service unavailability                                       |
 
-Статические импорты не показывают маршрутизацию через nginx, подписки на события, доступ к общей таблице или выбор сервиса по переменной окружения. Для оценки влияния дополните список потребителей поиском идентификатора события, маршрута или таблицы в остальных процессах. При изменении самой границы оформите [ADR](../adr/README.md).
+Static imports do not show routing through nginx, event subscriptions, access to a shared table or service selection by environment variable. To assess impact, supplement the consumer list by searching the other processes for the event, route or table identifier. When the boundary itself changes, write an [ADR](../adr/README.md).

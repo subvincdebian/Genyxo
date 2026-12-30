@@ -51,6 +51,17 @@
 .gx-routes > button[aria-checked="true"] {
   color: var(--ink);
 }
+.gx-auto-credits {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0.35rem 0.5rem;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.875rem;
+}
+.gx-auto-credits small {
+  white-space: normal;
+}
 .gx-family-head > .gx-icon {
   width: 0.85rem;
   height: 0.85rem;

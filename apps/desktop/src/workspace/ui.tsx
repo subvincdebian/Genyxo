@@ -1,4 +1,5 @@
 import {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -134,6 +135,7 @@ export type MenuEntry =
       icon?: IconName;
       tint?: string;
       hint?: string;
+      value?: string;
       hotkey?: "O" | "P" | "U" | "R" | "D" | "C" | "S" | "A" | "Backspace";
       deeper?: boolean;
       checked?: boolean;
@@ -173,6 +175,7 @@ export function Popover({
   className = "",
   label,
   title,
+  tip,
   children,
   popupClassName = "",
   role,
@@ -184,6 +187,7 @@ export function Popover({
   className?: string;
   label?: string;
   title?: string;
+  tip?: string;
   children: (close: () => void) => ReactNode;
   popupClassName?: string;
   role?: "menu" | "dialog";
@@ -195,6 +199,7 @@ export function Popover({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [round, setRound] = useState(0);
   const [place, setPlace] = useState<CSSProperties>({});
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -216,7 +221,9 @@ export function Popover({
     const below = window.innerHeight - rect.bottom - 14;
     const above = rect.top - 14;
     const up = below < 300 && above > below;
-    const end = rect.left + 400 > window.innerWidth && rect.right > 400;
+    const end =
+      rect.left + 400 > window.innerWidth &&
+      rect.right > Math.min(400, window.innerWidth / 2);
     setPlace({
       top: up ? "auto" : rect.bottom + 6,
       bottom: up ? window.innerHeight - rect.top + 6 : "auto",
@@ -271,7 +278,8 @@ export function Popover({
         aria-haspopup={role ?? "menu"}
         aria-expanded={open}
         aria-label={label}
-        title={title ?? label}
+        title={tip === undefined ? (title ?? label) : undefined}
+        data-tip={open ? undefined : tip}
         disabled={disabled}
       >
         {trigger}
@@ -290,6 +298,7 @@ export function Popover({
           if (event.newState === "open") {
             position();
             setMounted(true);
+            setRound((now) => now + 1);
             setOpen(true);
           } else {
             setOpen(false);
@@ -306,7 +315,11 @@ export function Popover({
           target?.focus({ preventScroll: true });
         }}
       >
-        {mounted && children(() => popup.current?.hidePopover())}
+        {mounted && (
+          <Fragment key={round}>
+            {children(() => popup.current?.hidePopover())}
+          </Fragment>
+        )}
       </div>
     </>
   );
@@ -347,6 +360,7 @@ export function MenuItems({
           {item.label}
           {item.hint && <small>{item.hint}</small>}
         </span>
+        {item.value && <span className="gx-item-value">{item.value}</span>}
         {item.hotkey && (
           <kbd aria-hidden="true">
             {item.hotkey === "Backspace" ? "⌫" : item.hotkey}
@@ -363,10 +377,12 @@ export function Menu({
   items,
   ...rest
 }: {
+  handle?: Ref<PopoverHandle>;
   trigger: ReactNode;
   className?: string;
   label?: string;
   title?: string;
+  tip?: string;
   disabled?: boolean;
   items: readonly MenuEntry[];
 }) {

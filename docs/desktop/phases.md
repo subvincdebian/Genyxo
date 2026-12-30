@@ -1,590 +1,590 @@
-# 18 фаз разработки и 18 промптов
+# 18 development phases and 18 prompts
 
-[Документация проекта](../README.md) · План работ. Выполняйте только выбранную фазу после проверки зависимостей и текущего состояния кода.
+[Project documentation](../README.md) · Work plan. Execute only the selected phase after checking the dependencies and the current state of the code.
 
-[Обзор и сроки](README.md) · [Архитектура](architecture.md) · [Экраны](design.md) · [Макет](prototype.html)
+[Overview and timelines](README.md) · [Architecture](architecture.md) · [Screens](design.md) · [Mockup](prototype.html)
 
-Каждый блок можно отдельно скопировать в новый чат Codex или Claude Code, открытый в корне Genyxo. Начни с P00. Оценка в неделях относится к команде из обзора. После P12 номера означают отдельные направления. Linux можно начать сразу после стабилизации P12.
+Each block can be copied separately into a new Codex or Claude Code chat opened at the Genyxo root. Start with P00. The estimate in weeks refers to the team from the overview. After P12 the numbers denote separate directions. Linux can be started right after P12 stabilizes.
 
-| Этап                                      | Результат                                                             | Зависимости              | Недели |
-| ----------------------------------------- | --------------------------------------------------------------------- | ------------------------ | ------ |
-| [P00](#p00) Продукт и аудит API           | Согласованный объём первой версии, карта пробелов, задачи для стенда. | старт                    | 1      |
-| [P01](#p01) Установка на двух ОС          | Сравнимые пакетные сборки, отчёт о ресурсах и нагрузочный прототип.   | P00                      | 1–2    |
-| [P02](#p02) Оболочка и визуальный язык    | S03–S04, проверяемый интерфейс на фикстурах.                          | P01                      | 1–2    |
-| [P03](#p03) Аккаунт и локальный профиль   | S01–S02, S23. Сессия и изолированное хранилище.                       | P01, P02                 | 2–3    |
-| [P04](#p04) Первый рабочий чат            | S05–S08. Закрытая альфа для сотрудников.                              | P03                      | 2–3    |
-| [P05](#p05) Источники и контроль передачи | S09–S10, S13, S22. Первая проверяемая работа с данными.               | P04                      | 2–3    |
-| [P06](#p06) Управляемая задача            | S11–S12, S19. Задача сохраняется между запусками.                     | P04, P05                 | 2–3    |
-| [P07](#p07) Работа с файлами и отмена     | S14–S15, S20–S21. Полезный результат вне чата.                        | P06                      | 2–3    |
-| [P08](#p08) Код и ревью патча             | S16–S18. Внутренний MVP на Windows и macOS.                           | P07                      | 2–3    |
-| [P09](#p09) Изолированный запуск тестов   | S25, расширение S18. Проверка результата на точном снимке.            | P08                      | 3–5    |
-| [P10](#p10) Доставка и закрытая бета      | S24. Подписанный кандидат и восстановление.                           | P08, P09                 | 2–3    |
-| [P11](#p11) Сравнительное тестирование    | Решение о готовности релиза на основании измерений.                   | P10                      | 1–2    |
-| [P12](#p12) Релиз 1.0 на двух ОС          | Единый выпуск Windows и macOS.                                        | P11                      | 1      |
-| [P13](#p13) Параллельная разработка       | S26, S58. Несколько задач в рамках репозитория.                       | P12                      | 3–5    |
-| [P14](#p14) Браузер, сервисы и MCP        | S27. Первое подключение с ограниченными правами.                      | P12                      | 3–5    |
-| [P15](#p15) Память и расписания           | S28–S29. Повторяемые задачи проекта.                                  | P12, P14 для подключений | 3–4    |
-| [P16](#p16) Linux                         | Порт после первого одновременного выпуска.                            | P12                      | 3–5    |
-| [P17](#p17) Команды и расширенные форматы | S30. Отдельная продуктовая гипотеза.                                  | P12, P14                 | 4–8    |
+| Phase                                    | Result                                                                      | Dependencies             | Weeks |
+| ---------------------------------------- | --------------------------------------------------------------------------- | ------------------------ | ----- |
+| [P00](#p00) Product and API audit        | Agreed scope of the first version, gap map, tasks for the test environment. | start                    | 1     |
+| [P01](#p01) Installation on two OSes     | Comparable packaged builds, a resource report and a load prototype.         | P00                      | 1–2   |
+| [P02](#p02) Shell and visual language    | S03–S04, a verifiable interface on fixtures.                                | P01                      | 1–2   |
+| [P03](#p03) Account and local profile    | S01–S02, S23. Session and isolated storage.                                 | P01, P02                 | 2–3   |
+| [P04](#p04) First working chat           | S05–S08. Closed alpha for employees.                                        | P03                      | 2–3   |
+| [P05](#p05) Sources and transfer control | S09–S10, S13, S22. First verifiable work with data.                         | P04                      | 2–3   |
+| [P06](#p06) Managed task                 | S11–S12, S19. A task persists between launches.                             | P04, P05                 | 2–3   |
+| [P07](#p07) Working with files and undo  | S14–S15, S20–S21. A useful result outside the chat.                         | P06                      | 2–3   |
+| [P08](#p08) Code and patch review        | S16–S18. Internal MVP on Windows and macOS.                                 | P07                      | 2–3   |
+| [P09](#p09) Isolated test runs           | S25, extension of S18. Checking the result on an exact snapshot.            | P08                      | 3–5   |
+| [P10](#p10) Delivery and closed beta     | S24. A signed candidate and recovery.                                       | P08, P09                 | 2–3   |
+| [P11](#p11) Comparative testing          | A release readiness decision based on measurements.                         | P10                      | 1–2   |
+| [P12](#p12) Release 1.0 on two OSes      | A single Windows and macOS release.                                         | P11                      | 1     |
+| [P13](#p13) Parallel development         | S26, S58. Several tasks within a repository.                                | P12                      | 3–5   |
+| [P14](#p14) Browser, services and MCP    | S27. A first connection with limited rights.                                | P12                      | 3–5   |
+| [P15](#p15) Memory and schedules         | S28–S29. Repeatable project tasks.                                          | P12, P14 for connections | 3–4   |
+| [P16](#p16) Linux                        | A port after the first simultaneous release.                                | P12                      | 3–5   |
+| [P17](#p17) Teams and extended formats   | S30. A separate product hypothesis.                                         | P12, P14                 | 4–8   |
 
-## Общие требования к интерфейсу
+## Shared interface requirements
 
-В каждой фазе интерфейс наследует [веб-версию Genyxo](https://genyxo.com/chat). Проверь design.md, исходники веб-чата и prototype.html. Сохраняй фирменную сферу, типографику, модель, навигацию и компоновку поля ввода. Новые действия показывай внутри режимов Genyxo / Code. Не заменяй стартовый экран панелью отчётов. Папки и репозитории доступны через системный диалог и drag-and-drop с предварительным просмотром. Запускать команды можно только после P09.
+In every phase the interface inherits the [Genyxo web version](https://genyxo.com/chat). Check design.md, the web chat sources and prototype.html. Keep the brand orb, typography, model, navigation and input field layout. Show new actions inside the Genyxo / Code modes. Do not replace the start screen with a report panel. Folders and repositories are accessible through the system dialog and drag-and-drop with preview. Commands may be run only after P09.
 
-## Как вести разработку
+## How to run development
 
-Каждую фазу делить на проверяемые изменения. Сначала получить рабочий сквозной пример, затем закрыть ошибки и приёмку. Сохранять результаты в `docs/desktop/progress/Pxx.md`. На следующий этап переходить только после проверки его зависимостей. Если отсутствует Mac, сертификат или стенд, продолжать независимые проверки и явно отметить оставшийся пробел. Успешная компиляция не заменяет прохождение сценария.
+Split each phase into verifiable changes. First get a working end-to-end example, then close errors and acceptance. Save results in `docs/desktop/progress/Pxx.md`. Move to the next stage only after checking its dependencies. If a Mac, certificate or test environment is missing, continue independent checks and explicitly mark the remaining gap. A successful compilation does not replace passing the scenario.
 
-В конце фазы записать версию контракта, проверенные ОС и архитектуры, ссылки на изменения, команды с результатами, известные ограничения, решение о переходе и способ отката. Для работ с авторизацией, разграничением доступа, миграциями, параллельными запусками или несколькими слоями нужен один независимый read-only reviewer при наличии. Не включать секреты, пользовательские данные и полные логи запросов.
+At the end of a phase record the contract version, checked OSes and architectures, links to changes, commands with results, known limitations, the transition decision and the rollback method. Work on authorization, access control, migrations, parallel runs or several layers needs one independent read-only reviewer when available. Do not include secrets, user data or full request logs.
 
 ## P00
 
-### Продукт и аудит API
+### Product and API audit
 
-**1 нед.** · Зависимости — старт. Согласованный объём первой версии, карта пробелов, задачи для стенда.
+**1 wk.** · Dependencies: start. Agreed scope of the first version, gap map, tasks for the test environment.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P00 «Продукт и аудит API».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Зафиксируй границы WebView, команд Rust и Genyxo API. Опиши полномочия, события, бюджеты и отмену для S57–S58. Согласуй стенд 100 пользователей по 5 задач.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (старт) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P00 "Product and API audit".
+The client stack is Tauri 2 + Rust, React + TypeScript. Record the boundaries of the WebView, Rust commands and the Genyxo API. Describe authority, events, budgets and cancel for S57–S58. Agree on a test environment of 100 users with 5 tasks each.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (start) and the current git status. Preserve other people's changes.
 
-Проведи аудит без изменений приложения. Прочитай план и проследи пользовательский путь от входа до завершения chat/stream через реальный прокси. Раздели API аккаунта и Gateway. Составь docs/desktop/discovery.md с таблицей операций, DTO, схемой авторизации, владельцем данных, кредитами, рисками и флагами. Отдельно оцени native login, статус по clientRequestId, ограничение получателей и изоляцию исполнения. Подготовь эталонные данные orders.csv из design.md и по 10 воспроизводимых задач для чата, документов и кода. Предложи 5 интервью и сценарий замера конкурентов. Не выдавай гипотезы за ответы людей.
+Audit without changing the application. Read the plan and trace the user path from sign-in to completion of chat/stream through the real proxy. Separate the account API and the Gateway. Compile docs/desktop/discovery.md with a table of operations, DTOs, the authorization scheme, data owner, credits, risks and flags. Separately assess native login, status by clientRequestId, recipient restriction and execution isolation. Prepare the reference data orders.csv from design.md and 10 reproducible tasks each for chat, documents and code. Propose 5 interviews and a competitor measurement scenario. Do not present hypotheses as people's answers.
 
-Настройки Genyxo Desktop
-Составь матрицу S45–S57 и 181 настройку макета. Для каждой проверь существующий API, область, владельца, зависимости, права и стоимость. Уточни сроки.
+Genyxo Desktop settings
+Compile a matrix of S45–S57 and the 181 settings of the mockup. For each, check the existing API, scope, owner, dependencies, rights and cost. Refine the timelines.
 
-Интерфейс Genyxo Desktop
-Проверь поддержку общей сессии документов и чата, временного режима и прав на ответвления.
-Составь матрицу возможностей desktop. Для каждого режима запиши источники проектов, закреплений, файлов, моделей, уровней рассуждения и разрешений. Раздели локальные данные, серверные данные и демонстрационные заглушки.
+Genyxo Desktop interface
+Check support for a shared documents and chat session, temporary mode and rights to forks.
+Compile the desktop capability matrix. For each mode write down the sources of projects, pins, files, models, reasoning levels and permissions. Separate local data, server data and demo stubs.
 
-Критерии приёмки
-Для каждого требования указаны путь в коде либо пробел, владелец, тест и решение о блокировке. На выходе есть отдельный список обязательного для MVP и V1. У каждого видимого действия есть источник данных, проверка прав и поведение без поддержки API.
+Acceptance criteria
+For each requirement a path in code or a gap, an owner, a test and a blocking decision are given. The output has a separate list of what is mandatory for the MVP and V1. Each visible action has a data source, a permission check and behaviour without API support.
 
-Оставь код приложения и зависимости без изменений. Проверь пути, данные и воспроизводимость примеров.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P00.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Leave the application code and dependencies unchanged. Check paths, data and reproducibility of the examples.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P00.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P01
 
-### Установка на двух ОС
+### Installation on two OSes
 
-**1–2 нед.** · Зависимости — P00. Сравнимые пакетные сборки, отчёт о ресурсах и нагрузочный прототип.
+**1–2 wk.** · Dependencies: P00. Comparable packaged builds, a resource report and a load prototype.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P01 «Установка на двух ОС».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Закрепи Cargo.lock. В CI добавь cargo fmt --check, clippy и test. Измерь весь процессный граф при 1, 5 и 10 потоках и 10 000 сообщений. Цели на эталонных устройствах — холодный старт до 2 с, простой до 200 МБ, p95 реакции до 100 мс. Подготовь отдельный стенд на 500 синтетических задач. Запиши конфигурацию и отклонения.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P00) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P01 "Installation on two OSes".
+The client stack is Tauri 2 + Rust, React + TypeScript. Pin Cargo.lock. In CI add cargo fmt --check, clippy and test. Measure the whole process graph with 1, 5 and 10 streams and 10,000 messages. Targets on reference devices are cold start up to 2 s, idle up to 200 MB, p95 response up to 100 ms. Prepare a separate test environment for 500 synthetic tasks. Record the configuration and deviations.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P00) and the current git status. Preserve other people's changes.
 
-Создай минимальный apps/desktop в текущем pnpm workspace. Проверь актуальную совместимость Tauri 2, Rust stable, Cargo, Vite, React, TypeScript и SQLite. Настрой ядро src-tauri, capabilities окна и типизированный мост React, безопасную загрузку локального окна и один типизированный IPC-запрос версии. Добавь фильтруемые задачи lint, typecheck, test, build и упаковку. Подготовь CI для чистых Windows x64 и macOS arm64. Проверь упаковку БД, запуск без dev-сервера, закрытие и повторное открытие. Начни подготовку сертификатов как организационную задачу без запроса ключей в чат.
+Create a minimal apps/desktop in the current pnpm workspace. Check the current compatibility of Tauri 2, Rust stable, Cargo, Vite, React, TypeScript and SQLite. Set up the src-tauri core, window capabilities and a typed React bridge, safe loading of the local window and one typed IPC version request. Add filterable lint, typecheck, test, build and packaging tasks. Prepare CI for clean Windows x64 and macOS arm64. Check DB packaging, launch without a dev server, closing and reopening. Start certificate preparation as an organizational task without asking for keys in chat.
 
-Настройки Genyxo Desktop
-Подготовь S56, версию, сочетание открытия, каналы, хранилище и адаптеры ОС. Не меняй системные значения при первом запуске.
+Genyxo Desktop settings
+Prepare S56, the version, the open shortcut, channels, storage and OS adapters. Do not change system values on first launch.
 
-Интерфейс Genyxo Desktop
-Свяжи пункты меню приложения, историю и команды клавиатуры с активным окном.
-Сделай системное меню и стандартные действия окна. Свяжи назад и вперёд с историей приложения. Проверь сочетания Windows и macOS и восстановление размеров на другом мониторе.
+Genyxo Desktop interface
+Link application menu items, history and keyboard commands to the active window.
+Make a system menu and standard window actions. Link back and forward to the application history. Check Windows and macOS shortcuts and size restoration on another monitor.
 
-Критерии приёмки
-Сборки устанавливаются на обеих ОС, виден номер версии, произвольный IPC недоступен. Зафиксированы запуск, память и вес пакета. Если доступна одна ОС, вторую оставить непроверенной. После повторного запуска окно остаётся доступным, переход назад не повторяет запрос.
+Acceptance criteria
+The builds install on both OSes, the version number is visible, arbitrary IPC is unavailable. Startup, memory and package weight are recorded. If one OS is available, leave the second unchecked. After relaunch the window stays available, back navigation does not repeat a request.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P01.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P01.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P02
 
-### Оболочка и визуальный язык
+### Shell and visual language
 
-**1–2 нед.** · Зависимости — P01. S03–S04, проверяемый интерфейс на фикстурах.
+**1–2 wk.** · Dependencies: P01. S03–S04, a verifiable interface on fixtures.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P02 «Оболочка и визуальный язык».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. На фикстурах повтори S57 и S58 из prototype.html. Проверь изменение очереди Eco → Balanced, обе темы, Escape и возврат фокуса в WebView2 и WKWebView.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P01) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P02 "Shell and visual language".
+The client stack is Tauri 2 + Rust, React + TypeScript. On fixtures reproduce S57 and S58 from prototype.html. Check the queue change Eco → Balanced, both themes, Escape and focus return in WebView2 and WKWebView.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P01) and the current git status. Preserve other people's changes.
 
-Собери пустое состояние Genyxo /chat по design.md и prototype.html. Проверь ChatApp, WorkspaceSidebar, GenyxoOrb, WelcomeGreeting, ComposerSurface, theme.css и workspace-premium.css в apps/web. Переиспользуй переносимые части. Оставь логотип, навигацию, выбор модели, сферу, приветствие и поле ввода. Профиль и баланс показывай только внизу боковой панели. В шапке убери аватар, баланс и Add credits. Размести Genyxo / Code вверху боковой панели. В Genyxo покажи папку и разрешения, в Code добавь репозиторий и ветку. На старте держи инспектор закрытым. В активной сессии Genyxo или Code доступен переключатель панели задачи. Реализуй системное меню, клавиши, восстановление окна, темы и i18n на русском и английском. Подготовь тестовый сценарий из макета. Демонстрационные имена и данные не должны попадать в обычную сборку.
+Build the empty state of Genyxo /chat per design.md and prototype.html. Check ChatApp, WorkspaceSidebar, GenyxoOrb, WelcomeGreeting, ComposerSurface, theme.css and workspace-premium.css in apps/web. Reuse portable parts. Keep the logo, navigation, model choice, orb, greeting and input field. Show profile and balance only at the bottom of the sidebar. In the header remove the avatar, balance and Add credits. Place Genyxo / Code at the top of the sidebar. In Genyxo show folder and permissions, in Code add repository and branch. At start keep the inspector closed. In an active Genyxo or Code session a task panel toggle is available. Implement the system menu, keys, window restore, themes and i18n (English by default, other languages only from Settings). Prepare a test scenario from the mockup. Demo names and data must not get into the regular build.
 
-Настройки Genyxo Desktop
-Создай окно с 13 вкладками, общим поиском, пустым результатом, вложенными диалогами и возвратом фокуса. Реализуй S48 с живым предпросмотром и откатом.
+Genyxo Desktop settings
+Create a window with 13 tabs, a shared search, an empty result, nested dialogs and focus return. Implement S48 with a live preview and rollback.
 
-Интерфейс Genyxo Desktop
-Оставь ровно две кнопки режимов. Меню открывай у инициатора, диалоги используй для сложного выбора и подтверждений. Разведи Activity и Files.
-Добавь меню, стрелки истории, Projects, Pinned и группы по папкам. Под полем покажи контекст и права, ниже Recent artifacts. Реализуй сворачиваемую правую панель Environment, Connectors, Outputs, Changes. На узком окне она заменяет диалог с возвратом. Используй демонстрационные данные только в тестовом режиме.
+Genyxo Desktop interface
+Keep exactly two mode buttons. Open the menu at the initiator, use dialogs for complex choice and confirmations. Separate Activity and Files.
+Add a menu, history arrows, Projects, Pinned and folder groups. Below the field show context and rights, lower down Recent artifacts. Implement a collapsible right panel Environment, Connectors, Outputs, Changes. In a narrow window it is replaced by a dialog with a way back. Use demo data only in test mode.
 
-Критерии приёмки
-Сопоставь скриншот 1918×902 со стартовым экраном /chat. На 1440, 1200, 960 и узком окне при масштабе 200% нет потери действий. Фокус возвращается, панель меняется клавишами. Есть снимки состояний и список наблюдений, если исследование проведено. На 1366×768 и 1918×902 сравни Genyxo и Code с макетом. Клавиатура открывает панели, Escape возвращает фокус.
+Acceptance criteria
+Compare the 1918×902 screenshot with the /chat start screen. At 1440, 1200, 960 and a narrow window at 200% scale no actions are lost. Focus returns, the panel is changed with keys. There are state screenshots and a list of observations if research was conducted. At 1366×768 and 1918×902 compare Genyxo and Code with the mockup. The keyboard opens panels, Escape returns focus.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P02.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P02.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P03
 
-### Аккаунт и локальный профиль
+### Account and local profile
 
-**2–3 нед.** · Зависимости — P01, P02. S01–S02, S23. Сессия и изолированное хранилище.
+**2–3 wk.** · Dependencies: P01, P02. S01–S02, S23. Session and isolated storage.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P03 «Аккаунт и локальный профиль».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. В Rust раздели хранилище профилей и снимки задач по аккаунту и устройству. При смене аккаунта отзови подписки, проверь отказ при подмене ID из WebView.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P01, P02) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P03 "Account and local profile".
+The client stack is Tauri 2 + Rust, React + TypeScript. In Rust separate profile storage and task snapshots by account and device. On account change revoke subscriptions, check refusal when an ID from the WebView is substituted.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P01, P02) and the current git status. Preserve other people's changes.
 
-Проверь выводы P00 по auth/login, session, exchange и logout. Реализуй вход через системный браузер с одноразовым возвратом, state и PKCE. Если нужного протокола нет, сначала опиши и реализуй минимальный совместимый серверный контракт с тестами. Не передавай секреты в renderer и URL. Введи SQLite-профиль, ключи ОС, миграцию, выход, очистку кэша и отзыв сессии. Отдели проверку формы данных от серверной проверки владельца. Проверь два аккаунта и повтор callback.
+Check the P00 conclusions on auth/login, session, exchange and logout. Implement sign-in through the system browser with a one-time return, state and PKCE. If the required protocol is missing, first describe and implement a minimal compatible server contract with tests. Do not pass secrets into the renderer or URL. Introduce a SQLite profile, OS keys, migration, sign-out, cache cleanup and session revocation. Separate data shape validation from the server owner check. Check two accounts and callback replay.
 
-Настройки Genyxo Desktop
-Подключи S45 и S52. Проверь отзыв сессий, подтверждение личности, доверенные устройства и разделение профилей. Не хранить секреты в UI.
+Genyxo Desktop settings
+Connect S45 and S52. Check session revocation, identity confirmation, trusted devices and profile separation. Do not store secrets in the UI.
 
-Интерфейс Genyxo Desktop
-Очисти открытые вкладки, индекс и меню последних файлов при смене аккаунта.
-При выходе очищай историю переходов, предпросмотры, выбранную папку, разрешения и состояние подключений. Ключи аккаунта не передавай в правую панель.
+Genyxo Desktop interface
+Clear open tabs, the index and the recent files menu on account change.
+On sign-out clear navigation history, previews, the chosen folder, permissions and connection state. Do not pass account keys into the right panel.
 
-Критерии приёмки
-Чужой, просроченный и повторный код отклоняются. После выхода старое окно не читает историю. Нет секретов в логах и инструментах UI. Недоступность хранилища обработана. После смены профиля кнопка назад и поиск не возвращают материалы прошлого аккаунта.
+Acceptance criteria
+A foreign, expired and repeated code is rejected. After sign-out the old window does not read history. No secrets in logs and UI tools. Store unavailability is handled. After a profile change the back button and search do not return materials of the previous account.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P03.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P03.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P04
 
-### Первый рабочий чат
+### First working chat
 
-**2–3 нед.** · Зависимости — P03. S05–S08. Закрытая альфа для сотрудников.
+**2–3 wk.** · Dependencies: P03. S05–S08. Closed alpha for employees.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P04 «Первый рабочий чат».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Передавай в React пакеты событий с порядковыми номерами. Проверь разрыв потока, повторную доставку, сохранение черновика и отклик чата при фоновой очереди.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P03) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P04 "First working chat".
+The client stack is Tauri 2 + Rust, React + TypeScript. Pass event batches with sequence numbers to React. Check stream break, redelivery, draft preservation and chat responsiveness with a background queue.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P03) and the current git status. Preserve other people's changes.
 
-Подключи пользовательские проекты, список диалогов, пагинацию истории, поиск по доступным данным, выбор модели, route и потоковый POST. Реализуй слияние временного и серверного сообщения, черновик, явный stop только по clientRequestId, сверку после обрыва. Закрой пробелы P04 из architecture.md по статусу, биллингу и 409 совместимым контрактом. Проверь 401, 403, 409, 429, обрыв внутри UTF-8, поздний done, смену реплики и два запуска в одном диалоге. Не добавляй локальные инструменты.
+Connect user projects, the conversation list, history pagination, search over available data, model choice, route and the streaming POST. Implement merging of the temporary and server message, the draft, explicit stop only by clientRequestId, reconciliation after a break. Close the P04 gaps from architecture.md on status, billing and 409 with a compatible contract. Check 401, 403, 409, 429, a break inside UTF-8, a late done, a replica change and two runs in one conversation. Do not add local tools.
 
-Настройки Genyxo Desktop
-В S46–S47 подключи реальные права на тариф, остаток, счета и лимиты. Автопополнение и смена плана требуют отдельного подтверждения и защиты от повторных списаний.
+Genyxo Desktop settings
+In S46–S47 connect real rights to the plan, balance, invoices and limits. Auto top-up and plan change require separate confirmation and protection from repeated charges.
 
-Интерфейс Genyxo Desktop
-Реализуй фильтры поиска, переименование, перенос, ответвление, архив и восстановление. Временный чат доступен только при подтверждённой серверной политике.
-Подключи проекты, группы по папкам, закрепление и поиск. Реализуй историю переходов, меню команд по / и выбор поддерживаемого уровня рассуждения. Синхронизируй одну модель в шапке и под полем Code.
+Genyxo Desktop interface
+Implement search filters, rename, move, fork, archive and restore. Temporary chat is available only with a confirmed server policy.
+Connect projects, folder groups, pinning and search. Implement navigation history, the / command menu and choice of a supported reasoning level. Synchronize one model in the header and below the Code field.
 
-Критерии приёмки
-Можно войти, получить ответ, остановить один запуск и открыть тот же диалог в web. При обрыве нет повторного сообщения и двойного списания. Неизвестный расход так и обозначен. Смена модели сбрасывает неподдерживаемый уровень. Открытие истории не создаёт новую генерацию.
+Acceptance criteria
+You can sign in, get an answer, stop one run and open the same conversation in web. On a break there is no repeated message and no double charge. An unknown spend is marked as such. A model change resets an unsupported level. Opening history does not create a new generation.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P04.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P04.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P05
 
-### Источники и контроль передачи
+### Sources and transfer control
 
-**2–3 нед.** · Зависимости — P04. S09–S10, S13, S22. Первая проверяемая работа с данными.
+**2–3 wk.** · Dependencies: P04. S09–S10, S13, S22. First verifiable work with data.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P05 «Источники и контроль передачи».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Возвращай из Rust непрозрачные ссылки на разрешённые источники. Проверь отзыв разрешения у ожидающего агента до чтения и до отправки.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P04) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P05 "Sources and transfer control".
+The client stack is Tauri 2 + Rust, React + TypeScript. Return opaque references to permitted sources from Rust. Check permission revocation for a waiting agent before reading and before sending.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P04) and the current git status. Preserve other people's changes.
 
-Сделай выбор корня через системный диалог, чтение разрешённых TXT, Markdown, CSV и исходников, лимиты, исключения и отзыв доступа. Реализуй локальные ссылки на строки с версией файла. До отправки показывай точные фрагменты, получателя и цену. Реализуй или подтверди серверную политику P05 из architecture.md, включая последующие сообщения и web. Без неё оставь локальный просмотр. Проверь ссылки и junction, смену файла после согласия, инструкции внутри CSV, подключённый плагин и отказ провайдера.
+Make root selection through the system dialog, reading of permitted TXT, Markdown, CSV and source files, limits, exclusions and access revocation. Implement local links to lines with the file version. Before sending show the exact fragments, recipient and price. Implement or confirm the P05 server policy from architecture.md, including subsequent messages and web. Without it keep local viewing. Check links and junctions, a file change after consent, instructions inside a CSV, a connected plugin and provider refusal.
 
-Настройки Genyxo Desktop
-Реализуй область доступа S50 и доверенные папки S56. Проверь запрет сайта, отзыв каталога и отсутствие передачи до согласия.
+Genyxo Desktop settings
+Implement the S50 access scope and S56 trusted folders. Check a site prohibition, folder revocation and the absence of transfer before consent.
 
-Интерфейс Genyxo Desktop
-В общем диалоге прикрепляй источник через плюс без смены режима. Покажи возможность исключить файл до отправки.
-Подключи Project or folder, выбор источников через плюс и перетаскивание, Environment и список исключений. Повтори проверку при возврате по истории и отзыве папки.
+Genyxo Desktop interface
+In the shared conversation attach a source through plus without changing mode. Show the option to exclude a file before sending.
+Connect Project or folder, source selection through plus and drag and drop, Environment and the exclusion list. Repeat the check on return through history and folder revocation.
 
-Критерии приёмки
-Запрещённые данные не покидают устройство. После отказа или отзыва чтение и передача прекращаются. Ссылка ведёт к правильной версии строки. Автопереключение провайдера закрыто. После отзыва недоступны старые миниатюры и чтение по старой ссылке.
+Acceptance criteria
+Forbidden data does not leave the device. After refusal or revocation reading and transfer stop. A link leads to the correct line version. Provider auto-switching is closed. After revocation old thumbnails and reading by an old link are unavailable.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P05.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P05.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P06
 
-### Управляемая задача
+### Managed task
 
-**2–3 нед.** · Зависимости — P04, P05. S11–S12, S19. Задача сохраняется между запусками.
+**2–3 wk.** · Dependencies: P04, P05. S11–S12, S19. A task persists between launches.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P06 «Управляемая задача».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Реализуй в Rust очередь Tokio для разрешённых операций, лимиты S57 и снимки S58. Проверь паузу, отмену дерева, повтор команды и восстановление без дублирования. Облако показывай только при наличии контракта.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P04, P05) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P06 "Managed task".
+The client stack is Tauri 2 + Rust, React + TypeScript. Implement in Rust a Tokio queue for permitted operations, S57 limits and S58 snapshots. Check pause, tree cancel, command repeat and recovery without duplication. Show the cloud only when there is a contract.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P04, P05) and the current git status. Preserve other people's changes.
 
-Введи Task, Run, Event, Grant и правила переходов из architecture.md. Свяжи одну задачу с проектом и разговором. Покажи наблюдаемый план, текущий шаг, ожидание решения и затраты. Используй существующий серверный агент только в совместимых сценариях. Для локальных материалов принимай только проверяемые предложения ограниченного режима. Предусмотри остановку, потерю сети, перезапуск, дубликаты событий и истечение доступа. Добавь тесты одновременных запросов к лимиту. Скрой автоматическое выполнение без серверного бюджета.
+Introduce Task, Run, Event, Grant and the transition rules from architecture.md. Link one task to a project and a conversation. Show the observable plan, current step, pending decision and costs. Use the existing server agent only in compatible scenarios. For local materials accept only verifiable proposals of the restricted mode. Provide for stop, network loss, restart, duplicate events and access expiry. Add tests of concurrent requests to the limit. Hide automatic execution without a server budget.
 
-Настройки Genyxo Desktop
-Свяжи политику инструментов с S50. Раздели настройки голоса, моделей и устройств. Отключённая возможность не вызывается через меню или команду.
+Genyxo Desktop settings
+Link the tool policy to S50. Separate voice, model and device settings. A disabled capability is not invoked through a menu or command.
 
-Интерфейс Genyxo Desktop
-Свяжи команды / с шаблонами, журналом и политикой доступа. Сохраняй порядок сворачиваемых секций Activity.
-Реализуй сворачиваемые события инструментов со статусом, временем, итогом и остановкой. Добавь Manual, Auto, Read only. Auto применяй только внутри разрешённой области и лимита. Запись и внешний эффект требуют отдельного решения.
+Genyxo Desktop interface
+Link / commands to templates, the log and the access policy. Keep the order of collapsible Activity sections.
+Implement collapsible tool events with status, time, outcome and stop. Add Manual, Auto, Read only. Apply Auto only within the permitted scope and limit. Writing and an external effect require a separate decision.
 
-Критерии приёмки
-После перезапуска понятен последний подтверждённый шаг. Дубликат события не запускает второе действие. Отказ, отзыв или истечение разрешения закрывают запись. Лимит выдерживает гонку. Отказ и лимит прерывают Auto. В Read only запись невозможна даже при прямом запросе.
+Acceptance criteria
+After a restart the last confirmed step is clear. A duplicate event does not start a second action. Refusal, revocation or expiry of permission closes writing. The limit withstands a race. Refusal and limit interrupt Auto. In Read only writing is impossible even on a direct request.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P06.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P06.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P07
 
-### Работа с файлами и отмена
+### Working with files and undo
 
-**2–3 нед.** · Зависимости — P06. S14–S15, S20–S21. Полезный результат вне чата.
+**2–3 wk.** · Dependencies: P06. S14–S15, S20–S21. A useful result outside the chat.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P07 «Работа с файлами и отмена».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Свяжи журнал Rust с ID агента и версией файла. При отмене между подготовкой и записью проверь целостность, доступность отката и освобождение слота.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P06) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P07 "Working with files and undo".
+The client stack is Tauri 2 + Rust, React + TypeScript. Link the Rust journal to the agent ID and file version. On cancel between preparation and writing check integrity, availability of rollback and slot release.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P06) and the current git status. Preserve other people's changes.
 
-Сделай локальный детерминированный расчёт по orders.csv, отчёт Markdown с проверяемыми источниками и экспорт CSV с защитой от формул. При конфликтующих суммах одного ID запроси правило вместо тихой дедупликации. Покажи до и после, выбери изменения, сохрани копию по умолчанию. Для изменения оригинала нужны явное решение, повторная проверка версии, журнал подготовки, резервная копия и безопасное восстановление. Если замена небезопасна, предложи только копию. Проверь сбой после первого файла, блокировку, заполненный диск и постороннюю правку.
+Make a local deterministic calculation over orders.csv, a Markdown report with verifiable sources and CSV export with formula protection. With conflicting amounts for one ID, ask for a rule instead of silent deduplication. Show before and after, choose changes, save a copy by default. Changing the original needs an explicit decision, a repeated version check, a preparation journal, a backup copy and safe recovery. If replacement is unsafe, offer only a copy. Check a failure after the first file, a lock, a full disk and an outside edit.
 
-Настройки Genyxo Desktop
-Учитывай разрешения создания файлов, сети, шаблонов, загрузок и хранения. Проверь очистку временных копий и сохранность оригинала.
+Genyxo Desktop settings
+Account for permissions for file creation, network, templates, downloads and storage. Check cleanup of temporary copies and preservation of the original.
 
-Интерфейс Genyxo Desktop
-В Files добавь вкладки, дерево, копирование и просмотр на всю ширину. Возврат в чат сохраняет выделенный источник.
-Свяжи Recent artifacts, Library и Outputs с одним хранилищем версий. Сделай безопасные миниатюры, открытие из истории, сохранение копии и возврат к источнику.
+Genyxo Desktop interface
+In Files add tabs, a tree, copying and full-width viewing. Returning to chat keeps the highlighted source.
+Link Recent artifacts, Library and Outputs to one version store. Make safe thumbnails, opening from history, saving a copy and return to the source.
 
-Критерии приёмки
-По тестовым данным получены 740, 120 и 620. Можно оставить исходник неизменным, восстановить выбранный файл и сохранить более позднюю правку. Сохранение и отмена обновляют все три поверхности. Удалённый результат не доступен по старой ссылке.
+Acceptance criteria
+On the test data 740, 120 and 620 are obtained. The source can be left unchanged, the selected file can be restored and a later edit kept. Saving and undo update all three surfaces. A deleted result is not accessible by the old link.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P07.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P07.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P08
 
-### Код и ревью патча
+### Code and patch review
 
-**2–3 нед.** · Зависимости — P07. S16–S18. Внутренний MVP на Windows и macOS.
+**2–3 wk.** · Dependencies: P07. S16–S18. Internal MVP on Windows and macOS.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P08 «Код и ревью патча».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Загружай diff по требованию в обеих WebView. Привяжи изменения к запуску из S58. Проверь большой патч при фоновом потоке и отказ от устаревшего применения.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P07) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P08 "Code and patch review".
+The client stack is Tauri 2 + Rust, React + TypeScript. Load the diff on demand in both WebViews. Bind changes to the run from S58. Check a large patch with a background stream and refusal of a stale apply.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P07) and the current git status. Preserve other people's changes.
 
-Добавь привязку локального репозитория, выбор файлов с локальными правками, предложение патча и регрессионного теста. Реализуй построчный diff, линейный режим, выбор независимых частей, экспорт и безопасное применение через механизм P07. Проверь соответствие исходной версии, CRLF, Unicode, пользовательские изменения и частичный выбор. Не выполняй команды проекта, hook, commit или push. Покажи честное состояние «Тесты не запускались» и инструкцию проверки.
+Add local repository binding, file selection with local edits, a patch proposal and a regression test. Implement a line diff, linear mode, selection of independent parts, export and safe apply through the P07 mechanism. Check source version match, CRLF, Unicode, user changes and partial selection. Do not execute project commands, hook, commit or push. Show an honest "Tests not run" state and check instructions.
 
-Настройки Genyxo Desktop
-Реализуй S55 для вывода, префикса веток, импорта, браузера и папок. Учитывай S48. Проверь конфликт правил проекта и профиля.
+Genyxo Desktop settings
+Implement S55 for output, branch prefix, import, browser and folders. Account for S48. Check a conflict of project and profile rules.
 
-Интерфейс Genyxo Desktop
-Открывай патч и тест в разных вкладках. Смена ветки аннулирует предыдущее подтверждение.
-В Code свяжи папку, среду, ветку и Changes с версией снимка. Дай просмотреть другую ветку без переключения пользовательского checkout. Изменение базы сбрасывает согласование.
+Genyxo Desktop interface
+Open the patch and test in different tabs. A branch change voids the previous confirmation.
+In Code link the folder, environment, branch and Changes to the snapshot version. Allow viewing another branch without switching the user's checkout. A base change resets the approval.
 
-Критерии приёмки
-Путь CSV → отчёт → патч проходит без повторного ввода задачи. Отказ сохраняет отчёт. Применение и отмена не затирают правки. Экспорт патча работает на обеих ОС. Выбор ветки не затирает локальные файлы. Из Changes можно вернуться к диалогу без потери ввода.
+Acceptance criteria
+The CSV → report → patch path passes without re-entering the task. A refusal keeps the report. Apply and undo do not overwrite edits. Patch export works on both OSes. Branch selection does not overwrite local files. From Changes you can return to the conversation without losing input.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P08.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P08.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P09
 
-### Изолированный запуск тестов
+### Isolated test runs
 
-**3–5 нед.** · Зависимости — P08. S25, расширение S18. Проверка результата на точном снимке.
+**3–5 wk.** · Dependencies: P08. S25, extension of S18. Checking the result on an exact snapshot.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P09 «Изолированный запуск тестов».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Ограничь сборки по S57. Изолируй исполнитель от ядра Tauri. Проверь тайм-аут, завершение потомков и возврат разрешений очереди после сбоя.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P08) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P09 "Isolated test runs".
+The client stack is Tauri 2 + Rust, React + TypeScript. Limit builds per S57. Isolate the executor from the Tauri core. Check timeout, termination of descendants and return of queue permits after a failure.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P08) and the current git status. Preserve other people's changes.
 
-Подготовь короткое сравнение локальной изоляции двух ОС и одноразового удалённого окружения. Для первого варианта реализации предпочти одноразовую изолированную VM на сервере при отдельном согласии на передачу минимального снимка. Оцени стоимость и доступность. Не отправляй проект без согласия. Реализуй ограниченные профили тестов, лимиты CPU, памяти, времени, объёма вывода и сети, отмену и уничтожение среды. Отдели права запуска от просмотра. Свяжи результат с отпечатком снимка, команды и окружения. Если среды нет, оставь экспорт и запрещённый запуск.
+Prepare a short comparison of local isolation on two OSes and a disposable remote environment. For the first implementation variant prefer a disposable isolated VM on the server with separate consent to transfer a minimal snapshot. Estimate cost and availability. Do not send a project without consent. Implement restricted test profiles, limits on CPU, memory, time, output size and network, cancel and environment destruction. Separate run rights from viewing. Link the result to the fingerprint of the snapshot, command and environment. If there is no environment, keep export and prohibited running.
 
-Настройки Genyxo Desktop
-Свяжи параметры песочницы, сайта, среды и сна с проверенным исполнителем. Настройки не могут отменять обязательную изоляцию.
+Genyxo Desktop settings
+Link sandbox, site, environment and sleep parameters to a verified executor. Settings cannot override mandatory isolation.
 
-Интерфейс Genyxo Desktop
-При смене среды обновляй сводку Activity и снимок тестового запуска.
-Сделай выбор Local или Cloud sandbox с описанием передаваемых данных. Показывай среду и результат в журнале и панели задачи. Отдели локальное чтение от запуска тестов.
+Genyxo Desktop interface
+On an environment change update the Activity summary and the test run snapshot.
+Make a Local or Cloud sandbox choice with a description of the data transferred. Show the environment and result in the log and task panel. Separate local reading from test runs.
 
-Критерии приёмки
-Нет доступа к хосту, ключам или чужой задаче. Остановка завершает дерево процессов. Новый выбор строк делает старый результат неактуальным. Без доказанной изоляции фаза не закрыта. При отсутствии изоляции запуск отключён. Смена среды требует повторной проверки доступа.
+Acceptance criteria
+No access to the host, keys or another task. Stop terminates the process tree. A new line selection makes the old result stale. Without proven isolation the phase is not closed. Without isolation running is disabled. An environment change requires a repeated access check.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P09.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P09.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P10
 
-### Доставка и закрытая бета
+### Delivery and closed beta
 
-**2–3 нед.** · Зависимости — P08, P09. S24. Подписанный кандидат и восстановление.
+**2–3 wk.** · Dependencies: P08, P09. S24. A signed candidate and recovery.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P10 «Доставка и закрытая бета».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Проверь подпись пакетов Tauri, обновление с активной очередью и восстановление настроек. Отработай отказ при неверной подписи и прерывании установки.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P08, P09) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P10 "Delivery and closed beta".
+The client stack is Tauri 2 + Rust, React + TypeScript. Check Tauri package signing, update with an active queue and settings recovery. Work through refusal on a wrong signature and interrupted installation.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P08, P09) and the current git status. Preserve other people's changes.
 
-Подготовь установку, подпись Windows, подпись и notarization macOS, раздельные каналы и проверку подлинности обновлений. Настрой автоматизированную сборку без публикации, хранение ключей вне проекта, миграцию N−1, резервную копию и восстановление. Добавь безопасную диагностику, согласие на метрики и инструкцию поддержки. Проверь чистую установку, обновление с прерыванием, повреждённый пакет, отсутствие прав и удаление. При недоступных сертификатах явно пометь выпуск заблокированным.
+Prepare installation, Windows signing, macOS signing and notarization, separate channels and update authenticity checks. Set up an automated build without publication, key storage outside the project, N−1 migration, backup and recovery. Add safe diagnostics, consent to metrics and a support instruction. Check clean installation, interrupted update, a damaged package, missing rights and uninstall. With unavailable certificates explicitly mark the release blocked.
 
-Настройки Genyxo Desktop
-Подключи S51 и S56 к ОС. Проверь уведомления, звук, трей, автозапуск, горячие клавиши, лимитный интернет и обновление настроек N−1.
+Genyxo Desktop settings
+Connect S51 and S56 to the OS. Check notifications, sound, tray, autostart, hotkeys, metered internet and N−1 settings update.
 
-Интерфейс Genyxo Desktop
-Обновление сохраняет вкладки и черновики разрешённых сессий. Временные данные не восстанавливай.
-Проверь обновление клиента с закреплёнными задачами, открытым diff и черновиком. Добавь системные уведомления о готовности по выбору пользователя. Привяжи переход из уведомления к текущему профилю.
+Genyxo Desktop interface
+An update keeps the tabs and drafts of permitted sessions. Do not restore temporary data.
+Check a client update with pinned tasks, an open diff and a draft. Add system readiness notifications at the user's choice. Bind navigation from a notification to the current profile.
 
-Критерии приёмки
-Оба настоящих установщика проверены на чистых машинах. Подменённый пакет отклонён. База и пользовательские файлы переживают откат. Закрытая бета требует разрешения на распространение. После обновления открывается нужная задача без повторной записи. Уведомление не раскрывает содержимое.
+Acceptance criteria
+Both real installers are checked on clean machines. A tampered package is rejected. The database and user files survive rollback. The closed beta requires permission for distribution. After an update the needed task opens without a repeated write. A notification does not disclose content.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P10.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P10.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P11
 
-### Сравнительное тестирование
+### Comparative testing
 
-**1–2 нед.** · Зависимости — P10. Решение о готовности релиза на основании измерений.
+**1–2 wk.** · Dependencies: P10. A release readiness decision based on measurements.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P11 «Сравнительное тестирование».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Сравни показатели P01 на двух ОС за 8 часов. На стенде 100 × 5 измерь p95 очереди и UI, справедливость и ошибки провайдера. Сверь все ID и нулевые повторные списания на тестовом реестре.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P10) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P11 "Comparative testing".
+The client stack is Tauri 2 + Rust, React + TypeScript. Compare P01 indicators on two OSes over 8 hours. On the 100 × 5 test environment measure p95 of queue and UI, fairness and provider errors. Reconcile all IDs and zero repeat charges on the test register.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P10) and the current git status. Preserve other people's changes.
 
-Запусти согласованные тесты из P00 по методике README.md на разрешённых данных. Начни с локальных фикстур и моков. Реальные расходы и доступ к конкурентам используй лишь при авторизации. Проведи прогоны с обрывом сети, сменой пользователя, устаревшим разрешением, большим diff, NVDA и VoiceOver. Сравни время до принятого результата, ошибки, стоимость и вмешательства. Исправь блокирующие дефекты и добавь регрессии. Подготовь отчёт с сырыми обезличенными измерениями и пробелами.
+Run the agreed tests from P00 by the README.md method on permitted data. Start with local fixtures and mocks. Use real expenses and competitor access only with authorization. Run passes with network break, user change, stale permission, large diff, NVDA and VoiceOver. Compare time to an accepted result, errors, cost and interventions. Fix blocking defects and add regressions. Prepare a report with raw anonymized measurements and gaps.
 
-Настройки Genyxo Desktop
-Пройди каждую вкладку, поиск и модальные окна клавиатурой на обеих ОС. Проверь масштаб, контраст, потерю сети, запреты роли и откат.
+Genyxo Desktop settings
+Go through every tab, search and modal with the keyboard on both OSes. Check scale, contrast, network loss, role prohibitions and rollback.
 
-Интерфейс Genyxo Desktop
-Проверь единый путь вопрос → источник → отчёт и возврат после перехода в Code. Измерь число лишних переключений.
-В сравнительный набор включи поиск закреплённой задачи, восстановление истории, открытие артефакта, смену разрешений и проверку diff. Измерь лишние переходы и время до решения.
+Genyxo Desktop interface
+Check the single path question → source → report and return after switching to Code. Measure the number of unnecessary switches.
+Include in the comparison set finding a pinned task, restoring history, opening an artifact, changing permissions and checking a diff. Measure unnecessary navigations and time to a solution.
 
-Критерии приёмки
-Есть отдельные результаты по каждой ОС и сценарию. Неизмеренные показатели помечены. Блокирующих потерь данных и нарушений доступа нет. Непроверенные рекламные сравнения исключены. Есть результаты по клавиатуре, скринридерам и двум ОС для каждого сценария.
+Acceptance criteria
+There are separate results for each OS and scenario. Unmeasured indicators are marked. There are no blocking data losses or access violations. Unverified advertising comparisons are excluded. There are results for keyboard, screen readers and two OSes for each scenario.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P11.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P11.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P12
 
-### Релиз 1.0 на двух ОС
+### Release 1.0 on two OSes
 
-**1 нед.** · Зависимости — P11. Единый выпуск Windows и macOS.
+**1 wk.** · Dependencies: P11. A single Windows and macOS release.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P12 «Релиз 1.0 на двух ОС».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Выпускай обе сборки Tauri после приёмки P11. Зафиксируй пороги остановки, откат, доступность S57–S58 и запрет экспериментального параллелизма до P13.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P11) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P12 "Release 1.0 on two OSes".
+The client stack is Tauri 2 + Rust, React + TypeScript. Ship both Tauri builds after P11 acceptance. Record stop thresholds, rollback, availability of S57–S58 and prohibition of experimental parallelism until P13.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P11) and the current git status. Preserve other people's changes.
 
-Собери release candidate с одинаковым набором возможностей, матрицу поддерживаемых ОС и архитектур, заметки о выпуске, инструкции по приватности, восстановлению и удалению. Подготовь поэтапную раздачу 5/25/100, каналы поддержки и ответственных за отключение функции. Смоделируй остановку волны и возврат к совместимой версии. Дай решение GO или NO-GO с доказательствами отдельно для каждой ОС и общим выводом. Без явного разрешения ничего не публикуй.
+Assemble a release candidate with the same capability set, a matrix of supported OSes and architectures, release notes, privacy, recovery and uninstall instructions. Prepare a staged rollout of 5/25/100, support channels and people responsible for disabling a function. Simulate stopping a wave and returning to a compatible version. Give a GO or NO-GO decision with evidence separately for each OS and an overall conclusion. Publish nothing without explicit permission.
 
-Настройки Genyxo Desktop
-Сверь S45–S57 с реестром реальных возможностей. Убери симуляции, заглушки и неподтверждённые обещания из релиза.
+Genyxo Desktop settings
+Check S45–S57 against the register of real capabilities. Remove simulations, stubs and unconfirmed promises from the release.
 
-Интерфейс Genyxo Desktop
-Проверь отсутствие третьего режима, демонстрационных команд и неподдержанных обещаний приватности.
-Подготовь таблицу доступности функций по сборкам. Скрывай неподдержанные подключения, Remote control и экспериментальные режимы. Сверь оба установщика с утверждённым макетом.
+Genyxo Desktop interface
+Check the absence of a third mode, demo commands and unsupported privacy promises.
+Prepare a table of feature availability by build. Hide unsupported connections, Remote control and experimental modes. Check both installers against the approved mockup.
 
-Критерии приёмки
-Обе платформы прошли единые критерии. Для фактического запуска нужны разрешение на публикацию, проверенные подписи и дежурный. При блокере одной платформы общий старт переносится. На чистой установке нет фиктивных файлов, подключений, профилей и недействующих кнопок.
+Acceptance criteria
+Both platforms passed uniform criteria. An actual launch needs permission to publish, verified signatures and an on-call person. With a blocker on one platform the joint start is postponed. A clean installation has no fictitious files, connections, profiles or non-working buttons.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P12.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P12.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P13
 
-### Параллельная разработка
+### Parallel development
 
-**3–5 нед.** · Зависимости — P12. S26, S58. Несколько задач в рамках репозитория.
+**3–5 wk.** · Dependencies: P12. S26, S58. Several tasks within a repository.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P13 «Параллельная разработка».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Подключи дерево параллельных запусков S58 и атомарные лимиты S57. Ограничь глубину и бюджет на сервере, протестируй 500 задач, отмену родителя и отсутствие голодания чата.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P12) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P13 "Parallel development".
+The client stack is Tauri 2 + Rust, React + TypeScript. Connect the S58 parallel run tree and S57 atomic limits. Limit depth and budget on the server, test 500 tasks, parent cancel and absence of chat starvation.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P12) and the current git status. Preserve other people's changes.
 
-Реализуй изолированные рабочие копии для согласованных репозиториев, ограничения числа запусков и общую квоту. Покажи базу сравнения, изменения каждого запуска, пересечение файлов и перенос выбранных изменений. Работай с Git worktree только при выполнении политики доверия. Недоверенные проверки оставь в среде P09. Очистка разрешена для собственных копий без пользовательских изменений. Проверь гонки применения и восстановление после перезапуска.
+Implement isolated working copies for agreed repositories, limits on the number of runs and a shared quota. Show the comparison base, each run's changes, file intersections and transfer of selected changes. Work with Git worktree only when the trust policy is met. Leave untrusted checks in the P09 environment. Cleanup is allowed for own copies without user changes. Check apply races and recovery after restart.
 
-Настройки Genyxo Desktop
-Подключи отдельные worktree, лимиты сессий, архив и опции PR. Автоматизация не удаляет чужие файлы и не публикует без полномочий.
+Genyxo Desktop settings
+Connect separate worktrees, session limits, archive and PR options. Automation does not delete other people's files and does not publish without authority.
 
-Интерфейс Genyxo Desktop
-Раздели вкладки и журналы ответвлений по сессиям. Учитывай общий лимит проекта.
-Группируй сессии по проектам и веткам. Дай каждой отдельные Environment, Outputs, Changes и журнал. Поддержи быстрый переход к конфликту из списка.
+Genyxo Desktop interface
+Separate tabs and logs of forks by session. Account for the shared project limit.
+Group sessions by project and branch. Give each its own Environment, Outputs, Changes and log. Support a quick jump to a conflict from the list.
 
-Критерии приёмки
-Два запуска могут предложить разные изменения одного файла. Второй не перезаписывает первый. Очистка сохраняет чужую работу, общий лимит не превышен. Параллельные сессии не смешивают результаты, пути и разрешения.
+Acceptance criteria
+Two runs may propose different changes to one file. The second does not overwrite the first. Cleanup preserves other people's work, the shared limit is not exceeded. Parallel sessions do not mix results, paths and permissions.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P13.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P13.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P14
 
-### Браузер, сервисы и MCP
+### Browser, services and MCP
 
-**3–5 нед.** · Зависимости — P12. S27. Первое подключение с ограниченными правами.
+**3–5 wk.** · Dependencies: P12. S27. A first connection with limited rights.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P14 «Браузер, сервисы и MCP».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Раздели лимиты локального браузера Rust и облачного пула. Сериализуй ввод на общем рабочем столе. Проверь отзыв разрешений, закрытие сессии и очередь S58.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P12) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P14 "Browser, services and MCP".
+The client stack is Tauri 2 + Rust, React + TypeScript. Separate the limits of the local Rust browser and the cloud pool. Serialize input on a shared desktop. Check permission revocation, session closing and the S58 queue.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P12) and the current git status. Preserve other people's changes.
 
-Проведи аудит apps/browser и серверных интеграций. Сначала подключи один источник только для чтения, например задачи GitHub. Добавь просмотр происхождения данных, доменные ограничения, отключение и повторную авторизацию. Для MCP введи явный реестр доверенных серверов и операций без автозапуска локальных пакетов. Текст страницы считать недоверенными данными. Подготовь черновик внешнего действия и отдельное подтверждение адресата и содержимого. В тестах используй фиктивный сервис.
+Audit apps/browser and server integrations. First connect one read-only source, for example GitHub issues. Add data provenance viewing, domain restrictions, disconnection and reauthorization. For MCP introduce an explicit registry of trusted servers and operations without autostarting local packages. Treat page text as untrusted data. Prepare a draft of an external action and a separate confirmation of recipient and content. In tests use a fictitious service.
 
-Настройки Genyxo Desktop
-Реализуй S54, фильтры и отзыв подключений. Свяжи с S50, политикой браузера и удалённого управления. Проверяй согласие на каждом устройстве.
+Genyxo Desktop settings
+Implement S54, filters and connection revocation. Link with S50, browser policy and remote control. Check consent on each device.
 
-Интерфейс Genyxo Desktop
-Учитывай доступные подключения одновременно в меню плюса и Activity. При отзыве закрывай зависимые источники.
-Подключи Connectors, статусы, отзыв и выбор источника. Для Remote control подготовь отдельный выключенный по умолчанию режим управления конкретной задачей с подтверждением на устройстве, сроком, журналом и немедленным отключением. Исключи произвольный доступ к экрану и командам ОС.
+Genyxo Desktop interface
+Account for available connections simultaneously in the plus menu and Activity. On revocation close dependent sources.
+Connect Connectors, statuses, revocation and source selection. For Remote control prepare a separate mode, off by default, of controlling a specific task with on-device confirmation, a term, a log and immediate disconnect. Exclude arbitrary access to the screen and OS commands.
 
-Критерии приёмки
-Инструкции на странице не меняют права. Отзыв закрывает новые вызовы. Внешнего эффекта без подтверждения нет, повтор не создаёт дубликат. Отзыв прекращает новые действия. Старый код сопряжения и чужой профиль не открывают сессию.
+Acceptance criteria
+Instructions on a page do not change rights. Revocation closes new calls. There is no external effect without confirmation, a repeat creates no duplicate. Revocation stops new actions. An old pairing code and a foreign profile do not open a session.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P14.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P14.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P15
 
-### Память и расписания
+### Memory and schedules
 
-**3–4 нед.** · Зависимости — P12, P14 для подключений. S28–S29. Повторяемые задачи проекта.
+**3–4 wk.** · Dependencies: P12, P14 for connections. S28–S29. Repeatable project tasks.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P15 «Память и расписания».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Пропускай расписания через общие бюджеты. Проверь повтор после сна, отключённый клиент, приоритет чата и отсутствие двойного запуска на сервере и в Rust.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P12, P14 для подключений) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P15 "Memory and schedules".
+The client stack is Tauri 2 + Rust, React + TypeScript. Run schedules through shared budgets. Check repeat after sleep, a disconnected client, chat priority and the absence of a double launch on the server and in Rust.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P12, P14 for connections) and the current git status. Preserve other people's changes.
 
-Проверь существующие сервисы памяти и расписаний. Добавь видимые правила проекта с источником, редактированием, удалением и сроком. Для расписаний реализуй пробный запуск, часовой пояс, лимит, уведомление, пропуск, паузу и дедупликацию по запланированному времени. Раздели облачные задачи и задания, которым нужна открытая локальная папка. Не переносить локальные данные в облачную память автоматически. Проверь сон, переход времени и повторную доставку.
+Check the existing memory and schedule services. Add visible project rules with source, editing, deletion and term. For schedules implement a trial run, time zone, limit, notification, miss, pause and deduplication by scheduled time. Separate cloud tasks and jobs that need an open local folder. Do not move local data into cloud memory automatically. Check sleep, time change and redelivery.
 
-Настройки Genyxo Desktop
-Реализуй S49 и S53, включая сброс памяти, исключение временного чата, расписание тишины и переход часов через полночь.
+Genyxo Desktop settings
+Implement S49 and S53, including memory reset, exclusion of temporary chat, a quiet schedule and clocks crossing midnight.
 
-Интерфейс Genyxo Desktop
-Раздели редактирование Instructions и Memory. Не добавляй временные чаты в память и расписания.
-Раздели Instructions и Memory, покажи область, источник и срок. Свяжи Scheduled с проектом и Outputs. Автоматический запуск не наследует одноразовое согласие.
+Genyxo Desktop interface
+Separate editing of Instructions and Memory. Do not add temporary chats to memory and schedules.
+Separate Instructions and Memory, show scope, source and term. Link Scheduled with project and Outputs. An automatic run does not inherit one-time consent.
 
-Критерии приёмки
-Один слот расписания создаёт один результат. Выключенный ПК не считается доступным исполнителем. Удалённое правило не попадает в будущий контекст. Изменённое правило видно до следующего запуска. После удаления оно не попадает в контекст.
+Acceptance criteria
+One schedule slot creates one result. A powered-off PC is not considered an available executor. A deleted rule does not get into future context. A changed rule is visible before the next run. After deletion it does not get into context.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P15.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P15.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P16
 
 ### Linux
 
-**3–5 нед.** · Зависимости — P12. Порт после первого одновременного выпуска.
+**3–5 wk.** · Dependencies: P12. A port after the first simultaneous release.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P16 «Linux».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Прогони S57–S58 на WebKitGTK. Повтори P01 и P11, проверь дерево процессов, хранилище секретов и доступность метрик на поддерживаемых дистрибутивах.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P12) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P16 "Linux".
+The client stack is Tauri 2 + Rust, React + TypeScript. Run S57–S58 on WebKitGTK. Repeat P01 and P11, check the process tree, secret storage and metric availability on supported distributions.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P12) and the current git status. Preserve other people's changes.
 
-Выбери первый поддерживаемый дистрибутив по спросу. Для оценки начни с Ubuntu LTS x64. Проверь Wayland и X11, системный picker, безопасное хранилище, установку, разрешения, сочетания клавиш, регистр путей и обновления. При отсутствии защищённого хранилища разрешай только временную сессию. Не отключай sandbox ради старта. Повтори общую матрицу P11–P12 и подготовь отдельный канал без публикации.
+Choose the first supported distribution by demand. For evaluation start with Ubuntu LTS x64. Check Wayland and X11, the system picker, secure storage, installation, permissions, shortcuts, path case and updates. Without a protected store allow only a temporary session. Do not disable the sandbox for the sake of startup. Repeat the shared P11–P12 matrix and prepare a separate channel without publication.
 
-Настройки Genyxo Desktop
-Проверь системные настройки S56 и S51 на Linux. Скрывай неподдержанные функции, проверь конфликты сочетаний и недоступность хранилища.
+Genyxo Desktop settings
+Check the S56 and S51 system settings on Linux. Hide unsupported functions, check shortcut conflicts and store unavailability.
 
-Интерфейс Genyxo Desktop
-Проверь меню у границ экрана, фокус модальных окон и клавиатурный обход вкладок под Linux.
-Адаптируй системное меню, клавиши, окно, диалоги папок, уведомления и три области интерфейса к поддерживаемому Linux-окружению.
+Genyxo Desktop interface
+Check menus at screen edges, modal window focus and keyboard tab traversal on Linux.
+Adapt the system menu, keys, window, folder dialogs, notifications and the three interface areas to the supported Linux environment.
 
-Критерии приёмки
-Список поддержанных окружений подтверждён чистой установкой, входом, восстановлением, обновлением и удалением. Нет регрессий Windows и macOS. Проверены Wayland, X11, масштаб 200% и возврат фокуса после системного диалога.
+Acceptance criteria
+The list of supported environments is confirmed by clean installation, sign-in, recovery, update and uninstall. No Windows and macOS regressions. Wayland, X11, 200% scale and focus return after a system dialog are checked.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P16.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P16.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
 ## P17
 
-### Команды и расширенные форматы
+### Teams and extended formats
 
-**4–8 нед.** · Зависимости — P12, P14. S30. Отдельная продуктовая гипотеза.
+**4–8 wk.** · Dependencies: P12, P14. S30. A separate product hypothesis.
 
 ```text
-Работай в репозитории Genyxo. Выполни только P17 «Команды и расширенные форматы».
-Стек клиента — Tauri 2 + Rust, React + TypeScript. Раздели очереди команд по организации, роли и учётной записи. Проверь запрет чтения и остановки чужой задачи через IPC и API, включая отозванную роль.
-Прочитай AGENTS.md по области, manifests, lockfile и docs/desktop/{README,architecture,design,phases}.md.
-Проверь зависимости (P12, P14) и текущий git status. Сохрани чужие изменения.
+Work in the Genyxo repository. Execute only P17 "Teams and extended formats".
+The client stack is Tauri 2 + Rust, React + TypeScript. Separate team queues by organization, role and account. Check the prohibition of reading and stopping another's task through IPC and API, including a revoked role.
+Read the AGENTS.md for the area, manifests, lockfile and docs/desktop/{README,architecture,design,phases}.md.
+Check dependencies (P12, P14) and the current git status. Preserve other people's changes.
 
-Проверь спрос на совместное ревью и форматы Office. Вначале возьми один формат и один сценарий, например согласование XLSX-отчёта без исполнения макросов и внешних ссылок. Введи роли автора, проверяющего и наблюдателя через существующий серверный механизм. Реализуй проверку доступа на каждый объект, версию согласования, отзыв и аудит. Документируй сохранность формул, стилей и ограничений экспорта. При потере данных разрешай только экспорт копии. Не выполняй реальные рассылки.
+Check demand for joint review and Office formats. At first take one format and one scenario, for example approval of an XLSX report without executing macros and external links. Introduce author, reviewer and observer roles through the existing server mechanism. Implement an access check for each object, approval version, revocation and audit. Document preservation of formulas, styles and export limitations. On data loss allow only export of a copy. Do not perform real mailings.
 
-Настройки Genyxo Desktop
-Проверь роли организации, оплату и экспорт данных. Покажи заблокированные политикой значения с причиной. Отзыв прав должен закрывать открытый диалог.
+Genyxo Desktop settings
+Check organization roles, payment and data export. Show values blocked by policy with the reason. Revocation of rights must close an open conversation.
 
-Интерфейс Genyxo Desktop
-Проверь доступ после переноса, ответвления, изменения роли и восстановления из архива.
-Добавь права автора и проверяющего к Outputs и Changes. Указывай, кто согласовал конкретную версию. Раздели личные закрепления и общие результаты проекта.
+Genyxo Desktop interface
+Check access after move, fork, role change and restore from archive.
+Add author and reviewer rights to Outputs and Changes. State who approved a particular version. Separate personal pins and shared project results.
 
-Критерии приёмки
-Два пространства не видят документы друг друга. Редактирование сбрасывает согласование. Проверены смена роли, отзыв, повреждённый файл и сохранность оригинала. Отзыв роли закрывает открытый результат, очищает миниатюры и запрещает утверждение старой версии.
+Acceptance criteria
+Two workspaces do not see each other's documents. Editing resets approval. Role change, revocation, a damaged file and preservation of the original are checked. Role revocation closes an open result, clears thumbnails and prohibits approving the old version.
 
-Разбей работу на небольшие проверяемые шаги. Реализуй их, добавь регрессионные тесты и выполни релевантные lint, typecheck, test, build. Для UI проверь клавиатуру, доступность и состояния на Windows и macOS.
-Не публикуй, не отправляй внешние сообщения и не меняй production.
-Запиши факты, проверки, пробелы, откат и решение о готовности в docs/desktop/progress/P17.md.
-Не переходи к следующей фазе. В ответе дай результат, изменённые файлы и непроверенные условия.
+Break the work into small verifiable steps. Implement them, add regression tests and run the relevant lint, typecheck, test, build. For UI check keyboard, accessibility and states on Windows and macOS.
+Do not publish, do not send external messages and do not change production.
+Record facts, checks, gaps, rollback and the readiness decision in docs/desktop/progress/P17.md.
+Do not move on to the next phase. In the answer give the result, changed files and unchecked conditions.
 ```
 
-## Промпт для продолжения прерванной фазы
+## Prompt for continuing an interrupted phase
 
 ```text
-Открой docs/desktop/phases.md и последнюю запись в docs/desktop/progress.
-Определи незакрытую фазу по зависимостям и фактическому состоянию файлов.
-Сопоставь каждый критерий с тестом или наблюдением. Не повторяй уже пройденные
-проверки без причины. Продолжи оставшиеся разрешённые шаги этой фазы.
-При конфликте сохрани пользовательские изменения. Не открывай следующий этап,
-не публикуй и не выполняй реальные платные или внешние действия без разрешения.
-Обнови запись о результатах и укажи, что осталось проверить на каждой ОС.
+Open docs/desktop/phases.md and the last record in docs/desktop/progress.
+Determine the unclosed phase by the dependencies and the actual state of the files.
+Match each criterion with a test or observation. Do not repeat already passed
+checks without a reason. Continue the remaining permitted steps of this phase.
+On a conflict preserve user changes. Do not open the next stage,
+do not publish and do not perform real paid or external actions without permission.
+Update the results record and state what remains to be checked on each OS.
 ```

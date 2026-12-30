@@ -4,8 +4,7 @@ import { api } from "./api";
 import type { Plugin } from "./contracts";
 import { openExternal } from "./Markdown";
 import { usePreferences } from "./preferences-context";
-import {
-  BackButton, Button, Dialog, Icon, useFeedback } from "./ui";
+import { BackButton, Button, Dialog, Icon, useFeedback } from "./ui";
 
 export const isInstalled = (plugin: Plugin) => plugin.connected;
 
@@ -15,7 +14,11 @@ export function usePluginActions(reload: () => Promise<void>) {
   const { navigate, prepareChat } = useWorkspace();
   const [busy, setBusy] = useState("");
 
-  async function act(plugin: Plugin, work: () => Promise<unknown>, done: string) {
+  async function act(
+    plugin: Plugin,
+    work: () => Promise<unknown>,
+    done: string,
+  ) {
     setBusy(plugin.id);
     try {
       await work();
@@ -68,7 +71,10 @@ export function usePluginActions(reload: () => Promise<void>) {
           void act(
             plugin,
             () => api.disconnectPlugin(plugin.id),
-            t(`${plugin.name} is disconnected`, `Плагин ${plugin.name} отключён`),
+            t(
+              `${plugin.name} is disconnected`,
+              `Плагин ${plugin.name} отключён`,
+            ),
           ),
       }),
   };
@@ -118,7 +124,12 @@ export function EditorDialog({
           )}
           <footer className="gx-dialog-actions">
             <Button onClick={close}>{t("Cancel", "Отмена")}</Button>
-            <Button tone="primary" type="submit" busy={saving} disabled={!ready}>
+            <Button
+              tone="primary"
+              type="submit"
+              busy={saving}
+              disabled={!ready}
+            >
               {t("Save", "Сохранить")}
             </Button>
           </footer>
@@ -228,13 +239,13 @@ export function SectionTitle({
   );
 }
 
-export function Crumbs() {
+export function Crumbs({ plugin }: { plugin?: string }) {
   const { t } = usePreferences();
   const { back, navigate } = useWorkspace();
   return (
     <BackButton
       label={t("Back", "Назад")}
-      onClick={() => (back ? back() : navigate({ page: "plugins" }))}
+      onClick={() => (back ? back() : navigate({ page: "plugins", plugin }))}
     />
   );
 }

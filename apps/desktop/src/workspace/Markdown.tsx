@@ -1,3 +1,4 @@
+import { openLink } from "./links";
 import {
   createContext,
   memo,
@@ -29,6 +30,7 @@ import {
 } from "./markdown-parser";
 import { pluginActionId } from "./plugin-action";
 import { PluginActionCard } from "./PluginActionCard";
+import { OfferedPlan } from "./PlanOffer";
 import { usePreferences } from "./preferences-context";
 import { signal } from "./signals";
 import { readCsv } from "./table-data";
@@ -77,7 +79,7 @@ export function RemoteImage({ url, alt }: { url: string; alt: string }) {
 
 export function openExternal(url: string) {
   const safe = safeLink(url);
-  if (safe) void api.openLink(safe).catch(() => {});
+  if (safe) openLink(safe);
 }
 
 type Notes = ReadonlyMap<string, Readonly<{ number: number; text: string }>>;
@@ -405,6 +407,8 @@ function Fence({
 }) {
   const writing = live && !block.closed;
   const id = languageId(block.language);
+  if (block.language === "genyxo-plan")
+    return <OfferedPlan source={block.text} />;
   if (block.language.startsWith("genyxo-"))
     return block.closed ? (
       <Card kind={block.language} source={block.text} />

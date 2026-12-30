@@ -739,3 +739,52 @@
   flex: 0 1 15rem;
   min-width: 0;
 }
+
+.gx-link-steps {
+  display: grid;
+  gap: 1rem;
+  padding: 0.35rem 1rem 1.1rem;
+  counter-reset: step;
+  font-size: 0.875rem;
+}
+.gx-link-steps > li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.45rem 0.7rem;
+  align-items: center;
+  counter-increment: step;
+}
+.gx-link-steps > li::before {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--press);
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  content: counter(step);
+}
+.gx-link-value {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.gx-link-value > code {
+  min-width: 0;
+  padding: 0.35rem 0.6rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: var(--hover);
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-link-value > :not(code) {
+  flex: none;
+}

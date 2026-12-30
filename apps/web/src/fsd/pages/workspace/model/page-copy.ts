@@ -53,6 +53,9 @@ allowHint|Виберіть, коли Genyxo має питати дозвіл д�
 connectedAccounts|Підключені акаунти|Cuentas conectadas|Verbundene Konten|Comptes connectés
 primary|Основний|Principal|Primär|Principal
 accountActions|Дії з акаунтом|Acciones de la cuenta|Kontoaktionen|Actions du compte
+repositoryAccess|Доступ до репозиторіїв|Acceso a repositorios|Repository-Zugriff|Accès aux dépôts
+repositoryAccessHint|Які репозиторії бачить Genyxo, вирішує GitHub|GitHub decide qué repositorios ve Genyxo|GitHub legt fest, welche Repositorys Genyxo sieht|GitHub décide quels dépôts Genyxo peut voir
+configureOnGitHub|Налаштувати на GitHub|Configurar en GitHub|Auf GitHub konfigurieren|Configurer sur GitHub
 reconnectAccount|Підключити знову або змінити акаунт|Reconectar o cambiar de cuenta|Neu verbinden oder Konto wechseln|Reconnecter ou changer de compte
 uses|Використовує|Usa|Verwendet|Utilise
 tools|Інструменти|Herramientas|Werkzeuge|Outils

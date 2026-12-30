@@ -1,10 +1,10 @@
-# P02 · проверка оболочки в браузере
+# P02 · Shell check in the browser
 
-Windows, Microsoft Edge 159.0.4402.78 (headless). Входные данные — два локальных **собранных** приложения: обычное и явно собранное с `--mode fixture`. Не используются production, авторизация, списание, внешние сервисы или доступ к папкам пользователя. Это не тест установленного Tauri и не проверка WKWebView.
+Windows, Microsoft Edge 159.0.4402.78 (headless). The inputs are two local **built** applications: the ordinary one and one explicitly built with `--mode fixture`. No production, authentication, charges, external services or access to user folders are used. This is not a test of the installed Tauri app and not a WKWebView check.
 
-## Как повторить
+## How to repeat
 
-В рабочем пространстве с установленными зависимостями desktop и web (оттуда берётся уже используемый Playwright):
+In a workspace with the desktop and web dependencies installed (the already used Playwright is taken from there):
 
 ```text
 pnpm --filter @genyxo/desktop build
@@ -13,21 +13,21 @@ node apps/desktop/tests/p02-browser.mjs apps/desktop/dist apps/desktop/dist-fixt
 node --test apps/desktop/tests/p02.test.mjs apps/desktop/tests/fixtures.test.mjs
 ```
 
-По умолчанию используется установленный канал Edge; другой Chromium-канал можно явно указать через `BROWSER_CHANNEL`. Два статических HTTP-сервера слушают **только loopback** на временных портах. CSP тестовой страницы запрещает подключения. Браузер закрывается после проверки. Выходные PNG и JSON можно переснять в другую папку. Обычный дистрибутив и точные копии seed-данных разделены на этапе сборки: проверка просматривает JS, CSS и source maps и ищет пять уникальных маркеров в обоих дистрибутивах с противоположным ожидаемым результатом.
+The installed Edge channel is used by default; another Chromium channel can be specified explicitly through `BROWSER_CHANNEL`. Two static HTTP servers listen **only on loopback** on temporary ports. The CSP of the test page prohibits connections. The browser is closed after the check. The output PNG and JSON files can be recaptured into another folder. The ordinary distribution and the exact copies of the seed data are separated at build time: the check scans JS, CSS and source maps and searches for five unique markers in both distributions with opposite expected results.
 
-## Что проверено
+## What was checked
 
-- Ровно две кнопки переключения режима; инспектор по умолчанию закрыт. Переход туда и обратно не переносит черновики между режимами. В обычной сборке Enter поясняет отсутствие подключения, сохраняя черновик.
-- 13 вкладок настроек, поиск без результатов и поиск по конкретному пункту, вложенный диалог, возврат фокуса к вызвавшей строке после Escape, переключение RU/EN, чтение настроек после перезагрузки; живая светлая тема отменяется Escape и сохраняется только после «Применить».
-- S57/S58: открытие Performance из диспетчера, переход Balanced → Eco → Balanced (6/1 → 4/3 → 6/1 работающих/ожидающих, из них две облачные задачи); отмена подтверждения групповой остановки, фокус на безопасном действии и возврат сначала к команде, затем к диспетчеру. Метрики в демосборке помечены как пример; в обычной — отсутствуют.
-- На широком экране Activity и Files открываются отдельно, файлы остаются во вкладках. Тест открывает Activity кнопкой и Files с Ctrl+Shift+F, проверяет Escape и фокус. На ширине 960 и 480 используются диалоги, открывается навигация. Для 1918, 1440, 1366, 1200, 960 и 480 CSS px проверено отсутствие горизонтального переполнения страницы; на 480×500 при масштабе интерфейса 200% также проверена доступность переключения режима и панели файлов. Это не утверждение о каждом возможном DPI или экране.
-- При сравнении был найден сбой: Escape во вложенном диалоге закрывал родительские настройки; теперь проверяется, что родитель остаётся открытым и фокус возвращается к пункту поиска. Отдельная регрессия при 200% исправлена переносом элементов шапки на следующую строку.
+- Exactly two mode switch buttons; the inspector is closed by default. Switching there and back does not carry drafts between modes. In the ordinary build, Enter explains that there is no connection and keeps the draft.
+- 13 settings tabs, search with no results and search for a specific item, a nested dialog, focus returning to the invoking row after Escape, RU/EN switching, reading settings after reload; the live light theme is cancelled by Escape and saved only after "Apply".
+- S57/S58: opening Performance from the task manager, the Balanced → Eco → Balanced transition (6/1 → 4/3 → 6/1 running/waiting, two of them cloud tasks); cancelling the confirmation of a group stop, focus on the safe action and return first to the command, then to the task manager. Metrics in the demo build are marked as an example; in the ordinary build they are absent.
+- On a wide screen, Activity and Files open separately, and files stay in tabs. The test opens Activity with its button and Files with Ctrl+Shift+F, and checks Escape and focus. At widths 960 and 480, dialogs are used and navigation opens. For 1918, 1440, 1366, 1200, 960 and 480 CSS px, the absence of horizontal page overflow was checked; at 480×500 with 200% interface scale, the availability of the mode switch and the files panel was also checked. This is not a claim about every possible DPI or screen.
+- A failure was found during the comparison: Escape in a nested dialog closed the parent settings; it is now checked that the parent stays open and focus returns to the search item. A separate regression at 200% was fixed by moving the header elements to the next line.
 
-## Снимки и сравнение
+## Screenshots and comparison
 
 - [Genyxo 1918×902](fixture-genyxo-1918.png) · [Code 1918×902](fixture-code-1918.png)
 - [Genyxo 1366×768](fixture-genyxo-1366.png) · [Code 1366×768](fixture-code-1366.png)
-- [Обычная сборка, светлая тема](ordinary-light-1918.png) · [Диспетчер, Eco](fixture-manager-eco.png) · [Узкое окно, 200%](fixture-narrow-200.png)
-- [Координаты макета и реализации](geometry.json): для двух режимов на обеих целевых ширинах совпали горизонтальные координаты и ширины левой панели, сферы, композера и блока артефактов. В сравнении с локальным `prototype.html` реализация оставляет явный индикатор тестовой сборки и более высокое поле ввода (124 вместо 110 px); сфера расположена выше на 15 px при 1918×902 и на 29 px при 1366×768. Это не попиксельное совпадение. Недоступные источники, микрофон и баланс обозначены явно, а не имитируют рабочие функции.
+- [Ordinary build, light theme](ordinary-light-1918.png) · [Task manager, Eco](fixture-manager-eco.png) · [Narrow window, 200%](fixture-narrow-200.png)
+- [Mockup and implementation coordinates](geometry.json): for both modes at both target widths, the horizontal coordinates and widths of the left panel, the sphere, the composer and the artifacts block matched. Compared with the local `prototype.html`, the implementation keeps an explicit test build indicator and a taller input field (124 instead of 110 px); the sphere sits 15 px higher at 1918×902 and 29 px higher at 1366×768. This is not a pixel-perfect match. Unavailable sources, the microphone and the balance are marked explicitly instead of imitating working features.
 
-Отдельный оригинальный скриншот /chat в качестве входного файла не предоставлен: визуальный ориентир — репозиторный #welcome, дизайн и интерактивный макет. Интервью и наблюдения за пользователями не проводились. Клавиатуру, фокус и визуальные состояния в установленном WKWebView, VoiceOver, физических устройствах и при системном масштабировании проверять отдельно от браузерного сценария.
+No separate original screenshot of /chat was provided as an input file: the visual reference is the repository's #welcome, the design and the interactive mockup. No interviews or user observations were conducted. Keyboard, focus and visual states in the installed WKWebView, VoiceOver, physical devices and system scaling are to be checked separately from the browser scenario.

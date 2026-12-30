@@ -1,29 +1,29 @@
-# Разбор сбоев
+# Failure analysis
 
-[Сигналы готовности](../operations/README.md) · [Маршруты](../architecture/data-flow.md) · [Развёртывание](../../DEPLOYMENT.md)
+[Readiness signals](../operations/README.md) · [Routes](../architecture/data-flow.md) · [Deployment](../../DEPLOYMENT.md)
 
-Начните с чтения сигналов и времени последнего изменения. Для действий, влияющих на пользователей, данные или публикацию, получите разрешение владельца среды. При подозрении на раскрытие данных следуйте [закрытой процедуре](../../SECURITY.md).
+Start by reading the signals and the time of the last change. For actions affecting users, data or publication, get the environment owner's permission. If data disclosure is suspected, follow the [private procedure](../../SECURITY.md).
 
-## Процесс жив, API недоступен
+## Process alive, API unavailable
 
-1. Сопоставьте `/nginx-health`, `/health/liveness` и `/health/readiness`. При различии между ingress и прямым запросом проверьте upstream, порт и протокол.
-2. При `down` у SQL или Redis проверьте доступность зависимости, исчерпание соединений и момент ротации доступа без вывода значений переменных.
-3. После восстановления повторите проверку за пределами окна кэша и прочитайте разрешённый тестовый объект. При несовместимой схеме передайте владельцу миграции сведения о версии приложения и последней применённой миграции.
+1. Compare `/nginx-health`, `/health/liveness` and `/health/readiness`. If ingress and a direct request differ, check the upstream, port and protocol.
+2. On `down` for SQL or Redis, check dependency availability, connection exhaustion and the time of access rotation without printing variable values.
+3. After recovery, repeat the check outside the cache window and read an allowed test object. On an incompatible schema, give the migration owner the application version and the last applied migration.
 
-## SSE обрывается или начинается заново
+## SSE breaks or starts over
 
-1. Уточните путь и процесс. Сравните время до первого фрагмента напрямую и через ingress. Проверьте буферизацию, тайм-аут и смену реплики.
-2. Для Go Gateway сопоставьте идентификаторы потока и события с [лимитами хранения](../../apps/ai-gateway/internal/config/config.go). Проверьте выбор памяти процесса или Redis.
-3. На тестовом потоке восстановите чтение с последней позиции. Убедитесь, что отсутствуют пропуски, дубли текста и повторное списание. При сомнительном платёжном результате исключите автоматическую повторную отправку.
+1. Clarify the path and process. Compare the time to the first fragment directly and through ingress. Check buffering, timeout and replica change.
+2. For Go Gateway, match stream and event identifiers with the [storage limits](../../apps/ai-gateway/internal/config/config.go). Check whether process memory or Redis is selected.
+3. On a test stream, resume reading from the last position. Make sure there are no gaps, duplicated text or repeated charge. With a doubtful payment result, rule out automatic resending.
 
-## Фоновая задача зависла
+## Background job hung
 
-Определите механизм по [ADR 0004](../adr/0004-workers.md). Для BullMQ проверьте паузу очереди, активного consumer и историю попыток. Для Temporal сопоставьте namespace, task queue, workflow и последнюю activity с ответом [API](../../apps/backend/src/temporal/internal-workers.controller.ts). До повтора найдите подтверждение предыдущего эффекта у провайдера и в хранилище. Если эффект неизвестен, передайте на сверку. Критерий восстановления — завершённая операция без повторного эффекта и сокращение очереди ожидания.
+Determine the mechanism from [ADR 0004](../adr/0004-workers.md). For BullMQ, check queue pause, the active consumer and the attempt history. For Temporal, match the namespace, task queue, workflow and last activity with the [API](../../apps/backend/src/temporal/internal-workers.controller.ts) response. Before retrying, find confirmation of the previous effect at the provider and in storage. If the effect is unknown, hand it over for reconciliation. The recovery criterion is a completed operation without a repeated effect and a shrinking waiting queue.
 
-## Инструмент агента недоступен
+## Agent tool unavailable
 
-При 401 проверьте совпадение версии служебного секрета у отправителя и получателя. При 503 от sandbox сопоставьте занятость и число слотов. При сбое изоляции остановите использование затронутого исполнителя до проверки ограничений. Для браузера повторите безопасное открытие в новой тестовой сессии и убедитесь, что старые данные не видны. Отказ сетевой политики и запрос подтверждения требуют отдельного разбора.
+On 401, check that the service secret version matches at sender and receiver. On 503 from the sandbox, compare occupancy and the number of slots. On an isolation failure, stop using the affected executor until the restrictions are checked. For the browser, repeat a safe opening in a new test session and make sure old data is not visible. A network policy refusal and a confirmation request require separate analysis.
 
-## Публичный статус устарел
+## Public status is stale
 
-Сравните время снимка и [последний этап workflow](../../.github/workflows/status-page.yml). Разделите ошибку пробы, восстановления истории, записи JSON и публикации Pages. Проверьте, сохранилась ли прежняя история в артефакте. До следующей публикации сверяйте инцидент по внутренним сигналам. После разрешённого выпуска сравните опубликованный снимок с артефактом и отображением на странице.
+Compare the snapshot time and the [last phase of the workflow](../../.github/workflows/status-page.yml). Separate probe error, history restore, JSON write and Pages publication. Check whether the previous history was kept in the artifact. Until the next publication, check the incident against internal signals. After an allowed release, compare the published snapshot with the artifact and what the page shows.

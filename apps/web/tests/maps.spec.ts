@@ -98,7 +98,7 @@ test("while the model works, an orb names the current step", async ({ page }) =>
   await page.locator("#userInput").fill("Find a pharmacy");
   await page.keyboard.press("Enter");
   const orb = page.locator(".gx-think-loader");
-  await expect(orb.locator(".gx-think-label")).toHaveText("Thinking…");
+  await expect(orb.locator(".gx-think-label")).toHaveText(/^(Reading your message|Working out the answer)…$/);
   await expect(orb.locator("canvas")).toHaveCSS("opacity", "1");
   await page.evaluate(() => { (document.querySelector(".gx-think-loader")!.closest(".message") as HTMLElement).dataset.activity = "Searching the map"; });
   await expect(orb.locator(".gx-think-label")).toHaveText("Searching the map…");

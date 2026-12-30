@@ -111,6 +111,22 @@ export interface PricesReport extends Report {
   }[];
 }
 
+export type PriceFinding = {
+  kind: "gone" | "leaving" | "dearer" | "cheaper" | "newer" | "fresh";
+  model: string;
+  replaces?: string;
+  until?: string;
+  ours?: { input: number; output: number };
+  now?: { input: number; output: number };
+  credits?: number;
+  advised?: number;
+  score?: number;
+};
+
+export interface PriceWatch {
+  report: { at: string; checked: number; findings: PriceFinding[] } | null;
+}
+
 export interface Spend {
   serviceUsd: number;
   accountUsd: number;
@@ -128,10 +144,12 @@ export interface AiReport extends Report {
     answers: number;
     errors: number;
     inputTokens: number;
+    cachedTokens?: number;
     outputTokens: number;
     firstTokenMs: number | null;
     cost: number;
   }[];
+  failures?: { model: string; reason: string; total: number }[];
   media: { kind: string; total: number; failed: number }[];
   spend: Spend;
 }
@@ -157,6 +175,7 @@ export interface Attention {
   oldTickets: number;
   failedJobs: number;
   failedSteps: number;
+  priceChanges?: number;
   spendShare: number | null;
 }
 

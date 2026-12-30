@@ -13,6 +13,7 @@ import { setTimeout as sleep } from "timers/promises";
 import { UsersService } from "../../users/users.service";
 import { ChatService } from "../chat.service";
 import { stripFence } from "../canvas/canvas.service";
+import { firstReply } from "../routing/fallback";
 import { VoiceService } from "../voice/voice.service";
 import type {
   MeetingLanguage,
@@ -20,11 +21,6 @@ import type {
   MeetingSummaryDto,
 } from "./meetings.dto";
 
-const MODELS = [
-  "google/gemini-3.5-flash",
-  "google/gemini-3.5-flash-lite",
-  "google/gemini-2.5-flash",
-];
 const LANGUAGES: Readonly<Record<MeetingLanguage, string>> = {
   en: "English",
   uk: "Ukrainian",
@@ -34,7 +30,8 @@ const LANGUAGES: Readonly<Record<MeetingLanguage, string>> = {
   fr: "French",
 };
 const MINUTE_OF_AUDIO = 420_000;
-const TIMEOUT = 80_000;
+const TIMEOUT = 100_000;
+const ATTEMPT = 45_000;
 const REMEMBERED_SECONDS = 10 * 60;
 const CLAIM_SECONDS = 90;
 const PATIENCE = 60_000;
@@ -204,11 +201,11 @@ export class MeetingsService {
 
   async summary(userId: number, { text, language }: MeetingSummaryDto) {
     if (!text.trim()) throw new BadRequestException("empty_text");
-    const signal = AbortSignal.timeout(TIMEOUT);
-    for (const model of MODELS) {
-      if (signal.aborted) break;
-      try {
-        const found = readSummary(
+    const found = await firstReply({
+      total: TIMEOUT,
+      each: ATTEMPT,
+      ask: async (model, signal) =>
+        readSummary(
           await this.chat.completeText(
             model,
             summaryPrompt(language),
@@ -216,14 +213,11 @@ export class MeetingsService {
             signal,
             { userId, maxTokens: 6_000 },
           ),
-        );
-        if (found) return found;
-      } catch (error) {
-        this.logger.warn(
-          `Meeting summary with ${model} failed: ${error instanceof Error ? error.message : "unknown"}`,
-        );
-      }
-    }
+        ),
+      onFailure: (model, message) =>
+        this.logger.warn(`Meeting summary with ${model} failed: ${message}`),
+    });
+    if (found) return found.reply;
     throw new BadGatewayException("The summary could not be written.");
   }
 }

@@ -92,7 +92,7 @@ const stream = await fetch(`${base}/workspace/stream`, {
   method: "POST",
   headers: { ...headers, accept: "text/event-stream" },
   body: JSON.stringify({
-    message: "Привет",
+    message: "Hello",
     model,
     clientRequestId: randomUUID(),
     files: [
@@ -110,17 +110,17 @@ console.log("stream", stream.status, wire.slice(0, 900), "…", wire.slice(-300)
 const { items } = await call("conversations-list");
 const id = items[0]?.id;
 await call("conversations-messages", { id });
-await call("conversations-update", { id, title: "Переименован" });
+await call("conversations-update", { id, title: "Renamed" });
 const project = await call("projects-save", {
-  name: "Проект",
-  instructions: "Кратко",
+  name: "Project",
+  instructions: "Brief",
 });
 await call("conversations-update", { id, projectId: project.id });
 await call("projects-list");
 await call("projects-delete", { id: project.id });
 const task = await call("scheduled-save", {
-  title: "Сводка",
-  prompt: "Собери сводку",
+  title: "Summary",
+  prompt: "Prepare a summary",
   repeat: "daily",
   time: "09:00",
   timezone: "Europe/Moscow",
@@ -133,8 +133,8 @@ if (task) {
 await call("library-list");
 await call("plugins-list");
 await call("preferences-get");
-await call("preferences-save", { customInstructions: "Отвечай кратко" });
-const memory = await call("memory-save", { content: "Любит краткость" });
+await call("preferences-save", { customInstructions: "Answer briefly" });
+const memory = await call("memory-save", { content: "Likes brevity" });
 await call("memory-list");
 await call("memory-delete", { id: memory?.id });
 await call("chat-stop", { clientRequestId: randomUUID() });

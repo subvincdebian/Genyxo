@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { policyUrls, supportUrl } from "../native-workspace/product-help";
 import { choices } from "../p02/preferences";
 import { api } from "./api";
@@ -7,10 +15,12 @@ import { readCard } from "./artifact-types";
 import type { Command } from "../native-workspace/menu-items";
 import type { AppCommands } from "./AppMenu";
 import { codeApi } from "./code-api";
-import { codeStore } from "./code-instance";
+import { browserAgent, browserStore, hasBrowser } from "./browser-instance";
+import { codeStore, sendQueue } from "./code-instance";
+import { useBrowserKeys } from "./use-browser";
 import { openedProject } from "./code-project";
 import { codeTaskOf } from "./chat-actions";
-import { currentCodeTask } from "./Code";
+import { currentCodeTask, onCodeTask } from "./Code";
 import { edit, editTarget, type EditTarget } from "./edit-commands";
 import type { FindRequest } from "./FindBar";
 import { dropHandoff, leaveHandoff, takeHandoff } from "./handoff";
@@ -19,10 +29,10 @@ import { ownSettings } from "./own-settings";
 import { usePreferences } from "./preferences-context";
 import { copyProse, visibleProse } from "./code-agent";
 import { commandOf, type AppCommand } from "./shortcuts";
+import { fileTab, sides } from "./side-instance";
+import { PAGES, type SideChange } from "./side-store";
 import {
   keepPlace,
-  readPlace,
-  closeTab,
   newTerminal,
   shows,
   showTab,
@@ -42,12 +52,10 @@ import {
 import { isMac } from "./platform";
 
 const helpUrl = "https://genyxo.com/policies/faq";
-const sideKey = "genyxo.desktop.side-panel.v1";
 const lastCode = (prose: string) =>
   [...prose.matchAll(/^(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^\1/gm)]
     .at(-1)?.[2]
     .trimEnd() ?? "";
-const roomy = () => window.innerWidth > 1_100;
 const zooms = [...choices.zoom].sort((left, right) => +left - +right);
 
 function useCaret() {
@@ -132,28 +140,9 @@ export function useCommands({
     back,
     forward,
   } = useWorkspace();
-  const [side, setSide] = useState<Side>(() => ({
-    open: roomy() && localStorage.getItem(sideKey) === "open",
-    tabs: [],
-    active: null,
-    split: false,
-    wide: false,
-    at: readPlace(),
-  }));
-  const changeSide = useCallback(
-    (patch: Partial<Side>) => setSide((now) => ({ ...now, ...patch })),
-    [],
-  );
-  const endSideTab = useCallback(
-    (id: string) => setSide((now) => closeTab(now, id)),
-    [],
-  );
   useEffect(() => {
     void codeApi.terminalClose(null).catch(() => {});
   }, []);
-  useEffect(() => {
-    localStorage.setItem(sideKey, side.open ? "open" : "closed");
-  }, [side.open]);
   const [dialog, setDialog] = useState<MenuDialogId | null>(null);
   const [search, setSearch] = useState<"all" | "chats" | null>(null);
   const [find, setFind] = useState<FindRequest | null>(null);
@@ -163,20 +152,27 @@ export function useCommands({
     if (view.page === "chat") lastChat.current = view.key;
   }, [view]);
 
+  const lastTask = useSyncExternalStore(onCodeTask, currentCodeTask);
   const viewKey =
     view.page === "chat"
       ? view.key
       : view.page === "code"
-        ? (view.task ?? currentCodeTask())
+        ? (view.task ?? lastTask)
         : null;
+  const side = useSyncExternalStore(sides.subscribe, () => sides.at(viewKey));
+  const face = useSyncExternalStore(sides.subscribe, sides.turn);
+  const arriving = useRef<SideChange | null>(null);
+  useLayoutEffect(() => {
+    sides.enter(viewKey);
+    if (view.page !== "code" || !viewKey || !arriving.current) return;
+    sides.change(viewKey, arriving.current);
+    arriving.current = null;
+  }, [view.page, viewKey]);
+  const setSide = (change: SideChange) => sides.change(viewKey, change);
+  const changeSide = (patch: Partial<Side>) =>
+    setSide((now) => ({ ...now, ...patch }));
+  const endSideTab = useCallback((id: string) => sides.drop(id), []);
   const sideChat = side.tabs.find((tab) => tab.kind === "chat")?.chat;
-  useEffect(() => {
-    if (!sideChat || sideChat !== viewKey) return;
-    setSide((now) => {
-      const next = closeTab(now, "chat");
-      return next.tabs.length ? next : { ...next, open: false };
-    });
-  }, [sideChat, viewKey]);
 
   const goCode = useCallback(
     (toCode: boolean) => {
@@ -210,11 +206,14 @@ export function useCommands({
     run: () => void,
     terminals = true,
     kept?: string,
+    onAsk?: () => void,
   ) {
     const ask = async (working: boolean) => {
       if (artifacts.unsaved()) await artifacts.flushAll();
-      const unsaved = chats.unsaved(kept) || artifacts.unsaved();
+      const unsaved =
+        chats.unsaved(kept) || artifacts.unsaved() || sendQueue.any();
       if (!unsaved && !working) return run();
+      onAsk?.();
       confirm({
         title: t("Leave now?", "Выйти сейчас?"),
         text: [
@@ -257,7 +256,7 @@ export function useCommands({
     return draft;
   }
 
-  function restart(run: () => void) {
+  function restart(run: () => void, onAsk?: () => void) {
     leave(
       t("Restart", "Перезапустить"),
       () => {
@@ -266,7 +265,15 @@ export function useCommands({
       },
       true,
       viewKey ?? undefined,
+      onAsk,
     );
+  }
+
+  function quit(again: boolean) {
+    const step = (name: Parameters<typeof api.leave>[0]) => () =>
+      void api.leave(name).catch(failed);
+    if (again) restart(step("restart"), step("show"));
+    else leave(t("Exit", "Выйти"), step("quit"), true, undefined, step("show"));
   }
 
   function move() {
@@ -325,24 +332,34 @@ export function useCommands({
     }));
   }
 
+  function inCode(change: SideChange) {
+    if (view.page === "code") return setSide(change);
+    arriving.current = change;
+    goCode(true);
+  }
+
   function addSide(kind: SideKind) {
     if (kind === "artifact") return;
     if (kind === "chat") {
       if (!shows(side, "chat")) openSide(false);
       return;
     }
-    if (kind !== "activity" && kind !== "tasks" && !openedProject())
-      goCode(true);
-    setSide((now) =>
-      showTab(now, kind === "terminal" ? newTerminal(now) : { id: kind, kind }),
-    );
+    if (kind === "browser") {
+      const id = browserStore.newId();
+      setSide((now) => showTab(now, { id, kind }));
+      return;
+    }
+    const show: SideChange = (now, room) =>
+      showTab(
+        now,
+        kind === "terminal" ? newTerminal(now, room) : { id: kind, kind },
+      );
+    if (kind === "tasks" || openedProject()) return setSide(show);
+    inCode(show);
   }
 
   useSignal("artifact", (file) =>
-    setSide((now) => ({
-      ...showTab(now, { id: `file:${file}`, kind: "artifact", file }),
-      split: false,
-    })),
+    setSide((now) => showTab(now, fileTab(file))),
   );
   useSignal("artifact-open", (value) => {
     const card = readCard(JSON.parse(value));
@@ -351,19 +368,46 @@ export function useCommands({
     if (viewKey && chats.get(viewKey)) artifacts.link(viewKey, file);
     signal("artifact", file);
   });
-  useEffect(() => {
-    artifacts.onOpen = (file, chat) => {
-      if (chat === viewKey || chat === sideChat) signal("artifact", file);
-    };
-    return () => {
-      artifacts.onOpen = () => {};
-    };
-  }, [sideChat, viewKey]);
   useSignal("terminal", () => addSide("terminal"));
-  useSignal("activity", () => toggleTab("activity"));
+  useSignal("activity", togglePane);
   useSignal("changes", () => shows(side, "changes") || toggleTab("changes"));
   useSignal("tasks", () => shows(side, "tasks") || toggleTab("tasks"));
   useSignal("file-view", (path) => openFile(path));
+  useSignal("browser-tab", (id) => {
+    const home = sides.home(id);
+    const key = home && home !== PAGES ? chats.revive(home) : null;
+    if (!key || sides.roomOf(key) === sides.roomOf(viewKey)) {
+      if (home === PAGES) sides.drop(id);
+      return setSide((now) => showTab(now, { id, kind: "browser" }));
+    }
+    sides.show(id);
+    const owner = chats.get(key)?.conversationId ?? null;
+    navigate(
+      key.startsWith("code-") || (owner && codeTaskOf(owner) !== null)
+        ? { page: "code", task: key }
+        : { page: "chat", key },
+    );
+  });
+  useSignal("browser-url", (url) => {
+    const id = browserStore.newId();
+    setSide((now) => showTab(now, { id, kind: "browser" }));
+    void browserStore.load(id, url).catch(() => {});
+  });
+  useSignal("browser-small", (id) => {
+    browserStore.shrink(id);
+    changeSide({ open: false, wide: false });
+  });
+  useSignal("browser-marks", (files) => {
+    if (side.wide) changeSide({ wide: false });
+    signal("files", files);
+  });
+  useBrowserKeys((id, key) => {
+    if (key === "new") addSide("browser");
+    else if (key === "close") closeSideTab(id);
+    else if (key === "panel") changeSide({ open: false });
+    else if (key === "palette") setSearch("all");
+    else browserStore.want(id, key);
+  });
   useSignal("ask", (quote) => {
     const chat =
       sideChat && sideChat !== viewKey ? sideChat : chats.create(null, "side-");
@@ -374,6 +418,18 @@ export function useCommands({
     signal("quote", quote);
   });
 
+  const wideEnough = () => window.matchMedia("(min-width: 1001px)").matches;
+  function togglePane() {
+    if (!viewKey) return;
+    const covered = side.open && (side.wide || !wideEnough());
+    if (side.pane && !covered) return changeSide({ pane: false });
+    changeSide({
+      pane: true,
+      wide: false,
+      open: side.open && wideEnough(),
+    });
+  }
+
   function toggleTab(kind: Exclude<SideKind, "chat">) {
     if (shows(side, kind)) return changeSide({ open: false });
     const known = side.tabs.find((tab) => tab.kind === kind);
@@ -382,10 +438,16 @@ export function useCommands({
   }
 
   function closeSideTab(id: string) {
+    if (side.tabs.some((tab) => tab.id === id && tab.kind === "browser")) {
+      browserAgent.leave(id);
+      browserStore.close(id);
+      endSideTab(id);
+      return;
+    }
     const file = side.tabs.find((tab) => tab.id === id)?.file;
     if (file) {
       endSideTab(id);
-      artifacts.close(file);
+      if (sides.home(id) === null) artifacts.close(file);
       return;
     }
     void terminalBusy(id).then((busy) => {
@@ -408,8 +470,8 @@ export function useCommands({
   }
 
   function openFile(path: string) {
-    if (!viewKey || !codeStore.get(viewKey)?.project) goCode(true);
-    addSideFiles();
+    if (viewKey && codeStore.get(viewKey)?.project) addSideFiles();
+    else inCode((now) => showTab(now, { id: "files", kind: "files" }));
     signal("file-open", path);
   }
   function addSideFiles() {
@@ -487,6 +549,8 @@ export function useCommands({
         findFile();
         return;
       case "activity":
+        togglePane();
+        return;
       case "changes":
       case "tasks":
       case "files":
@@ -502,6 +566,9 @@ export function useCommands({
         toggleSidebar();
         return;
       case "browser":
+        if (hasBrowser) toggleTab("browser");
+        else setDialog(id);
+        return;
       case "shortcuts":
       case "release-notes":
       case "troubleshoot":
@@ -617,6 +684,8 @@ export function useCommands({
         return { checked: shows(side, "chat") && !side.split };
       case "split":
         return { checked: shows(side, "chat") && side.split };
+      case "activity":
+        return { checked: viewKey !== null && side.pane, disabled: !viewKey };
       case "caret":
         return { checked: caret };
       case "genyxo":
@@ -638,8 +707,10 @@ export function useCommands({
     }
   };
 
-  const toggleWide = () =>
-    changeSide({ open: true, wide: !side.open || !side.wide });
+  const toggleWide = () => {
+    if (side.tabs.length)
+      changeSide({ open: true, wide: !side.open || !side.wide });
+  };
   const toggleSide = () => changeSide({ open: !side.open });
   const act = (id: AppCommand, target?: EditTarget) => {
     finishClosing();
@@ -739,6 +810,11 @@ export function useCommands({
     goCode,
     viewKey,
     side,
+    room: sides.roomOf(viewKey),
+    resting: useMemo(() => {
+      void face;
+      return sides.resting(viewKey);
+    }, [face, viewKey]),
     selectSide: (id: string) => {
       const tab = side.tabs.find((item) => item.id === id);
       if (tab) setSide((now) => showTab(now, tab));
@@ -749,9 +825,10 @@ export function useCommands({
     toggleWide,
     placeSide: (at: SidePlace) => {
       keepPlace(at);
-      changeSide({ at, wide: false });
+      sides.move(at);
     },
     toggleSide,
+    togglePane,
     dialog,
     closeDialog: () => setDialog(null),
     search,
@@ -761,5 +838,7 @@ export function useCommands({
     find,
     closeFind: () => setFind(null),
     restart,
+    newTask,
+    quit,
   };
 }

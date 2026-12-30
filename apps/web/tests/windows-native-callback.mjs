@@ -16,8 +16,8 @@ assert.match(code, /^[a-zA-Z0-9_-]{43}$/);
 const site = "https://genyxo.com",
   path = "/api/auth/native/browser/" + "L".repeat(43) + "/decision";
 const approved =
-  '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop consent</title>' +
-  '<h1>Return to Genyxo Desktop</h1><form method="post" action="' +
+  '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo consent</title>' +
+  '<h1>Return to Genyxo</h1><form method="post" action="' +
   target +
   '">' +
   '<input type="hidden" name="code" value="' +
@@ -25,7 +25,7 @@ const approved =
   '"><input type="hidden" name="state" value="' +
   state +
   '">' +
-  '<button type="submit">Return to Genyxo Desktop</button></form></html>';
+  '<button type="submit">Return to Genyxo</button></form></html>';
 const bff = await nativeConsentDecision(
   new Request(site + path, {
     method: "POST",
@@ -89,8 +89,8 @@ try {
     await route.abort();
   });
   await page.goto(fixture + path);
-  await page.getByRole("button", { name: "Return to Genyxo Desktop" }).click();
-  await page.getByText("Return to Genyxo Desktop. You can close this tab.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Return to Genyxo" }).click();
+  await page.getByText("Return to Genyxo. You can close this tab.", { exact: true }).waitFor();
   assert.equal(await page.locator("path.strong").count(), 1);
   assert.equal(page.url(), target);
   assert(served && submitted);

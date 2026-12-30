@@ -51,7 +51,7 @@ const shapes: Record<string, unknown> = {
         messageId: 21,
         rating: "up",
         title: "Trip to Lviv",
-        model: "google/gemini-3.5-flash",
+        model: "google/gemini-3.8-flash",
         createdAt: ago(1),
         text: "Take the morning train.",
       },
@@ -113,7 +113,7 @@ const shapes: Record<string, unknown> = {
     days: usageDays,
     models: [
       { name: "openai/gpt-6-luna", credits: 162, requests: 70 },
-      { name: "google/gemini-4-argon", credits: 100, requests: 50 },
+      { name: "google/gemini-4-neon", credits: 100, requests: 50 },
     ],
     projects: [
       { id: 5, name: "Site", answers: 40 },

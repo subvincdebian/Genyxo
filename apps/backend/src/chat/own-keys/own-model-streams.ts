@@ -12,7 +12,7 @@ export interface OwnRequest {
 }
 
 export interface OwnChunk {
-  usage?: { prompt_tokens?: number } | null;
+  usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
   choices?: {
     delta?: {
       content?: string | null;

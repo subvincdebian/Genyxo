@@ -1,0 +1,235 @@
+.gx-diff-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.gx-diff-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8125rem;
+}
+.gx-diff-bar > small {
+  flex: none;
+  color: var(--muted);
+  font-size: inherit;
+}
+.gx-diff-bar > .gx-icon-button + .gx-icon-button {
+  margin-left: -0.4rem;
+}
+.gx-diff-branch {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-weight: 500;
+}
+.gx-diff-branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-diff-branch > .gx-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+.gx-diff-counts {
+  display: flex;
+  flex: none;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.gx-diff-counts > * {
+  text-decoration: none;
+}
+.gx-diff-counts > ins {
+  color: var(--add-ink);
+}
+.gx-diff-counts > del {
+  color: var(--remove-ink);
+}
+.gx-diff-search {
+  flex: none;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.gx-diff-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.gx-diff-file > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  height: 2.5rem;
+  padding: 0 0.35rem 0 0.4rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+}
+.gx-diff-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0.35rem;
+  border-radius: 0.45rem;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.gx-diff-name > .gx-icon {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--muted);
+  transition: transform 160ms var(--ease-out);
+}
+.gx-diff-name[aria-expanded="true"] > .gx-icon {
+  transform: rotate(90deg);
+}
+.gx-diff-name > strong {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-diff-name > small {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-diff-file > header > .gx-diff-counts {
+  margin: 0 0.35rem;
+}
+.gx-diff-file > header > .gx-icon-button {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--muted);
+}
+.gx-diff-badge {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--press);
+  color: var(--soft);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.gx-diff-badge[data-state="new"] {
+  background: var(--add);
+  color: var(--add-ink);
+}
+.gx-diff-badge[data-state="deleted"] {
+  background: var(--remove);
+  color: var(--remove-ink);
+}
+.gx-diff-body {
+  padding: 0.35rem 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.gx-diff-part {
+  width: max-content;
+  min-width: 100%;
+}
+.gx-diff-view[data-wrap] .gx-diff-part {
+  width: auto;
+}
+.gx-diff-row {
+  display: grid;
+  grid-template-columns: 2.9rem 2.6rem minmax(0, 1fr);
+  border-left: 3px solid transparent;
+}
+.gx-diff-row > i {
+  padding-right: 0.7rem;
+  color: var(--muted);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-style: normal;
+  opacity: 0.75;
+  text-align: right;
+  user-select: none;
+}
+.gx-diff-row > i::before {
+  content: attr(data-line);
+}
+.gx-diff-row > code {
+  padding-right: 0.9rem;
+  white-space: pre;
+}
+.gx-diff-view[data-wrap] .gx-diff-row > code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.gx-diff-row[data-kind="add"] {
+  border-left-color: var(--add-ink);
+  background: var(--add);
+}
+.gx-diff-row[data-kind="remove"] {
+  border-left-color: var(--remove-ink);
+  background: var(--remove);
+}
+.gx-diff-row mark {
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--add-ink) 30%, transparent);
+}
+.gx-diff-row[data-kind="remove"] mark {
+  background: color-mix(in srgb, var(--remove-ink) 30%, transparent);
+}
+:root[data-diff="markers"]
+  .gx-diff-row:is([data-kind="add"], [data-kind="remove"]) {
+  background: none;
+}
+.gx-diff-more {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 1.9rem;
+  padding: 0 0.9rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: left;
+  transition: color 140ms ease;
+}
+.gx-diff-more > .gx-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.gx-diff-note {
+  padding: 0.6rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+div.gx-diff-note {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gx-diff-more:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}

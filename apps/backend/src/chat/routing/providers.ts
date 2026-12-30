@@ -6,7 +6,7 @@ import { isOwnModel } from "../own-keys/own-models";
  * on the Gemini API and everything else on OpenRouter. All but Gemini speak
  * the OpenAI API, so they share one code path with their own client.
  * Gemini 4 is paid and billed through OpenRouter like the other paid models,
- * so only the earlier, free Gemini models use the Gemini API key.
+ * so only the earlier, free Gemini models and Gemma use the Gemini API key.
  */
 export type ChatProvider =
   | "gemini"
@@ -19,8 +19,8 @@ export type ChatProvider =
 
 export function providerOf(model: string): ChatProvider {
   if (isOwnModel(model)) return "own";
-  if (model.startsWith("google/gemini-4")) return "openrouter";
-  if (model.startsWith("google/gemini")) return "gemini";
+  if (/^google\/gemini-(4|helium)/.test(model)) return "openrouter";
+  if (/^google\/(gemini|gemma)[^:]*$/.test(model)) return "gemini";
   if (model.startsWith("groq/")) return "groq";
   if (model.startsWith("cf/")) return "cloudflare";
   if (model.startsWith("nim/")) return "nvidia";
@@ -45,7 +45,9 @@ const SEES_IMAGES = new Set([
   "groq/qwen/qwen3.8-27b",
   "cf/meta/llama-4-scout-17b-16e-instruct",
   "cf/mistralai/mistral-small-3.1-24b-instruct",
-  "nim/mistralai/mistral-large-4-1t-a52b",
+  "nim/moonshotai/kimi-k3.1-pro",
+  "nim/qwen/qwen4-35b-a3b",
+  "nim/z-ai/glm-5.3-flash",
   "nim/minimaxai/minimax-m3.1-flash",
   "nim/stepfun-ai/step-5-preview",
   "nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -53,6 +55,7 @@ const SEES_IMAGES = new Set([
   "nvidia/nemotron-3.5-super-vl:free",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   "google/gemma-4-31b-it:free",
+  "particle-ai/particle-1:free",
   "openrouter/free",
   "mistral/mistral-medium-latest",
   "mistral/mistral-small-latest",
@@ -60,7 +63,7 @@ const SEES_IMAGES = new Set([
 ]);
 /** OpenRouter's free text-only models; paid OpenRouter models read images. */
 const OPENROUTER_TEXT_ONLY =
-  /nemotron-3-ultra|nemotron-3\.5-lightning|flint|lfm-/;
+  /nemotron-3-ultra|nemotron-3\.5-lightning|flint|lfm-|glm-(?!5\.4)|intellect-|ergo-/;
 
 export function seesImages(model: string) {
   const provider = providerOf(model);

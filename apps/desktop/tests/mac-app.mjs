@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { serve } from "./mac-server.mjs";
 
 const [app, manifest, archive, shots] = process.argv.slice(2);
-const NAME = "Genyxo Desktop";
+const NAME = "Genyxo";
 const BUNDLE = "com.genyxo.desktop";
 const NEXT = "9.9.9";
 assert.equal(process.platform, "darwin");
@@ -49,6 +49,11 @@ async function until(what, check, patience = 30_000) {
     }
     await sleep(400);
   }
+  if (last)
+    writeFileSync(
+      path.join(shots, `failed-${what.replaceAll(/\W+/g, "-")}.txt`),
+      String(last.stderr ?? last),
+    );
   shot(`failed-${what.replaceAll(/\W+/g, "-")}`);
   throw new Error(`Never happened: ${what}`, { cause: last });
 }
@@ -65,17 +70,30 @@ const choose = (label, role = "") =>
   jxa(`const process = Application("System Events").processes.byName(${JSON.stringify(NAME)});
     const wanted = ${JSON.stringify(label)};
     const role = ${JSON.stringify(role)};
-    const queue = process.windows();
+    const all = Array.from({ length: process.windows.length }, (_, index) => process.windows.at(index));
+    const queue = [...all];
     let found = null;
+    let missed = 0;
     for (let left = 6000; queue.length && left && !found; left -= 1) {
       const item = queue.shift();
       try {
         const names = [item.name(), item.description(), item.title()];
         if (names.includes(wanted) && (!role || item.role() === role) && item.role() !== "AXStaticText") found = item;
         else queue.push(...item.uiElements());
-      } catch {}
+      } catch { missed += 1; }
     }
-    if (!found) throw new Error("No " + wanted);
+    if (!found) {
+      const seen = [];
+      const walk = (item, depth) => {
+        if (seen.length > 400) return;
+        try {
+          seen.push("  ".repeat(depth) + [item.role(), item.name(), item.description()].join("|"));
+          for (const child of item.uiElements()) walk(child, depth + 1);
+        } catch (error) { seen.push("! " + error); }
+      };
+      all.forEach((item) => walk(item, 0));
+      throw new Error("No " + wanted + ", missed " + missed + "\\n" + seen.join("\\n"));
+    }
     found.actions.byName("AXPress").perform();
     "pressed"`);
 const passed = (name) => console.log(`ok ${name}`);

@@ -16,6 +16,7 @@ import { AccountCard } from "./AccountCard";
 import { CreateMenu } from "./CreateMenu";
 import { TaskMenu } from "./TaskMenu";
 import { signal } from "./signals";
+import { SidebarMenu } from "./SidebarMenu";
 import { filterGroup } from "./catalog-filters";
 import { useChatActions } from "./chat-actions";
 import {
@@ -184,6 +185,7 @@ function Group({
 }) {
   const { t } = usePreferences();
   const [over, setOver] = useState(false);
+  const menu = useRef<PopoverHandle>(null);
   const accepts = (event: DragEvent) =>
     onDrop !== undefined && event.dataTransfer.types.includes(dragType);
   return (
@@ -208,7 +210,12 @@ function Group({
         if (chat) onDrop?.(chat);
       }}
     >
-      <header>
+      <header
+        onContextMenu={(event) => {
+          event.preventDefault();
+          menu.current?.openAt(event.clientX, event.clientY);
+        }}
+      >
         <h2>
           <button
             type="button"
@@ -222,6 +229,7 @@ function Group({
         </h2>
         {extra}
         <Menu
+          handle={menu}
           className="gx-icon-button"
           label={t(`Section actions: ${title}`, `Действия раздела: ${title}`)}
           title={t("Actions", "Действия")}
@@ -331,6 +339,7 @@ export function Sidebar({
   const waitingIds = new Set(waiting.split(",").map(Number));
   const [folders, setFolders] = useState<readonly CodeProject[]>([]);
   const end = useRef<HTMLDivElement>(null);
+  const space = useRef<PopoverHandle>(null);
   const loading = useRef(false);
   const openId = useSyncExternalStore(chats.subscribe, () => {
     const key =
@@ -381,6 +390,11 @@ export function Sidebar({
 
   const go = (next: View) => {
     navigate(next);
+    onNavigate();
+  };
+  const create = () => {
+    if (code) navigate({ page: "code", task: chats.create(null, "code-") });
+    else newChat();
     onNavigate();
   };
   const pages: Readonly<
@@ -572,7 +586,20 @@ export function Sidebar({
   };
 
   return (
-    <nav className="gx-sidebar" aria-label={t("Navigation", "Навигация")}>
+    <nav
+      className="gx-sidebar"
+      aria-label={t("Navigation", "Навигация")}
+      onContextMenu={(event) => {
+        if (
+          event.isDefaultPrevented() ||
+          !(event.target instanceof Element) ||
+          event.target.closest("dialog, [popover], header, footer")
+        )
+          return;
+        event.preventDefault();
+        space.current?.openAt(event.clientX, event.clientY);
+      }}
+    >
       <header>
         {menu}
         <IconButton
@@ -605,12 +632,7 @@ export function Sidebar({
               ? "page"
               : undefined
           }
-          onClick={() => {
-            if (code)
-              navigate({ page: "code", task: chats.create(null, "code-") });
-            else newChat();
-            onNavigate();
-          }}
+          onClick={create}
         >
           <Icon name="compose" />
           {code ? t("New task", "Новая задача") : t("New chat", "Новый чат")}
@@ -921,6 +943,18 @@ export function Sidebar({
         )}
         <div ref={end} />
       </div>
+      <SidebarMenu
+        handle={space}
+        code={code}
+        shape={shape}
+        full={sections.length >= 30}
+        folded={groupIds.every((id) => folded.has(id))}
+        open={!groupIds.some((id) => folded.has(id))}
+        onCreate={create}
+        onSection={() => setNaming("new")}
+        onGroup={(group) => reshape({ group })}
+        onFold={(all) => keepFolded(all ? groupIds : [])}
+      />
       <footer>
         <AccountCard />
       </footer>

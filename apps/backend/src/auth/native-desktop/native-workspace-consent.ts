@@ -43,7 +43,7 @@ interface Copy {
 
 const copy: Readonly<Record<NativePageLanguage, Copy>> = {
   en: {
-    title: "Sign in to Genyxo Desktop",
+    title: "Sign in to Genyxo",
     compare: "Check that the app shows the same code.",
     scope: "The app will be able to",
     items: [
@@ -71,16 +71,16 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     renameNote:
       "The app will see your name and email, and change your name only when you save it there. Payments, security settings and chats stay closed.",
     expired: "This link has expired",
-    expiredText: "Go back to Genyxo Desktop and start signing in again.",
+    expiredText: "Go back to Genyxo and start signing in again.",
     incomplete: "You are not signed in yet",
     incompleteText:
-      "Go back to Genyxo Desktop, start again and sign in on the website.",
-    closed: "Genyxo Desktop is closed",
+      "Go back to Genyxo, start again and sign in on the website.",
+    closed: "Genyxo is closed",
     closedText:
       "Open the app and press “Try again” here. If it asks you to sign in, start from the app.",
   },
   uk: {
-    title: "Вхід у Genyxo Desktop",
+    title: "Вхід у Genyxo",
     compare: "Перевірте, що в застосунку той самий код.",
     scope: "Застосунок зможе",
     items: [
@@ -108,16 +108,15 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     renameNote:
       "Застосунок побачить ім’я та пошту й змінить ім’я, лише коли ви збережете його там. Платежі, безпека й чати залишаться закритими.",
     expired: "Посилання застаріло",
-    expiredText: "Поверніться в Genyxo Desktop і почніть вхід ще раз.",
+    expiredText: "Поверніться в Genyxo і почніть вхід ще раз.",
     incomplete: "Ви ще не увійшли",
-    incompleteText:
-      "Поверніться в Genyxo Desktop, почніть ще раз і увійдіть на сайті.",
-    closed: "Genyxo Desktop закрито",
+    incompleteText: "Поверніться в Genyxo, почніть ще раз і увійдіть на сайті.",
+    closed: "Genyxo закрито",
     closedText:
       "Відкрийте застосунок і натисніть «Повторити». Якщо він просить увійти, почніть вхід із нього.",
   },
   de: {
-    title: "Bei Genyxo Desktop anmelden",
+    title: "Bei Genyxo anmelden",
     compare: "Prüfe, ob die App denselben Code zeigt.",
     scope: "Die App kann dann",
     items: [
@@ -145,17 +144,16 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     renameNote:
       "Die App sieht Name und E-Mail und ändert den Namen nur, wenn du ihn dort speicherst. Zahlungen, Sicherheit und Chats bleiben verschlossen.",
     expired: "Dieser Link ist abgelaufen",
-    expiredText:
-      "Geh zurück zu Genyxo Desktop und starte die Anmeldung erneut.",
+    expiredText: "Geh zurück zu Genyxo und starte die Anmeldung erneut.",
     incomplete: "Du bist noch nicht angemeldet",
     incompleteText:
-      "Geh zurück zu Genyxo Desktop, starte erneut und melde dich auf der Website an.",
-    closed: "Genyxo Desktop ist geschlossen",
+      "Geh zurück zu Genyxo, starte erneut und melde dich auf der Website an.",
+    closed: "Genyxo ist geschlossen",
     closedText:
       "Öffne die App und klicke hier auf „Erneut versuchen“. Fragt sie nach der Anmeldung, starte dort.",
   },
   es: {
-    title: "Iniciar sesión en Genyxo Desktop",
+    title: "Iniciar sesión en Genyxo",
     compare: "Comprueba que la aplicación muestra el mismo código.",
     scope: "La aplicación podrá",
     items: [
@@ -183,16 +181,16 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     renameNote:
       "La aplicación verá tu nombre y correo, y cambiará el nombre solo cuando lo guardes allí. Pagos, seguridad y chats seguirán cerrados.",
     expired: "Este enlace ha caducado",
-    expiredText: "Vuelve a Genyxo Desktop e inicia sesión de nuevo.",
+    expiredText: "Vuelve a Genyxo e inicia sesión de nuevo.",
     incomplete: "Aún no has iniciado sesión",
     incompleteText:
-      "Vuelve a Genyxo Desktop, empieza de nuevo e inicia sesión en el sitio web.",
-    closed: "Genyxo Desktop está cerrado",
+      "Vuelve a Genyxo, empieza de nuevo e inicia sesión en el sitio web.",
+    closed: "Genyxo está cerrado",
     closedText:
       "Abre la aplicación y pulsa «Reintentar» aquí. Si te pide iniciar sesión, empieza desde ella.",
   },
   fr: {
-    title: "Connexion à Genyxo Desktop",
+    title: "Connexion à Genyxo",
     compare: "Vérifiez que l’application affiche le même code.",
     scope: "L’application pourra",
     items: [
@@ -221,16 +219,16 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     renameNote:
       "L’application verra votre nom et votre e-mail, et ne modifiera le nom que lorsque vous l’y enregistrez. Paiements, sécurité et chats restent fermés.",
     expired: "Ce lien a expiré",
-    expiredText: "Revenez dans Genyxo Desktop et relancez la connexion.",
+    expiredText: "Revenez dans Genyxo et relancez la connexion.",
     incomplete: "Vous n’êtes pas encore connecté",
     incompleteText:
-      "Revenez dans Genyxo Desktop, recommencez et connectez-vous sur le site.",
-    closed: "Genyxo Desktop est fermé",
+      "Revenez dans Genyxo, recommencez et connectez-vous sur le site.",
+    closed: "Genyxo est fermé",
     closedText:
       "Ouvrez l’application, puis appuyez ici sur « Réessayer ». Si elle demande une connexion, recommencez depuis elle.",
   },
   ru: {
-    title: "Вход в Genyxo Desktop",
+    title: "Вход в Genyxo",
     compare: "Проверьте, что в приложении тот же код.",
     scope: "Приложение сможет",
     items: [
@@ -258,11 +256,10 @@ const copy: Readonly<Record<NativePageLanguage, Copy>> = {
     renameNote:
       "Приложение увидит имя и почту и изменит имя, только когда вы сохраните его там. Платежи, безопасность и чаты останутся закрыты.",
     expired: "Ссылка устарела",
-    expiredText: "Вернитесь в Genyxo Desktop и начните вход ещё раз.",
+    expiredText: "Вернитесь в Genyxo и начните вход ещё раз.",
     incomplete: "Вы ещё не вошли",
-    incompleteText:
-      "Вернитесь в Genyxo Desktop, начните ещё раз и войдите на сайте.",
-    closed: "Genyxo Desktop закрыт",
+    incompleteText: "Вернитесь в Genyxo, начните ещё раз и войдите на сайте.",
+    closed: "Genyxo закрыт",
     closedText:
       "Откройте приложение и нажмите «Повторить». Если оно просит войти, начните вход из него.",
   },

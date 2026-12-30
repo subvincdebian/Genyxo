@@ -37,7 +37,7 @@ import { isOwnModel } from "./own-keys/own-models";
 import { OwnKeysService } from "./own-keys/own-keys.service";
 import { FalService } from "./fal.service";
 import { FalAnswerDto, videoAddress } from "./dto/fal-answer.dto";
-import { PricingService } from "./pricing.service";
+import { currentModel, PricingService } from "./pricing.service";
 import { SendMessageDto } from "./dto/send-message.dto";
 import {
   RateAnswerDto,
@@ -62,6 +62,7 @@ import {
   SaveLibraryItemDto,
 } from "./dto/chat-workspace.dto";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { CODE_GUIDE, CODE_RESULTS } from "./context/file-notes";
 import { WorkspaceService } from "./workspace/workspace.service";
 
 @ApiTags("Chat")
@@ -118,6 +119,18 @@ export class ChatController {
     return this.recallService.answer(req.user.id, question);
   }
 
+  private async spendsCredits(userId: number): Promise<boolean> {
+    try {
+      const preferences = await this.workspaceService?.getPreferences(userId);
+      return (
+        preferences?.autoCredits === true &&
+        (await this.usersService.hasToppedUp(userId))
+      );
+    } catch {
+      return false;
+    }
+  }
+
   private async route(
     userId: number,
     input: {
@@ -126,8 +139,10 @@ export class ChatController {
       mode?: "search" | "research";
       preference?: "economy" | "balanced" | "quality";
     },
+    free = false,
   ): Promise<RouteDecision> {
     return routeModel({
+      paid: !free && (await this.spendsCredits(userId)),
       text: input.message || "",
       files: input.files,
       mode: input.mode,
@@ -145,6 +160,7 @@ export class ChatController {
   @LimitPerUser(AI_HELP_LIMIT)
   @Post("route")
   previewRoute(@Body() dto: RoutePreviewDto, @Request() req) {
+    this.chatService.warm(req.user.id);
     return this.route(req.user.id, dto);
   }
 
@@ -378,17 +394,30 @@ export class ChatController {
     const convId = conversationId ? Number(conversationId) : undefined;
     // Auto mode: route by what the message asks for, the same way the
     // composer previewed it.
-    const route =
+    const planTask =
+      model === AUTO_MODEL && convId && (message?.length ?? 0) < 400
+        ? await this.chatService.plannedTask(userId, convId).catch(() => "")
+        : "";
+    const works = files?.some(
+      ({ name }) => name === CODE_GUIDE || name === CODE_RESULTS,
+    );
+    const routed = (free: boolean) =>
+      this.route(
+        userId,
+        {
+          message: planTask ? `${planTask}\n${message}` : message,
+          files,
+          mode: dto.mode === "agent" ? undefined : dto.mode,
+          preference: dto.routePreference,
+        },
+        free,
+      );
+    let route =
       model === AUTO_MODEL
-        ? await this.route(userId, {
-            message,
-            files,
-            mode: dto.mode === "agent" ? undefined : dto.mode,
-            preference: dto.routePreference,
-          })
+        ? await routed(Boolean(dto.voice || works || dto.mode === "agent"))
         : null;
-    const selectedModel =
-      route?.model || model || "google/gemini-3.5-flash-lite";
+    let selectedModel =
+      route?.model || currentModel(model || "google/gemini-3.5-flash-lite");
     if (route?.search && !dto.mode) dto.mode = "search";
 
     const ownModel = isOwnModel(selectedModel);
@@ -423,9 +452,15 @@ export class ChatController {
       return;
     }
 
-    const cost = modelConfig?.cost ?? 0;
-    const isDeducted =
+    let cost = modelConfig?.cost ?? 0;
+    let isDeducted =
       cost > 0 ? await this.usersService.deductCredits(userId, cost) : true;
+    if (!isDeducted && route) {
+      route = await routed(true);
+      selectedModel = route.model;
+      cost = route.cost;
+      isDeducted = cost === 0;
+    }
     if (!isDeducted) {
       await this.workspaceService?.failRequest(userId, clientRequestId);
       throw new ForbiddenException("Not enough credits");

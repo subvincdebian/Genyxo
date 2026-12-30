@@ -1,15 +1,16 @@
 import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { api } from "./api";
-import type { Plugin, PluginPolicy } from "./contracts";
+import { useWorkspace } from "./app-context";
+import type { Plugin } from "./contracts";
 import { openExternal } from "./Markdown";
 import { PluginLogo } from "./PluginLogo";
 import { Crumbs, isInstalled, type usePluginActions } from "./plugin-tools";
 import { usePreferences } from "./preferences-context";
-import { Button, Icon, Menu } from "./ui";
+import { Button, Icon, Menu, useFeedback } from "./ui";
 
 type Actions = ReturnType<typeof usePluginActions>;
 
-function TokenForm({
+export function TokenForm({
   plugin,
   reload,
 }: {
@@ -78,7 +79,9 @@ function TokenForm({
           )}
         </p>
         <Button tone="primary" type="submit" busy={saving} disabled={!ready}>
-          {plugin.connected ? t("Save", "Сохранить") : t("Connect", "Подключить")}
+          {plugin.connected
+            ? t("Save", "Сохранить")
+            : t("Connect", "Подключить")}
         </Button>
       </footer>
     </form>
@@ -94,7 +97,9 @@ export function PluginPage({
   actions: Actions;
   reload: () => Promise<void>;
 }) {
-  const { t, locale } = usePreferences();
+  const { t } = usePreferences();
+  const { navigate } = useWorkspace();
+  const { notify, report } = useFeedback();
   const form = useRef<HTMLDivElement>(null);
   const installed = isInstalled(plugin);
   const busy = actions.busy === plugin.id;
@@ -111,42 +116,14 @@ export function PluginPage({
         : plugin.configured
           ? null
           : t("In development", "В разработке");
-  const policies: Readonly<
-    Record<PluginPolicy, Readonly<{ label: string; hint: string }>>
-  > = {
-    ask: {
-      label: t("Always ask", "Всегда спрашивать"),
-      hint: t(
-        "Confirm every action that changes data",
-        "Подтверждать каждое действие, которое меняет данные",
-      ),
-    },
-    "low-risk": {
-      label: t("Allow low-risk actions", "Разрешить безопасные действия"),
-      hint: t(
-        "Sending, paying and deleting still ask",
-        "Отправка, оплата и удаление всё равно спросят",
-      ),
-    },
-  };
+  const settings = () =>
+    navigate({ page: "plugins", plugin: plugin.id, settings: true });
   const connect = () => {
     if (!plugin.token) return actions.connect(plugin);
+    if (installed) return settings();
     form.current?.scrollIntoView({ block: "center" });
     form.current?.querySelector<HTMLElement>("input")?.focus();
   };
-  const facts: readonly (readonly [string, string])[] = [
-    [
-      t("Connected", "Подключён"),
-      plugin.connectedAt
-        ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
-            new Date(plugin.connectedAt),
-          )
-        : t("No", "Нет"),
-    ],
-    [t("Developer", "Разработчик"), plugin.developer],
-    [t("Version", "Версия"), plugin.version],
-    [t("Sign-in method", "Способ входа"), plugin.authorization],
-  ];
   return (
     <div
       className="px-detail"
@@ -175,6 +152,20 @@ export function PluginPage({
           trigger={<Icon name="more" />}
           items={[
             {
+              label: t("Plugin settings", "Настройки плагина"),
+              icon: "settings",
+              onSelect: settings,
+            },
+            {
+              label: t("Copy link", "Скопировать ссылку"),
+              icon: "link",
+              onSelect: () =>
+                void navigator.clipboard
+                  .writeText(`https://genyxo.com/plugins/${plugin.id}`)
+                  .then(() => notify(t("Link copied", "Ссылка скопирована")))
+                  .catch(report),
+            },
+            {
               label: t("Website", "Сайт сервиса"),
               icon: "external",
               disabled: !plugin.website,
@@ -198,6 +189,11 @@ export function PluginPage({
               : []),
           ]}
         />
+        {installed && (
+          <Button icon="settings" onClick={settings}>
+            {t("Settings", "Настройки")}
+          </Button>
+        )}
         {installed && !plugin.needsAttention ? (
           <Button
             tone="primary"
@@ -273,44 +269,11 @@ export function PluginPage({
               )}
         </p>
       )}
-      {plugin.token && plugin.configured && (
+      {plugin.token && plugin.configured && !plugin.connected && (
         <div ref={form}>
           <TokenForm plugin={plugin} reload={reload} />
         </div>
       )}
-      {installed && (
-        <div className="px-card px-allow">
-          <Icon name="settings" />
-          <div className="px-copy">
-            <strong>{t("Permission", "Разрешения")}</strong>
-            <small>{policies[plugin.policy].hint}</small>
-          </div>
-          <Menu
-            className="gx-button is-quiet"
-            label={`${t("Permission", "Разрешения")}: ${policies[plugin.policy].label}`}
-            disabled={busy}
-            trigger={
-              <>
-                {policies[plugin.policy].label}
-                <Icon name="down" />
-              </>
-            }
-            items={(["ask", "low-risk"] as const).map((id) => ({
-              ...policies[id],
-              checked: id === plugin.policy,
-              onSelect: () => {
-                if (id !== plugin.policy)
-                  void actions.act(
-                    plugin,
-                    () => api.setPluginPolicy(plugin.id, id),
-                    t("Saved", "Сохранено"),
-                  );
-              },
-            }))}
-          />
-        </div>
-      )}
-
       {(plugin.capabilities.length > 0 || plugin.permissions.length > 0) && (
         <div className="px-columns">
           <section>
@@ -357,37 +320,6 @@ export function PluginPage({
           </ul>
         </section>
       )}
-      {plugin.tools.length > 0 && (
-        <section className="px-block">
-          <h2>{t("Tools", "Инструменты")}</h2>
-          <ul className="px-card px-tools">
-            {plugin.tools.map((tool) => (
-              <li key={tool.name}>
-                <span>{tool.name}</span>
-                <small>
-                  {tool.readOnly
-                    ? t("Read-only", "Только чтение")
-                    : t("Asks first", "Сначала спросит")}
-                </small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="px-block">
-        <h2>{t("Details", "Сведения")}</h2>
-        <dl className="px-card">
-          {facts.map(
-            ([label, value]) =>
-              value && (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ),
-          )}
-        </dl>
-      </section>
       <p className="px-safety">
         {t(
           "Anything that sends, publishes, pays or deletes waits for your confirmation in the chat.",

@@ -1,3 +1,4 @@
+import { planAsList } from "./plan-steps.ts";
 import type { Chat, Message } from "./chat-state.ts";
 import { isHidden } from "./chat-summary.ts";
 import {
@@ -59,7 +60,7 @@ const detail = (action: Action): string => {
   }
 };
 const clean = (value: string) =>
-  visibleProse(value)
+  planAsList(visibleProse(value))
     .replace(
       / {0,3}`{3,}genyxo-[a-z-]+[^\n]*(?:\n[\s\S]*?(?:\n {0,3}`{3,}|$)|$)/g,
       "",

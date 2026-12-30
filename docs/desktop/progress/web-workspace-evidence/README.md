@@ -1,30 +1,30 @@
-# Desktop и текущий Genyxo Web
+# Desktop and the current Genyxo Web
 
-Сравнение с публичным [`/chat`](https://genyxo.com/chat) без входа: Edge, ширина 1918 CSS px, высота 1021, DPR 1, тёмная тема, английский язык. Для публичного просмотра использовались только GET нужного origin, без профиля, отправки сообщений или списаний. Настольные снимки сделаны с локальной сборки в headless Edge с подстановкой только типизированных ответов IPC; это не скриншоты рабочего аккаунта.
+Comparison with the public [`/chat`](https://genyxo.com/chat) without sign-in: Edge, width 1918 CSS px, height 1021, DPR 1, dark theme, English language. For the public view only GET requests of the needed origin were used, without a profile, sending messages or charges. The desktop screenshots were taken from a local build in headless Edge with only typed IPC responses substituted; these are not screenshots of a working account.
 
-| Метрика                             |    Genyxo Web |      Desktop |
-| ----------------------------------- | ------------: | -----------: |
-| Левая панель, px                    |           280 |          280 |
-| Шапка, px                           |            64 |           64 |
-| Нижняя область аккаунта/меню, px    |            57 |           57 |
-| Сфера, px                           |           112 |          112 |
-| Заголовок, верхний край / кегль, px |     ≈522 / 44 |     523 / 44 |
-| Композер, x / размер, px            | ≈709 / 780×64 | 709 / 780×64 |
-| Композер, верхний край, px          |          ≈637 |          631 |
-| Свёрнутая панель, px                |            64 |           64 |
-| Открытая панель при 390 px, px      |           320 |          320 |
+| Metric                            |    Genyxo Web |      Desktop |
+| --------------------------------- | ------------: | -----------: |
+| Left panel, px                    |           280 |          280 |
+| Header, px                        |            64 |           64 |
+| Lower account/menu area, px       |            57 |           57 |
+| Sphere, px                        |           112 |          112 |
+| Heading, top edge / font size, px |     ≈522 / 44 |     523 / 44 |
+| Composer, x / size, px            | ≈709 / 780×64 | 709 / 780×64 |
+| Composer, top edge, px            |          ≈637 |          631 |
+| Collapsed panel, px               |            64 |           64 |
+| Open panel at 390 px, px          |           320 |          320 |
 
-Использованы те же файлы Inter/Inter Tight для кириллицы и латиницы, логотип, значки и WebGL-шейдер сферы из Web. Настольный вариант оставляет видимые локальные действия и пояснение, что черновик не отправляется; поэтому это не попиксельная копия. Число кредитов и имя без подтверждённой сессии не подставляются. Выбор модели открывается у своей кнопки, не затемняет окно и при отсутствии доступа даёт путь к настоящему веб-каталогу. Activity и Files остаются доступными на узком окне под композером.
+The same Inter/Inter Tight files for Cyrillic and Latin, the logo, icons and the WebGL sphere shader from Web were used. The desktop variant keeps the local actions visible and the explanation that the draft is not sent; therefore it is not a pixel copy. The credit count and name are not substituted without a confirmed session. Model choice opens at its button, does not darken the window and, when there is no access, offers a path to the real web catalog. Activity and Files remain available in a narrow window below the composer.
 
-- [1918×1021, тёмная, EN](desktop-web-1918-dark-en.png) · [Каталог без нативной сессии, RU](desktop-web-1918-model-popover-ru.png)
-- [1366×768, светлая, RU](desktop-web-1366-light-ru.png) · [390×740, светлая, RU](desktop-web-390-light-ru.png)
-- [Измерения Desktop в CSS px](desktop-geometry.json)
+- [1918×1021, dark, EN](desktop-web-1918-dark-en.png) · [Catalog without a native session, RU](desktop-web-1918-model-popover-ru.png)
+- [1366×768, light, RU](desktop-web-1366-light-ru.png) · [390×740, light, RU](desktop-web-390-light-ru.png)
+- [Desktop measurements in CSS px](desktop-geometry.json)
 
-Повтор локальной браузерной проверки:
+Repeating the local browser check:
 
 ```powershell
 pnpm --filter @genyxo/desktop build
 node apps/desktop/tests/production-account-browser.mjs apps/desktop/dist docs/desktop/progress/web-workspace-evidence
 ```
 
-Проверены восстановление узкой панели клавиатурой, сохранение ширины и сворачивания после перезагрузки страницы, возврат фокуса после Escape, два языка и темы, видимое состояние официального открытия и отсутствие неподтверждённой отправки. Реальные chat, scheduled, library, plugins, agents и profile открываются через фиксированные маршруты в отдельном окне поддерживаемого браузера или обычном браузере; cookies и профиль остаются там. Ответ IPC о выборе окна не означает вход. Нативную оплату, платную генерацию и WKWebView этот сценарий не проверял.
+Checked: restoring the narrow panel by keyboard, preserving width and collapse after a page reload, focus return after Escape, two languages and themes, a visible state of the official opening and absence of unconfirmed sending. The real chat, scheduled, library, plugins, agents and profile are opened through fixed routes in a separate window of a supported browser or an ordinary browser; cookies and profile stay there. An IPC response about window choice does not mean sign-in. This scenario did not check native payment, paid generation or WKWebView.

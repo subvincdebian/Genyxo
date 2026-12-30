@@ -23,6 +23,7 @@ import { TrashService } from "./trash.service";
 import { WorkspaceService } from "./workspace.service";
 import { ChatService } from "../chat.service";
 import { ScheduledService } from "../scheduled/scheduled.service";
+import { UsersService } from "../../users/users.service";
 import { ShareService } from "../share/share.service";
 
 class StopGenerationDto {
@@ -46,6 +47,7 @@ class ObjectBodyPipe implements PipeTransform {
   }
 }
 type Input = Record<string, any>;
+const CHEAPEST_PAID = 5;
 type AuthRequest = { user: { id: number } };
 
 @ApiTags("Chat Workspace")
@@ -59,7 +61,18 @@ export class WorkspaceController {
     private readonly scheduledTasks: ScheduledService,
     private readonly shares: ShareService,
     private readonly trash: TrashService,
+    private readonly users: UsersService,
   ) {}
+
+  private async withCredits(userId: number, preferences: Input) {
+    const ready = await Promise.all([
+      this.users.getBalance(userId),
+      this.users.hasToppedUp(userId),
+    ])
+      .then(([balance, bought]) => bought && balance >= CHEAPEST_PAID)
+      .catch(() => false);
+    return { ...preferences, autoCreditsReady: ready };
+  }
 
   /**
    * Chats whose reply is still generating, for the sidebar shimmer, and when
@@ -259,14 +272,20 @@ export class WorkspaceController {
   ) {
     return this.workspace.savePin(req.user.id, body);
   }
-  @Get("preferences") preferences(@Request() req: AuthRequest) {
-    return this.workspace.getPreferences(req.user.id);
+  @Get("preferences") async preferences(@Request() req: AuthRequest) {
+    return this.withCredits(
+      req.user.id,
+      await this.workspace.getPreferences(req.user.id),
+    );
   }
-  @Patch("preferences") updatePreferences(
+  @Patch("preferences") async updatePreferences(
     @Request() req: AuthRequest,
     @Body(ObjectBodyPipe) body: Input,
   ) {
-    return this.workspace.savePreferences(req.user.id, body);
+    return this.withCredits(
+      req.user.id,
+      await this.workspace.savePreferences(req.user.id, body),
+    );
   }
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get("library")

@@ -235,7 +235,8 @@ services:
   # its own network; it refuses private and internal addresses itself.
   browser:
     build:
-      context: ./apps/browser
+      context: .
+      dockerfile: apps/browser/Dockerfile
     container_name: genyxo-browser-dev
     restart: unless-stopped
     environment:

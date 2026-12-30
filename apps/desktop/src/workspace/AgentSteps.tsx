@@ -44,36 +44,6 @@ function Hunks({ hunks }: { hunks: readonly PatchHunk[] }) {
   );
 }
 
-export function GitDiff({ source }: { source: string }) {
-  const lines = source.replace(/\n$/, "").split("\n");
-  const start = Math.max(
-    0,
-    lines.findIndex((line) => line.startsWith("@@")),
-  );
-  return (
-    <pre className="gx-diff" tabIndex={0}>
-      <span className="gx-hunk">
-        {lines.slice(start).map((line, index) => (
-          <span
-            key={index}
-            className={
-              line.startsWith("+")
-                ? "is-add"
-                : line.startsWith("-")
-                  ? "is-remove"
-                  : line.startsWith("@@")
-                    ? "is-place"
-                    : "is-context"
-            }
-          >
-            {line || " "}
-          </span>
-        ))}
-      </span>
-    </pre>
-  );
-}
-
 function ChangePreview({
   project,
   path,

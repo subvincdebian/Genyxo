@@ -27,10 +27,11 @@ import type {
   Rating,
   SkillView,
 } from "./contracts";
+import type { Usage } from "../native-workspace/account-data";
 import { useDeleted } from "./restore";
 import { linkFolder } from "./local-marks";
 import { announce } from "./notices";
-import { signal } from "./signals";
+import { fileTab, joinSides, sides } from "./side-instance";
 import { usePreferences } from "./preferences-context";
 import { welcomeKey } from "./welcome-answers";
 import { isOwnModel } from "./own-keys";
@@ -49,6 +50,7 @@ export type PluginsLocation = Readonly<{
   scope?: SkillScope;
   list?: string;
   plugin?: string;
+  settings?: boolean;
 }>;
 export type View =
   | Readonly<{ page: "chat"; key: string }>
@@ -70,6 +72,7 @@ export type SettingsTab =
   | "voice"
   | "keyboard"
   | "desktop"
+  | "browser"
   | "code"
   | "capabilities"
   | "keys"
@@ -85,6 +88,7 @@ export type SettingsTab =
 
 export const chats = new ChatStore(api);
 export const artifacts = new ArtifactStore(api);
+joinSides(chats, artifacts);
 const modelKey = "genyxo.desktop.model.v1";
 const noOwnModels: readonly OwnModel[] = [];
 
@@ -147,6 +151,7 @@ type Workspace = Readonly<{
   profileFailed: boolean;
   refreshProfile: () => Promise<void>;
   credits: number | null;
+  refreshCredits: () => Promise<Usage | null>;
   settings: SettingsTab | null;
   settingsSpot: SettingsSpot | null;
   openSettings: (tab: SettingsTab | null, spot?: SettingsSpot) => void;
@@ -350,8 +355,12 @@ export function WorkspaceProvider({
       const title =
         conversations?.find((item) => item.id === chat.conversationId)?.title ||
         chat.title;
-      void import("./code-instance")
-        .then(({ asksFor, codeStore }) => {
+      void Promise.all([
+        import("./code-instance"),
+        import("./browser-instance"),
+      ])
+        .then(([{ asksFor, codeStore }, { browserAgent }]) => {
+          if (browserAgent.holds(chat.key)) return;
           if (asksFor(chat.key))
             return announce(
               "asks",
@@ -375,6 +384,11 @@ export function WorkspaceProvider({
     };
   }, [changeProject, conversations, projects, t]);
 
+  const refreshCredits = useCallback(async () => {
+    const usage = await api.usage(7);
+    if (usage) setCredits(usage.creditsBalance);
+    return usage;
+  }, []);
   const refreshProfile = useCallback(async () => {
     try {
       const next = await api.profile();
@@ -437,10 +451,7 @@ export function WorkspaceProvider({
         () => {},
       );
     loadSections();
-    void api
-      .usage(7)
-      .then((usage) => usage && setCredits(usage.creditsBalance))
-      .catch(() => {});
+    void refreshCredits().catch(() => {});
     const online = () => void refreshConversations();
     const windows = new BroadcastChannel("genyxo.desktop.conversations");
     windows.onmessage = () => {
@@ -457,7 +468,7 @@ export function WorkspaceProvider({
       windows.close();
       shareChange.current = () => {};
     };
-  }, [refreshConversations, refreshProfile, refreshProjects]);
+  }, [refreshConversations, refreshCredits, refreshProfile, refreshProjects]);
 
   const saveSections = useCallback<Workspace["saveSections"]>(
     async (next) => {
@@ -528,7 +539,7 @@ export function WorkspaceProvider({
       const key = chats.create(null);
       const file = artifacts.create(kind, key);
       navigate({ page: "chat", key });
-      signal("artifact", file);
+      sides.reveal(key, fileTab(file));
     },
     [navigate],
   );
@@ -627,6 +638,7 @@ export function WorkspaceProvider({
               t("Chat deleted", "Чат удалён"),
               () => void refreshConversations(),
             );
+            for (const id of [conversation.id, ...helpers]) sides.forget(id);
             const opened = chats.find(conversation.id);
             if (!opened) return;
             chats.remove(conversation.id);
@@ -721,6 +733,7 @@ export function WorkspaceProvider({
       profileFailed,
       refreshProfile,
       credits,
+      refreshCredits,
       settings,
       settingsSpot,
       openSettings,
@@ -752,6 +765,7 @@ export function WorkspaceProvider({
       projects,
       projectsFailed,
       refreshConversations,
+      refreshCredits,
       refreshProfile,
       refreshProjects,
       saveSections,

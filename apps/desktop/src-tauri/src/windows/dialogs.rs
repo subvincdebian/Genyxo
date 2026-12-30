@@ -20,7 +20,7 @@ fn ask(owner: isize, text: &str, icon: MESSAGEBOX_STYLE) -> bool {
         MessageBoxW(
             Some(HWND(owner as *mut _)),
             PCWSTR(text.as_ptr()),
-            w!("Genyxo Desktop"),
+            w!("Genyxo"),
             MB_OKCANCEL | MB_DEFBUTTON2 | icon | MB_SETFOREGROUND,
         )
     };

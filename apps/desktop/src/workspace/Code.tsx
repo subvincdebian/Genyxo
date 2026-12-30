@@ -10,7 +10,18 @@ import { useExplain } from "./use-code-explain";
 import { useFolders } from "./use-folders";
 
 let lastTask: string | null = null;
+const followers = new Set<() => void>();
 export const currentCodeTask = () => lastTask;
+export const onCodeTask = (listener: () => void) => {
+  followers.add(listener);
+  return () => {
+    followers.delete(listener);
+  };
+};
+function setLastTask(key: string) {
+  lastTask = key;
+  for (const listener of followers) listener();
+}
 
 export function CodeView({ initial }: { initial?: string }) {
   const { chats, navigate } = useWorkspace();
@@ -40,7 +51,7 @@ export function CodeView({ initial }: { initial?: string }) {
   const chosen = owner === NO_FOLDER ? null : (owner ?? picked);
   const missing = !chats.get(task);
   useEffect(() => {
-    lastTask = task;
+    setLastTask(task);
     if (missing)
       navigate(
         { page: "code", task: chats.create(null, "code-") },
@@ -62,7 +73,7 @@ export function CodeView({ initial }: { initial?: string }) {
   useSignal("folder", add);
 
   const openTask = (key: string) => {
-    lastTask = key;
+    setLastTask(key);
     navigate({ page: "code", task: key });
   };
   const select = (id: string | null) => {
@@ -90,7 +101,6 @@ export function CodeView({ initial }: { initial?: string }) {
         project={project}
         projects={data}
         chatKey={task}
-        onNew={() => openTask(chats.create(null, "code-"))}
         onChange={put}
         onSelect={select}
         onOpen={add}

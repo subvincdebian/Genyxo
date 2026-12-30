@@ -163,18 +163,27 @@ async function writing(page) {
   await button(page, "Остановить").waitFor();
   const emit = (value) => page.evaluate((item) => window.qa.emit(item), value);
   await emit({ status: "conversation", conversationId: 12 });
-  await emit({ token: "1. Открыть меню\n2. Исправить отступ" });
+  await emit({
+    token:
+      'Исправлю меню.\n\n```genyxo-plan\n{"steps": ["Открыть меню", "Исправить отступ", "Проверить тестами"]}\n```',
+  });
   await emit({ status: "done" });
   await button(page, "Начать по плану").waitFor();
+  assert.equal(await page.locator(".gx-plan li").count(), 3);
+  await button(page, "Изменить план").click();
+  assert.equal((await area.inputValue()).trim(), "Измени план:");
+  await area.fill("");
   await shot(page, "plan-ready");
   await button(page, "Начать по плану").click();
   await page.waitForFunction(() => window.qa.turns.length === 2);
   assert.equal(await page.locator(".gx-mode", { hasText: "План" }).count(), 0);
   await emit({
-    token: `Проверяю.\n\n${block({ tool: "run", command: "npm test" })}`,
+    token: `Проверяю.\n\n\`\`\`genyxo-plan\n{"done": 2}\n\`\`\`\n\n${block({ tool: "run", command: "npm test" })}`,
   });
   await emit({ status: "done" });
   await button(page, "Выполнить").waitFor();
+  assert.equal(await page.locator('.gx-plan li[data-state="done"]').count(), 2);
+  assert.equal(await button(page, "Начать по плану").count(), 0);
   await shot(page, "ask-command");
   await button(page, "Выполнить").click();
   await page.waitForFunction(() => window.qa.turns.length === 3);

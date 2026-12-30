@@ -41,7 +41,7 @@ export async function DownloadPage({ language = "en" }: { language?: SiteLanguag
           extra: [
             {
               "@type": "SoftwareApplication",
-              name: "Genyxo Desktop",
+              name: "Genyxo",
               applicationCategory: "ProductivityApplication",
               operatingSystem: "Windows, macOS 14",
               url: `${SITE_URL}${localizedPath(language, PATH)}`,

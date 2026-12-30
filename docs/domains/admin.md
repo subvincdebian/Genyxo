@@ -1,66 +1,66 @@
-# Портал команды
+# Team portal
 
-[Домены backend](README.md)
+[Backend domains](README.md)
 
-Рабочее место команды: показатели, люди, платежи, обращения, журнал и состояние сервиса. Содержимое чатов в портале не показывается. Код: [роли и вход](../../apps/backend/src/staff), [показатели](../../apps/backend/src/metrics), [люди и платежи](../../apps/backend/src/admin), [экраны](../../apps/web/src/fsd/pages/admin).
+The team's workplace: metrics, people, payments, support requests, log and service status. Chat content is not shown in the portal. Code: [roles and sign-in](../../apps/backend/src/staff), [metrics](../../apps/backend/src/metrics), [people and payments](../../apps/backend/src/admin), [screens](../../apps/web/src/fsd/pages/admin).
 
-## Адрес
+## Address
 
-Переменная `ADMIN_HOST` задаёт отдельный адрес, например `admin.example.com`: только имя, без `https://` и пути. Одинаковое значение нужно и сайту, и API.
+The `ADMIN_HOST` variable sets a separate address, for example `admin.example.com`: the name only, without `https://` and a path. Both the site and the API need the same value.
 
-1. В DNS добавьте для этого имени запись на тот же сайт (`CNAME` или `A`, как у основного домена).
-2. На хостинге сайта подключите имя как ещё один домен и дождитесь сертификата. Если перед сайтом стоит собственный прокси, добавьте имя в `server_name` и передавайте исходный `Host`.
-3. Задайте `ADMIN_HOST` сайту и API и перезапустите оба.
-4. Проверьте: на новом адресе открывается вход, на основном `/admin` и `/dashboard` отвечают обычной страницей 404.
+1. In DNS, add a record for this name pointing to the same site (`CNAME` or `A`, as for the main domain).
+2. On the site hosting, connect the name as one more domain and wait for the certificate. If your own proxy sits in front of the site, add the name to `server_name` and pass the original `Host`.
+3. Set `ADMIN_HOST` for the site and API and restart both.
+4. Check: the sign-in opens at the new address, and on the main one `/admin` and `/dashboard` respond with the regular 404 page.
 
-На адресе портала работают только его разделы, вход, `/api`, `/auth` и файлы сайта. Поиск его не индексирует, ответы не кэшируются. Без `ADMIN_HOST` портал отвечает на `/admin` участникам команды, остальным там 404. Скрытый адрес не заменяет проверку прав: права проверяет каждый маршрут API.
+Only the portal's sections, sign-in, `/api`, `/auth` and the site files work at the portal address. Search engines do not index it, responses are not cached. Without `ADMIN_HOST`, the portal responds at `/admin` to team members, and others get a 404 there. A hidden address does not replace a permission check: every API route checks the rights.
 
-Сессия принадлежит одному адресу. Пункт меню аккаунта переносит вход на портал по одноразовой ссылке, прямой вход использует тот же пароль и код из письма.
+A session belongs to one address. An account menu item moves the sign-in to the portal through a one-time link, direct sign-in uses the same password and the code from the email.
 
-## Роли
+## Roles
 
-Права описаны одной картой в [staff-roles.ts](../../apps/backend/src/staff/staff-roles.ts). Новый маршрут без указанного права закрыт.
+Rights are described by a single map in [staff-roles.ts](../../apps/backend/src/staff/staff-roles.ts). A new route without a specified right is closed.
 
-| Роль          | Что доступно                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| Владелец      | Всё, включая других владельцев, администраторов и дневной лимит расходов на ИИ                         |
-| Администратор | Всё, кроме управления владельцами и администраторами и изменения лимита расходов                       |
-| Финансы       | Выручка, цены, платежи, счета, кредиты. О людях видны только имя и почта                               |
-| Поддержка     | Обращения, карточка человека без платежей, подарок до 500 кредитов за раз и 2000 в день                |
-| Аналитик      | Все сводные показатели и их выгрузка, без персональных данных                                          |
-| Инвестор      | Одна страница: рост, возвращение людей, выручка, маржа. Без имён и списков, группы до 5 человек скрыты |
+| Role          | What is available                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| Owner         | Everything, including other owners, administrators and the daily AI spend limit                             |
+| Administrator | Everything except managing owners and administrators and changing the spend limit                           |
+| Finance       | Revenue, prices, payments, invoices, credits. Only the name and email of people are visible                 |
+| Support       | Support requests, a person's card without payments, a gift of up to 500 credits at a time and 2,000 per day |
+| Analyst       | All summary metrics and their export, without personal data                                                 |
+| Investor      | One page: growth, returning people, revenue, margin. No names or lists, groups of up to 5 people are hidden |
 
-Последнего активного владельца нельзя убрать, понизить, приостановить или удалить вместе с аккаунтом. Смена роли завершает сессии человека в портале. При переходе на эту версию администратор с наименьшим номером становится владельцем, остальные остаются администраторами.
+The last active owner cannot be removed, demoted, suspended or deleted together with the account. A role change ends the person's portal sessions. On upgrading to this version, the administrator with the lowest number becomes the owner, the others remain administrators.
 
-## Второй шаг
+## Second step
 
-При первом входе человек добавляет ключ в приложение-аутентификатор и получает 10 одноразовых резервных кодов. Код открывает портал на 12 часов для этого входа. Изменение ролей, кредитов, платежей, доступа, лимитов и выгрузки просят новый код, если последний введён больше 15 минут назад. Владелец может сбросить второй шаг другому человеку, это остаётся в журнале.
+At first sign-in, a person adds a key to an authenticator app and receives 10 one-time backup codes. A code opens the portal for 12 hours for this sign-in. Changing roles, credits, payments, access, limits and exports ask for a new code if the last one was entered more than 15 minutes ago. An owner can reset the second step for another person, this remains in the log.
 
-## Показатели
+## Metrics
 
-День считается по UTC. Сравнение берёт предыдущий отрезок той же длины. Закрытые дни считает ежедневное обслуживание, текущий день считается сразу и хранится минуту.
+A day is counted in UTC. A comparison takes the previous interval of the same length. Closed days are computed by weekly maintenance or when a report first needs them, the current day is computed immediately and stored for a minute.
 
-| Показатель               | Определение                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| DAU, WAU, MAU            | Разные люди, которые пользовались сервисом за 1, 7 и 30 дней. DAU за период усреднён  |
-| DAU / MAU                | Доля активных за день среди активных за месяц                                         |
-| Активация                | Доля новых аккаунтов с первым сообщением в течение 24 часов                           |
-| Возвращение              | Доля аккаунтов одной недели создания, активных в каждую следующую неделю              |
-| Валовая и чистая выручка | Оплаченные заказы периода; чистая без возвратов. Комиссии платёжных систем не вычтены |
-| Конверсия                | Доля плативших среди активных за период                                               |
-| ARPU, ARPPU              | Чистая выручка на активного и на платившего человека                                  |
-| Стоимость ИИ             | Оценка: цена провайдера, если он её сообщил, иначе токены по таблице цен              |
-| Валовая маржа            | Чистая выручка минус стоимость ИИ. Хостинг и комиссии не входят                       |
+| Metric                | Definition                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| DAU, WAU, MAU         | Distinct people who used the service over 1, 7 and 30 days. DAU for a period is averaged |
+| DAU / MAU             | Share of daily actives among monthly actives                                             |
+| Activation            | Share of new accounts with a first message within 24 hours                               |
+| Retention             | Share of accounts created in one week that are active in each following week             |
+| Gross and net revenue | Paid orders of the period; net excludes refunds. Payment system fees are not deducted    |
+| Conversion            | Share of payers among actives for the period                                             |
+| ARPU, ARPPU           | Net revenue per active and per paying person                                             |
+| AI cost               | Estimate: the provider price, if it reported one, otherwise tokens by the price table    |
+| Gross margin          | Net revenue minus AI cost. Hosting and fees are not included                             |
 
-Кредиты продаются разовыми покупками, поэтому MRR, ARR и отток подписок не считаются. Данные, которых раньше не было, не восстанавливаются: портал пишет, с какой даты собирается показатель. Дата создания старых аккаунтов взята из первого известного события, остальные учтены как «до начала учёта». Записи об активности хранятся 400 дней и содержат только день, человека и поверхность: сайт, Desktop или API.
+Credits are sold as one-time purchases, so MRR, ARR and subscription churn are not computed. Data that did not exist before is not restored: the portal states from which date a metric is collected. The creation date of old accounts is taken from the first known event, the rest are counted as "before tracking began". Activity records are kept for 400 days and contain only the day, the person and the surface: site, Desktop or API.
 
-## Лимит расходов на ИИ
+## AI spend limit
 
-`AI_DAILY_SPEND_LIMIT_USD` и `AI_DAILY_ACCOUNT_SPEND_LIMIT_USD` задают начальные значения в долларах за день UTC, пустое значение выключает лимит. Владелец меняет их в разделе «Система», сохранённое значение важнее переменных. При 80% и 100% команда получает оповещение. При 100% бесплатные ответы останавливаются до полуночи UTC, аккаунты с балансом работают дальше.
+`AI_DAILY_SPEND_LIMIT_USD` and `AI_DAILY_ACCOUNT_SPEND_LIMIT_USD` set the initial values in dollars per UTC day, an empty value turns the limit off. The owner changes them in the "System" section, the saved value takes precedence over the variables. At 80% and 100% the team gets an alert. At 100% free responses stop until midnight UTC, accounts with a balance keep working.
 
-## Проверка изменений
+## Checking changes
 
-- Матрица «маршрут × роль»: [staff-matrix.spec.ts](../../apps/backend/src/staff/staff-matrix.spec.ts). Новый маршрут добавьте в неё.
-- Второй шаг, владельцы, перенос входа: [staff-security.spec.ts](../../apps/backend/src/staff/staff-security.spec.ts), [totp.spec.ts](../../apps/backend/src/staff/totp.spec.ts).
-- Формулы и скрытие малых групп: [product-metrics.spec.ts](../../apps/backend/src/metrics/product-metrics.spec.ts), [ai-usage.spec.ts](../../apps/backend/src/metrics/ai-usage.spec.ts).
-- Экраны и адреса: [admin.spec.ts](../../apps/web/tests/admin.spec.ts), [support.spec.ts](../../apps/web/tests/support.spec.ts).
+- The "route × role" matrix: [staff-matrix.spec.ts](../../apps/backend/src/staff/staff-matrix.spec.ts). Add a new route to it.
+- Second step, owners, sign-in transfer: [staff-security.spec.ts](../../apps/backend/src/staff/staff-security.spec.ts), [totp.spec.ts](../../apps/backend/src/staff/totp.spec.ts).
+- Formulas and hiding of small groups: [product-metrics.spec.ts](../../apps/backend/src/metrics/product-metrics.spec.ts), [ai-usage.spec.ts](../../apps/backend/src/metrics/ai-usage.spec.ts).
+- Screens and addresses: [admin.spec.ts](../../apps/web/tests/admin.spec.ts), [support.spec.ts](../../apps/web/tests/support.spec.ts).

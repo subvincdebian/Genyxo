@@ -28,7 +28,6 @@ export type DesktopPrefs = Readonly<{
   downloads: string | null;
   askWhere: boolean;
   cacheLimit: number;
-  words: readonly string[];
 }>;
 export type DesktopState = Readonly<{
   prefs: DesktopPrefs;
@@ -37,7 +36,7 @@ export type DesktopState = Readonly<{
   refused: readonly string[];
 }>;
 export const desktopDefaults: DesktopPrefs = {
-  tray: false,
+  tray: true,
   closeToTray: false,
   startHidden: false,
   awake: "off",
@@ -52,7 +51,6 @@ export const desktopDefaults: DesktopPrefs = {
   downloads: null,
   askWhere: false,
   cacheLimit: 0,
-  words: [],
 };
 
 export function readDesktop(value: unknown): DesktopState {
@@ -74,7 +72,6 @@ export function readDesktop(value: unknown): DesktopState {
       downloads: maybe(row.downloads),
       askWhere: row.askWhere === true,
       cacheLimit: cacheLimits.find((size) => size === row.cacheLimit) ?? 0,
-      words: strings(row.words),
     },
     autostart: row.autostart === true,
     folder: maybe(row.downloadsFolder),

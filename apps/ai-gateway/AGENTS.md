@@ -1,3 +1,3 @@
 # apps/ai-gateway
 
-Начните с `cmd` и `internal/httpapi`. При изменении потока проверьте reconnect, отмену и срок хранения фрагментов в `internal/streamstore`. Из каталога модуля выполните `go test ./...`. Сверьте SDK отдельно.
+Start with `cmd` and `internal/httpapi`. When changing a stream, check reconnect, cancellation and fragment retention time in `internal/streamstore`. From the module directory, run `go test ./...`. Check the SDK separately.

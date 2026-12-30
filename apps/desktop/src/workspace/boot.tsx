@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
+import { quietNativeMenu } from "./native-menu";
 import { windowLabel } from "./window-label";
 
+quietNativeMenu();
 const root = document.getElementById("root");
 if (root)
   void (

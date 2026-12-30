@@ -1,7 +1,11 @@
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
 import { StreamMessageDto } from "../dto/stream-message.dto";
-import { ModelType, type PricingService } from "../pricing.service";
+import {
+  ModelType,
+  RESERVE_ONLY,
+  type PricingService,
+} from "../pricing.service";
 import { labelOf } from "../routing/model-router";
 
 const MAX_CATALOG_ITEMS = 128;
@@ -52,6 +56,7 @@ export function nativeModelCatalog(
 ): NativeModelCatalog {
   const models = pricing
     .listModels()
+    .filter(({ id }) => !RESERVE_ONLY.has(id))
     .map(({ id, cost, type }) => textChoice(id, cost, type))
     .filter((model): model is NativeModelChoice => model !== null)
     .sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));

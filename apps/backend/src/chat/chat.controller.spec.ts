@@ -66,3 +66,64 @@ describe("ChatController", () => {
     expect(updateVideoUrl).not.toHaveBeenCalled();
   });
 });
+
+describe("Auto with credits", () => {
+  const hard =
+    "Design and implement a full booking system: database schema, REST API, authentication, tests and deployment. Compare the trade-offs and explain why.";
+  const send = async (options: {
+    bought?: boolean;
+    on?: boolean;
+    deducts?: boolean;
+    dto?: object;
+  }) => {
+    const { bought = true, on = true, deducts = true, dto } = options;
+    const start = jest.fn();
+    const deduct = jest.fn(async () => deducts);
+    const controller = new ChatController(
+      { processStreamingMessage: start } as any,
+      {
+        deductCredits: deduct,
+        getBalance: async () => 500,
+        hasToppedUp: async () => bought,
+      } as any,
+      {} as any,
+      new PricingService(),
+      {} as any,
+      {
+        getPreferences: async () => ({ autoCredits: on }),
+        validateChatInput: async () => undefined,
+      } as any,
+    );
+    await controller.streamMessage(
+      { message: hard, model: "auto", routePreference: "quality", ...dto },
+      { user: { id: 1 } },
+      {
+        raw: { setHeader: jest.fn(), write: jest.fn(), end: jest.fn() },
+      } as any,
+    );
+    return { model: start.mock.calls[0][2], cost: start.mock.calls[0][4] };
+  };
+
+  it("pays only with consent, a purchase and a chat message", async () => {
+    expect(await send({})).toEqual({
+      model: "anthropic/claude-opus-5.6",
+      cost: 75,
+    });
+    for (const options of [
+      { on: false },
+      { bought: false },
+      { dto: { voice: true } },
+      { dto: { mode: "agent" } },
+      {
+        dto: { files: [{ name: "genyxo-code.txt", mime_type: "text/plain" }] },
+      },
+    ])
+      expect((await send(options)).cost).toBe(0);
+  });
+
+  it("answers for free when the credits are gone by then", async () => {
+    const sent = await send({ deducts: false });
+    expect(sent.cost).toBe(0);
+    expect(new PricingService().getCost(sent.model)).toBe(0);
+  });
+});

@@ -69,7 +69,7 @@ export function TaskDialog({ draft, onClose, onCreated }: { draft: TaskDraft; on
   const [date, setDate] = useState(draft.date || dayAfter(0));
   const [time, setTime] = useState(draft.time || "09:00");
   const [timezone, setTimezone] = useState(draft.timezone || here());
-  const [model, setModel] = useState(draft.model || "google/gemini-3.5-flash-lite");
+  const [model, setModel] = useState(draft.model || "google/gemini-3.6-flash");
   const [projectId, setProjectId] = useState(String(draft.projectId || ""));
   const [newChat, setNewChat] = useState(draft.newChat || false);
   const [notify, setNotify] = useState<TaskNotify>(draft.notify || "all");

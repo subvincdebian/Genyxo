@@ -33,6 +33,7 @@ export const groups: readonly Readonly<{
         label: isMac ? ["macOS", "macOS"] : ["Windows", "Windows"],
         icon: "window",
       },
+      { id: "browser", label: ["Browser", "Браузер"], icon: "globe" },
     ],
   },
   {
@@ -138,6 +139,12 @@ const at = (
   }));
 
 export const entries: readonly Entry[] = [
+  ...at("browser", [
+    "chrome",
+    "Work in Chrome and Edge",
+    "Работа в Chrome и Edge",
+    "extension расширение хром эдж side panel боковая панель",
+  ]),
   ...at(
     "general",
     [

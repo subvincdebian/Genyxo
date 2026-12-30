@@ -18,7 +18,13 @@ export function splitTip(value: string): Tip {
 const clamp = (value: number, size: number, room: number) =>
   Math.round(Math.max(EDGE, Math.min(value, room - size - EDGE)));
 
-export function placeTip(owner: Box, tip: Size, room: Size, beside: boolean) {
+export function placeTip(
+  owner: Box,
+  tip: Size,
+  room: Size,
+  beside: boolean,
+  above = false,
+) {
   const middle = owner.left + (owner.width - tip.width) / 2;
   const right = owner.left + owner.width + GAP;
   if (beside && right + tip.width + EDGE <= room.width)
@@ -35,7 +41,9 @@ export function placeTip(owner: Box, tip: Size, room: Size, beside: boolean) {
   return {
     left: clamp(middle, tip.width, room.width),
     top: clamp(
-      under + tip.height + EDGE > room.height && over >= EDGE ? over : under,
+      (above || under + tip.height + EDGE > room.height) && over >= EDGE
+        ? over
+        : under,
       tip.height,
       room.height,
     ),

@@ -5,7 +5,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { GitDiff } from "./AgentSteps";
 import { useExplain } from "./use-code-explain";
 import { codeApi, type CodeEntry, type CodeProject } from "./code-api";
 import { codeStore } from "./code-instance";
@@ -21,6 +20,8 @@ import { CodeText } from "./CodeView";
 import { usePreferences } from "./preferences-context";
 import { fileTreeKey, goFileKey } from "./shortcuts";
 import { afterClose } from "./side-tabs";
+import { sides } from "./side-instance";
+import type { SideTab } from "./side-tabs";
 import { useSignal } from "./signals";
 import { Tabs } from "./Tabs";
 import {
@@ -106,27 +107,19 @@ function Folder({
   );
 }
 
-export function FileView({
+function FileView({
   project,
   path,
-  mode,
   version,
-  onBack,
 }: {
   project: string;
   path: string;
-  mode: "file" | "diff";
   version?: number;
-  onBack?: () => void;
 }) {
-  const { t } = usePreferences();
   const explain = useExplain();
   const load = useCallback(
-    async () =>
-      mode === "diff"
-        ? codeApi.diff(project, path)
-        : (await codeApi.read(project, path)).content,
-    [mode, path, project],
+    async () => (await codeApi.read(project, path)).content,
+    [path, project],
   );
   const { data, error, reload } = useRemote(load);
   const seen = useRef(version);
@@ -138,9 +131,6 @@ export function FileView({
   return (
     <div className="gx-file">
       <header>
-        {onBack && (
-          <IconButton icon="back" label={t("Back", "Назад")} onClick={onBack} />
-        )}
         <span title={path}>{path}</span>
         {data !== null && <CopyButton value={() => data} />}
       </header>
@@ -148,22 +138,13 @@ export function FileView({
         <Problem text={explain(error)} onRetry={() => void reload()} />
       )}
       {error === null && data === null && <Loading rows={14} shape="source" />}
-      {data !== null &&
-        (mode === "diff" ? (
-          data.trim() ? (
-            <GitDiff source={data} />
-          ) : (
-            <p className="gx-block-text">
-              {t("No text changes.", "Текстовых изменений нет.")}
-            </p>
-          )
-        ) : (
-          <pre className="gx-source" tabIndex={0}>
-            <code>
-              <CodeText source={data} language={languageOf(path)} />
-            </code>
-          </pre>
-        ))}
+      {data !== null && (
+        <pre className="gx-source" tabIndex={0}>
+          <code>
+            <CodeText source={data} language={languageOf(path)} />
+          </code>
+        </pre>
+      )}
     </div>
   );
 }
@@ -392,13 +373,27 @@ function FilesMenu({
   );
 }
 
-export function FilesTab({ project }: { project: CodeProject }) {
+export function FilesTab({
+  project,
+  tab,
+}: {
+  project: CodeProject;
+  tab: SideTab;
+}) {
   const { t } = usePreferences();
   const [options, setOptions] = useState(() =>
     readFilesOptions(localStorage.getItem(optionsKey)),
   );
-  const [opened, setOpened] = useState<readonly string[]>([]);
-  const [current, setCurrent] = useState<string | null>(null);
+  const kept = tab.folder === project.id ? tab : null;
+  const [opened, setOpened] = useState<readonly string[]>(kept?.paths ?? []);
+  const [current, setCurrent] = useState<string | null>(kept?.path ?? null);
+  useEffect(() => {
+    sides.patch(tab.id, {
+      folder: project.id,
+      paths: opened,
+      path: current ?? undefined,
+    });
+  }, [current, opened, project.id, tab.id]);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [tree, setTree] = useState(0);
@@ -481,7 +476,6 @@ export function FilesTab({ project }: { project: CodeProject }) {
               <FileView
                 project={project.id}
                 path={path}
-                mode="file"
                 version={finished + refreshed}
               />
             </div>

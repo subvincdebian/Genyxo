@@ -706,6 +706,8 @@ export type Preferences = Readonly<{
   customInstructions: string;
   responseLanguage: string;
   memory: boolean;
+  autoCredits: boolean;
+  autoCreditsReady: boolean;
   timezone: string;
   sidebar: SidebarLayout;
   sections: readonly ChatSection[];
@@ -741,6 +743,8 @@ export function readServerPreferences(value: unknown): Preferences {
     customInstructions: text(row.customInstructions),
     responseLanguage: text(row.responseLanguage, "auto"),
     memory: row.memory !== false,
+    autoCredits: row.autoCredits === true,
+    autoCreditsReady: row.autoCreditsReady === true,
     timezone: text(row.timezone, "UTC"),
     sidebar: { order: strings(sidebar.order), hidden: strings(sidebar.hidden) },
     sections: rows(row.sections, (item) => {

@@ -6,11 +6,11 @@ export type DemoModelTab = "chat" | "image" | "video";
 export interface DemoModel { id: string; name: string; provider: string; logo: string; tab: DemoModelTab; mono?: boolean }
 
 export const demoModels: DemoModel[] = [
-  { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
+  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
   { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
-  { id: "claude-opus-5.5", name: "Claude Opus 5.5", provider: "Claude", logo: "/images/models/claude-ai.svg", tab: "chat" },
-  { id: "gpt-6.1-sol", name: "GPT-6.1 Sol", provider: "OpenAI", logo: "/images/models/openai.svg", tab: "chat", mono: true },
-  { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
+  { id: "claude-opus-5.6", name: "Claude Opus 5.6", provider: "Claude", logo: "/images/models/claude-ai.svg", tab: "chat" },
+  { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", provider: "OpenAI", logo: "/images/models/openai.svg", tab: "chat", mono: true },
+  { id: "gemini-4-neon", name: "Gemini 4 Neon", provider: "Gemini", logo: "/images/models/gemini.svg", tab: "chat" },
   { id: "gpt-oss-120b", name: "GPT-OSS 120B", provider: "OpenAI", logo: "/images/models/openai.svg", tab: "chat", mono: true },
   { id: "qwen-3.8", name: "Qwen 3.8", provider: "Qwen", logo: "/images/models/qwen.svg", tab: "chat", mono: true },
   { id: "nemotron-3-ultra", name: "Nemotron 3 Ultra", provider: "NVIDIA", logo: "/images/models/nvidia-nemotron.svg", tab: "chat" },
@@ -72,7 +72,7 @@ const en: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Launch plan for a coffee brand", turn: {
-      prompt: "Plan the launch of our new cold-brew line. Use the brief I attached.", model: "claude-opus-5.5", thought: 4,
+      prompt: "Plan the launch of our new cold-brew line. Use the brief I attached.", model: "claude-opus-5.6", thought: 4,
       steps: [{ icon: "file", verb: "Read", target: "brand-brief.pdf" }, { icon: "globe", verb: "Searched", target: "cold brew launch benchmarks" }],
       blocks: [
         { type: "text", text: "Here's a four-week plan built around the tone in your brief - calm, crafted and a little playful." },
@@ -80,7 +80,7 @@ const en: DemoCopy = {
         { type: "text", text: "Want me to draft the launch film script next?" },
       ] } },
     { id: "recap", title: "Email the launch recap", turn: {
-      prompt: "Email the launch recap to the team from my Gmail", model: "gemini-3.5-flash", thought: 3,
+      prompt: "Email the launch recap to the team from my Gmail", model: "gemini-3.8-flash", thought: 3,
       steps: [{ icon: "plugins", verb: "Connected", target: "Gmail" }, { icon: "file", verb: "Read", target: "Launch plan for a coffee brand" }],
       blocks: [
         { type: "text", text: "Here's the draft. Nothing leaves your inbox until you confirm." },
@@ -107,7 +107,7 @@ const en: DemoCopy = {
         { text: "The timer resets on every change, so the value settles only after the user stops typing.", type: "text" },
       ] } },
     { id: "research", title: "Open models - weekly digest", turn: {
-      prompt: "Summarise this week's news about open models", model: "gemini-3.5-flash", thought: 5,
+      prompt: "Summarise this week's news about open models", model: "gemini-3.8-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Searched", target: "open model releases this week" }, { icon: "globe", verb: "Read", target: "4 sources" }],
       blocks: [
         { type: "text", text: "Three things stood out this week:" },
@@ -148,7 +148,7 @@ const uk: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "План запуску кавового бренду", turn: {
-      prompt: "Сплануй запуск нашої нової лінійки колд-брю. Використай бриф, який я додав.", model: "claude-opus-5.5", thought: 4,
+      prompt: "Сплануй запуск нашої нової лінійки колд-брю. Використай бриф, який я додав.", model: "claude-opus-5.6", thought: 4,
       steps: [{ icon: "file", verb: "Прочитав", target: "brand-brief.pdf" }, { icon: "globe", verb: "Знайшов", target: "бенчмарки запусків колд-брю" }],
       blocks: [
         { type: "text", text: "Ось чотиритижневий план у тоні вашого брифу - спокійно, майстерно й трохи грайливо." },
@@ -156,7 +156,7 @@ const uk: DemoCopy = {
         { type: "text", text: "Підготувати сценарій запускового ролика?" },
       ] } },
     { id: "recap", title: "Лист із підсумком запуску", turn: {
-      prompt: "Надішли команді підсумок запуску з мого Gmail", model: "gemini-3.5-flash", thought: 3,
+      prompt: "Надішли команді підсумок запуску з мого Gmail", model: "gemini-3.8-flash", thought: 3,
       steps: [{ icon: "plugins", verb: "Підключив", target: "Gmail" }, { icon: "file", verb: "Прочитав", target: "План запуску кавового бренду" }],
       blocks: [
         { type: "text", text: "Ось чернетка. Нічого не буде надіслано, доки ви не підтвердите." },
@@ -174,7 +174,7 @@ const uk: DemoCopy = {
         { type: "text", text: "Таймер скидається при кожній зміні, тож значення встановлюється лише після того, як користувач перестане друкувати." },
       ] } },
     { id: "research", title: "Відкриті моделі - дайджест тижня", turn: {
-      prompt: "Підсумуй новини тижня про відкриті моделі", model: "gemini-3.5-flash", thought: 5,
+      prompt: "Підсумуй новини тижня про відкриті моделі", model: "gemini-3.8-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Знайшов", target: "релізи відкритих моделей цього тижня" }, { icon: "globe", verb: "Прочитав", target: "4 джерела" }],
       blocks: [
         { type: "text", text: "Цього тижня вирізнилися три речі:" },
@@ -218,7 +218,7 @@ const de: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Launchplan für eine Kaffeemarke", turn: {
-      prompt: "Plane den Launch unserer neuen Cold-Brew-Linie. Nutze das angehängte Briefing.", model: "claude-opus-5.5", thought: 4,
+      prompt: "Plane den Launch unserer neuen Cold-Brew-Linie. Nutze das angehängte Briefing.", model: "claude-opus-5.6", thought: 4,
       steps: [{ icon: "file", verb: "Gelesen", target: "brand-brief.pdf" }, { icon: "globe", verb: "Gesucht", target: "Benchmarks für Cold-Brew-Launches" }],
       blocks: [
         { type: "text", text: "Hier ist ein Vierwochenplan im Ton deines Briefings – ruhig, handwerklich und ein wenig verspielt." },
@@ -226,7 +226,7 @@ const de: DemoCopy = {
         { type: "text", text: "Soll ich als Nächstes das Skript für den Launchfilm schreiben?" },
       ] } },
     { id: "recap", title: "Launch-Zusammenfassung mailen", turn: {
-      prompt: "Schick dem Team die Launch-Zusammenfassung aus meinem Gmail", model: "gemini-3.5-flash", thought: 3,
+      prompt: "Schick dem Team die Launch-Zusammenfassung aus meinem Gmail", model: "gemini-3.8-flash", thought: 3,
       steps: [{ icon: "plugins", verb: "Verbunden", target: "Gmail" }, { icon: "file", verb: "Gelesen", target: "Launchplan für eine Kaffeemarke" }],
       blocks: [
         { type: "text", text: "Hier ist der Entwurf. Nichts verlässt dein Postfach, bevor du bestätigst." },
@@ -241,7 +241,7 @@ const de: DemoCopy = {
       steps: [{ icon: "code", verb: "Bearbeitet", target: "use-debounce.ts" }],
       blocks: [{ ...hookCode }, { type: "text", text: "Der Timer startet bei jeder Änderung neu, sodass sich der Wert erst setzt, wenn der Nutzer aufhört zu tippen." }] } },
     { id: "research", title: "Offene Modelle – Wochenüberblick", turn: {
-      prompt: "Fasse die Neuigkeiten dieser Woche zu offenen Modellen zusammen", model: "gemini-3.5-flash", thought: 5,
+      prompt: "Fasse die Neuigkeiten dieser Woche zu offenen Modellen zusammen", model: "gemini-3.8-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Gesucht", target: "Releases offener Modelle diese Woche" }, { icon: "globe", verb: "Gelesen", target: "4 Quellen" }],
       blocks: [
         { type: "text", text: "Drei Dinge sind diese Woche aufgefallen:" },
@@ -282,7 +282,7 @@ const es: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Plan de lanzamiento para una marca de café", turn: {
-      prompt: "Planifica el lanzamiento de nuestra nueva línea de cold brew. Usa el briefing adjunto.", model: "claude-opus-5.5", thought: 4,
+      prompt: "Planifica el lanzamiento de nuestra nueva línea de cold brew. Usa el briefing adjunto.", model: "claude-opus-5.6", thought: 4,
       steps: [{ icon: "file", verb: "Leído", target: "brand-brief.pdf" }, { icon: "globe", verb: "Buscado", target: "referencias de lanzamientos de cold brew" }],
       blocks: [
         { type: "text", text: "Aquí tienes un plan de cuatro semanas con el tono de tu briefing: sereno, artesanal y un poco juguetón." },
@@ -290,7 +290,7 @@ const es: DemoCopy = {
         { type: "text", text: "¿Quieres que escriba ahora el guion del vídeo de lanzamiento?" },
       ] } },
     { id: "recap", title: "Enviar el resumen del lanzamiento", turn: {
-      prompt: "Envía al equipo el resumen del lanzamiento desde mi Gmail", model: "gemini-3.5-flash", thought: 3,
+      prompt: "Envía al equipo el resumen del lanzamiento desde mi Gmail", model: "gemini-3.8-flash", thought: 3,
       steps: [{ icon: "plugins", verb: "Conectado", target: "Gmail" }, { icon: "file", verb: "Leído", target: "Plan de lanzamiento para una marca de café" }],
       blocks: [
         { type: "text", text: "Aquí está el borrador. Nada sale de tu bandeja hasta que lo confirmes." },
@@ -305,7 +305,7 @@ const es: DemoCopy = {
       steps: [{ icon: "code", verb: "Editado", target: "use-debounce.ts" }],
       blocks: [{ ...hookCode }, { type: "text", text: "El temporizador se reinicia con cada cambio, así que el valor solo se fija cuando el usuario deja de escribir." }] } },
     { id: "research", title: "Modelos abiertos - resumen semanal", turn: {
-      prompt: "Resume las noticias de esta semana sobre modelos abiertos", model: "gemini-3.5-flash", thought: 5,
+      prompt: "Resume las noticias de esta semana sobre modelos abiertos", model: "gemini-3.8-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Buscado", target: "lanzamientos de modelos abiertos esta semana" }, { icon: "globe", verb: "Leído", target: "4 fuentes" }],
       blocks: [
         { type: "text", text: "Esta semana destacaron tres cosas:" },
@@ -346,7 +346,7 @@ const fr: DemoCopy = {
   },
   chats: [
     { id: "launch", title: "Plan de lancement d’une marque de café", turn: {
-      prompt: "Planifie le lancement de notre nouvelle gamme de cold brew. Utilise le brief joint.", model: "claude-opus-5.5", thought: 4,
+      prompt: "Planifie le lancement de notre nouvelle gamme de cold brew. Utilise le brief joint.", model: "claude-opus-5.6", thought: 4,
       steps: [{ icon: "file", verb: "Lu", target: "brand-brief.pdf" }, { icon: "globe", verb: "Recherché", target: "repères de lancements de cold brew" }],
       blocks: [
         { type: "text", text: "Voici un plan sur quatre semaines, dans le ton de votre brief : calme, artisanal et un brin joueur." },
@@ -354,7 +354,7 @@ const fr: DemoCopy = {
         { type: "text", text: "Je rédige ensuite le script du film de lancement ?" },
       ] } },
     { id: "recap", title: "Envoyer le récap du lancement", turn: {
-      prompt: "Envoie le récap du lancement à l’équipe depuis mon Gmail", model: "gemini-3.5-flash", thought: 3,
+      prompt: "Envoie le récap du lancement à l’équipe depuis mon Gmail", model: "gemini-3.8-flash", thought: 3,
       steps: [{ icon: "plugins", verb: "Connecté", target: "Gmail" }, { icon: "file", verb: "Lu", target: "Plan de lancement d’une marque de café" }],
       blocks: [
         { type: "text", text: "Voici le brouillon. Rien ne quitte votre boîte avant votre confirmation." },
@@ -369,7 +369,7 @@ const fr: DemoCopy = {
       steps: [{ icon: "code", verb: "Modifié", target: "use-debounce.ts" }],
       blocks: [{ ...hookCode }, { type: "text", text: "Le minuteur repart à chaque modification : la valeur ne se fixe que lorsque l’utilisateur arrête de taper." }] } },
     { id: "research", title: "Modèles ouverts - résumé de la semaine", turn: {
-      prompt: "Résume l’actualité de la semaine sur les modèles ouverts", model: "gemini-3.5-flash", thought: 5,
+      prompt: "Résume l’actualité de la semaine sur les modèles ouverts", model: "gemini-3.8-flash", thought: 5,
       steps: [{ icon: "globe", verb: "Recherché", target: "sorties de modèles ouverts cette semaine" }, { icon: "globe", verb: "Lu", target: "4 sources" }],
       blocks: [
         { type: "text", text: "Trois choses ressortent cette semaine :" },

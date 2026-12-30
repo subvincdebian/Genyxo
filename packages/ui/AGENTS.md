@@ -1,3 +1,3 @@
 # packages/ui
 
-Перед изменением проверьте [роли токенов](../../docs/design/tokens.md), экспорт и потребителей в web. Сравните темы, клавиатуру, портал и reduced motion. Запустите `pnpm web:check` и `pnpm web:build`.
+Before a change, check the [token roles](../../docs/design/tokens.md), exports and consumers in web. Compare themes, keyboard, portal and reduced motion. Run `pnpm web:check` and `pnpm web:build`.

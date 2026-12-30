@@ -1610,7 +1610,7 @@ button:active {
   border-color: #00f2c3;
 }
 
-/* ГРАФИК */
+/* CHART */
 .chart-header {
   @apply gx:flex;
   @apply gx:justify-between;
@@ -1639,7 +1639,7 @@ button:active {
   color: #000;
 }
 
-/* ТАБЛИЦЫ */
+/* TABLES */
 .tables-grid {
   @apply gx:grid;
   grid-template-columns: 1fr 1fr;
@@ -1680,7 +1680,7 @@ button:active {
   background: rgba(255, 255, 255, 0.02);
 }
 
-/* Статус и Фильтр */
+/* Status and filter */
 .status-pill {
   background: rgba(0, 251, 165, 0.1);
   color: var(--accent);
@@ -1872,7 +1872,7 @@ td {
   color: #fff;
 }
 
-/* --- ПАГИНАЦИИ \ СТРАНИЦЫ --- */
+/* --- PAGINATION \ PAGES --- */
 .pagination-container {
   @apply gx:flex;
   @apply gx:justify-center;
@@ -1919,7 +1919,7 @@ td {
   @apply gx:cursor-not-allowed;
 }
 
-/* --- ПАГИНАЦИИ \ СТРАНИЦЫ --- */
+/* --- PAGINATION \ PAGES --- */
 
 @keyframes fadeIn {
   from {
@@ -1932,13 +1932,13 @@ td {
   }
 }
 
-/* Стили для иконок AI */
+/* AI icon styles */
 
-/* Цвета для разных моделей */ /* Зеленый ChatGPT */ /* Оранжевый Claude */ /* Белый MJ */ /* Синий Gemini */ /* Желтый DALL·E */ /* Фиолетовый Kling */
+/* Colors for different models */ /* Green ChatGPT */ /* Orange Claude */ /* White MJ */ /* Blue Gemini */ /* Yellow DALL·E */ /* Purple Kling */
 
-/* Иконки для пакетов покупки */
+/* Icons for purchase packs */
 
-/* Текстовые стили */
+/* Text styles */
 .bold-white {
   color: #ffffff;
   font-weight: 600;
@@ -1948,13 +1948,13 @@ td {
   font-size: 13px;
 }
 
-/* Контейнер для карточек */
+/* Card container */
 
-/* Стили карточки */
+/* Card styles */
 
-/* Иконка в кружочке */
+/* Icon in a circle */
 
-/* Кнопки */
+/* Buttons */
 .btn-outline {
   background: white;
   border: 1px solid var(--glass-border);
@@ -1985,9 +1985,9 @@ td {
   color: white;
 }
 
-/* --- Новые стили для FAQ (Gemini Style) --- */
+/* --- New FAQ styles (Gemini Style) --- */
 #faqWindow {
-  /* Базовые стили окна */
+  /* Base window styles */
   @apply gx:fixed;
   bottom: 20px;
   right: 20px;
@@ -2016,7 +2016,7 @@ td {
   transform: translateY(0);
 }
 
-/* Шапка окна */
+/* Window header */
 .faq-header {
   @apply gx:flex;
   @apply gx:items-center;
@@ -2035,7 +2035,7 @@ td {
   @apply gx:text-center;
 }
 
-/* Кнопки управления (Назад / Закрыть) */
+/* Control buttons (Back / Close) */
 .faq-icon-btn {
   background: transparent;
   border: none;
@@ -2059,7 +2059,7 @@ td {
   color: #fff;
 }
 
-/* Тело окна (Скроллируемая часть) */
+/* Window body (scrollable part) */
 .faq-body {
   flex-grow: 1;
   @apply gx:overflow-y-auto;
@@ -2067,7 +2067,7 @@ td {
   padding: 0;
 }
 
-/* Кастомный скроллбар */
+/* Custom scrollbar */
 .faq-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -2076,7 +2076,7 @@ td {
   border-radius: 3px;
 }
 
-/* Меню категорий (Главный экран) */
+/* Category menu (main screen) */
 .faq-menu {
   padding: 10px;
   list-style: none;
@@ -2115,7 +2115,7 @@ td {
   color: #666;
 }
 
-/* Экран с контентом (Скрыт по умолчанию) */
+/* Content screen (hidden by default) */
 .faq-content-page {
   @apply gx:hidden;
   padding: 20px;
@@ -2140,7 +2140,7 @@ td {
   margin-bottom: 15px;
 }
 
-/* Подвал (Кнопка репорта) */
+/* Footer (report button) */
 .faq-footer {
   padding: 15px;
   border-top: 1px solid #333;

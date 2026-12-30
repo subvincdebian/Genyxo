@@ -14,7 +14,7 @@ use std::{
 use tauri::{Emitter, EventTarget, State, Url, WebviewWindow};
 use tokio::sync::watch;
 
-const EVENT: &str = "desktop:workspace-chat";
+pub(crate) const EVENT: &str = "desktop:workspace-chat";
 const BASE: &str = native_api!("/workspace/");
 const PUBLIC_ORIGIN: &str = "https://genyxo.com";
 const MEDIA: &str = "/api/chat/media/";
@@ -173,7 +173,7 @@ impl Failure {
     }
 }
 
-type Reply<T> = Result<T, Failure>;
+pub(crate) type Reply<T> = Result<T, Failure>;
 
 fn failure_code(status: StatusCode) -> &'static str {
     match status.as_u16() {
@@ -239,7 +239,7 @@ async fn refusal(account: &Account, lease: &AccountReadLease, response: Response
     }
 }
 
-async fn call(account: &Account, operation: &str, input: &Value) -> Reply<Value> {
+pub(crate) async fn call(account: &Account, operation: &str, input: &Value) -> Reply<Value> {
     if !OPERATIONS.contains(&operation) || !input.is_object() {
         return Err(Failure::code("invalid"));
     }
@@ -447,7 +447,7 @@ pub(crate) struct Turns(Arc<Mutex<HashMap<String, Run>>>);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct TurnEvent<'a> {
+pub(crate) struct TurnEvent<'a> {
     client_request_id: &'a str,
     seq: u32,
     event: Value,
@@ -553,6 +553,17 @@ pub(crate) fn desktop_workspace_stream(
     if !crate::pet_window::companion_window(&window) {
         return Err(Failure::code("forbidden"));
     }
+    stream(&account, &turns, turn, move |event| {
+        let _ = window.emit_to(EventTarget::webview_window(window.label()), EVENT, event);
+    })
+}
+
+pub(crate) fn stream(
+    account: &Account,
+    turns: &Turns,
+    turn: Turn,
+    mut deliver: impl FnMut(TurnEvent<'_>) + Send + 'static,
+) -> Reply<()> {
     if !turn.valid() {
         return Err(Failure::code("invalid"));
     }
@@ -570,21 +581,17 @@ pub(crate) fn desktop_workspace_stream(
         .body(body);
     let key = turn.client_request_id;
     let cancel = turns.reserve(&key)?;
-    let turns = turns.inner().clone();
-    let account = account.inner().clone();
+    let turns = turns.clone();
+    let account = account.clone();
     tauri::async_runtime::spawn(async move {
         let mut seq = 0;
         let mut emit = |event: Value| {
             seq += 1;
-            let _ = window.emit_to(
-                EventTarget::webview_window(window.label()),
-                EVENT,
-                TurnEvent {
-                    client_request_id: &key,
-                    seq,
-                    event,
-                },
-            );
+            deliver(TurnEvent {
+                client_request_id: &key,
+                seq,
+                event,
+            });
         };
         let result = receive(&account, &lease, request, cancel, &mut emit).await;
         let stopped = turns.finish(&key);
@@ -606,18 +613,25 @@ pub(crate) async fn desktop_workspace_stop(
     turns: State<'_, Turns>,
     client_request_id: String,
 ) -> Reply<()> {
-    if !crate::pet_window::companion_window(&window) || !canonical_uuid(&client_request_id) {
+    if !crate::pet_window::companion_window(&window) {
+        return Err(Failure::code("forbidden"));
+    }
+    stop(&account, &turns, client_request_id).await
+}
+
+pub(crate) async fn stop(account: &Account, turns: &Turns, client_request_id: String) -> Reply<()> {
+    if !canonical_uuid(&client_request_id) {
         return Err(Failure::code("forbidden"));
     }
     if !turns.mark(&client_request_id, true) {
         return Ok(());
     }
     let input = json!({ "clientRequestId": client_request_id });
-    if let Err(failure) = call(&account, "chat-stop", &input).await {
+    if let Err(failure) = call(account, "chat-stop", &input).await {
         turns.mark(&client_request_id, false);
         return Err(failure);
     }
-    let turns = turns.inner().clone();
+    let turns = turns.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(STOP_GRACE).await;
         turns.cancel(&client_request_id);
@@ -641,9 +655,13 @@ pub(crate) async fn desktop_workspace_image(
     if !crate::pet_window::companion_window(&window) {
         return Err(Failure::code("forbidden"));
     }
-    let path = media_path(&url).ok_or_else(|| Failure::code("invalid"))?;
+    image(&account, &url).await
+}
+
+pub(crate) async fn image(account: &Account, url: &str) -> Reply<String> {
+    let path = media_path(url).ok_or_else(|| Failure::code("invalid"))?;
     let link = call(
-        &account,
+        account,
         "media-link",
         &json!({ "id": &path[MEDIA.len()..] }),
     )

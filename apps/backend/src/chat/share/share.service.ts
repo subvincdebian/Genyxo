@@ -1,3 +1,4 @@
+import { readSteps } from "../turn/plan-first";
 import { withMediaLinks } from "../media/media-link";
 import { replaceCards } from "../../common/plain-text";
 import { Injectable, NotFoundException } from "@nestjs/common";
@@ -26,6 +27,10 @@ function publicContent(content: string) {
           : `_${card.kind === "video" ? "Video" : "Media"}: ${card.title || ""}_`;
       // Sources stay as data for the page to render; everything private goes.
       if (kind === "sources") return match;
+      if (kind === "plan")
+        return readSteps(match)
+          .map((step, index) => `${index + 1}. ${step}`)
+          .join("\n");
       return "";
     } catch {
       return "";

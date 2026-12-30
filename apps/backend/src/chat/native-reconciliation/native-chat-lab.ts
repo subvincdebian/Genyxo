@@ -3,8 +3,8 @@ import type { FastifyInstance } from "fastify";
 
 const LAB_PATH = "/chat/stream";
 export const LAB_CHAT_MODEL = "lab-deterministic";
-export const LAB_CHAT_FIRST_TOKEN = "Проверка потока Genyxo 🧪";
-export const LAB_CHAT_FINAL_TOKEN = ". Локальная фикстура.";
+export const LAB_CHAT_FIRST_TOKEN = "Genyxo stream check 🧪";
+export const LAB_CHAT_FINAL_TOKEN = ". Local fixture.";
 const MAX_PROMPT_BYTES = 4096;
 const MAX_BODY_BYTES = 27 * 1024;
 const MAX_LAB_REQUESTS = 1024;

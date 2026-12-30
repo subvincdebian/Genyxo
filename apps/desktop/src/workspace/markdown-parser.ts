@@ -1,3 +1,5 @@
+import { readMathTable } from "./math-table.ts";
+
 export type Inline =
   | { kind: "text"; text: string }
   | { kind: "code"; text: string }
@@ -278,7 +280,15 @@ function parseLines(lines: readonly string[], depth: number): readonly Block[] {
     }
     const math = readMath(lines, index);
     if (math) {
-      blocks.push({ kind: "math", tex: math.tex, closed: math.closed });
+      const table = readMathTable(math.tex, math.closed);
+      if (table)
+        blocks.push({
+          kind: "table",
+          align: table.align,
+          head: table.rows[0],
+          rows: table.rows.slice(1),
+        });
+      else blocks.push({ kind: "math", tex: math.tex, closed: math.closed });
       index = math.next;
       continue;
     }

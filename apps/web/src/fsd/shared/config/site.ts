@@ -2,7 +2,7 @@ export const SITE_URL = "https://genyxo.com";
 export const SITE_NAME = "Genyxo";
 export const SITE_TITLE = "Genyxo - Gemini, Claude and 30 free AI models in one chat";
 export const SITE_DESCRIPTION =
-  "Chat with Gemini, Claude, GPT, Llama, Mistral, Nemotron and more in one AI workspace. 30 models are free to use; one credit balance covers the rest.";
+  "Chat with Gemini, Claude, GPT, Llama, Mistral, Nemotron and more in one AI workspace. 37 models are free to use; one credit balance covers the rest.";
 export const SITE_IMAGE = { url: "/images/mainbanner2.png", width: 1200, height: 630, alt: "Genyxo - different AI models, one place to work" };
 export const SITE_TWITTER_HANDLE = "@genyxo_ai";
 export const SITE_LANGUAGES = ["en", "uk", "de", "es", "fr"] as const;

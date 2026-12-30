@@ -1,3 +1,4 @@
+import { REFERRAL_REWARDS } from "../payment/packs";
 import { avatarReference, decodeAvatar, remoteAvatar } from "./avatar";
 import {
   Injectable,
@@ -22,15 +23,6 @@ import {
 import { PaginationQueryDto } from "../common/dto/pagination-query.dto";
 import { frontendUrl } from "../common/frontend-url";
 import { assertNotificationPatch } from "../notifications/notification-preferences";
-
-const REFERRAL_REWARDS: Record<number, number> = {
-  1: 1, // Start AI
-  2: 1, // AI Explorer
-  3: 2.5, // Pro Creator
-  4: 5, // AI Master
-  5: 10, // Power Credits
-  6: 22, // Titan Credits
-};
 
 const BINDING =
   /^(?:(?:Ctrl|Alt|Shift)\+)*(?:Key[A-Z]|Digit[1-9]|Enter|Escape|Backspace|Delete|Space|Slash|Semicolon|Comma|Period|Quote|Backquote|BracketLeft|BracketRight|Backslash|Minus|Equal|Arrow(?:Up|Down|Left|Right))$/;
@@ -672,23 +664,23 @@ export class UsersService {
   }
 
   async generateUniqueReferralCode(): Promise<string> {
-    // Алфавит: большие, маленькие буквы и цифры (убрали похожие символы для удобства юзера)
+    // Alphabet: upper case, lower case and digits, without look-alike characters
     const alphabet =
       "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const size = 10; // Длина 10 символов как в Grass
+    const size = 10; // 10 characters, same as Grass
 
     let code = "";
     // randomInt is uniform; a byte modulo the alphabet favours early letters.
     for (let i = 0; i < size; i++) code += alphabet[randomInt(alphabet.length)];
 
-    // Проверка на уникальность в БД
+    // Check that the code is unique in the database
     const existing = await this.usersRepository.findOne({
       where: { referralCode: code },
-      select: ["id"], // Выбираем только id для скорости
+      select: ["id"], // Select only the id for speed
     });
 
     if (existing) {
-      return this.generateUniqueReferralCode(); // Рекурсия при коллизии
+      return this.generateUniqueReferralCode(); // Retry on collision
     }
 
     return code;
@@ -859,6 +851,16 @@ export class UsersService {
       },
     );
     await this.redisCache.invalidate(userId);
+  }
+
+  hasToppedUp(userId: number): Promise<boolean> {
+    return this.transactionRepository.exists({
+      where: {
+        userId,
+        type: TransactionType.PURCHASE,
+        status: TransactionStatus.APPROVED,
+      },
+    });
   }
 
   async getBalance(userId: number): Promise<number> {

@@ -1,15 +1,15 @@
-# CSS и границы FSD
+# CSS and FSD boundaries
 
-[Web](../README.md) · [Дизайн-система](../../../docs/design/README.md) · [Токены](../../../docs/design/tokens.md)
+[Web](../README.md) · [Design system](../../../docs/design/README.md) · [Tokens](../../../docs/design/tokens.md)
 
-## Каскад
+## Cascade
 
-[Root layout](../app/layout.tsx) импортирует tailwind.css, theme.css, fonts.css, avatar.css и appearance.css. Проверьте фактический порядок импортов при изменении каскада. [Tailwind](../src/fsd/shared/styles/tailwind.css) подключает theme и utilities с префиксом `gx` без Preflight, затем `@genyxo/ui/tokens.css`. Пример утилиты — `gx:flex`.
+The [root layout](../app/layout.tsx) imports tailwind.css, theme.css, fonts.css, avatar.css and appearance.css. Check the actual import order when changing the cascade. [Tailwind](../src/fsd/shared/styles/tailwind.css) connects theme and utilities with the `gx` prefix without Preflight, then `@genyxo/ui/tokens.css`. An example utility is `gx:flex`.
 
-Для локального правила используйте CSS Module рядом с компонентом. Для общей таблицы маршрута проверьте [PostCSS scope](../scripts/postcss-route-scope.cjs), соответствующий layout и селектор контейнера. Не переносите таблицы маршрутов в root без проверки переходов между страницами. В существующих таблицах сохраняйте порядок каскада, единицы, media queries и имена keyframes. Префикс `genyxo-` предотвращает пересечение legacy-анимаций с Tailwind.
+For a local rule, use a CSS Module next to the component. For a shared route stylesheet, check the [PostCSS scope](../scripts/postcss-route-scope.cjs), the corresponding layout and the container selector. Do not move route stylesheets to root without checking transitions between pages. In existing stylesheets, keep the cascade order, units, media queries and keyframes names. The `genyxo-` prefix prevents legacy animations from colliding with Tailwind.
 
-## Импорты
+## Imports
 
-`@/` ведёт в `src/fsd/`. Направление зависимостей — app → pages → widgets → features → entities → shared. [Проверка архитектуры](../scripts/check-architecture.mjs) запрещает восходящие и межслайсовые импорты одного слоя с исключениями для app и shared. Из src нельзя импортировать точки входа App Router.
+`@/` leads to `src/fsd/`. The dependency direction is app → pages → widgets → features → entities → shared. The [architecture check](../scripts/check-architecture.mjs) forbids upward and cross-slice imports within one layer, with exceptions for app and shared. App Router entry points cannot be imported from src.
 
-Из корня выполните `pnpm run web:check`. Линтер проверяет импорты кода. CSS, доступность ассетов, публичный API слайса и реальное поведение темы требуют отдельного review. После изменения CSS проверьте прямую загрузку, клиентский переход и возврат назад.
+From the repository root, run `pnpm run web:check`. The linter checks code imports. CSS, asset availability, the slice's public API and actual theme behaviour require separate review. After changing CSS, check direct load, client-side transition and back navigation.

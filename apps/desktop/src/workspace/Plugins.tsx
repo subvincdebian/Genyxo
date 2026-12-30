@@ -5,6 +5,7 @@ import { byName, filterGroup, includesText } from "./catalog-filters";
 import type { Connection, Plugin, Plugins } from "./contracts";
 import { PluginLogo } from "./PluginLogo";
 import { PluginPage } from "./PluginPage";
+import { PluginSettings } from "./PluginSettings";
 import {
   CatalogHead,
   Crumbs,
@@ -392,6 +393,21 @@ function PluginsCatalog({
   );
 
   const plugin = data?.items.find((item) => item.id === view.plugin);
+  if (view.plugin && plugin && view.settings)
+    return (
+      <PluginSettings
+        key={plugin.id}
+        plugin={plugin}
+        categories={plugin.categories
+          .filter((id) => id !== "popular")
+          .map(
+            (id) => data?.categories.find((item) => item.id === id)?.name ?? id,
+          )
+          .join(", ")}
+        actions={actions}
+        reload={reload}
+      />
+    );
   if (view.plugin && plugin)
     return (
       <PluginPage
@@ -746,7 +762,7 @@ export function PluginsView({ view }: { view: PluginsLocation }) {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [reload]);
-  const place = `plugins/${view.personal ? "personal" : view.tab}/${view.list}/${view.plugin}`;
+  const place = `plugins/${view.personal ? "personal" : view.tab}/${view.list}/${view.plugin}/${view.settings ?? false}`;
   return (
     <Place
       key={place}

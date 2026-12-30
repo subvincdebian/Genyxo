@@ -25,7 +25,12 @@ export type Signal =
   | "file-open"
   | "file-view"
   | "artifact"
-  | "artifact-open";
+  | "artifact-open"
+  | "browser-tab"
+  | "browser-url"
+  | "browser-small"
+  | "browser-marks"
+  | "files";
 type Handler = (value: string) => void;
 
 const handlers = new Map<Signal, Handler[]>();

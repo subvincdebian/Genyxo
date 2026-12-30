@@ -62,6 +62,8 @@ const ALLOWED: Record<string, readonly StaffRole[]> = {
   "GET staff-api/metrics/ai": analysts,
   "GET staff-api/metrics/revenue": [...team, "finance", "analyst"],
   "GET staff-api/metrics/prices": [...team, "finance", "analyst"],
+  "GET staff-api/metrics/prices/watch": [...team, "finance", "analyst"],
+  "POST staff-api/metrics/prices/watch": [...team, "finance", "analyst"],
   "GET staff-api/metrics/board": [...team, "investor"],
   "GET staff-api/metrics/revenue/export": [...team, "finance", "analyst"],
   "GET staff-api/metrics/:report/export": analysts,

@@ -1,5 +1,8 @@
 import { memo, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { ActionRow } from "./AgentSteps";
+import { readBrowserSteps } from "./browser-agent";
+import { browserAgent } from "./browser-instance";
+import { BrowserSteps } from "./BrowserWork";
 import { useWorkspace } from "./app-context";
 import { useChatActions } from "./chat-actions";
 import { COMPACTING, type Message } from "./chat-state";
@@ -21,19 +24,40 @@ import type { Rating } from "./contracts";
 import { Markdown } from "./Markdown";
 import { richHtml } from "./rich-copy";
 import { Moment } from "./Moment";
+import { PlanMoved, PlanOffer, PlanSteps } from "./PlanOffer";
+import { planOf, type PlanWork } from "./plan-steps";
 import { useOwn } from "./own-settings";
 import { usePreferences } from "./preferences-context";
 import { onReading, readAloud, readingNow, stopReading } from "./read-aloud";
 import { signal } from "./signals";
 import { plain } from "./speech";
-import { Button, CopyButton, Icon, IconButton, useFeedback } from "./ui";
-import { WorkLog } from "./WorkLog";
+import { Button, CopyButton, Icon, IconButton, Menu, useFeedback } from "./ui";
+import { Waiting } from "./Waiting";
+import { Elapsed, WorkLog } from "./WorkLog";
 
 export const UserMessage = memo(function UserMessage({
+  chatKey,
   message,
+  before,
+  onAgain,
+  onEdit,
 }: {
+  chatKey: string;
   message: Message;
+  before: number | null;
+  onAgain: (text: string) => void;
+  onEdit: (text: string) => void;
 }) {
+  const { t } = usePreferences();
+  const { chats, conversations } = useWorkspace();
+  const { fork } = useChatActions();
+  const forkLabel = t("Fork from here", "Новая ветка отсюда");
+  const forkHint = t(
+    "Starts a new chat before this message and puts its text in the field.",
+    "Начнёт новый чат до этого сообщения, а его текст будет в поле ввода.",
+  );
+  const againLabel = t("Send again", "Отправить ещё раз");
+  const editLabel = t("Edit in the field", "Изменить в поле ввода");
   const files = message.files.filter(
     (file) => file.name !== RESULTS_FILE && file.name !== PROTOCOL_FILE,
   );
@@ -53,8 +77,44 @@ export const UserMessage = memo(function UserMessage({
       )}
       <div className="gx-bubble">{message.text}</div>
       <div className="gx-message-actions">
-        <CopyButton value={() => message.text} />
         {message.at && <Moment at={message.at} />}
+        {before !== null && (
+          <IconButton
+            icon="fork"
+            label={forkLabel}
+            tip={`${forkLabel}\n${forkHint}`}
+            aria-description={forkHint}
+            onClick={() => {
+              const chat = chats.get(chatKey);
+              if (!chat?.conversationId) return;
+              void fork(
+                {
+                  id: chat.conversationId,
+                  title:
+                    conversations?.find(
+                      (item) => item.id === chat.conversationId,
+                    )?.title || chat.title,
+                  projectId: chat.projectId,
+                },
+                before,
+                message.text,
+              );
+            }}
+          />
+        )}
+        <IconButton
+          icon="retry"
+          label={againLabel}
+          tip={againLabel}
+          onClick={() => onAgain(message.text)}
+        />
+        <IconButton
+          icon="pencil"
+          label={editLabel}
+          tip={editLabel}
+          onClick={() => onEdit(message.text)}
+        />
+        <CopyButton tip value={() => message.text} />
       </div>
     </article>
   );
@@ -109,8 +169,9 @@ function AnswerActions({
     ? t("Unpin chapter", "Открепить главу")
     : t("Pin as a chapter", "Закрепить главу");
   const askLabel = t("Ask in side chat", "Спросить в боковом чате");
-  const goodLabel = t("Good answer", "Хороший ответ");
-  const badLabel = t("Bad answer", "Плохой ответ");
+  const rateLabel = t("Rate the answer", "Оценить ответ");
+  const rateIcon =
+    rating === "up" ? "like" : rating === "down" ? "dislike" : "rate";
   const againLabel = t("Ask again", "Спросить ещё раз");
   return (
     <div className="gx-message-actions">
@@ -145,7 +206,7 @@ function AnswerActions({
           />
           {!side && (
             <IconButton
-              icon="bookmark"
+              icon="pin"
               label={pinLabel}
               tip={pinLabel}
               aria-pressed={chapter}
@@ -178,21 +239,30 @@ function AnswerActions({
               onClick={() => signal("ask", prose)}
             />
           )}
-          <IconButton
-            icon="like"
-            label={goodLabel}
-            tip={goodLabel}
-            aria-pressed={rating === "up"}
+          <Menu
+            className="gx-icon-button gx-rate"
+            label={rateLabel}
+            tip={rateLabel}
             disabled={!id}
-            onClick={() => rate("up")}
-          />
-          <IconButton
-            icon="dislike"
-            label={badLabel}
-            tip={badLabel}
-            aria-pressed={rating === "down"}
-            disabled={!id}
-            onClick={() => rate("down")}
+            trigger={
+              <span className="gx-rate-icon" data-rating={rating ?? undefined}>
+                <Icon name={rateIcon} />
+              </span>
+            }
+            items={[
+              {
+                label: t("Good answer", "Хороший ответ"),
+                icon: "like",
+                checked: rating === "up",
+                onSelect: () => rate("up"),
+              },
+              {
+                label: t("Bad answer", "Плохой ответ"),
+                icon: "dislike",
+                checked: rating === "down",
+                onSelect: () => rate("down"),
+              },
+            ]}
           />
         </>
       )}
@@ -312,6 +382,10 @@ export const Answer = memo(
     onRetry,
     onAgain,
     onSuggestion,
+    onStartPlan,
+    onChangePlan,
+    work,
+    moved,
   }: {
     chatKey: string;
     message: Message;
@@ -328,6 +402,10 @@ export const Answer = memo(
     onRetry: () => void;
     onAgain: () => void;
     onSuggestion: (text: string) => void;
+    onStartPlan: (text: string) => void;
+    onChangePlan: (text: string) => void;
+    work: PlanWork | undefined;
+    moved: boolean;
   }) {
     const { t, explain } = usePreferences();
     const { suggest } = useOwn();
@@ -342,6 +420,16 @@ export const Answer = memo(
     const acting =
       working && /`{3}genyxo-action(?!\n\{"id":)/.test(message.text);
     const acts = !working && reply.actions.length > 0;
+    const browsing = useMemo(
+      () =>
+        !working &&
+        !reply.actions.length &&
+        readBrowserSteps(message.text).length > 0,
+      [message.text, reply, working],
+    );
+    const task = useSyncExternalStore(browserAgent.subscribe, () =>
+      last ? browserAgent.get(chatKey) : undefined,
+    );
     const open = last && message.status === "done";
     const states = acts
       ? reply.actions.map((_, index) => steps[stepKey(message, index)]?.state)
@@ -360,25 +448,27 @@ export const Answer = memo(
     const running = reply.actions.find(
       (_, index) => states[index] === "running",
     );
-    const live = working || (open && acts);
-    const inside = acts && last;
+    const live = working || (open && acts) || task !== undefined;
+    const inside = (acts || browsing) && last;
     const current =
-      message.step === COMPACTING
-        ? t("Compacting the start of the chat", "Сжимаю начало чата")
-        : message.step && message.step !== "Generating response"
-          ? stepName(message.step, t)
-          : t("Thinking", "Думаю");
-    const status = waiting
-      ? t("Waiting for your decision", "Жду вашего решения")
-      : acting
-        ? t("Preparing an action", "Готовлю действие")
-        : working
-          ? message.status === "waiting" || message.step || !prose
-            ? current
-            : t("Writing the answer", "Пишу ответ")
-          : running
-            ? t("Working", "Работаю")
-            : null;
+      message.step === COMPACTING ? (
+        t("Compacting the start of the chat", "Сжимаю начало чата")
+      ) : (
+        <Waiting message={message} since={asked} />
+      );
+    const asking = task?.phase === "asking" || task?.phase === "hands";
+    const status =
+      waiting || asking
+        ? t("Waiting for your decision", "Жду вашего решения")
+        : acting
+          ? t("Preparing an action", "Готовлю действие")
+          : working
+            ? message.status === "waiting" || message.step || !prose
+              ? current
+              : t("Writing the answer", "Пишу ответ")
+            : running || task
+              ? t("Working", "Работаю")
+              : null;
     const hasLog =
       earlier.length > 0 || acts || count > 0 || message.thought !== "";
     return (
@@ -394,7 +484,7 @@ export const Answer = memo(
           <WorkLog
             status={status}
             live={live}
-            asking={waiting}
+            asking={waiting || asking}
             since={working ? asked : null}
             spent={spent}
             steps={count}
@@ -409,6 +499,7 @@ export const Answer = memo(
                   steps={steps}
                   open={false}
                 />
+                <BrowserSteps message={item} />
               </WorkPart>
             ))}
             <Thinking message={message} />
@@ -423,14 +514,26 @@ export const Answer = memo(
                 open={open}
               />
             )}
+            {browsing && <BrowserSteps message={message} />}
           </WorkLog>
         ) : (
           working &&
           (message.status === "waiting" || message.step) && (
-            <p className="gx-working">{current}</p>
+            <p className="gx-waiting">
+              <span className="gx-working">{current}</span>
+              {asked && <Elapsed since={asked} before={spent} />}
+            </p>
           )
         )}
-        {!inside && prose && <Markdown source={prose} live={working} />}
+        {work && <PlanSteps source={work.steps} done={work.done} live={live} />}
+        {!inside && prose && (
+          <PlanMoved value={moved}>
+            <Markdown source={prose} live={working} />
+          </PlanMoved>
+        )}
+        {open && planOf(prose).length > 0 && (
+          <PlanOffer onStart={onStartPlan} onChange={onChangePlan} />
+        )}
         {message.status === "stopped" && (
           <p className="gx-note">{t("Stopped", "Остановлено")}</p>
         )}
@@ -482,7 +585,11 @@ export const Answer = memo(
   },
   ({ earlier: before, ...left }, { earlier: after, ...right }) =>
     sameMessages(before, after) &&
-    (Object.keys(right) as (keyof typeof right)[]).every((key) =>
-      Object.is(left[key], right[key]),
+    (Object.keys(right) as (keyof typeof right)[]).every(
+      (key) =>
+        Object.is(left[key], right[key]) ||
+        (key === "work" &&
+          left.work?.done === right.work?.done &&
+          left.work?.steps === right.work?.steps),
     ),
 );

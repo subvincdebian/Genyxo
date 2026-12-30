@@ -4,9 +4,10 @@ import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useRef, useState } from "react";
 import { useConversationStore } from "@/features/conversation/model/conversation-store";
 import { Floating, credits, type Route } from "./shared";
+import { spendsCredits } from "../../model/auto-credits";
 import { RouteDetails } from "./RouteBadge";
 
-type Draft = { text: string; files: { mime_type: string; name?: string }[]; mode?: string; preference: string };
+type Draft = { text: string; files: { mime_type: string; name?: string }[]; mode?: string; preference: string; credits: boolean };
 
 function readDraft(): Draft | null {
   const select = document.getElementById("modelSelect") as HTMLSelectElement | null;
@@ -27,6 +28,7 @@ function readDraft(): Draft | null {
     files: attached.map((file) => ({ mime_type: file.mimeType || "application/octet-stream", name: file.name.slice(0, 255) })),
     mode: collected.mode,
     preference,
+    credits: spendsCredits(),
   };
 }
 

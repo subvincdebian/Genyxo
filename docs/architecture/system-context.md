@@ -1,35 +1,35 @@
-# Контекст системы
+# System context
 
-[Архитектура](../architecture.md) · [Сервисы](services.md) · [Маршруты](data-flow.md) · [Зависимости](dependency-rules.md)
+[Architecture](../architecture.md) · [Services](services.md) · [Routes](data-flow.md) · [Dependencies](dependency-rules.md)
 
-Диаграмма показывает вариант с [nginx](../../nginx/conf.d/default.conf). Наличие сервиса в исходниках не подтверждает его запуск в выбранной среде.
+The diagram shows the variant with [nginx](../../nginx/conf.d/default.conf). A service being present in the sources does not confirm that it runs in the chosen environment.
 
 ```mermaid
 flowchart LR
-  User[Браузер пользователя] --> Edge[nginx]
-  Client[Клиент API] --> Edge
+  User[User browser] --> Edge[nginx]
+  Client[API client] --> Edge
   Edge --> Web[Next.js]
   Web --> API[NestJS]
-  Edge -->|Socket.IO и webhooks| API
-  Edge -->|выбранные пути v1| Gateway[Go AI Gateway]
+  Edge -->|Socket.IO and webhooks| API
+  Edge -->|selected v1 paths| Gateway[Go AI Gateway]
   API --> DB[(SQL)]
   API --> Redis[(Redis)]
-  API --> Tools[Browser и Sandbox]
+  API --> Tools[Browser and Sandbox]
   API --> Temporal[Temporal]
-  Workers[Workers] -->|опрос очереди| Temporal
-  Workers -->|внутренние HTTP-вызовы| API
-  Gateway --> Providers[Провайдеры моделей]
-  Gateway -.->|при настройке| Redis
-  Probes[Synthetics] -->|проверки| Edge
+  Workers[Workers] -->|queue polling| Temporal
+  Workers -->|internal HTTP calls| API
+  Gateway --> Providers[Model providers]
+  Gateway -.->|when configured| Redis
+  Probes[Synthetics] -->|checks| Edge
   Probes --> Snapshot[status.json]
-  Status[Страница статуса] -->|чтение| Snapshot
+  Status[Status page] -->|read| Snapshot
 ```
 
-## Границы доверия
+## Trust boundaries
 
-- Браузер передаёт запросы от имени пользователя. При смене аккаунта проверьте серверную авторизацию, очистку клиентского кэша и закрытие подписок.
-- У внешнего клиента собственный ключ и набор разрешений. Для чтения потока проверяйте доступ к конкретному объекту отдельно от разрешения на метод.
-- Worker и исполнители инструментов используют служебные маршруты. Защищайте их сетью и аутентификацией. Запрос на действие пользователя требует отдельного решения о доступе.
-- Страница статуса публична. До публикации проверьте, что в снимок не попали тела запросов, токены или сведения об отдельных клиентах.
+- The browser sends requests on behalf of the user. On account switch, check server authorization, clearing of the client cache and closing of subscriptions.
+- An external client has its own key and permission set. For stream reading, check access to the specific object separately from permission for the method.
+- The worker and tool executors use internal routes. Protect them with the network and authentication. A request to act on behalf of a user requires a separate access decision.
+- The status page is public. Before publishing, check that no request bodies, tokens or information about individual customers got into the snapshot.
 
-Для Vercel сравните [rewrites](../../vercel.json) и [варианты развёртывания](../../DEPLOYMENT.md). Сервисы с постоянным процессом требуют явного назначения среды.
+For Vercel, compare the [rewrites](../../vercel.json) and the [deployment variants](../../DEPLOYMENT.md). Services with a persistent process require an explicitly assigned environment.

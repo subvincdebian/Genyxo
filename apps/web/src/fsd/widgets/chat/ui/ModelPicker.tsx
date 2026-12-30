@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CHAT_MODELS, MIXED_FAMILY, chatModelIcon, groupChatModels, type ChatModelGroup, type ChatModelOption } from "@/entities/chat-model";
+import { AUTO_CREDITS, CHAT_MODELS, MIXED_FAMILY, chatModelIcon, groupChatModels, type ChatModelGroup, type ChatModelOption } from "@/entities/chat-model";
 import { isOwnModel, ownModelName, useOwnModels } from "@/entities/own-keys";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { shortcuts, useModelShortcuts } from "@/shared/lib/model-shortcuts";
 import { AUTO_PREFERENCES, useAutoPreference } from "../model/model-choice";
+import { saveAutoCredits, useAutoCredits } from "../model/auto-credits";
 
 type Mode = ChatModelOption["mode"];
 const MODES: readonly Mode[] = ["chat", "image", "video"];
@@ -95,10 +96,11 @@ function ModelGroup({ group, open, onToggle, children }: { group: ChatModelGroup
 function AutoRow({ active, onSelect }: { active: boolean; onSelect: () => void }) {
   const { t } = useLanguage();
   const [preference, setPreference] = useAutoPreference();
+  const credits = useAutoCredits(active);
   const labels = {
     economy: [t("chat.models.cheaper", "Cheaper"), t("chat.models.cheaper_hint", "Prefer free and cheaper models")],
     balanced: [t("chat.models.balanced", "Balanced"), t("chat.models.balanced_hint", "Best value for each task")],
-    quality: [t("chat.models.smarter", "Smarter"), t("chat.models.smarter_hint", "Top models, higher cost")],
+    quality: [t("chat.models.smarter", "Smarter"), t("chat.models.smarter_hint", "Strongest models, a little slower")],
   } as const;
   return (
     <li className={`model-auto-row${active ? " active" : ""}`} data-value="auto" onClick={onSelect}>
@@ -126,6 +128,15 @@ function AutoRow({ active, onSelect }: { active: boolean; onSelect: () => void }
               {labels[value][0]}
             </button>
           ))}
+        </span>
+      )}
+      {active && credits.ready && (
+        <span className="model-auto-credits" onClick={(event) => event.stopPropagation()}>
+          <span>
+            {t("chat.models.credits", "Use credits")}
+            <small>{t("chat.models.credits_hint", "Harder tasks only, up to {n} credits").replace("{n}", String(AUTO_CREDITS[preference]))}</small>
+          </span>
+          <button type="button" role="switch" aria-checked={credits.on} aria-label={t("chat.models.credits", "Use credits")} onClick={() => void saveAutoCredits(!credits.on)} />
         </span>
       )}
     </li>

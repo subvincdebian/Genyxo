@@ -119,7 +119,7 @@ pub(crate) fn create_code(app: &tauri::AppHandle) -> Result<WebviewWindow, &'sta
     #[cfg(target_os = "macos")]
     let builder = crate::os::frame::native(builder);
     builder
-        .title("Genyxo Desktop")
+        .title("Genyxo")
         .inner_size(1024.0, 704.0)
         .min_inner_size(480.0, 360.0)
         .center()

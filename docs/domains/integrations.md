@@ -1,11 +1,11 @@
-# Подключения и внешние действия
+# Connections and external actions
 
-[Домены backend](README.md)
+[Backend domains](README.md)
 
-[Контроллер](../../apps/backend/src/integrations/integrations.controller.ts) разделяет авторизацию плагина и callback семейства провайдеров. Проверьте привязку состояния OAuth к пользователю и PKCE в [сервисе подключений](../../apps/backend/src/integrations/integrations.service.ts). При отсутствии ключа шифрования проверьте недоступность подключения и объяснение в UI.
+The [controller](../../apps/backend/src/integrations/integrations.controller.ts) separates plugin authorization and the callback of the provider family. Check the binding of the OAuth state to the user and PKCE in the [connections service](../../apps/backend/src/integrations/integrations.service.ts). When the encryption key is missing, check that connecting is unavailable and that the UI explains it.
 
-[Инструменты](../../apps/backend/src/integrations/integration-tools.service.ts) используют полномочия подключённого аккаунта. Чтение и предложение отправить письмо имеют разные последствия. Для письма проверьте карточку подтверждения до отправки. Сравните `POST /integrations/actions/:id/confirm` и `POST /integrations/actions/:id/cancel` для владельца, другого аккаунта, отключённого плагина и повторного запроса.
+[Tools](../../apps/backend/src/integrations/integration-tools.service.ts) use the authority of the connected account. Reading and proposing to send an email have different consequences. For an email, check the confirmation card before sending. Compare `POST /integrations/actions/:id/confirm` and `POST /integrations/actions/:id/cancel` for the owner, another account, a disabled plugin and a repeated request.
 
-После тайм-аута проверьте результат у провайдера перед повтором. Для MCP проверьте актуальность инструмента при подтверждении. Используйте тестовые аккаунты и подмену транспорта.
+After a timeout, check the result with the provider before retrying. For MCP, check that the tool is still current at confirmation. Use test accounts and a substituted transport.
 
-[OAuth и хранение](../../apps/backend/src/integrations/integrations.service.spec.ts) · [Выполнение и подтверждение](../../apps/backend/src/integrations/integration-tools.service.spec.ts)
+[OAuth and storage](../../apps/backend/src/integrations/integrations.service.spec.ts) · [Execution and confirmation](../../apps/backend/src/integrations/integration-tools.service.spec.ts)

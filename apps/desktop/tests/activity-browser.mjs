@@ -52,7 +52,13 @@ async function start(page) {
     "Изменения",
     "Источники",
   ]);
+  await page.locator('.gx-main[data-pane="column"]').waitFor();
+  assert.equal(await page.locator(".gx-side").isVisible(), false);
   await shot(page, "activity");
+  await page.getByRole("button", { name: /Показать боковую панель/ }).click();
+  await page.locator('.gx-main[data-pane="card"]').waitFor();
+  await shot(page, "activity-card");
+  await page.getByRole("button", { name: /Скрыть боковую панель/ }).click();
 }
 
 async function layout(page) {
@@ -102,6 +108,8 @@ async function reopened(page) {
   const code = page.locator(".gx-code-view");
   await code.locator(".gx-pill", { hasText: "Без папки" }).click();
   await page.getByRole("menuitemradio", { name: /site/ }).click();
+  assert.equal(await page.locator(".gx-side").isVisible(), false);
+  await page.keyboard.press("Control+Shift+KeyA");
   await shot(page, "code-activity");
   await part(page, "Окружение")
     .getByRole("button", { name: /^Папка site/ })
@@ -168,10 +176,17 @@ async function pull(page) {
 
 async function tasks(page) {
   await page.evaluate(() => window.qa.fillTasks());
-  await button(page, "Открыть другое").click();
-  await page.getByRole("menuitem", { name: "Задачи" }).click();
+  await page.getByRole("button", { name: /Показать боковую панель/ }).click();
+  await page
+    .locator(".gx-side-home")
+    .getByRole("button", { name: /Фоновые задачи/ })
+    .click();
+  await part(page, "Фоновые задачи").getByText("Запуск сайта").waitFor();
   await page.getByRole("heading", { name: "Выполняются 1" }).waitFor();
-  await page.getByRole("button", { name: "Запуск сайта" }).click();
+  await page
+    .locator(".gx-side")
+    .getByRole("button", { name: "Запуск сайта" })
+    .click();
   await page.getByText("ready on port 30013").waitFor();
   await shot(page, "tasks");
   await button(page, "Показать ещё").click();
@@ -203,14 +218,20 @@ async function work(page) {
   await shot(page, "agents-live");
   for (const at of [1, 2]) {
     const say = (value) =>
-      page.evaluate(([item, index]) => window.qa.emit(item, index), [value, at]);
+      page.evaluate(
+        ([item, index]) => window.qa.emit(item, index),
+        [value, at],
+      );
     await say({ status: "conversation", conversationId: 70 + at });
     await say({ token: `Отчёт ${at}: всё лежит в data.csv` });
     await say({ status: "done", messageId: 70 + at });
   }
   await page.waitForFunction(() => window.qa.turns.length === 4);
   await agents.getByRole("button", { name: /Найти данные/ }).click();
-  await page.locator("dialog[open]").getByText(/всё лежит в data.csv/).waitFor();
+  await page
+    .locator("dialog[open]")
+    .getByText(/всё лежит в data.csv/)
+    .waitFor();
   await shot(page, "agent-report");
   await closeDialog(page);
   await page.evaluate(() => (window.qa.made = ["out/Отчёт.pdf", "big.pdf"]));
@@ -230,8 +251,13 @@ async function work(page) {
   assert.equal(await head.getAttribute("aria-expanded"), "false");
   await page.getByText("Отчёт готов.", { exact: true }).waitFor();
   const results = part(page, "Результаты");
-  await results.getByRole("button", { name: "Отчёт.pdf", exact: true }).waitFor();
-  await results.getByRole("button", { name: /big.pdf/ }).getByText("на компьютере").waitFor();
+  await results
+    .getByRole("button", { name: "Отчёт.pdf", exact: true })
+    .waitFor();
+  await results
+    .getByRole("button", { name: /big.pdf/ })
+    .getByText("на компьютере")
+    .waitFor();
   assert.deepEqual(
     (await calls(page, "library-create")).map(({ name, conversationId }) => [
       name,
@@ -299,7 +325,6 @@ async function placement(page) {
 }
 
 async function phone(page) {
-  await page.getByRole("tab", { name: "Активность" }).click();
   await part(page, "Окружение")
     .getByRole("switch", { name: "Управление с телефона" })
     .click();

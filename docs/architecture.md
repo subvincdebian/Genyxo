@@ -1,40 +1,40 @@
-# Архитектура Genyxo
+# Genyxo architecture
 
-[Карта документации](README.md) · [Решения](adr/README.md) · [Выпуск](../DEPLOYMENT.md)
+[Documentation map](README.md) · [Decisions](adr/README.md) · [Release](../DEPLOYMENT.md)
 
-## Владельцы кода
+## Code owners
 
-| Путь                                                                                              | Ответственность                                           | Где начать                                                                               |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [apps/web](../apps/web/README.md)                                                                 | Next.js App Router, состояние интерфейса, серверный proxy | [Маршруты](../apps/web/app), [слои FSD](../apps/web/src/fsd)                             |
-| [apps/backend](../apps/backend/README.md)                                                         | NestJS, DTO, доступ, бизнес-операции, HTTP и realtime     | [Bootstrap](../apps/backend/src/main.ts), [модули](../apps/backend/src)                  |
-| [apps/workers](../apps/workers/src/worker.ts)                                                     | Отдельный Temporal worker                                 | [Workflows](../apps/workers/src/workflows), [activities](../apps/workers/src/activities) |
-| [apps/browser](../apps/browser), [apps/sandbox](../apps/sandbox)                                  | Браузерные задачи и исполнение кода в отдельных сервисах  | Проверить сетевую изоляцию, токены и лимиты до включения                                 |
-| [packages/db](../packages/db/src)                                                                 | Общие сущности, ledger, RLS                               | [Конкурентные операции](../packages/db/src/ledger/ledger.concurrency.spec.ts)            |
-| [packages/contracts](../packages/contracts/src)                                                   | Схемы и собственный генератор OpenAPI                     | [Генератор](../packages/contracts/src/generate-openapi.ts)                               |
-| [SDK](../packages/sdk/src), [CLI](../packages/cli), [VS Code](../apps/vscode-extension/README.md) | Клиенты API                                               | [Клиент](../packages/sdk/src/client.ts), [SSE](../packages/sdk/src/sse.ts)               |
-| [UI](../packages/ui), [config](../packages/config)                                                | Компоненты, токены и общая конфигурация                   | [Дизайн-система](design/README.md)                                                       |
+| Path                                                                                              | Responsibility                                              | Where to start                                                                           |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [apps/web](../apps/web/README.md)                                                                 | Next.js App Router, interface state, server proxy           | [Routes](../apps/web/app), [FSD layers](../apps/web/src/fsd)                             |
+| [apps/backend](../apps/backend/README.md)                                                         | NestJS, DTO, access, business operations, HTTP and realtime | [Bootstrap](../apps/backend/src/main.ts), [modules](../apps/backend/src)                 |
+| [apps/workers](../apps/workers/src/worker.ts)                                                     | Separate Temporal worker                                    | [Workflows](../apps/workers/src/workflows), [activities](../apps/workers/src/activities) |
+| [apps/browser](../apps/browser), [apps/sandbox](../apps/sandbox)                                  | Browser tasks and code execution in separate services       | Check network isolation, tokens and limits before enabling                               |
+| [packages/db](../packages/db/src)                                                                 | Shared entities, ledger, RLS                                | [Concurrent operations](../packages/db/src/ledger/ledger.concurrency.spec.ts)            |
+| [packages/contracts](../packages/contracts/src)                                                   | Schemas and its own OpenAPI generator                       | [Generator](../packages/contracts/src/generate-openapi.ts)                               |
+| [SDK](../packages/sdk/src), [CLI](../packages/cli), [VS Code](../apps/vscode-extension/README.md) | API clients                                                 | [Client](../packages/sdk/src/client.ts), [SSE](../packages/sdk/src/sse.ts)               |
+| [UI](../packages/ui), [config](../packages/config)                                                | Components, tokens and shared configuration                 | [Design system](design/README.md)                                                        |
 
-[Workspace](../pnpm-workspace.yaml) включает `apps/*` и `packages/*`. Зависимости объявляются у потребителя. Корневые [scripts](../package.json) координируют [Turbo](../turbo.json), генерацию и локальную среду. Наличие пакета в дереве не означает, что процесс запущен.
+The [workspace](../pnpm-workspace.yaml) includes `apps/*` and `packages/*`. Dependencies are declared in the consumer. The root [scripts](../package.json) coordinate [Turbo](../turbo.json), generation and the local environment. A package being present in the tree does not mean that the process is running.
 
-## Путь запроса
+## Request path
 
-1. App Router выбирает страницу и layout. Слой feature инициирует действие. Web обращается к Nest через HTTP и SSE. Серверные обработчики используют `BACKEND_URL`, браузер для Socket.IO использует `NEXT_PUBLIC_SOCKET_URL` или текущий origin.
-2. На сервере найдите controller, guard, DTO и service. Сверяйте права с владельцем ресурса и текущей организацией. Клиентское состояние роли не даёт разрешения.
-3. В операции с данными проследите TypeORM manager до последней записи. Для ledger проверьте границы транзакции и обработку повтора. Для realtime при переподключении сверяйте состояние с сервером.
-4. Различайте BullMQ в backend и Temporal в отдельном процессе. У них разные механизмы доставки, подключение и жизненный цикл. Для каждой операции найдите producer, consumer и условие запуска в выбранном окружении.
+1. App Router selects the page and layout. The feature layer initiates the action. Web calls Nest over HTTP and SSE. Server handlers use `BACKEND_URL`, the browser uses `NEXT_PUBLIC_SOCKET_URL` or the current origin for Socket.IO.
+2. On the server, find the controller, guard, DTO and service. Verify rights against the resource owner and the current organization. Client-side role state does not grant permission.
+3. In a data operation, trace the TypeORM manager up to the last write. For the ledger, check transaction boundaries and retry handling. For realtime, reconcile state with the server on reconnect.
+4. Distinguish BullMQ in the backend from Temporal in a separate process. They have different delivery mechanisms, connections and life cycles. For each operation, find the producer, consumer and launch condition in the chosen environment.
 
-## Два пути генерации OpenAPI
+## Two OpenAPI generation paths
 
-| Команда из корня              | Вход и выход                                                                                                                                                                                                                                       | Когда нужна                            |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `pnpm run contracts:sync`     | Генератор backend создаёт `apps/backend/dist/openapi.json`. Затем openapi-typescript и [sync-openapi](../scripts/sync-openapi.mjs) обновляют [api-schema.d.ts](../apps/web/types/api-schema.d.ts) и [openapi.json](../apps/web/types/openapi.json) | Изменён описанный в Nest HTTP-контракт |
-| `pnpm run contracts:generate` | Сборка `@genyxo/contracts` и запись `packages/contracts/dist/openapi.json`                                                                                                                                                                         | Изменено описание API в общем пакете   |
+| Command from the root         | Input and output                                                                                                                                                                                                                                       | When needed                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `pnpm run contracts:sync`     | The backend generator creates `apps/backend/dist/openapi.json`. Then openapi-typescript and [sync-openapi](../scripts/sync-openapi.mjs) update [api-schema.d.ts](../apps/web/types/api-schema.d.ts) and [openapi.json](../apps/web/types/openapi.json) | The HTTP contract described in Nest has changed       |
+| `pnpm run contracts:generate` | Build of `@genyxo/contracts` and writing `packages/contracts/dist/openapi.json`                                                                                                                                                                        | The API description in the shared package has changed |
 
-Проверяйте diff обоих web-файлов и коммитьте их вместе с соответствующей правкой API. Изменение общего пакета оценивайте отдельно для SDK, CLI и расширения. Генерация не подтверждает совместимость событий, авторизации или фактических ответов.
+Check the diff of both web files and commit them together with the corresponding API change. Assess a change to the shared package separately for the SDK, CLI and extension. Generation does not confirm compatibility of events, authorization or actual responses.
 
-## Хранение и эксплуатация
+## Storage and operations
 
-[Data source](../apps/backend/src/database/data-source.ts) выбирает PostgreSQL по `DB_TYPE=postgres` или URL с префиксом `postgres`. Локальный Compose использует MySQL. [Runner](../apps/backend/src/database/runner.ts) удерживает на отдельном соединении `GET_LOCK` для MySQL или `pg_advisory_lock` для PostgreSQL. [Порядок запуска и ограничения](../apps/backend/README.md) зависят от движка. Проверяйте SQL и политики изоляции на целевом движке.
+The [data source](../apps/backend/src/database/data-source.ts) selects PostgreSQL by `DB_TYPE=postgres` or a URL with the `postgres` prefix. Local Compose uses MySQL. The [runner](../apps/backend/src/database/runner.ts) holds `GET_LOCK` for MySQL or `pg_advisory_lock` for PostgreSQL on a separate connection. The [startup procedure and limitations](../apps/backend/README.md) depend on the engine. Check SQL and isolation policies on the target engine.
 
-[Маршрутизация Vercel](../vercel.json), [nginx](../nginx), [Kubernetes](../k8s), [Helm](../helm) и [GitOps](../gitops) описывают разные варианты среды. Для конкретного выпуска определите единственного владельца rollout и миграции. Базы, постоянные процессы, сетевые политики и резервные копии требуют собственной проверки.
+[Vercel routing](../vercel.json), [nginx](../nginx), [Kubernetes](../k8s), [Helm](../helm) and [GitOps](../gitops) describe different environment variants. For a specific release, identify the single owner of the rollout and migration. Databases, persistent processes, network policies and backups require their own checks.

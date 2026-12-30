@@ -21,7 +21,7 @@ import {
   NotificationsService,
   type NotifyInput,
 } from "../../notifications/notifications.service";
-import { PricingService } from "../pricing.service";
+import { currentModel, PricingService } from "../pricing.service";
 import { resolveChatRuntime } from "../chat-runtime";
 import {
   assertTemporalScheduleSupported,
@@ -74,7 +74,7 @@ type TaskRun = {
 };
 type Input = Record<string, any>;
 
-const DEFAULT_MODEL = "google/gemini-3.5-flash-lite";
+const DEFAULT_MODEL = "google/gemini-3.6-flash";
 /** A run that never finished (a restart mid-run) is retried after this. */
 const STALE_RUN_MS = 15 * 60_000;
 const MAX_TASKS = 50;
@@ -380,7 +380,9 @@ export class ScheduledService {
     // A task made on the Scheduled page gets its own chat for its answers.
     if (!conversationId && !destination.newChat)
       conversationId = await this.chatFor(userId, { title, ...destination });
-    const model = String(input.model || defaults.model || DEFAULT_MODEL);
+    const model = currentModel(
+      String(input.model || defaults.model || DEFAULT_MODEL),
+    );
     const data: TaskData = {
       title,
       prompt,
@@ -431,7 +433,7 @@ export class ScheduledService {
     if (input.model !== undefined && input.model !== data.model) {
       if (!this.pricing.getModelConfig(String(input.model)))
         throw new BadRequestException("Unknown model");
-      data.model = String(input.model);
+      data.model = currentModel(String(input.model));
     }
     if (input.timezone !== undefined) {
       if (!isTimeZone(String(input.timezone)))

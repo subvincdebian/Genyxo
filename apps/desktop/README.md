@@ -1,10 +1,10 @@
 # Genyxo Desktop · P01
 
-Локальная оболочка Windows x64 / macOS 14+ (Apple Silicon и Intel). Веб-интерфейс работает без аккаунта, сервера и ключей. Без Tauri интерфейс выводит «Нет связи с настольным приложением», а не вымышленную версию. Этот пакет не реализует вход, Gateway, чат или редактор.
+A local shell for Windows x64 / macOS 14+ (Apple Silicon and Intel). The web interface works without an account, server or keys. Without Tauri, the interface shows "Native bridge unavailable" instead of a made-up version. This package does not implement login, Gateway, chat or an editor.
 
-## Сборка в workspace
+## Building in the workspace
 
-Нужны Node 24, pnpm по корневому manifest, Rust 1.98.1 (закреплён в `src-tauri/rust-toolchain.toml`) и [нативный инструментарий Tauri](https://v2.tauri.app/start/prerequisites/). На Windows необходимы MSVC C++ Build Tools, Windows SDK и WebView2; macOS требует инструменты Xcode. Установку инструментов выполняет владелец среды.
+You need Node 24, pnpm per the root manifest, Rust 1.98.1 (pinned in `src-tauri/rust-toolchain.toml`) and the [native Tauri toolchain](https://v2.tauri.app/start/prerequisites/). On Windows, MSVC C++ Build Tools, Windows SDK and WebView2 are required; macOS requires the Xcode tools. The environment owner installs the tools.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -17,39 +17,52 @@ cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets --l
 cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
 ```
 
-Разработка: `pnpm --filter @genyxo/desktop run dev:native`; только этот режим использует Vite на `127.0.0.1:1420`. Упаковка локально без публикации:
-`pnpm --filter @genyxo/desktop run pack --bundles nsis -- --locked` (Windows) или `--bundles dmg -- --locked` (macOS). Ожидаемый выход: `src-tauri/target/release/bundle/{nsis,dmg}/`. Артефакт сам по себе не подтверждает установку или соответствие бюджетам. См. `docs/desktop/progress/P01.md`.
+Development: `pnpm --filter @genyxo/desktop run dev:native`; only this mode uses Vite on `127.0.0.1:1420`. Local packaging without publishing:
+`pnpm --filter @genyxo/desktop run pack --bundles nsis -- --locked` (Windows) or `--bundles dmg -- --locked` (macOS). Expected output: `src-tauri/target/release/bundle/{nsis,dmg}/`. An artifact by itself does not confirm installation or compliance with budgets. See `docs/desktop/progress/P01.md`.
 
-## Граница процесса
+## Process boundary
 
-- React хранит историю текущего окна в памяти (до 100 записей). Переходы, включая «Назад», не вызывают повторно IPC/сеть. Нативное меню посылает только известные действия в активное главное окно. Настройки: Ctrl+, / ⌘,; назад/вперёд: Alt+←/→ в Windows, ⌘+[ / ⌘+] в macOS.
-- Меню приложения описано в `src/native-workspace/menu-items.ts`; действия — в `src/workspace/use-commands.ts`, сочетания клавиш строятся из того же списка. На Mac кнопки меню в окне нет: `use-menu-bar.ts` передаёт этот список в строку меню системы (`src-tauri/src/menu_bar.rs`, `macos/frame.rs`). Закрытие главного окна на Mac прячет его, выход — ⌘Q. Второе окно `code-window` открывает тот же встроенный интерфейс и имеет свой явный список команд `windows-second-window.json`, равный списку главного окна. Перенос чата между окнами идёт через одноразовую запись в localStorage.
-- Правая боковая панель (`src/workspace/SidePanel.tsx`) одна на всё окно: Ctrl+. или кнопка справа вверху. В ней вкладки «Файлы», «Изменения», «Терминал» (можно несколько) и «Боковой чат». Файлы открываются вкладками рядом с деревом, только для просмотра. Ширина, состояние «открыта/закрыта» и параметры просмотра хранятся локально.
-- Обновления (Windows и macOS, `native-account`): `src-tauri/src/app_update.rs` проверяет `https://genyxo.com/desktop/latest.json` при запуске и каждые 4 часа. Загрузка и перезапуск начинаются только по нажатию человека. Подпись и версия проверяются до установки. Токен аккаунта остаётся в хранилище Windows или в связке ключей macOS, поэтому вход сохраняется; открытый чат и черновик переносятся через `handoff.ts`. Пока `plugins.updater.pubkey` пуст, обновления выключены и кнопка не показывается. Выпуск описан ниже.
-- Встроенный терминал: `src-tauri/src/code_terminal.rs` запускает Windows PowerShell через ConPTY, а на Mac оболочку входа через pty, `TerminalTab.tsx` показывает его в xterm. Открыть его может только человек, в активном окне, в доверенной папке и без прав администратора. Сессия принадлежит окну; закрытие вкладки, окна или приложения завершает оболочку и её дочерние процессы, перед этим приложение спрашивает, если в терминале работает программа. Стили xterm переносятся в `adoptedStyleSheets`, поэтому CSP остаётся `style-src 'self'`.
-- Привязанный к основному окну IPC `desktop_version` не получает аргументов и возвращает только версию, канал сборки, идентификатор платформы и доступность SQLite. Дополнительные разрешения Tauri нужны лишь для подписки/отписки от событий меню. Shell, доступ к файлам, платные операции и глобальные сочетания не подключены.
-- Rust создаёт один WebView для встроенного ресурса, запрещает другие источники и новые окна. CSP сборки не содержит адреса Vite. Значок из `apps/web/public/images/icon-512.png`.
-- Только Rust открывает SQLite, скомпилированную с приложением: `shell-v1.sqlite3` в каталоге `app_local_data_dir`. Сохраняются координаты окна (outer origin) и размер клиентской области при обычном закрытии, выходе через меню или событии завершения приложения; пока окно перемещают, последняя геометрия хранится в памяти; при потере экрана или выходе за рабочую область приложение центрирует окно. Недоступная/новая неизвестная схема не переписывается: окно работает без сохранения.
-- S56 в P01 только для чтения. Никаких изменений автозапуска, трея, глобальных сочетаний, разрешений ОС или канала обновления при первом запуске. Нативные функции, требующие дополнительных полномочий, не показаны рабочими.
+- React keeps the current window's history in memory (up to 100 entries). Transitions, including "Back", do not call IPC/network again. The native menu sends only known actions to the active main window. Settings: Ctrl+, / ⌘,; back/forward: Alt+←/→ on Windows, ⌘+[ / ⌘+] on macOS.
+- The application menu is described in `src/native-workspace/menu-items.ts`; the actions in `src/workspace/use-commands.ts`, keyboard shortcuts are built from the same list. On Mac there is no menu button in the window: `use-menu-bar.ts` passes this list to the system menu bar (`src-tauri/src/menu_bar.rs`, `macos/frame.rs`). Closing the main window on Mac hides it, quitting is ⌘Q. The second window `code-window` opens the same built-in interface and has its own explicit command list `windows-second-window.json`, equal to the main window's list. Moving a chat between windows goes through a one-time record in localStorage.
+- The right side panel (`src/workspace/SidePanel.tsx`) is separate for every chat and Code task: Ctrl+. or the button at the top right. The tabs, their order, the active tab and the "open/closed" state are held by `side-store.ts`. In a chat where nothing has been opened, and right after launch, the panel is closed. Pages and terminals of other chats keep running in the background, the agent's tab appears in its chat.
+- Panels are stored locally in `genyxo.desktop.side-panels.v1` by chat number: no more than 200 chats and 30 tabs in each. The page address and title, the terminal folder, open files, the document and the side chat are saved. Input on pages, scroll position and terminal output are not saved. A page loads, and a terminal starts, on the first showing of the tab. Deleting a chat deletes the record. How to save and close a tab is described by the `Keeper` for its type; the second window does not overwrite records that are not its own.
+- An empty panel takes 20 % of the window, but no less than 280 px. The width chosen by the user applies only to a panel with tabs. A page that has not been opened for 45 minutes is unloaded from memory and loaded again when shown. If more than eight pages are loaded, the extra ones are unloaded after just two minutes. Pages where the agent is working, a file is downloading or sound is playing are not unloaded. On Mac sound cannot be detected, so pages are not unloaded there.
+- The icon near the clock (`src-tauri/src/desktop_tray.rs`) is on until the person turns it off in Settings → Windows. The system draws the menu. Labels are English until another language is selected in Settings. The main window sends labels, balance and today's spending with `desktop_face` (`src/workspace/tray-face.ts`, `use-tray.ts`); labels are saved for the next start, amounts stay in memory only. Amounts are absent after sign-out and while personal details are hidden. They refresh after an answer and on hover when older than a minute.
+- Quit and Restart in this menu ask the interface first: it warns about a running answer, unsent text or a busy terminal. If the interface does not reply within 1.5 seconds, Rust decides: before quitting it asks only about a busy terminal.
+- The taskbar button (`src-tauri/src/windows/taskbar.rs`) shows a dot for an unread answer, a progress bar while an update downloads, and three right-click actions. An action starts the program with `--new-chat`, `--new-task` or `--quick`; if the program already runs, the second start passes the request through a named event and exits. On Mac the menu, the dot and the progress bar exist, the Dock action list does not.
+- Updates (Windows and macOS, `native-account`): `src-tauri/src/app_update.rs` checks `https://genyxo.com/desktop/latest.json` at launch and every 30 minutes until an update is found. Download and restart start only on a press by the person. The signature and version are verified before installation. The account token stays in the Windows store or in the macOS keychain, so the login is preserved; the open chat and draft are carried over through `handoff.ts`. While `plugins.updater.pubkey` is empty, updates are turned off and the button is not shown. The release is described below.
+- Built-in terminal: `src-tauri/src/code_terminal.rs` runs Windows PowerShell through ConPTY, and on Mac the login shell through a pty; `TerminalTab.tsx` shows it in xterm. Only the person can open it, in an active window, in a trusted folder and without administrator rights. The session belongs to the window; closing the tab, window or application terminates the shell and its child processes, and before that the application asks if a program is running in the terminal. The xterm styles are moved into `adoptedStyleSheets`, so the CSP stays `style-src 'self'`.
+- The `desktop_version` IPC, bound to the main window, takes no arguments and returns only the version, build channel, platform identifier and SQLite availability. Additional Tauri permissions are needed only for subscribing/unsubscribing to menu events. Shell, file access, paid operations and global shortcuts are not connected.
+- Rust creates one WebView for the built-in resource and forbids other origins and new windows. The build CSP does not contain the Vite address. The icon is from `apps/web/public/images/icon-512.png`.
+- Only Rust opens SQLite, compiled with the application: `shell-v1.sqlite3` in the `app_local_data_dir` directory. The window coordinates (outer origin) and client area size are saved on ordinary close, quit through the menu or the application exit event; while the window is being moved, the latest geometry is kept in memory; if a screen is lost or the window leaves the work area, the application centres the window. An unavailable/newer unknown schema is not overwritten: the window works without saving.
+- S56 in P01 is read-only. No changes to autostart, tray, global shortcuts, OS permissions or the update channel on first launch. Native functions that require additional privileges are not shown as working.
 
-Unit-тесты проверяют историю и DTO. Статические проверки политики ограничивают регрессии конфигурации; они не заменяют запуск пакета и проверки разрешений на каждой ОС.
+Unit tests check history and DTOs. Static policy checks limit configuration regressions; they do not replace launching the package and checking permissions on each OS.
 
-## Установщик
+## Installer
 
-Картинки и настройка шапки лежат в `src-tauri/installer/`: `sidebar.bmp` (164×314) и `header.bmp` (150×57), оба файла в двойном размере. Язык берётся из Windows: английский, украинский, русский, немецкий, испанский или французский; для остальных английский.
+The images and header configuration are in `src-tauri/installer/`: `sidebar.bmp` (164×314) and `header.bmp` (150×57), both files at double size. The installer is in English.
 
-## Выпуск версии
+## Extension for Chrome and Edge
 
-Один раз владелец создаёт ключ подписи у себя и хранит его копию: без него установленные приложения больше не примут обновления.
+It is in `extension/`, is built together with the program (`npm run extension` builds only the extension) and is shipped inside it. The person turns on the connection in "Settings → Browser", the program unpacks the extension into its data folder and shows three installation steps. The extension is not in the store yet, so developer mode is needed.
+
+The extension works while Genyxo Desktop is running. The identifier is set by the public key in `extension/src/manifest.ts` and must match `ORIGIN` in `src-tauri/src/browser_link.rs`; `tests/extension.test.mjs` checks this.
+
+Browser check: `node tests/chrome-extension.mjs` after `build`, needs Microsoft Edge on Windows. For the duration, the scenario writes the address of the test intermediary `tests/chrome-extension-host.mjs` into the current user's registry and removes it at the end, so on a computer with the Edge connection turned on, it has to be turned on again afterwards.
+
+## Releasing a version
+
+Once, the owner creates a signing key on their own machine and keeps a copy of it: without it, installed applications will no longer accept updates.
 
 1. `pnpm --filter @genyxo/desktop exec tauri signer generate -w "$HOME\.tauri\genyxo.key"`.
-2. Содержимое `genyxo.key.pub` вписать в `plugins.updater.pubkey` в `src-tauri/tauri.conf.json`.
-3. Закрытый ключ и пароль добавить в секреты GitHub `TAURI_SIGNING_PRIVATE_KEY` и `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+2. Enter the contents of `genyxo.key.pub` into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+3. Add the private key and password to the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
-Для каждой версии: поднять номер в `package.json`, `tauri.conf.json` и `Cargo.toml`, дополнить «Что нового» в `MenuDialogs.tsx`, затем вручную запустить workflow `Desktop release` на `master`. Он публикует установщик для Windows, образ `.dmg` для Mac и подписанные обновления для обеих систем и обновляет `latest.json` в релизе `desktop-latest`. Подпись обновления не заменяет сертификат Windows: SmartScreen может предупреждать при первой установке.
+For every version: raise the number in `package.json`, `tauri.conf.json` and `Cargo.toml`, add to "What's new" in `MenuDialogs.tsx`, then manually run the `Desktop release` workflow on `master`. It publishes the Windows installer, the `.dmg` image for Mac and signed updates for both systems, and updates `latest.json` in the `desktop-latest` release. The update signature does not replace a Windows certificate: SmartScreen may warn on first installation.
 
-Сборка для Mac пока без платной подписи Apple. Первый запуск разрешают в «Настройки → Конфиденциальность и безопасность → Всё равно открыть». После обновления macOS может заново спросить доступ к связке ключей, микрофону, экрану и универсальному доступу.
+The Mac build is for now without a paid Apple signature. The first launch is allowed in "Settings → Privacy & Security → Open Anyway". After a macOS update, it may ask again for access to the keychain, microphone, screen and accessibility.
 
-Проверка интерфейса входа и обновления: `node tests/sign-in-update-browser.mjs` после `build`, нужен Microsoft Edge.
+Check of the login and update interface: `node tests/sign-in-update-browser.mjs` after `build`, needs Microsoft Edge.
 
-Проверка без своего Mac: workflow `Desktop native verification` запускает сценарии `tests/*-browser.mjs` в движке Safari (`GENYXO_BROWSER=webkit`) и `tests/mac-app.mjs` на сервере с macOS. Второй собирает приложение, которое обращается к тестовому серверу `tests/mac-server.mjs`, входит через браузер, проверяет чат, питомца, быстрое окно и обновление и сохраняет снимки экрана. Вход `skip_installers` оставляет только эти две проверки. `mac-app.mjs` меняет настройки компьютера, поэтому вне CI не запускается.
+Checking without your own Mac: the `Desktop native verification` workflow runs the `tests/*-browser.mjs` scenarios in the Safari engine (`GENYXO_BROWSER=webkit`) and `tests/mac-app.mjs` on a macOS server. The second one builds an application that talks to the test server `tests/mac-server.mjs`, signs in through the browser, checks the chat, the pet, the quick window and the update, and saves screenshots. The `skip_installers` input leaves only these two checks. `mac-app.mjs` changes computer settings, so it is not run outside CI.

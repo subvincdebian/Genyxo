@@ -10,6 +10,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Brackets, In, MoreThanOrEqual, Repository } from "typeorm";
 import { ChatProject } from "../project.entity";
 import { resolveChatRuntime } from "../chat-runtime";
+import { firstReply } from "../routing/fallback";
 import { WebSearchService } from "../web/web-search.service";
 import { IntegrationsService } from "../../integrations/integrations.service";
 import { IntegrationToolsService } from "../../integrations/integration-tools.service";
@@ -650,33 +651,28 @@ export class KnowledgeService {
       return cached.keywords;
     }
     if (cached) this.expansions.delete(key);
-    let keywords = "";
-    for (const model of [
-      "google/gemini-3.5-flash-lite",
-      "google/gemini-2.5-flash",
-      "nvidia/nemotron-3-ultra-550b-a55b:free",
-    ]) {
-      try {
-        keywords = (
+    const found = await firstReply({
+      preferred: ["google/gemini-3.5-flash-lite"],
+      total: 20_000,
+      each: 6_000,
+      ask: async (model, signal) =>
+        (
           await this.chat!.completeText(
             model,
             "Rewrite the user's question as 6 to 12 search keywords for finding the answer in business documents. Give the keywords in English and, if the question is in another language, also in that language. Include synonyms and the terms a contract, report or policy would use. Reply with the keywords only, separated by spaces.",
             question.slice(0, 500),
-            AbortSignal.timeout(8000),
+            signal,
             { userId, maxTokens: 80 },
           )
         )
           .replace(/[^\p{L}\p{N}\s-]/gu, " ")
           .replace(/\s+/g, " ")
           .trim()
-          .slice(0, 300);
-        if (keywords) break;
-      } catch (error) {
-        this.logger.warn(
-          `Query expansion with ${model} failed: ${(error as Error).message}`,
-        );
-      }
-    }
+          .slice(0, 300),
+      onFailure: (model, message) =>
+        this.logger.warn(`Query expansion with ${model} failed: ${message}`),
+    });
+    const keywords = found?.reply ?? "";
     // Only answers are remembered: a busy model is asked again next time.
     if (keywords) {
       if (this.expansions.size > 300) {

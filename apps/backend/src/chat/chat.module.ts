@@ -9,6 +9,7 @@ import { CHAT_RUNTIME } from "./chat-runtime";
 import { ChatService } from "./chat.service";
 import { FalService } from "./fal.service";
 import { PricingService } from "./pricing.service";
+import { ModelHealth } from "./routing/model-health";
 import { ChatProject } from "./project.entity";
 import { ChatLibraryItem } from "./library-item.entity";
 import { WorkspaceRecord } from "./workspace/workspace-record.entity";
@@ -87,6 +88,7 @@ import { OwnKeysService } from "./own-keys/own-keys.service";
     WebSearchService,
     FalService,
     PricingService,
+    ModelHealth,
     WorkspaceService,
     TrashService,
     VoiceService,

@@ -1,15 +1,15 @@
-# Выбор проверок
+# Choosing checks
 
-[Команды по пакету](../../CONTRIBUTING.md) · [CI](../../.github/workflows/ci-cd.yml) · [Условия запуска](../local-development.md)
+[Commands by package](../../CONTRIBUTING.md) · [CI](../../.github/workflows/ci-cd.yml) · [Launch conditions](../local-development.md)
 
-| Уровень          | Что доказывает                                    | Что проверить отдельно                                |
-| ---------------- | ------------------------------------------------- | ----------------------------------------------------- |
-| Unit             | Ветви логики и ошибки зависимостей                | Сетевой протокол и реальные транзакции                |
-| Контракт         | Форма запроса, ответа и типы клиента              | Права, статус, порядок событий                        |
-| Интеграция       | Совместимость конкретного драйвера, схемы и ролей | Другой движок, восстановление и rollout               |
-| Browser          | Поведение маршрута в выбранной конфигурации       | Реальные провайдеры при использовании fixtures        |
-| Статический граф | Известные зависимости, контроллеры и сущности     | Вызовы через DI, динамические пути и доставка очереди |
+| Level        | What it proves                                       | What to check separately                           |
+| ------------ | ---------------------------------------------------- | -------------------------------------------------- |
+| Unit         | Logic branches and dependency errors                 | Network protocol and real transactions             |
+| Contract     | Request and response shape and client types          | Rights, status, event order                        |
+| Integration  | Compatibility of a specific driver, schema and roles | Another engine, recovery and rollout               |
+| Browser      | Route behaviour in the chosen configuration          | Real providers when fixtures are used              |
+| Static graph | Known dependencies, controllers and entities         | Calls through DI, dynamic paths and queue delivery |
 
-В начале регрессии зафиксируйте исходный отказ. После исправления проверьте основной сценарий, отказ и повтор. Для инфраструктуры используйте разрешённую тестовую среду. Пропуск, кэш, отсутствие подходящих тестов и успешное выполнение отражайте отдельно.
+At the start of a regression, record the original failure. After the fix, check the main scenario, refusal and retry. For infrastructure, use an allowed test environment. Report skip, cache, absence of suitable tests and successful execution separately.
 
-Для изменения анализатора выполните `node --test scripts/tests/graph.test.mjs scripts/tests/docs.test.mjs`, затем `pnpm docs:check`. Для проверок миграций используйте [изолированную базу](../../apps/backend/README.md).
+To change the analyser, run `node --test scripts/tests/graph.test.mjs scripts/tests/docs.test.mjs`, then `pnpm docs:check`. For migration checks, use an [isolated database](../../apps/backend/README.md).

@@ -1,29 +1,29 @@
-# Подготовка изменения
+# Preparing a change
 
-[Локальная среда](docs/local-development.md) · [Агенты](AGENTS.md) · [Решения](docs/adr/README.md)
+[Local environment](docs/local-development.md) · [Agents](AGENTS.md) · [Decisions](docs/adr/README.md)
 
-Запускайте команды из корня. Сначала воспроизведите проблему, затем добавьте минимальный тест и проверьте исправление. Для изменения общего пакета включите его потребителей.
+Run commands from the repository root. First reproduce the problem, then add a minimal test and verify the fix. When changing a shared package, include its consumers.
 
-| Область       | Команды                                                                                                   | Дополнительное свидетельство                                                                                                  |
-| ------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Markdown      | `pnpm docs:check`, `git diff --check`, `pnpm exec prettier --check путь.md`                               | Проверьте ссылки, регистр путей, script names и новые файлы вне diff                                                          |
-| Workspace     | `pnpm run check:repository`                                                                               | При несовпадении lockfile определите изменившийся importer                                                                    |
-| Web           | `pnpm run web:check`, `pnpm run web:build`, `pnpm run test:web`                                           | Установите Chromium через `pnpm --filter genyxo-frontend exec playwright install chromium`. Запишите пропуски и занятые порты |
-| API           | `pnpm run backend:lint`, `pnpm run backend:typecheck`, `pnpm run backend:test`, `pnpm run backend:build`  | `pnpm run test:e2e` выполняйте с изолированными тестовыми БД и Redis                                                          |
-| Клиенты       | `pnpm --filter @genyxo/sdk check`, `pnpm --filter @genyxo/cli check`, `pnpm --filter genyxo-vscode check` | Проверьте совместимость прежнего клиента с новым ответом                                                                      |
-| Развёртывание | `pnpm run check:compose`, `pnpm run test:tooling`                                                         | Для рендеринга Helm нужна локальная установка. Отдельно подтвердите rollout в разрешённой среде                               |
+| Area       | Commands                                                                                                  | Additional evidence                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Markdown   | `pnpm docs:check`, `git diff --check`, `pnpm exec prettier --check path.md`                               | Check links, path letter case, script names and new files outside the diff                                                      |
+| Workspace  | `pnpm run check:repository`                                                                               | If the lockfile does not match, identify the importer that changed                                                              |
+| Web        | `pnpm run web:check`, `pnpm run web:build`, `pnpm run test:web`                                           | Install Chromium with `pnpm --filter genyxo-frontend exec playwright install chromium`. Record skipped items and occupied ports |
+| API        | `pnpm run backend:lint`, `pnpm run backend:typecheck`, `pnpm run backend:test`, `pnpm run backend:build`  | Run `pnpm run test:e2e` with isolated test DB and Redis                                                                         |
+| Clients    | `pnpm --filter @genyxo/sdk check`, `pnpm --filter @genyxo/cli check`, `pnpm --filter genyxo-vscode check` | Check that the previous client is compatible with the new response                                                              |
+| Deployment | `pnpm run check:compose`, `pnpm run test:tooling`                                                         | Rendering Helm requires a local installation. Separately confirm the rollout in a permitted environment                         |
 
-Для сквозного изменения используйте `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, `pnpm run build`. Turbo запускает только существующие задачи. У web отдельный script `test:browser`.
+For a cross-cutting change, use `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, `pnpm run build`. Turbo runs only existing tasks. Web has a separate script, `test:browser`.
 
-Для изменения структуры исходников выполните `pnpm docs:generate`, проверьте diff [обзора](docs/graphs/overview.md) и запустите `pnpm architecture:check`. Подробный JSON остаётся локальным. Для нового сервиса или домена обновите [маршруты чтения](docs/agents/task-routing.md) и соответствующий индекс.
+When changing the source structure, run `pnpm docs:generate`, check the diff of the [overview](docs/graphs/overview.md) and run `pnpm architecture:check`. The detailed JSON stays local. For a new service or domain, update the [reading routes](docs/agents/task-routing.md) and the corresponding index.
 
-## Совместимость
+## Compatibility
 
-1. Для HTTP сравните старый и новый JSON, nullable и optional поля, коды ошибок и авторизацию. Выполните [синхронизацию](docs/architecture.md). Для SSE проверьте частичный ответ, отмену, обрыв и повторное подключение.
-2. Для миграции проверьте чистую БД и обновление копии прежней схемы. Сначала расширьте схему, затем переключите записи и чтение. Удаляйте старые поля после завершения окна отката. Проверьте восстановление данных отдельно от отката приложения.
-3. Для асинхронного эффекта воспроизведите повтор одного события и параллельные попытки. Сверьте итоговый баланс, количество записей и внешний эффект.
-4. Для нового права проверьте отсутствие сессии, чужую организацию, отозванное право и успешный доступ. Убедитесь, что ответ и кэш не раскрывают чужие данные.
+1. For HTTP, compare the old and new JSON, nullable and optional fields, error codes and authorization. Perform the [synchronization](docs/architecture.md). For SSE, check partial response, cancellation, disconnect and reconnection.
+2. For a migration, check a clean DB and an upgrade of a copy of the previous schema. First expand the schema, then switch writes and reads. Remove old fields after the rollback window ends. Check data restoration separately from application rollback.
+3. For an asynchronous effect, reproduce redelivery of one event and concurrent attempts. Verify the final balance, the number of records and the external effect.
+4. For a new permission, check a missing session, another organisation, a revoked permission and successful access. Make sure the response and the cache do not expose other people's data.
 
-## Перед review
+## Before review
 
-В описании укажите сценарий до и после, затронутые контракты, результаты проверок и оставшийся риск. Для публикуемого пакета подготовьте [changeset](.changeset/README.md). Для изменения общего решения добавьте [ADR](docs/adr/README.md). При обнаружении уязвимости используйте [закрытый канал](SECURITY.md).
+In the description, state the scenario before and after, the affected contracts, check results and the remaining risk. For a published package, prepare a [changeset](.changeset/README.md). When changing a shared decision, add an [ADR](docs/adr/README.md). If you discover a vulnerability, use the [private channel](SECURITY.md).

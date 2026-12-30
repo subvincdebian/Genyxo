@@ -1,6 +1,7 @@
 import type { UsersService } from "../../users/users.service";
 import type { ChatService } from "../chat.service";
 import type { PricingService } from "../pricing.service";
+import { QUALITY } from "../routing/fallback";
 import { TextHelpService, textHelpPrompt } from "./text-help.service";
 
 function setup(completeText: jest.Mock, enough = true) {
@@ -10,7 +11,7 @@ function setup(completeText: jest.Mock, enough = true) {
     logTransaction: jest.fn(async () => undefined),
   };
   const pricing = {
-    getCost: (model: string) => (model.endsWith("lite") ? 1 : 3),
+    getCost: (model: string) => (model === QUALITY[0] ? 1 : 3),
   };
   const service = new TextHelpService(
     { completeText } as unknown as ChatService,
@@ -38,7 +39,7 @@ describe("help with selected text", () => {
     });
     const { service, users } = setup(busy);
     await expect(service.help(7, input)).rejects.toThrow("Nothing was charged");
-    expect(busy).toHaveBeenCalledTimes(3);
+    expect(busy).toHaveBeenCalledTimes(QUALITY.length);
     expect(users.addCredits).toHaveBeenCalledWith(7, 3);
     expect(users.logTransaction).not.toHaveBeenCalled();
   });

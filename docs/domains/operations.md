@@ -1,13 +1,13 @@
-# Администрирование, аудит и обращения
+# Administration, audit and support requests
 
-[Домены backend](README.md)
+[Backend domains](README.md)
 
-В [панели](../../apps/backend/src/admin/admin.controller.ts) отделяйте просмотр от изменения кредитов и обработки обращений. Проверьте защиту endpoint прямым HTTP-запросом без доступа к интерфейсу. Сверьте итог операции и запись в [аудите](../../apps/backend/src/audit/audit.service.ts) отдельно. Сбой сохранения аудита может вернуть `null`. Перед изменением состава событий проверьте [экспорт SIEM](../../apps/backend/src/audit/siem-export.service.ts).
+In the [panel](../../apps/backend/src/admin/admin.controller.ts), separate viewing from changing credits and processing support requests. Check endpoint protection with a direct HTTP request without access to the interface. Verify the operation result and the [audit](../../apps/backend/src/audit/audit.service.ts) record separately. A failure to save the audit record may return `null`. Before changing the set of events, check the [SIEM export](../../apps/backend/src/audit/siem-export.service.ts).
 
-Роли, второй шаг и адрес портала описаны в [портале команды](admin.md).
+Roles, the second step and the portal address are described in the [team portal](admin.md).
 
-Обращение в [поддержку](../../apps/backend/src/support/support.controller.ts) — переписка: ответ человека открывает его снова, ответ команды помечает его отвеченным, закрыть может любая сторона. Сравните `GET /support/tickets/:id` с [маршрутами команды](../../apps/backend/src/support/staff-support.controller.ts): имена сотрудников видит только команда. Для ответа проверьте постановку письма в [очередь](execution.md). После переподключения [канала уведомлений](../../apps/backend/src/notifications/notifications.gateway.ts) сверяйте список и счётчик непрочитанных через [HTTP](../../apps/backend/src/notifications/notifications.controller.ts). Повтор отметки о прочтении не должен дважды уменьшать счётчик.
+A [support](../../apps/backend/src/support/support.controller.ts) request is a conversation: a reply from the person reopens it, a reply from the team marks it answered, either side can close it. Compare `GET /support/tickets/:id` with the [team routes](../../apps/backend/src/support/staff-support.controller.ts): only the team sees staff names. For a reply, check that the email is put in the [queue](execution.md). After the [notification channel](../../apps/backend/src/notifications/notifications.gateway.ts) reconnects, reconcile the list and the unread counter over [HTTP](../../apps/backend/src/notifications/notifications.controller.ts). Repeating a mark-as-read must not decrease the counter twice.
 
-`GET /notifications` принимает `before`, `limit`, `category` и `unread` и отдаёт массив. `DELETE /notifications/:id` и `DELETE /notifications` удаляют уведомления владельца. Записи старше 180 дней удаляет обслуживание. Ссылка в уведомлении ведёт только внутрь сайта.
+`GET /notifications` accepts `before`, `limit`, `category` and `unread` and returns an array. `DELETE /notifications/:id` and `DELETE /notifications` delete the owner's notifications. Maintenance removes records older than 180 days. A link in a notification leads only inside the site.
 
-[Контроллер администратора](../../apps/backend/src/admin/admin.controller.spec.ts) · [Сбои аудита](../../apps/backend/src/audit/audit.service.spec.ts) · [Настройки уведомлений](../../apps/backend/src/notifications/notification-preferences.spec.ts)
+[Administrator controller](../../apps/backend/src/admin/admin.controller.spec.ts) · [Audit failures](../../apps/backend/src/audit/audit.service.spec.ts) · [Notification settings](../../apps/backend/src/notifications/notification-preferences.spec.ts)

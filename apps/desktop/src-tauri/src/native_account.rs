@@ -426,7 +426,7 @@ impl Account {
         }
     }
 
-    async fn status(&self) -> AccountView {
+    pub(crate) async fn status(&self) -> AccountView {
         self.restore().await;
         self.view(self.discovered().await)
     }

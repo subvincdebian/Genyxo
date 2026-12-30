@@ -1,3 +1,4 @@
+import { planOf } from "./plan-steps.ts";
 import { textFile } from "./attachments.ts";
 import type { TurnFile } from "./api.ts";
 import type { FileLink } from "./artifact-store.ts";
@@ -27,6 +28,7 @@ import {
   type ActionResult,
 } from "./code-agent.ts";
 import { locate, named, targetOf } from "./code-folders.ts";
+import { ReadLog } from "./code-output.ts";
 import {
   CodeFailure,
   type CodeApi,
@@ -107,6 +109,11 @@ export type Crew = Readonly<{
   finished: (conversationId: number) => void;
 }>;
 const noCrew: Crew = { load: () => null, save: () => {}, finished: () => {} };
+export type Aid = Readonly<{
+  guide: (key: string, message: string, model: string) => string;
+  holds: (key: string) => boolean;
+}>;
+const noAid: Aid = { guide: () => "", holds: () => false };
 type Ending = Readonly<{
   state: "done" | "failed" | "stopped";
   report: string;
@@ -133,15 +140,18 @@ export class CodeStore {
   private readonly listeners = new Set<() => void>();
   private readonly runs = new Map<string, string>();
   private readonly live = new Set<string>();
+  private readonly reads = new ReadLog();
   private readonly guides = new Map<string, TurnFile>();
   private records: readonly TaskRecord[];
   private readonly shelf: Shelf;
   private readonly crew: Crew;
+  private readonly aid: Aid;
   private helpers: readonly Helper[];
   private readonly reports = new Map<string, string>();
   private readonly helperOf = new Map<string, string>();
   private readonly endings = new Map<string, (ending: Ending) => void>();
   private readonly childOf = new Map<string, string>();
+  queued: (key: string) => boolean = () => false;
   private readonly queue: (() => void)[] = [];
   private busy = 0;
 
@@ -153,7 +163,9 @@ export class CodeStore {
     notes: Notebook = noNotes,
     shelf: Shelf = noShelf,
     crew: Crew = noCrew,
+    aid: Aid = noAid,
   ) {
+    this.aid = aid;
     this.shelf = shelf;
     this.crew = crew;
     this.helpers = readHelpers(crew.load());
@@ -292,11 +304,17 @@ export class CodeStore {
     const chat = this.chats.get(key);
     if (!session || !chat || chat.active) return false;
     const { project, extra } = session;
+    const aid =
+      session.place === "agent"
+        ? ""
+        : this.aid.guide(key, input.text, input.model);
     if (!project)
       return this.chats.send(key, {
         message: input.text,
         model: input.model,
-        files: input.files,
+        files: aid
+          ? [textFile(PROTOCOL_FILE, aid), ...input.files]
+          : input.files,
         mode: input.mode,
         skillId: input.skillId,
         file: input.file,
@@ -317,6 +335,7 @@ export class CodeStore {
       this.taskNews(session, key),
     ]);
     const kept = this.notes.read(project.id);
+    const last = chat.messages.at(-1);
     const guide = textFile(
       PROTOCOL_FILE,
       protocol({
@@ -342,7 +361,8 @@ export class CodeStore {
         own: kept.own,
         memory: kept.enabled ? kept.notes.map((note) => note.text) : null,
         helper: session.place === "agent",
-      }),
+        offered: last?.role === "assistant" ? planOf(last.text) : [],
+      }) + (aid && `\n${aid}`),
     );
     this.guides.set(key, guide);
     const open = this.pending(key);
@@ -406,6 +426,13 @@ export class CodeStore {
         actions.some((action) => action.tool === "goal"));
     return actions.length && !finished ? { message, actions } : null;
   }
+
+  readonly working = (key: string): boolean =>
+    Boolean(this.chats.get(key)?.active) ||
+    this.aid.holds(key) ||
+    (this.live.has(key) &&
+      !this.sessions.get(key)?.paused &&
+      this.pending(key) !== null);
 
   approve(key: string, index: number) {
     this.live.add(key);
@@ -605,7 +632,9 @@ export class CodeStore {
 
   private reminder(key: string): readonly TurnFile[] {
     const guide = this.guides.get(key);
-    return guide && this.chats.get(key)?.context?.compacted ? [guide] : [];
+    if (!this.chats.get(key)?.context?.compacted) return [];
+    this.reads.forget(key);
+    return guide ? [guide] : [];
   }
 
   private push(key: string, session: Session) {
@@ -619,7 +648,9 @@ export class CodeStore {
       !chat ||
       chat.active ||
       last?.role !== "assistant" ||
-      last.status !== "done"
+      last.status !== "done" ||
+      this.aid.holds(key) ||
+      this.queued(key)
     )
       return;
     if (session.idle >= MAX_IDLE || session.count >= GOAL_STEPS) {
@@ -658,7 +689,7 @@ export class CodeStore {
       next =
         action.tool === "agent"
           ? await this.delegate(key, session, action, id)
-          : await this.perform(session.project, session.extra, action, id);
+          : await this.perform(key, session.project, session.extra, action, id);
     } catch (error) {
       const refused = error instanceof CodeFailure && error.code === "refused";
       next = {
@@ -822,6 +853,7 @@ export class CodeStore {
   }
 
   private async perform(
+    key: string,
     main: CodeProject,
     extra: readonly CodeProject[],
     action: Action,
@@ -847,7 +879,15 @@ export class CodeStore {
       }
       case "read": {
         const { content } = await this.api.read(project, path);
-        return { ...step("done"), output: readSlice(content, action.from) };
+        return {
+          ...step("done"),
+          output: this.reads.fresh(
+            key,
+            `${project}:${path}:${action.from}`,
+            readSlice(content, action.from),
+            this.chats.get(key)?.messages.length ?? 0,
+          ),
+        };
       }
       case "search": {
         const found = [

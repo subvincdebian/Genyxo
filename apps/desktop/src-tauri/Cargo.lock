@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "genyxo-desktop"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -1360,6 +1360,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "objc2-screen-capture-kit",
+ "objc2-web-kit",
  "pdf-extract",
  "reqwest",
  "rusqlite",
@@ -1372,7 +1373,9 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-updater",
  "tokio",
+ "webview2-com",
  "windows",
+ "wry",
  "zip",
 ]
 

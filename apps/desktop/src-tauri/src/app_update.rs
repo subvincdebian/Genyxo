@@ -1,7 +1,10 @@
 use crate::{leave, packaged_workspace_window};
 use serde::Serialize;
 use std::{sync::Mutex, time::Duration};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewWindow,
+    window::{ProgressBarState, ProgressBarStatus},
+};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const EVENT: &str = "desktop:update";
@@ -94,9 +97,29 @@ impl Updates {
         let view = phase.view();
         drop(phase);
         if changed {
+            show_progress(app, &view);
             let _ = app.emit(EVENT, view);
         }
         changed
+    }
+}
+
+fn progress(view: &UpdateView) -> ProgressBarState {
+    let (status, progress) = match (view.state, view.percent) {
+        ("downloading", None | Some(0)) => (ProgressBarStatus::Indeterminate, None),
+        ("downloading", Some(percent)) => (ProgressBarStatus::Normal, Some(u64::from(percent))),
+        ("failed", _) => (ProgressBarStatus::Error, Some(100)),
+        _ => (ProgressBarStatus::None, None),
+    };
+    ProgressBarState {
+        status: Some(status),
+        progress,
+    }
+}
+
+fn show_progress(app: &AppHandle, view: &UpdateView) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_progress_bar(progress(view));
     }
 }
 
@@ -228,6 +251,7 @@ pub(crate) async fn desktop_update_restart(
         true
     });
     if let Some((update, bytes)) = chosen {
+        crate::browser_link::rest(&app);
         let installer = update.clone();
         let installed =
             tauri::async_runtime::spawn_blocking(move || installer.install(bytes)).await;
@@ -254,6 +278,26 @@ mod tests {
         assert_eq!(percent(500, Some(200)), Some(100));
         assert_eq!(percent(5, Some(0)), None);
         assert_eq!(percent(5, None), None);
+    }
+
+    #[test]
+    fn the_taskbar_shows_a_line_only_while_there_is_something_to_show() {
+        let bar = |phase: Phase| progress(&phase.view());
+        let idle = bar(Phase::Idle);
+        assert!(matches!(idle.status, Some(ProgressBarStatus::None)));
+        assert_eq!(idle.progress, None);
+        let load = |percent| {
+            bar(Phase::Downloading {
+                version: "1.2.3".into(),
+                percent,
+            })
+        };
+        assert!(matches!(
+            load(None).status,
+            Some(ProgressBarStatus::Indeterminate)
+        ));
+        assert_eq!(load(None).progress, None);
+        assert_eq!(load(Some(40)).progress, Some(40));
     }
 
     #[test]

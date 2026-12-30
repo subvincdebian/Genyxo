@@ -206,7 +206,7 @@ fn person_took_over() {
     });
 }
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -387,7 +387,7 @@ const WEIGHTY: [&str; 171] = [
     "opublikuj",
     "zamów",
 ];
-fn weighty(name: &str) -> bool {
+pub(crate) fn weighty(name: &str) -> bool {
     words(name)
         .iter()
         .any(|word| WEIGHTY.contains(&word.as_str()))
@@ -614,7 +614,7 @@ fn editor(program: &str) -> bool {
     .any(|part| low.starts_with(part))
 }
 
-fn seeker(name: &str) -> bool {
+pub(crate) fn seeker(name: &str) -> bool {
     let low = name.to_lowercase();
     [
         "search",

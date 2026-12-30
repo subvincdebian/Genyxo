@@ -41,7 +41,7 @@ test("a local draft is only user prose, with bounded normalized text and context
 test("explicit optional context is narrowed to real installed build metadata", () => {
   assert.equal(
     prepareDraft("S", "M", ver),
-    "S\n\nM\n\nGenyxo Desktop 0.1.0 (windows, preview)",
+    "S\n\nM\n\nGenyxo 0.1.0 (windows, preview)",
   );
   assert.equal(
     prepareDraft("S", "M", { ...ver, version: "\r\nsecrets" }),

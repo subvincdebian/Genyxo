@@ -198,6 +198,31 @@ const answers: Record<string, unknown> = {
     ],
     providers: [{ name: "NOWPAYMENTS", revenue: 2_100 }],
   },
+  "metrics/prices/watch": {
+    report: {
+      at,
+      checked: 31,
+      findings: [
+        { kind: "gone", model: "vendor/old-model", credits: 20 },
+        {
+          kind: "dearer",
+          model: "vendor/large-model-with-a-long-name-5.6",
+          ours: { input: 4, output: 20 },
+          now: { input: 5, output: 25 },
+          credits: 75,
+          advised: 95,
+        },
+        {
+          kind: "newer",
+          model: "vendor/flash-6",
+          replaces: "vendor/flash-5",
+          now: { input: 0.084, output: 0.24 },
+          advised: 5,
+          score: 61,
+        },
+      ],
+    },
+  },
   "metrics/prices": {
     ...report,
     creditPrice: 0.01,
@@ -252,9 +277,14 @@ const answers: Record<string, unknown> = {
         errors: 12,
         inputTokens: 8_200_000,
         outputTokens: 2_100_000,
+        cachedTokens: 420_000,
         firstTokenMs: 720,
         cost: 91.2,
       },
+    ],
+    failures: [
+      { model: "google/gemini-3.5-flash-lite", reason: "day_limit", total: 41 },
+      { model: "groq/openai/gpt-oss-120b", reason: "minute_limit", total: 12 },
     ],
     media: [
       { kind: "image", total: 320, failed: 4 },
@@ -281,6 +311,7 @@ const answers: Record<string, unknown> = {
     oldTickets: 1,
     failedJobs: 0,
     failedSteps: 0,
+    priceChanges: 2,
     spendShare: 0.82,
   },
   users: list(

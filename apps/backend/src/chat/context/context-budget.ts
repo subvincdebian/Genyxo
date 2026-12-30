@@ -3,8 +3,8 @@ export const PAID_CONTEXT = 20_000;
 export const SMALL_CONTEXT = 18_000;
 
 const roomy = [
-  /^google\/gemini-(?:2\.5|3\.\d+)-(?:pro|flash|flash-lite)$/,
-  /^google\/gemma-4-31b-it:free$/,
+  /^google\/gemini-3(?:\.\d+)?-(?:pro|flash|flash-lite)(?:-preview)?$/,
+  /^(?:z-ai\/glm-5|prime-intellect\/intellect-4|particle-ai\/particle-1)[\w.-]*:free$/,
   /^nvidia\/nemotron-3[\w.-]*:free$/,
   /^nim\/nvidia\/nemotron-3-ultra-550b-a55b$/,
 ];

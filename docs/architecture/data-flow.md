@@ -1,30 +1,30 @@
-# Путь запроса и данных
+# Request and data path
 
-[Контекст](system-context.md) · [Сервисы](services.md) · [Разбор сбоев](../runbooks/README.md)
+[Context](system-context.md) · [Services](services.md) · [Failure analysis](../runbooks/README.md)
 
-## Выбор процесса
+## Choosing the process
 
-В [nginx](../../nginx/conf.d/default.conf) важен порядок совпадений. Для конкретного инцидента проверьте фактический ingress и используемый домен.
+In [nginx](../../nginx/conf.d/default.conf) the match order matters. For a specific incident, check the actual ingress and the domain in use.
 
-| Путь                                                    | Назначение в nginx                              |
-| ------------------------------------------------------- | ----------------------------------------------- |
-| `/api/*`, `/auth/*`                                     | Next.js и соответствующие серверные обработчики |
-| `/socket.io/*`                                          | Отдельный upstream NestJS с `ip_hash`           |
-| `/v1/messages`, `/v1/chat/completions`, `/v1/streams/*` | Go AI Gateway                                   |
-| Остальные `/v1/*`, `/payment/*`, `/chat/webhook/video`  | NestJS                                          |
+| Path                                                    | Destination in nginx                          |
+| ------------------------------------------------------- | --------------------------------------------- |
+| `/api/*`, `/auth/*`                                     | Next.js and the corresponding server handlers |
+| `/socket.io/*`                                          | Separate NestJS upstream with `ip_hash`       |
+| `/v1/messages`, `/v1/chat/completions`, `/v1/streams/*` | Go AI Gateway                                 |
+| Other `/v1/*`, `/payment/*`, `/chat/webhook/video`      | NestJS                                        |
 
-В Go зарегистрирован и `POST /v1/realtime/sessions`. Показанный nginx направляет этот путь по общему правилу в NestJS. Перед подключением клиента установите, какой процесс реально принимает запрос.
+Go also registers `POST /v1/realtime/sessions`. The nginx shown routes this path to NestJS under the general rule. Before connecting a client, establish which process actually receives the request.
 
-## Ответ модели и возобновление
+## Model response and resumption
 
-1. [HTTP-обработчик](../../apps/ai-gateway/internal/httpapi/server.go) проверяет право на отправку. [Движок](../../apps/ai-gateway/internal/gateway/engine.go) работает с [маршрутизатором провайдеров](../../apps/ai-gateway/internal/providers/router.go).
-2. При потоковом режиме клиент отслеживает идентификатор потока и последнего обработанного события. Для возобновления предусмотрен `GET /v1/streams/{stream_id}/events` с `Last-Event-ID` и отдельным правом чтения.
-3. [Конфигурация запуска](../../apps/ai-gateway/cmd/ai-gateway/main.go) выбирает Redis Streams либо память процесса. При смене реплики локальная история может быть недоступна. Сверьте TTL и предел длины истории до автоматического повтора генерации. Ожидание провайдера ограничивают `PROVIDER_HEADER_TIMEOUT` (до первого ответа) и `PROVIDER_IDLE_TIMEOUT` (между частями), по умолчанию 120 секунд. `AI_GATEWAY_MODELS` задаёт список для `GET /v1/models`.
+1. The [HTTP handler](../../apps/ai-gateway/internal/httpapi/server.go) checks the right to send. The [engine](../../apps/ai-gateway/internal/gateway/engine.go) works with the [provider router](../../apps/ai-gateway/internal/providers/router.go).
+2. In streaming mode, the client tracks the identifier of the stream and of the last processed event. Resumption is provided by `GET /v1/streams/{stream_id}/events` with `Last-Event-ID` and a separate read right.
+3. The [launch configuration](../../apps/ai-gateway/cmd/ai-gateway/main.go) selects Redis Streams or process memory. After a replica change, the local history may be unavailable. Verify the TTL and the history length limit before automatically retrying generation. Waiting for the provider is bounded by `PROVIDER_HEADER_TIMEOUT` (until the first response) and `PROVIDER_IDLE_TIMEOUT` (between parts), 120 seconds by default. `AI_GATEWAY_MODELS` sets the list for `GET /v1/models`.
 
-## Выполнение инструментов
+## Tool execution
 
-[BrowserService](../../apps/backend/src/chat/agent/browser.service.ts) обращается к маршрутам `/session/{id}/{action}`. Если сервер вернул `needsConfirmation`, сравните действие, origin и подтверждение перед продолжением. [SandboxService](../../apps/backend/src/chat/sandbox/sandbox.service.ts) передаёт выполнение в `/run` отдельного процесса. Для обоих путей отделяйте проверку пользователя в API от проверки служебного токена исполнителем.
+[BrowserService](../../apps/backend/src/chat/agent/browser.service.ts) calls the `/session/{id}/{action}` routes. If the server returned `needsConfirmation`, compare the action, origin and confirmation before continuing. [SandboxService](../../apps/backend/src/chat/sandbox/sandbox.service.ts) hands execution to `/run` of a separate process. For both paths, keep the user check in the API separate from the executor's check of the service token.
 
-## Фоновая обработка
+## Background processing
 
-Для генерации медиа проследите [workflow](../../apps/workers/src/workflows/media-generation.workflow.ts), [activity](../../apps/workers/src/activities/media.activities.ts) и [служебный controller](../../apps/backend/src/temporal/internal-workers.controller.ts). Сопоставьте резервирование, завершение и возврат средств по одной операции. Потеря ответа после записи требует сверки состояния перед повтором. Для BullMQ действует [другая модель запуска](../adr/0004-workers.md).
+For media generation, trace the [workflow](../../apps/workers/src/workflows/media-generation.workflow.ts), [activity](../../apps/workers/src/activities/media.activities.ts) and [internal controller](../../apps/backend/src/temporal/internal-workers.controller.ts). Match reservation, completion and refund for a single operation. Losing the response after a write requires reconciling state before a retry. BullMQ has a [different launch model](../adr/0004-workers.md).

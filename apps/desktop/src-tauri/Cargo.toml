@@ -1,9 +1,9 @@
 [package]
 name = "genyxo-desktop"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2024"
 publish = false
-description = "Genyxo Desktop local shell"
+description = "Genyxo local shell"
 license = "LicenseRef-Proprietary"
 
 [build-dependencies]
@@ -15,6 +15,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
+wry = { version = "0.58", default-features = false, features = ["os-webview"], optional = true }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
@@ -24,26 +25,31 @@ reqwest = { version = "0.13.5", default-features = false, features = ["native-tl
 sha2 = { version = "0.11.3", optional = true }
 tauri-plugin-notification = { version = "2", optional = true }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"], optional = true }
-tokio = { version = "1", features = ["sync", "time", "macros"], optional = true }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt", "sync", "time"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+webview2-com = { version = "0.39", optional = true }
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
 global-hotkey = { version = "0.7", optional = true }
 libc = "0.2"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "libc", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "libc", "NSAlert", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSImage", "NSImageRep", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSView", "NSWindow", "NSWorkspace"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGDirectDisplay", "CGEvent", "CGEventSource", "CGEventTypes", "CGImage", "CGRemoteOperation", "CGSession", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSSet", "NSString", "NSURL", "NSValue"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKContentWorld", "WKFrameInfo", "WKNavigation", "WKSnapshotConfiguration", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataRecord", "WKWebsiteDataStore"], optional = true }
 objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-core-graphics", "SCShareableContent", "SCStream", "SCScreenshotManager"], optional = true }
 security-framework = { version = "3", optional = true }
 
 [features]
-native-account = ["native-auth-components", "dep:global-hotkey", "dep:pdf-extract", "dep:zip", "dep:objc2-screen-capture-kit", "dep:security-framework", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater"]
+native-account = ["native-auth-components", "dep:global-hotkey", "dep:pdf-extract", "dep:zip", "dep:objc2-screen-capture-kit", "dep:security-framework", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater", "dep:wry", "dep:webview2-com", "dep:objc2-web-kit"]
 native-account-dev = ["native-account"]
 native-account-lab = ["native-auth-components", "windows/Win32_Security_Cryptography"]
 native-auth-components = ["dep:base64", "dep:getrandom", "dep:reqwest", "dep:sha2", "dep:tokio", "windows/Win32_Security_Credentials"]
 custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev]
+incremental = false

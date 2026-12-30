@@ -101,7 +101,8 @@ export function indexSources(sources, packages) {
       const pkg = spec.split("/").slice(0, 2).join("/");
       const dir = modules.get(pkg);
       let base;
-      if (spec.startsWith(".")) base = path.join(path.dirname(file), spec);
+      if (spec.startsWith("."))
+        base = path.join(path.dirname(file), spec.replace(/\?[a-z]+$/, ""));
       else if (spec.startsWith("@/") && file.startsWith("apps/web/"))
         base = "apps/web/src/fsd/" + spec.slice(2);
       else if (dir)

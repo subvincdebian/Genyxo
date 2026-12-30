@@ -1,6 +1,8 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "cacheMaxSize": "512MB",
+  "cacheMaxAge": "7d",
   "globalDependencies": ["**/.env.*local", ".nvmrc"],
   "tasks": {
     "build": {

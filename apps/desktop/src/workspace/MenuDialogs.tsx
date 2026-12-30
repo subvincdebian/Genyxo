@@ -155,6 +155,39 @@ function ReleaseNotes() {
   const { t } = usePreferences();
   const versions = [
     {
+      version: "0.6.0",
+      items: [
+        t(
+          "A browser right beside the chat: Genyxo opens pages and does the steps while you watch.",
+          "Браузер рядом с чатом: Genyxo открывает страницы и делает шаги, а вы всё видите.",
+        ),
+        t(
+          "Browser, files, terminal and changes are tabs in the side panel, and every chat keeps its own.",
+          "Браузер, файлы, терминал и изменения теперь вкладки боковой панели, у каждого чата свои.",
+        ),
+        t(
+          "Auto picks the model for each message: Cheaper, Balanced or Smarter.",
+          "Auto подбирает модель для каждого сообщения: дешевле, баланс или умнее.",
+        ),
+        t(
+          "Big tasks start with a short plan. Nothing is built until you agree.",
+          "Большие задачи начинаются с короткого плана. Ничего не делается без вашего согласия.",
+        ),
+        t(
+          "Write the next message while Genyxo is answering: it waits in a queue.",
+          "Пишите следующее сообщение, пока Genyxo отвечает: оно подождёт в очереди.",
+        ),
+        t(
+          "New models from Claude, OpenAI, Gemini, Grok, Meta and others.",
+          "Новые модели от Claude, OpenAI, Gemini, Grok, Meta и других.",
+        ),
+        t(
+          "The app is now called simply Genyxo. Your account, chats and settings stay.",
+          "Приложение теперь называется просто Genyxo. Аккаунт, чаты и настройки остаются.",
+        ),
+      ],
+    },
+    {
       version: "0.5.1",
       items: [
         t(

@@ -13,7 +13,11 @@ const tree = (file) =>
     true,
     file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-const files = [path.join(source, "workspace", "boot.tsx")];
+const panel = fileURLToPath(new URL("../extension/src/", import.meta.url));
+const files = [
+  path.join(source, "workspace", "boot.tsx"),
+  path.join(panel, "panel", "main.tsx"),
+];
 for (const file of files)
   for (const { fileName } of ts.preProcessFile(readFileSync(file, "utf8"))
     .importedFiles) {
@@ -22,7 +26,7 @@ for (const file of files)
     const found = [base, `${base}.ts`, `${base}.tsx`].find(
       (name) => /\.tsx?$/.test(name) && existsSync(name),
     );
-    if (found?.startsWith(source) && !files.includes(found)) files.push(found);
+    if ((found?.startsWith(source) || found?.startsWith(panel)) && !files.includes(found)) files.push(found);
   }
 const shared = (file, pattern) =>
   [

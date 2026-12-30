@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { allCommands, type Command } from "../native-workspace/menu-items";
-import { Activity } from "./Activity";
 import { artifacts, useWorkspace } from "./app-context";
 import { useArtifactKinds } from "./artifact-kinds";
 import { ArtifactPane } from "./ArtifactPane";
 import { artifactKinds } from "./artifact-types";
 import type { AppCommands } from "./AppMenu";
 import { BackgroundTasks } from "./BackgroundTasks";
+import { hostOf } from "./browser-address";
+import { hasBrowser } from "./browser-instance";
+import { BrowserTab } from "./BrowserTab";
 import { ChatView } from "./ChatView";
-import { useExplain } from "./use-code-explain";
-import { codeApi, type CodeProject, type CodeStatus } from "./code-api";
+import { useBrowserTabs } from "./use-browser";
+import { ChangesTab } from "./Changes";
 import { onOpenedProject, openedProject } from "./code-project";
-import { FilesTab, FileView, useFinishedSteps } from "./Files";
+import { FilesTab } from "./Files";
 import { usePreferences } from "./preferences-context";
 import { wideKey } from "./shortcuts";
 import {
@@ -23,112 +25,10 @@ import {
 } from "./side-tabs";
 import { Tabs } from "./Tabs";
 import { TerminalTab } from "./TerminalTab";
-import {
-  Button,
-  Icon,
-  IconButton,
-  type IconName,
-  Menu,
-  Popover,
-  Problem,
-} from "./ui";
-import { useRemote } from "./use-remote";
-
-function ChangesTab({ project }: { project: CodeProject }) {
-  const { t } = usePreferences();
-  const explain = useExplain();
-  const [opened, setOpened] = useState<string | null>(null);
-  const loadStatus = useCallback(
-    () =>
-      project.trusted
-        ? codeApi.status(project.id)
-        : Promise.resolve<CodeStatus | null>(null),
-    [project.id, project.trusted],
-  );
-  const { data: status, error, reload } = useRemote(loadStatus);
-  const finished = useFinishedSteps();
-  useEffect(() => {
-    void reload();
-  }, [finished, reload]);
-  useEffect(() => {
-    const focus = () => void reload();
-    window.addEventListener("focus", focus);
-    return () => window.removeEventListener("focus", focus);
-  }, [reload]);
-  const changes = status?.changes ?? [];
-  if (opened)
-    return (
-      <div className="gx-panel">
-        <FileView
-          key={opened}
-          project={project.id}
-          path={opened}
-          mode="diff"
-          version={finished}
-          onBack={() => setOpened(null)}
-        />
-      </div>
-    );
-  return (
-    <div className="gx-panel">
-      <header>
-        <span>
-          {changes.length
-            ? t(
-                `Changed files: ${changes.length}`,
-                `Изменено файлов: ${changes.length}`,
-              )
-            : project.name}
-        </span>
-        <span className="gx-grow" />
-        <IconButton
-          icon="retry"
-          label={t("Refresh", "Обновить")}
-          onClick={() => void reload()}
-        />
-      </header>
-      <div className="gx-panel-body">
-        {error !== null ? (
-          <Problem text={explain(error)} onRetry={() => void reload()} />
-        ) : !project.trusted ? (
-          <p className="gx-block-text">
-            {t(
-              "Changes appear after you trust the folder.",
-              "Изменения появятся, когда вы подтвердите доверие к папке.",
-            )}
-          </p>
-        ) : status && !status.git ? (
-          <p className="gx-block-text">
-            {t(
-              "There is no Git repository here.",
-              "Здесь нет репозитория Git.",
-            )}
-          </p>
-        ) : changes.length ? (
-          <ul className="gx-tree">
-            {changes.map((change) => (
-              <li key={change.path}>
-                <button type="button" onClick={() => setOpened(change.path)}>
-                  <b>{change.status.trim().slice(0, 1) || "M"}</b>
-                  {change.path}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          status && (
-            <p className="gx-block-text">
-              {t("The working tree is clean.", "Рабочая копия без изменений.")}
-            </p>
-          )
-        )}
-      </div>
-    </div>
-  );
-}
+import { calm } from "./theme";
+import { Button, Icon, type IconName, Menu, Popover } from "./ui";
 
 const launchers: readonly (readonly [Command, IconName])[] = [
-  ["activity", "activity"],
   ["changes", "changes"],
   ["tasks", "tasks"],
   ["browser", "globe"],
@@ -168,9 +68,9 @@ const icons: Readonly<Record<SideKind, IconName>> = {
   changes: "changes",
   terminal: "terminal",
   chat: "chat",
-  activity: "activity",
   tasks: "tasks",
   artifact: "doc",
+  browser: "globe",
 };
 const placeIcons: Readonly<Record<SidePlace, IconName>> = {
   left: "atLeft",
@@ -286,26 +186,54 @@ function PanelPlace({
   );
 }
 
+function useWidening({ open, tabs, at, wide, split }: Side) {
+  const panel = useRef<HTMLElement>(null);
+  const bare = useRef<number | null>(null);
+  const upright = (at === "left" || at === "right") && !wide && !split;
+  const empty = open && upright && !tabs.length;
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    const before = bare.current;
+    bare.current = empty ? element.clientWidth : null;
+    if (before === null || empty || !open || !upright || calm()) return;
+    const grown = element.clientWidth - before;
+    if (grown <= 0) return;
+    const edge = at === "left" ? `0 ${grown}px 0 0` : `0 0 0 ${grown}px`;
+    element.animate(
+      [{ clipPath: `inset(${edge})` }, { clipPath: "inset(0)" }],
+      { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+  }, [at, empty, open, upright]);
+  return panel;
+}
+
 export function SidePanel({
   side,
   chatKey,
+  room,
+  resting,
   onSelect,
   onClose,
   onEnd,
   onAdd,
   onWide,
   onPlace,
+  onFile,
   run,
   state,
 }: {
   side: Side;
   chatKey: string | null;
+  room: string;
+  resting: readonly Readonly<{ room: string; tab: SideTab }>[];
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onEnd: (id: string) => void;
   onAdd: (kind: SideKind) => void;
   onWide: () => void;
   onPlace: (at: SidePlace) => void;
+  onFile: (path: string) => void;
 } & AppCommands) {
   const { t } = usePreferences();
   const { createFile } = useWorkspace();
@@ -315,9 +243,9 @@ export function SidePanel({
     changes: t("Changes", "Изменения"),
     terminal: t("Terminal", "Терминал"),
     chat: t("Side chat", "Боковой чат"),
-    activity: t("Activity", "Активность"),
     tasks: t("Tasks", "Задачи"),
     artifact: t("File", "Файл"),
+    browser: t("Browser", "Браузер"),
   };
   const kinds = useArtifactKinds();
   useSyncExternalStore(artifacts.subscribe, () =>
@@ -325,7 +253,15 @@ export function SidePanel({
       .map((tab) => (tab.file ? artifacts.get(tab.file)?.title : ""))
       .join("\n"),
   );
+  const panel = useWidening(side);
+  const pages = useBrowserTabs(side.tabs);
   const label = (tab: SideTab) => {
+    if (tab.kind === "browser") {
+      const page = pages.get(tab.id);
+      return (
+        page?.title || hostOf(page?.url ?? "") || t("New tab", "Новая вкладка")
+      );
+    }
     if (tab.kind === "artifact")
       return (
         artifacts.get(tab.file ?? "")?.title || t("Untitled", "Без названия")
@@ -340,6 +276,7 @@ export function SidePanel({
       return (
         <TerminalTab
           tab={tab.id}
+          folder={tab.folder}
           shown={shown}
           onFolder={() => run("open-folder")}
           onEnd={() => onEnd(tab.id)}
@@ -352,7 +289,7 @@ export function SidePanel({
           <ChatView side chatKey={tab.chat} onMissing={() => onEnd(tab.id)} />
         )
       );
-    if (tab.kind === "activity") return shown && <Activity chatKey={chatKey} />;
+    if (tab.kind === "browser") return <BrowserTab id={tab.id} shown={shown} />;
     if (tab.kind === "artifact")
       return (
         tab.file && (
@@ -381,92 +318,96 @@ export function SidePanel({
         </div>
       );
     return tab.kind === "files" ? (
-      <FilesTab key={project.id} project={project} />
+      <FilesTab key={project.id} project={project} tab={tab} />
     ) : (
-      <ChangesTab key={project.id} project={project} />
+      <ChangesTab key={project.id} project={project} onOpenFile={onFile} />
     );
   };
   return (
     <aside
+      ref={panel}
       className="gx-side"
       hidden={!side.open}
       aria-label={t("Side panel", "Боковая панель")}
     >
       <header className="gx-side-head">
         {side.tabs.length > 0 && (
-          <>
-            <Tabs
-              label={t("Side panel tabs", "Вкладки боковой панели")}
-              items={side.tabs.map((tab) => ({
-                id: tab.id,
-                label: label(tab),
-                icon:
-                  tab.kind === "artifact"
-                    ? kinds[artifacts.get(tab.file ?? "")?.kind ?? "doc"].icon
-                    : icons[tab.kind],
-              }))}
-              active={side.active}
-              onSelect={onSelect}
-              onClose={onClose}
-            />
-            <Menu
-              trigger={<Icon name="plus" />}
-              className="gx-icon-button"
-              label={t("Open another", "Открыть другое")}
-              items={[
-                ...artifactKinds.map((kind) => ({
-                  label: kinds[kind].name,
-                  icon: kinds[kind].icon,
-                  tint: kinds[kind].tint,
-                  onSelect: () => createFile(kind),
-                })),
-                "-",
-                ...(
-                  [
-                    "activity",
-                    "changes",
-                    "tasks",
-                    "files",
-                    "terminal",
-                    "chat",
-                  ] as const
-                ).map((kind) => ({
-                  label:
-                    kind === "terminal"
-                      ? t("New terminal", "Новый терминал")
-                      : names[kind],
-                  icon: icons[kind],
-                  onSelect: () => onAdd(kind),
-                })),
-                "-",
-                {
-                  label: t("Browser", "Браузер"),
-                  icon: "globe",
-                  onSelect: () => run("browser"),
-                },
-              ]}
-            />
-          </>
+          <Tabs
+            label={t("Side panel tabs", "Вкладки боковой панели")}
+            items={side.tabs.map((tab) => ({
+              id: tab.id,
+              label: label(tab),
+              image: pages.get(tab.id)?.icon,
+              busy: pages.get(tab.id)?.loading,
+              icon:
+                tab.kind === "artifact"
+                  ? kinds[artifacts.get(tab.file ?? "")?.kind ?? "doc"].icon
+                  : icons[tab.kind],
+            }))}
+            active={side.active}
+            onSelect={onSelect}
+            onClose={onClose}
+          />
         )}
-        <span className="gx-grow" />
-        <PanelPlace
-          side={side}
-          onWide={onWide}
-          onPlace={onPlace}
-          run={run}
-          state={state}
+        <Menu
+          trigger={<Icon name="plus" />}
+          className="gx-icon-button"
+          label={t("Open another", "Открыть другое")}
+          items={[
+            ...artifactKinds.map((kind) => ({
+              label: kinds[kind].name,
+              icon: kinds[kind].icon,
+              tint: kinds[kind].tint,
+              onSelect: () => createFile(kind),
+            })),
+            "-",
+            ...(["changes", "tasks", "files", "terminal", "chat"] as const).map(
+              (kind) => ({
+                label:
+                  kind === "terminal"
+                    ? t("New terminal", "Новый терминал")
+                    : names[kind],
+                icon: icons[kind],
+                onSelect: () => onAdd(kind),
+              }),
+            ),
+            "-",
+            {
+              label: t("Browser", "Браузер"),
+              icon: "globe",
+              onSelect: () => (hasBrowser ? onAdd("browser") : run("browser")),
+            },
+          ]}
         />
+        <span className="gx-grow" />
+        {side.tabs.length > 0 && (
+          <PanelPlace
+            side={side}
+            onWide={onWide}
+            onPlace={onPlace}
+            run={run}
+            state={state}
+          />
+        )}
       </header>
       <div className="gx-side-body">
         {side.tabs.length === 0 && <Home run={run} />}
-        {side.tabs.map((tab) => {
-          const shown = side.open && tab.id === side.active;
-          return (
-            <section key={tab.id} hidden={!shown} aria-label={label(tab)}>
-              {body(tab, shown)}
-            </section>
-          );
-        })}
+        {[...side.tabs.map((tab) => ({ room, tab })), ...resting].map(
+          (item) => {
+            const { tab } = item;
+            const shown =
+              side.open && item.room === room && tab.id === side.active;
+            return (
+              <section
+                key={`${item.room}/${tab.id}`}
+                hidden={!shown}
+                aria-label={label(tab)}
+              >
+                {body(tab, shown)}
+              </section>
+            );
+          },
+        )}
       </div>
     </aside>
   );

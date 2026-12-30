@@ -433,8 +433,10 @@ async function card(scheme) {
   );
   const inset = await trigger.evaluate((element) => {
     const own = element.getBoundingClientRect();
-    const all = element.closest(".gx-sidebar").getBoundingClientRect();
-    return [own.left - all.left, all.right - own.right].map(Math.round);
+    const sidebar = element.closest(".gx-sidebar");
+    const left = sidebar.getBoundingClientRect().left + sidebar.clientLeft;
+    const right = left + sidebar.clientWidth;
+    return [own.left - left, right - own.right].map(Math.round);
   });
   assert.equal(inset[0], inset[1]);
   assert.ok(inset[0] <= 10);

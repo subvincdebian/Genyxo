@@ -1,3 +1,3 @@
 # apps/backend
 
-Начните с [домена](../../docs/domains/README.md). Проследите controller → guard → DTO → service → repository. Изменение API сверяйте с [генераторами](../../docs/api/README.md), миграцию — с [драйвером](../../docs/database/README.md). Для одного spec используйте `pnpm --filter subscription-api-backend test --runInBand путь`.
+Start with the [domain](../../docs/domains/README.md). Trace controller → guard → DTO → service → repository. Check an API change against the [generators](../../docs/api/README.md), a migration against the [driver](../../docs/database/README.md). For a single spec, use `pnpm --filter subscription-api-backend test --runInBand path`.

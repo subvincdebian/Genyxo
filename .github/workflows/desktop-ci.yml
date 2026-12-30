@@ -56,7 +56,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/safari"
           failed=0
-          printf '%s\n' mac window look languages settings chat models lists code plugins quick format activity pet files sheet slides drawing navigation stress |
+          printf '%s\n' mac window look languages settings chat models lists code plugins quick format activity browser side tray pet files sheet slides drawing navigation stress |
             xargs -P 3 -I{} sh -c 'mkdir "$RUNNER_TEMP/safari/{}"; if timeout 240 node tests/{}-browser.mjs "$RUNNER_TEMP/safari/{}" > "$RUNNER_TEMP/safari/{}.log" 2>&1; then echo "ok {}"; else echo "FAILED {}"; tail -n 25 "$RUNNER_TEMP/safari/{}.log"; exit 1; fi' || failed=1
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -69,7 +69,7 @@ jobs:
 
   drive:
     name: Signed-in Mac app against a test server
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: "0"
@@ -119,9 +119,9 @@ jobs:
                 }))'
             fi
           done
-          ditto "$bundle/Genyxo Desktop.app" "$RUNNER_TEMP/old/Genyxo Desktop.app"
+          ditto "$bundle/Genyxo.app" "$RUNNER_TEMP/old/Genyxo.app"
       - name: Drive the app
-        run: node tests/mac-app.mjs "$RUNNER_TEMP/old/Genyxo Desktop.app" "$RUNNER_TEMP/new/latest.json" "$RUNNER_TEMP/new/update.tar.gz" "$RUNNER_TEMP/shots"
+        run: node tests/mac-app.mjs "$RUNNER_TEMP/old/Genyxo.app" "$RUNNER_TEMP/new/latest.json" "$RUNNER_TEMP/new/update.tar.gz" "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -304,8 +304,8 @@ jobs:
                 Start-Sleep -Milliseconds 250
                 $app.Refresh()
                 if ($app.HasExited) { throw "Run $run terminated before showing a window" }
-              } until (($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq 'Genyxo Desktop') -or [DateTime]::UtcNow -gt $deadline)
-              if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'Genyxo Desktop') { throw "Run ${run}: no titled native application window" }
+              } until (($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq 'Genyxo') -or [DateTime]::UtcNow -gt $deadline)
+              if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'Genyxo') { throw "Run ${run}: no titled native application window" }
               if (-not $app.CloseMainWindow()) { throw 'Window did not accept close' }
               if (-not $app.WaitForExit(20000)) { throw 'Application did not exit after close' }
               if ($app.ExitCode -ne 0) { throw "Application exited $($app.ExitCode)" }
@@ -318,12 +318,12 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           image="$RUNNER_TEMP/desktop-mounted"
-          app="$RUNNER_TEMP/Genyxo Desktop.app"
+          app="$RUNNER_TEMP/Genyxo.app"
           mkdir "$image"
           hdiutil verify "$INSTALLER"
           hdiutil attach -readonly -nobrowse -mountpoint "$image" "$INSTALLER"
           trap 'hdiutil detach "$image"' EXIT
-          ditto "$image/Genyxo Desktop.app" "$app"
+          ditto "$image/Genyxo.app" "$app"
           hdiutil detach "$image"
           trap - EXIT
           binary=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$app/Contents/Info.plist")

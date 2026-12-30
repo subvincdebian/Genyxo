@@ -19,6 +19,7 @@ export interface IAttachedFile {
   text_chunks?: { index: number; text: string }[];
   name: string;
   size?: number;
+  note?: string;
 }
 
 export interface MessageMeta {

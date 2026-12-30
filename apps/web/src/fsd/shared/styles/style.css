@@ -1666,9 +1666,9 @@ html.auth-active .login-btn img {
   font-size: 0.95rem;
 }
 
-/* --- Новые стили для FAQ --- */
+/* --- New FAQ styles --- */
 #faqWindow {
-  /* Базовые стили окна */
+  /* Base window styles */
   @apply gx:fixed;
   bottom: 20px;
   right: 20px;
@@ -1697,7 +1697,7 @@ html.auth-active .login-btn img {
   transform: translateY(0);
 }
 
-/* Шапка окна */
+/* Window header */
 .faq-header {
   @apply gx:flex;
   @apply gx:items-center;
@@ -1716,7 +1716,7 @@ html.auth-active .login-btn img {
   @apply gx:text-center;
 }
 
-/* Кнопки управления (Назад / Закрыть) */
+/* Control buttons (Back / Close) */
 .faq-icon-btn {
   background: transparent;
   border: none;
@@ -1740,7 +1740,7 @@ html.auth-active .login-btn img {
   color: #fff;
 }
 
-/* Тело окна (Скроллируемая часть) */
+/* Window body (scrollable part) */
 .faq-body {
   flex-grow: 1;
   @apply gx:overflow-y-auto;
@@ -1748,7 +1748,7 @@ html.auth-active .login-btn img {
   padding: 0;
 }
 
-/* Кастомный скроллбар */
+/* Custom scrollbar */
 .faq-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -1757,7 +1757,7 @@ html.auth-active .login-btn img {
   border-radius: 3px;
 }
 
-/* Меню категорий (Главный экран) */
+/* Category menu (main screen) */
 .faq-menu {
   padding: 10px;
   list-style: none;
@@ -1796,7 +1796,7 @@ html.auth-active .login-btn img {
   color: #666;
 }
 
-/* Экран с контентом (Скрыт по умолчанию) */
+/* Content screen (hidden by default) */
 .faq-content-page {
   @apply gx:hidden;
   padding: 20px;
@@ -1821,7 +1821,7 @@ html.auth-active .login-btn img {
   margin-bottom: 15px;
 }
 
-/* Подвал (Кнопка репорта) */
+/* Footer (report button) */
 .faq-footer {
   padding: 15px;
   border-top: 1px solid #333;
@@ -2251,7 +2251,7 @@ html.auth-active .login-btn img {
   }
 }
 
-/* Трьохкрапкова анімація друку */
+/* Three-dot typing animation */
 
 @keyframes demoBounce {
   0%,
@@ -2264,9 +2264,9 @@ html.auth-active .login-btn img {
   }
 }
 
-/* --- Стилі для пошуку (Search Dropdown) --- */
+/* --- Search styles (Search Dropdown) --- */
 
-/* Клас для показу списку */
+/* Class that shows the list */
 
 @keyframes fadeInDropdown {
   from {
@@ -2279,7 +2279,7 @@ html.auth-active .login-btn img {
   }
 }
 
-/* Рядок окремого продукту */
+/* Single product row */
 .search-result-item {
   @apply gx:flex;
   @apply gx:items-center;
@@ -2304,7 +2304,7 @@ html.auth-active .login-btn img {
   transform: scale(0.99);
 }
 
-/* Зображення паку у списку */
+/* Pack image in the list */
 .search-result-img {
   width: 38px;
   height: 38px;
@@ -2313,7 +2313,7 @@ html.auth-active .login-btn img {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Інформація про продукт */
+/* Product information */
 .search-result-info {
   @apply gx:flex;
   @apply gx:flex-col;
@@ -2332,7 +2332,7 @@ html.auth-active .login-btn img {
   margin-top: 2px;
 }
 
-/* Текст, коли нічого не знайдено */
+/* Text when nothing is found */
 .search-no-results {
   padding: 16px;
   @apply gx:text-center;
@@ -2340,9 +2340,9 @@ html.auth-active .login-btn img {
   font-size: 0.9rem;
 }
 
-/* Стилізація скроллбару всередині дропдауну */
+/* Scrollbar inside the dropdown */
 
-/* 3 блоки знизу (Кнопки категорій) */
+/* 3 blocks at the bottom (category buttons) */
 .search-categories-grid {
   @apply gx:grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2378,7 +2378,7 @@ html.auth-active .login-btn img {
   border-color: rgba(16, 230, 204, 0.4);
 }
 
-/* Іконки для Швидких дій та Моделей у списку результатів */
+/* Icons for quick actions and models in the results list */
 .search-result-icon-box {
   width: 38px;
   height: 38px;
@@ -2391,7 +2391,7 @@ html.auth-active .login-btn img {
   font-size: 1.1rem;
 }
 
-/* 2. Вирішення проблеми зі скролом */
+/* 2. Scroll fix */
 #searchDefaultState {
   @apply gx:flex;
   @apply gx:flex-col;
@@ -2405,7 +2405,7 @@ html.auth-active .login-btn img {
   padding-bottom: 10px;
 }
 
-/* Кастомізація скролбару */
+/* Scrollbar customization */
 #defaultSearchList::-webkit-scrollbar,
 .ai-comparison-container::-webkit-scrollbar,
 .category-modal-list::-webkit-scrollbar {
@@ -2421,7 +2421,7 @@ html.auth-active .login-btn img {
   border-radius: 10px;
 }
 
-/* СТИЛІ ДЛЯ ОНОВЛЕНОЇ AI МОДАЛКИ  */
+/* STYLES FOR THE UPDATED AI MODAL */
 .ai-modal-header {
   @apply gx:flex;
   @apply gx:items-center;
@@ -2495,7 +2495,7 @@ html.auth-active .login-btn img {
   color: #e74c3c;
 }
 
-/* СТИЛІ ДЛЯ КАТЕГОРІЙНОЇ МОДАЛКИ */
+/* STYLES FOR THE CATEGORY MODAL */
 .category-modal-list {
   @apply gx:flex;
   @apply gx:flex-col;
