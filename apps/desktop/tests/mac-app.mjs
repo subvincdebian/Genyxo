@@ -49,6 +49,11 @@ async function until(what, check, patience = 30_000) {
     }
     await sleep(400);
   }
+  if (last)
+    writeFileSync(
+      path.join(shots, `failed-${what.replaceAll(/\W+/g, "-")}.txt`),
+      String(last.stderr ?? last),
+    );
   shot(`failed-${what.replaceAll(/\W+/g, "-")}`);
   throw new Error(`Never happened: ${what}`, { cause: last });
 }
@@ -76,7 +81,18 @@ const choose = (label, role = "") =>
         else queue.push(...item.uiElements());
       } catch { missed += 1; }
     }
-    if (!found) throw new Error("No " + wanted + ", missed " + missed + ", windows " + process.windows().map((item) => { try { return item.name() + "/" + item.uiElements().length; } catch (error) { return String(error); } }).join("; "));
+    if (!found) {
+      const seen = [];
+      const walk = (item, depth) => {
+        if (seen.length > 400) return;
+        try {
+          seen.push("  ".repeat(depth) + [item.role(), item.name(), item.description()].join("|"));
+          for (const child of item.uiElements()) walk(child, depth + 1);
+        } catch (error) { seen.push("! " + error); }
+      };
+      process.windows().forEach((item) => walk(item, 0));
+      throw new Error("No " + wanted + ", missed " + missed + "\\n" + seen.join("\\n"));
+    }
     found.actions.byName("AXPress").perform();
     "pressed"`);
 const passed = (name) => console.log(`ok ${name}`);
