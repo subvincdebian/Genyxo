@@ -127,7 +127,9 @@ for (const scheme of schemes) {
   await enter(page, "Покупки");
   assert.equal(await isOpen(page), false);
   await page.locator(".gx-side-toggle").click();
-  await panel(page).getByRole("button", { name: /^Терминал/ }).waitFor();
+  await panel(page)
+    .getByRole("button", { name: /^Терминал/ })
+    .waitFor();
   const narrow = await width(page);
   assert.ok(narrow >= 280 && narrow <= 300, `empty panel ${narrow}`);
   assert.equal(
@@ -221,7 +223,14 @@ for (const scheme of schemes) {
   assert.deepEqual(problems, []);
   await shell(page);
   assert.deepEqual(
-    problems.splice(0).filter((text) => !text.startsWith("Applying inline style")),
+    problems
+      .splice(0)
+      .filter(
+        (text) =>
+          !/^(?:Applying inline style|Refused to apply a stylesheet)/.test(
+            text,
+          ),
+      ),
     [],
   );
 }

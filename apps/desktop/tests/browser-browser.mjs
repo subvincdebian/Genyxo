@@ -276,7 +276,11 @@ const schemes = process.argv[3] ? [process.argv[3]] : ["light", "dark"];
 for (const scheme of schemes) {
   const page = await open(scheme, { width: 1440, height: 900 }, { live: true });
   page.shots = `${scheme}-`;
-  await browse(page);
+  await browse(page).catch(async (error) => {
+    await shot(page, "failed");
+    console.error(problems, await page.locator("body").innerText());
+    throw error;
+  });
   await work(page);
   await mark(page);
   await resize(page);
