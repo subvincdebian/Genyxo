@@ -70,7 +70,7 @@ const choose = (label, role = "") =>
   jxa(`const process = Application("System Events").processes.byName(${JSON.stringify(NAME)});
     const wanted = ${JSON.stringify(label)};
     const role = ${JSON.stringify(role)};
-    const all = Array.from({ length: process.windows.length }, (_, index) => process.windows.at(index));
+    const all = process.windows();
     const queue = [...all];
     let found = null;
     let missed = 0;

@@ -113,7 +113,7 @@ fn watch(app: &AppHandle, pet: &Pet) {
 
 fn create(app: &AppHandle) -> Option<WebviewWindow> {
     let window = WebviewWindowBuilder::new(app, PET, WebviewUrl::App("index.html".into()))
-        .title("Genyxo")
+        .title("Genyxo pet")
         .transparent(true)
         .decorations(false)
         .shadow(false)
