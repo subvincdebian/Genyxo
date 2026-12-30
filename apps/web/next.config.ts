@@ -33,6 +33,7 @@ const config: NextConfig = {
   // so it measures what visitors download.
   compress: process.env.NEXT_COMPRESS === "1",
   images: {
+    unoptimized: true,
     formats: ["image/avif", "image/webp"],
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [
