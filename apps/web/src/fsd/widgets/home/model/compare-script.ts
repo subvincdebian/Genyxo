@@ -8,9 +8,9 @@ export interface CompareModel { id: CompareModelId; name: string; provider: stri
 
 /** Order, speed and "thinking" time give each column its own rhythm. */
 export const compareModels: CompareModel[] = [
-  { id: "gemini", name: "Gemini 4 Hydrogen", provider: "Google", logo: "/images/models/gemini.svg", credits: 30, delay: 380, charMs: 9 },
-  { id: "claude", name: "Claude Opus 5.5", provider: "Anthropic", logo: "/images/models/claude-ai.svg", credits: 75, delay: 1700, charMs: 13, thinks: true },
-  { id: "gpt", name: "GPT-6.1 Sol", provider: "OpenAI", logo: "/images/models/openai.svg", credits: 40, mono: true, delay: 750, charMs: 11 },
+  { id: "gemini", name: "Gemini 4 Helium", provider: "Google", logo: "/images/models/gemini.svg", credits: 30, delay: 380, charMs: 9 },
+  { id: "claude", name: "Claude Opus 5.6", provider: "Anthropic", logo: "/images/models/claude-ai.svg", credits: 75, delay: 1700, charMs: 13, thinks: true },
+  { id: "gpt", name: "GPT-6.2 Sol", provider: "OpenAI", logo: "/images/models/openai.svg", credits: 40, mono: true, delay: 750, charMs: 11 },
 ];
 
 export interface CompareCopy {
@@ -151,19 +151,22 @@ const L = (file: string) => `/images/models/${file}.svg`;
 
 /** Chat models in the picker that cost 0 credits (backend pricing.service). */
 export const freeChatModels: FreeModel[] = [
-  { name: "Gemini 3.5 Flash", logo: L("gemini") }, { name: "Gemini 3.5 Flash-Lite", logo: L("gemini") },
-  { name: "Gemini 2.5 Flash", logo: L("gemini") }, { name: "Gemini 3.1 Flash-Lite", logo: L("gemini") },
+  { name: "Gemini 3.8 Flash", logo: L("gemini") }, { name: "Gemini 3.5 Flash-Lite", logo: L("gemini") },
+  { name: "Gemini 3.6 Flash", logo: L("gemini") }, { name: "Gemini 3.1 Flash-Lite", logo: L("gemini") },
   { name: "GPT-OSS 120B", logo: L("openai"), mono: true }, { name: "GPT-OSS 20B", logo: L("openai"), mono: true },
   { name: "Qwen 3.8", logo: L("qwen"), mono: true }, { name: "Qwen 2.5 Coder", logo: L("qwen"), mono: true },
   { name: "Llama 3.3 70B", logo: L("meta") }, { name: "Llama 4 Scout", logo: L("meta") },
-  { name: "Mistral Large 4", logo: L("mistral") }, { name: "Mistral Small 3.1", logo: L("mistral") },
+  { name: "Kimi K3.1 Pro", logo: "/images/model-open.svg" }, { name: "Qwen 4 35B", logo: L("qwen"), mono: true }, { name: "GLM 5.3 Flash", logo: "/images/zai-mark.svg", mono: true },
+  { name: "Mistral Small 3.1", logo: L("mistral") },
   { name: "MiniMax M3.1 Flash", logo: "/images/minimax-color.svg" }, { name: "Step 5", logo: "/images/stepfun-color.svg" },
-  { name: "GLM 4.7 Flash", logo: "/images/zai-mark.svg", mono: true },
+  { name: "GLM 5.3", logo: "/images/zai-mark.svg", mono: true }, { name: "GLM 4.7 Flash", logo: "/images/zai-mark.svg", mono: true },
   { name: "Nemotron 3 Ultra", logo: L("nvidia-nemotron") }, { name: "Nemotron 3.5 Super", logo: L("nvidia-nemotron") },
   { name: "Nemotron 3.5 Lightning", logo: L("nvidia-nemotron") }, { name: "Nemotron 3 Nano Omni", logo: L("nvidia-nemotron") },
-  { name: "Nemotron 3.5 Bolt", logo: L("nvidia-nemotron") }, { name: "Gemma 4", logo: "/images/gemma-color.svg" },
-  { name: "Granite 4.0 Micro", logo: "/images/ibm-mark.svg" }, { name: "Flint 1.0", logo: "/images/model-open.svg" },
-  { name: "LFM 3", logo: "/images/liquid-mark.svg" },
+  { name: "Nemotron 3.5 Bolt", logo: L("nvidia-nemotron") }, { name: "Gemma 4 31B", logo: "/images/gemma-color.svg" },
+  { name: "Gemma 4 26B", logo: "/images/gemma-color.svg" }, { name: "Gemini 3 Flash", logo: L("gemini") },
+  { name: "Granite 4.0 Micro", logo: "/images/ibm-mark.svg" }, { name: "Flint 1.1", logo: "/images/model-open.svg" },
+  { name: "LFM 3", logo: "/images/liquid-mark.svg" }, { name: "INTELLECT-4", logo: "/images/model-open.svg" },
+  { name: "Particle-1", logo: "/images/model-open.svg" },
 ];
 
 /** Image models in the picker that cost 0 credits. */

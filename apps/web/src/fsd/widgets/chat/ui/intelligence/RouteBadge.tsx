@@ -56,7 +56,7 @@ export function RouteDetails({
   );
 }
 
-/** A quiet "✦ Gemini 3.5 Flash" line above an answer Auto routed. */
+/** A quiet "✦ Gemini 3.8 Flash" line above an answer Auto routed. */
 export function RouteBadge({ route, answerWith }: { route: Route; answerWith: (model: string) => Promise<unknown> }) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);

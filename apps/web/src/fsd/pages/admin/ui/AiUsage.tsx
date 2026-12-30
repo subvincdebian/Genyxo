@@ -151,8 +151,20 @@ export function AiUsage() {
                   {
                     name: w("tokens"),
                     number: true,
-                    cell: (row) =>
-                      `${format.count(row.inputTokens, true)} / ${format.count(row.outputTokens, true)}`,
+                    cell: (row) => (
+                      <>
+                        {`${format.count(row.inputTokens, true)} / ${format.count(row.outputTokens, true)}`}
+                        {Boolean(row.cachedTokens && row.inputTokens) && (
+                          <small>
+                            {w("cached_share", {
+                              share: format.share(
+                                (row.cachedTokens ?? 0) / row.inputTokens,
+                              ),
+                            })}
+                          </small>
+                        )}
+                      </>
+                    ),
                   },
                   {
                     name: w("m_firstTokenMs"),
@@ -167,6 +179,28 @@ export function AiUsage() {
                 ]}
               />
             </Panel>
+            {data.failures && (
+              <Panel title={w("model_failures")} note={w("h_model_failures")}>
+                <DataTable
+                  label={w("model_failures")}
+                  empty={w("no_failures")}
+                  rows={data.failures}
+                  id={(row) => `${row.model}:${row.reason}`}
+                  columns={[
+                    { name: w("model"), wide: true, cell: (row) => row.model },
+                    {
+                      name: w("reason"),
+                      cell: (row) => w(`refused_${row.reason}`),
+                    },
+                    {
+                      name: w("errors"),
+                      number: true,
+                      cell: (row) => format.count(row.total),
+                    },
+                  ]}
+                />
+              </Panel>
+            )}
           </>
         )}
       </Loaded>

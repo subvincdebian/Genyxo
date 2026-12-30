@@ -67,6 +67,11 @@ export function WorkspacePluginDetailPage({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, plugin?.id]);
 
+  const copyLink = async (item: CatalogPlugin) => {
+    try { await navigator.clipboard.writeText(new URL(pluginPath(item.id), window.location.origin).href); workspace.notify(l("linkCopied", "Link copied")); }
+    catch { workspace.notify(l("copyFailed", "Could not copy the link"), "error"); }
+  };
+
   return <PageShell loading={detail.loading} error={detail.error} retry={detail.reload}>{plugin && (() => {
     const installed = isInstalled(plugin);
     const status = statusText(plugin, l);
@@ -101,6 +106,7 @@ export function WorkspacePluginDetailPage({ id }: { id: string }) {
       </header>
       {menu && <WorkspaceMenu trigger={menu} onClose={() => setMenu(null)} className="pl-menu">
         <Link role="menuitem" href={pluginPath(plugin.id, true)} onClick={() => setMenu(null)}><WorkspaceIcon name="settings" size={17} />{l("pluginSettings", "Plugin settings")}</Link>
+        <button role="menuitem" onClick={() => { setMenu(null); void copyLink(plugin); }}><WorkspaceIcon name="link" size={17} />{l("copyLink", "Copy link")}</button>
         <a role="menuitem" href={plugin.website} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(null)}><WorkspaceIcon name="external" size={17} />{l("website", "Website")}</a>
         {installed && <><div className="pl-menu-divider" role="separator" /><button role="menuitem" className="ws-danger" onClick={() => { setMenu(null); setRemoving(true); }}><WorkspaceIcon name="trash" size={17} />{l("disconnect", "Disconnect")}</button></>}
       </WorkspaceMenu>}
@@ -227,6 +233,12 @@ export function WorkspacePluginSettingsPage({ id }: { id: string }) {
         <div className="pl-menu-divider" role="separator" />
         <button role="menuitem" className="ws-danger" onClick={() => { setAccountMenu(null); setRemoving(true); }}><WorkspaceIcon name="trash" size={17} />{l("disconnect", "Disconnect")}</button>
       </WorkspaceMenu>}
+
+      {installed && plugin.id === "github" && <div className="pl-card pl-allow">
+        <span className="pl-allow-icon" aria-hidden="true"><WorkspaceIcon name="lock" size={19} /></span>
+        <span className="pl-row-copy"><strong>{l("repositoryAccess", "Repository access")}</strong><span>{l("repositoryAccessHint", "GitHub decides which repositories Genyxo can see")}</span></span>
+        <a className="pl-pill" href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer">{l("configureOnGitHub", "Configure on GitHub")}</a>
+      </div>}
 
       <section className="pl-detail-section" aria-labelledby="pl-uses"><h2 id="pl-uses">{l("uses", "Uses")}</h2>
         <ul className="pl-card pl-uses">{plugin.apps.map((app) => <li key={app.name}><span className="pl-tile"><PluginLogo id={plugin.id} size={20} /></span><span className="pl-row-copy"><strong>{app.name}</strong><span>{app.description}</span></span><span className="pl-uses-state">{installed ? l("statusConnected", "Connected") : plugin.configured ? l("notConnected", "Not connected") : statusText(plugin, l)}</span></li>)}</ul>

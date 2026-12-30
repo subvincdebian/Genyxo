@@ -50,6 +50,12 @@ function NeedsAttention({ data }: { data: Attention }) {
       to: "/system",
       needs: "system.read",
     },
+    {
+      key: "priceChanges",
+      count: data.priceChanges ?? 0,
+      to: "/prices",
+      needs: "prices.read",
+    },
   ].filter(({ count }) => count > 0);
   const spend = data.spendShare ?? 0;
   if (!rows.length && spend < 0.8)

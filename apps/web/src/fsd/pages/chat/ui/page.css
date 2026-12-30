@@ -343,7 +343,7 @@ body {
   display: flex;
 }
 
-/* Всплывающие подсказки */
+/* Tooltips */
 [data-tooltip] {
   position: relative;
 }
@@ -500,7 +500,7 @@ textarea {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
-/* Неоновое свечение */
+/* Neon glow */
 .glow-effect {
   position: absolute;
   top: 50%;
@@ -539,7 +539,7 @@ textarea {
   margin-bottom: 40px;
 }
 
-/* === Feature Grid (Карточки) === */
+/* === Feature Grid (Cards) === */
 .features-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -870,7 +870,7 @@ textarea {
   text-shadow: 0 0 10px rgba(0, 242, 255, 0.3);
 }
 
-/* Меню вложений */
+/* Attachment menu */
 .attachment-menu {
   position: absolute;
   bottom: 100%;
@@ -1056,7 +1056,7 @@ textarea {
   transition: 0.2s;
 }
 
-/* Состояние, когда тащим файл */
+/* State while a file is dragged */
 .drop-overlay.active {
   opacity: 1;
   visibility: visible;
@@ -1072,7 +1072,7 @@ textarea {
   gap: 8px;
 }
 
-/* Стили для предпросмотра прикрепленного файла */
+/* Attached file preview */
 .file-preview {
   display: none;
   padding: 8px 12px;
@@ -1090,9 +1090,9 @@ textarea {
   font-size: 0.9rem;
 }
 
-/* Стиль для картинок */
+/* Image style */
 
-/* Стиль для файлов */
+/* File style */
 
 .remove-btn {
   cursor: pointer;
@@ -1113,7 +1113,7 @@ textarea {
 
 /* === 2. Submenu Styles === */
 
-/* Контейнер для меню с подменю */
+/* Container for a menu with a submenu */
 .menu-item-wrapper {
   position: relative;
   width: 100%;
@@ -1149,14 +1149,14 @@ textarea {
   transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Показ подменю при наведении */
+/* Show the submenu on hover */
 .menu-item-wrapper:hover .theme-submenu {
   display: flex;
   opacity: 1;
   transform: translateX(0);
 }
 
-/* Пункты подменю */
+/* Submenu items */
 .submenu-item {
   display: flex;
   align-items: center;
@@ -1177,7 +1177,7 @@ textarea {
   background: #f0f4f9;
 }
 
-/* Галочка (показывает активную тему) */
+/* Check mark (shows the active theme) */
 .check-icon {
   font-size: 12px;
   color: #00f2ff;
@@ -1247,7 +1247,7 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
   background: #2a2a2a;
 }
 
-/* Применение переменных к элементам при смене темы */
+/* Apply variables to elements when the theme changes */
 [data-theme="light"] body {
   color: var(--text-main);
 }
@@ -1316,7 +1316,7 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
 [data-theme="light"] .gemini-menu-btn:hover {
   background-color: #e8eaed;
 }
-/* 1. ЛОГОТИП (черный) */
+/* 1. LOGO (black) */
 [data-theme="light"] .logo svg path,
 [data-theme="light"] .logo svg circle,
 [data-theme="light"] .logo-circle svg path,
@@ -1344,24 +1344,24 @@ html.auth-active .chat-auth-btn .nav-avatar-small,
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
 }
 
-/* 2. Сайдбар Футер (Кнопка Меню) */
+/* 2. Sidebar footer (menu button) */
 [data-theme="light"] .sidebar-footer .gemini-menu-btn {
   color: #1f1f1f;
 }
 
-/* Состояние при наведении (Hover) */
+/* Hover state */
 [data-theme="light"] .sidebar-footer .gemini-menu-btn:hover {
   background-color: #e1e5ea;
   color: #1f1f1f;
 }
 
-/* 3. Кастомный Селект (Выбор модели) */
+/* 3. Custom select (model picker) */
 html[data-theme="light"] .custom-select-trigger {
   background-color: #ffffff;
   border: 1px solid var(--border-light);
   color: var(--text-dark);
 }
-/* Стрелочка селекта */
+/* Select arrow */
 
 html[data-theme="light"] .custom-options {
   background-color: #ffffff;
@@ -1405,7 +1405,7 @@ html[data-theme="light"] .current-model-name {
   filter: brightness(0) invert(1);
 }
 
-/* 5. Меню на "плюсик" (Новый чат/Действия) */
+/* 5. "Plus" menu (new chat/actions) */
 [data-theme="light"] .new-chat-menu {
   background-color: #ffffff;
   border: 1px solid var(--border-light);
@@ -1468,7 +1468,7 @@ html[data-theme="light"] .current-model-name {
   gap: 12px;
 }
 
-/* --- Новые стили для FAQ --- */
+/* --- New FAQ styles --- */
 #faqWindow {
   position: fixed;
   bottom: 20px;
@@ -1498,7 +1498,7 @@ html[data-theme="light"] .current-model-name {
   transform: translateY(0);
 }
 
-/* Шапка окна */
+/* Window header */
 .faq-header {
   display: flex;
   align-items: center;
@@ -1517,7 +1517,7 @@ html[data-theme="light"] .current-model-name {
   text-align: center;
 }
 
-/* Кнопки управления (Назад / Закрыть) */
+/* Control buttons (Back / Close) */
 .faq-icon-btn {
   background: transparent;
   border: none;
@@ -1541,7 +1541,7 @@ html[data-theme="light"] .current-model-name {
   color: #fff;
 }
 
-/* Тело окна (Скроллируемая часть) */
+/* Window body (scrollable part) */
 .faq-body {
   scrollbar-width: thin;
   scrollbar-color: #444 transparent;
@@ -1551,7 +1551,7 @@ html[data-theme="light"] .current-model-name {
   padding: 0;
 }
 
-/* Кастомный скроллбар */
+/* Custom scrollbar */
 .faq-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -1560,7 +1560,7 @@ html[data-theme="light"] .current-model-name {
   border-radius: 3px;
 }
 
-/* Меню категорий (Главный экран) */
+/* Category menu (main screen) */
 .faq-menu {
   padding: 10px;
   list-style: none;
@@ -1599,7 +1599,7 @@ html[data-theme="light"] .current-model-name {
   color: #666;
 }
 
-/* Экран с контентом*/
+/* Content screen */
 .faq-content-page {
   display: none;
   padding: 20px;
@@ -1624,7 +1624,7 @@ html[data-theme="light"] .current-model-name {
   margin-bottom: 15px;
 }
 
-/* Подвал (Кнопка репорта) */
+/* Footer (report button) */
 .faq-footer {
   padding: 15px;
   border-top: 1px solid #333;
@@ -1704,7 +1704,7 @@ html[data-theme="light"] .current-model-name {
   transform: scale(1);
 }
 
-/* Шапка модального окна */
+/* Modal header */
 .search-modal-header {
   padding: 15px 20px;
   border-bottom: 1px solid #333;
@@ -1766,7 +1766,7 @@ html[data-theme="light"] .current-model-name {
   border-color: #555;
 }
 
-/* Список результатов */
+/* Results list */
 .search-results-list {
   scrollbar-width: thin;
   scrollbar-color: #444 transparent;
@@ -1777,7 +1777,7 @@ html[data-theme="light"] .current-model-name {
   margin: 0;
 }
 
-/* Скроллбар для списка */
+/* List scrollbar */
 .search-results-list::-webkit-scrollbar {
   width: 6px;
 }
@@ -1786,7 +1786,7 @@ html[data-theme="light"] .current-model-name {
   border-radius: 3px;
 }
 
-/* Элементы списка */
+/* List items */
 .search-result-item {
   display: flex;
   align-items: center;
@@ -1814,7 +1814,7 @@ html[data-theme="light"] .current-model-name {
   font-size: 14px;
 }
 
-/* Сообщение "Ничего не найдено" */
+/* "Nothing found" message */
 .search-no-results {
   padding: 20px;
   text-align: center;
@@ -1823,7 +1823,7 @@ html[data-theme="light"] .current-model-name {
   display: none;
 }
 
-/* Нижняя панель с кнопкой Новый чат */
+/* Bottom panel with the New chat button */
 .search-modal-footer {
   padding: 15px 20px;
   border-top: 1px solid #333;
@@ -1937,7 +1937,7 @@ html[data-theme="light"] .current-model-name {
     display: none;
   }
 
-  /* Кнопка меню */
+  /* Menu button */
   .mobile-menu-btn {
     display: flex;
     align-items: center;
@@ -1964,7 +1964,7 @@ html[data-theme="light"] .current-model-name {
     background: rgba(255, 255, 255, 0.15);
   }
 
-  /* Селект моделей */
+  /* Model select */
   .model-selector {
     display: flex;
     align-items: center;
@@ -2053,7 +2053,7 @@ html[data-theme="light"] .current-model-name {
     display: none;
   }
 
-  /* Правая часть хедера */
+  /* Right side of the header */
   .header-actions {
     display: flex;
     align-items: center;
@@ -2089,7 +2089,7 @@ html[data-theme="light"] .current-model-name {
     color: #ffd700;
   }
 
-  /* Скрываем текст "Credits - Get more" */
+  /* Hide the "Credits - Get more" text */
   .credits-display .credits-text {
     display: none;
   }
@@ -2109,7 +2109,7 @@ html[data-theme="light"] .current-model-name {
     color: #1f1f1f;
   }
 
-  /* Аватарка */
+  /* Avatar */
   .profile-trigger {
     width: auto;
     height: 40px;
@@ -2156,7 +2156,7 @@ html[data-theme="light"] .current-model-name {
     display: none;
   }
 
-  /* Центральный контент */
+  /* Central content */
 
   .welcome-container {
     padding: 20px 8px;
@@ -2261,7 +2261,7 @@ html[data-theme="light"] .current-model-name {
   }
 }
 
-/* Desktop - скрываем мобильные элементы */
+/* Desktop - hide mobile elements */
 @media (min-width: 769px) {
   #sidebar {
     position: relative;

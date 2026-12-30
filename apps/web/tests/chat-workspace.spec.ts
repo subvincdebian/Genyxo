@@ -94,8 +94,8 @@ test("compact composer, voice input and grouped model favorites", async ({ page 
   await page.locator("#customModelSelect").click();
   // The default model is Gemini, so its family opens already expanded.
   await expect(page.locator('[data-provider="Gemini"]')).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Add Gemini 3.5 Flash to favorites" }).click();
-  await expect(page.getByRole("button", { name: "Remove Gemini 3.5 Flash from favorites" })).toBeVisible();
+  await page.getByRole("button", { name: "Add Gemini 3.8 Flash to favorites" }).click();
+  await expect(page.getByRole("button", { name: "Remove Gemini 3.8 Flash from favorites" })).toBeVisible();
   await page.locator('[data-mode="image"]').click();
   await expect(page.locator(".model-picker-tabs")).toHaveAttribute("data-active-mode", "image");
   // Images use the free Cloudflare catalog (FLUX first); video models are not offered yet.
@@ -106,7 +106,7 @@ test("compact composer, voice input and grouped model favorites", async ({ page 
   await page.reload();
   await expect(page.locator("#userInput")).toBeEnabled();
   await page.locator("#customModelSelect").click();
-  await expect(page.getByRole("button", { name: "Remove Gemini 3.5 Flash from favorites" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Gemini 3.8 Flash from favorites" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#customModelSelect").click();
   await page.locator("#userInput").fill("Mobile message");
@@ -123,9 +123,9 @@ test("model families remain readable in light theme", async ({ page }) => {
   await expect(page.locator("#userInput")).toBeEnabled();
   await page.locator("#customModelSelect").click();
   await expect(page.locator('[data-provider="Gemini"]')).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator('.model-provider-options li[data-value="google/gemini-3.5-flash"]')).toBeVisible();
+  await expect(page.locator('.model-provider-options li[data-value="google/gemini-3.8-flash"]')).toBeVisible();
   await expect(page.locator('[data-provider="Gemini"]')).toHaveCSS("color", "rgb(32, 51, 53)");
-  await expect(page.locator('.model-provider-options li[data-value="google/gemini-3.5-flash"]')).toHaveCSS("color", "rgb(52, 76, 77)");
+  await expect(page.locator('.model-provider-options li[data-value="google/gemini-3.8-flash"]')).toHaveCSS("color", "rgb(52, 76, 77)");
 });
 
 test("paid Claude, GPT-6 and Gemini 4 models are selectable with their price", async ({ page }) => {
@@ -137,17 +137,17 @@ test("paid Claude, GPT-6 and Gemini 4 models are selectable with their price", a
   // Claude is a real family now, not a "Soon" placeholder.
   await expect(page.locator(".model-provider.is-soon")).toHaveCount(0);
   await page.locator('[data-provider="Claude"]').click();
-  const opus = page.locator('.model-provider-options li[data-value="anthropic/claude-opus-5.5"]');
+  const opus = page.locator('.model-provider-options li[data-value="anthropic/claude-opus-5.6"]');
   await expect(opus).toBeVisible();
   await expect(opus.locator(".model-option-price")).toHaveText("75 cr");
   await page.locator('[data-provider="OpenAI"]').click();
-  await expect(page.locator('.model-provider-options li[data-value="openai/gpt-6.1-sol"] .model-option-price')).toHaveText("40 cr");
+  await expect(page.locator('.model-provider-options li[data-value="openai/gpt-6.2-sol"] .model-option-price')).toHaveText("40 cr");
   // Free models carry no price.
   await expect(page.locator('.model-provider-options li[data-value="groq/openai/gpt-oss-120b"] .model-option-price')).toHaveCount(0);
-  await page.locator(".model-picker-search").fill("hydrogen");
-  await expect(page.locator('.model-provider-options li[data-value="google/gemini-4-hydrogen"] .model-option-price')).toHaveText("30 cr");
-  await page.locator('.model-provider-options li[data-value="google/gemini-4-hydrogen"]').click();
-  await expect(page.locator("#modelSelect")).toHaveValue("google/gemini-4-hydrogen");
+  await page.locator(".model-picker-search").fill("helium");
+  await expect(page.locator('.model-provider-options li[data-value="google/gemini-helium"] .model-option-price')).toHaveText("30 cr");
+  await page.locator('.model-provider-options li[data-value="google/gemini-helium"]').click();
+  await expect(page.locator("#modelSelect")).toHaveValue("google/gemini-helium");
 });
 
 test("projects, alternatives, comparison and library stay connected", async ({ page }) => {
@@ -182,7 +182,7 @@ test("projects, alternatives, comparison and library stay connected", async ({ p
       return true;
     }
     if (path === "/chat/alternative") {
-      await route.fulfill({ json: { id: 12, content: "Alternative answer", model: "google/gemini-2.5-flash", alternativeToMessageId: 11, activity: ["Generated alternative answer"], sources: [] } });
+      await route.fulfill({ json: { id: 12, content: "Alternative answer", model: "google/gemini-3.6-flash", alternativeToMessageId: 11, activity: ["Generated alternative answer"], sources: [] } });
       return true;
     }
     if (path === "/chat/library" && route.request().method() === "POST") {
@@ -210,7 +210,7 @@ test("projects, alternatives, comparison and library stay connected", async ({ p
   await expect(page.getByRole("region", { name: "Recent", exact: true })).not.toContainText("Question");
   expect(streamPayload.projectId).toBe(5);
   await page.getByRole("button", { name: "Answer with another model" }).click();
-  await page.getByRole("dialog", { name: "Answer with another model" }).getByRole("button", { name: /Gemini 2.5 Flash/ }).first().click();
+  await page.getByRole("dialog", { name: "Answer with another model" }).getByRole("button", { name: /Gemini 3.6 Flash/ }).first().click();
   await expect(page.locator("#chatBox")).toContainText("Alternative answer");
   await page.getByRole("button", { name: "Compare answers" }).first().click();
   await expect(page.getByRole("dialog", { name: "Compare answers" })).toContainText("Original answer");

@@ -264,8 +264,13 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
       canRetry,
       alternative: (message) => setDialog({ kind: "alternative", message }),
       compare: (message) => setDialog({ kind: "compare", message }),
+      startPlan: (text) => {
+        const store = useConversationStore.getState();
+        if (store.isStreaming) pushToast(t("chat.actions.wait", "Wait for the current answer to finish."), "info");
+        else void run({ text, model: store.selectedModel });
+      },
     }),
-    [answers, canRetry, editFailed, fillDraft, retry],
+    [answers, canRetry, editFailed, fillDraft, pushToast, retry, run, t],
   );
 
   useEffect(() => {

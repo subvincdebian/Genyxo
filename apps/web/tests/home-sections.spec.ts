@@ -17,7 +17,7 @@ test("three top models answer the same question side by side, with their price",
   await expect(section).toHaveClass(/is-dealt/);
   const cards = section.locator(".gx-cmp-card");
   await expect(cards).toHaveCount(3);
-  await expect(cards.locator(".gx-cmp-name strong")).toHaveText(["Gemini 4 Hydrogen", "Claude Opus 5.5", "GPT-6.1 Sol"]);
+  await expect(cards.locator(".gx-cmp-name strong")).toHaveText(["Gemini 4 Helium", "Claude Opus 5.6", "GPT-6.2 Sol"]);
   // Prices mirror the backend price list (pricing.service).
   await expect(cards.locator(".gx-cmp-free")).toHaveText(["30 cr / msg", "75 cr / msg", "40 cr / msg"]);
   await expect(section.locator(".gx-cmp-card.is-done")).toHaveCount(3, { timeout: 15000 });
@@ -36,8 +36,8 @@ test("the free section counts the free catalog", async ({ page }) => {
   await page.goto("/");
   const section = page.locator("#free");
   await section.scrollIntoViewIfNeeded();
-  await expect(section.locator(".gx-free-count strong")).toHaveText("30", { timeout: 5000 });
-  await expect(section.locator(".gx-free-stats dt")).toHaveText(["24", "6", "0"]);
+  await expect(section.locator(".gx-free-count strong")).toHaveText("37", { timeout: 5000 });
+  await expect(section.locator(".gx-free-stats dt")).toHaveText(["31", "6", "0"]);
   await expect(section.getByRole("link", { name: /Start free/ })).toHaveAttribute("href", "/chat");
 });
 

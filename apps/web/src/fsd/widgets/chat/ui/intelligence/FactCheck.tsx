@@ -30,12 +30,12 @@ export type FactCheckDetail = {
 
 /** Models offered for a re-check, cheapest first. */
 const VERIFIERS = [
-  "google/gemini-3.5-flash",
-  "google/gemini-2.5-flash",
+  "google/gemini-3.8-flash",
+  "google/gemini-3.6-flash",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
   "anthropic/claude-haiku-5.5",
   "openai/gpt-6-luna",
-  "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-sonnet-5.6",
   "openai/gpt-6.2-sol",
 ].flatMap((id) =>
   CHAT_MODELS.filter((model) => model.id === id).map(({ label, credits: cost = 0 }) => ({ model: id, label, cost })),

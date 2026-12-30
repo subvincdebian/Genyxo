@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { answerFormat, cellHtml, escapeHtml, nodeText, settleAnswer, type CalloutTone, type HastNode } from "@/features/conversation/model/answer-format";
 import { extractMath, loadMath, renderTex, type MathSegment } from "@/features/conversation/model/math";
 import { withoutNext } from "@/features/conversation/model/next";
+import { OfferedPlan } from "./intelligence/PlanOffer";
 import { useLanguage } from "@/shared/i18n";
 import { isOwnPicture, pictureHost } from "@/shared/lib/answer-html";
 import { readCsv, type TableData } from "../lib/table-data";
@@ -164,6 +165,7 @@ function componentsFor(segments: readonly MathSegment[], streaming: boolean, len
       const source = code ? nodeText(code).replace(/\n$/, "") : "";
       const end = (node as { position?: { end?: { offset?: number } } } | undefined)?.position?.end?.offset ?? 0;
       const writing = streaming && end >= length;
+      if (info === "genyxo-plan") return <OfferedPlan source={source} />;
       if (info.startsWith("genyxo-")) return writing ? null : <AnswerCard kind={info.slice(7)} source={source} />;
       if (info === "mermaid" && !writing) return <MermaidDiagram source={source} />;
       const sheet = writing || !/^(?:csv|tsv)$/.test(info) ? null : readCsv(source, info === "tsv" ? "\t" : undefined);

@@ -1,6 +1,7 @@
 "use client";
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { savedMessageId, type ChatMessageItem } from "@/features/conversation/model/conversation-store";
+import { offersPlan, planAsList } from "@/features/conversation/model/plan";
 import { splitQuote } from "@/features/conversation/model/quote";
 import { Speaker, collectSentences } from "@/features/conversation/model/read-aloud";
 import { ROUTINE_STEPS } from "@/features/conversation/model/thinking";
@@ -15,6 +16,7 @@ import { CanvasCard } from "./AnswerFile";
 import styles from "./ChatMessages.module.css";
 import { FactCheckCard } from "./intelligence/FactCheck";
 import { PlanCard } from "./intelligence/PlanCard";
+import { FollowedPlan, PlanOffer } from "./intelligence/PlanOffer";
 import { RouteBadge } from "./intelligence/RouteBadge";
 import type { FactCheckResult } from "./intelligence/shared";
 import { StreamingMessageRenderer } from "./StreamingMessageRenderer";
@@ -26,6 +28,7 @@ export interface MessageActions extends AnswerActions {
   canRetry: (id: string) => boolean;
   alternative: (message: ChatMessageItem) => void;
   compare: (message: ChatMessageItem) => void;
+  startPlan: (text: string) => void;
 }
 
 const PATHS = {
@@ -244,7 +247,8 @@ export const AnswerMessage = memo(function AnswerMessage({
           {message.reasoning && reasoned && <ReasoningBlock reasoning={message.reasoning} />}
         </div>
       )}
-      {message.plan && <PlanCard plan={message.plan} live={streaming} />}
+      {message.plan && <PlanCard plan={message.plan} />}
+      {!message.plan && <FollowedPlan id={message.id} content={message.content} live={streaming} />}
       {message.failed ? (
         <div className="message-content">
           <div className="gx-turn-error" role="alert">
@@ -308,9 +312,12 @@ export const AnswerMessage = memo(function AnswerMessage({
           }}
         />
       ) : null}
+      {latest && !streaming && !message.failed && !message.stopped && offersPlan(message.content) && (
+        <PlanOffer onStart={actions.startPlan} onChange={actions.edit} />
+      )}
       {!streaming && !message.failed && message.content && (
         <div className="bot-message-actions">
-          <Action label={t("chat.answer_copy", "Copy response")} onClick={() => actions.copy(message.content)}>
+          <Action label={t("chat.answer_copy", "Copy response")} onClick={() => actions.copy(planAsList(message.content))}>
             <WorkspaceIcon name="copy" size={16} />
           </Action>
           <Action label={t("chat.answer_like", "Like")} pressed={message.rated === "like"} onClick={() => actions.rate(message, "like")}>

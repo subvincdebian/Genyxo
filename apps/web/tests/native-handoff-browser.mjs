@@ -90,13 +90,13 @@ try {
     "http://127.0.0.1:" + (await start(listener)) + "/oauth/native/callback";
   let source = "";
   const form =
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop consent</title><h1>Return to Genyxo Desktop</h1><form method="post" action="' +
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo consent</title><h1>Return to Genyxo</h1><form method="post" action="' +
     target +
     '"><input type="hidden" name="code" value="' +
     code +
     '"><input type="hidden" name="state" value="' +
     state +
-    '"><button type="submit">Return to Genyxo Desktop</button></form></html>';
+    '"><button type="submit">Return to Genyxo</button></form></html>';
   incoming = createHttpsServer(
     { key: await readFile(keyPath), cert: await readFile(certPath) },
     async (req, res) => {
@@ -200,7 +200,7 @@ try {
   });
   // A blocked navigation never settles Playwright's action wait; submit the inert fixture in DOM.
   await page
-    .getByRole("button", { name: "Return to Genyxo Desktop" })
+    .getByRole("button", { name: "Return to Genyxo" })
     .evaluate((button) => button.click());
   await refused;
   assert.equal(observed.length, 0);
@@ -235,7 +235,7 @@ try {
   await fallback.goto(source + decision);
   await fallback.getByRole("button", { name: "Approve test response" }).click();
   await fallback
-    .getByRole("button", { name: "Return to Genyxo Desktop" })
+    .getByRole("button", { name: "Return to Genyxo" })
     .click();
   await fallback
     .getByText("Local callback received", { exact: true })

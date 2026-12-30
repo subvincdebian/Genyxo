@@ -6,7 +6,7 @@ const PUBLIC_ROUTES = [
   "/uk",
   "/pricing",
   "/models",
-  "/models/gemini-3-5-flash",
+  "/models/gemini-3-8-flash",
   "/download",
   "/changelog",
   "/policies/policies",

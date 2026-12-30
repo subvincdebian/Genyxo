@@ -26,16 +26,16 @@ const base =
   "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action ";
 const target = "http://127.0.0.1:34567/oauth/native/callback";
 const htmlPrefix =
-  '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop consent</title>';
+  '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo consent</title>';
 const approved = (action = target) =>
   htmlPrefix +
-  '<h1>Return to Genyxo Desktop</h1><form method="post" action="' +
+  '<h1>Return to Genyxo</h1><form method="post" action="' +
   action +
   '"><input type="hidden" name="code" value="' +
   code +
   '"><input type="hidden" name="state" value="' +
   state +
-  '"><button type="submit">Return to Genyxo Desktop</button></form></html>';
+  '"><button type="submit">Return to Genyxo</button></form></html>';
 const denied =
   htmlPrefix + "<h1>Desktop login declined</h1><p>Close this tab.</p></html>";
 const request = (decision = "approve", overrides = {}, requestPath = path) =>
@@ -86,10 +86,13 @@ function returns(markup) {
   onlyOwnScript(markup);
 }
 
-test("every refusal is a readable page in the browser language, never JSON", async () => {
+test("every refusal is a readable page in the chosen language, never JSON", async () => {
   const answer = (status, decision, language) =>
     nativeConsentDecision(
-      request(decision, { "Accept-Language": language }),
+      request(decision, {
+        "Accept-Language": "de",
+        Cookie: `other=ru; genyxo_language=${language}; last=1`,
+      }),
       async () => Response.json({ message: "upstream detail" }, { status }),
     );
   const retry = `href="/api/auth/native/browser/${locator}">Повторить</a>`;
@@ -99,11 +102,11 @@ test("every refusal is a readable page in the browser language, never JSON", asy
     [401, "Аккаунт изменился", retry],
     [403, "Аккаунт изменился", retry],
     [404, "Ссылка больше не работает", home],
-    [409, "Genyxo Desktop закрыт", retry],
+    [409, "Genyxo закрыт", retry],
     [429, "Слишком много попыток", retry],
     [503, "Вход сейчас не работает", retry],
   ]) {
-    const res = await answer(status, "approve", "ru-RU,ru;q=0.9");
+    const res = await answer(status, "approve", "ru");
     blocking(res);
     assert.equal(res.status, status);
     const markup = await res.text();
@@ -119,6 +122,28 @@ test("every refusal is a readable page in the browser language, never JSON", asy
   assert.equal(direct.status, 405);
   assert.equal(direct.headers.get("allow"), "POST");
   assert.match(await direct.text(), /This link no longer works/);
+});
+
+test("only the language chosen on the site reaches the consent page", async () => {
+  const seen = [];
+  const proxy = async (upstream) => {
+    seen.push(upstream.headers.get("accept-language"));
+    return Response.json({}, { status: 502 });
+  };
+  const view = (headers) =>
+    nativeConsentView(new Request(origin + path, { headers }), proxy);
+  const plain = await view({ "Accept-Language": "uk,ru;q=0.9" });
+  assert.match(await plain.text(), /<html lang="en">/);
+  const chosen = await view({
+    "Accept-Language": "en",
+    Cookie: "genyxo_language=uk",
+  });
+  assert.match(await chosen.text(), /<html lang="uk">/);
+  await nativeConsentDecision(
+    request("approve", { "Accept-Language": "fr" }),
+    proxy,
+  );
+  assert.deepEqual(seen, ["en", "uk", "en"]);
 });
 
 test("the consent page passes through and a JSON failure becomes a page", async () => {

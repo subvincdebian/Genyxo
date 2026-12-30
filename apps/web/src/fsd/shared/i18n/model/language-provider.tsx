@@ -169,6 +169,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         try {
           if (save)
             localStorage.setItem("appLang", auto ? "auto" : effectiveLanguage);
+          if (savedPreference())
+            document.cookie = `genyxo_language=${effectiveLanguage}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
         } catch {
           /* Storage is optional. */
         }

@@ -193,7 +193,7 @@ export function HomeWorkspaceDemo() {
 
   const [stored, setThreads] = useState<Thread[]>(() => copy.chats.map((chat, index) => ({ id: chat.id, title: chat.title, turns: [{ key: chat.id, turn: chat.turn, start: null }], touched: -index })));
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [modelId, setModelId] = useState("claude-sonnet-4.6");
+  const [modelId, setModelId] = useState("claude-opus-5.6");
   const [draft, setDraft] = useState("");
   const [menu, setMenu] = useState<{ open: boolean; tab: DemoModelTab; query: string }>({ open: false, tab: "chat", query: "" });
   const [collapsed, setCollapsed] = useState(false);
@@ -437,9 +437,9 @@ export function HomeWorkspaceDemo() {
         scene.current.setCollapsed(false);
         await cue.click(".gxd-model-pill", () => { storyMenu.current = true; setMenu({ open: true, tab: "chat", query: "" }); });
         await cue.wait(250);
-        await cue.move('.gxd-option[data-id="gemini-3.5-flash"]', 700);
+        await cue.move('.gxd-option[data-id="gemini-3.8-flash"]', 700);
         await cue.move('.gxd-option[data-id="nemotron-3-ultra"]', 700);
-        await cue.click('.gxd-option[data-id="claude-sonnet-4.6"]', () => { storyMenu.current = false; setModelId("claude-sonnet-4.6"); setMenu(state => ({ ...state, open: false })); }, 700);
+        await cue.click('.gxd-option[data-id="claude-opus-5.6"]', () => { storyMenu.current = false; setModelId("claude-opus-5.6"); setMenu(state => ({ ...state, open: false })); }, 700);
         await cue.wait(400);
       });
       else if (step === "composer") direct(async cue => {
@@ -588,7 +588,7 @@ export function HomeWorkspaceDemo() {
               </div>
               <label className="gxd-menu-search"><GenyxoIcon name="search" size={15} /><input value={menu.query} placeholder={copy.search_models} onChange={event => setMenu(state => ({ ...state, query: event.target.value }))} /></label>
               <div className="gxd-menu-list" key={menu.tab}>
-                {menu.tab === "chat" && !menu.query && <button type="button" role="option" aria-selected={false} className="gxd-option is-auto" onClick={() => { setModelId("gemini-3.5-flash"); setMenu(state => ({ ...state, open: false })); }}>
+                {menu.tab === "chat" && !menu.query && <button type="button" role="option" aria-selected={false} className="gxd-option is-auto" onClick={() => { setModelId("gemini-3.8-flash"); setMenu(state => ({ ...state, open: false })); }}>
                   <span className="gxd-auto-mark"><GenyxoIcon name="sparkles" size={15} /></span><span><b>{copy.auto}</b><small>{copy.auto_note}</small></span>
                 </button>}
                 {menu.tab === "video" && <p className="gxd-menu-empty">{copy.video_empty}</p>}

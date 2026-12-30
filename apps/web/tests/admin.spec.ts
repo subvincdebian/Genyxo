@@ -157,6 +157,24 @@ test("filters stay in the address and a failed list can be retried", async ({
   await expect(page).toHaveURL(/status=WAITING.*q=person42|q=person42.*status=WAITING/);
 });
 
+test("price changes are listed and can be checked by hand", async ({
+  page,
+  baseURL,
+}) => {
+  const sent = await openPortal(page, baseURL);
+  await page.goto("/admin/prices");
+  const table = page.getByRole("region", { name: "Changes on OpenRouter" });
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await expect(table).toContainText("$4 / $20");
+  await expect(table).toContainText("75 → 95");
+  await expect(table).toContainText("instead of vendor/flash-5");
+  await page.getByRole("button", { name: "Check now" }).click();
+  await expect(page.getByText("Prices checked")).toBeVisible();
+  expect(
+    sent.filter(({ path }) => path === "metrics/prices/watch"),
+  ).toHaveLength(1);
+});
+
 for (const section of [
   "overview",
   "growth",

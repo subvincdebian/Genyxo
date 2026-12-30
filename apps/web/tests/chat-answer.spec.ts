@@ -4,7 +4,7 @@ import { authenticate, mockApi } from "./fixtures";
 const chat = { id: 41, title: "Answers", projectId: null, pinnedAt: null, archivedAt: null, updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
 const history = [
   { id: 1, sender: "user", content: "Name a planet" },
-  { id: 2, sender: "bot", content: "Mars.", model: "google/gemini-2.5-flash" },
+  { id: 2, sender: "bot", content: "Mars.", model: "google/gemini-3.6-flash" },
   { id: 3, sender: "bot", content: "Jupiter.", model: "openai/gpt-5-mini", alternativeToMessageId: 2 },
   { id: 4, sender: "user", content: "Another one" },
   { id: 5, sender: "bot", content: "Saturn." },
@@ -32,7 +32,7 @@ test("an answer's actions: rating, the More menu, alternatives and comparing the
   // The newest answer is the one marked latest; the model shows under answers that have one.
   await expect(page.locator("#chatBox .latest-bot-message")).toHaveCount(1);
   await expect(answers.nth(2)).toHaveClass(/latest-bot-message/);
-  await expect(answers.nth(0).locator(".message-meta")).toHaveText(/Gemini 2.5 Flash/);
+  await expect(answers.nth(0).locator(".message-meta")).toHaveText(/Gemini 3.6 Flash/);
 
   // Rating: one choice per answer.
   const last = answers.nth(2);

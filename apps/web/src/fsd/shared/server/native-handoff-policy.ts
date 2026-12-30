@@ -14,7 +14,7 @@ const TARGET =
 const FORM_TYPE = "application/x-www-form-urlencoded";
 const HTML_TYPE = "text/html; charset=utf-8";
 const PREFIX =
-  '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop consent</title>';
+  '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo consent</title>';
 const DENIAL =
   PREFIX + "<h1>Desktop login declined</h1><p>Close this tab.</p></html>";
 const FIELDS =
@@ -107,6 +107,12 @@ export function nativePageLanguage(
   return "en";
 }
 
+const LANGUAGE_COOKIE = /(?:^|;\s*)genyxo_language=([a-z]{2})(?:;|$)/;
+const chosenLanguage = (request: Request) =>
+  nativePageLanguage(
+    LANGUAGE_COOKIE.exec(request.headers.get("cookie") ?? "")?.[1],
+  );
+
 const ACTIONS: Readonly<
   Record<NativePageLanguage, Readonly<Record<"retry" | "home", string>>>
 > = {
@@ -170,7 +176,7 @@ const NOTICES: Readonly<
     },
     expired: {
       title: "This link no longer works",
-      text: "It has expired or was already used. Go back to Genyxo Desktop and start signing in again.",
+      text: "It has expired or was already used. Go back to Genyxo and start signing in again.",
     },
     account: {
       title: "Your account has changed",
@@ -185,7 +191,7 @@ const NOTICES: Readonly<
       text: "This is on our side. Try again in a few minutes.",
     },
     closed: {
-      title: "Genyxo Desktop is closed",
+      title: "Genyxo is closed",
       text: "Open the app and press “Try again” here. If it asks you to sign in, start from the app.",
     },
   },
@@ -200,7 +206,7 @@ const NOTICES: Readonly<
     },
     expired: {
       title: "Посилання вже не діє",
-      text: "Воно застаріло або його вже використали. Поверніться в Genyxo Desktop і почніть вхід ще раз.",
+      text: "Воно застаріло або його вже використали. Поверніться в Genyxo і почніть вхід ще раз.",
     },
     account: {
       title: "Акаунт змінився",
@@ -215,7 +221,7 @@ const NOTICES: Readonly<
       text: "Проблема на нашому боці. Повторіть за кілька хвилин.",
     },
     closed: {
-      title: "Genyxo Desktop закрито",
+      title: "Genyxo закрито",
       text: "Відкрийте застосунок і натисніть «Повторити». Якщо він просить увійти, почніть вхід із нього.",
     },
   },
@@ -230,7 +236,7 @@ const NOTICES: Readonly<
     },
     expired: {
       title: "Dieser Link gilt nicht mehr",
-      text: "Er ist abgelaufen oder wurde schon benutzt. Geh zurück zu Genyxo Desktop und starte die Anmeldung erneut.",
+      text: "Er ist abgelaufen oder wurde schon benutzt. Geh zurück zu Genyxo und starte die Anmeldung erneut.",
     },
     account: {
       title: "Dein Konto hat gewechselt",
@@ -245,7 +251,7 @@ const NOTICES: Readonly<
       text: "Das liegt an uns. Versuche es in ein paar Minuten erneut.",
     },
     closed: {
-      title: "Genyxo Desktop ist geschlossen",
+      title: "Genyxo ist geschlossen",
       text: "Öffne die App und klicke hier auf „Erneut versuchen“. Fragt sie nach der Anmeldung, starte dort.",
     },
   },
@@ -260,7 +266,7 @@ const NOTICES: Readonly<
     },
     expired: {
       title: "Este enlace ya no funciona",
-      text: "Ha caducado o ya se ha usado. Vuelve a Genyxo Desktop e inicia sesión de nuevo.",
+      text: "Ha caducado o ya se ha usado. Vuelve a Genyxo e inicia sesión de nuevo.",
     },
     account: {
       title: "Tu cuenta ha cambiado",
@@ -275,7 +281,7 @@ const NOTICES: Readonly<
       text: "El problema es nuestro. Inténtalo de nuevo en unos minutos.",
     },
     closed: {
-      title: "Genyxo Desktop está cerrado",
+      title: "Genyxo está cerrado",
       text: "Abre la aplicación y pulsa «Reintentar» aquí. Si te pide iniciar sesión, empieza desde ella.",
     },
   },
@@ -290,7 +296,7 @@ const NOTICES: Readonly<
     },
     expired: {
       title: "Ce lien ne fonctionne plus",
-      text: "Il a expiré ou a déjà été utilisé. Revenez dans Genyxo Desktop et relancez la connexion.",
+      text: "Il a expiré ou a déjà été utilisé. Revenez dans Genyxo et relancez la connexion.",
     },
     account: {
       title: "Votre compte a changé",
@@ -305,7 +311,7 @@ const NOTICES: Readonly<
       text: "Le problème vient de nous. Réessayez dans quelques minutes.",
     },
     closed: {
-      title: "Genyxo Desktop est fermé",
+      title: "Genyxo est fermé",
       text: "Ouvrez l’application, puis appuyez ici sur « Réessayer ». Si elle demande une connexion, recommencez depuis elle.",
     },
   },
@@ -320,7 +326,7 @@ const NOTICES: Readonly<
     },
     expired: {
       title: "Ссылка больше не работает",
-      text: "Она устарела или уже использована. Вернитесь в Genyxo Desktop и начните вход ещё раз.",
+      text: "Она устарела или уже использована. Вернитесь в Genyxo и начните вход ещё раз.",
     },
     account: {
       title: "Аккаунт изменился",
@@ -335,18 +341,18 @@ const NOTICES: Readonly<
       text: "Проблема на нашей стороне. Повторите через несколько минут.",
     },
     closed: {
-      title: "Genyxo Desktop закрыт",
+      title: "Genyxo закрыт",
       text: "Откройте приложение и нажмите «Повторить». Если оно просит войти, начните вход из него.",
     },
   },
 };
 const RETURN_LABEL: Readonly<Record<NativePageLanguage, string>> = {
-  en: "Return to Genyxo Desktop",
-  uk: "Повернутися в Genyxo Desktop",
-  de: "Zurück zu Genyxo Desktop",
-  es: "Volver a Genyxo Desktop",
-  fr: "Revenir dans Genyxo Desktop",
-  ru: "Вернуться в Genyxo Desktop",
+  en: "Return to Genyxo",
+  uk: "Повернутися в Genyxo",
+  de: "Zurück zu Genyxo",
+  es: "Volver a Genyxo",
+  fr: "Revenir dans Genyxo",
+  ru: "Вернуться в Genyxo",
 };
 
 function noticeFor(status: number): Notice {
@@ -360,7 +366,7 @@ function page(
   status: number,
   notice: Notice = noticeFor(status),
 ) {
-  const lang = nativePageLanguage(request.headers.get("accept-language"));
+  const lang = chosenLanguage(request);
   const { title, text } = NOTICES[lang][notice];
   const safe = headers(DENY_CSP + nativePageStyle);
   safe.set("Content-Type", HTML_TYPE);
@@ -379,7 +385,7 @@ function approvedPage(
   code: string,
   state: string,
 ) {
-  const lang = nativePageLanguage(request.headers.get("accept-language"));
+  const lang = chosenLanguage(request);
   const { title, text } = NOTICES[lang].approved;
   const safe = headers(BASE_CSP + action + nativePageStyle, "origin");
   safe.set("Content-Type", HTML_TYPE);
@@ -401,7 +407,9 @@ export async function nativeConsentView(
   request: Request,
   proxy: (request: Request) => Promise<Response>,
 ) {
-  const upstream = await proxy(request);
+  const headers = new Headers(request.headers);
+  headers.set("Accept-Language", chosenLanguage(request));
+  const upstream = await proxy(new Request(request, { headers }));
   if (
     upstream.status < 400 ||
     upstream.headers.get("content-type") === HTML_TYPE
@@ -442,7 +450,7 @@ async function boundedText(
 function approved(action: string, code: string, state: string) {
   return (
     PREFIX +
-    '<h1>Return to Genyxo Desktop</h1><form method="post" action="' +
+    '<h1>Return to Genyxo</h1><form method="post" action="' +
     action +
     '">' +
     '<input type="hidden" name="code" value="' +
@@ -450,7 +458,7 @@ function approved(action: string, code: string, state: string) {
     '"><input type="hidden" name="state" value="' +
     state +
     '">' +
-    '<button type="submit">Return to Genyxo Desktop</button></form></html>'
+    '<button type="submit">Return to Genyxo</button></form></html>'
   );
 }
 export async function nativeConsentDecision(
@@ -501,6 +509,7 @@ export async function nativeConsentDecision(
     const forwarded = new Headers(request.headers);
     forwarded.delete("content-length");
     forwarded.set("Content-Type", FORM_TYPE);
+    forwarded.set("Accept-Language", chosenLanguage(request));
     const upstream = await proxy(
       new Request(request.url, {
         method: "POST",
