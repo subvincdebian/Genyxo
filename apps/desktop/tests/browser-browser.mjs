@@ -22,9 +22,13 @@ const step = (value) =>
 const turns = (page, count) =>
   page.waitForFunction((want) => window.qa.turns.length === want, count);
 
-async function browse(page) {
+const ready = async (page) => {
   await page.locator(".gx-main textarea").waitFor();
   await page.waitForTimeout(300);
+};
+
+async function browse(page) {
+  await ready(page);
   await page.keyboard.press("Control+Shift+KeyB");
   const address = page.getByRole("combobox", { name: "Адрес или поиск" });
   await address.waitFor();
@@ -252,7 +256,7 @@ async function markForCode(page) {
 }
 
 async function chrome(page) {
-  await page.locator(".gx-main textarea").waitFor();
+  await ready(page);
   await page.keyboard.press("Control+Comma");
   const settings = page.locator(".gx-dialog.is-settings");
   await settings.getByRole("tab", { name: "Браузер" }).click();
