@@ -24,6 +24,7 @@ const turns = (page, count) =>
 
 async function browse(page) {
   await page.locator(".gx-main textarea").waitFor();
+  await page.waitForTimeout(300);
   await page.keyboard.press("Control+Shift+KeyB");
   const address = page.getByRole("combobox", { name: "Адрес или поиск" });
   await address.waitFor();
