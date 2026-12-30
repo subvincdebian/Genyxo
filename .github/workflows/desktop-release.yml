@@ -68,8 +68,42 @@ jobs:
         run: |
           mkdir out
           name="Genyxo-Desktop_${VERSION}_x64-setup.exe"
-          cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo Desktop_${VERSION}_x64-setup.exe" "out/$name"
-          cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo Desktop_${VERSION}_x64-setup.exe.sig" "out/$name.sig"
+          cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo_${VERSION}_x64-setup.exe" "out/$name"
+          cp "apps/desktop/src-tauri/target/release/bundle/nsis/Genyxo_${VERSION}_x64-setup.exe.sig" "out/$name.sig"
+      - name: Update the published version in place
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Install-Setup($file, $options) {
+            $setup = Start-Process -FilePath $file -ArgumentList $options -PassThru
+            if (-not $setup.WaitForExit(180000)) { throw "$file timed out" }
+            if ($setup.ExitCode -ne 0) { throw "$file exited $($setup.ExitCode)" }
+          }
+          function Get-Installed {
+            @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+              Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Genyxo*' })
+          }
+          gh release download desktop-latest --pattern latest.json --dir old
+          $published = (Get-Content old/latest.json -Raw | ConvertFrom-Json).version
+          gh release download "desktop-v$published" --pattern '*-setup.exe' --dir old
+          Install-Setup (Get-Item old/*-setup.exe).FullName @('/S')
+          $before = Get-Installed
+          if ($before.Count -ne 1) { throw "Expected one installed version, got $($before.Count)" }
+          $folder = $before[0].InstallLocation.Trim('"')
+          Install-Setup (Get-Item out/*-setup.exe).FullName @('/S', '/UPDATE')
+          $after = Get-Installed
+          if ($after.Count -ne 1) { throw "Expected one version after the update, got $($after.Count)" }
+          if ($after[0].DisplayVersion -ne $env:VERSION) { throw "Version is $($after[0].DisplayVersion)" }
+          if ($after[0].InstallLocation.Trim('"') -ne $folder) { throw "The app moved to $($after[0].InstallLocation)" }
+          $exe = (Get-Item (Join-Path $folder 'genyxo-desktop.exe')).VersionInfo.ProductVersion
+          if ($exe -notlike "$env:VERSION*") { throw "The program is still $exe" }
+          $links = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Genyxo*.lnk')
+          if ($links.Count -gt 1) { throw "Shortcuts: $($links.Name -join ', ')" }
+          "Updated $published to $env:VERSION in place" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-release-windows
@@ -164,6 +198,6 @@ jobs:
             }, null, 2));
           '
       - run: |
-          gh release create "desktop-v$VERSION" out/*.exe out/*.dmg out/*.tar.gz out/*.sig --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop $VERSION" --notes "$NOTES"
-          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --latest=false --title "Genyxo Desktop update channel" --notes "The app reads latest.json from here."
+          gh release create "desktop-v$VERSION" out/*.exe out/*.dmg out/*.tar.gz out/*.sig --target "$GITHUB_SHA" --latest=false --title "Genyxo $VERSION" --notes "$NOTES"
+          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --latest=false --title "Genyxo update channel" --notes "The app reads latest.json from here."
           gh release upload desktop-latest out/latest.json --clobber
