@@ -1,3 +1,6 @@
+import { ParseIntPipe } from "@nestjs/common";
+import { ROUTE_ARGS_METADATA } from "@nestjs/common/constants";
+import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { Test, TestingModule } from "@nestjs/testing";
 import { ChatController } from "./chat.controller";
 
@@ -30,6 +33,30 @@ describe("ChatController", () => {
 
   it("should be defined", () => {
     expect(controller).toBeDefined();
+  });
+
+  it("checks every number that comes in an address", () => {
+    const open = Object.getOwnPropertyNames(ChatController.prototype).flatMap(
+      (name) => {
+        const types: unknown[] =
+          Reflect.getMetadata(
+            "design:paramtypes",
+            ChatController.prototype,
+            name,
+          ) ?? [];
+        const taken: Record<string, { index: number; pipes: unknown[] }> =
+          Reflect.getMetadata(ROUTE_ARGS_METADATA, ChatController, name) ?? {};
+        return Object.entries(taken)
+          .filter(
+            ([key, { index, pipes }]) =>
+              key.startsWith(`${RouteParamtypes.PARAM}:`) &&
+              types[index] === Number &&
+              !pipes.includes(ParseIntPipe),
+          )
+          .map(() => name);
+      },
+    );
+    expect(open).toEqual([]);
   });
 
   const answer = {

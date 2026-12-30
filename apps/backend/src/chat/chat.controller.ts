@@ -162,7 +162,7 @@ export class ChatController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @LimitPerUser(AI_HELP_LIMIT)
   @Post("messages/:id/simplify")
-  simplify(@Param("id") id: number, @Request() req) {
+  simplify(@Param("id", ParseIntPipe) id: number, @Request() req) {
     return this.chatService.simplifyMessage(req.user.id, Number(id));
   }
 
@@ -172,7 +172,7 @@ export class ChatController {
   @LimitPerUser(AI_HELP_LIMIT)
   @Post("messages/:id/revise")
   revise(
-    @Param("id") id: number,
+    @Param("id", ParseIntPipe) id: number,
     @Body() dto: ReviseAnswerDto,
     @Request() req,
   ) {
@@ -199,7 +199,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @ApiOperation({ summary: "Undo the last in-place rewrite of an answer" })
   @Post("messages/:id/revise/undo")
-  undoRevision(@Param("id") id: number, @Request() req) {
+  undoRevision(@Param("id", ParseIntPipe) id: number, @Request() req) {
     return this.chatService.undoRevision(req.user.id, Number(id));
   }
 
@@ -208,7 +208,7 @@ export class ChatController {
   @LimitPerUser(AI_HELP_LIMIT)
   @Post("messages/:id/fact-check")
   async factCheck(
-    @Param("id") id: number,
+    @Param("id", ParseIntPipe) id: number,
     @Body() dto: FactCheckDto,
     @Request() req,
     @Res({ passthrough: false }) res: FastifyReply,
@@ -275,7 +275,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @Patch("projects/:id")
   updateProject(
-    @Param("id") id: number,
+    @Param("id", ParseIntPipe) id: number,
     @Body() dto: ProjectDto,
     @Request() req,
   ) {
@@ -284,14 +284,14 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @Delete("projects/:id")
-  deleteProject(@Param("id") id: number, @Request() req) {
+  deleteProject(@Param("id", ParseIntPipe) id: number, @Request() req) {
     return this.workspace.deleteProject(req.user.id, Number(id));
   }
 
   @UseGuards(AuthGuard("jwt"))
   @Patch("conversations/:id/project")
   setConversationProject(
-    @Param("id") id: number,
+    @Param("id", ParseIntPipe) id: number,
     @Body("projectId") projectId: number | null,
     @Request() req,
   ) {
@@ -323,7 +323,10 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @Get("library/document/:id")
-  async getLibraryDocument(@Param("id") id: number, @Request() req) {
+  async getLibraryDocument(
+    @Param("id", ParseIntPipe) id: number,
+    @Request() req,
+  ) {
     const item = await this.workspace.getLibraryItem(req.user.id, Number(id));
     if (item.type !== "document")
       throw new NotFoundException("Document not found");
@@ -338,7 +341,7 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @Delete("library/:id")
-  deleteLibraryItem(@Param("id") id: number, @Request() req) {
+  deleteLibraryItem(@Param("id", ParseIntPipe) id: number, @Request() req) {
     return this.workspace.deleteLibrary(req.user.id, Number(id));
   }
 
@@ -562,7 +565,7 @@ export class ChatController {
   @UseGuards(AuthGuard("jwt"))
   @Patch(["conversation/:id", "conversations/:id"])
   async rename(
-    @Param("id") id: number,
+    @Param("id", ParseIntPipe) id: number,
     @Body("title") title: string,
     @Request() req,
   ) {
@@ -571,7 +574,7 @@ export class ChatController {
 
   @UseGuards(AuthGuard("jwt"))
   @Delete(["conversation/:id", "conversations/:id"])
-  async delete(@Param("id") id: number, @Request() req) {
+  async delete(@Param("id", ParseIntPipe) id: number, @Request() req) {
     await this.chatService.deleteConversation(req.user.id, id);
     return { success: true };
   }
@@ -603,7 +606,10 @@ export class ChatController {
   @SkipThrottle()
   @UseGuards(AuthGuard("jwt"))
   @Get("message-status/:id")
-  async getMessageStatus(@Param("id") id: number, @Request() req) {
+  async getMessageStatus(
+    @Param("id", ParseIntPipe) id: number,
+    @Request() req,
+  ) {
     const message = await this.chatService.getMessageById(id);
     if (!message || message.userId !== req.user.id)
       throw new NotFoundException("Message not found");
