@@ -69,7 +69,7 @@ jobs:
 
   drive:
     name: Signed-in Mac app against a test server
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: "0"
