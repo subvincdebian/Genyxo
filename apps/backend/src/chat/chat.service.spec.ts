@@ -86,7 +86,10 @@ describe("ChatService", () => {
           useValue: { get: jest.fn().mockReturnValue("mock-api-key") },
         },
         { provide: FalService, useValue: {} },
-        { provide: PricingService, useValue: {} },
+        {
+          provide: PricingService,
+          useValue: { getModelConfig: () => undefined },
+        },
         { provide: UsersService, useValue: {} },
         { provide: getRepositoryToken(Message), useValue: {} },
         { provide: getRepositoryToken(Conversation), useValue: {} },
@@ -97,7 +100,7 @@ describe("ChatService", () => {
     const protectedService = module.get<ChatService>(ChatService);
     const result = await protectedService.getAiResponse(
       [{ id: 1, content: "Hello", sender: "user", conversationId: 1 } as any],
-      "openai/gpt-4o",
+      "openai/gpt-6.2-sol",
     );
 
     expect(result.reply).toBe("Protected AI response");
@@ -147,7 +150,7 @@ describe("ChatService", () => {
       id: index + 1,
       content: "Context ".repeat(1350),
       sender: index % 2 ? "bot" : "user",
-      model: "openai/gpt-4o",
+      model: "openai/gpt-6.2-sol",
       files: null,
     }));
     const repository = (service as any).messageRepository;
@@ -181,7 +184,7 @@ describe("ChatService", () => {
       id: index + 1,
       content: `Turn ${index + 1} about invoices. ` + "Context ".repeat(1350),
       sender: index % 2 ? "bot" : "user",
-      model: "openai/gpt-4o",
+      model: "openai/gpt-6.2-sol",
       files: null,
     }));
     (service as any).messageRepository.find = jest
@@ -324,18 +327,22 @@ describe("ChatService", () => {
     const save = jest.spyOn(service, "saveMessage").mockResolvedValue({
       id: 21,
       content: "Second answer",
-      model: "openai/gpt-4o",
+      model: "openai/gpt-6.2-sol",
       activity: ["Generated alternative answer"],
     } as any);
 
-    const result = await service.generateAlternative(7, 20, "openai/gpt-4o");
+    const result = await service.generateAlternative(
+      7,
+      20,
+      "openai/gpt-6.2-sol",
+    );
 
     expect(result.alternativeToMessageId).toBe(20);
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({ id: 3 }),
       "Second answer",
       "bot",
-      "openai/gpt-4o",
+      "openai/gpt-6.2-sol",
       7,
       undefined,
       null,

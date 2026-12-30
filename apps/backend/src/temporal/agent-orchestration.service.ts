@@ -107,7 +107,7 @@ export class AgentOrchestrationService implements OnModuleDestroy {
     snapshot: ExecutionGraphSnapshot;
   }> {
     const runId = randomUUID().slice(0, 12);
-    const model = dto.model || "google/gemini-2.5-flash";
+    const model = dto.model || "google/gemini-3.6-flash";
     const maxTokens = Math.max(
       1024,
       Math.min(200_000, dto.maxTokens ?? 32_000),

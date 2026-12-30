@@ -7,7 +7,9 @@ import {
 } from "@nestjs/common";
 import type { ServerResponse } from "http";
 import { ChatService } from "../chat.service";
-import { PricingService, ModelType } from "../pricing.service";
+import { currentModel, PricingService, ModelType } from "../pricing.service";
+import { QUALITY } from "../routing/fallback";
+import { creditsFor, roughTokens } from "../routing/spend-guard";
 import { SandboxService } from "../sandbox/sandbox.service";
 import { UsersService } from "../../users/users.service";
 import { TransactionType } from "../../transactions/transaction.entity";
@@ -21,12 +23,7 @@ export interface CanvasEditInput {
   model?: string;
 }
 
-const FALLBACKS = [
-  "google/gemini-3.5-flash",
-  "google/gemini-3.5-flash-lite",
-  "google/gemini-2.5-flash",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
-];
+const FIRST_WORD = 30_000;
 
 const MIME: Record<string, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -96,8 +93,8 @@ export class CanvasService {
       : undefined;
     return config?.type === ModelType.TEXT &&
       !/embedding|robotics|audio|live-translate/.test(requested!)
-      ? requested!
-      : FALLBACKS[0];
+      ? currentModel(requested!)
+      : QUALITY[0];
   }
 
   async edit(userId: number, input: CanvasEditInput, res: ServerResponse) {
@@ -143,34 +140,56 @@ export class CanvasService {
     const refundOnce = async () => {
       if (settled || cost <= 0) return;
       settled = true;
-      await this.users.addCredits(userId, cost);
+      const price = this.pricing.getModelConfig(model)?.usd;
+      const kept =
+        price && used === model && controller.signal.aborted
+          ? creditsFor(
+              (roughTokens([system, prompt]) * price.input) / 1_000_000,
+            )
+          : 0;
+      if (cost > kept) await this.users.addCredits(userId, cost - kept);
     };
     try {
       // Before the first word arrives, a busy model hands over to the next one.
       for (const candidate of [
         model,
-        ...FALLBACKS.filter((item) => item !== model),
+        ...QUALITY.filter((item) => item !== model),
       ]) {
         used = candidate;
+        const attempt = new AbortController();
+        const quiet = setTimeout(() => attempt.abort(), FIRST_WORD);
         try {
           await this.chat.streamText(
             candidate,
             system,
             prompt,
             async (token) => {
+              clearTimeout(quiet);
               text += token;
               send({ token });
               return !controller.signal.aborted;
             },
-            controller.signal,
+            AbortSignal.any([controller.signal, attempt.signal]),
             userId,
+            roughTokens(
+              input.selection
+                ? input.content.slice(
+                    input.selection.start,
+                    input.selection.end,
+                  )
+                : input.content,
+            ),
           );
-          break;
+          if (text.trim() || controller.signal.aborted) break;
+          text = "";
+          this.logger.warn(`Canvas edit with ${candidate} returned nothing`);
         } catch (error) {
           if (text || controller.signal.aborted) throw error;
           this.logger.warn(
             `Canvas edit with ${candidate} failed: ${(error as Error).message}`,
           );
+        } finally {
+          clearTimeout(quiet);
         }
       }
       if (!text.trim()) throw new Error("The model returned nothing");

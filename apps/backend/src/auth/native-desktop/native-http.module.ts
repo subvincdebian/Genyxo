@@ -234,7 +234,7 @@ class NativeAuthController {
         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action " +
           redirectUri,
       );
-    return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop</title><form method="post" action="${redirectUri}"><input type="hidden" name="code" value="${code}"><input type="hidden" name="state" value="${state}"><button type="submit">Return to Genyxo Desktop</button></form></html>`;
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo</title><form method="post" action="${redirectUri}"><input type="hidden" name="code" value="${code}"><input type="hidden" name="state" value="${state}"><button type="submit">Return to Genyxo</button></form></html>`;
   }
 
   @Post("exchange")

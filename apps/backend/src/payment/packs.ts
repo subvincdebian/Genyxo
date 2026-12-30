@@ -10,3 +10,13 @@ export const PACKS: Record<
   5: { name: "Power Credits", price: 99.99, credits: 20000 },
   6: { name: "Titan Credits", price: 219.99, credits: 45000 },
 };
+
+/** What the inviter gets, in US dollars, for a friend's first purchase of a pack. */
+export const REFERRAL_REWARDS: Record<number, number> = {
+  1: 1, // Start AI
+  2: 1, // AI Explorer
+  3: 2.5, // Pro Creator
+  4: 5, // AI Master
+  5: 10, // Power Credits
+  6: 22, // Titan Credits
+};

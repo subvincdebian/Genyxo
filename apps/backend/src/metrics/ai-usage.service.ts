@@ -6,7 +6,7 @@ import { ModelType, PricingService } from "../chat/pricing.service";
 import { RedisCacheService } from "../common/redis-cache.service";
 import { PACKS } from "../payment/packs";
 import { User } from "../users/user.entity";
-import { AiUsageDaily, ServiceSetting } from "./daily.entity";
+import { AiFailureDaily, AiUsageDaily, ServiceSetting } from "./daily.entity";
 import { dayOf } from "./days";
 
 const SETTING = "ai-spend";
@@ -31,12 +31,15 @@ interface Reported {
   thoughtsTokenCount?: number;
   prompt_tokens?: number;
   completion_tokens?: number;
+  cachedContentTokenCount?: number;
+  prompt_tokens_details?: { cached_tokens?: number } | null;
   cost?: number;
 }
 
 interface Used {
   input: number;
   output: number;
+  cached: number;
   usd: number | null;
 }
 
@@ -50,6 +53,7 @@ interface Entry {
   firstTokenMs: number;
   firstTokenCount: number;
   costMicros: number;
+  cachedTokens: number;
 }
 
 const whole = (value: unknown) =>
@@ -66,6 +70,9 @@ export function readUsage(value: unknown): Used | null {
       whole(usage.candidatesTokenCount) +
       whole(usage.thoughtsTokenCount) +
       whole(usage.completion_tokens),
+    cached:
+      whole(usage.cachedContentTokenCount) ||
+      whole(usage.prompt_tokens_details?.cached_tokens),
     usd: typeof usage.cost === "number" && usage.cost >= 0 ? usage.cost : null,
   };
 }
@@ -91,6 +98,19 @@ export class UsageMeter {
     return this.finish(model, true);
   }
 
+  refused(model: string, reason: string) {
+    return this.service.failure(model, reason);
+  }
+
+  spent(model: string) {
+    return [...this.calls.values()].reduce(
+      (sum, call) =>
+        sum +
+        (call.usd ?? this.service.estimate(model, call.input, call.output)),
+      0,
+    );
+  }
+
   private finish(model: string, failed: boolean, firstTokenMs?: number) {
     const calls = [...this.calls.values()];
     return this.service.add(this.userId, model, {
@@ -98,12 +118,8 @@ export class UsageMeter {
       firstTokenMs,
       input: calls.reduce((sum, call) => sum + call.input, 0),
       output: calls.reduce((sum, call) => sum + call.output, 0),
-      usd: calls.reduce(
-        (sum, call) =>
-          sum +
-          (call.usd ?? this.service.estimate(model, call.input, call.output)),
-        0,
-      ),
+      cached: calls.reduce((sum, call) => sum + call.cached, 0),
+      usd: this.spent(model),
     });
   }
 }
@@ -127,6 +143,10 @@ export class AiUsageService {
   estimate(model: string, input: number, output: number) {
     const config = this.pricing.getModelConfig(model);
     if (!config?.cost) return 0;
+    if (config.usd)
+      return (
+        (input * config.usd.input + output * config.usd.output) / 1_000_000
+      );
     const share =
       config.type === ModelType.TEXT
         ? Math.max(input / PRICED_INPUT, output / PRICED_OUTPUT)
@@ -162,6 +182,7 @@ export class AiUsageService {
       failed: boolean;
       input: number;
       output: number;
+      cached?: number;
       usd: number;
       firstTokenMs?: number;
     },
@@ -178,8 +199,29 @@ export class AiUsageService {
         firstTokenMs: Math.round(used.firstTokenMs ?? 0),
         firstTokenCount: used.firstTokenMs === undefined ? 0 : 1,
         costMicros: Math.round(used.usd * MICROS),
+        cachedTokens: Math.round(used.cached ?? 0),
       }),
     );
+  }
+
+  async failure(model: string, reason: string) {
+    try {
+      const rows = this.source.getRepository(AiFailureDaily);
+      const key = {
+        day: dayOf(Date.now()),
+        model: model.slice(0, 150),
+        reason: reason.slice(0, 20),
+      };
+      await rows
+        .createQueryBuilder()
+        .insert()
+        .values({ ...key, total: 0 })
+        .orIgnore()
+        .execute();
+      await rows.increment(key, "total", 1);
+    } catch {
+      this.logger.warn("A model failure was not saved");
+    }
   }
 
   private entry(values: Partial<Entry> & { model: string; kind: string }) {
@@ -191,6 +233,7 @@ export class AiUsageService {
       firstTokenMs: 0,
       firstTokenCount: 0,
       costMicros: 0,
+      cachedTokens: 0,
       ...values,
       model: values.model.slice(0, 150),
     };
@@ -214,6 +257,7 @@ export class AiUsageService {
             firstTokenCount: () =>
               this.plus("firstTokenCount", counts.firstTokenCount),
             costMicros: () => this.plus("costMicros", counts.costMicros),
+            cachedTokens: () => this.plus("cachedTokens", counts.cachedTokens),
           })
           .where("day = :day AND model = :model AND kind = :kind", {
             day,

@@ -32,6 +32,15 @@ export class AiUsageDaily {
   @Column({ type: "bigint", default: 0 }) firstTokenMs!: number;
   @Column({ type: "int", default: 0 }) firstTokenCount!: number;
   @Column({ type: "bigint", default: 0 }) costMicros!: number;
+  @Column({ type: "bigint", default: 0 }) cachedTokens!: number;
+}
+
+@Entity("ai_failures_daily")
+export class AiFailureDaily {
+  @PrimaryColumn({ type: "date" }) day!: string;
+  @PrimaryColumn({ type: "varchar", length: 150 }) model!: string;
+  @PrimaryColumn({ type: "varchar", length: 20 }) reason!: string;
+  @Column({ type: "int", default: 0 }) total!: number;
 }
 
 @Entity("service_settings")

@@ -218,7 +218,7 @@ function metadata(
 function html(reply: FastifyReply, body: string) {
   reply.type("text/html; charset=utf-8");
   return (
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop consent</title>' +
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo consent</title>' +
     body +
     "</html>"
   );
@@ -649,7 +649,7 @@ class RealNativeAccountController {
     metadata(reply, redirectUri, true);
     return html(
       reply,
-      '<h1>Return to Genyxo Desktop</h1><form method="post" action="' +
+      '<h1>Return to Genyxo</h1><form method="post" action="' +
         redirectUri +
         '">' +
         '<input type="hidden" name="code" value="' +
@@ -657,7 +657,7 @@ class RealNativeAccountController {
         '"><input type="hidden" name="state" value="' +
         state +
         '">' +
-        '<button type="submit">Return to Genyxo Desktop</button></form>',
+        '<button type="submit">Return to Genyxo</button></form>',
     );
   }
 

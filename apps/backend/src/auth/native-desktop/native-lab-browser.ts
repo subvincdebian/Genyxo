@@ -98,7 +98,7 @@ const html = (reply: FastifyReply, body: string) =>
   reply
     .type("text/html; charset=utf-8")
     .send(
-      '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo Desktop lab</title>' +
+      '<!doctype html><html lang="en"><meta charset="utf-8"><title>Genyxo lab</title>' +
         body +
         "</html>",
     );
@@ -224,7 +224,7 @@ export function registerNativeLabBrowser(
       // path/locator through the Referer header.
       reply.header("Referrer-Policy", "origin");
       const summary =
-        "<h1>Genyxo Desktop lab</h1><p>Disposable test account. No production data.</p>" +
+        "<h1>Genyxo lab</h1><p>Disposable test account. No production data.</p>" +
         "<p>Check that Desktop shows this code: <strong>" +
         flow.verification +
         "</strong>.</p>";
@@ -331,7 +331,7 @@ export function registerNativeLabBrowser(
         reply.header("Referrer-Policy", "origin");
         return html(
           reply,
-          '<h1>Return to Genyxo Desktop</h1><form method="post" action="' +
+          '<h1>Return to Genyxo</h1><form method="post" action="' +
             redirectUri +
             '">' +
             '<input type="hidden" name="code" value="' +
@@ -339,7 +339,7 @@ export function registerNativeLabBrowser(
             '"><input type="hidden" name="state" value="' +
             state +
             '">' +
-            '<button type="submit">Return to Genyxo Desktop</button></form>',
+            '<button type="submit">Return to Genyxo</button></form>',
         );
       } catch (err) {
         if (err instanceof NativeGrantError)

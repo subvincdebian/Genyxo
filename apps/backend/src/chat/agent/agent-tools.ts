@@ -174,6 +174,30 @@ export const agentOpenAiTools = (browser: boolean) =>
     function: tool,
   }));
 
+const PAGE_MARK = "<untrusted_page_content>";
+const OLD_PAGE =
+  "An earlier view of a page, left out. Take a new snapshot if you need it.";
+
+export function dropOldPages(messages: any[], keep = 2) {
+  let seen = 0;
+  for (const message of [...messages].reverse()) {
+    if (
+      message.role === "tool" &&
+      typeof message.content === "string" &&
+      message.content.includes(PAGE_MARK)
+    ) {
+      if (++seen > keep) message.content = JSON.stringify({ note: OLD_PAGE });
+      continue;
+    }
+    for (const part of [...(message.parts ?? [])].reverse()) {
+      const answer = part.functionResponse;
+      if (!String(answer?.response?.text ?? "").includes(PAGE_MARK)) continue;
+      if (++seen > keep)
+        answer.response = { url: answer.response.url, note: OLD_PAGE };
+    }
+  }
+}
+
 export const agentPrompt = (browser: boolean) =>
   [
     "You are working in Agent mode: carry the user's task through to the end, step by step, with your tools.",

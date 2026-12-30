@@ -17,12 +17,15 @@ import { ChatProject } from "../project.entity";
 import { documentEvidence, documentsFrom } from "./documents";
 import { KnowledgeService } from "../knowledge/knowledge.service";
 import { ChatService } from "../chat.service";
-import { PricingService, ModelType } from "../pricing.service";
+import { currentModel, PricingService, ModelType } from "../pricing.service";
 import { WebSearchService } from "../web/web-search.service";
 import { UsersService } from "../../users/users.service";
 import { TransactionType } from "../../transactions/transaction.entity";
 import { detectTextLanguage, languageName } from "../language/language";
+import { QUALITY } from "../routing/fallback";
+import { isResting } from "../routing/model-health";
 import { labelOf } from "../routing/model-router";
+import { creditsFor } from "../routing/spend-guard";
 import type {
   CheckScope,
   CheckedClaim,
@@ -32,6 +35,7 @@ import type {
 } from "./fact-check.types";
 
 const MAX_CLAIMS = 6;
+const ATTEMPT = 40_000;
 const VERDICTS: Verdict[] = ["supported", "disputed", "false", "unverified"];
 const WEIGHT: Record<Verdict, number> = {
   supported: 1,
@@ -258,39 +262,19 @@ export class FactCheckService {
       model !== answerModel &&
       this.pricing.getModelConfig(model!)?.type === ModelType.TEXT &&
       !/embedding|robotics|audio|live-translate/.test(model!);
-    if (valid(requested)) return requested!;
-    return answerModel === "google/gemini-3.5-flash"
-      ? "google/gemini-2.5-flash"
-      : "google/gemini-3.5-flash";
+    const wanted = requested && currentModel(requested);
+    if (valid(wanted)) return wanted!;
+    return (
+      QUALITY.find(
+        (model) =>
+          /^google\/gemini-3/.test(model) && valid(model) && !isResting(model),
+      ) ?? "google/gemini-3.5-flash-lite"
+    );
   }
 
-  /**
-   * Another free model to finish the check with. Always includes cross-provider
-   * options so a single provider outage or quota exhaustion can recover.
-   */
-  private fallbackFor(
-    verifier: string,
-    answerModel: string,
-    error?: unknown,
-  ): string | null {
-    const quota = /\b(401|403|429)\b|quota|rate.?limit/i.test(
-      String((error as Error)?.message || ""),
-    );
-    const options =
-      quota && verifier.startsWith("google/")
-        ? [
-            "groq/openai/gpt-oss-120b",
-            "nvidia/nemotron-3-ultra-550b-a55b:free",
-            "google/gemma-4-31b-it:free",
-          ]
-        : [
-            "google/gemini-3.5-flash",
-            "groq/openai/gpt-oss-120b",
-            "google/gemini-2.5-flash",
-            "nvidia/nemotron-3-ultra-550b-a55b:free",
-          ];
+  private fallbackFor(answerModel: string, tried: ReadonlySet<string>) {
     return (
-      options.find((model) => model !== verifier && model !== answerModel) ??
+      QUALITY.find((model) => model !== answerModel && !tried.has(model)) ??
       null
     );
   }
@@ -355,53 +339,42 @@ export class FactCheckService {
     const useWeb = scope !== "documents";
     const useDocuments = scope !== "web";
 
-    // One call with the chosen verifier, falling back to a Gemini model once.
-    let switched = false;
+    const failed = new Set<string>();
+    const ledger = { usd: 0 };
     const ask = async (system: string, prompt: string) => {
-      try {
-        const reply = await this.chat.completeText(
-          verifier,
-          system,
-          prompt,
-          controller.signal,
-          { userId, maxTokens: 1800, json: true },
-        );
-        if (parseJsonObject(reply)) return reply;
-        throw new Error("The verifier did not return JSON");
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        // Switch once; later failures retry on the model already in use.
-        if (switched)
-          return this.chat.completeText(
-            verifier,
+      for (;;) {
+        const asked = verifier;
+        try {
+          const reply = await this.chat.completeText(
+            asked,
             system,
             prompt,
-            controller.signal,
-            { userId, maxTokens: 1800, json: true },
+            AbortSignal.any([controller.signal, AbortSignal.timeout(ATTEMPT)]),
+            {
+              userId,
+              maxTokens: 1800,
+              json: true,
+              ...(this.pricing.getCost(asked) > 0 ? { ledger } : {}),
+            },
           );
-        switched = true;
-        const fallback = this.fallbackFor(verifier, message.model, error);
-        if (!fallback) throw error;
-        this.logger.warn(
-          `Fact-check with ${verifier} failed (${(error as Error).message}); using ${fallback}`,
-        );
-        verifier = fallback;
-        send({
-          status: "verifier",
-          verifier,
-          verifierLabel: labelOf(verifier),
-        });
-        return this.chat.completeText(
-          verifier,
-          system,
-          prompt,
-          controller.signal,
-          {
-            userId,
-            maxTokens: 1800,
-            json: true,
-          },
-        );
+          if (parseJsonObject(reply)) return reply;
+          throw new Error("The verifier did not return JSON");
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          failed.add(asked);
+          if (verifier !== asked) continue;
+          const fallback = this.fallbackFor(message.model, failed);
+          if (!fallback) throw error;
+          this.logger.warn(
+            `Fact-check with ${asked} failed (${(error as Error).message}); using ${fallback}`,
+          );
+          verifier = fallback;
+          send({
+            status: "verifier",
+            verifier,
+            verifierLabel: labelOf(verifier),
+          });
+        }
       }
     };
 
@@ -441,7 +414,10 @@ export class FactCheckService {
         !extracted?.claims?.length &&
         (/\d/.test(text) || text.length > 160)
       ) {
-        const second = this.fallbackFor(verifier, message.model);
+        const second = this.fallbackFor(
+          message.model,
+          new Set([...failed, verifier]),
+        );
         if (second) {
           extracted =
             parseJsonObject<Extracted>(
@@ -676,7 +652,10 @@ export class FactCheckService {
       );
       settled = true;
       // A fallback to a cheaper model is charged at the cheaper price.
-      const spent = Math.min(cost, this.pricing.getCost(verifier));
+      const spent = Math.min(
+        cost,
+        Math.max(this.pricing.getCost(verifier), creditsFor(ledger.usd)),
+      );
       if (cost > spent) await this.users.addCredits(userId, cost - spent);
       if (spent > 0)
         await this.users.logTransaction(
@@ -692,7 +671,8 @@ export class FactCheckService {
       });
     } catch (error) {
       this.logger.error(`Fact-check failed: ${(error as Error).message}`);
-      if (!settled && cost > 0) await this.users.addCredits(userId, cost);
+      const unused = cost - Math.min(cost, creditsFor(ledger.usd));
+      if (!settled && unused > 0) await this.users.addCredits(userId, unused);
       send({
         status: "error",
         error: controller.signal.aborted

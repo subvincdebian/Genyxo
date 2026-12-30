@@ -132,7 +132,7 @@ async function boot() {
       users.create({
         email,
         password,
-        name: "Disposable Genyxo Desktop Lab",
+        name: "Disposable Genyxo Lab",
         isEmailVerified: true,
         credits: 0,
       }),

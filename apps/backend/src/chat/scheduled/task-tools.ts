@@ -50,15 +50,16 @@ export const taskOpenAiTools = () => [
   { type: "function" as const, function: SCHEDULE_TOOL },
 ];
 
-export function taskPrompt(now: Date, timeZone: string) {
+export function clockLine(now: Date, timeZone: string) {
   const wall = wallClock(now, timeZone);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return [
-    `Now it is ${wall.year}-${pad(wall.month)}-${pad(wall.day)} ${pad(wall.hour)}:${pad(wall.minute)} in the user's time zone (${timeZone}).`,
-    "Scheduling: whenever the user wants something done later, at a set time or regularly — in any language, e.g. 'через хвилину напиши мені «Привіт»', 'нагадай завтра о 9', 'каждое утро присылай погоду', 'text me in a minute', 'every Monday send me news' — call genyxo_schedule_task. It is the only way to act later: never use plugin tools (GitHub, mail, etc.) for this and never reply right away with the message itself.",
-    "Afterwards confirm in one short sentence in the user's language, starting with ✅; the task card with its time appears by itself, so do not repeat the date or add links.",
-  ].join(" ");
+  return `Now it is ${wall.year}-${pad(wall.month)}-${pad(wall.day)} ${pad(wall.hour)}:${pad(wall.minute)} in the user's time zone (${timeZone}).`;
 }
+
+export const TASK_PROMPT = [
+  "Scheduling: whenever the user wants something done later, at a set time or regularly — in any language, e.g. 'через хвилину напиши мені «Привіт»', 'нагадай завтра о 9', 'каждое утро присылай погоду', 'text me in a minute', 'every Monday send me news' — call genyxo_schedule_task. It is the only way to act later: never use plugin tools (GitHub, mail, etc.) for this and never reply right away with the message itself.",
+  "Afterwards confirm in one short sentence in the user's language, starting with ✅; the task card with its time appears by itself, so do not repeat the date or add links.",
+].join(" ");
 
 /** The card a scheduled task shows in the chat. */
 export const taskFence = (task: { id: number; title: string }) =>

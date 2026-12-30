@@ -6,7 +6,9 @@
  * so the model and price the user saw are the ones they get.
  */
 
-import { seesImages } from "./providers";
+import { levelOf, type Level } from "./difficulty";
+import { isResting } from "./model-health";
+import { providerOf, seesImages } from "./providers";
 
 export const AUTO_MODEL = "auto";
 
@@ -39,6 +41,7 @@ export interface RouteDecision {
   signals: string[];
   cost: number;
   preference: RoutePreference;
+  level?: Level;
   /** The turn runs with web search on (current events). */
   search: boolean;
   /** Set when the preferred model was swapped for an affordable one. */
@@ -54,23 +57,31 @@ export interface RouteInput {
   mode?: "search" | "research";
   preference?: RoutePreference;
   balance?: number;
+  paid?: boolean;
   costOf: (model: string) => number | undefined;
 }
 
 const MODEL_LABELS: Record<string, string> = {
   "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
   "google/gemini-3.5-flash": "Gemini 3.5 Flash",
+  "google/gemini-3.8-flash": "Gemini 3.8 Flash",
+  "google/gemini-3.6-flash": "Gemini 3.6 Flash",
+  "google/gemini-3-flash-preview": "Gemini 3 Flash",
+  "google/gemini-helium": "Gemini 4 Helium",
   "google/gemini-2.5-pro": "Gemini 2.5 Pro",
   "google/gemini-2.5-flash": "Gemini 2.5 Flash",
-  "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash",
+  "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite",
   "anthropic/claude-fable-5.2": "Claude Fable 5.2",
   "anthropic/claude-fable-5.1": "Claude Fable 5.1",
   "anthropic/claude-fable-5": "Claude Fable 5",
+  "anthropic/claude-opus-5.6": "Claude Opus 5.6",
   "anthropic/claude-opus-5.5": "Claude Opus 5.5",
+  "anthropic/claude-sonnet-5.6": "Claude Sonnet 5.6",
   "anthropic/claude-opus-5": "Claude Opus 5",
   "anthropic/claude-sonnet-5.5": "Claude Sonnet 5.5",
   "anthropic/claude-sonnet-5": "Claude Sonnet 5",
   "anthropic/claude-haiku-5.5": "Claude Haiku 5.5",
+  "openai/gpt-6.3-astra": "GPT-6.3 Astra",
   "openai/gpt-6.2-astra": "GPT-6.2 Astra",
   "openai/gpt-6-astra": "GPT-6 Astra",
   "openai/gpt-6.2-sol": "GPT-6.2 Sol",
@@ -93,7 +104,9 @@ const MODEL_LABELS: Record<string, string> = {
   "kling-video": "Kling Video",
   "nvidia/nemotron-3-ultra-550b-a55b:free": "Nemotron 3 Ultra",
   "nvidia/nemotron-3.5-super-vl:free": "Nemotron 3.5 Super",
-  "google/gemma-4-31b-it:free": "Gemma 4",
+  "google/gemma-4-31b-it": "Gemma 4 31B",
+  "google/gemma-4-31b-it:free": "Gemma 4 31B",
+  "google/gemma-4-26b-a4b-it": "Gemma 4 26B",
   "groq/openai/gpt-oss-120b": "GPT-OSS 120B",
   "groq/openai/gpt-oss-20b": "GPT-OSS 20B",
   "groq/qwen/qwen3.8-27b": "Qwen 3.8",
@@ -113,12 +126,36 @@ const MODEL_LABELS: Record<string, string> = {
   "cf/black-forest-labs/flux-1-schnell": "FLUX.1 Schnell",
   "nvidia/nemotron-3.5-lightning:free": "Nemotron 3.5 Lightning",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": "Nemotron 3 Nano Omni",
-  "recursive/flint-v1.0:free": "Flint 1.0",
+  "recursive/flint-v1.1:free": "Flint 1.1",
+  "z-ai/glm-5.3:free": "GLM 5.3",
+  "prime-intellect/intellect-4:free": "INTELLECT-4",
+  "particle-ai/particle-1:free": "Particle-1",
   "liquid/lfm-3-1.7b:free": "LFM 3",
   "openrouter/free": "Any free model",
   "nim/mistralai/mistral-large-4-1t-a52b": "Mistral Large 4",
+  "nim/moonshotai/kimi-k3.1-pro": "Kimi K3.1 Pro",
+  "nim/qwen/qwen4-35b-a3b": "Qwen 4 35B",
+  "nim/z-ai/glm-5.3-flash": "GLM 5.3 Flash",
+  "x-ai/grok-4.7": "Grok 4.7",
+  "deepseek/deepseek-v4.1-flash-1214": "DeepSeek V4.1 Flash",
+  "deepseek/deepseek-v4-pro-0813": "DeepSeek V4 Pro",
+  "z-ai/glm-5.4": "GLM 5.4",
+  "qwen/qwen4-max": "Qwen 4 Max",
+  "moonshotai/kimi-k3.2-flash": "Kimi K3.2 Flash",
+  "mistralai/mistral-5-flash": "Mistral 5 Flash",
+  "mistralai/mistral-large-4-0": "Mistral Large 4",
   "nim/minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash",
-  "nim/stepfun-ai/step-5-preview": "Step 5",
+  "nim/stepfun-ai/step-5-preview": "Step 5 Preview",
+  "meta/muse-wonder": "Muse Wonder",
+  "meta/muse-spark-1.3": "Muse Spark 1.3",
+  "meta/muse-glimmer-1.5": "Muse Glimmer 1.5",
+  "meta/muse-ember-1.1": "Muse Ember 1.1",
+  "minimax/minimax-m4": "MiniMax M4",
+  "stepfun/step-5": "Step 5",
+  "amazon/ergo-1.0": "Amazon Ergo",
+  "tencent/hy4": "Tencent Hy4",
+  "xiaomi/mimo-v2.6-pro": "MiMo V2.6 Pro",
+
   "nim/nvidia/nemotron-3.5-bolt-e4b": "Nemotron 3.5 Bolt",
   "nim/nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra",
   "nim/nvidia/nemotron-3.5-super-vl-120b-a12b": "Nemotron 3.5 Super",
@@ -140,64 +177,111 @@ const CATEGORY_LABELS: Record<RouteCategory, string> = {
   general: "General",
 };
 
-/**
- * Models per task: economy, balanced, quality. Only free models that answer
- * on our keys; when one is out of quota the reserve chain continues with the
- * next smartest (see QUALITY in fallback.ts).
- */
-const TABLE: Record<RouteCategory, [string, string, string]> = {
-  image: [
+const PICTURES: Record<RoutePreference, string[]> = {
+  economy: [
     "nim/black-forest-labs/flux.1-schnell",
+    "cf/black-forest-labs/flux-1-schnell",
+  ],
+  balanced: [
     "nim/black-forest-labs/flux.1-schnell",
-    "cf/black-forest-labs/flux-2-dev",
+    "cf/black-forest-labs/flux-2-klein-9b",
   ],
-  // No free video model yet: Auto answers in text and offers what it can.
-  video: [
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  code: [
-    "groq/openai/gpt-oss-120b",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  reasoning: [
-    "groq/openai/gpt-oss-120b",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  search: [
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  files: [
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  writing: [
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  translate: [
-    "google/gemini-3.5-flash-lite",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
-  quick: [
-    "groq/openai/gpt-oss-20b",
-    "google/gemini-3.5-flash-lite",
-    "google/gemini-3.5-flash",
-  ],
-  general: [
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash",
-  ],
+  quality: ["cf/black-forest-labs/flux-2-dev", "cf/leonardo/lucid-origin"],
 };
+
+/**
+ * Free models per preference and difficulty, best fit first. A model whose
+ * limit is used up or that has just failed is skipped, so the next one in the
+ * row answers. Paid models are in PAID_PICKS, used only with the person's consent.
+ */
+const PICKS: Record<RoutePreference, Record<Level, string[]>> = {
+  economy: {
+    easy: [
+      "groq/openai/gpt-oss-20b",
+      "google/gemini-3.1-flash-lite",
+      "google/gemini-3.5-flash-lite",
+      "google/gemma-4-26b-a4b-it",
+    ],
+    medium: [
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-120b",
+    ],
+    hard: [
+      "groq/openai/gpt-oss-120b",
+      "google/gemini-3-flash-preview",
+      "google/gemini-3.6-flash",
+    ],
+  },
+  balanced: {
+    easy: [
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-20b",
+    ],
+    medium: [
+      "google/gemini-3-flash-preview",
+      "google/gemini-3.6-flash",
+      "google/gemini-3.5-flash-lite",
+      "groq/openai/gpt-oss-120b",
+    ],
+    hard: [
+      "google/gemini-3.8-flash",
+      "google/gemini-3.6-flash",
+      "groq/openai/gpt-oss-120b",
+      "google/gemini-3-flash-preview",
+    ],
+  },
+  quality: {
+    easy: [
+      "google/gemini-3-flash-preview",
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-3.6-flash",
+    ],
+    medium: [
+      "google/gemini-3.6-flash",
+      "google/gemini-3.8-flash",
+      "google/gemini-3-flash-preview",
+    ],
+    hard: [
+      "google/gemini-3.8-flash",
+      "google/gemini-3.6-flash",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "google/gemini-3-flash-preview",
+    ],
+  },
+};
+export const PAID_PICKS: Record<RoutePreference, Record<Level, string[]>> = {
+  economy: {
+    easy: [],
+    medium: [],
+    hard: ["moonshotai/kimi-k3.2-flash", "deepseek/deepseek-v4.1-flash-1214"],
+  },
+  balanced: {
+    easy: [],
+    medium: ["moonshotai/kimi-k3.2-flash", "deepseek/deepseek-v4.1-flash-1214"],
+    hard: [
+      "google/gemini-helium",
+      "openai/gpt-6.1-terra",
+      "moonshotai/kimi-k3.2-flash",
+    ],
+  },
+  quality: {
+    easy: [],
+    medium: [
+      "google/gemini-helium",
+      "openai/gpt-6.1-terra",
+      "moonshotai/kimi-k3.2-flash",
+    ],
+    hard: [
+      "anthropic/claude-opus-5.6",
+      "anthropic/claude-sonnet-5.6",
+      "google/gemini-helium",
+      "moonshotai/kimi-k3.2-flash",
+    ],
+  },
+};
+const LONG_TEXT = 12_000;
 
 const REASONS: Record<RouteCategory, (label: string) => string> = {
   image: (m) => `You asked for a picture, so ${m} draws it.`,
@@ -311,6 +395,28 @@ const PRIORITY: RouteCategory[] = [
 const isRich = (mime = "") =>
   mime.startsWith("image/") || mime === "application/pdf";
 
+export function nextPick(
+  route: RouteDecision,
+  tried: ReadonlySet<string>,
+  needsVision = false,
+  smarter = false,
+) {
+  if (!route.level) return null;
+  const level = smarter
+    ? route.level === "easy"
+      ? "medium"
+      : "hard"
+    : route.level;
+  return (
+    PICKS[route.preference][level].find(
+      (model) =>
+        !tried.has(model) &&
+        !isResting(model) &&
+        (!needsVision || seesImages(model)),
+    ) ?? null
+  );
+}
+
 export function routeModel(input: RouteInput): RouteDecision {
   const text = (input.text || "").trim();
   const preference = input.preference || "balanced";
@@ -365,25 +471,42 @@ export function routeModel(input: RouteInput): RouteDecision {
   }
 
   const cost = (model: string) => input.costOf(model) ?? 0;
-  const tier = preference === "economy" ? 0 : preference === "quality" ? 2 : 1;
-  let preferred = TABLE[category][tier];
-  if (
-    hasRichFiles &&
-    category !== "image" &&
-    category !== "video" &&
-    !seesImages(preferred)
-  ) {
-    preferred = TABLE.files[tier];
-  }
+  const level = levelOf({
+    text,
+    files: files.length,
+    mode: input.mode,
+    category,
+  });
+  const makesMedia = category === "image";
+  const needsRoom =
+    files.length > 0 || category === "search" || text.length > LONG_TEXT;
+  const mayPay =
+    input.paid === true &&
+    input.mode !== "research" &&
+    text.length <= LONG_TEXT &&
+    files.every((file) => file.mime_type?.startsWith("image/"));
+  const bought = mayPay
+    ? PAID_PICKS[preference][level].filter(
+        (option) =>
+          input.costOf(option) !== undefined &&
+          cost(option) <= (input.balance ?? 0) &&
+          !isResting(option),
+      )
+    : [];
+  const options = makesMedia
+    ? PICTURES[preference]
+    : [...bought, ...PICKS[preference][level]].filter(
+        (option) =>
+          (!hasRichFiles || seesImages(option)) &&
+          (!needsRoom || providerOf(option) !== "groq"),
+      );
+  const ready = options.filter((option) => !isResting(option));
+  const preferred = ready[0] ?? options[0];
   let model = preferred;
   let downgradedFrom: RouteAlternative | undefined;
   const balance = input.balance;
   if (balance !== undefined && cost(model) > balance) {
-    // Step down to the best option the balance covers.
-    const affordable = [...TABLE[category]]
-      .slice(0, tier)
-      .reverse()
-      .find((option) => cost(option) <= balance);
+    const affordable = options.find((option) => cost(option) <= balance);
     if (affordable) {
       downgradedFrom = { model, label: labelOf(model), cost: cost(model) };
       model = affordable;
@@ -395,8 +518,9 @@ export function routeModel(input: RouteInput): RouteDecision {
       ? cost(model) - balance
       : undefined;
 
-  const alternatives = [...new Set(TABLE[category])]
+  const alternatives = options
     .filter((option) => option !== model)
+    .slice(0, 1)
     .map((option) => ({
       model: option,
       label: labelOf(option),
@@ -404,9 +528,9 @@ export function routeModel(input: RouteInput): RouteDecision {
     }));
   // Always offer one free and one top model to compare against.
   for (const extra of [
-    "google/gemini-3.5-flash",
-    "anthropic/claude-sonnet-4.6",
-    "openai/gpt-5.1",
+    "anthropic/claude-sonnet-5.6",
+    "openai/gpt-6.2-sol",
+    "google/gemini-3.8-flash",
   ]) {
     if (category === "image" || category === "video") break;
     if (extra !== model && !alternatives.some((item) => item.model === extra))
@@ -431,6 +555,7 @@ export function routeModel(input: RouteInput): RouteDecision {
     signals: signals.slice(0, 4),
     cost: cost(model),
     preference,
+    level,
     search: Boolean(input.mode) || category === "search",
     downgradedFrom,
     shortfall,

@@ -1,3 +1,4 @@
+import { QUALITY } from "./routing/fallback";
 import {
   ChatService,
   locateExcerpt,
@@ -46,7 +47,7 @@ describe("Reading mode's simple version", () => {
       cached: false,
     });
     expect(completeText).toHaveBeenCalledTimes(2);
-    expect(completeText.mock.calls[0][0]).toBe("google/gemini-3.5-flash-lite");
+    expect(completeText.mock.calls[0][0]).toBe("google/gemini-3.8-flash");
     // Kept beside what the message already had.
     expect(update).toHaveBeenCalledWith(
       { id: 7 },
@@ -55,7 +56,7 @@ describe("Reading mode's simple version", () => {
           route: { model: "x" },
           simplified: expect.objectContaining({
             markdown: "Plants turn sunlight into food.",
-            model: "google/gemini-2.5-flash",
+            model: "groq/openai/gpt-oss-120b",
           }),
         },
       },
@@ -182,7 +183,7 @@ describe("rewriting part of an answer", () => {
       chat.reviseMessage(3, 9, "Then run the build.", "Shorter"),
     ).rejects.toThrow("could not be rewritten");
     expect(update).not.toHaveBeenCalled();
-    expect(completeText).toHaveBeenCalledTimes(3);
+    expect(completeText).toHaveBeenCalledTimes(QUALITY.length);
   });
 
   it("undoes the last rewrite", async () => {

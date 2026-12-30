@@ -17,6 +17,9 @@ describe("language detection", () => {
   it("ignores code and stays silent on ambiguous input", () => {
     expect(detectTextLanguage("```js\nconst a = 1;\n```")).toBe("");
     expect(detectTextLanguage("ok")).toBe("");
+    expect(detectTextLanguage("Build a full habit tracker web app")).toBe("en");
+    expect(detectTextLanguage("Create a logo")).toBe("en");
+    expect(detectTextLanguage("Quero um logo para a minha loja")).toBe("pt");
   });
 
   it("maps countries and CDN headers", () => {

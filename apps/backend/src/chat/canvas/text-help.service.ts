@@ -9,6 +9,7 @@ import { TransactionType } from "../../transactions/transaction.entity";
 import { UsersService } from "../../users/users.service";
 import { ChatService } from "../chat.service";
 import { PricingService } from "../pricing.service";
+import { firstReply, QUALITY } from "../routing/fallback";
 import { stripFence } from "./canvas.service";
 
 export const TEXT_ACTIONS = [
@@ -21,12 +22,8 @@ export const TEXT_ACTIONS = [
 ] as const;
 export type TextAction = (typeof TEXT_ACTIONS)[number];
 
-const MODELS = [
-  "google/gemini-3.5-flash-lite",
-  "google/gemini-3.5-flash",
-  "google/gemini-2.5-flash",
-];
 const TIMEOUT = 60_000;
+const ATTEMPT = 20_000;
 const LANGUAGES: Readonly<Record<string, string>> = {
   en: "English",
   uk: "Ukrainian",
@@ -81,7 +78,7 @@ export class TextHelpService {
     if (!input.text.trim()) throw new BadRequestException("empty_text");
     const { system, prompt } = textHelpPrompt(input);
     const held = Math.max(
-      ...MODELS.map((model) => this.pricing.getCost(model)),
+      ...QUALITY.map((model) => this.pricing.getCost(model)),
     );
     if (held > 0 && !(await this.users.deductCredits(userId, held)))
       throw new ForbiddenException("Not enough credits");
@@ -101,29 +98,22 @@ export class TextHelpService {
         TransactionType.SPEND,
         `Text help: ${answer.model}`,
       );
-    return { text: answer.text, spent };
+    return { text: answer.reply, spent };
   }
 
-  private async answer(userId: number, system: string, prompt: string) {
-    const signal = AbortSignal.timeout(TIMEOUT);
-    for (const model of MODELS) {
-      if (signal.aborted) return null;
-      try {
-        const reply = await this.chat.completeText(
-          model,
-          system,
-          prompt,
-          signal,
-          { userId, maxTokens: 8_000 },
-        );
-        const text = stripFence(reply).trim();
-        if (text) return { model, text };
-      } catch (error) {
-        this.logger.warn(
-          `Text help with ${model} failed: ${error instanceof Error ? error.message : "unknown"}`,
-        );
-      }
-    }
-    return null;
+  private answer(userId: number, system: string, prompt: string) {
+    return firstReply({
+      total: TIMEOUT,
+      each: ATTEMPT,
+      ask: async (model, signal) =>
+        stripFence(
+          await this.chat.completeText(model, system, prompt, signal, {
+            userId,
+            maxTokens: 8_000,
+          }),
+        ).trim(),
+      onFailure: (model, message) =>
+        this.logger.warn(`Text help with ${model} failed: ${message}`),
+    });
   }
 }

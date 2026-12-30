@@ -351,7 +351,7 @@ describe("opt-in real Account Nest entrypoint (two local replicas, isolated fake
     const noSession = await b.get(path + "/resume");
     expect(noSession.statusCode).toBe(401);
     expect(noSession.headers.location).toBeUndefined();
-    expect(noSession.payload).toContain("Go back to Genyxo Desktop");
+    expect(noSession.payload).toContain("Go back to Genyxo");
     const cookie = w.browser();
     const signedHeaders = { cookie: "gx_session=" + cookie };
     const page = await b.get(path + "/resume", signedHeaders);

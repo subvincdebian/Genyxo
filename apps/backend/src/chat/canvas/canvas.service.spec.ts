@@ -82,7 +82,7 @@ describe("CanvasService.edit billing integrity", () => {
         content: "const a = 1;",
         language: "typescript",
         instruction: "Refactor",
-        model: "openai/gpt-4o",
+        model: "openai/gpt-6.2-sol",
       },
       res,
     );
@@ -119,7 +119,7 @@ describe("CanvasService.edit billing integrity", () => {
         content: "const a = 1;",
         language: "typescript",
         instruction: "Add types",
-        model: "openai/gpt-4o",
+        model: "openai/gpt-6.2-sol",
       },
       res,
     );
@@ -154,7 +154,7 @@ describe("CanvasService.edit billing integrity", () => {
         content: "const a = 1;",
         language: "typescript",
         instruction: "Add types",
-        model: "openai/gpt-4o",
+        model: "openai/gpt-6.2-sol",
       },
       res,
     );

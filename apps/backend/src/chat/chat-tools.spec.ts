@@ -1,3 +1,5 @@
+import { GoogleGenerativeAIAbortError } from "@google/generative-ai";
+import { dropOldPages } from "./agent/agent-tools";
 import { ChatService } from "./chat.service";
 import { ModelType } from "./pricing.service";
 import type { OwnModel } from "./own-keys/own-model";
@@ -95,7 +97,7 @@ function setup() {
       summary: "",
       projectSources: [],
     }),
-    buildSystemInstruction: async () => "system",
+    buildSystemInstruction: () => "system",
     writeStreamChunk: async (res: any, data: string) => {
       res.write(data);
       return true;
@@ -198,6 +200,237 @@ describe("ChatService with a person's own API key", () => {
     expect(saved.some(({ sender }) => sender === "bot")).toBe(false);
     expect(JSON.stringify(events)).not.toContain("sk-secret");
     expect(events.at(-1).error).toContain("did not accept your API key");
+  });
+});
+
+describe("ChatService Auto answers", () => {
+  const ask = async (answers: (Error | string)[], route?: object) => {
+    const { service, res, events, saved } = setup();
+    const asked: string[] = [];
+    Object.assign(service, {
+      rollbackFailedTurn: async () => ({}),
+      googleAI: {
+        getGenerativeModel: ({ model }: { model: string }) => ({
+          generateContentStream: async () => {
+            asked.push(model);
+            const answer = answers.shift();
+            if (answer instanceof Error) throw answer;
+            return { stream: stream([gemini([{ text: answer }])]) };
+          },
+        }),
+      },
+      chatClient: (model: string) => ({
+        id: model,
+        client: {
+          chat: {
+            completions: {
+              create: async () => {
+                asked.push(model);
+                const answer = answers.shift();
+                if (answer instanceof Error) throw answer;
+                return stream([{ choices: [{ delta: { content: answer } }] }]);
+              },
+            },
+          },
+        },
+      }),
+    });
+    await service.processStreamingMessage(
+      9,
+      "What colour is the sky?",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      0,
+      [],
+      res as any,
+      undefined,
+      null,
+      undefined,
+      { route } as any,
+    );
+    const reply = saved.find(({ sender }) => sender === "bot")?.content;
+    return { asked, events, reply };
+  };
+  const rejected = () =>
+    Object.assign(new Error("Invalid argument"), { status: 400 });
+
+  it("asks a model that rejects thoughts again without them", async () => {
+    const { asked, events, reply } = await ask([rejected(), "Blue"]);
+    expect(asked).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]);
+    expect(reply).toBe("Blue");
+    expect(events.some((event) => "error" in event)).toBe(false);
+  });
+
+  it("asks one model after another until one answers", async () => {
+    const { asked, events, reply } = await ask([
+      rejected(),
+      rejected(),
+      new Error("nobody expected this"),
+      Object.assign(new Error("quota"), { status: 429 }),
+      ...Array.from({ length: 8 }, () => new Error("busy")),
+      "Blue",
+    ]);
+    expect(asked).toHaveLength(13);
+    expect(reply).toBe("Blue");
+    expect(events.some((event) => "error" in event)).toBe(false);
+    expect(
+      events
+        .map((event) => event.step)
+        .filter((step) => /did not answer/.test(step))[0],
+    ).toBe("Gemini 3.5 Flash-Lite did not answer, asking Gemini 3.8 Flash");
+  });
+
+  it("asks a second model when the first stays silent and keeps the faster one", async () => {
+    jest.useFakeTimers();
+    try {
+      const { service, res, events, saved } = setup();
+      const asked: string[] = [];
+      const stopped: string[] = [];
+      const slow = async (signal: AbortSignal) =>
+        new Promise<never>((_resolve, reject) =>
+          signal.addEventListener("abort", () => {
+            stopped.push("gemini-3-flash-preview");
+            reject(new Error("aborted"));
+          }),
+        );
+      Object.assign(service, {
+        rollbackFailedTurn: async () => ({}),
+        googleAI: {
+          getGenerativeModel: ({ model }: { model: string }) => ({
+            generateContentStream: async (
+              _request: unknown,
+              { signal }: { signal: AbortSignal },
+            ) => {
+              asked.push(model);
+              return model === "gemini-3-flash-preview"
+                ? slow(signal)
+                : { stream: stream([gemini([{ text: "Blue" }])]) };
+            },
+          }),
+        },
+      });
+      const turn = service.processStreamingMessage(
+        9,
+        "What colour is the sky?",
+        "google/gemini-3-flash-preview",
+        undefined,
+        0,
+        [],
+        res as any,
+        undefined,
+        null,
+        undefined,
+        { route: { preference: "balanced", level: "medium" } } as any,
+      );
+      await jest.advanceTimersByTimeAsync(4_900);
+      expect(asked).toEqual(["gemini-3-flash-preview"]);
+      await jest.advanceTimersByTimeAsync(200);
+      await turn;
+      expect(asked).toEqual(["gemini-3-flash-preview", "gemini-3.6-flash"]);
+      expect(stopped).toEqual(["gemini-3-flash-preview"]);
+      const answers = saved.filter(({ sender }) => sender === "bot");
+      expect(answers).toHaveLength(1);
+      expect(answers[0].content).toBe("Blue");
+      expect(
+        events.filter((event) => event.status === "route").at(-1).route.model,
+      ).toBe("google/gemini-3.6-flash");
+      expect(events.some((event) => "error" in event)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("continues an answer that was cut at the length limit", async () => {
+    const { service, res, saved } = setup();
+    const sent: any[] = [];
+    const parts = ["The first half", " and the rest"];
+    Object.assign(service, {
+      googleAI: {
+        getGenerativeModel: () => ({
+          generateContentStream: async ({ contents }: any) => {
+            sent.push(structuredClone(contents));
+            const [chunk] = [gemini([{ text: parts[sent.length - 1] }])] as any;
+            if (sent.length === 1)
+              chunk.candidates[0].finishReason = "MAX_TOKENS";
+            return { stream: stream([chunk]) };
+          },
+        }),
+      },
+    });
+    await service.processStreamingMessage(
+      9,
+      "Tell me everything",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      0,
+      [],
+      res as any,
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[1].at(-1).parts[0].text).toContain("Continue exactly");
+    expect(saved.find(({ sender }) => sender === "bot")?.content).toBe(
+      "The first half and the rest",
+    );
+  });
+
+  it("accepts a one-digit answer from the first model", async () => {
+    const { asked, reply } = await ask(["4", "5"], {});
+    expect(asked).toHaveLength(1);
+    expect(reply).toBe("4");
+  });
+});
+
+describe("ChatService stopped answers", () => {
+  const ask = async (chunks: unknown[], stop: boolean) => {
+    const { service, res, events, saved, users } = setup();
+    const { end } = res;
+    const rollback = jest.fn(async () => ({ conversationId: null }));
+    Object.assign(service, {
+      rollbackFailedTurn: rollback,
+      googleAI: {
+        getGenerativeModel: () => ({
+          generateContentStream: async () => ({
+            stream: (async function* () {
+              yield* chunks;
+              if (stop) service.stopGeneration(9, { clientRequestId: "req-1" });
+              throw new GoogleGenerativeAIAbortError("Request aborted");
+            })(),
+          }),
+        }),
+      },
+    });
+    await service.processStreamingMessage(
+      9,
+      "list cities",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      2,
+      [],
+      res as any,
+      undefined,
+      null,
+      "req-1",
+    );
+    return { end, events, saved, users, rollback };
+  };
+
+  it.each([
+    ["before the first word", []],
+    ["in the middle of the answer", [gemini([{ text: "1. Tokyo" }])]],
+  ])("keeps the question when stopped %s", async (_when, chunks) => {
+    const { end, events, saved, users, rollback } = await ask(chunks, true);
+    expect(rollback).not.toHaveBeenCalled();
+    expect(saved.map(({ sender }) => sender)).toEqual(["user"]);
+    expect(events.some((event) => "error" in event)).toBe(false);
+    expect(users.refundCredits).toHaveBeenCalledTimes(1);
+    expect(users.refundCredits).toHaveBeenCalledWith(9, 2, expect.any(String));
+    expect(end).toHaveBeenCalled();
+  });
+
+  it("still undoes the turn when the provider breaks off by itself", async () => {
+    const { events, rollback } = await ask([gemini([{ text: "1." }])], false);
+    expect(rollback).toHaveBeenCalledTimes(1);
+    expect(events.at(-1)).toMatchObject({ conversationId: null });
   });
 });
 
@@ -341,6 +574,61 @@ describe("ChatService plugin tools", () => {
     );
     expect(artifacts.fromAgent).toHaveBeenCalledTimes(1);
     expect(saved.at(-1).content).toContain("Речення звіту.");
+  });
+
+  it("sends an easy question light and connects more tools when asked", async () => {
+    const { service, res, saved } = setup();
+    delete (service as any).buildSystemInstruction;
+    const requests: { system: string; tools: string[]; contents: any[] }[] = [];
+    const replies = [
+      [
+        {
+          functionCall: {
+            name: "genyxo_more_tools",
+            args: { groups: ["plugins"] },
+          },
+        },
+      ],
+      [{ text: "Done" }],
+    ];
+    Object.assign(service, {
+      googleAI: {
+        getGenerativeModel: (options: any) => ({
+          generateContentStream: async ({ contents }: any) => {
+            requests.push({
+              system: options.systemInstruction,
+              tools: options.tools[0].functionDeclarations.map(
+                ({ name }: { name: string }) => name,
+              ),
+              contents: structuredClone(contents),
+            });
+            return {
+              stream: stream([gemini(replies[requests.length - 1])]),
+            };
+          },
+        }),
+      },
+    });
+    await service.processStreamingMessage(
+      9,
+      "What colour is the sky?",
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      0,
+      [],
+      res as any,
+    );
+    const [first, second] = requests;
+    expect(first.tools).toEqual(["genyxo_more_tools"]);
+    expect(first.system.length).toBeLessThan(2_400);
+    expect(first.system).not.toMatch(/Now it is/);
+    expect(first.contents.at(-1).parts.at(-1).text).toContain("Now it is");
+    expect(second.system).toBe(first.system);
+    expect(second.tools).toContain("github_list_pull_requests");
+    expect(
+      second.contents.at(-1).parts[0].functionResponse.response.connected,
+    ).toEqual(["plugins"]);
+    expect(saved.at(-1).content).toBe("Done");
   });
 
   it("runs a Gemini function call, streams its activity and answers with the result", async () => {
@@ -604,5 +892,126 @@ describe("ChatService background replies", () => {
       }),
     );
     expect(service.generatingConversations(9)).toEqual([]);
+  });
+});
+
+describe("ChatService plan first", () => {
+  const PLAN = '```genyxo-plan\n{"steps":["Structure","Pages"]}\n```';
+  const ask = async (
+    text: string,
+    reply: string,
+    before: { sender: string; content: string }[] = [],
+  ) => {
+    const { service, res, saved, users } = setup();
+    const requests: any[] = [];
+    const system = jest.fn(() => "system");
+    Object.assign(service, {
+      buildSystemInstruction: system,
+      prepareConversationContext: async () => ({
+        messages: [...before, { sender: "user", content: text }].map(
+          (message, index, list) => ({
+            ...message,
+            id: index === list.length - 1 ? 1 : index + 10,
+          }),
+        ),
+        summary: "",
+        projectSources: [],
+      }),
+      googleAI: {
+        getGenerativeModel: (options: any) => ({
+          generateContentStream: async () => {
+            requests.push(options);
+            return { stream: stream([gemini([{ text: reply }])]) };
+          },
+        }),
+      },
+    });
+    await service.processStreamingMessage(
+      9,
+      text,
+      "google/gemini-3.5-flash-lite",
+      undefined,
+      5,
+      [],
+      res as any,
+    );
+    const kind = (system.mock.calls[0] as unknown[])[2];
+    return { requests, kind, saved, users };
+  };
+
+  it("asks for a plan without tools and charges only what it used", async () => {
+    const { requests, kind, saved, users } = await ask(
+      "Build a website for a cafe",
+      `A site.\n\n${PLAN}`,
+    );
+    expect(kind).toBe("plan");
+    expect(requests[0].tools).toBeUndefined();
+    expect(saved.at(-1).content).toContain("```genyxo-plan");
+    expect(users.refundCredits).toHaveBeenCalledWith(9, 4, expect.any(String));
+    expect(users.logTransaction).toHaveBeenCalledWith(
+      9,
+      -1,
+      expect.anything(),
+      expect.any(String),
+    );
+  });
+
+  it("follows the plan once the user agrees", async () => {
+    const { requests, kind, users } = await ask(
+      "Start working by the plan.",
+      "Done",
+      [
+        { sender: "user", content: "Build a website for a cafe" },
+        { sender: "bot", content: PLAN },
+      ],
+    );
+    expect(kind).toBe("chat");
+    const sent = JSON.stringify(requests[0]);
+    expect(sent).toContain("1. Structure");
+    expect(sent).toContain("2. Pages");
+    expect(users.refundCredits).not.toHaveBeenCalled();
+  });
+
+  it("answers small requests at once", async () => {
+    const { kind } = await ask("list cities", "Tokyo");
+    expect(kind).toBe("chat");
+  });
+
+  it("keeps a whole answer when the model skips the plan", async () => {
+    const { users, saved } = await ask("Build a website for a cafe", "<html>");
+    expect(saved.at(-1).content).toBe("<html>");
+    expect(users.refundCredits).not.toHaveBeenCalled();
+  });
+
+  it("shows a plan card only where a plan was asked for", async () => {
+    const { saved } = await ask("list cities", PLAN);
+    expect(saved.at(-1).content).not.toContain("genyxo-plan");
+  });
+});
+
+describe("old pages in Agent mode", () => {
+  const text = (n: number) =>
+    `<untrusted_page_content>page ${n}</untrusted_page_content>`;
+  it("keeps the last two for both kinds of models", () => {
+    const openAi = [1, 2, 3].map((n) => ({
+      role: "tool",
+      content: JSON.stringify({ text: text(n) }),
+    }));
+    dropOldPages(openAi);
+    expect(openAi.map(({ content }) => /page \d/.test(content))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    const google = [1, 2, 3].map((n) => ({
+      role: "user",
+      parts: [{ functionResponse: { response: { url: "u", text: text(n) } } }],
+    }));
+    dropOldPages(google);
+    expect(
+      google.map((item) => JSON.stringify(item).includes("page ")),
+    ).toEqual([false, true, true]);
+    expect(google[0].parts[0].functionResponse.response.text).toBeUndefined();
+    expect(google[1].parts[0].functionResponse.response.text).toBe(text(2));
   });
 });

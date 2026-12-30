@@ -1,6 +1,6 @@
 /** "Chrome on Windows" from a User-Agent header, for sign-in alerts. */
 export function describeDevice(agent: string) {
-  if (/^Genyxo Desktop/.test(agent)) return "Genyxo Desktop";
+  if (/^Genyxo Desktop/.test(agent)) return "Genyxo";
   const browser = /Edg\//.test(agent)
     ? "Edge"
     : /OPR\/|Opera/.test(agent)

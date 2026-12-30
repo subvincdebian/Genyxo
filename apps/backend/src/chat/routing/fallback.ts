@@ -1,6 +1,7 @@
 import { HttpException } from "@nestjs/common";
 import { labelOf, type RouteDecision } from "./model-router";
-import { providerOf, seesImages, usesTools } from "./providers";
+import { isResting } from "./model-health";
+import { seesImages, usesTools } from "./providers";
 
 /**
  * Reserve models: when a provider fails before the first word of an answer
@@ -17,25 +18,32 @@ import { providerOf, seesImages, usesTools } from "./providers";
  * near the top, so one provider's outage costs a single step.
  */
 export const QUALITY = [
-  "google/gemini-3.5-flash",
+  "google/gemini-3.8-flash",
   "groq/openai/gpt-oss-120b",
+  "google/gemini-3.6-flash",
+  "z-ai/glm-5.3:free",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "google/gemini-2.5-flash",
+  "google/gemini-3-flash-preview",
+  "prime-intellect/intellect-4:free",
   "groq/qwen/qwen3.8-27b",
   "nvidia/nemotron-3.5-super-vl:free",
+  "particle-ai/particle-1:free",
   "google/gemini-3.5-flash-lite",
+  "google/gemma-4-31b-it",
   "google/gemini-3.1-flash-lite",
+  "google/gemma-4-26b-a4b-it",
   "groq/openai/gpt-oss-20b",
   "nvidia/nemotron-3.5-lightning:free",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   // NVIDIA NIM: strong but its free queue answers in 30 s to 3 min, so it
   // only steps in once the fast providers are out.
-  "nim/mistralai/mistral-large-4-1t-a52b",
+  "nim/moonshotai/kimi-k3.1-pro",
   "nim/stepfun-ai/step-5-preview",
   "nim/minimaxai/minimax-m3.1-flash",
+  "nim/z-ai/glm-5.3-flash",
+  "nim/qwen/qwen4-35b-a3b",
   "nim/nvidia/nemotron-3-ultra-550b-a55b",
   "nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
-  "google/gemma-4-31b-it:free",
   "openrouter/free",
   // Cloudflare last: its small daily allowance is kept for images.
   "cf/meta/llama-3.3-70b-instruct-fp8-fast",
@@ -45,11 +53,18 @@ export const QUALITY = [
   "cf/qwen/qwen2.5-coder-32b-instruct",
   "cf/ibm-granite/granite-4.0-h-micro",
 ];
-const MAX_RESERVES = 5;
 
 /** The smartest free model that can look at images, for turns with pictures. */
 export function bestVisionModel(exclude: Set<string> = new Set()) {
-  return QUALITY.find((model) => seesImages(model) && !exclude.has(model));
+  const sees = QUALITY.filter(
+    (model) => seesImages(model) && !exclude.has(model),
+  );
+  return sees.find((model) => !isResting(model)) ?? sees[0];
+}
+
+export function bestFileModel() {
+  const reads = QUALITY.filter((model) => /^google\/gemini-3/.test(model));
+  return reads.find((model) => !isResting(model)) ?? reads[0];
 }
 
 export class EmptyReplyError extends Error {
@@ -59,35 +74,48 @@ export class EmptyReplyError extends Error {
   }
 }
 
-/** True for failures another provider can fix; false for the user's stop or bad input. */
-export function isProviderFailure(error: unknown) {
-  if (!error) return false;
-  if (error instanceof HttpException) return false;
-  const anyError = error as {
-    name?: string;
-    status?: number;
-    code?: string;
-    message?: string;
-  };
-  if (anyError.name === "AbortError") return false;
-  if (anyError instanceof EmptyReplyError) return true;
-  const status = Number(anyError.status);
-  if (
-    status === 401 ||
-    status === 402 ||
-    status === 403 ||
-    status === 404 ||
-    status === 408 ||
-    status === 413 ||
-    status === 429 ||
-    status >= 500
-  )
-    return true;
-  const combined =
-    `${String(anyError.message || "")} ${String(anyError.code || "")}`.trim();
-  return /\b(401|402|403|404|408|429|500|502|503|504)\b|overloaded|high demand|unavailable|quota|rate.?limit|resource.?exhausted|no endpoints|not found|is not supported|deprecated|insufficient credits|timed? ?out|timeout|fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|network|circuit|empty reply|Failed to parse stream|request too large|tokens per minute|context.?length|is unavailable: its provider|tool call validation failed|not in request.tools/i.test(
-    combined,
+export const isRejectedRequest = (error: unknown) =>
+  [400, 409, 422].includes(
+    Number((error as { status?: number } | null)?.status),
   );
+
+export async function firstReply<T>(options: {
+  preferred?: (string | undefined)[];
+  total: number;
+  each: number;
+  ask: (model: string, signal: AbortSignal) => Promise<T | null>;
+  onFailure: (model: string, message: string) => void;
+}): Promise<{ model: string; reply: T } | null> {
+  const total = AbortSignal.timeout(options.total);
+  const models = new Set(
+    [...(options.preferred ?? []), ...QUALITY].filter(
+      (model): model is string => Boolean(model),
+    ),
+  );
+  const ready = [...models].filter((model) => !isResting(model));
+  const resting = [...models].filter((model) => isResting(model));
+  for (const model of [...ready, ...resting]) {
+    if (total.aborted) break;
+    try {
+      const reply = await options.ask(
+        model,
+        AbortSignal.any([total, AbortSignal.timeout(options.each)]),
+      );
+      if (reply) return { model, reply };
+      options.onFailure(model, "no usable answer");
+    } catch (error) {
+      options.onFailure(
+        model,
+        error instanceof Error ? error.message : "unknown",
+      );
+    }
+  }
+  return null;
+}
+
+export function canAskAnother(error: unknown) {
+  if (!error || error instanceof HttpException) return false;
+  return (error as { name?: string }).name !== "AbortError";
 }
 
 /**
@@ -99,24 +127,21 @@ export function isProviderFailure(error: unknown) {
 export function nextReserve(
   failed: string,
   tried: Set<string>,
-  options: { needsVision?: boolean; needsTools?: boolean } = {},
+  options: {
+    needsVision?: boolean;
+    needsTools?: boolean;
+    needsFiles?: boolean;
+  } = {},
 ) {
   if (/dall-e|kling|imagen|veo|flux|leonardo|-image/i.test(failed)) return null;
-  if (tried.size > MAX_RESERVES) return null;
-  const failedProviders = new Set<string>([providerOf(failed)]);
-  for (const m of tried) failedProviders.add(providerOf(m));
   const eligible = (model: string) =>
     model !== failed &&
     !tried.has(model) &&
     (!options.needsVision || seesImages(model)) &&
-    (!options.needsTools || usesTools(model));
-  return (
-    QUALITY.find(
-      (model) => eligible(model) && !failedProviders.has(providerOf(model)),
-    ) ||
-    QUALITY.find(eligible) ||
-    null
-  );
+    (!options.needsTools || usesTools(model)) &&
+    (!options.needsFiles || /^google\/gemini-3/.test(model));
+  const left = QUALITY.filter(eligible);
+  return left.find((model) => !isResting(model)) ?? left[0] ?? null;
 }
 
 /** The quiet route line above the answer: who answered and why. */
