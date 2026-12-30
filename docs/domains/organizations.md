@@ -1,11 +1,11 @@
-# Организации, доступ и корпоративный вход
+# Organizations, access and enterprise sign-in
 
-[Домены backend](README.md)
+[Backend domains](README.md)
 
-Для изменений роли или ключа проследите [контроллер](../../apps/backend/src/organizations/organizations.controller.ts), [ключи API](../../apps/backend/src/organizations/api-keys.service.ts) и [контекст tenant](../../apps/backend/src/organizations/tenant-context.service.ts). Сверьте членство, роль, область ключа, рабочее пространство и решение MCP-политики. Идентификатор из URL сам по себе не даёт доступа.
+For role or key changes, trace the [controller](../../apps/backend/src/organizations/organizations.controller.ts), [API keys](../../apps/backend/src/organizations/api-keys.service.ts) and [tenant context](../../apps/backend/src/organizations/tenant-context.service.ts). Verify membership, role, key scope, workspace and the MCP policy decision. An identifier from the URL does not by itself grant access.
 
-`TenantContextService.run` устанавливает контекст процесса. Для PostgreSQL [withTenantRls](../../packages/db/src/rls/postgres-rls.ts) отдельно задаёт контекст БД. Проверьте выполнение запросов на том же соединении в транзакции. С обычной ролью без BYPASSRLS вызовы через общий repository без контекста могут скрывать ключи и блокировать записи аудита. Проверяйте также повторное использование соединения другой организацией.
+`TenantContextService.run` sets the process context. For PostgreSQL, [withTenantRls](../../packages/db/src/rls/postgres-rls.ts) sets the DB context separately. Check that queries run on the same connection in a transaction. With a regular role without BYPASSRLS, calls through a shared repository without context can hide keys and block audit writes. Also check reuse of a connection by another organization.
 
-Для [SSO](../../apps/backend/src/enterprise-auth/sso.service.ts) проверьте связь callback с организацией и настройками подключения. Для [SCIM](../../apps/backend/src/enterprise-auth/scim.service.ts) проверьте отзыв доступа и повтор синхронизации. При смене провайдера проследите [ZDR](../../apps/backend/src/compliance/zdr.service.ts) и [BYOK](../../apps/backend/src/compliance/byok-crypto.service.ts) до реальной операции.
+For [SSO](../../apps/backend/src/enterprise-auth/sso.service.ts), check the link of the callback to the organization and the connection settings. For [SCIM](../../apps/backend/src/enterprise-auth/scim.service.ts), check access revocation and sync retry. When changing provider, trace [ZDR](../../apps/backend/src/compliance/zdr.service.ts) and [BYOK](../../apps/backend/src/compliance/byok-crypto.service.ts) up to the real operation.
 
-[Роли и политики](../../apps/backend/src/organizations/enterprise-phase7.spec.ts) · [MCP](../../apps/backend/src/organizations/mcp-policy.engine.spec.ts) · [Проверка на PostgreSQL](../../apps/backend/scripts/test-postgres-migrations.mjs)
+[Roles and policies](../../apps/backend/src/organizations/enterprise-phase7.spec.ts) · [MCP](../../apps/backend/src/organizations/mcp-policy.engine.spec.ts) · [PostgreSQL check](../../apps/backend/scripts/test-postgres-migrations.mjs)

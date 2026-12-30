@@ -1,11 +1,11 @@
-# Аналитика и состояние сервисов
+# Analytics and service health
 
-[Домены backend](README.md)
+[Backend domains](README.md)
 
-Для нового события `POST /analytics/events` проверьте допустимое имя и метки в [сервисе аналитики](../../apps/backend/src/analytics/analytics.service.ts). Сравните агрегирование повторов и ответ при недоступной БД. Ошибка записи события может не прерывать пользовательское действие. Перед изменением хранения изучите [ClickHouse](../../apps/backend/src/analytics/clickhouse.service.ts).
+For a new `POST /analytics/events` event, check the allowed name and labels in the [analytics service](../../apps/backend/src/analytics/analytics.service.ts). Compare aggregation of repeats and the response when the DB is unavailable. An event write error may not interrupt the user action. Before changing storage, study [ClickHouse](../../apps/backend/src/analytics/clickhouse.service.ts).
 
-[Health](../../apps/backend/src/health/health.controller.ts) различает доступность процесса и готовность зависимостей. При отказе Redis или БД проверьте `/health/readiness` отдельно от `/health/live`. Для [Prometheus](../../apps/backend/src/metrics/metrics.controller.ts) проверьте формат ответа и отсутствие пользовательских идентификаторов в метках.
+[Health](../../apps/backend/src/health/health.controller.ts) distinguishes process availability from dependency readiness. When Redis or the DB fails, check `/health/readiness` separately from `/health/live`. For [Prometheus](../../apps/backend/src/metrics/metrics.controller.ts), check the response format and the absence of user identifiers in labels.
 
-[Оповещения](../../apps/backend/src/alerts/alerts.service.ts) объединяют повторы в заданном окне. Проверьте две реплики, отсутствие каналов и экранирование текста с подменой доставки.
+[Alerts](../../apps/backend/src/alerts/alerts.service.ts) merge repeats within a set window. Check two replicas, absence of channels and text escaping with substituted delivery.
 
-[События](../../apps/backend/src/analytics/analytics.service.spec.ts) · [Readiness](../../apps/backend/src/health/health.controller.spec.ts) · [Метрики](../../apps/backend/src/metrics/metrics.controller.spec.ts) · [Оповещения](../../apps/backend/src/alerts/alerts.service.spec.ts)
+[Events](../../apps/backend/src/analytics/analytics.service.spec.ts) · [Readiness](../../apps/backend/src/health/health.controller.spec.ts) · [Metrics](../../apps/backend/src/metrics/metrics.controller.spec.ts) · [Alerts](../../apps/backend/src/alerts/alerts.service.spec.ts)

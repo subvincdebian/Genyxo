@@ -1,19 +1,19 @@
-# ADR 0001 · Управление workspace
+# ADR 0001 · Workspace management
 
-Статус — ретроспективная запись по реализации. [Реестр решений](README.md)
+Status: retrospective record based on the implementation. [Decision register](README.md)
 
-## Контекст
+## Context
 
-Общие библиотеки используются несколькими приложениями. Установка должна разрешать внутренние зависимости одинаково для разработки и CI.
+Shared libraries are used by several applications. Installation must resolve internal dependencies the same way for development and CI.
 
-## Решение
+## Decision
 
-[pnpm workspace](../../pnpm-workspace.yaml) и [Turbo](../../turbo.json) координируют пакеты. Версия pnpm закреплена в [manifest](../../package.json).
+[pnpm workspace](../../pnpm-workspace.yaml) and [Turbo](../../turbo.json) coordinate the packages. The pnpm version is pinned in the [manifest](../../package.json).
 
-## Последствия
+## Consequences
 
-Изолированный npm install в приложении не воспроизводит workspace-ссылки. Изменение manifest требует проверки корневого lockfile. Остаточный package-lock в workers не задаёт порядок установки монорепозитория.
+An isolated npm install inside an application does not reproduce the workspace links. Changing a manifest requires checking the root lockfile. The leftover package-lock in workers does not define the monorepo install procedure.
 
-## Проверка и пересмотр
+## Check and review
 
-Сопоставьте Node и pnpm с CI, выполните frozen install и `pnpm run check:repository`. При выделении сервиса пересмотрите границы установки и Docker context.
+Match Node and pnpm with CI, run a frozen install and `pnpm run check:repository`. When splitting out a service, revisit the install boundaries and the Docker context.

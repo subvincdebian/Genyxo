@@ -1,12 +1,12 @@
-# Границы API
+# API boundaries
 
-Сначала определите входной процесс по [схеме маршрутизации](../architecture/data-flow.md). Совпадающий путь у разных сервисов не гарантирует одинаковый контракт.
+First identify the entry process using the [routing diagram](../architecture/data-flow.md). A matching path on different services does not guarantee the same contract.
 
-| Граница         | Точка входа                                                                                                  | Что сверить                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Web → Nest      | [Прокси](../../apps/web/src/fsd/shared/server/backend-proxy.ts), [bootstrap](../../apps/backend/src/main.ts) | Снятие префикса /api, версия, credentials, статус и заголовки ответа  |
-| SDK → Go        | [Клиент](../../packages/sdk/src/client.ts), [маршруты Go](../../apps/ai-gateway/internal/httpapi/server.go)  | Формат сообщения, авторизация ключом, ошибки и завершение потока      |
-| SSE и realtime  | [Парсер SDK](../../packages/sdk/src/sse.ts), [границы процессов](../architecture/services.md)                | Фрагменты на границе UTF-8, отмена, повтор, разрыв и очистка подписки |
-| Внешнее событие | [Платежи](../domains/billing.md), [интеграции](../domains/integrations.md)                                   | Подпись, полномочия, ключ повтора и результат частичного сбоя         |
+| Boundary         | Entry point                                                                                                 | What to verify                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Web → Nest       | [Proxy](../../apps/web/src/fsd/shared/server/backend-proxy.ts), [bootstrap](../../apps/backend/src/main.ts) | Removal of the /api prefix, version, credentials, status and response headers               |
+| SDK → Go         | [Client](../../packages/sdk/src/client.ts), [Go routes](../../apps/ai-gateway/internal/httpapi/server.go)   | Message format, key authorization, errors and stream completion                             |
+| SSE and realtime | [SDK parser](../../packages/sdk/src/sse.ts), [process boundaries](../architecture/services.md)              | Fragments split across a UTF-8 boundary, cancel, retry, disconnect and subscription cleanup |
+| External event   | [Payments](../domains/billing.md), [integrations](../domains/integrations.md)                               | Signature, authority, retry key and the result of a partial failure                         |
 
-[Порядок генерации OpenAPI](../architecture.md) различается для Nest и contracts. Для изменения DTO проверьте generated diff, фактический статус и ошибки прежнего клиента. Для streaming отдельно проверьте первый фрагмент и терминальное событие. Статические совпадения в [графе](../graphs/README.md) не проверяют middleware и маршрутизацию среды.
+[The OpenAPI generation procedure](../architecture.md) differs for Nest and contracts. For a DTO change, check the generated diff, the actual status and the errors of the previous client. For streaming, check the first fragment and the terminal event separately. Static matches in the [graph](../graphs/README.md) do not verify middleware or environment routing.

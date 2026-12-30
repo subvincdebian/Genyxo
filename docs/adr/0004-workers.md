@@ -1,19 +1,19 @@
-# ADR 0004 · Длительные задачи
+# ADR 0004 · Long-running tasks
 
-Статус — ретроспективная запись по реализации. [Реестр решений](README.md)
+Status: retrospective record based on the implementation. [Decision register](README.md)
 
-## Контекст
+## Context
 
-Жизненный цикл HTTP-запроса ограничен, а фоновые операции требуют отдельной обработки сбоев.
+The life cycle of an HTTP request is limited, while background operations require separate failure handling.
 
-## Решение
+## Decision
 
-[Temporal worker](../../apps/workers/src/worker.ts) запускается отдельно. [Очереди backend](../../apps/backend/src/queues) используют BullMQ. Для serverless проверяйте доступность каждого обработчика отдельно.
+The [Temporal worker](../../apps/workers/src/worker.ts) runs separately. The [backend queues](../../apps/backend/src/queues) use BullMQ. For serverless, check the availability of each handler separately.
 
-## Последствия
+## Consequences
 
-Один HTTP deployment не запускает автоматически обе системы. При переносе задачи между ними возможны пропуски и повторная обработка.
+A single HTTP deployment does not automatically start both systems. Moving a task between them can cause gaps and repeated processing.
 
-## Проверка и пересмотр
+## Check and review
 
-Сверьте namespace и task queue, проверьте активного consumer, повтор после прерывания и отсутствие двойного эффекта. При переносе определите момент остановки старого producer и порядок обработки остатка очереди.
+Verify the namespace and task queue, check the active consumer, retry after interruption and the absence of a double effect. When moving a task, decide when the old producer stops and how the rest of the queue is processed.

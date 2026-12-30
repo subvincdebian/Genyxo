@@ -1,3 +1,3 @@
 # apps/status-page
 
-Сверьте чтение `data` в `app.js` с форматом, который пишет `apps/synthetics`. На локальных данных проверьте пустой, устаревший и повреждённый ответ. Без проверок страница пишет «No data yet» и не показывает проценты. Данные старше часа помечаются устаревшими. Не меняйте CNAME попутно.
+Check the reading of `data` in `app.js` against the format written by `apps/synthetics`. On local data, check an empty, stale and corrupted response. Without checks, the page writes "No data yet" and shows no percentages. Data older than an hour is marked as stale. Do not change CNAME along the way.

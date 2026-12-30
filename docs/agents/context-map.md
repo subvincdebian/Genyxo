@@ -1,13 +1,13 @@
-# Карта контекста
+# Context map
 
-| Нужный факт              | Авторитетный источник                                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Команда и версия         | [Корневой manifest](../../package.json), manifest потребителя, lockfile, [CI](../../.github/workflows/ci-cd.yml) |
-| Ответственность процесса | [Сервисы](../architecture/services.md), [потоки](../architecture/data-flow.md)                                   |
-| Затронутые файлы         | [Анализ влияния](../graphs/README.md) и поиск по имени события или таблицы                                       |
-| Реальные права и запись  | Guard, service, транзакция и отрицательный тест из [профильного раздела](../domains/README.md)                   |
-| Ожидаемое поведение      | Бриф, UX-контракт, ADR и тестовая спецификация                                                                   |
+| Fact needed            | Authoritative source                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Command and version    | [Root manifest](../../package.json), the consumer's manifest, lockfile, [CI](../../.github/workflows/ci-cd.yml) |
+| Process responsibility | [Services](../architecture/services.md), [flows](../architecture/data-flow.md)                                  |
+| Affected files         | [Impact analysis](../graphs/README.md) and search by event or table name                                        |
+| Real rights and writes | Guard, service, transaction and a negative test from the [relevant section](../domains/README.md)               |
+| Expected behaviour     | Brief, UX contract, ADR and test specification                                                                  |
 
-Для большой задачи сначала укажите путь и символ. Откройте реализацию, один прямой вызов и соседний тест. Расширяйте цепочку только при переходе между процессами или при расхождении данных. В отчёте ссылайтесь на файлы и проверки. Не копируйте JSON графа, полную спецификацию API и длинные логи.
+For a large task, first state the path and symbol. Open the implementation, one direct call and the neighbouring test. Extend the chain only when crossing between processes or when data diverges. In the report, link to files and checks. Do not copy the graph JSON, the full API specification or long logs.
 
-Пример для профиля — [клиент](../../apps/web/src/fsd/entities/session/use-session-profile.ts) → [контроллер](../../apps/backend/src/profile/profile.controller.ts) → [проверки сессии](../domains/authentication.md). Для нового пользователя проверьте, когда очищается прежнее состояние.
+Example for the profile: [client](../../apps/web/src/fsd/entities/session/use-session-profile.ts) → [controller](../../apps/backend/src/profile/profile.controller.ts) → [session checks](../domains/authentication.md). For a new user, check when the previous state is cleared.

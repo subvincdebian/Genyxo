@@ -10,4 +10,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Genyxo web
 
-Перед изменением маршрута найдите его layout и владельца состояния. Проверьте [границы FSD](docs/styles.md), proxy, очистку подписок и возврат назад. При изменении запроса сверяйте [HTTP-контракт](../../docs/api/README.md). Проверки из корня — `pnpm web:check`, затем целевой Playwright после сборки. Учитывайте `test.fixme` в отчёте.
+Before changing a route, find its layout and the owner of the state. Check the [FSD boundaries](docs/styles.md), proxy, subscription cleanup and back navigation. When changing a request, check the [HTTP contract](../../docs/api/README.md). Checks from the repository root: `pnpm web:check`, then targeted Playwright after the build. Account for `test.fixme` in the report.

@@ -3,12 +3,12 @@ type Message = { role: string; content: unknown };
 const text = (content: unknown): string =>
   typeof content === "string" ? content : JSON.stringify(content);
 
-const markdown = `Вот короткий разбор.
+const markdown = `Here is a short breakdown.
 
-## Что изменилось
+## What changed
 
-- Поток приходит **по частям** и остаётся читаемым.
-- Ссылка на [документацию](https://genyxo.com/docs) открывается в браузере.
+- The stream arrives **in parts** and stays readable.
+- The link to the [documentation](https://genyxo.com/docs) opens in the browser.
 
 \`\`\`ts
 export function total(items: readonly number[]): number {
@@ -16,13 +16,13 @@ export function total(items: readonly number[]): number {
 }
 \`\`\`
 
-| Шаг | Статус |
+| Step | Status |
 | --- | --- |
-| Сборка | Готово |
-| Тесты | Пройдены |
+| Build | Done |
+| Tests | Passed |
 
-1. Проверьте результат.
-2. Продолжите диалог.`;
+1. Check the result.
+2. Continue the conversation.`;
 
 const action = (value: object) =>
   "```genyxo-action\n" + JSON.stringify(value, null, 2) + "\n```";
@@ -32,10 +32,10 @@ export function mockReply(messages: readonly Message[]): string {
   const all = messages.map((message) => text(message.content)).join("\n");
   if (all.includes("genyxo-action")) {
     if (/"tool":\s*"edit"[^]*"status"/.test(last) || last.includes("edit: "))
-      return "Готово. Функция `sum` теперь складывает числа, изменение записано в `src/sum.ts`.";
+      return "Done. The `sum` function now adds the numbers, the change is written to `src/sum.ts`.";
     if (last.includes("read: src/sum.ts"))
       return (
-        "В функции перепутан знак. Предлагаю правку.\n\n" +
+        "The sign in the function is wrong. I suggest an edit.\n\n" +
         action({
           tool: "edit",
           path: "src/sum.ts",
@@ -44,11 +44,11 @@ export function mockReply(messages: readonly Message[]): string {
         })
       );
     return (
-      "Сначала прочитаю файл.\n\n" +
+      "First I will read the file.\n\n" +
       action({ tool: "read", path: "src/sum.ts" })
     );
   }
-  if (last.includes("длинный")) return Array(20).fill(markdown).join("\n\n");
+  if (last.includes("long")) return Array(20).fill(markdown).join("\n\n");
   return markdown;
 }
 
@@ -72,8 +72,8 @@ export async function mockHearing(
   if (kind === "fail" && calls <= Number(amount))
     return Response.json({ error: { message: "mock" } }, { status: 503 });
   const text = JSON.stringify({
-    text: kind === "silent" ? "" : spoken || "Проверка записи.",
-    language: "ru",
+    text: kind === "silent" ? "" : spoken || "Recording check.",
+    language: "en",
   });
   return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
 }

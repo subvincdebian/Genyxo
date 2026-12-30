@@ -1,17 +1,17 @@
-# Выбор контекста по задаче
+# Choosing context by task
 
-Начните с одной строки. Расширяйте поиск, если изменяется контракт на границе.
+Start with one row. Widen the search if a contract at a boundary changes.
 
-| Задача                      | Первый документ                                                              | Следующая проверка                                                   |
-| --------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Исправление функции         | [Поиск потребителей](../graphs/README.md)                                    | Воспроизвести на ближайшем тесте и проверить прямого потребителя     |
-| Новая функция               | [Бриф](../briefs/change.md)                                                  | Определить [домен](../domains/README.md) и критерии приёмки          |
-| Экран или текст             | [Дизайн-система](../design/README.md)                                        | Состояния, фокус, пять локалей и [контракт UX](../../UX-CONTRACT.md) |
-| HTTP, SSE, SDK              | [API](../api/README.md)                                                      | Старый клиент, разрыв потока, права                                  |
-| Схема, ledger, очередь      | [База данных](../database/README.md) и [исполнение](../domains/execution.md) | Параллельный повтор и восстановление                                 |
-| Права и организации         | [Безопасность](../security/README.md)                                        | Смена tenant, отзыв, кэш                                             |
-| Инцидент или выпуск         | [Диагностика](../runbooks/README.md)                                         | Установить среду и владельца rollout                                 |
-| Новое архитектурное решение | [Реестр ADR](../adr/README.md)                                               | Описать последствия и условие пересмотра                             |
-| Desktop                     | [План](../desktop/README.md)                                                 | Проверить выбранную фазу и доступность серверных функций             |
+| Task                      | First document                                                             | Next check                                                              |
+| ------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Fixing a function         | [Finding consumers](../graphs/README.md)                                   | Reproduce with the nearest test and check the direct consumer           |
+| New function              | [Brief](../briefs/change.md)                                               | Identify the [domain](../domains/README.md) and acceptance criteria     |
+| Screen or text            | [Design system](../design/README.md)                                       | States, focus, five locales and the [UX contract](../../UX-CONTRACT.md) |
+| HTTP, SSE, SDK            | [API](../api/README.md)                                                    | Old client, broken stream, rights                                       |
+| Schema, ledger, queue     | [Database](../database/README.md) and [execution](../domains/execution.md) | Concurrent retry and recovery                                           |
+| Rights and organizations  | [Security](../security/README.md)                                          | Tenant switch, revocation, cache                                        |
+| Incident or release       | [Diagnostics](../runbooks/README.md)                                       | Establish the environment and the rollout owner                         |
+| New architecture decision | [ADR register](../adr/README.md)                                           | Describe the consequences and the condition for review                  |
+| Desktop                   | [Plan](../desktop/README.md)                                               | Check the chosen phase and the availability of server functions         |
 
-[Области и источники](context-map.md) · [Передача результата](verification.md)
+[Areas and sources](context-map.md) · [Handing over results](verification.md)

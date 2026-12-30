@@ -1,3 +1,3 @@
 # apps/workers
 
-Сопоставьте workflow, activity и регистрацию в `src/worker.ts`. Сохраните детерминированность replay. Перенесите сетевой эффект в activity, проверьте повтор после сбоя и отмену. Запустите `pnpm --filter @genyxo/workers test`.
+Match the workflow, activity and registration in `src/worker.ts`. Preserve replay determinism. Move a network effect into an activity, check retry after a failure and cancellation. Run `pnpm --filter @genyxo/workers test`.

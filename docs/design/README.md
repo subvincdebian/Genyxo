@@ -1,28 +1,28 @@
-# Дизайн-система Genyxo
+# Genyxo design system
 
-[Визуальное направление](../../DESIGN.md) · [Контракт взаимодействий](../../UX-CONTRACT.md) · [Справочник токенов](tokens.md) · [Подключение CSS](../../apps/web/docs/styles.md)
+[Visual direction](../../DESIGN.md) · [Interaction contract](../../UX-CONTRACT.md) · [Token reference](tokens.md) · [Connecting CSS](../../apps/web/docs/styles.md)
 
-## Выбор поверхности
+## Choosing the surface
 
-На главной визуальная иерархия помогает понять продукт и перейти к первой задаче. На странице входа форма сохраняет приоритет над иллюстрацией. В рабочем пространстве история, ответ и поле ввода остаются доступными при открытии вторичных панелей. Прототип [Desktop](../desktop/design.md) имеет отдельную навигацию.
+On the home page, the visual hierarchy helps understand the product and move on to the first task. On the sign-in page, the form keeps priority over the illustration. In the workspace, the history, response and input field stay available when secondary panels open. The [Desktop](../desktop/design.md) prototype has separate navigation.
 
-## Выбор компонента
+## Choosing a component
 
-1. Найдите ближайший сценарий того же маршрута. Для меню, подсказок, иконок и диалогов workspace проверьте [workspace.tsx](../../apps/web/src/fsd/shared/ui/workspace.tsx).
-2. Сравните API с [компонентами общего пакета](../../packages/ui/src/components). Проверьте экспорты, стили, управление фокусом и портал в реальном контексте.
-3. Правило для одного сценария оставьте рядом с feature. Перед переносом в общий пакет укажите потребителей и проверьте их темы и клавиатурную навигацию.
+1. Find the closest scenario on the same route. For workspace menus, tooltips, icons and dialogs, check [workspace.tsx](../../apps/web/src/fsd/shared/ui/workspace.tsx).
+2. Compare the API with the [shared package components](../../packages/ui/src/components). Check exports, styles, focus management and the portal in a real context.
+3. Keep a rule for a single scenario next to the feature. Before moving it into the shared package, list the consumers and check their themes and keyboard navigation.
 
-| Элемент              | Рабочие состояния                                               | Критерий приёмки                                                                               |
-| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Кнопка или иконка    | Обычное, hover, focus-visible, нажатие, ожидание, недоступность | Доступное имя объясняет действие. Повтор во время отправки не создаёт второй запрос            |
-| Поле или composer    | Пусто, черновик, ошибка, отправка, остановка                    | Метка сохраняется без placeholder. Ошибка связана с полем. После сбоя текст можно восстановить |
-| Меню                 | Закрыто, открыто, выбранный пункт, подменю                      | Управляется клавиатурой. Escape закрывает текущий уровень и возвращает фокус                   |
-| Модальный диалог     | Открытие, подтверждение, отказ, ошибка                          | Доступен заголовок. Фокус остаётся внутри и возвращается к инициатору после закрытия           |
-| История и библиотека | Загрузка, пусто, нет совпадений, ошибка, данные                 | Первое использование отличается от пустого поиска. Повтор запроса сохраняет фильтры            |
-| Поток ответа         | Ожидание, фрагменты, завершение, отмена, ошибка                 | Обрыв заметен без цвета. Скринридер не получает повтор всего ответа на каждом фрагменте        |
+| Element             | Working states                                            | Acceptance criterion                                                                                                  |
+| ------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Button or icon      | Default, hover, focus-visible, pressed, pending, disabled | The accessible name explains the action. Repeating during submission does not create a second request                 |
+| Field or composer   | Empty, draft, error, sending, stopping                    | The label persists without a placeholder. The error is linked to the field. After a failure, the text can be restored |
+| Menu                | Closed, open, selected item, submenu                      | Keyboard operable. Escape closes the current level and returns focus                                                  |
+| Modal dialog        | Opening, confirmation, refusal, error                     | The title is accessible. Focus stays inside and returns to the initiator after closing                                |
+| History and library | Loading, empty, no matches, error, data                   | First use differs from an empty search. Retrying a request keeps the filters                                          |
+| Response stream     | Waiting, fragments, completion, cancellation, error       | A break is noticeable without colour. The screen reader does not get the whole response repeated on each fragment     |
 
-## Проверка перед передачей
+## Check before handover
 
-Проверьте узкий экран с клавиатурой, планшет и desktop, увеличение текста, светлую и тёмную темы. Перейдите между маршрутами и вернитесь назад. Убедитесь, что стили и блокировка прокрутки не остались от предыдущего экрана. Повторите основной путь без мыши и с уменьшенным движением.
+Check a narrow screen with the keyboard, tablet and desktop, text enlargement, light and dark themes. Move between routes and go back. Make sure that styles and scroll lock did not remain from the previous screen. Repeat the main path without a mouse and with reduced motion.
 
-Сравните длинные строки и переносы в [локалях](../../apps/web/public/locales). Приложите к review маршрут, размер окна, тему, состояние и результат проверки. Для изменённого взаимодействия дополните [browser-тесты](../../apps/web/tests).
+Compare long strings and wrapping in the [locales](../../apps/web/public/locales). Attach the route, window size, theme, state and check result to the review. For a changed interaction, extend the [browser tests](../../apps/web/tests).

@@ -1,3 +1,3 @@
 # apps/sandbox
 
-Проследите `server.py` → `runner.py`. Сохраните границы процесса, сети и файлов, лимит времени и очистку. Из этого каталога выполните `python -m unittest discover` в изолированной среде.
+Trace `server.py` → `runner.py`. Preserve the process, network and file boundaries, the time limit and cleanup. From this directory, run `python -m unittest discover` in an isolated environment.

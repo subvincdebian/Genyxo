@@ -1,3 +1,3 @@
 # apps/browser
 
-Сверьте `server.mjs`, `security.mjs` и egress proxy. Для изменения навигации проверьте изоляцию контекста, повторную проверку редиректов и закрытие ресурсов. Запустите `pnpm --filter genyxo-agent-browser test`.
+Check `server.mjs`, `security.mjs` and the egress proxy. When changing navigation, check context isolation, re-checking of redirects and closing of resources. Run `pnpm --filter genyxo-agent-browser test`.

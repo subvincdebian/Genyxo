@@ -1,22 +1,22 @@
-# Эксплуатация и сигналы готовности
+# Operations and readiness signals
 
-[Развёртывание](../../DEPLOYMENT.md) · [Сервисы](../architecture/services.md) · [Разбор сбоев](../runbooks/README.md)
+[Deployment](../../DEPLOYMENT.md) · [Services](../architecture/services.md) · [Failure analysis](../runbooks/README.md)
 
-Сначала определите окружение, ревизию и точку входа. Сверьте результат через ingress с проверкой конкретного upstream внутри разрешённой сети. Не публикуйте служебные маршруты для диагностики.
+First identify the environment, revision and entry point. Compare the result through ingress with a check of the specific upstream inside an allowed network. Do not publish internal routes for diagnostics.
 
-| Компонент                                                      | Что наблюдать                                                                                                     | Что остаётся проверить                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [nginx](../../nginx/conf.d/default.conf)                       | `/nginx-health`, доступность upstream и статусы запросов                                                          | Соответствие реального маршрута нужному приложению                                  |
-| [NestJS](../../apps/backend/src/health/health.controller.ts)   | `/health/liveness` отвечает от процесса. `/health/readiness` использует результаты БД и Redis с кэшем 1,5 секунды | `skipped` означает пропуск. Статус очереди email не влияет на общий флаг готовности |
-| [Go Gateway](../../apps/ai-gateway/internal/httpapi/server.go) | `/healthz` отвечает от процесса. `/readyz` проверяет Redis и сообщает `degraded`, когда он недоступен             | Проверьте состояние конкретного провайдера и завершение SSE                         |
-| [Browser](../../apps/browser/server.mjs)                       | `/health` возвращает статистику пула                                                                              | Доступность изолированной сессии и контроль выходящего трафика                      |
-| [Sandbox](../../apps/sandbox/server.py)                        | `/health` показывает `busy`, `slots` и `isolation`                                                                | Фактический запуск изолятора с ограничениями целевой среды                          |
-| [Temporal](../../apps/workers/src/worker.ts)                   | Адрес, namespace, очередь и наличие активного worker                                                              | Время ожидания, повторы activity и итоговое состояние записи в API                  |
+| Component                                                      | What to observe                                                                                                       | What remains to check                                                                      |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [nginx](../../nginx/conf.d/default.conf)                       | `/nginx-health`, upstream availability and request statuses                                                           | That the real route matches the intended application                                       |
+| [NestJS](../../apps/backend/src/health/health.controller.ts)   | `/health/liveness` answers from the process. `/health/readiness` uses the DB and Redis results cached for 1.5 seconds | `skipped` means skipped. The email queue status does not affect the overall readiness flag |
+| [Go Gateway](../../apps/ai-gateway/internal/httpapi/server.go) | `/healthz` answers from the process. `/readyz` checks Redis and reports `degraded` when it is unavailable             | Check the state of the specific provider and SSE completion                                |
+| [Browser](../../apps/browser/server.mjs)                       | `/health` returns pool statistics                                                                                     | Availability of an isolated session and control of outbound traffic                        |
+| [Sandbox](../../apps/sandbox/server.py)                        | `/health` shows `busy`, `slots` and `isolation`                                                                       | Actual launch of the isolator with the target environment's restrictions                   |
+| [Temporal](../../apps/workers/src/worker.ts)                   | Address, namespace, queue and presence of an active worker                                                            | Waiting time, activity retries and the final state of the record in the API                |
 
-## Контур публичного статуса
+## Public status loop
 
-[Workflow](../../.github/workflows/status-page.yml) запланирован каждые 15 минут. Он пытается восстановить предыдущий JSON, запускает `synthetics` в режиме `-once` и публикует артефакт GitHub Pages. Проверьте отдельно время успешного запуска, [обновление истории](../../apps/synthetics/internal/status/status.go) и время данных в опубликованном снимке. Если секреты проверок не заданы, публикуется снимок без проверок, и страница пишет «No data yet». Снимок старше часа страница помечает как устаревший.
+The [workflow](../../.github/workflows/status-page.yml) is scheduled every 15 minutes. It tries to restore the previous JSON, runs `synthetics` in `-once` mode and publishes a GitHub Pages artifact. Check separately the time of a successful run, the [history update](../../apps/synthetics/internal/status/status.go) and the data time in the published snapshot. If the check secrets are not set, a snapshot without checks is published, and the page says "No data yet". The page marks a snapshot older than an hour as stale.
 
-## Передача дежурства
+## On-call handover
 
-Запишите интервал в UTC, ревизии, затронутый сценарий, обезличенный идентификатор запроса, наблюдаемый статус и следующее безопасное действие. Для восстановления данных используйте [план проверки резервных копий](../SOC2-CONTROLS.md). Для платежей сверяйтесь с [чек-листом сверки](../payments-launch-checklist.md).
+Record the interval in UTC, revisions, affected scenario, anonymised request identifier, observed status and the next safe action. For data recovery, use the [backup verification plan](../SOC2-CONTROLS.md). For payments, follow the [reconciliation checklist](../payments-launch-checklist.md).

@@ -1,3 +1,3 @@
 # packages/sdk
 
-При изменении клиента проверьте сериализацию, разбор SSE на границе фрагментов, отмену и типы ошибок. Выполните `pnpm --filter @genyxo/sdk check`. Повторите проверки CLI и расширения.
+When changing the client, check serialization, SSE parsing at fragment boundaries, cancellation and error types. Run `pnpm --filter @genyxo/sdk check`. Repeat the CLI and extension checks.

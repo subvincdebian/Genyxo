@@ -105,7 +105,7 @@ async function bridge(request: IncomingMessage, response: ServerResponse) {
   const method = request.method ?? "GET";
   const headers = new Headers({
     "x-forwarded-host": "private-binding.fixture.invalid",
-    "accept-language": request.headers["accept-language"] ?? "ru",
+    "accept-language": request.headers["accept-language"] ?? "en",
   });
   for (const name of ["authorization", "content-type", "accept"]) {
     const value = request.headers[name];

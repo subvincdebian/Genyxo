@@ -1,15 +1,15 @@
-# Подключение агентов
+# Onboarding agents
 
-Открывайте корень репозитория. [AGENTS.md](../../AGENTS.md) содержит общие правила. В каждом приложении и пакете есть короткая локальная инструкция. Для нескольких областей откройте инструкции каждого затронутого каталога. [Карта контекста](context-map.md) помогает найти нужный файл без загрузки всей документации.
+Open the repository root. [AGENTS.md](../../AGENTS.md) contains the common rules. Each application and package has a short local instruction. For several areas, open the instructions of every affected directory. The [context map](context-map.md) helps find the right file without loading all the documentation.
 
-| Клиент                                                         | Как подключены правила                                                                                              | Как проверить                                                                             |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [Codex](https://developers.openai.com/codex/guides/agents-md/) | Корневая и вложенные AGENTS.md по пути рабочей директории                                                           | В новой сессии из каталога пакета запросите список активных источников и приоритет правил |
-| [Claude Code](https://code.claude.com/docs/en/memory)          | [CLAUDE.md](../../CLAUDE.md) импортирует корневую инструкцию. Для вложенных областей следуйте общему правилу чтения | Выполните `/memory`, проверьте импорт и возможные пользовательские переопределения        |
-| [Antigravity](https://antigravity.google/docs/rules/)          | Используется нативное чтение AGENTS.md. Отдельная копия в GEMINI.md не нужна                                        | Откройте Rules в рабочем пространстве, проверьте корень проекта и активные правила        |
+| Client                                                         | How the rules are connected                                                                                 | How to check                                                                                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Codex](https://developers.openai.com/codex/guides/agents-md/) | Root and nested AGENTS.md along the working directory path                                                  | In a new session from a package directory, ask for the list of active sources and rule priority |
+| [Claude Code](https://code.claude.com/docs/en/memory)          | [CLAUDE.md](../../CLAUDE.md) imports the root instruction. For nested areas, follow the common reading rule | Run `/memory`, check the import and possible user overrides                                     |
+| [Antigravity](https://antigravity.google/docs/rules/)          | Native reading of AGENTS.md is used. A separate copy in GEMINI.md is not needed                             | Open Rules in the workspace, check the project root and the active rules                        |
 
-## Проверка новой сессии
+## Checking a new session
 
-Запросите без изменений файлов план проверки изменения профиля. Агент должен найти локальные инструкции web и backend, указать обработчик, проверку чужого аккаунта и тест. Сверьте ответ с [картой доменов](../domains/README.md). После изменения правил начните новую сессию.
+Without changing files, ask for a plan to check a profile change. The agent must find the local web and backend instructions and name the handler, the check against another person's account and the test. Compare the answer with the [domain map](../domains/README.md). After changing the rules, start a new session.
 
-Локальные параметры клиента, корпоративные ограничения и пользовательские инструкции могут влиять на загрузку. Репозиторий не устанавливает глобальные плагины, разрешения или автозапуск команд. Не включайте секреты в файлы правил.
+Local client settings, corporate restrictions and user instructions can affect loading. The repository does not install global plugins, permissions or automatic command execution. Do not put secrets in rule files.

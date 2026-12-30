@@ -6,27 +6,27 @@ import { readFileSync } from "node:fs";
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 const headers = [
   "ID",
-  "Раздел",
-  "Группа",
-  "Настройка макета",
-  "Статус",
-  "Реальный источник или граница (ключи в settings-audit.md)",
-  "Область",
-  "Владелец контракта (роль)",
-  "Проверка прав",
-  "Стоимость и последствия",
-  "Фаза допуска, не обещание",
-  "Зависимость и частный критерий",
-  "Проверка отказа/регрессии (план)",
-  "Блокировка и fallback",
+  "Section",
+  "Group",
+  "Mockup setting",
+  "Status",
+  "Real source or boundary (keys in settings-audit.md)",
+  "Scope",
+  "Contract owner (role)",
+  "Permission check",
+  "Cost and consequences",
+  "Admission phase, not a promise",
+  "Dependency and specific criterion",
+  "Failure/regression check (plan)",
+  "Block and fallback",
 ];
 const statuses = new Set([
-  "API в коде",
-  "локальный план",
-  "переход",
-  "пробел",
-  "частично",
-  "запрет",
+  "API in code",
+  "local plan",
+  "navigation",
+  "gap",
+  "partial",
+  "prohibited",
 ]);
 
 function csv(text) {
@@ -339,7 +339,7 @@ function verifyActions() {
     }
   }
   const audit = read("../capabilities.md").match(
-    /^## Сверка действий макета\s*$([\s\S]*?)(?=^## |$(?![\s\S]))/mu,
+    /^## Mockup action reconciliation\s*$([\s\S]*?)(?=^## |$(?![\s\S]))/mu,
   )?.[1];
   assert.ok(audit, "capabilities action audit missing");
   const seen = new Set();

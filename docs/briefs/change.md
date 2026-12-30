@@ -1,21 +1,21 @@
-# Бриф изменения
+# Change brief
 
-Скопируйте нужные разделы в задачу. Для неизвестных условий укажите, как их проверить и какое решение от них зависит.
+Copy the sections you need into the task. For unknown conditions, state how to check them and which decision depends on them.
 
-## Результат
+## Result
 
-- Кто выполняет действие, где начинает и что мешает сейчас?
-- Какое наблюдаемое изменение означает успех? Что остаётся за рамками?
-- Какие маршрут, компонент, endpoint, очередь и хранилище затронуты? Приложите ссылки на исходники и тесты.
+- Who performs the action, where do they start and what gets in the way now?
+- Which observable change means success? What is out of scope?
+- Which route, component, endpoint, queue and storage are affected? Attach links to sources and tests.
 
-## Сценарии приёмки
+## Acceptance scenarios
 
-| Условие                    | Действие             | Наблюдаемый результат                                   | Проверка     |
-| -------------------------- | -------------------- | ------------------------------------------------------- | ------------ |
-| Есть доступ и данные       | Основное действие    | Изменение сохраняется после обновления                  | Указать тест |
-| Нет данных или прав        | Открыть тот же экран | Пустое состояние и отказ различимы, чужие данные скрыты | Указать тест |
-| Ответ задержан или потерян | Повторить действие   | Нет двойного эффекта, доступно восстановление           | Указать тест |
+| Condition                | Action               | Observable result                                                | Check         |
+| ------------------------ | -------------------- | ---------------------------------------------------------------- | ------------- |
+| Access and data exist    | Main action          | The change persists after a refresh                              | Name the test |
+| No data or rights        | Open the same screen | Empty state and refusal are distinguishable, others' data hidden | Name the test |
+| Response delayed or lost | Retry the action     | No double effect, recovery available                             | Name the test |
 
-## Передача
+## Handover
 
-Укажите версии потребителей, порядок выкладки и способ отката. Для UI добавьте локали, темы, ширины, фокус и reduced motion. Для данных опишите инвариант и проверку после миграции. Для внешней операции укажите тестовую среду и границы разрешения. Приложите результаты команд и список непроверенных сценариев.
+State consumer versions, rollout order and rollback method. For UI, add locales, themes, widths, focus and reduced motion. For data, describe the invariant and the check after migration. For an external operation, state the test environment and the limits of permission. Attach command results and the list of unchecked scenarios.

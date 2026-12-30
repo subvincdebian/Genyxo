@@ -1,13 +1,13 @@
-# Проверка границ доступа
+# Checking access boundaries
 
-[Частное сообщение об уязвимости](../../SECURITY.md) · [Матрица контролей](../SOC2-CONTROLS.md)
+[Private vulnerability report](../../SECURITY.md) · [Control matrix](../SOC2-CONTROLS.md)
 
-| Вход                                             | Контроль                                                  | Минимальный отказ                                       |
-| ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------- |
-| [Сессия](../domains/authentication.md)           | Подлинность, срок, отзыв, владелец ресурса                | Чужой объект при валидной сессии                        |
-| [Организация](../domains/organizations.md)       | Membership, роль, разрешение и tenant context             | Подмена org при повторном запросе и возврате соединения |
-| [Платёж](../domains/billing.md)                  | Подпись, соответствие заказа, состояние и идемпотентность | Неверная подпись и повтор подтверждения                 |
-| [Интеграция](../domains/integrations.md)         | Область доступа и подтверждение внешнего эффекта          | Отзыв разрешения между подготовкой и исполнением        |
-| [Browser и sandbox](../architecture/services.md) | Изоляция процесса и сети, лимиты, очистка                 | Запрос без служебного токена и истечение времени        |
+| Input                                              | Control                                              | Minimum refusal                                              |
+| -------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
+| [Session](../domains/authentication.md)            | Authenticity, lifetime, revocation, resource owner   | Another user's object with a valid session                   |
+| [Organization](../domains/organizations.md)        | Membership, role, permission and tenant context      | Org substitution on a repeated request and connection return |
+| [Payment](../domains/billing.md)                   | Signature, order match, state and idempotency        | Wrong signature and repeated confirmation                    |
+| [Integration](../domains/integrations.md)          | Access scope and confirmation of the external effect | Permission revocation between preparation and execution      |
+| [Browser and sandbox](../architecture/services.md) | Process and network isolation, limits, cleanup       | Request without a service token and timeout                  |
 
-Для каждого отказа проверяйте отсутствие побочного эффекта, утечки через ответ и повторного появления данных в кэше. В отчёт включайте обезличенный сценарий, ревизию и результат. Воспроизводите на тестовых данных.
+For each refusal, check for the absence of a side effect, of a leak through the response and of data reappearing in the cache. Include in the report an anonymised scenario, revision and result. Reproduce on test data.

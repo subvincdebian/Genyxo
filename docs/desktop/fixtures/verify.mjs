@@ -47,7 +47,7 @@ check('C05',()=>{assert.deepEqual(variant('conflict').filter(r=>r.Order==='A-102
 check('C06',()=>assert.equal(total(variant('unpaid')),620));
 check('C07',()=>assert.deepEqual(orderEntries.map(([,x])=>x.n).sort((a,b)=>a-b),[120,200,300]));
 check('C08',()=>{assert.equal(scenario.session.mode,'Manual');assert.deepEqual(scenario.session.recipientGrants,[])});
-check('C09',()=>{assert.equal(scenario.stream.filter(e=>typeof e.token==='string' && e.conversationId===101).map(e=>e.token).join(''),'Итого 620');assert.deepEqual(scenario.stream.at(-1),{status:'done',messageId:201,creditBalance:7})});
+check('C09',()=>{assert.equal(scenario.stream.filter(e=>typeof e.token==='string' && e.conversationId===101).map(e=>e.token).join(''),'Total 620');assert.deepEqual(scenario.stream.at(-1),{status:'done',messageId:201,creditBalance:7})});
 check('C10',()=>{let spent=0,number=0;for(const n of scenario.budget.fixedStepCosts){if(spent+n>scenario.budget.cap)break;spent+=n;number++}assert.deepEqual([spent,scenario.budget.cap-spent,number],[5,3,2])});
 check('D01',()=>assert.deepEqual([raw(rows),raw(rows)-total(rows),total(rows),...index(rows).get('A-102').lines],[740,120,620,3,4]));
 check('D02',()=>{const reduced=[cols.join(','),...orderEntries.map(([id,x])=>[id,'Paid',x.n].join(','))];assert.deepEqual(reduced,[lines[0],lines[1],lines[2],lines[4]]);assert.equal(rows.length,4)});

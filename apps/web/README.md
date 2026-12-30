@@ -1,25 +1,25 @@
 # Genyxo frontend
 
-Next.js App Router, React, TypeScript та Tailwind CSS. Відтворено розмітку, ресурси,
-адаптивні стилі й старі адреси сторінок. Застосунок не залежить від колишніх
-кореневих `public/` та `secure_html/`; ресурси Next.js знаходяться у `apps/web/public/`.
+Next.js App Router, React, TypeScript and Tailwind CSS. The markup, resources,
+responsive styles and old page addresses have been reproduced. The application does not depend on the former
+root `public/` and `secure_html/`; Next.js resources are in `apps/web/public/`.
 
-## Запуск
+## Running
 
-З кореня виконайте [підготовку середовища](../../docs/local-development.md) з Node.js 24 і pnpm 10.5.2. Запустіть `pnpm run start:dev` і `pnpm run web:dev` у різних терміналах.
+From the repository root, perform the [environment setup](../../docs/local-development.md) with Node.js 24 and pnpm 10.5.2. Run `pnpm run start:dev` and `pnpm run web:dev` in separate terminals.
 
-[Дизайн-система](../../docs/design/README.md) · [Токени](../../docs/design/tokens.md) · [CSS і FSD](docs/styles.md) · [UX](../../UX-CONTRACT.md)
+[Design system](../../docs/design/README.md) · [Tokens](../../docs/design/tokens.md) · [CSS and FSD](docs/styles.md) · [UX](../../UX-CONTRACT.md)
 
-Backend працює на порту 3000, frontend — на 3001. `BACKEND_URL` задає адресу
-NestJS під час запуску (не під час build) для серверних Route Handlers `/api/*` та OAuth `/auth/*`. `NEXT_PUBLIC_SOCKET_URL`
-задає публічну адресу NestJS для прямого Socket.IO підключення. Для локального
-роздільного запуску додайте адресу frontend до backend `ALLOWED_ORIGINS`.
-Backend `FRONTEND_URL=http://localhost:3001` задає OAuth/email/referral та
-платіжні return URLs. `SITE_URL` та `NOWPAYMENTS_IPN_URL` залишаються адресами
-backend для webhook. Для Google/Facebook задайте відповідні callback URL
-і зареєструйте їх у кабінеті провайдера; сам `.env` не змінює allowed redirect URIs.
-Для спільного домену з nginx, який проксіює `/socket.io/`, залиште
-`NEXT_PUBLIC_SOCKET_URL` порожнім. Ця змінна вбудовується під час збірки.
+The backend runs on port 3000, the frontend on 3001. `BACKEND_URL` sets the NestJS
+address at runtime (not at build time) for the server Route Handlers `/api/*` and OAuth `/auth/*`. `NEXT_PUBLIC_SOCKET_URL`
+sets the public NestJS address for a direct Socket.IO connection. For a separate
+local run, add the frontend address to the backend `ALLOWED_ORIGINS`.
+The backend `FRONTEND_URL=http://localhost:3001` sets the OAuth/email/referral and
+payment return URLs. `SITE_URL` and `NOWPAYMENTS_IPN_URL` remain backend
+addresses for webhooks. For Google/Facebook, set the corresponding callback URLs
+and register them in the provider's console; `.env` itself does not change the allowed redirect URIs.
+For a shared domain with nginx that proxies `/socket.io/`, leave
+`NEXT_PUBLIC_SOCKET_URL` empty. This variable is embedded at build time.
 
 ```powershell
 pnpm run web:check
@@ -27,43 +27,43 @@ pnpm run web:build
 pnpm run web:start
 ```
 
-`start` готує assets і запускає standalone server. За замовчуванням він слухає
-`127.0.0.1:3001`; доступні змінні `PORT` та `HOSTNAME`.
+`start` prepares assets and runs the standalone server. By default it listens on
+`127.0.0.1:3001`; the variables `PORT` and `HOSTNAME` are available.
 
-## Архітектура
+## Architecture
 
-- `app/` — маршрути, layout та metadata Next.js.
-- `src/fsd/pages/` — композиція сторінок та їхній життєвий цикл.
-- `src/fsd/widgets/` — React-розмітка великих блоків.
-- `src/fsd/features/` — сценарії чату, каталогу, профілю, підтримки та сповіщень.
-- `src/fsd/entities/session/` — стан імені користувача та серверна перевірка доступу адміністратора.
-- `src/fsd/shared/` — i18n, конфігурація, стилі та керування ресурсами сторінки.
+- `app/` — Next.js routes, layout and metadata.
+- `src/fsd/pages/` — page composition and lifecycle.
+- `src/fsd/widgets/` — React markup of large blocks.
+- `src/fsd/features/` — chat, catalogue, profile, support and notification scenarios.
+- `src/fsd/entities/session/` — the user name state and the server-side check of administrator access.
+- `src/fsd/shared/` — i18n, configuration, styles and page resource management.
 
-Alias `@/` відповідає `src/fsd/`. Вкладений каталог `fsd` запобігає конфлікту
-FSD `pages` із зарезервованим Next.js Pages Router. Перевірка архітектури у lint
-відхиляє імпорти у вищі шари та імпорти між різними slices одного шару, крім app і shared.
+The `@/` alias corresponds to `src/fsd/`. The nested `fsd` directory prevents a conflict
+of FSD `pages` with the reserved Next.js Pages Router. The architecture check in lint
+rejects imports into higher layers and imports between different slices of one layer, except app and shared.
 
-Мовний стан, підтримка й сповіщення реалізовані React hooks/components.
-Складні сценарії каталогу, чату, профілю та адмінки збережено в модульних
-контролерах сумісності. Вони працюють із DOM усередині React-розмітки;
-це ще не повністю декларативна React-реалізація всієї бізнес-логіки.
-`ControllerScope` прибирає listeners, timers, observers, запити та socket
-при виході зі сторінки. Обробники скомпільовані: немає `eval`, `Function`
-чи виконання HTML scripts. Динамічний HTML проходить DOMPurify.
+Language state, support and notifications are implemented with React hooks/components.
+The complex catalogue, chat, profile and admin scenarios are kept in modular
+compatibility controllers. They work with the DOM inside React markup;
+this is not yet a fully declarative React implementation of all business logic.
+`ControllerScope` removes listeners, timers, observers, requests and the socket
+when leaving the page. Handlers are compiled: there is no `eval`, `Function`
+or execution of HTML scripts. Dynamic HTML passes through DOMPurify.
 
-Tailwind працює з префіксом `gx` без Preflight. Оригінальні точні CSS-правила
-збережені разом із Tailwind utilities, щоб не змінювати геометрію дизайну.
-Оригінальні HTML/JS не є ресурсами нового Next.js застосунку.
+Tailwind works with the `gx` prefix without Preflight. The original exact CSS rules
+are kept together with Tailwind utilities so as not to change the design geometry.
+The original HTML/JS are not resources of the new Next.js application.
 
-Інструменти початкової міграції виведено з робочого дерева. Звичайний build
-використовує лише поточні модулі Next.js та ресурси `apps/web/public/`.
+The initial migration tools have been removed from the working tree. An ordinary build
+uses only the current Next.js modules and the `apps/web/public/` resources.
 
-## Сумісність та перевірки
+## Compatibility and checks
 
-Збережено `.html` адреси, параметри історії чату, API DTO, JWT Bearer headers,
-SSE та OAuth redirect routes. Портал команди відповідає лише учасникам команди,
-для решти це звичайна сторінка 404; див. [портал](../../docs/domains/admin.md).
-Значення role у localStorage не надає доступу.
+The `.html` addresses, chat history parameters, API DTOs, JWT Bearer headers,
+SSE and OAuth redirect routes are preserved. The team portal responds only to team members,
+for everyone else it is an ordinary 404 page; see the [portal](../../docs/domains/admin.md).
+The role value in localStorage grants no access.
 
 ```powershell
 pnpm run web:check
@@ -72,13 +72,13 @@ pnpm --filter genyxo-frontend exec playwright install chromium
 pnpm run test:web
 ```
 
-Playwright використовує тестові API-відповіді для сторінок, помилок мутацій,
-локалізації, SSE, санітизації й авторизації. Окремі тести піднімають локальний
-HTTP upstream на порту 3000 для перевірки реального Next proxy та SSE паузи
-32 секунди; якщо порт зайнятий, лише ці тести пропускаються.
+Playwright uses test API responses for pages, mutation errors,
+localization, SSE, sanitization and authorization. Some tests bring up a local
+HTTP upstream on port 3000 to check the real Next proxy and a 32-second SSE pause;
+if the port is occupied, only these tests are skipped.
 
-Реальні платежі, зовнішні OAuth провайдери та генерація відео потребують
-налаштованого backend і облікових даних; fixtures не доводять їхню роботу.
-Збережено обмеження вихідного застосунку: симуляцію зміни пароля,
-надсилання локального blob URL для аватара.
-Вибіркове порівняння не гарантує піксельну тотожність усіх можливих станів.
+Real payments, external OAuth providers and video generation require
+a configured backend and credentials; fixtures do not prove that they work.
+The limitations of the original application are preserved: the simulated password change,
+sending a local blob URL for the avatar.
+A selective comparison does not guarantee pixel identity of all possible states.

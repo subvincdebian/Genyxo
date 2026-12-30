@@ -1,3 +1,3 @@
 # packages/contracts
 
-Проверьте схему и генератор в `src`. Выполните `pnpm contracts:generate` и `pnpm --filter @genyxo/contracts test`. Различайте два [источника OpenAPI](../../docs/api/README.md).
+Check the schema and the generator in `src`. Run `pnpm contracts:generate` and `pnpm --filter @genyxo/contracts test`. Distinguish the two [OpenAPI sources](../../docs/api/README.md).

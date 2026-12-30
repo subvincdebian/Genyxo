@@ -1,22 +1,22 @@
-# Продуктовый бриф Genyxo
+# Genyxo product brief
 
-Рабочее описание web-продукта. Источники — [дизайн](../../DESIGN.md), [контракт рабочего пространства](../../UX-CONTRACT.md) и [маршруты](../../apps/web/app).
+Working description of the web product. Sources: [design](../../DESIGN.md), [workspace contract](../../UX-CONTRACT.md) and [routes](../../apps/web/app).
 
-## Основная задача
+## Main task
 
-Пользователь выбирает подходящую модель, отправляет запрос, получает ответ и возвращается к разговору. До платного действия ему важно понимать доступность модели и ограничения баланса. Разработчик интеграции использует API и клиентские пакеты отдельно от web-сессии.
+The user picks a suitable model, sends a request, receives a response and returns to the conversation. Before a paid action, it is important for them to understand model availability and balance limits. An integration developer uses the API and client packages separately from the web session.
 
-| Этап             | Ожидаемый результат                             | Пограничный случай                          |
-| ---------------- | ----------------------------------------------- | ------------------------------------------- |
-| Знакомство       | Понятны назначение модели и переход к работе    | Демо не обещает доступ к провайдеру         |
-| Вход             | После подтверждения доступен нужный аккаунт     | Истёкшая ссылка даёт понятный следующий шаг |
-| Выбор и отправка | Видны модель и состояние запроса                | Недостаток кредитов не уничтожает черновик  |
-| Ответ            | Видны прогресс, завершение и доступные действия | Обрыв потока отличим от завершённого ответа |
-| Возврат          | Открывается выбранная история                   | При смене аккаунта старые данные скрыты     |
-| Пополнение       | Баланс отражает подтверждённое событие          | Повтор webhook не удваивает зачисление      |
+| Phase                | Expected result                                        | Edge case                                                    |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| Introduction         | The model's purpose and the way to start are clear     | The demo does not promise provider access                    |
+| Sign-in              | After confirmation, the right account is available     | An expired link gives a clear next step                      |
+| Choosing and sending | The model and request state are visible                | Lack of credits does not destroy the draft                   |
+| Response             | Progress, completion and available actions are visible | A broken stream is distinguishable from a completed response |
+| Return               | The chosen history opens                               | On account switch, old data is hidden                        |
+| Top-up               | The balance reflects a confirmed event                 | A repeated webhook does not double the credit                |
 
-## Как оценивать изменение
+## How to evaluate a change
 
-Для затронутого этапа воспроизведите успешный и неуспешный путь. Сравните результат на телефоне и с клавиатуры. В качестве сигналов можно измерять долю завершённых ответов среди начатых запросов и время от отправки до первого фрагмента. Отдельно учитывайте отмены и ошибки провайдера. Целевые значения требуют исходных измерений. Содержимое запросов для этих метрик не требуется.
+For the affected phase, reproduce the success and failure paths. Compare the result on a phone and from the keyboard. As signals, you can measure the share of completed responses among started requests and the time from sending to the first fragment. Count cancellations and provider errors separately. Target values require baseline measurements. Request content is not needed for these metrics.
 
-[Desktop](../desktop/README.md) имеет собственный сценарий и план выпуска. Наличие прототипа не подтверждает готовность серверных функций.
+[Desktop](../desktop/README.md) has its own scenario and release plan. The existence of a prototype does not confirm that server functions are ready.

@@ -1,3 +1,3 @@
 # apps/vscode-extension
 
-Сверьте команду в manifest с `src/extension.ts`. Проверяйте SecretStorage, очистку выделения и CSP на синтетических примерах. `pnpm --filter genyxo-vscode check` выполняется из корня.
+Check the command in the manifest against `src/extension.ts`. Check SecretStorage, selection clearing and CSP on synthetic examples. `pnpm --filter genyxo-vscode check` is run from the repository root.

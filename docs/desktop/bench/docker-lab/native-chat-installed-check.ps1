@@ -16,8 +16,8 @@ $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.Mai
 if ($window.Current.ProcessId -ne $DesktopPid) {
   throw 'The window is not owned by the selected running process.'
 }
-$first = 'Проверка потока Genyxo 🧪'
-$joined = $first + '. Локальная фикстура.'
+$first = 'Genyxo stream check 🧪'
+$joined = $first + '. Local fixture.'
 $completed = @('Тестовый ответ получен.', 'Test response complete.')
 $tree = [System.Windows.Automation.TreeScope]::Descendants
 

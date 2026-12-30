@@ -1,3 +1,3 @@
 # packages/cli
 
-Проверьте stdout, stderr, код выхода, отсутствие ключей в ошибках и совместимость с SDK. Выполните `pnpm --filter @genyxo/cli check` из корня.
+Check stdout, stderr, the exit code, the absence of keys in errors and compatibility with the SDK. Run `pnpm --filter @genyxo/cli check` from the repository root.

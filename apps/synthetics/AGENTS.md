@@ -1,3 +1,3 @@
 # apps/synthetics
 
-Проверьте `internal/probes` и `internal/status`. Отличайте ошибку измерения от недоступности сервиса. Выполните `go test ./...` в каталоге модуля. Не публикуйте статус при локальном тестировании.
+Check `internal/probes` and `internal/status`. Distinguish a measurement error from service unavailability. Run `go test ./...` in the module directory. Do not publish status during local testing.

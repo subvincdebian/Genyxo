@@ -1,16 +1,16 @@
-# Genyxo Desktop · дизайн и экраны
+# Genyxo Desktop · design and screens
 
-[Документация проекта](../README.md) · Спецификация экранов прототипа. Для web действует [отдельный контракт](../../UX-CONTRACT.md).
+[Project documentation](../README.md) · Specification of the prototype screens. A [separate contract](../../UX-CONTRACT.md) applies to web.
 
-[Обзор](README.md) · [Открыть интерактивный макет](prototype.html) · [Фазы](phases.md)
+[Overview](README.md) · [Open the interactive mockup](prototype.html) · [Phases](phases.md)
 
-## Веб-чат как основа
+## The web chat as the basis
 
-Первый экран развивает [Genyxo /chat](https://genyxo.com/chat) из предоставленного скриншота. Слева логотип и навигация, сверху выбор модели или заголовок сессии и переключатели Activity и Files. Профиль и баланс остаются только внизу боковой панели. В центре фирменная сфера, приветствие, подзаголовок и единое поле сообщения с кнопками вложений и голоса. Английский текст в макете соответствует референсу. Пример профиля и истории встроен. Ошибку авторизации со скриншота показывать только при реальном отказе API.
+The first screen develops [Genyxo /chat](https://genyxo.com/chat) from the provided screenshot. On the left the logo and navigation, at the top the model choice or session title and the Activity and Files toggles. Profile and balance stay only at the bottom of the sidebar. In the centre the brand orb, a greeting, a subtitle and a single message field with attachment and voice buttons. The English text in the mockup matches the reference. A sample profile and history are built in. Show the authorization error from the screenshot only on a real API refusal.
 
 ```text
 ┌────────────────────┬──────────────────────────────────────────────────────────┐
-│ Меню  ←  →   Поиск │ Модель                                  Activity  Files │
+│ Menu  ←  →  Search │ Model                                   Activity  Files │
 │ Genyxo   │   Code  │                                                          │
 │ New chat           │                                                          │
 │ Scheduled          │                        GenyxoOrb                         │
@@ -26,139 +26,139 @@
 └────────────────────┴──────────────────────────────────────────────────────────┘
 ```
 
-### Что добавляет desktop
+### What desktop adds
 
-- **Genyxo** объединяет обычную переписку и работу с файлами. Один черновик, одна история, одна область прикреплённых источников. Вопрос о таблице, просмотр исходника, выпуск отчёта и его проверка происходят в одной сессии. Пользователь выбирает папку или проект, когда это нужно для задачи.
-- **Code** добавляет репозиторий, ветку и режим доступа. После выбора задачи показать список изменённых файлов, diff, проверки и применение по частям. [Claude Code Desktop](https://code.claude.com/docs/en/desktop) служит ориентиром для сценариев ревью и разрешений. Визуальный язык остаётся у Genyxo.
-- Переключатель возвращает последнюю сессию соответствующего режима. Сохранять её черновик, вкладки, позицию чтения и открытую панель. Передавать только явно выбранные материалы. Новый проект, получатель и окружение требуют повторной проверки разрешений.
-- В установленной версии использовать системные меню, открытие папки через диалог ОС, перетаскивание файлов с предпросмотром, восстановление окна и необязательные уведомления о готовности. Уведомления скрывают содержимое задач. Режимы ограничены выданными правами.
+- **Genyxo** combines ordinary conversation and working with files. One draft, one history, one area of attached sources. A question about a table, viewing the source, producing a report and checking it happen in one session. The user chooses a folder or project when the task needs it.
+- **Code** adds a repository, a branch and an access mode. After a task is chosen, show the list of changed files, the diff, checks and applying in parts. [Claude Code Desktop](https://code.claude.com/docs/en/desktop) serves as a reference for review and permission scenarios. The visual language stays Genyxo's.
+- The switcher returns the last session of the corresponding mode. Keep its draft, tabs, reading position and open panel. Pass only explicitly chosen materials. A new project, recipient and environment require permissions to be checked again.
+- In the installed version use system menus, opening a folder through the OS dialog, file drag and drop with preview, window restore and optional readiness notifications. Notifications hide task content. Modes are limited by the granted permissions.
 
-### Как пройти макет
+### How to walk through the mockup
 
-1. В Genyxo нажми «+», выбери пример файла и проверь, что вложение можно удалить. В пустом поле нажми / для команд. Введённый текст сохраняется в памяти окна и не отправляется модели.
-2. Открой **Order analysis → Open report**. Открой исходник и отчёт в соседних вкладках. Проверь дерево файлов, копирование, разворачивание и закрытие вкладки.
-3. Открой **Projects → Storefront → Fix duplicate orders**. Разверни журнал, поменяй порядок секций Activity, открой Changes. Выбери Read only и проверь блокировку применения. В Manual прими или отклони пример патча.
-4. Открой поиск Ctrl / Cmd + K, отфильтруй Sessions и Artifacts. Через многоточие переименуй сессию, создай ответвление и верни его из архива. More открывает шаблоны, временный чат и вспомогательные действия.
+1. In Genyxo click "+", choose a sample file and check that the attachment can be removed. In an empty field press / for commands. The typed text is kept in window memory and is not sent to the model.
+2. Open **Order analysis → Open report**. Open the source and the report in adjacent tabs. Check the file tree, copying, expanding and closing a tab.
+3. Open **Projects → Storefront → Fix duplicate orders**. Expand the log, change the order of Activity sections, open Changes. Choose Read only and check that applying is blocked. In Manual accept or reject the sample patch.
+4. Open the Ctrl / Cmd + K search, filter Sessions and Artifacts. Through the ellipsis rename a session, create a fork and return it from the archive. More opens templates, temporary chat and auxiliary actions.
 
-### Когда открывается меню, диалог или панель
+### When a menu, dialog or panel opens
 
-| Действие                                                  | Поверхность и поведение                                                                                                                                                     |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Плюс, модель, уровень, доступ, папка и ветка              | Небольшое меню у кнопки. Текущее значение отмечено. Стрелки перемещают фокус, Escape закрывает. В Code доступны команды и окружение. В Genyxo доступны документы и шаблоны. |
-| Поиск, проекты, названия, заметки, подтверждение удаления | Диалог с фокусом на поле ввода или безопасном действии. Enter в поиске открывает первый результат. Пустая выдача сохраняет запрос.                                          |
-| Работа с документом или патчем                            | Files открывается рядом с перепиской. На узком экране занимает рабочее поле. Список вкладок сохраняется при переключении на Activity.                                       |
-| Проверка действий                                         | Activity группирует окружение, подключения, результаты и изменения. Разделы сворачиваются и меняют порядок. Внутри переписки остаётся короткий раскрываемый журнал.         |
+| Action                                                | Surface and behaviour                                                                                                                                                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plus, model, level, access, folder and branch         | A small menu at the button. The current value is marked. Arrows move focus, Escape closes. In Code, commands and environment are available. In Genyxo, documents and templates are available. |
+| Search, projects, names, notes, deletion confirmation | A dialog with focus on the input field or a safe action. Enter in search opens the first result. An empty result keeps the query.                                                             |
+| Working with a document or patch                      | Files opens next to the conversation. On a narrow screen it takes the working area. The tab list is kept when switching to Activity.                                                          |
+| Checking actions                                      | Activity groups environment, connections, results and changes. Sections collapse and change order. A short expandable log stays inside the conversation.                                      |
 
-## Карта поверхностей
+## Surface map
 
-Номера S обозначают точки входа, включая панели и диалоги. Не создавать отдельные окна для каждого пункта. Указана фаза первого появления, дальнейшее расширение описано в плане.
+S numbers denote entry points, including panels and dialogs. Do not create separate windows for each item. The phase of first appearance is given; further expansion is described in the plan.
 
-| ID  | Поверхность                | Главное действие и содержимое                                                                                        | Когда что-то пошло не так                                                | Фаза |
-| --- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---- |
-| S01 | Первый запуск              | Объяснить локальные и облачные данные, продолжить в браузере                                                         | Нет сети — диагностика и повтор                                          | P03  |
-| S02 | Возврат после входа        | Показать аккаунт и разрешённое пространство                                                                          | Истёк код, отмена, чужой callback — начать заново                        | P03  |
-| S03 | New chat                   | Сфера, приветствие, поле сообщения и модель из /chat                                                                 | Без имени — общее приветствие                                            | P02  |
-| S04 | Навигация Genyxo           | Genyxo / Code, разделы веб-версии, история, профиль                                                                  | При недоступной истории дать повторить запрос                            | P02  |
-| S05 | Поиск и команды            | Искать по доступным диалогам, задачам, действиям                                                                     | Пусто — снять фильтр, назвать область поиска                             | P04  |
-| S06 | Проект                     | Обзор задач, источников, правил и связанных папок                                                                    | Папка перемещена — выбрать заново                                        | P04  |
-| S07 | Диалог                     | Поток, остановка, копирование, ссылки, продолжение                                                                   | Нет сети — сохранить черновик и сверить запрос                           | P04  |
-| S08 | Модель и бюджет            | Авто, экономия, баланс, качество, ручной выбор, цена                                                                 | Модель недоступна — явный выбор замены                                   | P04  |
-| S09 | Выбор источников           | Выбрать файлы или папку, исключить фрагменты                                                                         | Игнорируемые, большие и закрытые файлы с причинами                       | P05  |
-| S10 | Передача в облако          | Состав, получатель, лимит, разрешить один раз                                                                        | Данные изменились — обновить просмотр, запросить решение                 | P05  |
-| S11 | План и выполнение          | Шаги, затраты, что сделано, что ожидает решения                                                                      | Зависло — сверка, остановка, журнал                                      | P06  |
-| S12 | Входящие задачи            | Фильтры «В работе», «На проверку», «Готово», «Ошибка»                                                                | Нет задач — вернуться в проект                                           | P06  |
-| S13 | Источники                  | Перейти по цитате к диапазону строк или ячейке                                                                       | Источник изменён — показать устаревание                                  | P05  |
-| S14 | Результат работы           | Читать Markdown, таблицу, сравнить версии, сохранить копию                                                           | Файл занят — выбрать другое имя, сохранить черновик                      | P07  |
-| S15 | Пакет изменений            | Список файлов, до/после, снять выделение, применить                                                                  | Конфликт — обновить сравнение без перезаписи                             | P07  |
-| S16 | Репозиторий                | Выбрать корень и снимок, увидеть локальные изменения                                                                 | Нет Git — доступен обычный режим файлов                                  | P08  |
-| S17 | Ревью кода                 | Diff, комментарий к строке, выбор частей, экспорт патча                                                              | Двоичный файл или конфликт — исключить и объяснить                       | P08  |
-| S18 | Проверки                   | Список проверок, версия снимка, лог, остановка                                                                       | Нет среды — «Не запускались», экспорт инструкции                         | P08  |
-| S19 | Подтверждение действия     | Команда или путь, воздействие, срок, отказ, разрешение                                                               | Устарело — нельзя подтвердить старую версию                              | P06  |
-| S20 | Завершение                 | Что создано, что пропущено, проверки, расход и отмена                                                                | Частичная запись — показать состояние каждого файла                      | P07  |
-| S21 | Восстановление             | Сравнить с резервной версией и вернуть выбранное                                                                     | Новая правка пользователя — открыть сравнение                            | P07  |
-| S22 | Доступы и история действий | Проверить, кто получил данные, отозвать доступ                                                                       | Нет прав — показать владельца и способ переподключения                   | P05  |
-| S23 | Настройки                  | Аккаунт, язык, тема, клавиши, хранение, лимиты, выход                                                                | Недоступно хранилище — вход до выхода из приложения                      | P03  |
-| S24 | Обновления и помощь        | Версия, канал, диагностика без содержимого, перезапуск                                                               | Ошибка подписи — оставить рабочую версию                                 | P10  |
-| S25 | Среда проверки             | Показать снимок, команду, сеть и лимиты, запустить тесты                                                             | Изоляция недоступна — запрет запуска                                     | P09  |
-| S26 | Параллельные задачи        | Показать ветви и пересечения, сравнить результаты                                                                    | Один путь изменён дважды — ручное объединение                            | P13  |
-| S27 | Браузер и подключения      | Подключить источник, показать домен, чтение и черновик действия                                                      | Доступ истёк — отключить и переподключить                                | P14  |
-| S28 | Расписания                 | Пробный запуск, часовой пояс, следующий запуск, пауза                                                                | Компьютер спал — показать пропуск и предложить запуск                    | P15  |
-| S29 | Память проекта             | Просмотреть, отредактировать, забыть правило и источник                                                              | Конфликт правил — показать область и приоритет                           | P15  |
-| S30 | Командное ревью            | Роли, участники, согласования, аудит                                                                                 | Лишились роли — немедленно скрыть данные и сбросить доступ               | P17  |
-| S31 | Меню и переходы            | История внутри профиля, кнопки назад и вперёд                                                                        | Недоступный маршрут пропустить                                           | P02  |
-| S32 | Recent artifacts           | Открыть отчёт, таблицу или патч                                                                                      | Скрыть недоступные результаты                                            | P07  |
-| S33 | Environment                | Папка, среда, ветка, правила, память                                                                                 | При смене среды запросить новые разрешения                               | P08  |
-| S34 | Connectors                 | Подключение и отзыв доступа                                                                                          | Истекло разрешение — повторный вход                                      | P14  |
-| S35 | Outputs и Changes          | Открыть версию документа или изменения                                                                               | Конфликт — сравнить с новой версией                                      | P08  |
-| S36 | Remote control             | Управление выбранной задачей с другого устройства                                                                    | Отключение или истечение срока прекращает доступ                         | P14  |
-| S37 | Параметры запроса          | Модель, усилие, Manual, Auto, Read only                                                                              | Скрыть неподдерживаемые уровни                                           | P06  |
-| S38 | Закрепления и группы       | Закрепить диалог, открыть папку или No folder                                                                        | При отзыве прав скрыть содержимое                                        | P04  |
-| S39 | Действия с сессией         | Закрепить, переименовать, переместить, создать ответвление                                                           | Архив обратим, удаление требует подтверждения                            | P04  |
-| S40 | Поиск и фильтры            | Все, документы, сессии, код, проекты и расписания                                                                    | Пустая выдача сохраняет запрос                                           | P04  |
-| S41 | Команды и шаблоны          | Поместить шаблон в черновик без отправки                                                                             | Права проверяются при запуске                                            | P06  |
-| S42 | Файловая панель            | Вкладки, дерево, копирование, разворачивание                                                                         | При отзыве доступа закрыть превью                                        | P07  |
-| S43 | Активность                 | Сворачивание, порядок разделов и журнал                                                                              | Нет доступа — исключить содержимое                                       | P06  |
-| S44 | Временная сессия           | Не добавлять в поиск и историю                                                                                       | Скрыть до подтверждения политики хранения сервером                       | P04  |
-| S45 | Account                    | Профиль, аватар, приветствие, организация, двухэтапный вход, сессии, ключи доступа, доверенные устройства и удаление | Повторно подтвердить личность перед критической операцией                | P03  |
-| S46 | Billing                    | Подписка, способы оплаты, налоговые данные, счета и отмена                                                           | Использовать защищённый интерфейс провайдера                             | P04  |
-| S47 | Usage                      | Лимиты сессии и недели, скидки, кредиты, сброс, автопополнение и приглашения                                         | Сверять суммы и права с сервером                                         | P04  |
-| S48 | Appearance                 | Тема, ширина, масштаб, шрифты интерфейса, ответа и кода, движение, контраст, прокрутка                               | Проверить обе темы и 200%                                                | P02  |
-| S49 | Your Genyxo                | Инструкции, поиск по истории, память, приложения с памятью и сброс                                                   | Исключить временные сессии                                               | P15  |
-| S50 | Capabilities               | Файлы, сайты, голос, компьютер, браузер, модели, проекты и облачная среда                                            | Проверить права отдельно для каждого действия                            | P05  |
-| S51 | Notifications              | Push, email, баннеры, звук и запросы разрешений                                                                      | Учесть часы тишины и отзыв согласия                                      | P10  |
-| S52 | Privacy                    | Геоданные, cookies, улучшение моделей, экспорт, публикации и удаление                                                | Показать границы удаления локальных и облачных данных                    | P03  |
-| S53 | Wellbeing                  | Перерывы, часы тишины, дни недели и отчёт                                                                            | Обработать интервал через полночь и смену часового пояса                 | P15  |
-| S54 | Plugins                    | Поиск, фильтры, подключения, навыки, локальные MCP и хуки                                                            | Отзыв блокирует все новые вызовы                                         | P14  |
-| S55 | Code                       | Инструкции, вывод, импорт, PR, браузер, cookies, папки, worktree, удалённые и облачные сессии                        | Обновлять доступные действия при смене проекта                           | P08  |
-| S56 | Desktop app                | Версия, канал, автозапуск, трей, сочетания, сон, хранилище, доверенные папки, диктовка и расширения                  | Проверить системные разрешения на каждой ОС                              | P01  |
-| S57 | Performance                | Профиль устройства, лимиты агентов, браузеров, сборок и индексация                                                   | При уменьшении лимитов объяснить ожидание                                | P02  |
-| S58 | Agent manager              | Общая очередь Genyxo и Code, местоположение, этап, пауза, продолжение и остановка                                    | При потере связи показать время последнего события и запросить состояние | P02  |
+| ID  | Surface                   | Main action and content                                                                                     | When something goes wrong                                                | Phase |
+| --- | ------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----- |
+| S01 | First launch              | Explain local and cloud data, continue in browser                                                           | No network: diagnostics and retry                                        | P03   |
+| S02 | Return after sign-in      | Show the account and permitted workspace                                                                    | Code expired, cancel, foreign callback: start over                       | P03   |
+| S03 | New chat                  | Orb, greeting, message field and model from /chat                                                           | Without a name, a generic greeting                                       | P02   |
+| S04 | Genyxo navigation         | Genyxo / Code, web version sections, history, profile                                                       | When history is unavailable, allow retrying the request                  | P02   |
+| S05 | Search and commands       | Search across available conversations, tasks, actions                                                       | Empty: clear the filter, name the search scope                           | P04   |
+| S06 | Project                   | Overview of tasks, sources, rules and linked folders                                                        | Folder moved: choose again                                               | P04   |
+| S07 | Conversation              | Stream, stop, copy, links, continue                                                                         | No network: keep the draft and reconcile the request                     | P04   |
+| S08 | Model and budget          | Auto, economy, balanced, quality, manual choice, price                                                      | Model unavailable: explicit choice of a replacement                      | P04   |
+| S09 | Source selection          | Choose files or a folder, exclude fragments                                                                 | Ignored, large and closed files with reasons                             | P05   |
+| S10 | Cloud transfer            | Contents, recipient, limit, allow once                                                                      | Data changed: refresh the view, ask for a decision                       | P05   |
+| S11 | Plan and execution        | Steps, costs, what is done, what awaits a decision                                                          | Stuck: reconciliation, stop, log                                         | P06   |
+| S12 | Task inbox                | Filters "In progress", "For review", "Done", "Error"                                                        | No tasks: return to the project                                          | P06   |
+| S13 | Sources                   | Go from a citation to a line range or cell                                                                  | Source changed: show that it is stale                                    | P05   |
+| S14 | Work result               | Read Markdown, a table, compare versions, save a copy                                                       | File busy: choose another name, keep the draft                           | P07   |
+| S15 | Change set                | File list, before/after, deselect, apply                                                                    | Conflict: refresh the comparison without overwriting                     | P07   |
+| S16 | Repository                | Choose a root and snapshot, see local changes                                                               | No Git: the ordinary file mode is available                              | P08   |
+| S17 | Code review               | Diff, line comment, selecting parts, patch export                                                           | Binary file or conflict: exclude and explain                             | P08   |
+| S18 | Checks                    | Check list, snapshot version, log, stop                                                                     | No environment: "Not run", export instructions                           | P08   |
+| S19 | Action confirmation       | Command or path, impact, term, refuse, allow                                                                | Outdated: an old version cannot be confirmed                             | P06   |
+| S20 | Completion                | What was created, what was skipped, checks, spend and undo                                                  | Partial write: show the state of each file                               | P07   |
+| S21 | Recovery                  | Compare with the backup version and restore what is chosen                                                  | New user edit: open a comparison                                         | P07   |
+| S22 | Access and action history | Check who received data, revoke access                                                                      | No rights: show the owner and how to reconnect                           | P05   |
+| S23 | Settings                  | Account, language, theme, keys, storage, limits, sign-out                                                   | Store unavailable: sign-in lasts until the application exits             | P03   |
+| S24 | Updates and help          | Version, channel, diagnostics without content, restart                                                      | Signature error: keep the working version                                | P10   |
+| S25 | Check environment         | Show snapshot, command, network and limits, run tests                                                       | Isolation unavailable: running prohibited                                | P09   |
+| S26 | Parallel tasks            | Show branches and intersections, compare results                                                            | One path changed twice: manual merge                                     | P13   |
+| S27 | Browser and connections   | Connect a source, show the domain, reading and action draft                                                 | Access expired: disconnect and reconnect                                 | P14   |
+| S28 | Schedules                 | Trial run, time zone, next run, pause                                                                       | Computer was asleep: show the miss and offer to run                      | P15   |
+| S29 | Project memory            | View, edit, forget a rule and source                                                                        | Rule conflict: show scope and priority                                   | P15   |
+| S30 | Team review               | Roles, participants, approvals, audit                                                                       | Role lost: hide data immediately and reset access                        | P17   |
+| S31 | Menu and navigation       | History inside a profile, back and forward buttons                                                          | Skip an unavailable route                                                | P02   |
+| S32 | Recent artifacts          | Open a report, table or patch                                                                               | Hide unavailable results                                                 | P07   |
+| S33 | Environment               | Folder, environment, branch, rules, memory                                                                  | On an environment change request new permissions                         | P08   |
+| S34 | Connectors                | Connecting and revoking access                                                                              | Permission expired: sign in again                                        | P14   |
+| S35 | Outputs and Changes       | Open a document version or changes                                                                          | Conflict: compare with the new version                                   | P08   |
+| S36 | Remote control            | Controlling a selected task from another device                                                             | Disconnection or expiry ends access                                      | P14   |
+| S37 | Request parameters        | Model, effort, Manual, Auto, Read only                                                                      | Hide unsupported levels                                                  | P06   |
+| S38 | Pins and groups           | Pin a conversation, open a folder or No folder                                                              | On revocation of rights hide the content                                 | P04   |
+| S39 | Session actions           | Pin, rename, move, create a fork                                                                            | Archive is reversible, deletion requires confirmation                    | P04   |
+| S40 | Search and filters        | All, documents, sessions, code, projects and schedules                                                      | An empty result keeps the query                                          | P04   |
+| S41 | Commands and templates    | Put a template into the draft without sending                                                               | Permissions are checked at launch                                        | P06   |
+| S42 | File panel                | Tabs, tree, copying, expanding                                                                              | On access revocation close the preview                                   | P07   |
+| S43 | Activity                  | Collapsing, section order and log                                                                           | No access: exclude the content                                           | P06   |
+| S44 | Temporary session         | Do not add to search and history                                                                            | Hide until the server confirms a retention policy                        | P04   |
+| S45 | Account                   | Profile, avatar, greeting, organization, two-step sign-in, sessions, passkeys, trusted devices and deletion | Confirm identity again before a critical operation                       | P03   |
+| S46 | Billing                   | Subscription, payment methods, tax details, invoices and cancellation                                       | Use the provider's protected interface                                   | P04   |
+| S47 | Usage                     | Session and weekly limits, discounts, credits, reset, auto top-up and invitations                           | Reconcile amounts and rights with the server                             | P04   |
+| S48 | Appearance                | Theme, width, scale, interface, answer and code fonts, motion, contrast, scrolling                          | Check both themes and 200%                                               | P02   |
+| S49 | Your Genyxo               | Instructions, history search, memory, apps with memory and reset                                            | Exclude temporary sessions                                               | P15   |
+| S50 | Capabilities              | Files, sites, voice, computer, browser, models, projects and cloud environment                              | Check rights separately for each action                                  | P05   |
+| S51 | Notifications             | Push, email, banners, sound and permission requests                                                         | Account for quiet hours and consent withdrawal                           | P10   |
+| S52 | Privacy                   | Location data, cookies, model improvement, export, publications and deletion                                | Show the boundaries of deleting local and cloud data                     | P03   |
+| S53 | Wellbeing                 | Breaks, quiet hours, days of the week and report                                                            | Handle an interval across midnight and a time zone change                | P15   |
+| S54 | Plugins                   | Search, filters, connections, skills, local MCP and hooks                                                   | Revocation blocks all new calls                                          | P14   |
+| S55 | Code                      | Instructions, output, import, PR, browser, cookies, folders, worktree, remote and cloud sessions            | Update available actions on a project change                             | P08   |
+| S56 | Desktop app               | Version, channel, autostart, tray, shortcuts, sleep, storage, trusted folders, dictation and extensions     | Check system permissions on each OS                                      | P01   |
+| S57 | Performance               | Device profile, limits for agents, browsers, builds and indexing                                            | When limits are lowered explain the wait                                 | P02   |
+| S58 | Agent manager             | Shared Genyxo and Code queue, location, stage, pause, resume and stop                                       | On connection loss show the time of the last event and request the state | P02   |
 
-## Настройки
+## Settings
 
-Открываются через профиль → Settings, системное меню или Ctrl / Cmd + запятая. Слева поиск по названиям, группам и описаниям. Справа прокручивается один раздел. В узком окне список разделов переносится в горизонтальную строку. Пустой поиск возвращает последнюю вкладку. Escape сначала закрывает вложенное окно. Закрытие настроек возвращает фокус в рабочее пространство.
+They open through profile → Settings, the system menu or Ctrl / Cmd + comma. On the left a search across names, groups and descriptions. On the right one section scrolls. In a narrow window the section list moves into a horizontal row. An empty search returns the last tab. Escape closes a nested window first. Closing settings returns focus to the workspace.
 
-Фаза в строках S45–S57 означает начало интеграции. Функции, зависящие от облака, платёжного провайдера или ОС, включаются только после проверки соответствующего контракта. Пример в preview/settings.js содержит 181 настройку, включая группы действий и переходы. В нём изменения действуют в памяти окна. Реальные настройки Claude, данные пользователя и внешние сервисы с ним не связаны.
+The phase in rows S45–S57 means the start of integration. Functions that depend on the cloud, a payment provider or the OS are enabled only after the corresponding contract is checked. The example in preview/settings.js contains 181 settings, including action groups and navigations. In it, changes apply in window memory. Real Claude settings, user data and external services are not connected to it.
 
-Показывать область действия, источник значения и недоступность по роли. Для сохранения на сервере показать ожидание, результат и повтор после сбоя. При ошибке вернуть последнее подтверждённое значение. Скрыть неподдерживаемые действия в публичной сборке. Опасные операции показывать в отдельном диалоге с точным объектом и последствиями.
+Show the scope of the action, the source of the value and unavailability by role. For saving on the server show waiting, the result and retry after a failure. On an error return the last confirmed value. Hide unsupported actions in the public build. Show dangerous operations in a separate dialog with the exact object and consequences.
 
-## Визуальная система
+## Visual system
 
-Источники визуальных решений — [ChatApp](../../apps/web/src/fsd/widgets/chat/ui/ChatApp.tsx), [WelcomeGreeting](../../apps/web/src/fsd/widgets/chat/ui/WelcomeGreeting.tsx), [WorkspaceSidebar](../../apps/web/src/fsd/widgets/workspace/ui/WorkspaceSidebar.tsx), [ComposerSurface](../../apps/web/src/fsd/widgets/chat/ui/ComposerSurface.tsx), [theme.css](../../apps/web/src/fsd/shared/styles/theme.css) и [workspace-premium.css](../../apps/web/src/fsd/shared/styles/workspace-premium.css). Сначала проверить зависимости и выделить переносимые компоненты. Не загружать удалённый сайт в привилегированное окно. Встроить фирменные ресурсы в пакет приложения.
+The sources of visual decisions are [ChatApp](../../apps/web/src/fsd/widgets/chat/ui/ChatApp.tsx), [WelcomeGreeting](../../apps/web/src/fsd/widgets/chat/ui/WelcomeGreeting.tsx), [WorkspaceSidebar](../../apps/web/src/fsd/widgets/workspace/ui/WorkspaceSidebar.tsx), [ComposerSurface](../../apps/web/src/fsd/widgets/chat/ui/ComposerSurface.tsx), [theme.css](../../apps/web/src/fsd/shared/styles/theme.css) and [workspace-premium.css](../../apps/web/src/fsd/shared/styles/workspace-premium.css). First check the dependencies and single out portable components. Do not load a remote site into a privileged window. Embed brand resources into the application package.
 
-| Параметр           | Решение                                                                                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Тёмная тема        | Почти чёрные фон #0C0D0D и навигация #0B0C0C, графитовое поле #1F2020, текст #F3F5F4. Бирюзовый акцент у имени и голосовой кнопки. В рабочем приложении брать фактические переменные активной темы сайта.                  |
-| Светлая тема       | Базовые значения из theme.css. Фон #FBFCFB, навигация #F3F5F4, белое поле, текст #101614. Учитывать системную тему и выбор пользователя.                                                                                   |
-| Типографика        | Локальные Inter и Inter Tight. Приветствие весом 600 с трекингом −0,045 em, системный моноширинный шрифт для кода.                                                                                                         |
-| Контрольный размер | На скриншоте 1918×902 без браузера навигация занимает 266 px, видимая сфера около 112 px, поле около 877×72 px. Центрировать относительно свободной области справа. В меньших окнах использовать адаптивные размеры сайта. |
-| Плотность          | Одно поле запроса. Без дополнительной полосы инструментов над чатом. На узких окнах сворачивать навигацию и показывать результат отдельно с возвратом. Держать системные кнопки окна вне интерактивных областей.           |
-| Проверка изменений | Выводы связать с диапазонами строк. Добавленные и удалённые строки различать знаками + и − и цветом. Визуально отделить утверждённое изменение от предложения.                                                             |
+| Parameter      | Decision                                                                                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dark theme     | Nearly black background #0C0D0D and navigation #0B0C0C, graphite field #1F2020, text #F3F5F4. Turquoise accent on the name and voice button. In the working application take the actual variables of the site's active theme.      |
+| Light theme    | Base values from theme.css. Background #FBFCFB, navigation #F3F5F4, white field, text #101614. Respect the system theme and the user's choice.                                                                                     |
+| Typography     | Local Inter and Inter Tight. Greeting at weight 600 with tracking −0.045 em, system monospace font for code.                                                                                                                       |
+| Reference size | On the 1918×902 screenshot without the browser, navigation takes 266 px, the visible orb about 112 px, the field about 877×72 px. Centre relative to the free area on the right. In smaller windows use the site's adaptive sizes. |
+| Density        | One request field. No extra toolbar strip above the chat. In narrow windows collapse navigation and show the result separately with a way back. Keep the system window buttons outside interactive areas.                          |
+| Change review  | Link conclusions to line ranges. Distinguish added and removed lines with + and − signs and colour. Visually separate an approved change from a proposal.                                                                          |
 
-Пользователь меняет ширину панелей напрямую, клавиатурой по шагам или сбрасывает её двойным щелчком. Положение сохраняется отдельно для проекта. Автопрокрутка действует только внизу. При чтении старых сообщений появляется «К последнему ответу». Длинный вывод сворачивать с поиском по нему. Скрытые панели не перехватывают Tab.
+The user changes panel width directly, by keyboard in steps, or resets it with a double click. The position is saved separately per project. Auto-scroll works only at the bottom. When reading old messages, "Jump to the latest answer" appears. Collapse long output with search within it. Hidden panels do not intercept Tab.
 
-## Поведение и доступность
+## Behaviour and accessibility
 
-- Ctrl или Cmd + N создаёт задачу. Ctrl или Cmd + K открывает поиск и команды, Ctrl или Cmd + B скрывает навигацию. Enter отправляет, Shift + Enter добавляет строку. Не отправлять во время IME composition. Escape закрывает верхнюю панель и возвращает фокус. Для опасного действия Enter не даёт согласие по умолчанию.
-- Ввод, клавиатурные команды, переключение диалога и токены отображаются сразу. Для мыши отклик на нажатие мгновенный, действие по отпусканию. Наведение только для точного указателя. Всплывающая подсказка 140 мс, редкая боковая панель 220 мс, opacity и transform с выходом по тому же пути. Использовать общий ease-out, если отсутствует — `cubic-bezier(0.23,1,0.32,1)`. Переход прерывается новым вводом. При reduced motion убрать перемещение, при повышенном контрасте и reduced transparency использовать сплошные поверхности.
-- Цель — [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Проверить контраст текста 4,5:1, крупного текста и значимых границ 3:1, видимый фокус, масштаб 200%, Windows High Contrast, VoiceOver и NVDA. Скринридеру объявлять этапы и итог, без побуквенного чтения потока. Для графиков есть таблица, для diff — линейное чтение.
-- В каждой поверхности определить загрузку, пустой результат, ошибку и повтор, истёкшую сессию, offline и ограничения роли, где применимо. При ошибке сохранить локальный ввод. Кнопка повтора объясняет, произойдёт ли новый платный запрос. Ошибка никогда не заменяет весь диалог.
+- Ctrl or Cmd + N creates a task. Ctrl or Cmd + K opens search and commands, Ctrl or Cmd + B hides navigation. Enter sends, Shift + Enter adds a line. Do not send during IME composition. Escape closes the top panel and returns focus. For a dangerous action Enter does not give consent by default.
+- Input, keyboard commands, conversation switching and tokens are displayed immediately. For the mouse the press response is instant, the action on release. Hover only for a fine pointer. Tooltip 140 ms, the infrequent side panel 220 ms, opacity and transform with exit along the same path. Use the shared ease-out; if absent, `cubic-bezier(0.23,1,0.32,1)`. A transition is interrupted by new input. With reduced motion remove movement; with increased contrast and reduced transparency use solid surfaces.
+- The goal is [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Check text contrast 4.5:1, large text and meaningful boundaries 3:1, visible focus, 200% scale, Windows High Contrast, VoiceOver and NVDA. Announce stages and the outcome to a screen reader, without letter-by-letter reading of the stream. Charts have a table, diffs have linear reading.
+- For each surface define loading, empty result, error and retry, expired session, offline and role restrictions, where applicable. On an error keep the local input. The retry button explains whether a new paid request will happen. An error never replaces the whole conversation.
 
-## Приёмка макета и будущего клиента
+## Acceptance of the mockup and the future client
 
-| Сценарий                            | Что должен понять человек без подсказок                                    |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| Увидел 740 вместо 620               | Где повтор A-102, почему исключили 120 и как открыть обе строки            |
-| Отказался передавать файл           | Содержимое осталось на диске, задачу можно продолжить без него             |
-| Сохранил отчёт и отказался от кода  | Отчёт доступен отдельно, репозиторий не тронут                             |
-| Выбрал только часть патча           | Какие строки изменятся и почему требуется новая проверка                   |
-| Закрыл приложение во время операции | Что успело сохраниться и как восстановить работу без повтора               |
-| Потратил лимит                      | Какой шаг остановлен, сколько уже списано и можно ли забрать готовую часть |
+| Scenario                                   | What a person should understand without hints                                                        |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Saw 740 instead of 620                     | Where the A-102 duplicate is, why 120 was excluded and how to open both rows                         |
+| Refused to transfer a file                 | The content stayed on disk, the task can be continued without it                                     |
+| Saved the report and refused the code      | The report is available separately, the repository is untouched                                      |
+| Selected only part of the patch            | Which lines will change and why a new check is required                                              |
+| Closed the application during an operation | What got saved and how to restore the work without a repeat                                          |
+| Spent the limit                            | Which step was stopped, how much has already been charged and whether the finished part can be taken |
 
-Макет работает из папки репозитория. Он использует шрифты и изображения веб-клиента, а также статичный кадр из [WebGL-рендерера сферы](../../apps/web/src/fsd/shared/ui/orb-renderer.ts). В приложении переиспользовать [GenyxoOrb](../../apps/web/src/fsd/shared/ui/GenyxoOrb.tsx) с учётом reduced motion. Макет демонстрирует интерфейс и действия на примерах. Сессия, доступ к диску, голос, ответы моделей, запуск тестов и платежи не подключены. Перед P04 проверить понятность навигации с пятью участниками.
+The mockup works from the repository folder. It uses the web client's fonts and images, plus a static frame from the [WebGL orb renderer](../../apps/web/src/fsd/shared/ui/orb-renderer.ts). In the application, reuse [GenyxoOrb](../../apps/web/src/fsd/shared/ui/GenyxoOrb.tsx) respecting reduced motion. The mockup demonstrates the interface and actions on examples. Session, disk access, voice, model answers, test runs and payments are not connected. Before P04 check navigation comprehension with five participants.
 
-## S57 и S58 в работе
+## S57 and S58 in operation
 
-Из бокового меню открыть Agent manager поверх текущей сессии. Сверху показать число выполняющихся и ожидающих задач, профиль и переход к Performance. Ниже разместить загрузку устройства, затем очередь. У каждой строки есть имя, Local или Cloud, этап и текстовый статус. Пауза освобождает слот после подтверждения исполнителя. Остановка требует подтверждения с областью действия и не отменяет уже записанные файлы. После закрытия настроек вернуть фокус в диспетчер. На узкой ширине перенести кнопки, сохранить читаемые статусы и прокрутку.
+From the side menu open Agent manager on top of the current session. At the top show the number of running and waiting tasks, the profile and a link to Performance. Below place device load, then the queue. Each row has a name, Local or Cloud, a stage and a text status. Pause frees a slot after the executor's confirmation. Stop requires confirmation with the action scope and does not undo already written files. After closing settings return focus to the manager. At a narrow width move the buttons, keep readable statuses and scrolling.
 
-В приложении группировать по родительской задаче, показывать причину ожидания, переход к журналу и доступные действия по правам. Пока нет снимка, показать загрузку. При пустой очереди скрыть групповые действия. При ошибке предложить повторную синхронизацию. Недоступные метрики обозначать прочерком. В демо семь независимых примеров и фиксированные метрики. Изменение профиля пересчитывает доступные слоты сразу, в продукте действующие процессы завершают безопасный шаг.
+In the application group by parent task, show the reason for waiting, a link to the log and available actions per permissions. While there is no snapshot, show loading. With an empty queue hide group actions. On an error offer resynchronization. Mark unavailable metrics with a dash. In the demo there are seven independent examples and fixed metrics. A profile change recalculates the available slots immediately; in the product, running processes finish a safe step.
