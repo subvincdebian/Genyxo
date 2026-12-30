@@ -19,6 +19,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    outputs:
+      deployed: ${{ steps.upgrade.outputs.deployed }}
     timeout-minutes: 20
     environment: production
     concurrency:
@@ -58,6 +60,7 @@ jobs:
           echo 'current=true' >> "$GITHUB_OUTPUT"
 
       - name: Upgrade Helm Release
+        id: upgrade
         if: steps.release.outputs.current == 'true'
         shell: bash
         env:
@@ -93,3 +96,9 @@ jobs:
             --set-string workers.image.tag="$RELEASE_SHA" \
             --set-string secrets.existingSecret=genyxo-secrets \
             --atomic --wait --timeout 10m
+          echo 'deployed=true' >> "$GITHUB_OUTPUT"
+
+  check-production:
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    uses: ./.github/workflows/check-production.yml
