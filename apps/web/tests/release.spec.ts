@@ -68,6 +68,7 @@ for (const path of ["/models", "/pricing"]) {
     await expect(logos.first()).toBeAttached();
     for (const image of await logos.all()) {
       await expect(image).toHaveAttribute("src", "/images/leonardo-mark.png");
+      await expect(image).toHaveCSS("filter", /brightness\(0\)/);
       await image.scrollIntoViewIfNeeded();
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     }
