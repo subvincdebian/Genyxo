@@ -67,15 +67,16 @@ const choose = (label, role = "") =>
     const role = ${JSON.stringify(role)};
     const queue = process.windows();
     let found = null;
+    let missed = 0;
     for (let left = 6000; queue.length && left && !found; left -= 1) {
       const item = queue.shift();
       try {
         const names = [item.name(), item.description(), item.title()];
         if (names.includes(wanted) && (!role || item.role() === role) && item.role() !== "AXStaticText") found = item;
         else queue.push(...item.uiElements());
-      } catch {}
+      } catch { missed += 1; }
     }
-    if (!found) throw new Error("No " + wanted);
+    if (!found) throw new Error("No " + wanted + ", missed " + missed + ", windows " + process.windows().map((item) => { try { return item.name() + "/" + item.uiElements().length; } catch (error) { return String(error); } }).join("; "));
     found.actions.byName("AXPress").perform();
     "pressed"`);
 const passed = (name) => console.log(`ok ${name}`);
