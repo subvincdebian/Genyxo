@@ -173,6 +173,8 @@ Phone control: off by default and separate for each chat. The QR code works once
 
 `Ctrl+K` opens one search with type tabs: All, Chats, Projects, Library, Scheduled, Plugins, Actions; desktop adds Code and Files of the open folder. `↑` `↓` choose a row, `←` `→` switch the type when the caret is at the edge of the text, `↵` opens. An empty search shows quick actions and recent chats.
 
+In web search the input stays at the same height when switching filters. Tabs wrap on narrow screens and only the results scroll. The search icon and the line under the field indicate focus together. The trailing button clears a query or closes an empty search. Sidebar menus open at their measured anchors. Only a menu that reached a frame may animate out.
+
 ## Sidebar
 
 If workspace loading fails, show the localized fallback with a retry button. Keep server diagnostics out of the sidebar. A signed-out session retains its sign-in actions.

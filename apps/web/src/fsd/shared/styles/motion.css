@@ -194,13 +194,12 @@
 
 /* ---------- Menus ---------- */
 .ws-menu {
-  animation: gx-menu-enter 280ms var(--gx-m-out) both;
+  animation: gx-menu-enter 190ms var(--gx-m-out) backwards;
 }
 @keyframes gx-menu-enter {
   from {
     opacity: 0;
-    filter: blur(3px);
-    transform: translateY(-4px) scale(0.95);
+    transform: scale(0.975);
   }
 }
 

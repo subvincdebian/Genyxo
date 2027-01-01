@@ -1,20 +1,22 @@
 /* Ctrl+K: a liquid-glass sheet near the top of the screen. One input, one
    list, neutral ink; the active row is a soft glass highlight. */
-.palette {
+dialog.palette {
   --pal-text: var(--gx-text, #f3f5f4);
   --pal-muted: var(--gx-muted, #9aa3a0);
   --pal-line: color-mix(in srgb, var(--pal-text) 9%, transparent);
-  width: min(640px, calc(100vw - 24px));
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px));
   max-width: none;
-  max-height: min(560px, calc(100dvh - 120px));
-  margin: max(10vh, 56px) auto auto;
+  --top: clamp(16px, 12dvh, 128px);
+  max-height: min(616px, calc(100dvh - var(--top) - 16px));
+  margin: var(--top) auto auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 22px;
   color: var(--pal-text);
-  background: color-mix(in srgb, var(--gx-elevated, #1b1d1d) 80%, transparent);
+  background: color-mix(in srgb, var(--gx-elevated, #1b1d1d) 96%, transparent);
   -webkit-backdrop-filter: blur(32px) saturate(1.7);
   backdrop-filter: blur(32px) saturate(1.7);
   box-shadow:
@@ -22,7 +24,7 @@
     0 40px 120px -20px rgba(0, 0, 0, 0.6),
     0 2px 10px rgba(0, 0, 0, 0.2);
   scrollbar-gutter: auto;
-  animation: paletteIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: paletteIn 210ms var(--gx-ease) backwards;
 }
 .palette::backdrop {
   background: rgba(0, 0, 0, 0.34);
@@ -47,15 +49,13 @@
 @keyframes paletteOut {
   to {
     opacity: 0;
-    filter: blur(6px);
-    transform: translateY(-6px) scale(0.97);
+    transform: translateY(-4px) scale(0.99);
   }
 }
 @keyframes paletteIn {
   from {
     opacity: 0;
-    filter: blur(8px);
-    transform: perspective(1400px) translate3d(0, -14px, -30px) rotateX(-7deg) scale(0.96);
+    transform: translateY(-6px) scale(0.99);
   }
 }
 
@@ -69,7 +69,7 @@
   border-bottom: 1px solid var(--pal-line);
   color: var(--pal-muted);
 }
-.field input {
+.palette .field input {
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -78,15 +78,20 @@
   outline: none;
   color: var(--pal-text);
   background: transparent;
-  font: 450 16px/1 var(--gx-font, inherit);
+  font: 450 16px/1.4 var(--gx-font);
   letter-spacing: -0.01em;
 }
-.palette .field input[role="combobox"]:focus-visible {
+dialog.palette[open] .field input[role="combobox"]:focus-visible {
   outline: none !important;
 }
-.field:focus-within {
-  border-color: var(--gx-accent);
-  box-shadow: inset 0 -1px var(--gx-accent);
+.field:has(input:focus) {
+  border-color: color-mix(in srgb, var(--gx-accent) 55%, var(--pal-line));
+}
+.field:has(input:focus) > svg {
+  color: var(--gx-accent);
+}
+@media (forced-colors: active) {
+  .field:focus-within { outline: 2px solid Highlight; outline-offset: -3px; }
 }
 .field input::placeholder {
   color: var(--pal-muted);
@@ -122,6 +127,7 @@
 .list {
   flex: 1 1 auto;
   min-height: 0;
+  overflow-wrap: anywhere;
   padding: 6px 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -214,28 +220,49 @@
   color: var(--pal-muted);
   text-align: center;
 }
-.tabs { display: flex; flex: 0 0 auto; gap: 2px; padding: 8px 10px 4px; overflow-x: auto; scrollbar-width: none; }
-.tabs::-webkit-scrollbar { display: none; }
-.tabs button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; color: var(--pal-muted); background: transparent; font: 520 13px/1 var(--gx-font, inherit); cursor: pointer; }
+.tabs {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 12px 4px;
+}
+.tabs button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--pal-muted);
+  background: transparent;
+  font: 520 13px/1.2 var(--gx-font, inherit);
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms;
+}
 .tabs button[aria-selected="true"] { color: var(--pal-text); background: color-mix(in srgb, var(--pal-text) 11%, transparent); }
 .clear { display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; color: var(--pal-muted); background: transparent; cursor: pointer; }
 .meta { flex: none; max-width: 38%; overflow: hidden; color: var(--pal-muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.enter { display: none; flex: none; color: var(--pal-muted); font-size: 13px; }
-.row[data-active] .enter { display: block; }
-@media (hover: hover) and (pointer: fine) { .tabs button:hover, .clear:hover { color: var(--pal-text); } }
+.enter { visibility: hidden; flex: none; color: var(--pal-muted); font-size: 13px; }
+.row[data-active] .enter { visibility: visible; }
+@media (hover: hover) and (pointer: fine) {
+  .tabs button:not([aria-selected="true"]):hover, .clear:hover {
+    background: color-mix(in srgb, var(--pal-text) 6%, transparent);
+    color: var(--pal-text);
+  }
+}
 
 .footer {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 16px;
-  height: 42px;
-  padding: 0 16px;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  min-height: 42px;
+  padding: 8px 16px;
   border-top: 1px solid var(--pal-line);
   color: var(--pal-muted);
   font-size: 12px;
 }
-.footer span {
+.footer > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -351,23 +378,39 @@
   gap: 6px;
 }
 
-@media (max-width: 640px) {
-  .palette {
-    margin-top: 12px;
-    max-height: calc(100dvh - 24px);
+@media (max-width: 660px), (max-height: 480px) {
+  dialog.palette {
+    --top: max(8px, env(safe-area-inset-top));
+    width: min(720px, calc(100vw - 16px));
+    border-radius: 18px;
   }
-  .footer span:not(:first-child):not(:nth-child(2)) {
-    display: none;
-  }
+  .field { height: 52px; padding: 0 8px 0 14px; gap: 8px; }
+  .clear { width: 36px; height: 40px; }
+  .tabs { padding: 6px 8px; gap: 2px; }
+  .tabs button { min-height: 38px; padding: 0 9px; }
+  .row { gap: 9px; padding: 7px 8px; }
+  .row .shortcut, .enter, .footer { display: none; }
+  .meta { max-width: 30%; font-size: 11.5px; }
+}
+@media (max-width: 540px) {
+  .tabs button { flex: 1 0 21%; padding: 0 4px; }
+  .tabs button:nth-child(n + 5) { flex-basis: 28%; }
+}
+@media (max-width: 359px) {
+  .tabs button { font-size: 12px; }
+  .meta { display: none; }
+}
+@media (max-height: 400px) {
+  .tabs button { min-height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .palette,
-  .scope {
+  dialog.palette, .palette[data-closing], .scope {
     animation: none;
   }
+  .tabs button { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .palette {
+  dialog.palette {
     background: var(--gx-elevated, #1b1d1d);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

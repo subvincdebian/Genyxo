@@ -104,13 +104,18 @@ export function WorkspaceDialog({ title, onClose, children, wide = false, classN
 
 export function WorkspaceMenu({ children, onClose, anchor, trigger, positionTarget, className = "", placement = "bottom" }: { children: ReactNode; onClose: () => void; anchor?: { x: number; y: number }; trigger?: HTMLElement | null; positionTarget?: HTMLElement | null; className?: string; placement?: "top" | "bottom" | "right" | "auto" }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; }, [onClose]);
-  // However a menu closes (a pick, Esc, a click outside), it shrinks away instead of vanishing.
+  // A Strict Mode setup/cleanup cycle or a cancelled open never painted a
+  // menu. Only leave an exit copy once the positioned menu reached a frame.
   useLayoutEffect(() => {
     const element = ref.current;
-    return () => leaveGhost(element, MENU_EXIT, 150);
+    let painted = false;
+    const frame = requestAnimationFrame(() => { painted = true; });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (painted) leaveGhost(element, MENU_EXIT, 135);
+    };
   }, []);
   useLayoutEffect(() => {
     const element = ref.current; if (!element) return;
@@ -138,8 +143,15 @@ export function WorkspaceMenu({ children, onClose, anchor, trigger, positionTarg
         else { x = target.left; y = target.bottom + 6; }
       }
     }
-    setStyle({ left: Math.max(8, Math.min(x, innerWidth - box.width - 8)), top: Math.max(8, Math.min(y, innerHeight - box.height - 8)), visibility: "visible", ...(maxHeight ? { maxHeight } : {}), transformOrigin: side === "top" ? "bottom left" : "top left" });
-    element.style.visibility = "visible";
+    const left = Math.max(8, Math.min(x, innerWidth - box.width - 8));
+    const top = Math.max(8, Math.min(y, innerHeight - box.height - 8));
+    // Anchor the scale to the trigger, including menus clamped against an edge.
+    const originX = target && left < target.left ? Math.min(box.width, target.right - left) : 0;
+    const originY = side === "top" ? box.height : Math.min(box.height, Math.max(0, anchorY - top));
+    Object.assign(element.style, {
+      left: `${left}px`, top: `${top}px`, maxHeight: maxHeight ? `${maxHeight}px` : "",
+      transformOrigin: `${originX}px ${originY}px`, visibility: "visible",
+    });
     const first = element.querySelector<HTMLElement>('button:not(:disabled),a[href],[role="menuitem"]'); first?.focus({ preventScroll: true });
     // A trigger click is handled at click time, before React can reopen the menu.
     // Closing on its pointerdown would unmount this handler before that click.
@@ -161,7 +173,7 @@ export function WorkspaceMenu({ children, onClose, anchor, trigger, positionTarg
     document.addEventListener("scroll", scroll, true);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("click", toggle, true); document.removeEventListener("keydown", escape, true); window.removeEventListener("resize", resize); document.removeEventListener("scroll", scroll, true); if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, [anchor?.x, anchor?.y, placement, trigger, positionTarget]);
-  return createPortal(<div ref={ref} role="menu" className={`ws-menu ${className}`} style={style} onKeyDown={(event) => {
+  return createPortal(<div ref={ref} role="menu" className={`ws-menu ${className}`} style={{ visibility: "hidden" }} onKeyDown={(event) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();

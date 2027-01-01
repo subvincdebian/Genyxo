@@ -59,6 +59,7 @@ skills|Skills|Навички|Habilidades|Skills|Compétences
 settings|Settings|Налаштування|Ajustes|Einstellungen|Réglages
 quick|Quick actions|Швидкі дії|Acciones rápidas|Schnellaktionen|Actions rapides
 recent|Recents|Нещодавні|Recientes|Zuletzt|Récents
+search|Search workspace|Пошук у просторі|Buscar en el espacio|Im Arbeitsbereich suchen|Rechercher dans l’espace
 placeholder|Search chats, projects, files and actions|Пошук чатів, проєктів, файлів і дій|Busca chats, proyectos, archivos y acciones|Chats, Projekte, Dateien und Aktionen suchen|Rechercher chats, projets, fichiers et actions
 find|Search in “{name}”|Пошук у «{name}»|Buscar en «{name}»|In „{name}“ suchen|Rechercher dans « {name} »
 clear|Clear|Очистити|Borrar|Leeren|Effacer

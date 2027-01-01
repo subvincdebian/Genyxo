@@ -222,7 +222,10 @@
 @keyframes gx-submenu-in { from { opacity: 0; transform: translateX(-6px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes gx-submenu-in-left { from { opacity: 0; transform: translateX(6px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 /* Lighter glass for the main menus too. */
-.ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 86%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+.ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 92%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+@media (pointer: coarse) {
+  .ws-menu.ws-submenu, .ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 97%, transparent); }
+}
 @media (prefers-reduced-transparency: reduce) { .ws-menu.ws-submenu, .ws-menu:not(.ws-submenu) { background: var(--gx-surface-2); backdrop-filter: none; } }
 
 

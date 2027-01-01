@@ -10,6 +10,7 @@
 }
 .gx-home .navbar .nav-container { width: 100%; min-height: 44px; }
 .gx-home .navbar :is(a, button, .nav-links) { pointer-events: auto; }
+.gx-home .navbar a.gx-sign-in { text-decoration: none; }
 .gx-home .navbar[data-surface="demo"] { --glass-tint: rgb(195 234 216 / 65%); }
 .gx-home .navbar[data-surface="dark"],
 .gx-home .navbar[data-surface="footer"] { --glass-tint: rgb(172 220 201 / 70%); --glass-blur: 26px; }

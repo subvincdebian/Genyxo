@@ -148,6 +148,37 @@ test("pin, move and preferences update the real API and restore section ownershi
   await expect(page.locator(".ws-sidebar-recent").locator('[data-workspace-chat="31"]')).toBeVisible();
 });
 
+test("sidebar popovers open at their anchor without a second surface", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/chat");
+  const triggers = [
+    page.getByRole("button", { name: "More", exact: true }),
+    page.locator('[data-workspace-chat="31"] .ws-row-actions button').first(),
+    page.locator('[data-workspace-project="5"] .ws-row-actions button').first(),
+    page.locator(".ws-sidebar-footer button"),
+  ];
+  for (const trigger of triggers) {
+    await trigger.hover();
+    await trigger.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const frames = await menu.evaluate(async node => {
+      if (!(node instanceof HTMLElement)) throw new Error("Expected a menu element");
+      const boxes = [];
+      for (let i = 0; i < 5; i++) {
+        await new Promise(requestAnimationFrame);
+        boxes.push([document.querySelectorAll(".ws-menu").length, node.offsetLeft, node.offsetTop]);
+      }
+      return boxes;
+    });
+    expect(frames[0][0]).toBe(1);
+    for (const frame of frames) expect(frame).toEqual(frames[0]);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".ws-menu")).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("project accordion persists by user across reload", async ({page}) => {
   await page.goto("/chat");
   await page.getByRole("button", {name: "Expand sidebar: Research", exact: true}).click();
@@ -245,6 +276,30 @@ test("hidden sections move to More and the new order survives a reload", async (
   await more.click();
   await expect(page.getByRole("menuitem", { name: "Library", exact: true })).toBeVisible();
 });
+
+for (const width of [1440, 320]) {
+  test(`sidebar search keeps its header still and fits all filters at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+    await page.goto("/chat");
+    if (width === 320) await page.locator("#workspaceMobileToggle").click();
+    await page.locator(".ws-header-actions button").first().click();
+    const dialog = page.getByRole("dialog");
+    const field = dialog.getByRole("combobox");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveCSS("outline-style", "none");
+    const headerTop = () => dialog.evaluate(node => (node as HTMLDialogElement).offsetTop);
+    const top = await headerTop();
+    for (const tab of ["Actions", "Chats"]) {
+      await dialog.getByRole("tab", { name: tab, exact: true }).click();
+      await expect(field).toBeFocused();
+      expect(await headerTop()).toBe(top);
+      expect(await dialog.evaluate(node => [node, ...node.querySelectorAll('[role="tablist"], [role="listbox"], footer')]
+        .every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
+    }
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
 
 test("search switches type with the arrow keys and opens a project", async ({ page }) => {
   await page.goto("/chat");

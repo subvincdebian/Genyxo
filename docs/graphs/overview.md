@@ -42,7 +42,7 @@ An arrow points from a consumer to its dependency. Development dependencies are 
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 55 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 5 | 5 | 18 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 550 | 1517 | 6199 | 0 | 41 | 0 |
+| [apps/web](../../apps/web) | 550 | 1518 | 6200 | 0 | 41 | 0 |
 | [apps/workers](../../apps/workers) | 15 | 25 | 73 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 3 | 3 | 24 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -134,4 +134,4 @@ flowchart LR
 
 The type and direction of a relation are available in `relations`. A decorator does not prove that a foreign key exists in a particular database.
 
-<!-- structure 6bd2a726452eb205178e5db5e9d7091ab71cdea195520db1b3326d4b0436f368 -->
+<!-- structure 38ecf0ff96db9b45c6ba135560ad60eea53504b3f390922603f45facdc0ac421 -->
