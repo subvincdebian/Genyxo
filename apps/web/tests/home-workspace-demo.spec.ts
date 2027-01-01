@@ -74,12 +74,31 @@ test("the voice button opens a live call that can be ended", async ({ page }) =>
 });
 
 test("route stylesheets are gated by an html class, not :has()", async ({ page }) => {
-  await page.goto("/");
+  const response = await page.goto("/");
+  const html = await response!.text();
+  expect(html.match(/<script[^>]*>document\.documentElement\.classList\.add\("gx-scope-home"\)/g)).toHaveLength(1);
   await expect(page.locator("html")).toHaveClass(/gx-scope-home/);
   const hasGates = await page.evaluate(() => [...document.styleSheets].reduce((count, sheet) => {
     try { return count + [...sheet.cssRules].filter(rule => /:root:has\((\.gx-route-|\.workspace-shell)/.test(rule.cssText)).length; } catch { return count; }
   }, 0));
   expect(hasGates).toBe(0);
+});
+
+test("client navigation applies the home scope without mounting an inline script", async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", message => {
+    if (message.text().includes("Encountered a script tag")) warnings.push(message.type());
+  });
+  await page.goto("/models");
+  await page.locator('header a[href="/"]').first().click();
+  await expect(page.locator("html")).toHaveClass(/gx-scope-home/);
+  const signIn = page.locator("#loginBtn");
+  await expect(signIn).toHaveCSS("text-decoration-line", "none");
+  await signIn.hover();
+  await expect(signIn).toHaveCSS("text-decoration-line", "none");
+  await page.goBack();
+  await expect(page.locator("html")).not.toHaveClass(/gx-scope-home/);
+  expect(warnings).toEqual([]);
 });
 
 test("on a phone the chapters are buttons that play their scene, in the lite tier", async ({ page }) => {

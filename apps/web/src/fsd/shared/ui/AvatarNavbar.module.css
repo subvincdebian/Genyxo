@@ -12,6 +12,14 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-gx-motion="on"])) .trigger {
+    transition: scale 150ms ease;
+  }
+  :global(html:not([data-gx-motion="on"])) .trigger:active {
+    scale: 0.96;
+  }
+}
 .trigger:focus:not(:focus-visible) {
   outline: none;
 }

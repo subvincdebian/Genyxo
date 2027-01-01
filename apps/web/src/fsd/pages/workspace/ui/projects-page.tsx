@@ -236,7 +236,7 @@ function ProjectDetail({ project, change, onBack }: { project: WorkspaceProject;
     <section className="pj-block">
       <header><h2>{copy("context", "Context")}{files.length > 0 && <small>{files.length}/{PROJECT_FILES}</small>}</h2></header>
       <div className="pc-context" role="group" aria-label={copy("context", "Context")} {...drop}>
-        {chips.length ? <ContextChips items={chips} disabled={adding} /> : <p>{copy("dropHere", "Drop files or a folder here, or add…")}</p>}
+        {chips.length ? <ContextChips items={chips} disabled={adding} /> : <p>{copy("dropHere", "Add files or a folder")}</p>}
         <AddContext taken={taken} repository={project.repository ?? null} onAdd={add} busy={adding} />
       </div>
     </section>

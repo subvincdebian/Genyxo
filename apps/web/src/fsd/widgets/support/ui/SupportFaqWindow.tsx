@@ -1,38 +1,56 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
+import { usePlatformStore } from "@/shared/model/platform-store";
+import { useFocusTrap } from "@/shared/lib/use-focus-trap";
 import type { SyntheticEvent } from "react";
 
 import { Localized } from "@/shared/i18n";
 import styles from "./SupportFaqWindow.module.css";
 
-// features/support/model/support-inline1.js drives this panel: it toggles
-// #faqWindow.active, #faqMenu, #faqBackBtn and .faq-content-page.active, and
-// scrolls .faq-body. Those ids and hook classes must stay.
 export function SupportFaqWindow({
-  dispatch,
   ready,
 }: {
   dispatch: (name: string, event: SyntheticEvent<Element>) => unknown;
   ready: boolean;
 }) {
+  const open = usePlatformStore((s) => s.faqOpen);
+  const setOpen = usePlatformStore((s) => s.setFaqOpen);
+  const [page, setPage] = useState("");
+  const panel = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const lastTopic = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    setPage("");
+  };
+  useFocusTrap(panel, open, close);
+  useEffect(() => () => setOpen(false), [setOpen]);
+  useEffect(() => {
+    if (!open) return;
+    body.current?.scrollTo(0, 0);
+    (page ? back.current : lastTopic.current)?.focus();
+  }, [open, page]);
   const topics = [
-    { action: "support-0", key: "faq.general", label: "General Questions" },
-    { action: "support-1", key: "faq.subscription", label: "Credits and Payment" },
-    { action: "support-2", key: "faq.models", label: "Models (GPT, Gemini)" },
-    { action: "support-3", key: "faq.tech", label: "Technical problems" },
+    { action: "general", key: "faq.general", label: "General Questions" },
+    { action: "subscription", key: "faq.subscription", label: "Credits and Payment" },
+    { action: "models", key: "faq.models", label: "Models (GPT, Gemini)" },
+    { action: "errors", key: "faq.tech", label: "Technical problems" },
   ];
   return (
     <aside
       id="faqWindow"
-      className={styles.window}
+      role="dialog" ref={panel} inert={!open}
+      className={open ? styles.window + " active" : styles.window}
       aria-labelledby="faqWindowTitle"
     >
       <div className={styles.header}>
         <button
           type="button"
           disabled={!ready}
-          id="faqBackBtn"
+          id="faqBackBtn" ref={back} onClick={() => setPage("")}
           className={styles.iconButton}
-          style={{ visibility: "hidden" }}
+          style={{ visibility: page ? "visible" : "hidden" }}
           aria-label="Back"
         >
           <i className="fas fa-arrow-left" aria-hidden="true"></i>
@@ -49,7 +67,7 @@ export function SupportFaqWindow({
         <button
           type="button"
           disabled={!ready}
-          id="faqCloseBtn"
+          id="faqCloseBtn" onClick={close}
           className={styles.iconButton}
           aria-label="Close"
         >
@@ -57,14 +75,14 @@ export function SupportFaqWindow({
         </button>
       </div>
 
-      <div className={`${styles.body} faq-body`}>
-        <div id="faqMenu" className={styles.menu}>
+      <div ref={body} className={`${styles.body} faq-body`}>
+        <div id="faqMenu" style={page ? { display: "none" } : undefined} className={styles.menu}>
           {topics.map((topic) => (
             <button
               key={topic.action}
               type="button"
               className={styles.topic}
-              onClick={(event) => dispatch(topic.action, event)}
+              onClick={(event) => { lastTopic.current = event.currentTarget; setPage(topic.action); }}
             >
               <Localized
                 as="span"
@@ -78,7 +96,7 @@ export function SupportFaqWindow({
           ))}
         </div>
 
-        <div id="page-general" className={`${styles.page} faq-content-page`}>
+        <div id="page-general" className={`${styles.page} faq-content-page${page === "general" ? " active" : ""}`}>
           <Localized
             as="h4"
             translationKey="faq.general_title"
@@ -115,7 +133,7 @@ export function SupportFaqWindow({
 
         <div
           id="page-subscription"
-          className={`${styles.page} faq-content-page`}
+          className={`${styles.page} faq-content-page${page === "subscription" ? " active" : ""}`}
         >
           <Localized
             as="h4"
@@ -191,7 +209,7 @@ export function SupportFaqWindow({
           </Localized>
         </div>
 
-        <div id="page-models" className={`${styles.page} faq-content-page`}>
+        <div id="page-models" className={`${styles.page} faq-content-page${page === "models" ? " active" : ""}`}>
           <Localized
             as="h4"
             translationKey="faq.models_diff"
@@ -206,7 +224,7 @@ export function SupportFaqWindow({
           </p>
         </div>
 
-        <div id="page-errors" className={`${styles.page} faq-content-page`}>
+        <div id="page-errors" className={`${styles.page} faq-content-page${page === "errors" ? " active" : ""}`}>
           <h4>{"Why is the chat not responding?"}</h4>
           <p>
             {

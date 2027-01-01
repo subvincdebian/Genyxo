@@ -173,7 +173,13 @@ Phone control: off by default and separate for each chat. The QR code works once
 
 `Ctrl+K` opens one search with type tabs: All, Chats, Projects, Library, Scheduled, Plugins, Actions; desktop adds Code and Files of the open folder. `↑` `↓` choose a row, `←` `→` switch the type when the caret is at the edge of the text, `↵` opens. An empty search shows quick actions and recent chats.
 
+In web search the input stays at the same height when switching filters. Tabs wrap on narrow screens and only the results scroll. The search icon and the line under the field indicate focus together. The trailing button clears a query or closes an empty search. Sidebar menus open at their measured anchors. Only a menu that reached a frame may animate out.
+
 ## Sidebar
+
+If workspace loading fails, show the localized fallback with a retry button. Keep server diagnostics out of the sidebar. A signed-out session retains its sign-in actions.
+
+When projects are enabled, the web sidebar keeps **Create project** available even before the first project exists. Touch users can see the action without hovering.
 
 **More** lists the sections the user removed and **Edit sidebar…**. The editor has a checkbox and a drag handle for every section; arrow keys on the handle move a row. **Done** saves `preferences.sidebar` (`order`, `hidden`) to the account, so the site and desktop match. A section unknown to a client keeps its saved place. A failed save returns the earlier layout.
 
@@ -277,4 +283,10 @@ The canonical portable snapshot is versioned JSON with format `genyxo-theme`, bo
 
 Select menus follow their visible trigger during scrolling. When a trigger leaves the viewport or is fully clipped by a scrolling ancestor, its menu closes without restoring focus or scrolling the page back to the trigger.
 
-Chat quick theme selection persists separately as `genyxo.workspace.theme`; account mode remains in `theme` and palettes in `genyxo.appearance`. Your theme removes the workspace override. Reloads, route changes, OS changes and storage events keep the selected mode and palette synchronized. Other application pages use account appearance; Home clears override tokens. Credit amounts use foreground contrast, while action labels use on-accent contrast. `#language` resolves to Appearance, expands Additional settings, waits for its reveal, then scrolls and focuses the interface-language control, including repeated same-page menu clicks and reduced motion.
+Chat quick theme selection persists separately as `genyxo.workspace.theme`; account mode remains in `theme` and palettes in `genyxo.appearance`. Your theme removes the workspace override. Reloads, route changes, OS changes and storage events keep the selected mode and palette synchronized. Other application pages use account appearance; Home clears override tokens. Credit amounts use foreground contrast, while action labels use on-accent contrast. `#language` opens General and focuses the interface language control. The profile menu also supports inline language changes with retry.
+
+## Workspace controls and mobile navigation
+
+Opening the model picker from the keyboard moves focus into search. Escape restores the trigger. Favorites and the four most recent explicit choices are device preferences scoped to the current account. They never change a model ID, its price or the landing demo. Tab exits the add menu without invoking its highlighted action.
+
+On small screens the settings chooser presents groups and setting-level search in a modal sheet. It uses the existing navigation and unsaved-change guard. An empty inbox has no bulk read action. Legal navigation keeps a 44 px target separate from the wordmark, and document links lead to named sections. The scheduled task preview follows the server's wall-clock schedule in the selected time zone, including month ends. Only the server schedules execution.

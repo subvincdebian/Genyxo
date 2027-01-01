@@ -235,3 +235,25 @@ Backend e2e requires real test MySQL/Redis. The infrastructure tests
 use mocked Docker/kubectl; Helm tests check real rendering.
 These checks do not replace a staging rollout, CNI/Ingress checks, Redis failover,
 backup restoration and load testing before production.
+
+## Production page checks
+
+After a successful Vercel Production deployment or a completed Helm upgrade,
+`.github/workflows/check-production.yml` checks the public site at
+`https://genyxo.com`. Run **Production page checks** manually in Actions to
+repeat it. The workflow uses the default branch and never accepts a URL,
+cookies or credentials from the deployment event.
+
+The guest check exercises both health endpoints, 21 desktop routes in Chromium
+and nine mobile routes in WebKit. It scrolls the catalog to load off-screen
+logos. It fails on HTTP errors, failed network requests, missing checkout
+methods, repeated document loads, blank or broken pages, horizontal overflow,
+console errors and preload or policy warnings. It reports the route and failure
+category without recording response bodies. A failure requires investigation
+in Actions and does not roll back the release.
+
+To check the local Docker stack with Playwright browsers installed, run
+`node apps/web/scripts/check-release.mjs --local` from the repository root.
+Run `pnpm --filter genyxo-frontend exec playwright install chromium webkit`
+if the browser binaries are missing. Guest checks do not submit forms,
+complete payments, validate signed-in account data or verify a release SHA.

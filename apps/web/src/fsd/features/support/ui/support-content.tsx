@@ -1,5 +1,7 @@
 "use client";
 
+import { usePlatformStore } from "@/shared/model/platform-store";
+import { useHydrated } from "@/shared/lib/use-hydrated";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/shared/i18n";
@@ -60,6 +62,8 @@ function Requests({ account }: { account: string }) {
 }
 
 export function SupportContent() {
+  const hydrated = useHydrated();
+  const setFaqOpen = usePlatformStore((s) => s.setFaqOpen);
   const { t } = useLanguage();
   const account = useAccount();
   return (
@@ -75,7 +79,7 @@ export function SupportContent() {
             "Tell us what went wrong or what you need. Our team replies here, usually within a day.",
           )}
         </p>
-        <button type="button" id="openFaqBtn" className={styles.faqButton}>
+        <button type="button" id="openFaqBtn" disabled={!hydrated} aria-haspopup="dialog" onClick={() => setFaqOpen(true)} className={styles.faqButton}>
           <i className="fas fa-circle-question" aria-hidden="true" />
           <span>{t("faq.title", "Help & FAQ")}</span>
         </button>

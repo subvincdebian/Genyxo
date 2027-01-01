@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   SITE_DESCRIPTION,
   SITE_IMAGE,
@@ -27,6 +27,13 @@ import "@/shared/styles/theme.css";
 import "@/shared/styles/fonts.css";
 import "@/shared/styles/avatar.css";
 import "@/shared/ui/appearance.css";
+// Consume the error boundary stylesheet that Next preloads on every route.
+import "@/shared/ui/StatusPage.module.css";
+
+// Decide the device tier once per document, including visits that reach home
+// via client navigation. Only home effects and scoped styles consume gx-lite.
+const LITE_SCRIPT =
+  "(function(){var n=navigator,m=window.matchMedia;if(m('(pointer:coarse)').matches||m('(max-width:850px)').matches||(n.hardwareConcurrency||8)<=4||(n.deviceMemory||8)<=4)document.documentElement.classList.add('gx-lite')})()";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -63,15 +70,19 @@ export const metadata: Metadata = {
   },
   appleWebApp: { title: SITE_NAME, statusBarStyle: "black-translucent" },
 };
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0c0d0d" },
-    { media: "(prefers-color-scheme: light)", color: "#fbfcfb" },
-  ],
-  interactiveWidget: "resizes-content",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const ua = (await headers()).get("user-agent") ?? "";
+  return {
+    width: "device-width",
+    initialScale: 1,
+    themeColor: [
+      { media: "(prefers-color-scheme: dark)", color: "#0c0d0d" },
+      { media: "(prefers-color-scheme: light)", color: "#fbfcfb" },
+    ],
+    // Keep keyboard resizing on Chromium. WebKit rejects this directive.
+    ...(/(?:Chrome|Chromium)\//.test(ua) && { interactiveWidget: "resizes-content" }),
+  };
+}
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const requestHeaders = await headers();
   const { language } = splitLocale(requestHeaders.get("x-pathname") ?? "/");
@@ -80,15 +91,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={language} suppressHydrationWarning>
       <head>
-        <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
         <style dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_CSS }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: LITE_SCRIPT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: CIRCLE_TRANSITION_SCRIPT }} />
       </head>
       <body data-gx-ui-root="">
         <AppQueryProvider>
           <LanguageProvider>
             <DeviceIdentity />
-            <SessionCookieSync />
+            <SessionCookieSync hasSessionCookie={Boolean((await cookies()).get("gx_session")?.value)} />
             <InteractionSync />
             <AppearanceSync />
             <NotificationSync />

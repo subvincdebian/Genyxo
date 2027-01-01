@@ -13,11 +13,16 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
     const nav = page.querySelector<HTMLElement>(".navbar .nav-links")!;
     const bubble = nav.querySelector<HTMLElement>(".gx-nav-bubble")!;
     const navLinks = [...nav.querySelectorAll<HTMLAnchorElement>("a")];
-    const moveBubble = (link: HTMLElement) => { bubble.style.width = `${link.offsetWidth}px`; bubble.style.transform = `translateX(${link.offsetLeft}px)`; };
-    const enterNav = (event: Event) => { const link = (event.target as HTMLElement).closest("a"); if (link && nav.contains(link)) moveBubble(link); };
-    const leaveNav = () => moveBubble(nav.querySelector<HTMLElement>(".active") || navLinks[0]);
-    nav.addEventListener("pointerover", enterNav); nav.addEventListener("focusin", enterNav); nav.addEventListener("pointerleave", leaveNav);
-    const navSize = new ResizeObserver(leaveNav); navSize.observe(nav);
+    const navbar = nav.closest<HTMLElement>(".navbar") ?? page;
+    const moveBubble = () => {
+      const link = nav.querySelector<HTMLElement>(".active") ?? navLinks[0];
+      bubble.style.width = link.offsetWidth + "px";
+      bubble.style.transform = "translateX(" + link.offsetLeft + "px)";
+      navbar.style.setProperty("--links-width", nav.offsetWidth + "px");
+    };
+    const navSize = new ResizeObserver(moveBubble);
+    navSize.observe(nav);
+    navLinks.forEach(link => navSize.observe(link));
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const fine = matchMedia("(pointer: fine)");
     let particles: Particle[] = [], paint = 0, scrollFrame = 0, last = 0, onScreen = true;
@@ -26,24 +31,36 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
     const clear = () => { cancelAnimationFrame(paint); paint = 0; particles = []; ctx.clearRect(0, 0, width, height); };
     const enabled = () => !reduced.matches && !document.hidden && onScreen;
     const sync = () => { hero.classList.toggle("gx-motion-still", !enabled()); if (!enabled()) clear(); updateScroll(); };
-    // Scroll work only writes what changed and never reads layout: section
+    // Avoid layout reads between changes of the active link. Section
     // offsets are measured on resize, and the navbar morph variable lives on the
     // navbar itself so a scroll frame restyles only the navbar.
-    const navbar = nav.closest<HTMLElement>(".navbar") ?? page;
-    let sections = { about: Infinity, products: Infinity };
+    let sections = { about: Infinity, products: Infinity, compare: Infinity, footer: Infinity };
     let lastProgress = -1, lastCompact: boolean | null = null, lastHref = "";
     const measureSections = () => {
       const top = (id: string) => { const el = page.querySelector<HTMLElement>(id); return el ? el.getBoundingClientRect().top + window.scrollY : Infinity; };
-      sections = { about: top("#about"), products: top("#products") };
-      lastHref = "";
+      sections = { about: top("#about"), products: top("#products"), compare: top("#compare"), footer: top(".gx-footer") };
     };
     function updateScroll() {
       scrollFrame = 0;
       const y = window.scrollY;
-      const progress = Math.round(Math.min(1, y / 150) * 100) / 100;
-      if (progress !== lastProgress) { lastProgress = progress; navbar.style.setProperty("--nav-progress", String(progress)); }
-      const compact = y > 35;
+      const fraction = Math.max(0, Math.min(1, (y - 28) / 150));
+      const smooth = fraction * fraction * (3 - 2 * fraction);
+      const progress = reduced.matches ? Number(y > 96) : Math.round(smooth * 1000) / 1000;
+      if (progress !== lastProgress) {
+        lastProgress = progress;
+        navbar.style.setProperty("--nav-progress", String(progress));
+        navbar.toggleAttribute("data-condensed", progress === 1);
+        navbar.toggleAttribute("data-hide-brand", progress >= .225);
+      }
+      const compact = progress > 0;
       if (compact !== lastCompact) { lastCompact = compact; page.classList.toggle("gx-nav-compact", compact); }
+      const center = y + 46;
+      const surface = center >= sections.footer ? "footer"
+        : center >= sections.about ? "light"
+        : center >= sections.products ? "packs"
+        : center >= sections.compare ? "dark"
+        : y > innerHeight * .67 ? "demo" : "hero";
+      if (navbar.dataset.surface !== surface) navbar.dataset.surface = surface;
       const edge = innerHeight * .35;
       const activeHref = y >= sections.about - edge ? "#about" : y >= sections.products - edge ? "#products" : "#home";
       if (activeHref === lastHref) return;
@@ -53,8 +70,12 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
         link.classList.toggle("active", active);
         if (active) link.setAttribute("aria-current", "location"); else link.removeAttribute("aria-current");
       }
-      const activeLink = navLinks.find(link => link.getAttribute("href") === activeHref);
-      if (activeLink) moveBubble(activeLink);
+      moveBubble();
+      if (!reduced.matches && nav.offsetWidth) {
+        bubble.animate([{ scale: "1" }, { scale: "1.08 0.97", offset: .38 }, { scale: "1" }], {
+          duration: 320, easing: "ease-out",
+        });
+      }
     }
     const scroll = () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll); };
     const resize = () => { measureSections(); const r = hero.getBoundingClientRect(); width = r.width; height = Math.min(r.height, innerHeight * 1.4); const dpr = Math.min(devicePixelRatio, 1.5); canvas.width = width * dpr; canvas.height = height * dpr; canvas.style.height = `${height}px`; ctx.setTransform(dpr,0,0,dpr,0,0); updateScroll(); };
@@ -86,6 +107,6 @@ export function useHomeMotion(root: RefObject<HTMLElement | null>, canvasRef: Re
     const sectionSize = new ResizeObserver(() => { measureSections(); updateScroll(); }); sectionSize.observe(page);
     window.addEventListener("load", measureSections);
     resize(); sync();
-    return () => { navSize.disconnect(); nav.removeEventListener("pointerover", enterNav); nav.removeEventListener("focusin", enterNav); nav.removeEventListener("pointerleave", leaveNav); clear(); cancelAnimationFrame(scrollFrame); observer.disconnect(); size.disconnect(); hero.removeEventListener("pointermove",pointer); window.removeEventListener("scroll",scroll); window.removeEventListener("resize",resize); document.removeEventListener("visibilitychange",sync); reduced.removeEventListener("change",sync); page.classList.remove("gx-nav-compact"); navbar.style.removeProperty("--nav-progress"); window.removeEventListener("load", measureSections); sectionSize.disconnect(); };
+    return () => { navSize.disconnect(); clear(); cancelAnimationFrame(scrollFrame); observer.disconnect(); size.disconnect(); hero.removeEventListener("pointermove",pointer); window.removeEventListener("scroll",scroll); window.removeEventListener("resize",resize); document.removeEventListener("visibilitychange",sync); reduced.removeEventListener("change",sync); page.classList.remove("gx-nav-compact"); navbar.style.removeProperty("--nav-progress"); navbar.style.removeProperty("--links-width"); delete navbar.dataset.surface; navbar.removeAttribute("data-condensed"); navbar.removeAttribute("data-hide-brand"); window.removeEventListener("load", measureSections); sectionSize.disconnect(); };
   }, [root, canvasRef]);
 }

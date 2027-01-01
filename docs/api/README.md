@@ -1,5 +1,7 @@
 # API boundaries
 
+For 5xx responses, the global Nest filter returns a generic `detail` and `message` in every environment. Use `correlationId` to trace failures. The response excludes exception text and internal parameters. Validation errors still provide field details for 4xx responses.
+
 First identify the entry process using the [routing diagram](../architecture/data-flow.md). A matching path on different services does not guarantee the same contract.
 
 | Boundary         | Entry point                                                                                                 | What to verify                                                                              |

@@ -2792,7 +2792,7 @@ html[data-theme="light"] .input-form #plusBtn:hover { color: #151a1b; }
 .credits-display #creditsBtn:hover { border-color: rgba(80,241,229,.55); background: #1e3639; }
 .credits-display #creditsBtn .credits-gem { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: rgba(34,224,212,.14); color: #48eee5; font-size: 15px; }
 .credits-display #creditsBtn .credits-unit { color: #a9bfc0; font-size: 12px; font-weight: 450; }
-.credits-display #creditsBtn .credits-cta { margin-left: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(37,217,207,.12); color: #56e9e1; font-size: 11px; }
+.credits-display #creditsBtn .credits-cta { margin-left: 4px; padding: 6px 10px; border-radius: 999px; background: var(--gx-mint); color: var(--gx-on-accent, #04120e); font-size: 12px; }
 [data-theme="light"] .credits-display #creditsBtn { color: #153234; background: #e7f4f0; border-color: #b8ddd8; }
 
 .sidebar-projects { margin: 8px 10px 2px; }

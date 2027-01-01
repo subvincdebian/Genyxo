@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 export type AutoPreference = "economy" | "balanced" | "quality";
 export const AUTO_PREFERENCES: readonly AutoPreference[] = ["economy", "balanced", "quality"];
 
-const FAVORITES = "genyxo:model-favorites";
 const PREFERENCE = "genyxo:auto-preference";
 const CHOSEN = "genyxo:chat-model";
 const CHANGED = "genyxo:model-choice";
@@ -37,25 +36,6 @@ function subscribe(listener: () => void) {
     document.removeEventListener(CHANGED, listener);
     window.removeEventListener("storage", outside);
   };
-}
-
-function parseFavorites(value: string): string[] {
-  try {
-    const list: unknown = JSON.parse(value || "[]");
-    return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-export function useFavoriteModels(): [string[], (id: string) => void] {
-  const saved = useSyncExternalStore(
-    subscribe,
-    () => current(FAVORITES),
-    () => "",
-  );
-  const favorites = parseFavorites(saved);
-  return [favorites, (id) => write(FAVORITES, JSON.stringify(favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id]))];
 }
 
 export function autoPreference(): AutoPreference {

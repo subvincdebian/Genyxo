@@ -82,3 +82,12 @@ a configured backend and credentials; fixtures do not prove that they work.
 The limitations of the original application are preserved: the simulated password change,
 sending a local blob URL for the avatar.
 A selective comparison does not guarantee pixel identity of all possible states.
+
+## Session recovery
+
+The root layout passes only the presence of the HttpOnly session cookie to
+the client. Before account requests start, the browser discards an orphaned
+cookie marker and its profile cache. Legacy bearer sessions still migrate.
+A profile 401 clears only the rejected account's cache. Network errors and
+5xx responses preserve the session, preferences and drafts. The regression
+cases live in `tests/release.spec.ts`.

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/shared/ui/Select";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { hasTranslation, isSiteLanguage, localizedPath } from "@/shared/config/site";
@@ -21,20 +22,15 @@ export function LanguageSelect({ className }: { className?: string }) {
   };
 
   return (
-    <label className={className}>
+    <div className={className}>
       <span>{t("menu.language", "Language")}</span>
-      <span className="gx-footer-select">
-        <select value={lang} disabled={busy} onChange={(event) => void choose(event.target.value)}>
+      <Select variant="glass" aria-label={t("menu.language", "Language")} value={lang} disabled={busy} onChange={(event) => void choose(event.target.value)}>
           {LANGUAGES.map((language) => (
             <option key={language} value={language}>
               {LANGUAGE_NAMES[language]}
             </option>
           ))}
-        </select>
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="m5 7.5 5 5 5-5" />
-        </svg>
-      </span>
-    </label>
+        </Select>
+    </div>
   );
 }

@@ -16,7 +16,8 @@ function shouldUnoptimize(
   // Private, per-user files: the optimizer would fetch them without the session.
   if (/^\/(?:api|site-icon)\//.test(trimmed)) return true;
   const pathPart = trimmed.split(/[?#]/)[0]?.toLowerCase() ?? "";
-  if (pathPart.endsWith(".svg")) return true;
+  // The small local mark is served directly, like the other provider logos.
+  if (pathPart.endsWith(".svg") || pathPart === "/images/leonardo-mark.png") return true;
   if (/^https?:\/\//i.test(trimmed))
     return !hasExplicitDimensions || !/^https:\/\/[\w-]+\.googleusercontent\.com\//i.test(trimmed);
   return false;

@@ -281,6 +281,7 @@ function nativeAccountModules() {
           // for local
           synchronize:
             !isProduction &&
+            configService.get("GENYXO_DB_SYNC") !== "false" &&
             (configService.get<string>("DB_SYNCHRONIZE") === "true" ||
               ["development", "test"].includes(
                 configService.get<string>("NODE_ENV") || "",

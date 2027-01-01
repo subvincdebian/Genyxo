@@ -11,7 +11,7 @@ const FAMILIES: readonly [RegExp, string, boolean][] = [
   [/llama|meta/, "models/meta.svg", false],
   [/nemotron|nvidia/, "models/nvidia-nemotron.svg", false],
   [/flux|black-forest/, "flux-mark.svg", true],
-  [/lucid|phoenix|leonardo/, "leonardo-mark.png", false],
+  [/lucid|phoenix|leonardo/, "leonardo-mark.png", true],
 ];
 
 export function ModelLogo({ model }: { model: string }) {

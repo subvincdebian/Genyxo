@@ -11,7 +11,7 @@ export type WorkspaceTheme = "your" | "light" | "dark";
 const workspaceKey = "genyxo.workspace.theme";
 const isHomePath = (path: string) => /^\/(?:(?:uk|de|es|fr)\/?)?$/.test(path);
 const isWorkspacePath = (path: string) =>
-  /^\/(chat|c|library|plugins|scheduled|maps)(\/|$)/.test(path);
+  /^\/(chat|c|library|plugins|scheduled|maps|agents|projects)(\/|$)/.test(path);
 export function readAccountTheme(): Theme {
   try {
     const value = localStorage.getItem("theme");

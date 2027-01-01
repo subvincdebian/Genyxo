@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCredits } from "@/shared/lib/format-credits";
 import Link from "next/link";
 import { readWorkspaceTheme, setWorkspaceTheme, type WorkspaceTheme } from "@/shared/lib/theme";
 import { usePathname, useRouter } from "next/navigation";
@@ -132,6 +133,7 @@ export function WorkspaceSidebar({
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const menuBody = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLElement | null>(null);
+  const menuScrollTop = useRef(0);
   const [rename, setRename] = useState<Rename | null>(null);
   const [renameSaving, setRenameSaving] = useState(false);
   const [createProject, setCreateProject] = useState<{
@@ -419,6 +421,7 @@ export function WorkspaceSidebar({
     event.preventDefault();
     event.stopPropagation();
     menuTrigger.current = event.currentTarget;
+    menuScrollTop.current = scroll.current?.scrollTop ?? 0;
     const rect = event.currentTarget.getBoundingClientRect();
     const context = event.type === "contextmenu";
     const pointer = event as MouseEvent<HTMLElement>;
@@ -986,10 +989,7 @@ export function WorkspaceSidebar({
             iconButton("panel", label("collapse"), onToggle, "Ctrl+Shift+S")}
         </div>
       </header>
-      <nav
-        className="ws-sidebar-nav"
-        aria-label={t("workspace.navigation", "Workspace navigation")}
-      >
+      <div className="ws-sidebar-nav ws-sidebar-pinned">
         <WorkspaceTooltip
           label={label("newChat")}
           shortcut="Ctrl+Shift+O"
@@ -1011,50 +1011,19 @@ export function WorkspaceSidebar({
             </span>
           </button>
         </WorkspaceTooltip>
-        {navItems.map((item) => (
-          <WorkspaceTooltip
-            key={item.href}
-            label={label(item.key)}
-            disabled={!collapsed}
-          >
-            <Link
-              href={item.href}
-              className="ws-nav-item"
-              data-workspace-active={
-                pathname === item.href ? "true" : undefined
-              }
-              aria-label={label(item.key)}
-              aria-current={pathname === item.href ? "page" : undefined}
-              onClick={onCloseMobile}
-            >
-              <WorkspaceIcon name={item.icon} />
-              <span className="ws-expanded-label">{label(item.key)}</span>
-            </Link>
-          </WorkspaceTooltip>
-        ))}
-        <WorkspaceTooltip label={label("overview")} disabled={!collapsed}>
-          <button
-            type="button"
-            className="ws-nav-item ws-btn"
-            aria-label={label("overview")}
-            aria-haspopup="menu"
-            aria-expanded={menu?.kind === "overview"}
-            onClick={(event) => openMenu(event, { kind: "overview" })}
-          >
-            <WorkspaceIcon name="more" />
-            <span className="ws-expanded-label">{label("overview")}</span>
-            <span className="ws-expanded-label ws-nav-chevron">
-              <WorkspaceIcon name="chevron" size={14} />
-            </span>
-          </button>
-        </WorkspaceTooltip>
-      </nav>
+      </div>
       <div
         ref={scroll}
         className="ws-sidebar-scroll"
-        hidden={collapsed}
-        onScroll={() => {
-          if (menu?.kind === "entity") closeMenu();
+        onScroll={({ currentTarget }) => {
+          currentTarget.toggleAttribute(
+            "data-scrolled",
+            currentTarget.scrollTop > 0,
+          );
+          // A scroll event queued before the click can arrive after the menu opens.
+          if (menu && menu.kind !== "footer" && currentTarget.scrollTop !== menuScrollTop.current) {
+            closeMenu();
+          }
         }}
         onDragOver={(event) => {
           const region = scroll.current?.getBoundingClientRect();
@@ -1069,7 +1038,49 @@ export function WorkspaceSidebar({
           }
         }}
       >
-        {loading ? (
+        <nav
+          className="ws-sidebar-nav"
+          aria-label={t("workspace.navigation", "Workspace navigation")}
+        >
+          {navItems.map((item) => (
+            <WorkspaceTooltip
+              key={item.href}
+              label={label(item.key)}
+              disabled={!collapsed}
+            >
+              <Link
+                href={item.href}
+                className="ws-nav-item"
+                data-workspace-active={
+                  pathname === item.href ? "true" : undefined
+                }
+                aria-label={label(item.key)}
+                aria-current={pathname === item.href ? "page" : undefined}
+                onClick={onCloseMobile}
+              >
+                <WorkspaceIcon name={item.icon} />
+                <span className="ws-expanded-label">{label(item.key)}</span>
+              </Link>
+            </WorkspaceTooltip>
+          ))}
+          <WorkspaceTooltip label={label("overview")} disabled={!collapsed}>
+            <button
+              type="button"
+              className="ws-nav-item ws-btn"
+              aria-label={label("overview")}
+              aria-haspopup="menu"
+              aria-expanded={menu?.kind === "overview"}
+              onClick={(event) => openMenu(event, { kind: "overview" })}
+            >
+              <WorkspaceIcon name="more" />
+              <span className="ws-expanded-label">{label("overview")}</span>
+              <span className="ws-expanded-label ws-nav-chevron">
+                <WorkspaceIcon name="chevron" size={14} />
+              </span>
+            </button>
+          </WorkspaceTooltip>
+        </nav>
+        {collapsed ? null : loading ? (
           <div
             role="status"
             aria-label={label("loading")}
@@ -1110,12 +1121,14 @@ export function WorkspaceSidebar({
           </div>
         ) : error ? (
           <div className="ws-sidebar-load-error" role="alert">
-            <p>{error}</p>
+            <p>{label("loadError")}</p>
             <button
               type="button"
-              className="ws-btn"
               onClick={() => void refresh()}
             >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 10a8 8 0 1 0-.6 5M20 5v5h-5" />
+              </svg>
               {label("retry")}
             </button>
           </div>
@@ -1153,9 +1166,7 @@ export function WorkspaceSidebar({
                   inert={!projectTreeShown}
                 >
                   <div className="ws-collapsible-inner">
-                  {visibleProjects.length === 0 && (
-                    <p className="ws-sidebar-empty">{label("noProjects")}</p>
-                  )}
+
                   {visibleProjects.map((project) => {
                     const entity: Entity = { kind: "project", item: project };
                     const editing =
@@ -1459,7 +1470,8 @@ export function WorkspaceSidebar({
                 <span className="ws-expanded-label gx-account-copy">
                   <span className="gx-account-name">{profile.name}</span>
                   <span className="gx-account-credits">
-                    {Number(profile.credits || 0).toLocaleString(lang)}{" "}
+                    <WorkspaceIcon name="gem" size={11} />
+                    {formatCredits(profile.credits, lang)}{" "}
                     {t("workspace.credits", "credits")}
                   </span>
                 </span>

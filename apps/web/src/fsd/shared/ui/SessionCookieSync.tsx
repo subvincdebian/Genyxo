@@ -1,7 +1,6 @@
 "use client";
-import { useEffect } from "react";
-
-const MARKER_PREFIX = "gx-cookie.";
+import { useEffect, useLayoutEffect } from "react";
+import { clearSessionCache, SESSION_MARKER_PREFIX } from "@/shared/lib/session-cache";
 
 /**
  * Sessions now keep their JWT in an httpOnly cookie that scripts cannot read;
@@ -9,7 +8,19 @@ const MARKER_PREFIX = "gx-cookie.";
  * the JWT in storage: hand it to the API once, which moves it into the cookie
  * and returns the marker to keep instead.
  */
-export function SessionCookieSync() {
+export function SessionCookieSync({ hasSessionCookie }: { hasSessionCookie: boolean }) {
+  // A marker alone cannot authenticate. Drop it before passive effects start
+  // fetching private data. Legacy bearer sessions still migrate below.
+  useLayoutEffect(() => {
+    if (hasSessionCookie) return;
+    try {
+      const marker = localStorage.getItem("authToken");
+      if (marker?.startsWith(SESSION_MARKER_PREFIX)) clearSessionCache(marker);
+    } catch {
+      // Storage can be disabled.
+    }
+  }, [hasSessionCookie]);
+
   useEffect(() => {
     let token: string | null = null;
     try {
@@ -17,7 +28,7 @@ export function SessionCookieSync() {
     } catch {
       return;
     }
-    if (!token || token.startsWith(MARKER_PREFIX)) return;
+    if (!token || token.startsWith(SESSION_MARKER_PREFIX)) return;
     void fetch("/api/auth/session", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
@@ -26,7 +37,7 @@ export function SessionCookieSync() {
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { access_token?: unknown } | null) => {
         const marker = data?.access_token;
-        if (typeof marker !== "string" || !marker.startsWith(MARKER_PREFIX)) return;
+        if (typeof marker !== "string" || !marker.startsWith(SESSION_MARKER_PREFIX)) return;
         try {
           // Only replace the token this request moved, not a newer sign-in.
           if (localStorage.getItem("authToken") === token) localStorage.setItem("authToken", marker);

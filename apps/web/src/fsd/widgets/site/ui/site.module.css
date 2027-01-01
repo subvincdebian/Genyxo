@@ -222,38 +222,7 @@
   font-size: 13px;
 }
 
-.language > span:last-child {
-  position: relative;
-  display: block;
-}
 
-.language span select {
-  appearance: none;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 44px 0 16px;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 12px;
-  background: var(--gx-surface);
-  color: var(--gx-text);
-  font: 500 15px/1.2 var(--gx-font);
-  cursor: pointer;
-}
-
-.language span svg {
-  position: absolute;
-  top: 15px;
-  right: 14px;
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  color: var(--gx-text-2);
-  pointer-events: none;
-}
 
 .footer {
   border-top: 1px solid var(--gx-border);

@@ -10,7 +10,7 @@ export const user = {
   avatar: "/images/logo.svg",
   isEmailVerified: true,
 };
-export const token = `header.${Buffer.from(JSON.stringify({ id: 7, role: "user" })).toString("base64url")}.signature`;
+export const token = `header.${Buffer.from(JSON.stringify({ sub: 7, id: 7, role: "user" })).toString("base64url")}.signature`;
 export async function authenticate(page: Page, role = "user") {
   await page.addInitScript(
     ({ user, token, role }) => {

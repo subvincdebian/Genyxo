@@ -7,6 +7,7 @@ import { useLanguage } from "@/shared/i18n";
 import { GenyxoIcon } from "@/shared/ui/genyxo-icons";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useSitePath } from "../model/use-site-path";
+import { NavGlass } from "./NavGlass";
 import { SiteMenu } from "./SiteMenu";
 import styles from "./site.module.css";
 
@@ -56,7 +57,11 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
     </button>
   );
   const account = signIn ? (
-    <a id="loginBtn" className={home ? "login-btn gx-sign-in" : styles.signIn} href={signIn}>
+    <a id="loginBtn" className={home ? "login-btn gx-sign-in" : styles.signIn} href={signIn}
+      onClick={(event) => {
+        const { pathname, search, hash } = window.location;
+        event.currentTarget.href = search || hash ? "/sign-in?next=" + encodeURIComponent(pathname + search + hash) : signIn;
+      }}>
       {t("nav.sign_in", "Sign in")}
     </a>
   ) : (
@@ -68,6 +73,7 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
     return (
       <header>
         <nav className="navbar" aria-label={t("nav.navigation", "Main navigation")}>
+          <NavGlass />
           <div className="nav-container">
             {burger}
             <div className="left-side">

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
 import { writeInto } from "@/shared/lib/composer-input";
 import { fetchAddress, useUserLocation } from "../model/maps";
@@ -30,6 +31,12 @@ function send(text: string) {
  * from here carry the location, which gives the model real map tools.
  */
 export function MapsHome() {
+  const { lang } = useLanguage();
+  const manual = {
+    uk:"Ввести місто або адресу в чаті", es:"Escribir ciudad o dirección en el chat",
+    fr:"Saisir une ville ou une adresse dans le chat", de:"Stadt oder Adresse im Chat eingeben",
+    en:"Enter a city or address in chat"
+  };
   const { status, location, request } = useUserLocation();
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const [near, setNear] = useState("");
@@ -63,10 +70,9 @@ export function MapsHome() {
   const granted = status === "granted" && user;
   return <>
     {createPortal(<header className="gx-maps-head">
-      {!granted && !bannerClosed && <div className="gx-map-glass gx-maps-banner" role="status">
+      {!granted && status === "denied" && !bannerClosed && <div className="gx-map-glass gx-maps-banner" role="status">
         <WorkspaceIcon name="info" size={15} />
-        <span>{status === "denied" ? "Location is blocked in this browser" : status === "locating" ? "Finding your location…" : "Location is off"}</span>
-        {status !== "denied" && status !== "locating" && <button type="button" onClick={request}>Turn on</button>}
+        <span>Location is blocked in this browser</span>
         <button type="button" className="gx-maps-banner-close" aria-label="Dismiss" onClick={() => setBannerClosed(true)}><WorkspaceIcon name="close" size={13} /></button>
       </div>}
       <h1>Maps</h1>
@@ -88,6 +94,9 @@ export function MapsHome() {
         {status === "denied"
           ? <p className="gx-maps-blocked">Allow location for this site in your browser&apos;s address bar, then reload the page.</p>
           : <button type="button" className="gx-maps-cta" onClick={request} disabled={status === "locating"}>{status === "locating" ? "Finding you…" : "Turn on"}</button>}
+        <button type="button" className="gx-maps-manual" onClick={() => {
+          document.getElementById("userInput")?.focus();
+        }}>{manual[lang as keyof typeof manual] || manual.en}</button>
       </div>}
     </section>, container)}
   </>;

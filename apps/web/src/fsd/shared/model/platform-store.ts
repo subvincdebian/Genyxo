@@ -9,6 +9,8 @@ export interface ToastItem {
 }
 
 export interface PlatformUIState {
+  faqOpen: boolean;
+  setFaqOpen: (open: boolean) => void;
   toasts: ToastItem[];
   draftsByConversation: Record<string, string>;
 
@@ -19,6 +21,8 @@ export interface PlatformUIState {
 }
 
 export const usePlatformStore = create<PlatformUIState>((set) => ({
+  faqOpen: false,
+  setFaqOpen: (faqOpen) => set({ faqOpen }),
   toasts: [],
   draftsByConversation: {},
 

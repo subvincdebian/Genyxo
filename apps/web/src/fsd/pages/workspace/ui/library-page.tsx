@@ -156,6 +156,7 @@ export function WorkspaceLibraryPage() {
       <h1 id="library-title">{l("library", "Library")}</h1>
       <div className="lb-toolbar">
         <SearchButton value={search} onChange={setSearch} label={l("searchLibrary", "Search library")} />
+        {(items.length > 0 || type || search || sort !== "date") && <>
         <FilterMenu groups={[
           filterGroup(l("type", "Type"), type, types, setType),
           filterGroup(l("sort", "Sort"), sort === "name" ? "name" : "date", [["date", l("newest", "Newest first")], ["name", l("byName", "Name")]], (value) => setQuery({ sort: value === "date" ? null : value })),
@@ -164,6 +165,7 @@ export function WorkspaceLibraryPage() {
           <WorkspaceTooltip label={l("gridView", "Grid view")} side="bottom"><button aria-label={l("gridView", "Grid view")} aria-pressed={view === "grid"} onClick={() => void changeView("grid")}><WorkspaceIcon name="grid" /></button></WorkspaceTooltip>
           <WorkspaceTooltip label={l("listView", "List view")} side="bottom"><button aria-label={l("listView", "List view")} aria-pressed={view === "list"} onClick={() => void changeView("list")}><WorkspaceIcon name="list" /></button></WorkspaceTooltip>
         </div>
+        </>}
         <button ref={createButton} className="lb-create" aria-expanded={createMenu} onClick={() => setCreateMenu(!createMenu)}>{l("create", "Create")}<WorkspaceIcon name="chevron-down" size={16} /></button>
         {createMenu && <WorkspaceMenu onClose={() => setCreateMenu(false)} className="lb-menu">
           <button role="menuitem" onClick={() => { setEdit({ kind: "document", name: "", content: "" }); setCreateMenu(false); }}><WorkspaceIcon name="file" size={18} />{l("newDocument", "New document")}</button>

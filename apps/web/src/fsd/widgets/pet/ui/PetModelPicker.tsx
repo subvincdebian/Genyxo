@@ -1,4 +1,5 @@
 "use client";
+import { useModelShortcuts } from "@/shared/lib/model-shortcuts";
 import { SafeImage } from "@/shared/ui/SafeImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useLanguage } from "@/shared/i18n";
@@ -8,8 +9,6 @@ import {
   PROVIDER_ORDER,
   findPetModel,
   modelIcon,
-  readFavorites,
-  toggleFavorite,
   type PetModelKind,
 } from "../model/pet-models";
 import styles from "./PetComposer.module.css";
@@ -33,7 +32,7 @@ export function PetModelPicker({
   const current = findPetModel(value);
   const [kind, setKind] = useState<PetModelKind>(current.kind);
   const [query, setQuery] = useState("");
-  const [favorites, setFavorites] = useState<string[]>(() => readFavorites());
+  const { saved: favorites, remember } = useModelShortcuts();
   const [expanded, setExpanded] = useState<string | null>(current.provider);
   const [active, setActive] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -107,7 +106,7 @@ export function PetModelPicker({
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.stopPropagation();
-            setFavorites(toggleFavorite(model.value));
+            remember(model.value, true);
           }}
         >
           <WorkspaceIcon name={favorite ? "star-filled" : "star"} size={14} />

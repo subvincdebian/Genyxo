@@ -15,6 +15,8 @@ pnpm run start:dev
 
 By default the API listens on 3000. Before applying migrations, make sure you are connected to your own local database. For another driver, first check the [runner limitations](../../docs/architecture.md).
 
+In this workspace, `scripts/docker-live.ps1` runs `db:migrate` before starting the API only for the local MySQL service at `mysql:3306/genyxo`. TypeORM schema synchronization stays off. If a migration finds an existing column, back up the database and compare its schema with `typeorm_migrations` before retrying. Check `/api/profile` and `/api/chat/workspace` after signing in, since liveness alone does not exercise session verification.
+
 ## Change map
 
 - [Modules](src) contain controllers, services, DTOs and guards. Check the permission for a specific resource separately from the DTO.

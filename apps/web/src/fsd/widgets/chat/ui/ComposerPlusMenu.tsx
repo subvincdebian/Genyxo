@@ -278,6 +278,8 @@ export function ComposerPlusMenu({ disabled }: { disabled: boolean }) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       stop();
       if (entries.length) setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + entries.length) % entries.length);
+    } else if (event.key === "Tab" && menu?.mode === "plus") {
+      closeMenu();
     } else if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
       const entry = entries[active];
       // While a list is still loading, Enter waits instead of sending "@git" as text.

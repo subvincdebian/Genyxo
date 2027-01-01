@@ -14,8 +14,8 @@ export const CIRCLE_TRANSITION_SCRIPT = `(function(){if(!("onpagereveal" in wind
 
 export const CIRCLE_TRANSITION_CSS = `@view-transition{navigation:auto}
 html:active-view-transition-type(gx-open)::view-transition-old(root),html:active-view-transition-type(gx-close)::view-transition-new(root){animation:none}
-html:active-view-transition-type(gx-open)::view-transition-new(root){animation:gx-vt-grow .68s cubic-bezier(.76,0,.24,1) both}
-html:active-view-transition-type(gx-close)::view-transition-old(root){z-index:2;animation:gx-vt-shrink .6s cubic-bezier(.76,0,.24,1) both}
+html:active-view-transition-type(gx-open)::view-transition-new(root){animation:gx-vt-grow .38s cubic-bezier(.76,0,.24,1) both}
+html:active-view-transition-type(gx-close)::view-transition-old(root){z-index:2;animation:gx-vt-shrink .3s cubic-bezier(.76,0,.24,1) both}
 @keyframes gx-vt-grow{from{clip-path:circle(0 at var(--gx-vt-x,50%) var(--gx-vt-y,50%))}to{clip-path:circle(150vmax at var(--gx-vt-x,50%) var(--gx-vt-y,50%))}}
 @keyframes gx-vt-shrink{from{clip-path:circle(150vmax at var(--gx-vt-x,50%) var(--gx-vt-y,50%))}to{clip-path:circle(0 at var(--gx-vt-x,50%) var(--gx-vt-y,50%))}}`;
 

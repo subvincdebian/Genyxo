@@ -1,3 +1,5 @@
+import { clearSessionCache } from "@/shared/lib/session-cache";
+
 export async function signOutSession() {
   const token = localStorage.getItem("authToken");
   if (token) {
@@ -17,17 +19,6 @@ export async function signOutSession() {
   } catch {
     /* the cookie expires on its own */
   }
-  for (const key of [
-    "authToken",
-    "userName",
-    "userEmail",
-    "userAvatar",
-    "userCredits",
-    "userRole",
-    "userStaff",
-    "userId",
-  ])
-    localStorage.removeItem(key);
-  document.dispatchEvent(new Event("genyxo:session"));
+  clearSessionCache(token);
   window.location.replace(new URL("/sign-in", window.location.origin).href);
 }

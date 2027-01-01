@@ -249,7 +249,7 @@ function cache() {
     /* browser storage is optional */
   }
 }
-function tokenOwner(token: string) {
+export function tokenOwner(token: string) {
   try {
     return String(
       JSON.parse(

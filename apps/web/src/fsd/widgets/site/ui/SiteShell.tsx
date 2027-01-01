@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { SiteLanguage } from "@/shared/config/site";
 import { LocaleScope } from "@/shared/i18n";
 import { clientTranslations } from "@/shared/i18n/server";
+import { InitialDocumentScript } from "@/shared/ui/route-scope-marker";
 import { LanguageOffer } from "./LanguageOffer";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
@@ -22,7 +23,7 @@ export async function SiteShell({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const page = (
     <div className={styles.page}>
-      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      <InitialDocumentScript nonce={nonce} code={THEME_SCRIPT} />
       <SkipLink />
       <SiteHeader />
       <main id="content" className={styles.main} lang={language ?? "en"}>

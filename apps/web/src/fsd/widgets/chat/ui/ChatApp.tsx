@@ -2,7 +2,8 @@
 import { SafeImage } from "@/shared/ui/SafeImage";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { useSessionProfile } from "@/entities/session";
+import { formatCredits } from "@/shared/lib/format-credits";
+import { AvatarNavbar, useSessionProfile } from "@/entities/session";
 import { CHAT_MODELS } from "@/entities/chat-model";
 import { isOwnModel, useOwnModels } from "@/entities/own-keys";
 import { CHAT_FILES } from "@/features/conversation/model/chat-files";
@@ -121,6 +122,8 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
   const pushToast = usePlatformStore((s) => s.pushToast);
   const { run, send, stop, retry, takeBack, canRetry } = useChatTurns();
   const answers = useAnswerActions();
+  const [showLatest, setShowLatest] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
   const [marked, setMarked] = useState<PendingAttachment | null>(null);
   const [dialog, setDialog] = useState<{ kind: "alternative" | "compare"; message: ChatMessageItem } | null>(null);
 
@@ -319,7 +322,7 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
   const loading = messages.length === 0 && Boolean(activeConversationId);
   const showWelcome = messages.length === 0 && (!activeConversationId || history?.status === "ready");
   const active = describeModel(models, selectedModel);
-  const balance = profile?.credits ? Number(profile.credits) : null;
+  const balance = profile?.credits != null ? Number(profile.credits) : null;
   const needsCredits = balance !== null && (balance < LOW_BALANCE || (active.credits ?? 0) > balance);
   const project = projects.find(({ id }) => id === projectId);
   const suggestions = !busy && lastMessage?.role === "assistant" ? (lastMessage.next ?? []) : [];
@@ -344,13 +347,14 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
                 </button>
               )}
               {isChatRoute && <ChatHeaderActions />}
-              {needsCredits && (
-                <Link className="creditsBtn primary" id="creditsBtn" href="/#products">
+              {(isChatRoute || needsCredits) && (
+                <Link className="creditsBtn primary" data-low={needsCredits || undefined} id="creditsBtn" href="/checkout" aria-label={[profile && formatCredits(balance, lang), profile && t("workspace.credits", "credits"), t("account.top_up", "Add credits")].filter(Boolean).join(" ")}>
                   <span className="credits-gem" aria-hidden="true"><WorkspaceIcon name="gem" size={14} /></span>
+                  {profile && <span id="creditBalance">{formatCredits(balance, lang)}</span>}
                   <span className="credits-cta">{t("account.top_up", "Add credits")}</span>
                 </Link>
               )}
-              {!profile && <Link className="gx-header-signin" href="/sign-in">{t("workspace.signin", "Sign in")}</Link>}
+              {profile ? <AvatarNavbar profile={profile} /> : <Link id="loginBtn" className="gx-header-signin" href="/sign-in">{t("workspace.signin", "Sign in")}</Link>}
             </div>
           </div>
         </header>
@@ -362,7 +366,12 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
             {showWelcome && <ContinueChat />}
             {showWelcome && <FirstSteps onExample={fillDraft} />}
           </div>
-          <div className="messages-container" id="chatBox" onCopy={copyAsWritten}>
+          <div className="messages-container" id="chatBox" onCopy={copyAsWritten} ref={log} onScrollCapture={(event) => {
+            const target = event.target as HTMLElement;
+            if (target === log.current || target.getAttribute("role") === "log") {
+              setShowLatest(target.scrollHeight - target.scrollTop - target.clientHeight > 180);
+            }
+          }}>
             {loading && history?.status === "loading" ? <ChatSkeleton /> : null}
             {loading && history?.status === "error" && activeConversationId ? (
               <div className={stateStyles.problem} role="alert">
@@ -386,7 +395,11 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
           <ChatHandoff onFiles={addFiles} onNotice={pushToast} />
           <VoiceStage />
           <div className="chat-input-container">
-            <button type="button" id="scrollBottomBtn" className="gx-scroll-bottom" aria-label={t("chat.scroll_latest", "Scroll to the latest message")} tabIndex={-1}><WorkspaceIcon name="arrow-down" size={18} /></button>
+            <button type="button" id="scrollBottomBtn" className={showLatest && messages.length ? "gx-scroll-bottom is-visible" : "gx-scroll-bottom"} onClick={() => {
+              const list = log.current?.querySelector<HTMLElement>('[role="log"]');
+              if (list) list.scrollTop = list.scrollHeight;
+              if (log.current) log.current.scrollTop = log.current.scrollHeight;
+            }} aria-label={t("chat.scroll_latest", "Scroll to the latest message")} tabIndex={showLatest && messages.length ? 0 : -1}><WorkspaceIcon name="arrow-down" size={18} /></button>
             <div className="input-wrapper" id="dropZone" onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer.files.length) return; event.preventDefault(); addFiles(Array.from(event.dataTransfer.files)); }} onPaste={(event) => { const pasted = Array.from(event.clipboardData.files); if (!pasted.length) return; event.preventDefault(); addFiles(pasted); }}>
               <div id="dropOverlay" className="drop-overlay">
                 <div className="drop-message">
@@ -398,7 +411,7 @@ export function ChatApp({ ready, isChatRoute = true, children }: { ready: boolea
               {attachments.length > 0 && <div className={stateStyles.files}>{attachments.map((item) => <span className={stateStyles.file} key={item.id}>{item.previewUrl ? <button type="button" className={stateStyles.mark} aria-label={`${t("chat.sketch.mark", "Mark up the picture")}: ${item.name}`} title={t("chat.sketch.mark", "Mark up the picture")} onClick={() => setMarked(item)}><SafeImage src={item.previewUrl} alt="" /></button> : <WorkspaceIcon name="file" size={18} />}<span>{item.name}</span><button type="button" aria-label={`${copy.remove}: ${item.name}`} onClick={() => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); useConversationStore.getState().removeAttachment(item.id); }}><WorkspaceIcon name="close" size={14} /></button></span>)}</div>}
               <div className="input-form-wrapper">
                 <form
-                  className={`input-form${draft.trim() || attachments.length ? " has-content" : ""}${busy ? " is-generating" : ""}`}
+                  className={`input-form${draft.trim() || attachments.length ? " has-text has-content" : ""}${busy ? " is-generating" : ""}`}
                   id="chatForm"
                   onSubmit={handleFormSubmit}
                 >

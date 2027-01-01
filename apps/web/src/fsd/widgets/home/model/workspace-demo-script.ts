@@ -38,7 +38,7 @@ export interface DemoCopy {
   chips: { label: string; prompt: string; icon: "image" | "code" | "globe" | "sparkles" }[];
   full_only: string; open_chat: string; preview_badge: string; reply: string; reply_cta: string; copy: string; copied: string; retry: string;
   just_now: string; followup: string; chats: DemoChat[];
-  live: { title: string; listening: string; thinking: string; speaking: string; user: string; reply: string; end: string; mute: string; camera: string; screen: string };
+  live: { title: string; listening: string; thinking: string; speaking: string; user: string; reply: string; end: string; mute: string; muted: string; camera: string; screen: string };
   action: { title: string; via: string; pending: string; running: string; done: string; cancelled: string; to: string; subject: string; confirm: string; cancel: string; sent: string; after: string; cancelled_after: string };
 }
 
@@ -63,7 +63,7 @@ const en: DemoCopy = {
     title: "Gemini Live", listening: "Listening", thinking: "Thinking", speaking: "Speaking",
     user: "Help me name our new cold brew line.",
     reply: "How about “Slow Tide”? It sounds calm and crafted - and it hints at the long, cold steep behind every bottle.",
-    end: "End", mute: "Mute", camera: "Camera", screen: "Share screen",
+    end: "End", mute: "Mute", muted: "Microphone muted", camera: "Camera", screen: "Share screen",
   },
   action: {
     title: "Send email", via: "Gmail · plugin action", pending: "Needs your confirmation", running: "Sending", done: "Sent", cancelled: "Cancelled",
@@ -139,7 +139,7 @@ const uk: DemoCopy = {
     title: "Gemini Live", listening: "Слухає", thinking: "Думає", speaking: "Говорить",
     user: "Допоможи назвати нашу нову лінійку колд-брю.",
     reply: "Як щодо «Slow Tide»? Звучить спокійно й майстерно - і натякає на довге холодне настоювання в кожній пляшці.",
-    end: "Завершити", mute: "Вимкнути мікрофон", camera: "Камера", screen: "Показати екран",
+    end: "Завершити", mute: "Вимкнути мікрофон", muted: "Мікрофон вимкнено", camera: "Камера", screen: "Показати екран",
   },
   action: {
     title: "Надіслати лист", via: "Gmail · дія плагіна", pending: "Потрібне ваше підтвердження", running: "Надсилання", done: "Надіслано", cancelled: "Скасовано",
@@ -209,7 +209,7 @@ const de: DemoCopy = {
     title: "Gemini Live", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht",
     user: "Hilf mir, unsere neue Cold-Brew-Linie zu benennen.",
     reply: "Wie wäre es mit „Slow Tide“? Das klingt ruhig und handwerklich – und erinnert an das lange, kalte Ziehen hinter jeder Flasche.",
-    end: "Beenden", mute: "Stumm", camera: "Kamera", screen: "Bildschirm teilen",
+    end: "Beenden", mute: "Stumm", muted: "Mikrofon stumm", camera: "Kamera", screen: "Bildschirm teilen",
   },
   action: {
     title: "E-Mail senden", via: "Gmail · Plugin-Aktion", pending: "Wartet auf deine Bestätigung", running: "Wird gesendet", done: "Gesendet", cancelled: "Abgebrochen",
@@ -273,7 +273,7 @@ const es: DemoCopy = {
     title: "Gemini Live", listening: "Escuchando", thinking: "Pensando", speaking: "Hablando",
     user: "Ayúdame a ponerle nombre a nuestra nueva línea de cold brew.",
     reply: "¿Qué tal «Slow Tide»? Suena sereno y artesanal, y evoca la larga infusión en frío detrás de cada botella.",
-    end: "Colgar", mute: "Silenciar", camera: "Cámara", screen: "Compartir pantalla",
+    end: "Colgar", mute: "Silenciar", muted: "Micrófono silenciado", camera: "Cámara", screen: "Compartir pantalla",
   },
   action: {
     title: "Enviar correo", via: "Gmail · acción de plugin", pending: "Necesita tu confirmación", running: "Enviando", done: "Enviado", cancelled: "Cancelado",
@@ -337,7 +337,7 @@ const fr: DemoCopy = {
     title: "Gemini Live", listening: "Écoute", thinking: "Réfléchit", speaking: "Parle",
     user: "Aide-moi à trouver un nom pour notre nouvelle gamme de cold brew.",
     reply: "Que dirais-tu de « Slow Tide » ? Ça sonne calme et artisanal - et ça évoque la longue infusion à froid derrière chaque bouteille.",
-    end: "Raccrocher", mute: "Couper le micro", camera: "Caméra", screen: "Partager l’écran",
+    end: "Raccrocher", mute: "Couper le micro", muted: "Micro coupé", camera: "Caméra", screen: "Partager l’écran",
   },
   action: {
     title: "Envoyer l’e-mail", via: "Gmail · action de plugin", pending: "En attente de votre confirmation", running: "Envoi", done: "Envoyé", cancelled: "Annulé",

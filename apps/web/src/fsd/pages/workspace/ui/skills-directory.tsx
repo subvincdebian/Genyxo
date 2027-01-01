@@ -57,7 +57,7 @@ export function SkillsDirectory({ view, query, added, onOpen, limit = Infinity, 
   const order = ORDERS[sort];
   const items = order ? found.toSorted(order) : found;
   if (error === DIRECTORY_OFF) return <div className="wp-state"><span className="gx-state-icon"><WorkspaceIcon name="sparkles" size={28} /></span><h2>{l("skillsOffTitle", "The skill catalog is not connected yet")}</h2><p>{l("skillsOffText", "You can still add a skill from GitHub or create your own.")}</p></div>;
-  if (!items.length) return <ResourceState skeleton={<RowsSkeleton count={Math.min(limit, 8)} />} icon={query ? "search" : "sparkles"} loading={loading} error={error} retry={retry} empty emptyTitle={l("noResults", "No results found")} emptyText={l("skillsSearchHint", "Try another word, or add a skill from GitHub.")} />;
+  if (!items.length) return <ResourceState skeleton={<RowsSkeleton count={Math.min(limit, 8)} />} icon={query ? "search" : "sparkles"} loading={loading} error={error} retry={retry} empty emptyTitle={query ? l("noResults", "No results found") : l("noSkillsYet","No skills yet")} emptyText={query ? l("skillsSearchHint", "Try another word, or add a skill from GitHub.") : l("addFirstSkill","Add a skill from GitHub to get started.")} />;
   return <>
     <ul className="pl-list sk-list" aria-busy={loading}>{items.slice(0, limit).map((skill) => <SkillListingRow key={skill.id} skill={skill} mine={added.has(skill.id)} onOpen={onOpen} />)}</ul>
     {error && <p className="wp-error" role="alert">{error}</p>}

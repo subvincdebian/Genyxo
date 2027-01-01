@@ -27,14 +27,16 @@ test('footer language selection uses the existing i18n and narrow layout fits', 
   await mockApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const select = page.locator('.gx-footer-language select');
-  // A choice made before the footer hydrates is reset by React, so choose
-  // again until the page language follows.
-  await expect(async () => {
-    await select.selectOption('uk');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'uk', { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-  await expect(select).toHaveValue('uk');
+  const select = page.locator('.gx-footer-language').getByRole('combobox');
+  await select.click();
+  const list = page.getByRole('listbox');
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(select).toBeFocused();
+  await select.press('ArrowDown');
+  await list.getByRole('option', { name: 'Українська' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+  await expect(select).toHaveText('Українська');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await expect(page.locator('.gx-footer')).toHaveCSS('margin-top', '0px');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

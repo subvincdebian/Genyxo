@@ -272,3 +272,7 @@
 .gx-places-empty a { margin-top: 6px; padding: 12px 22px; border-radius: 999px; color: #1d1d1f; background: #f5f5f7; font: 650 14px/1 var(--gx-font); text-decoration: none; }
 @media (max-width: 760px) { .gx-places-body { grid-template-columns: 1fr; } .gx-places-map { min-height: 300px; order: -1; } .gx-places-shortcut { flex: 1; min-width: 0; } }
 @media (prefers-reduced-motion: reduce) { .gx-nav, .gx-nav *, .gx-places, .gx-places *, .gx-map-fav, .gx-voice-map { animation: none; transition: none; } }
+
+.gx-maps-intro .gx-maps-cta { background:var(--gx-text);color:var(--gx-bg); }
+.gx-maps-manual { min-height:44px;padding:6px 14px; border:0; border-radius:14px; background:transparent; color:var(--gx-text-2); cursor:pointer; font:500 14px/1.4 var(--gx-font); }
+.gx-maps-manual:hover { background:var(--gx-hover) }

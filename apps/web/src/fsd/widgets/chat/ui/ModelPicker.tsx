@@ -4,8 +4,9 @@ import { AUTO_CREDITS, CHAT_MODELS, MIXED_FAMILY, chatModelIcon, groupChatModels
 import { isOwnModel, ownModelName, useOwnModels } from "@/entities/own-keys";
 import { useLanguage } from "@/shared/i18n";
 import { WorkspaceIcon } from "@/shared/ui/workspace";
+import { shortcuts, useModelShortcuts } from "@/shared/lib/model-shortcuts";
+import { AUTO_PREFERENCES, useAutoPreference } from "../model/model-choice";
 import { saveAutoCredits, useAutoCredits } from "../model/auto-credits";
-import { AUTO_PREFERENCES, useAutoPreference, useFavoriteModels } from "../model/model-choice";
 
 type Mode = ChatModelOption["mode"];
 const MODES: readonly Mode[] = ["chat", "image", "video"];
@@ -149,7 +150,9 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
   const [mode, setMode] = useState<Mode>(active.mode);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(active.provider);
-  const [favorites, toggleFavorite] = useFavoriteModels();
+  const { lang } = useLanguage();
+  const [pinned, latest] = shortcuts[lang];
+  const { saved: favorites, history, remember } = useModelShortcuts();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -160,7 +163,7 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
 
   const show = () => {
     setMode(active.mode);
-    setExpanded(active.provider);
+    setExpanded(favorites.some(id => models.some(model => model.id === id && model.mode === active.mode)) ? pinned : history.includes(active.id) ? latest : active.provider);
     setQuery("");
     setState("open");
   };
@@ -175,26 +178,44 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
   }, [state]);
   useEffect(() => {
     if (!open) return;
-    if (window.matchMedia("(pointer: fine)").matches) search.current?.focus({ preventScroll: true });
-    const outside = (event: Event) => {
+    if (trigger.current?.matches(":focus-visible") || window.matchMedia("(pointer: fine)").matches) search.current?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) close();
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, close]);
 
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!open || !box) return;
+    const row = box.querySelector<HTMLElement>("li.active[data-value]");
+    if (row && row.offsetHeight) {
+      const overflow = row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+      if (overflow > 0) box.scrollTop += overflow + 6;
+    }
+  }, [open]);
+
   const term = query.trim().toLowerCase();
-  const groups = useMemo(
-    () =>
-      groupChatModels(
-        models.filter((model) => model.id !== "auto" && model.mode === mode && (!term || `${model.label} ${model.provider} ${model.id}`.toLowerCase().includes(term))),
-        favorites,
-      ),
-    [models, mode, term, favorites],
-  );
+  const groups = useMemo(() => {
+    const matches = models.filter((model) => model.id !== "auto" && model.mode === mode && (!term || (model.label + " " + model.provider + " " + model.id).toLowerCase().includes(term)));
+    if (term) return groupChatModels(matches, favorites);
+    const remaining = new Map(matches.map(model => [model.id, model]));
+    const priority: ChatModelGroup[] = [];
+    for (const [name, ids] of [[pinned, favorites], [latest, history]] as const) {
+      const items = ids.flatMap(id => {
+        const entry = remaining.get(id);
+        remaining.delete(id);
+        return entry ? [entry] : [];
+      });
+      if (items.length) priority.push({ name, models: items, icon: items[0].icon });
+    }
+    return [...priority, ...groupChatModels([...remaining.values()])];
+  }, [models, mode, term, favorites, history, pinned, latest]);
   const auto = mode === "chat" && (!term || "auto smart".includes(term) || t("chat.models.auto", "Auto").toLowerCase().includes(term));
 
   const choose = (id: string) => {
+    remember(id, false);
     onSelect(id);
     close(true);
   };
@@ -225,7 +246,7 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-row], [data-provider]") ?? [])].filter((row) => row.getClientRects().length);
+    const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-row], [data-provider]") ?? [])].filter((row) => (!term || row.hasAttribute("data-row")) && row.getClientRects().length);
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (at + step < 0) search.current?.focus();
     else rows[Math.min(rows.length - 1, at + step)]?.focus();
@@ -243,10 +264,7 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
     setQuery("");
     const first = models.find((model) => model.mode === next);
     setExpanded(first?.provider ?? "");
-    if (first && next !== active.mode) {
-      onSelect(first.id);
-      if (first.id === "auto") setExpanded("Gemini");
-    }
+    if (next === active.mode) setExpanded(active.provider);
   };
   const modes = { chat: t("chat.models.chat", "Chat"), image: t("chat.models.image", "Image"), video: t("chat.models.video", "Video") };
 
@@ -261,12 +279,12 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={state === "closed" ? undefined : menuId}
-        title={active.label}
+        aria-label={active.label}
         onClick={() => (open ? close() : show())}
       >
         <span className="current-model-name">
-          <img key={active.icon} className="model-option-icon" src={active.icon} alt="" width={22} height={22} />
-          <span className="model-option-label">{active.id === "auto" ? t("chat.models.auto", "Auto") : active.label}</span>
+          <img aria-hidden="true" key={active.icon} className="model-option-icon" src={active.icon} alt="" width={22} height={22} />
+          <span className="model-option-label">{active.id === "auto" ? t("chat.models.auto", "Auto") : active.label.startsWith("Gemini ") ? <><span className="model-prefix">Gemini </span>{active.label.slice(7)}</> : active.label}</span>
         </span>
         <span className="caret gx-caret">
           <WorkspaceIcon name="chevron-down" size={16} />
@@ -301,6 +319,7 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
                       <button type="button" className="model-choice" data-row aria-pressed={selected === model.id}>
                         <img className="model-option-icon" src={model.icon} alt="" width={20} height={20} />
                         <span className="model-option-label">{model.label}</span>
+                        {selected === model.id && <WorkspaceIcon name="check" size={14} />}
                         {model.credits ? <small className="model-option-price">{t("chat.models.price", "{n} cr").replace("{n}", String(model.credits))}</small> : null}
                       </button>
                       <button
@@ -310,7 +329,8 @@ export function ModelPicker({ models, selected, onSelect, disabled }: { models: 
                         aria-label={(favorite ? t("chat.models.unfavorite", "Remove {name} from favorites") : t("chat.models.favorite", "Add {name} to favorites")).replace("{name}", model.label)}
                         onClick={(event) => {
                           event.stopPropagation();
-                          toggleFavorite(model.id);
+                          remember(model.id, true);
+                          setExpanded(!favorite ? pinned : history.includes(model.id) ? latest : model.provider);
                         }}
                       >
                         {favorite ? "★" : "☆"}

@@ -100,7 +100,10 @@ export class Rfc7807ExceptionFilter implements ExceptionFilter {
     let detail = "An unexpected error occurred.";
     let invalidParams: InvalidParam[] | undefined;
 
-    if (exception instanceof HttpException) {
+    // Keep driver errors and wrapped causes server-side, including in local builds.
+    if (status >= 500) {
+      detail = "An internal server error occurred.";
+    } else if (exception instanceof HttpException) {
       const res = exception.getResponse();
       if (typeof res === "string") {
         detail = res;
@@ -124,12 +127,6 @@ export class Rfc7807ExceptionFilter implements ExceptionFilter {
           detail = resObj.error;
         }
       }
-    } else if (exception instanceof Error) {
-      const isProduction =
-        process.env.NODE_ENV === "production" || !!process.env.VERCEL;
-      detail = isProduction
-        ? "An internal server error occurred."
-        : exception.message;
     }
 
     const problemDetails: Rfc7807ProblemDetails = {

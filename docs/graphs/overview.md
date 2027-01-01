@@ -35,14 +35,14 @@ An arrow points from a consumer to its dependency. Development dependencies are 
 | Directory | Files | Imports | Calls | Routes | HTTP matches | Entities |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [apps/ai-gateway](../../apps/ai-gateway) | 30 | 109 | 0 | 8 | 0 | 0 |
-| [apps/backend](../../apps/backend) | 431 | 1373 | 6367 | 304 | 0 | 33 |
+| [apps/backend](../../apps/backend) | 431 | 1373 | 6368 | 305 | 0 | 33 |
 | [apps/browser](../../apps/browser) | 7 | 7 | 80 | 0 | 0 | 0 |
 | [apps/desktop](../../apps/desktop) | 391 | 1886 | 8958 | 0 | 0 | 0 |
 | [apps/sandbox](../../apps/sandbox) | 2 | 0 | 0 | 0 | 0 | 0 |
 | [apps/status-page](../../apps/status-page) | 1 | 0 | 55 | 0 | 0 | 0 |
 | [apps/synthetics](../../apps/synthetics) | 3 | 3 | 0 | 3 | 0 | 0 |
 | [apps/vscode-extension](../../apps/vscode-extension) | 5 | 5 | 18 | 0 | 0 | 0 |
-| [apps/web](../../apps/web) | 539 | 1473 | 6062 | 0 | 39 | 0 |
+| [apps/web](../../apps/web) | 550 | 1518 | 6200 | 0 | 41 | 0 |
 | [apps/workers](../../apps/workers) | 15 | 25 | 73 | 0 | 0 | 0 |
 | [packages/cli](../../packages/cli) | 3 | 3 | 24 | 0 | 0 | 0 |
 | [packages/config](../../packages/config) | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -65,7 +65,7 @@ The number on an arrow shows how many call sites match routes. Check actual deli
 flowchart LR
   n8["packages/contracts"] -->|2| n0["apps/backend"]
   n10["packages/sdk"] -->|3| n12["apps/ai-gateway"]
-  n4["apps/web"] -->|39| n0["apps/backend"]
+  n4["apps/web"] -->|41| n0["apps/backend"]
 ```
 
 ## TypeORM relations
@@ -134,4 +134,4 @@ flowchart LR
 
 The type and direction of a relation are available in `relations`. A decorator does not prove that a foreign key exists in a particular database.
 
-<!-- structure b25ac9c21ea051a329b60c13f0dfb04a7c026b28711879b5d764482eaa4f8ba5 -->
+<!-- structure 38ecf0ff96db9b45c6ba135560ad60eea53504b3f390922603f45facdc0ac421 -->

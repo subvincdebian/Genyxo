@@ -142,9 +142,11 @@ const legacyAliases: Record<string, string> = {
   "--text-dark": "var(--gx-on-accent)",
   "--accent": "var(--gx-accent)",
 };
-export function applyAppearance(value: Appearance) {
-  const root = document.documentElement;
-  const light = root.dataset.theme === "light";
+export function applyAppearance(
+  value: Appearance,
+  root: HTMLElement = document.documentElement,
+  light = root.dataset.theme === "light",
+) {
   const chosen = light ? value.light : value.dark;
   root.dataset.gxAppearance = "true";
   root.dataset.gxMotion = value.motion;

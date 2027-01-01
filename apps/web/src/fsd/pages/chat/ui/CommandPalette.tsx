@@ -202,7 +202,13 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
       .catch(() => { if (live) setConnectors([]); });
     return () => { live = false; };
   }, [wantConnectors]);
-  const pickTab = (next: Tab) => { setTab(next); setActive(0); setAsk(null); document.getElementById(`${listId}-tab-${next}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); document.getElementById(inputId)?.focus(); };
+  const pickTab = (next: Tab) => {
+    setTab(next);
+    setActive(0);
+    setAsk(null);
+    list.current?.scrollTo(0, 0);
+    input.current?.focus({ preventScroll: true });
+  };
 
   /** The palette lifts away, then closes; an action runs once focus is back. */
   const dismiss = (after?: () => void) => {
@@ -440,7 +446,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
           aria-activedescendant={rows.length ? `${listId}-${current}` : undefined}
           aria-autocomplete="list"
           aria-label={copy("placeholder")}
-          placeholder={scope ? copy("find", { name: copy(scope) }) : tab === "all" ? copy("placeholder") : copy("find", { name: copy(tab) })}
+          placeholder={scope ? "" : tab === "all" ? copy("search") : copy("find", { name: copy(tab) })}
           value={query}
           spellCheck={false}
           autoComplete="off"
@@ -466,7 +472,19 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
             else if (event.key === "Tab" && rows[current]?.opens) { event.preventDefault(); rows[current].run(); }
           }}
         />
-        {query && <button type="button" className={styles.clear} aria-label={copy("clear")} onClick={() => { setQuery(""); setActive(0); input.current?.focus(); }}><WorkspaceIcon name="close" size={15} /></button>}
+        <button
+          type="button"
+          className={styles.clear}
+          aria-label={copy(query ? "clear" : "close")}
+          onClick={() => {
+            if (!query) { dismiss(); return; }
+            setQuery("");
+            setActive(0);
+            input.current?.focus();
+          }}
+        >
+          <WorkspaceIcon name="close" size={16} />
+        </button>
       </div>
       {!scope && <div className={styles.tabs} role="tablist" aria-label={copy("types")}>{TABS.map((item) => <button key={item} type="button" role="tab" id={`${listId}-tab-${item}`} tabIndex={-1} aria-selected={item === tab} aria-controls={listId} onMouseDown={(event) => event.preventDefault()} onClick={() => pickTab(item)}>{copy(item)}</button>)}</div>}
       <div ref={list} className={styles.list} role="listbox" id={listId} aria-label={copy(tab)} aria-busy={waiting}>
@@ -493,7 +511,7 @@ export function CommandPalette({ onClose, onCommand, initialScope }: { onClose: 
               </span>
               {row.meta && <span className={styles.meta}>{row.meta}</span>}
               {row.current && <span className={styles.current} aria-hidden="true"><WorkspaceIcon name="check" size={15} /></span>}
-              {row.binding && <Keys binding={row.binding} size="sm" />}
+              {row.binding && <Keys binding={row.binding} size="sm" className={styles.shortcut} />}
               {row.opens && <WorkspaceIcon name="chevron" size={14} />}
               <span className={styles.enter} aria-hidden="true">↵</span>
             </button>

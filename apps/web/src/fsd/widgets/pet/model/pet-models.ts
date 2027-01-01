@@ -37,7 +37,6 @@ export const findPetModel = (value: string) =>
 export const modelIcon = chatModelIcon;
 
 const MODEL_KEY = "genyxo.pet.model";
-const FAVORITES_KEY = "genyxo:model-favorites";
 const listeners = new Set<() => void>();
 let cached: string | null = null;
 
@@ -64,24 +63,4 @@ export function setPetModel(value: string) {
 export function subscribePetModel(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-/** Favourites are shared with the main model picker. */
-export function readFavorites(): string[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((item) => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
-export function toggleFavorite(value: string) {
-  const list = readFavorites();
-  const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  try {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
-  } catch {
-    /* favourites are a convenience */
-  }
-  return next;
 }

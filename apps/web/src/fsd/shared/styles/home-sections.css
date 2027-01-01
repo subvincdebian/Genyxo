@@ -89,6 +89,9 @@
 .gx-free-copy { position: relative; max-width: 520px; }
 .gx-free-copy .gx-eyebrow { color: #9fe0c8; margin: 0 0 18px; }
 .gx-free-count { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+/* Keep the gradient paint area beyond the last glyph's negative tracking. */
+.gx-free-count strong { min-width: 2ch; padding-inline-end: .08em; margin-inline-end: -.06em; }
+.gx-free-count span, .gx-free-stats dd { overflow-wrap: anywhere; }
 .gx-free-count strong { font: 600 clamp(84px, 10vw, 140px)/.9 "Inter Tight", "Inter", sans-serif; letter-spacing: -.06em; font-variant-numeric: tabular-nums; background: linear-gradient(135deg, #f1fff7, #8ff5dc 45%, #39a994); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gx-free-count span { color: #9fe0c8; font-size: 18px; font-weight: 560; }
 .gx-free-copy h2 { margin: 0 0 16px; font-size: clamp(30px, 3.4vw, 46px); font-weight: 520; line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }

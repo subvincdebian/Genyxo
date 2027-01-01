@@ -23,8 +23,11 @@ export function AvatarNavbar({
   unreadCount?: number;
 }) {
   const { t } = useLanguage();
-  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
-  const close = useCallback(() => setTrigger(null), []);
+  const [menu, setMenu] = useState<{
+    trigger: HTMLElement;
+    keyboard: boolean;
+  } | null>(null);
+  const close = useCallback(() => setMenu(null), []);
   return profile ? (
     <>
       <button
@@ -34,23 +37,31 @@ export function AvatarNavbar({
         disabled={disabled}
         aria-label={t("account.profile_menu", "Profile menu")}
         aria-haspopup="menu"
-        aria-expanded={Boolean(trigger)}
-        onClick={(event) => setTrigger(trigger ? null : event.currentTarget)}
+        aria-expanded={Boolean(menu)}
+        onClick={(event) => {
+          if (!menu) document.dispatchEvent(new Event("genyxo:account-open"));
+          setMenu(
+            menu
+              ? null
+              : { trigger: event.currentTarget, keyboard: event.detail === 0 },
+          );
+        }}
       >
         <Avatar name={profile.name || profile.email} src={profile.avatar} />
         <span id="navUsername" className={styles.srOnly}>
           {profile.name || profile.email}
         </span>
       </button>
-      {trigger && (
+      {menu && (
         <AccountDropdown
           profile={profile}
           unreadCount={unreadCount}
-          trigger={trigger}
+          trigger={menu.trigger}
+          keyboard={menu.keyboard}
           onClose={close}
           onNavigate={onNavigate}
           onSignOut={() => {
-            setTrigger(null);
+            setMenu(null);
             onSignOut();
           }}
         />

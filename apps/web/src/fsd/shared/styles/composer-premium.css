@@ -14,7 +14,7 @@
 
 /* Composer palette: "+", "@" and "/" share one ChatGPT-style list.
    One line per row: icon, name, muted hint; the highlighted row follows keys and pointer. */
-.gx-cp { position: fixed; z-index: var(--z-dropdown); display: flex; flex-direction: column; padding: 6px; overflow: hidden; border: 1px solid var(--gx-border-strong); border-radius: 22px; color: var(--gx-text); background: color-mix(in srgb, var(--gx-surface-2, #212121) 92%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font-family: var(--gx-font); transform-origin: top center; animation: gx-cp-in-down 200ms cubic-bezier(.2, .8, .2, 1) both; }
+.gx-cp { position: fixed; z-index: var(--z-dropdown); display: flex; flex-direction: column; padding: 6px; overflow: hidden; border: 1px solid var(--gx-border-strong); border-radius: 22px; color: var(--gx-text); background: color-mix(in srgb, var(--gx-surface-2, #212121) 98%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font-family: var(--gx-font); transform-origin: top center; animation: gx-cp-in-down 200ms cubic-bezier(.2, .8, .2, 1) both; }
 .gx-cp[data-side="top"] { transform-origin: bottom center; animation-name: gx-cp-in-up; }
 .gx-cp[data-state="closing"] { pointer-events: none; animation: gx-cp-out 120ms ease-in both; }
 .gx-cp.is-compact { border-radius: 20px; }
@@ -86,6 +86,10 @@
 .workspace-shell .input-form.is-multiline > #plusBtn { margin-right: auto; }
 .workspace-shell .input-form:has(> .gx-expand-btn) > .input-content { padding-right: 40px; }
 .workspace-shell .input-form #userInput { transition: height 220ms cubic-bezier(.2, .8, .2, 1); }
+/* The rounded form already provides the focus indicator. */
+@media (forced-colors: none) {
+  .workspace-shell .input-form #userInput:focus-visible { outline: none !important; }
+}
 .workspace-shell .input-form.is-expanded #userInput { max-height: none; }
 .workspace-shell .input-form.is-resizing #userInput { transition-duration: 560ms; transition-timing-function: cubic-bezier(.22, 1, .36, 1); }
 
@@ -218,7 +222,10 @@
 @keyframes gx-submenu-in { from { opacity: 0; transform: translateX(-6px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes gx-submenu-in-left { from { opacity: 0; transform: translateX(6px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 /* Lighter glass for the main menus too. */
-.ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 86%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+.ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 92%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+@media (pointer: coarse) {
+  .ws-menu.ws-submenu, .ws-menu:not(.ws-submenu) { background: color-mix(in srgb, var(--gx-surface-2) 97%, transparent); }
+}
 @media (prefers-reduced-transparency: reduce) { .ws-menu.ws-submenu, .ws-menu:not(.ws-submenu) { background: var(--gx-surface-2); backdrop-filter: none; } }
 
 
